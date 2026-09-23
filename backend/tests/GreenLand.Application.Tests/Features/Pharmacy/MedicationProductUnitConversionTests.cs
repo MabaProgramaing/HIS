@@ -1,4 +1,6 @@
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Pharmacy.Acceptance;
+using GreenLand.Application.Features.Pharmacy.ColdChain;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
@@ -32,16 +34,16 @@ public class MedicationProductUnitConversionTests : IDisposable
 
     private PharmacyUnitConversionService Conversions() => new(_fixture.DbContext);
 
-    private InventoryStockGateway Gateway() => new(_fixture.DbContext, _fixture.ConcurrencyLock, _clock);
+    private InventoryStockGateway Gateway() => new(_fixture.DbContext, _fixture.ConcurrencyLock, _clock, _fixture.DocumentNumberGenerator);
 
     private LotSelectionService LotSelection() =>
-        new(_fixture.DbContext, new PharmacyUnitConversionService(_fixture.DbContext), new LotSelectionPolicyResolver(_fixture.DbContext), _clock);
+        new(_fixture.DbContext, new PharmacyUnitConversionService(_fixture.DbContext), new LotSelectionPolicyResolver(_fixture.DbContext), new PharmaceuticalAcceptanceGate(_fixture.DbContext), new ColdChainGate(_fixture.DbContext), _clock);
 
     private FinalizeDispenseCommandHandler DispenseHandler() =>
         new(
             _fixture.UnitOfWork, _fixture.DbContext, Gateway(), new ControlledDrugRegistrar(_fixture.DbContext),
             _fixture.DocumentNumberGenerator, _currentUser, _clock, Conversions(),
-            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock));
+            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock), PharmacyTestData.RefillGate(_fixture, _clock), PharmacyTestData.HighAlertPolicies(_fixture));
 
     private SaveMedicationProductCommandHandler SaveHandler() => new(_fixture.UnitOfWork, _fixture.DbContext);
 
@@ -324,6 +326,137 @@ public class MedicationProductUnitConversionTests : IDisposable
             world.ProductId, world.ConceptId, "AMOX-A", "Amoxil", null, world.ItemId, 10m, null,
             world.BoxUomId, world.TabletUomId, null, null, null, false, null, null, null);
 
+    // ---- A quantity that says what it counts (spec §5.2; HIS-110) -------------------------------
+    //
+    // "30" against a ten-tablet box is 30 tablets to a prescriber and 30 boxes to a storeman, and
+    // before this nothing in the row said which. The readers assumed the product's dispensing unit
+    // and were right nearly always.
+
+    [Fact]
+    public async Task AnOrderCountedInBoxes_HoldsBoxes_NotTablets()
+    {
+        var world = await BuildWorldAsync(onHandBoxes: 5m);
+
+        // Three boxes, said in boxes. Under the old convention this read as three TABLETS and held a
+        // third of a box -- the same number meaning a tenth as much stock.
+        await SetOrderQuantityAsync(world, quantity: 3m, unitOfMeasureId: world.BoxUomId);
+        await VerifyAsync(world);
+
+        var order = await _fixture.DbContext.PharmacyOrders.AsNoTracking().SingleAsync(o => o.Id == world.OrderId);
+
+        Assert.NotNull(order.StockReservationId);
+        Assert.Equal(3m, order.ReservedStockQuantity);
+
+        Assert.Equal(2m, await Gateway().GetAvailableQuantityAsync(world.ItemId, world.WarehouseId, null, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task TheSameOrderCountedInTablets_HoldsATenthOfIt()
+    {
+        var world = await BuildWorldAsync(onHandBoxes: 5m);
+
+        await SetOrderQuantityAsync(world, quantity: 30m, unitOfMeasureId: world.TabletUomId);
+        await VerifyAsync(world);
+
+        var order = await _fixture.DbContext.PharmacyOrders.AsNoTracking().SingleAsync(o => o.Id == world.OrderId);
+
+        // Thirty tablets is three boxes on the shelf -- the conversion, not the convention.
+        Assert.Equal(3m, order.ReservedStockQuantity);
+    }
+
+    /// <summary>
+    /// The compatibility that matters most: an order written before the unit existed keeps its unit
+    /// null, and holds exactly what it always held. Nothing was migrated into a different meaning.
+    /// </summary>
+    [Fact]
+    public async Task AnOrderWithNoUnitRecorded_StillHoldsWhatItAlwaysHeld()
+    {
+        var world = await BuildWorldAsync(onHandBoxes: 5m);
+
+        await SetOrderQuantityAsync(world, quantity: 30m, unitOfMeasureId: null);
+        await VerifyAsync(world);
+
+        var order = await _fixture.DbContext.PharmacyOrders.AsNoTracking().SingleAsync(o => o.Id == world.OrderId);
+
+        Assert.Null(order.QuantityUnitOfMeasureId);
+        Assert.Equal(3m, order.ReservedStockQuantity);
+    }
+
+    [Fact]
+    public async Task AQuantityRoundTripsThroughTheStockUnitWithoutDrifting()
+    {
+        var world = await BuildWorldAsync(onHandBoxes: 5m);
+
+        var conversions = new PharmacyUnitConversionService(_fixture.DbContext);
+        var profile = await conversions.GetProfileAsync(world.ProductId, CancellationToken.None);
+
+        Assert.True(profile.IsSuccess, profile.IsFailure ? profile.FirstError.Message : null);
+
+        var stock = conversions.ToStockUnits(profile.Value, 30m, world.TabletUomId);
+        Assert.True(stock.IsSuccess);
+        Assert.Equal(3m, stock.Value);
+
+        var back = conversions.ToDispensingUnits(profile.Value, stock.Value, world.BoxUomId);
+        Assert.True(back.IsSuccess);
+        Assert.Equal(30m, back.Value);
+    }
+
+    [Fact]
+    public async Task TheUnmappedReport_ListsAQuantityWithNoUnit_AndSaysWhatItIsBeingTreatedAs()
+    {
+        var world = await BuildWorldAsync(onHandBoxes: 5m);
+        await SetOrderQuantityAsync(world, quantity: 30m, unitOfMeasureId: null);
+
+        var result = await new UnitlessQuantitiesQueryHandler(_fixture.DbContext)
+            .Handle(new UnitlessQuantitiesQuery(), CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+
+        var row = Assert.Single(result.Value.Where(r => r.Id == world.OrderId));
+
+        Assert.Equal(UnitlessQuantityKind.PharmacyOrder, row.Kind);
+        Assert.Equal(30m, row.Quantity);
+
+        // The assumed unit is named, so a reader can see what the row is being treated as while
+        // nobody has said -- the difference between a gap and a silent guess.
+        Assert.Equal(world.TabletUomId, row.AssumedUnitOfMeasureId);
+        Assert.Equal("Tablet", row.AssumedUnitName);
+    }
+
+    [Fact]
+    public async Task AnOrderWhoseUnitIsRecorded_IsNotOnTheUnmappedReport()
+    {
+        var world = await BuildWorldAsync(onHandBoxes: 5m);
+        await SetOrderQuantityAsync(world, quantity: 3m, unitOfMeasureId: world.BoxUomId);
+
+        var result = await new UnitlessQuantitiesQueryHandler(_fixture.DbContext)
+            .Handle(new UnitlessQuantitiesQuery(), CancellationToken.None);
+
+        Assert.DoesNotContain(result.Value, r => r.Id == world.OrderId);
+    }
+
+    /// <summary>
+    /// The order is written without a quantity, so the test sets one through the entry: the quantity
+    /// and its unit are set together at creation, and there is no "change the quantity" command.
+    /// </summary>
+    private async Task SetOrderQuantityAsync(World world, decimal quantity, Guid? unitOfMeasureId)
+    {
+        var order = await _fixture.DbContext.PharmacyOrders.SingleAsync(o => o.Id == world.OrderId);
+        var entry = _fixture.DbContext.Entry(order);
+
+        entry.Property(nameof(PharmacyOrder.RequestedQuantity)).CurrentValue = quantity;
+        entry.Property(nameof(PharmacyOrder.QuantityUnitOfMeasureId)).CurrentValue = unitOfMeasureId;
+
+        // The world's medication is not controlled, so the built-in policy holds nothing for it.
+        // These tests are about what the held quantity IS, not about whether policy holds one, so the
+        // location is set to hold every verified order.
+        var location = await _fixture.DbContext.PharmacyLocations.SingleAsync(l => l.Id == world.LocationId);
+        location.SetReservesAllVerifiedOrders(true);
+
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+    }
+
     private sealed record World(
         Guid OrderId, Guid ConceptId, Guid ProductId, Guid ItemId, Guid WarehouseId, Guid LocationId, Guid LotId,
         Guid BoxUomId, Guid TabletUomId);
@@ -331,7 +464,7 @@ public class MedicationProductUnitConversionTests : IDisposable
     private async Task VerifyAsync(World world)
     {
         var handler = new VerifyPharmacyOrderCommandHandler(
-            _fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()), PharmacyTestData.Reservations(_fixture, _clock));
+            _fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()), PharmacyTestData.Reservations(_fixture, _clock), PharmacyTestData.DecisionSupport(_fixture), PharmacyTestData.CdsRules(_fixture));
         var result = await handler.Handle(
             new VerifyPharmacyOrderCommand(world.OrderId, 1, VerificationOutcome.Verified, null, false, null),
             CancellationToken.None);

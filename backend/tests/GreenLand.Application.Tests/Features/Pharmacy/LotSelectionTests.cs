@@ -1,4 +1,6 @@
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Pharmacy.Acceptance;
+using GreenLand.Application.Features.Pharmacy.ColdChain;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
@@ -27,13 +29,13 @@ public class LotSelectionTests : IDisposable
     private readonly MutableDateTimeProvider _clock = new(new DateTimeOffset(2026, 6, 1, 8, 0, 0, TimeSpan.Zero));
 
     private LotSelectionService LotSelection() =>
-        new(_fixture.DbContext, new PharmacyUnitConversionService(_fixture.DbContext), new LotSelectionPolicyResolver(_fixture.DbContext), _clock);
+        new(_fixture.DbContext, new PharmacyUnitConversionService(_fixture.DbContext), new LotSelectionPolicyResolver(_fixture.DbContext), new PharmaceuticalAcceptanceGate(_fixture.DbContext), new ColdChainGate(_fixture.DbContext), _clock);
 
     private FinalizeDispenseCommandHandler DispenseHandler() =>
         new(
-            _fixture.UnitOfWork, _fixture.DbContext, new InventoryStockGateway(_fixture.DbContext, _fixture.ConcurrencyLock, _clock),
+            _fixture.UnitOfWork, _fixture.DbContext, new InventoryStockGateway(_fixture.DbContext, _fixture.ConcurrencyLock, _clock, _fixture.DocumentNumberGenerator),
             new ControlledDrugRegistrar(_fixture.DbContext), _fixture.DocumentNumberGenerator, _currentUser, _clock,
-            new PharmacyUnitConversionService(_fixture.DbContext), LotSelection(), PharmacyTestData.Reservations(_fixture, _clock));
+            new PharmacyUnitConversionService(_fixture.DbContext), LotSelection(), PharmacyTestData.Reservations(_fixture, _clock), PharmacyTestData.RefillGate(_fixture, _clock), PharmacyTestData.HighAlertPolicies(_fixture));
 
     // ---- Suggestion --------------------------------------------------------------------------
 
@@ -250,6 +252,162 @@ public class LotSelectionTests : IDisposable
 
     // ---- Helpers -------------------------------------------------------------------------------
 
+    // ---- Drawing on more than one lot (spec §10; HIS-106) --------------------------------------
+    //
+    // Before this, a short first lot meant Inventory refused the whole line, and the pharmacist's
+    // options were to split the line by hand or reach past the oldest stock and break FEFO.
+
+    [Fact]
+    public void TheAllocator_FillsInPolicyOrder_AndTakesOnlyWhatIsNeeded()
+    {
+        var candidates = new[]
+        {
+            new LotCandidate(Guid.CreateVersion7(), 2m, 1, "LOT-A", null),
+            new LotCandidate(Guid.CreateVersion7(), 20m, 2, "LOT-B", null),
+        };
+
+        var allocation = LotAllocator.Allocate(candidates, 3m);
+
+        Assert.True(allocation.IsComplete);
+        Assert.Equal(2, allocation.Shares.Count);
+        Assert.Equal(2m, allocation.Shares[0].Quantity);
+        Assert.Equal(1m, allocation.Shares[1].Quantity);
+        Assert.Equal(3m, allocation.Shares.Sum(s => s.Quantity));
+
+        // Rank order, not the order the caller happened to pass them in.
+        Assert.Equal(candidates[0].StockLotId, allocation.Shares[0].StockLotId);
+    }
+
+    [Fact]
+    public void TheAllocator_ReportsTheShortfall_RatherThanReturningAPartialFill()
+    {
+        var candidates = new[] { new LotCandidate(Guid.CreateVersion7(), 2m, 1, "LOT-A", null) };
+
+        var allocation = LotAllocator.Allocate(candidates, 5m);
+
+        // The shares are there to be reported on, never to be issued: IsComplete is the gate.
+        Assert.False(allocation.IsComplete);
+        Assert.Equal(3m, allocation.Shortfall);
+        Assert.Equal(2m, allocation.Shares.Single().Quantity);
+    }
+
+    [Fact]
+    public async Task FinalizeDispense_WhenTheFirstLotIsShort_SpreadsTheQuantityAcrossLotsInPolicyOrder()
+    {
+        var world = await BuildWorldAsync(treatmentDays: 10);
+        Balance(world, world.LotJuly, 2m);
+        Balance(world, world.LotNextYear, 20m);
+        await SaveAsync();
+        await VerifyAsync(world);
+
+        // Three boxes wanted, two in the soonest-expiring lot: the rest comes from the next one
+        // rather than the line being refused.
+        var result = await DispenseHandler().Handle(
+            new FinalizeDispenseCommand(world.OrderId, world.LocationId, [new DispenseLineInput(world.ProductId, 30m)]), CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+
+        var line = await _fixture.DbContext.DispenseLines.AsNoTracking().SingleAsync(l => l.DispenseId == result.Value);
+
+        var allocations = await _fixture.DbContext.DispenseLineLotAllocations.AsNoTracking()
+            .Where(a => a.DispenseLineId == line.Id)
+            .OrderBy(a => a.Rank)
+            .ToListAsync();
+
+        Assert.Equal(2, allocations.Count);
+        Assert.Equal(world.LotJuly, allocations[0].StockLotId);
+        Assert.Equal(2m, allocations[0].Quantity);
+        Assert.Equal(world.LotNextYear, allocations[1].StockLotId);
+        Assert.Equal(1m, allocations[1].Quantity);
+
+        // The line still answers "which lot" with the primary one, so every reader written before
+        // allocations existed keeps working.
+        Assert.Equal(world.LotJuly, line.StockLotId);
+        Assert.Equal("LOT-JULY", line.LotNumber);
+
+        // One ledger movement per lot: a blended issue could not answer how much of THIS lot the
+        // patient received, which is the question a recall asks.
+        var issues = await _fixture.DbContext.InventoryTransactions.AsNoTracking()
+            .Where(x => allocations.Select(a => a.InventoryTransactionId).Contains(x.Id))
+            .ToListAsync();
+
+        Assert.Equal(2, issues.Count);
+        Assert.Equal(2, issues.Select(i => i.StockLotId).Distinct().Count());
+        Assert.Contains(issues, i => i.StockLotId == world.LotJuly && i.Quantity == 2m);
+        Assert.Contains(issues, i => i.StockLotId == world.LotNextYear && i.Quantity == 1m);
+
+        // Each lot's movement keeps its own idempotency key, so a retry reconciles lot by lot.
+        Assert.Equal(2, allocations.Select(a => a.InventoryTransactionId).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task FinalizeDispense_WhenTheEligibleLotsCannotCoverTheQuantity_RefusesWithTheShortfall_AndIssuesNothing()
+    {
+        var world = await BuildWorldAsync(treatmentDays: 10);
+        Balance(world, world.LotJuly, 2m);
+        await SaveAsync();
+        await VerifyAsync(world);
+
+        var result = await DispenseHandler().Handle(
+            new FinalizeDispenseCommand(world.OrderId, world.LocationId, [new DispenseLineInput(world.ProductId, 50m)]), CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Dispense.LotsCannotCoverQuantity", result.FirstError.Code);
+
+        // The numbers are the point: "3 short" tells a pharmacist whether to wait for a delivery.
+        Assert.Contains("3", result.FirstError.Message);
+
+        // Nothing dispensed, and above all nothing issued: a line that quietly hands over 2 of 5 is a
+        // missed dose nobody was told about.
+        Assert.Empty(await _fixture.DbContext.DispenseLines.AsNoTracking().ToListAsync());
+        Assert.Empty(await _fixture.DbContext.InventoryTransactions.AsNoTracking()
+            .Where(x => x.Type == InventoryTransactionType.Issue).ToListAsync());
+    }
+
+    /// <summary>
+    /// Naming a lot is asking for that stock specifically, so a short named lot is never quietly
+    /// topped up from the next one — the pharmacist would not expect two lots in the bag.
+    ///
+    /// What happens instead is what HIS-075 settled for every other short line, and HIS-106 did not
+    /// change it: Inventory refuses, the dispense is recorded StockIssuePending with the reason, and
+    /// "Retry issue" re-sends it once the stock arrives. Refusing the command here would throw the
+    /// dispense away along with its reason and leave nothing to retry.
+    /// </summary>
+    [Fact]
+    public async Task FinalizeDispense_ANamedLotIsNotToppedUpFromTheNextOne_ItWaitsForStock()
+    {
+        var world = await BuildWorldAsync(treatmentDays: 10);
+        Balance(world, world.LotJuly, 2m);
+        Balance(world, world.LotNextYear, 20m);
+        await SaveAsync();
+        await VerifyAsync(world);
+
+        var result = await DispenseHandler().Handle(
+            new FinalizeDispenseCommand(
+                world.OrderId, world.LocationId,
+                [new DispenseLineInput(world.ProductId, 30m, world.LotJuly)]),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+
+        var dispense = await _fixture.DbContext.Dispenses.AsNoTracking().SingleAsync(d => d.Id == result.Value);
+        Assert.Equal(DispenseStatus.StockIssuePending, dispense.Status);
+        Assert.Contains("Stock.InsufficientStock", dispense.StockCommitError);
+
+        var line = await _fixture.DbContext.DispenseLines.AsNoTracking().SingleAsync(l => l.DispenseId == dispense.Id);
+
+        // The point of the test: one allocation, for the lot that was named, and nothing was taken
+        // from the lot next to it.
+        var allocations = await _fixture.DbContext.DispenseLineLotAllocations.AsNoTracking()
+            .Where(a => a.DispenseLineId == line.Id).ToListAsync();
+
+        Assert.Equal(world.LotJuly, Assert.Single(allocations).StockLotId);
+        Assert.DoesNotContain(allocations, a => a.StockLotId == world.LotNextYear);
+
+        Assert.Empty(await _fixture.DbContext.InventoryTransactions.AsNoTracking()
+            .Where(x => x.Type == InventoryTransactionType.Issue).ToListAsync());
+    }
+
     private sealed record World(
         Guid OrderId, Guid ConceptId, Guid ProductId, Guid ItemId, Guid WarehouseId, Guid LocationId, Guid FacilityId,
         Guid LotJuly, Guid LotNextYear, Guid LotPast, Guid LotRecalled, Guid OverrideReasonId);
@@ -273,7 +431,7 @@ public class LotSelectionTests : IDisposable
     private async Task VerifyAsync(World world)
     {
         var handler = new VerifyPharmacyOrderCommandHandler(
-            _fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()), PharmacyTestData.Reservations(_fixture, _clock));
+            _fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()), PharmacyTestData.Reservations(_fixture, _clock), PharmacyTestData.DecisionSupport(_fixture), PharmacyTestData.CdsRules(_fixture));
         var result = await handler.Handle(
             new VerifyPharmacyOrderCommand(world.OrderId, 1, VerificationOutcome.Verified, null, false, null), CancellationToken.None);
         Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);

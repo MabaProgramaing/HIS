@@ -70,6 +70,9 @@ public static class DependencyInjection
         // CSV column maps (HIS-051/069): the API's export filter asks the registry for the row type's map.
         foreach (var map in Features.Inventory.Exports.InventoryExportMaps.All())
             services.AddSingleton(map);
+
+        foreach (var map in Features.Pharmacy.Exports.PharmacyExportMaps.All())
+            services.AddSingleton(map);
         services.AddSingleton<Common.Export.IExportColumnMapRegistry, Common.Export.ExportColumnMapRegistry>();
         services.AddScoped<IBusinessRuleEvaluationService, BusinessRuleEvaluationService>();
         services.AddScoped<INotificationService, NotificationService>();
@@ -82,6 +85,121 @@ public static class DependencyInjection
         // The supported cross-module stock-movement port: Inventory keeps ownership of the ledger
         // while Pharmacy (and any future consumer) initiates movements under its own permission.
         services.AddScoped<IInventoryStockGateway, InventoryStockGateway>();
+
+        // Pharmaceutical acceptance (HIS-077): the policy resolver and the gate lot selection reads.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Acceptance.IPharmaceuticalAcceptancePolicyResolver,
+            GreenLand.Application.Features.Pharmacy.Acceptance.PharmaceuticalAcceptancePolicyResolver>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Acceptance.IPharmaceuticalAcceptanceGate,
+            GreenLand.Application.Features.Pharmacy.Acceptance.PharmaceuticalAcceptanceGate>();
+
+        // Label templates (HIS-081): which layout a class of label uses, per facility.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Labels.IPharmacyLabelTemplateResolver,
+            GreenLand.Application.Features.Pharmacy.Labels.PharmacyLabelTemplateResolver>();
+
+        // Governed decision support (HIS-087): how loudly each kind of finding is shown here, and
+        // the seam the knowledge source is asked through -- so "it did not answer" is a value rather
+        // than an exception somebody swallows.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Cds.ICdsRuleResolver,
+            GreenLand.Application.Features.Pharmacy.Cds.CdsRuleResolver>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Cds.IDecisionSupportGateway,
+            GreenLand.Application.Features.Pharmacy.Cds.DecisionSupportGateway>();
+
+        // Dose safety (HIS-088): how old a parameter may be here, per risk class, and the chart
+        // evaluated against that -- one answer, used by the verification gate and by the card the
+        // pharmacist reads, so the two cannot disagree about whether a weight is usable.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.DoseSafety.IPatientParameterPolicyResolver,
+            GreenLand.Application.Features.Pharmacy.DoseSafety.PatientParameterPolicyResolver>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.DoseSafety.IPatientParameterEvaluator,
+            GreenLand.Application.Features.Pharmacy.DoseSafety.PatientParameterEvaluator>();
+
+        // Return eligibility (HIS-093): what a facility will and will not put back on the shelf.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Dispensing.IReturnEligibilityPolicyResolver,
+            GreenLand.Application.Features.Pharmacy.Dispensing.ReturnEligibilityPolicyResolver>();
+
+        // Service routing (HIS-091): which pharmacy an order belongs to, by rule rather than by
+        // whoever happened to pick it up.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Routing.IPharmacyRoutingService,
+            GreenLand.Application.Features.Pharmacy.Routing.PharmacyRoutingService>();
+
+        // Antimicrobial stewardship (HIS-089): which antimicrobial levels this hospital polices,
+        // how often a course is reviewed and how long it may run before it is an exception.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Stewardship.IAntimicrobialPolicyResolver,
+            GreenLand.Application.Features.Pharmacy.Stewardship.AntimicrobialPolicyResolver>();
+
+        // High-alert and LASA governance (HIS-086): what a facility asks for before a risky
+        // medicine leaves the counter, and how a look-alike is written on screen.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.HighAlert.IHighAlertPolicyResolver,
+            GreenLand.Application.Features.Pharmacy.HighAlert.HighAlertPolicyResolver>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.HighAlert.ILasaAdvisoryReader,
+            GreenLand.Application.Features.Pharmacy.HighAlert.LasaAdvisoryReader>();
+
+        // Counselling (HIS-084): when a hand-over may not happen without it.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Pickup.ICounselingPolicyResolver,
+            GreenLand.Application.Features.Pharmacy.Pickup.CounselingPolicyResolver>();
+
+        // Outpatient prescriptions (HIS-083): the policy behind refill-too-soon and duplicate
+        // checks, and the gate the dispense asks before it fills one.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Outpatient.IOutpatientDispensingPolicyResolver,
+            GreenLand.Application.Features.Pharmacy.Outpatient.OutpatientDispensingPolicyResolver>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Outpatient.IOutpatientRefillGate,
+            GreenLand.Application.Features.Pharmacy.Outpatient.OutpatientRefillGate>();
+
+        // Pharmacy devices (HIS-115). The adapters are registered as a set and resolved by transport,
+        // which is the whole extension point: a site integrating a new machine adds one more
+        // IPharmacyDeviceAdapter here and changes nothing else.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Devices.IPharmacyDeviceDispatcher,
+            GreenLand.Application.Features.Pharmacy.Devices.PharmacyDeviceDispatcher>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Devices.IPharmacyDeviceAdapter,
+            GreenLand.Application.Features.Pharmacy.Devices.FileDropPharmacyDeviceAdapter>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Devices.IPharmacyDeviceAdapter,
+            GreenLand.Application.Features.Pharmacy.Devices.SimulatorPharmacyDeviceAdapter>();
+        // The HTTP adapter is registered in GreenLand.Infrastructure: it needs a pooled HttpClient,
+        // and an adapter in a different assembly from its contract is the point rather than an
+        // accident.
+
+        // TPN hard limits (HIS-114): one evaluator, so the worksheet's preview and the refusal that
+        // stops a bag being made cannot disagree about whether it is safe.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Compounding.INutritionSafetyEvaluator,
+            GreenLand.Application.Features.Pharmacy.Compounding.NutritionSafetyEvaluator>();
+
+        // Oncology protocols (HIS-113): the band evaluator the placement runs, and the gate a
+        // chemotherapy release asks about unresolved off-protocol doses.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Oncology.IOncologyDoseBandEvaluator,
+            GreenLand.Application.Features.Pharmacy.Oncology.OncologyDoseBandEvaluator>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Oncology.IOncologyProtocolReleaseGate,
+            GreenLand.Application.Features.Pharmacy.Oncology.OncologyProtocolReleaseGate>();
+
+        // Environmental monitoring (HIS-112): the gate a preparation release asks about the room it
+        // was compounded in.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Environment.IEnvironmentalReleaseGate,
+            GreenLand.Application.Features.Pharmacy.Environment.EnvironmentalReleaseGate>();
+
+        // Cold chain (HIS-080): the gate lot selection reads for lots held by an excursion review.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.ColdChain.IColdChainGate,
+            GreenLand.Application.Features.Pharmacy.ColdChain.ColdChainGate>();
 
         // The controlled-drug register posts inside the dispense/return transaction, so it is a
         // scoped collaborator rather than a background projector.

@@ -5,6 +5,8 @@ using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
+using GreenLand.Application.Features.Pharmacy.DoseSafety;
+using GreenLand.Application.Features.Pharmacy.Routing;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
 
@@ -36,7 +38,10 @@ public sealed record ReturnableLineDto(
     bool IsControlled,
     bool IsExpired,
     bool CanRestock,
-    string? RestockBlockedReason);
+    string? RestockBlockedReason,
+    /* HIS-093: what the facility's policy proposes, and every reason it is not a restock. */
+    ReturnDisposition ProposedDisposition = ReturnDisposition.Restock,
+    IReadOnlyList<ReturnIneligibilityReason>? IneligibilityReasons = null);
 
 public sealed record PharmacyReturnLineDto(
     Guid Id,
@@ -82,13 +87,15 @@ public sealed record PharmacyReturnDto(
 /// a controlled medication needs a witness. The screen shows the reason rather than silently hiding
 /// the option, so the pharmacist knows why.
 /// </summary>
-public sealed record GetReturnableLinesQuery(Guid DispenseId)
+/// <param name="PackagingIntact">What the person holding it says. Null is "nobody has said", which the policy may treat as a blocker.</param>
+public sealed record GetReturnableLinesQuery(Guid DispenseId, bool? PackagingIntact = null)
     : IQuery<Result<IReadOnlyList<ReturnableLineDto>>>, IRequirePermission
 {
     public string PermissionCode => "pharmacy:returns:read";
 }
 
-public sealed class GetReturnableLinesQueryHandler(IApplicationDbContext dbContext, IDateTimeProvider clock)
+public sealed class GetReturnableLinesQueryHandler(
+    IApplicationDbContext dbContext, IDateTimeProvider clock, IReturnEligibilityPolicyResolver policies)
     : IRequestHandler<GetReturnableLinesQuery, Result<IReadOnlyList<ReturnableLineDto>>>
 {
     public async Task<Result<IReadOnlyList<ReturnableLineDto>>> Handle(
@@ -127,18 +134,30 @@ public sealed class GetReturnableLinesQueryHandler(IApplicationDbContext dbConte
             })
             .ToListAsync(cancellationToken);
 
+        // The facility's rules and everything §28 asks about each line (HIS-093). Expired and
+        // recalled are two of the seven now, rather than the only two.
+        var policy = await policies.ResolveAsync(
+            await PharmacyFacilityLocator.OfLocationAsync(dbContext, dispense.PharmacyLocationId, cancellationToken),
+            cancellationToken);
+
+        var eligibility = await ReturnEligibilityReader.ForDispenseAsync(
+            dbContext, request.DispenseId, clock.UtcNow, request.PackagingIntact, cancellationToken);
+
         var items = rows.Select(r =>
         {
             var isExpired = r.Lot?.ExpiryDate is { } expiry && expiry < today;
-            var isRecalled = r.Lot?.IsRecallBlocked ?? false;
 
-            // Restocking is refused for anything whose integrity the pharmacy cannot vouch for. The
-            // medication still comes back -- it just becomes waste rather than available stock (§28).
-            var blockedReason = isExpired
-                ? "The lot has expired and cannot go back into available stock."
-                : isRecalled
-                    ? "The lot is blocked by a recall and cannot go back into available stock."
-                    : null;
+            var proposal = eligibility.TryGetValue(r.Line.Id, out var inputs)
+                ? ReturnEligibility.Evaluate(inputs, policy)
+                : new ReturnDispositionProposal(ReturnDisposition.Restock, []);
+
+            // Every reason, not only the first: a pharmacist who fixes the packaging wants to see
+            // that the cold chain is still against them.
+            var blockedReason = proposal.CanRestock
+                ? null
+                : string.Join(" ", proposal.Reasons
+                    .Where(reason => reason is not ReturnIneligibilityReason.ControlledSubstance)
+                    .Select(ReturnEligibility.Describe));
 
             return new ReturnableLineDto(
                 r.Line.Id,
@@ -156,8 +175,10 @@ public sealed class GetReturnableLinesQueryHandler(IApplicationDbContext dbConte
                 r.Lot?.ExpiryDate,
                 r.IsControlled,
                 isExpired,
-                blockedReason is null,
-                blockedReason);
+                proposal.CanRestock,
+                blockedReason,
+                proposal.Proposed,
+                proposal.Reasons);
         }).ToList();
 
         return Result.Success<IReadOnlyList<ReturnableLineDto>>(items);
@@ -312,7 +333,11 @@ public sealed record RecordPharmacyReturnCommand(
     IReadOnlyList<PharmacyReturnLineInput> Lines,
     Guid? WitnessUserId = null,
     Guid? ReasonItemId = null,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null,
+    /// <summary>The nurse or patient representative handing it back (spec §22; HIS-090).</summary>
+    Guid? ReturnedByUserId = null,
+    /// <summary>Whether the packaging is confirmed unopened and undamaged (spec §28; HIS-093). Null is "nobody has said".</summary>
+    bool? PackagingIntact = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "pharmacy:returns:record";
 
@@ -349,7 +374,8 @@ public sealed class RecordPharmacyReturnCommandHandler(
     IDocumentNumberGenerator documentNumberGenerator,
     ICurrentUserService currentUser,
     IDateTimeProvider clock,
-    IPharmacyUnitConversionService unitConversions) : IRequestHandler<RecordPharmacyReturnCommand, Result<Guid>>
+    IPharmacyUnitConversionService unitConversions,
+    IReturnEligibilityPolicyResolver returnPolicies) : IRequestHandler<RecordPharmacyReturnCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(RecordPharmacyReturnCommand request, CancellationToken cancellationToken)
     {
@@ -374,7 +400,15 @@ public sealed class RecordPharmacyReturnCommandHandler(
 
         var lineContext = context.Value;
 
-        var guard = ValidateLines(request, lineContext);
+        // The facility's rules, and what is known about each line coming back (spec §28; HIS-093).
+        var returnPolicy = await returnPolicies.ResolveAsync(
+            await PharmacyFacilityLocator.OfLocationAsync(dbContext, dispense.PharmacyLocationId, cancellationToken),
+            cancellationToken);
+
+        var eligibility = await ReturnEligibilityReader.ForDispenseAsync(
+            dbContext, request.DispenseId, clock.UtcNow, request.PackagingIntact, cancellationToken);
+
+        var guard = ValidateLines(request, lineContext, returnPolicy, eligibility);
         if (guard is not null)
             return Result.Failure<Guid>(guard);
 
@@ -479,14 +513,25 @@ public sealed class RecordPharmacyReturnCommandHandler(
         }
 
         pharmacyReturn.CompleteStockCommit(now);
+        pharmacyReturn.SetReturnedBy(request.ReturnedByUserId);
 
-        await controlledDrugRegistrar.RecordReturnAsync(
-            dispense.PharmacyLocationId, returnLines, pharmacistId, request.WitnessUserId, now, cancellationToken);
+        var registered = await controlledDrugRegistrar.RecordReturnAsync(
+            dispense.PharmacyLocationId, returnLines, pharmacistId, request.WitnessUserId, now, cancellationToken,
+            request.ReturnedByUserId);
+
+        if (registered.IsFailure)
+            return Result.Failure<Guid>(registered.FirstError);
 
         foreach (var line in returnLines)
         {
             pharmacyReturn.RaiseReturned(
                 line.DispenseLineId, line.MedicationConceptId, line.Quantity, line.ReturnsToAvailableStock);
+
+            // The credit, keyed by the charge's own line id (spec §28, §41; HIS-093). Raised for
+            // every disposition: the patient did not receive it either way.
+            pharmacyReturn.RaiseLineCredited(
+                line.DispenseLineId, line.MedicationConceptId, line.MedicationProductId,
+                line.InventoryItemId, line.Quantity, line.InventoryTransactionId);
 
             if (line.Disposition is ReturnDisposition.Waste)
             {
@@ -556,7 +601,11 @@ public sealed class RecordPharmacyReturnCommandHandler(
                 (r.Lot?.ExpiryDate is { } expiry && expiry < today) || (r.Lot?.IsRecallBlocked ?? false))));
     }
 
-    private static Error? ValidateLines(RecordPharmacyReturnCommand request, Dictionary<Guid, SourceLine> context)
+    private static Error? ValidateLines(
+        RecordPharmacyReturnCommand request,
+        Dictionary<Guid, SourceLine> context,
+        ReturnEligibilityPolicy policy,
+        Dictionary<Guid, ReturnEligibilityInputs> eligibility)
     {
         foreach (var input in request.Lines)
         {
@@ -570,12 +619,24 @@ public sealed class RecordPharmacyReturnCommandHandler(
                     $"Only {remaining} of this line is still outstanding; {input.Quantity} was returned.");
             }
 
-            // An expired or recalled lot may come back, but never into available stock (spec §10, §28).
-            if (input.Disposition is ReturnDisposition.Restock && source.IsExpiredOrRecalled)
+            // The facility's return rules (spec §28; HIS-093): seven questions, not two. A restock the
+            // policy refuses is refused here, with every reason -- the medication still comes back, it
+            // just becomes waste or quarantine rather than available stock.
+            if (input.Disposition is ReturnDisposition.Restock
+                && eligibility.TryGetValue(input.DispenseLineId, out var inputs))
             {
-                return Error.Conflict(
-                    "Return.NotRestockable",
-                    "This lot is expired or recall-blocked and cannot be returned to available stock. Record it as waste or quarantine.");
+                var proposal = ReturnEligibility.Evaluate(inputs, policy);
+
+                if (!proposal.CanRestock)
+                {
+                    return Error.Conflict(
+                        "Return.NotRestockable",
+                        "This line cannot go back into available stock. "
+                        + string.Join(" ", proposal.Reasons
+                            .Where(reason => reason is not ReturnIneligibilityReason.ControlledSubstance)
+                            .Select(ReturnEligibility.Describe))
+                        + " Record it as waste or quarantine.");
+                }
             }
 
             // Controlled-drug movement needs a second pair of eyes -- that is the whole point of the

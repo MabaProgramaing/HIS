@@ -49,6 +49,17 @@ public sealed class PharmacyOrdersController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// Every version of this clinical order, oldest first, with what changed between each pair and
+    /// what was dispensed under it (spec §15; HIS-082).
+    /// </summary>
+    [HttpGet("{id:guid}/versions")]
+    public async Task<IActionResult> Versions(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetPharmacyOrderVersionsQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     /// <summary>Maps an order whose clinical catalog entry has no linked pharmacy concept.</summary>
     [HttpPut("{id:guid}/medication")]
     public async Task<IActionResult> ResolveMedication(
@@ -198,6 +209,24 @@ public sealed class PharmacyDispensesController(ISender sender) : ControllerBase
     public async Task<IActionResult> Get(Guid id, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetDispenseQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Sends the unissued lines of a StockIssuePending dispense to Inventory again under the same keys (spec §24; HIS-075). A no-op on a dispense that is not pending.</summary>
+    [HttpPost("{id:guid}/retry-stock-issue")]
+    public async Task<IActionResult> RetryStockIssue(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new RetryStockIssueCommand(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Dispensed-versus-issued reconciliation (spec §8.1; HIS-075): lines whose Inventory issue is missing, absent, or of a different quantity.</summary>
+    [HttpGet("issue-reconciliation")]
+    public async Task<IActionResult> IssueReconciliation(
+        [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] Guid? pharmacyLocationId, [FromQuery] int limit,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new DispenseIssueReconciliationQuery(from, to, pharmacyLocationId, limit == 0 ? 500 : limit), cancellationToken);
         return result.ToActionResult(this);
     }
 

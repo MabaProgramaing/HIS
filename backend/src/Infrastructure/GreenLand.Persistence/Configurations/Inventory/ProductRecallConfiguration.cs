@@ -54,6 +54,7 @@ public sealed class ProductRecallLotConfiguration : IEntityTypeConfiguration<Pro
         builder.Property(l => l.StockLotId).IsRequired();
         builder.Property(l => l.LotNumber).HasMaxLength(64);
         builder.Property(l => l.QuantityBlocked).HasPrecision(18, 4).IsRequired();
+        builder.Property(l => l.QuantityQuarantined).HasPrecision(18, 4).IsRequired();
 
         builder.Property(l => l.CreatedAt).IsRequired();
         builder.Property(l => l.RowVersion).IsConcurrencyToken();

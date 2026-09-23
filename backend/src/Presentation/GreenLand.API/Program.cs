@@ -171,6 +171,7 @@ try
     builder.Services.AddHostedService<GreenLand.API.Services.OutboxDispatcherHostedService>();
 
     builder.Services.AddHostedService<GreenLand.API.Services.ReservationExpiryHostedService>();
+    builder.Services.AddHostedService<GreenLand.API.Services.FirstDoseSweepHostedService>();
 
     builder.Services.AddHostedService<GreenLand.API.Services.StockExpiryHostedService>();
 
@@ -245,7 +246,15 @@ try
         // Demo data, not reference data -- Development only, so a real deployment starts with an
         // empty inventory the hospital populates itself.
         if (app.Environment.IsDevelopment())
+        {
             await InventorySeeder.SeedAsync(dbContext);
+
+            // Pharmacy demonstration activity: stock, a ward list, a kit, a queue mid-shift, a
+            // controlled register and a recall (HIS-131). It joins this existing gate rather than
+            // bringing its own, and refuses Production on its own account too -- a guard that lives
+            // only at a call site is one refactor away from not existing.
+            await PharmacyDemoSeeder.SeedAsync(dbContext, app.Environment.EnvironmentName);
+        }
 
         // JobStorage.Current is only initialized once Hangfire's own hosted-service machinery has started,
         // which hasn't happened yet at builder.Services.AddHangfire(...) call time above -- registering via
@@ -268,6 +277,16 @@ try
         // of orders that closed without a dispense, go back to the shelf every hour.
         recurringJobManager.AddOrUpdate<GreenLand.Application.Features.Pharmacy.Dispensing.ReleaseExpiredPharmacyReservationsJob>(
             "pharmacy-release-expired-reservations", job => job.RunAsync(CancellationToken.None), Cron.Hourly());
+
+        // Pharmacy (spec §11; HIS-076) -- the replenishment worklist is recalculated overnight, so the
+        // first pharmacist in reads this morning's stock rather than yesterday's arithmetic.
+        recurringJobManager.AddOrUpdate<GreenLand.Application.Features.Pharmacy.Replenishment.PharmacyReplenishmentRecommendationJob>(
+            "pharmacy-replenishment-recommendations", job => job.RunAsync(CancellationToken.None), Cron.Daily());
+
+        // Pharmacy (spec §38; HIS-079) -- a sealed cart nobody opens for a year is exactly the one
+        // whose adrenaline quietly expires; this is what notices.
+        recurringJobManager.AddOrUpdate<GreenLand.Application.Features.Pharmacy.Kits.KitExpirySweepJob>(
+            "pharmacy-kit-expiry-sweep", job => job.RunAsync(CancellationToken.None), Cron.Daily());
 
         // Compliance Exceptions (spec §209) -- daily automatic expiry of exceptions past their ExpirationDate.
         recurringJobManager.AddOrUpdate<ComplianceExceptionExpiryJob>(

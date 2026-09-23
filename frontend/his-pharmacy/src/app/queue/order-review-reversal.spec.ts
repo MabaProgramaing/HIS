@@ -8,6 +8,10 @@ import { of, throwError } from 'rxjs';
 import { OrderReviewPage } from './order-review.page';
 import { isDispenseReversible, isReversalReasonValid } from './dispense-reversal';
 import { Dispense, DispenseReversal, PharmacyStaffMember, ReverseDispenseRequest, VerificationContext } from './queue.models';
+import { CdsService } from '../cds/cds.service';
+import { DoseSafetyService } from '../dose-safety/dose-safety.service';
+import { StewardshipService } from '../stewardship/stewardship.service';
+import { PharmacyAuthorizationService } from '../authorizations/authorization.service';
 import { QueueService } from './queue.service';
 import { MedicationService } from '../medications/medication.service';
 import { FormularyService } from '../formulary/formulary.service';
@@ -139,6 +143,7 @@ describe('OrderReviewPage reverse as a correction (HIS-056)', () => {
           provide: QueueService,
           useValue: {
             get: () => of(order),
+            versions: () => of([]),
             verificationContext: () => of(context(isControlled)),
             dispenses,
             fulfilment: () => of(null),
@@ -149,6 +154,10 @@ describe('OrderReviewPage reverse as a correction (HIS-056)', () => {
             reverseDispense,
           },
         },
+        { provide: PharmacyAuthorizationService, useValue: { list: () => of([]) } },
+        { provide: CdsService, useValue: { allergyClarifications: () => of([]) } },
+        { provide: DoseSafetyService, useValue: { calculations: () => of([]), record: () => of(null) } },
+        { provide: StewardshipService, useValue: { recordCourse: () => of({ id: 'course-1' }) } },
         { provide: MedicationService, useValue: { search: () => of([]) } },
         { provide: FormularyService, useValue: { listAlternatives: () => of([]) } },
         { provide: LocationService, useValue: { list: () => of([]) } },

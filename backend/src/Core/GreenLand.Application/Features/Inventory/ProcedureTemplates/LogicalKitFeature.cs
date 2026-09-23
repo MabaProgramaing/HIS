@@ -108,6 +108,10 @@ public sealed class AddKitComponentCommandHandler(IUnitOfWork unitOfWork, IAppli
             return Result.Failure<Guid>(Error.Conflict("LogicalKit.InvalidComponent", ex.Message));
         }
 
+        // The kit is already tracked and the component carries an Id assigned in the entity, so EF
+        // infers Modified and the insert becomes an UPDATE of a row that was never written (HIS-104).
+        dbContext.KitComponents.Add(component);
+
         unitOfWork.Repository<LogicalKit>().Update(kit);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

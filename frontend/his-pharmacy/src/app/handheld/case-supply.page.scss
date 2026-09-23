@@ -1,0 +1,73 @@
+// The count-back form sits above the line list, one column, its controls as tall as a row so a
+// gloved thumb can hit them.
+.case-supply__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  border: 1px solid var(--gl-color-primary);
+  background: var(--gl-color-primary-lighter);
+}
+
+.case-supply__product {
+  margin: 0;
+  font-size: var(--gl-font-size-lg);
+}
+
+.case-supply__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+}
+
+.case-supply__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--gl-space-2);
+}
+
+.case-supply__lines,
+.case-supply__unissued {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+}
+
+.case-supply__line {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--gl-space-1);
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  border: 1px solid var(--gl-color-border);
+  background: var(--gl-color-surface);
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+}
+
+.case-supply__controlled {
+  margin-inline-start: var(--gl-space-2);
+  padding: 0 var(--gl-space-2);
+  border-radius: var(--gl-radius-sm);
+  background: var(--gl-color-danger-bg);
+  color: var(--gl-color-danger-fg);
+  font-size: var(--gl-font-size-xs);
+}
+
+.case-supply__warning {
+  color: var(--gl-color-warning-fg);
+}
+
+.case-supply__back {
+  display: inline-block;
+  margin-top: var(--gl-space-4);
+}

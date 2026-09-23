@@ -3,6 +3,3750 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-146 · The app everyone is working on is finally linted and tested by CI · 2026-09-23
+
+`his-pharmacy` appeared in **no workflow file in this repository**. It has been the app under active
+development for two entire phases and carries the **largest spec suite in the repo** — 30 files, 132
+specs, more than `his-shared` (25) or `his-inventory` (23) — and CI had never executed one of them.
+
+**What was already covered, so this does not duplicate it.** The images job builds the frontend image
+on every push and `frontend/Dockerfile` copies `dist/his-pharmacy/browser`, so pharmacy **was**
+compiled. A build break would have been caught. A lint violation or a failing spec would not.
+
+**The same shape the backend already paid for, and `ci.yml` says so about itself.** Eight lines into
+the backend job: the line-budget guard *"had been failing for thirty tasks"* because the step that
+would have run it was filtered to `~Inventory`. The frontend job carried the identical
+`-p his-shared his-inventory` scope, written when inventory was the active app, and nobody revisited
+it when pharmacy became one. Three tasks running now — HIS-134, HIS-145, this — have found the same
+thing by asking *"does anything automatic run this?"* rather than *"does this exist?"*.
+
+**The job name was accurate and would have become a lie**, so it changed with the scope:
+*"Frontend · his-shared + his-inventory + his-pharmacy lint and test; his-inventory build"*.
+
+**The added runtime, measured rather than estimated** — three runs, all with `--skip-nx-cache` so the
+comparison is fair:
+
+| Scope | Time |
+|---|---|
+| `his-shared his-inventory` (before) | **40 s** |
+| `+ his-pharmacy` (now) | **81 s** |
+| `+ the other four apps` | **127 s** |
+
+So pharmacy costs **+41 s**. All three runs pass.
+
+**On the other four apps — his-emr, his-hr, his-billing, his-lab — and the recommendation.** They
+hold **6 spec files between them** and would add **+46 s**, which is *more* than pharmacy's 30 files
+cost. That is the useful finding: almost all of it is **per-project lint and startup overhead, not
+per-spec**, so the marginal cost of an app is roughly fixed regardless of how much it tests.
+
+**Recommendation: add them, but as their own task, not silently here.** The blindness is identical to
+the one this task fixes and 46 seconds is cheap. But what it would buy is **lint coverage almost
+entirely** — six specs across four apps is close to no test coverage — so it should be planned
+alongside the real gap, which is that those apps have no specs, rather than presented as having made
+them safe.
+
+**No production build was added for pharmacy**, deliberately: the images job already compiles it the
+way the deploy does, and a second build would be runtime spent twice for the same answer. The
+existing `his-inventory` production build is left exactly as it was, with a comment saying why.
+
+**Adding pharmacy did not make the job fail** — lint clean, 132/132 specs — so there was no finding to
+report under that head.
+
+CI: `ci.yml`'s frontend job gains `his-pharmacy` in its `run-many -t lint test` scope, a renamed job,
+and comments recording why the production build stays where it is.
+
+**HIS-132’s own guard caught this task**, which is the best evidence it works. The whole-suite run
+went red on `PharmacyPlanCoverageTests`: this entry names `his-pharmacy`, so HIS-146 counts as a
+pharmacy task, and the phase table stopped at HIS-132. The plan doc gains a **phase 17 row marked in
+progress**, listing what has shipped so far. The lesson is in the doc now too — **a phase row goes in
+when its first task ships, not when the phase ends**.
+
+**No source file changed**, so nothing this repository ships behaves differently.
+
+Verify: `cd frontend && npx nx run-many -t lint test -p his-shared his-inventory his-pharmacy` —
+**green for 3 projects**: lint clean, **355 specs** (122 + 101 + 132).
+
+## HIS-145 · The drift check stops depending on somebody remembering · 2026-09-23
+
+`has-pending-model-changes` appeared **zero times across all three workflow files**. Every task's LOG
+records running it by hand — so the check was real, it was run, and it had **never once been run by a
+push**. That is precisely the state the migration line-budget guard was in before HIS-134 moved it
+into CI, and the only difference was that the worker had been diligent. **Diligence is not a gate.**
+
+The step now sits beside the standing guards, for the reason HIS-134 wrote eight lines above where
+this belonged: those are the checks that catch drift rather than describe a feature, and so are
+exactly the ones a feature-shaped filter misses.
+
+**It reports three outcomes, not two.** Clean, drifted, or *could not run* — and the third fails
+loudly rather than passing. That is the same lesson as the Postgres step above it, which fails when
+its service container never came up because otherwise its tests skip silently and the job goes green
+proving nothing. A drift check that cannot run must not read like one that found nothing.
+
+**The failure says what to do.** It names `ApplicationDbContext` and prints the exact
+`dotnet ef migrations add` command, options and all.
+
+**Proven, both halves.** A deliberate property was added to `LotAllocation`; the check reported
+*"Changes have been made to the model since the last migration"* and the step's own logic resolved to
+a failure. The property was reverted; the check reported *"No changes have been made to the model"*
+and the logic resolved to a pass. A guard nobody has watched fail is an assertion — the same standard
+HIS-143 was held to by breaking its fix.
+
+**The repository is not drifted today.** No migration is needed, so this costs nothing now. If one
+were: the folder is at **347,946 lines across 11 files, 58%** of HIS-135's 600,000 budget, and recent
+migrations have run about **51,000 lines each**, so a new one would take it to roughly **399,000
+(66%)** — still clear of the 500,000 mark where HIS-141's squash routine becomes due.
+
+**The added CI runtime, stated plainly because the neighbouring guard's justification is "seconds of
+runtime".** The check is **~33 s** locally with `--no-build` (most of it loading the startup
+project's host), plus **~10–20 s** to install the pinned `dotnet-ef`. So roughly **a minute**, not
+seconds. Worth it for a check that would otherwise run only when somebody remembers, but it is not
+free and pretending otherwise would misrepresent it.
+
+CI: `ci.yml` gains an `Install dotnet-ef` step (pinned to 10.0.11, matching the EF packages) and a
+`Migration drift (ApplicationDbContext)` step, both in the backend job after the standing guards and
+**deliberately not behind** the manual-only full-suite gate — the check needs no database, only the
+build output.
+
+**No source file changed**, so nothing this repository ships behaves differently.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet ef migrations
+has-pending-model-changes --project src/Infrastructure/GreenLand.Persistence --startup-project
+src/Presentation/GreenLand.API` — build **0 errors**; **"No changes have been made to the model since
+the last migration."**
+
+## HIS-144 · A custody chain that names every lot it came from · 2026-09-23
+
+HIS-106 gave a dispense line one `LotAllocation` per lot and kept `DispenseLine.StockLotId`
+populated with the **primary** lot, so every reader written before allocations existed still saw a
+real lot and nothing broke. Its own log then said which reader mattered most and should be the next
+task's first stop: **the controlled register**. A controlled drug dispensed from two lots had its
+custody chain recorded against one of them.
+
+For a single-lot line — every line in existence today — the register was exactly correct. For a
+multi-lot line it recorded one lot and omitted the others, and a controlled-drug custody chain that
+omits a lot is the one record in this module whose entire purpose is to be complete.
+
+**The load-bearing decision, and the one that would have made this worse instead of better.** A
+`LotAllocation`'s quantity is in **stock** units — the entity's own words: *"20 tablets of a
+10-tablet box is 2 here"* — while the register has always recorded the line's **dispensing**
+quantity and **carries no unit field of its own**. Posting allocation quantities per lot, which is
+the obvious implementation, would have quietly changed every controlled entry from tablets into
+boxes. So the line's quantity is **apportioned** in the allocations' proportions, and the **last lot
+takes the remainder** so the entries sum to the line exactly rather than to a rounded figure. A
+register that loses a tablet to rounding is not a register.
+
+- **One entry per lot, with that lot's share and that lot's ledger row**, in `RecordDispenseAsync`.
+- **The reversal undoes each lot's own issue.** It now matches the issue entry **by lot** rather than
+  taking the first for the line, so a multi-lot correction unwinds per lot instead of unwinding one
+  lot twice and another never. A single-lot line has exactly one issue and matches either way.
+- **Signatures are untouched.** HIS-090's attestation shape is not re-invented per lot: the same
+  performer and witness sign every entry the line produces, and who signs has not changed.
+- **A single-lot line is byte-for-byte what it was**, and so is a line with no allocations at all —
+  every line written before HIS-106, and every item that is not lot-tracked. Both have tests.
+
+**The guard HIS-106 asked for**, in the shape of HIS-104's child-insert guard rather than a new
+design. It refuses, at the save boundary, a dispense line that **names a lot but has no allocation**.
+
+The rule is deliberately "names a lot" and not "has allocations": a line for an item that is not
+lot-tracked legitimately has neither, because `DispenseFeature` allocates only when the policy
+actually chose a lot. Refusing every unallocated line would have broken the path the guard exists to
+protect, so it asks the narrower and correct question — **if this line says it came from a lot, it has
+to say which lots.**
+
+**And the guard caught the thing it was written for, after first passing for the wrong reason.** With
+it registered only in production DI the pharmacy suite ran **810/810 green** — because the test
+fixtures build their own interceptor list, so nothing exercised it. That is the same trap HIS-134
+recorded as *"the guard is somewhere that runs"*. Registered in both fixtures, it immediately refused
+**four test files** whose seed paths constructed exactly the shape HIS-106 predicted: *"a
+`DispenseLine` created directly without `AllocateLots`"* — `PharmacyScanTests`,
+`DispenseReversalTests`, `ReturnPipelineTests` and `DispenseLabelTests`, sixteen tests between them.
+Each now states its single lot as one share; the label test also keeps a line with **no** lot
+untouched, which is what proves the guard does not fire on the not-lot-tracked path.
+
+**Interceptor ordering, confirmed as scope item 4 requires.** The new guard is registered beside
+`ChildInsertGuardInterceptor`, ahead of audit → outbox → dispatch, and the order HIS-049 and HIS-104
+established still holds: both guards only **read** the change tracker and never write to it, so a
+refused row is refused before anything stamps it, rotates a concurrency token on it, or stages an
+integration message announcing a change that is not going to happen.
+
+Backend: `ControlledDrugRegistrar` gains `CustodyShares` and uses it in `RecordDispenseAsync` and
+`RecordDispenseReversalAsync`; new `DispenseLineAllocationGuardInterceptor`, registered in
+`Persistence/DependencyInjection` and in both test fixtures. **No entity, no configuration and no
+migration.**
+
+Tests: new `ControlledMultiLotCustodyTests` (7) — a single-lot line unchanged in every field, a line
+with no allocations unchanged, one entry per lot with the right share, an uneven split still summing
+to the line, the guard refusing a lot-without-allocation, the guard **not** firing on a line with no
+lot, and an allocated line saving normally. `PharmacyScanTests` and `DispenseReversalTests` state
+their single lot as one share.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Controlled|FullyQualifiedName~LotAllocation"` — **63/63** (56 before this task).
+
+## HIS-143 · Every verified order can claim its stock again · 2026-09-23
+
+A production defect, found by HIS-125 and fixed here. `InventoryStockGateway.ReserveAsync` built the
+reservation number as `"RSV-" + sourceKey` into a column declared `HasMaxLength(32)`. Pharmacy's key
+is `PHARM-ORD-{id:N}` — 42 characters, so the number was 46 — and PostgreSQL refused it with
+**`22001: value too long for type character varying(32)`** on **every verified inpatient order**.
+That is HIS-074's "a verified order claims its stock": the hold placed inside the verification
+transaction, failing on a real deployment every single time.
+
+**Why nobody had seen it, which is the part that generalises.** Every reservation test ran on SQLite,
+and **SQLite does not enforce varchar lengths at all**. The path had never once executed against a
+database that would refuse it. Worse, `PharmacyReservationTests` asserted
+`"RSV-PHARM-ORD-" + the full guid` — **a 46-character number that no real database could ever have
+stored**. The test did not merely miss the bug; it demanded it.
+
+**Option (3), fixing the class rather than the instance.** Three options were on the table: shorten
+pharmacy's key, widen the column, or bound the number inside `ReserveAsync`. The third was taken,
+and the measurement is why: **every source key in the codebase is 41 to 77 characters** —
+`PHARM-CU-`, `PHARM-DL-`, `-L2` and `-REV` suffixes, `CONTROLLED-DESTRUCTION:`, and
+`DESTRUCTION:{batch}:{line}` at 77. Shortening one key would have left six traps. Widening the
+column means a migration on a **uniquely indexed** column and still leaves the next long key to find
+the new limit.
+
+**The number stays readable, because people read it.** `RSV-` + the first 19 characters of the key +
+`-` + 8 hex of a SHA-256 over the *whole* key, exactly 32. A bare hash would fit equally well and
+tell whoever is looking at a hold nothing about what it holds. The hash is over the whole key, not
+the truncated part, so two orders sharing a prefix cannot collapse onto one number — which would have
+made two different orders share a hold.
+
+**Nothing already numbered changes, and that is provable rather than hoped.** A key that already fits
+is returned untouched, and **every reservation that exists today necessarily fits** — a longer one
+could never have been inserted. So no existing hold is orphaned and no replay stops finding the
+reservation it made. The new form only ever applies to keys that previously could not be stored at
+all.
+
+**The number doubles as the idempotency key**, so it must be deterministic: a replay looks up the
+active reservation by it. Tested directly, and tested through a real reserve-then-replay against
+PostgreSQL.
+
+**The regression test is `[RequiresPostgresFact]`, and the fix was proven by breaking it.** A SQLite
+test cannot observe a column-length constraint, so a green one would prove nothing and would rebuild
+the exact blindness that hid this. To confirm the test actually pins the bug, the bound was
+temporarily removed and the suite re-run: both PostgreSQL tests failed with
+`Npgsql.PostgresException : 22001: value too long for type character varying(32)` — the production
+error, reproduced — before the fix was restored.
+
+Backend: `InventoryStockGateway.ReservationNumber` (new, public and static so it is one source of
+truth for callers and tests alike); `ReserveAsync` uses it. **No entity, no configuration and no
+migration** — deliberately: option (2) would have needed one.
+
+Tests: new `ReservationNumberTests` (7) — five that need no database (a fitting key returned
+untouched, the real pharmacy key fitting and staying recognisable, every key shape in the codebase
+fitting, determinism, and two prefix-sharing keys staying distinct) and **two
+`[RequiresPostgresFact]`**: the pharmacy key no longer overflowing, and a replay finding the same
+hold rather than placing a second. `PharmacyReservationTests` no longer asserts the impossible
+number, with a comment saying what it used to demand and why SQLite let it.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Reservation|FullyQualifiedName~StockRe"` — **38/38, Skipped: 0**. The zero is the
+point: `[RequiresPostgresFact]` skips silently without a server, and a skip reads like a pass.
+
+## HIS-132 · A table that cannot go stale again · 2026-09-23
+
+Phase 16's close-out. The controller cut the block first: "docs only" breaks owner rule R-002, the
+Phase 15 write-up already existed, and the Phase 17 candidate list belongs to the controller under
+R-016. What was left is a guard, a doc brought up to date, and a gaps list re-derived by reading the
+module rather than copied forward.
+
+**The guard is the code, and it found something on its first run.** The phase table had gone stale
+once already — it described phases 0–9 while 15 and 16 were being built on top of it — and a table
+a reader trusts is worse stale than absent. `PharmacyPlanCoverageTests` fails when the table omits a
+pharmacy task that has shipped.
+
+- **The expected set is derived, never hand-kept.** A guard with a typed-in list rots exactly the way
+  the thing it guards does. The ids come from `CHANGELOG.md`, which R-006 already requires every task
+  to write to, and a task counts as pharmacy when its own entry names a pharmacy path. The only
+  hand-maintained thing left is the table being checked.
+- **It understands ranges**, so `HIS-103…132` covers thirty ids rather than one, and a second test
+  asserts the range parser still resolves something — a parser that silently matches nothing is how a
+  guard starts passing for free.
+- **On its first run it named fifteen tasks the table had never accounted for**: HIS-052…059 and most
+  of HIS-061…070. The table jumped from phase 9 to phase 15, so the pharmacy depth work before the UI
+  phase and the UI phase itself were simply missing. Two rows now cover them, named by task range
+  rather than by invented phase numbers.
+- **What it cannot catch, said in the test itself:** it checks membership, not description — a row
+  covering a range satisfies it whatever the row's prose claims. It cannot see a task that touched
+  pharmacy without saying so in its entry, nor one with no entry, nor a range covering an id that was
+  never built.
+
+**The doc now has a Phase 16 section** — what HIS-103…131 delivered, grouped by what kind of work it
+turned out to be, including that ten of the thirty were follow-ups this module's own log had banked,
+which is why several read as corrections rather than features.
+
+**Three corrections to the open-items list, from reading the code rather than the list:**
+
+- **§51's 409 proof is closed** (HIS-128) — and the item is replaced by the worse thing it exposed.
+  The demonstration exists; what it found is that the **client half was broken, not unfinished**:
+  `AppError` has no `message` property, every page reads `error?.message`, and the server's "changed
+  by someone else, reload" sentence has therefore never reached a user. Twelve write paths were
+  fixed; **~114 call sites across 41 files** still show a generic fallback instead of any server
+  message. That remainder is the live item now.
+- **"Stock cover in days" was wrong and is removed.** The list said it needed data pharmacy does not
+  own. It exists: `GetStockCoverAsync` supplies the consumption rate and HIS-125's
+  `ShortageProjection.DaysUntilShortage` turns it into a per-location projection — returning
+  `Unknown` rather than a large number when the rate is not known. HIS-052 had already put days of
+  cover on the shortage board. The *value* half (expiry and waste in money) is still open, and still
+  for the stated reason: prices.
+- **Near-miss records: the claim holds, with a refinement.** Pharmacy still owns no such record type,
+  but `Domain/Entities/Hr/SafetyIncidentType` exists — so whoever takes this should decide whether a
+  medication error belongs in that incident model before building a second one, or the hospital ends
+  up with two incident registers that disagree.
+
+**And six gaps now visible from the code that the list did not anticipate**, each found by building
+on the thing in question rather than by reading about it: free-text `AnaesthesiaEvent.Dose`; the eMAR
+having no correction linkage where `LaboratoryResult` has one; a child insert not rotating its
+parent's concurrency token; 23 of 87 pharmacy feature files returning a collection against 2 using
+`PagedResult`; `aria-describedby` and `cdkTrapFocus` at zero across both front-end libraries; and
+`InventorySeeder` being unable to run on SQLite.
+
+Backend: new `tests/.../Common/PharmacyPlanCoverageTests.cs` (2), using the repository-root walk
+`WorkflowRunnerGuardTests` already established. **No source change and no migration** — this task
+ships a guard and a document.
+
+Docs: `PHARMACY_IMPLEMENTATION_PLAN.md` — two missing table rows, a Phase 16 row and section, a note
+on the numbering, and the corrected open-items list. The Phase 15 section is untouched; HIS-100 wrote
+it.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release` — **0 errors**. The new guard:
+**2/2**.
+
+## HIS-131 · A day the boards can show · 2026-09-23
+
+An empty board and a broken board look identical. Every pharmacy screen built across phases 15 and 16
+renders correctly against an empty database and shows nothing at all. `PharmacyDemoSeeder` fills
+them on a development install: stock on the shelf, a ward floor-stock list, a crash trolley, a queue
+caught mid-shift, controlled-register movements, and a recall being worked.
+
+**It seeds no reference data, and that is the rule the whole thing is built around.** The block's
+premise — "there is no pharmacy seed" — was wrong, and the real risk was a second seeder quietly
+redefining vocabularies that already have an owner. Three other seeders own them and this one looks
+every value up by code:
+
+- **`PharmacyReferenceSeeder`** — dose forms, controlled categories, reason lists.
+- **`ClinicalReferenceSeeder`** — the **routes**, which are *shared clinical data on purpose*, so a
+  route means the same thing to the prescriber and to the pharmacist. This one is easy to miss:
+  routes are not in the pharmacy seeder, and assuming they were is what the first draft got wrong.
+- **`InventorySeeder`** — item categories and units of measure, since a medication product points at
+  an inventory item.
+
+**If a vocabulary is missing, the block that needed it is skipped — never faked.** A demo seeder that
+invented a second definition of a governed concept would leave that duplicate behind permanently,
+long after anybody remembered the demo. Two places where that rule bites, both kept:
+
+- With no reference data at all, the seeder writes **nothing** rather than a partial world.
+- `MedicationConcept` refuses to be controlled without a category, which is right — a controlled drug
+  with no schedule is not a record anyone could act on. If that vocabulary is absent the demo
+  medicine is seeded **uncontrolled** rather than given an invented schedule, and the register block
+  finds nothing to write.
+
+**Two gates against Production, deliberately not the same gate twice.** `Program.cs` already had an
+`IsDevelopment()` block around `InventorySeeder` for exactly this reason, and the new seeder **joined
+that existing block** — no second flag, no new configuration switch. It *also* refuses `Production`
+itself, case-insensitively. That is not redundancy for its own sake: a call-site `if` protects the
+application's own startup and nothing else, so a test, a console tool or a future background job
+calling `SeedAsync` would sail straight past it. Reference data can safely reach a live hospital,
+which is why the other seeders run unconditionally. Invented patients, invented controlled-drug
+movements and an invented recall cannot.
+
+**Re-running changes nothing.** Every block finds by natural key and returns the existing row
+untouched. Two tests hold that line: one asserts the counts are identical after a second pass, and
+one **renames a seeded row by hand** and asserts the next run leaves the new name alone — a hospital
+trying the module out should not have its edits reverted at breakfast.
+
+Backend: new `Seed/PharmacyDemoSeeder.cs` following the existing convention exactly (same folder,
+static `SeedAsync`, idempotent per row, existing rows never overwritten), plus the environment name
+so the refusal belongs to the seeder; `Program.cs` calls it inside the gate that was already there.
+**No entity, no configuration and no migration** — `has-pending-model-changes` reports none.
+
+Docs: new `docs/backend/Pharmacy/DEMO-DATA.md` — what it makes, which seeder owns what, both gates
+and why there are two, how to switch it off, the `DEMO-` natural keys, and how to extend it.
+
+Tests: new `PharmacyDemoSeedTests` (7) — Production refused and nothing written on the way out,
+the refusal not defeated by casing, nothing seeded when the vocabularies are absent, a believable day
+once they are there, identical counts on a second pass, and a hand-renamed row surviving a re-run.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter "FullyQualifiedName~Seed"` — build 0
+errors; **31/32**, the single failure the pre-existing `VisitReasonSeed_CoversEveryDepartment` (red
+since HIS-029), which this filter happens to catch. The seven new tests all pass.
+
+## HIS-130 · Telling the people who cannot see the board · 2026-09-23
+
+The controller's pre-check said to audit before adding anything. The audit changed what this task
+shipped twice, so it is worth reading before the code.
+
+**What the audit found.** Labelling is present on both sides and did not need touching:
+`his-shared` has **36 `aria-label`, 28 `role=`, 8 `tabindex`**; `his-pharmacy` has **25, 8 and 1**.
+What is absent is everything to do with **announcement and focus**: `aria-live`, `aria-describedby`,
+`cdkTrapFocus`, `FocusMonitor` and `LiveAnnouncer` are **zero** in `his-shared`, and the whole of
+`his-pharmacy` had exactly **one** `aria-live` — the handheld scan frame's accept/reject echo. So a
+pharmacist working the queue board by keyboard was told nothing when a card moved, and every inline
+panel opened with focus still behind it.
+
+**And the audit found one thing the pre-check did not: the contrast check already exists.**
+`his-shared/src/lib/ui/styles/tokens.spec.ts` (HIS-070) reads `tokens.scss` directly and holds
+**35 text/background pairs to WCAG AA 4.5:1 in both themes**, naming any pair that drops below. It
+passes. **No second contrast spec was written, and no pair fails** — building one would have been
+duplicated work dressed up as delivery.
+
+**The primitives live in `his-shared`, because five other apps inherit the same gap.**
+
+- `AnnouncerService` — a thin wrapper over the CDK's `LiveAnnouncer`, for an event with no home on
+  screen. It **drops empty messages**: the CDK would clear the region and announce nothing, which
+  reads as a working call at the call site. Politeness is a parameter because it is a judgement —
+  `assertive` interrupts mid-sentence and is for a refused verification, not a routine update.
+  Marking everything assertive teaches people to ignore the channel.
+- `GlLiveRegionComponent` — the declarative form of the scan frame's pattern, **cited in the source
+  as the thing it generalises** rather than a new house style. It is a component and not a directive
+  for one reason: the region must be in the accessibility tree *before* the text lands in it, or the
+  change reads as initial content and is never announced. Hiding is by CSS, never `@if` — removal
+  and `display: none` both silence it.
+- `GlAutofocusDirective` — moves focus onto a panel when it appears, **once**. Re-focusing on later
+  change detection would yank the caret out of whatever the user moved to, which is worse than never
+  focusing. `preventScroll` is on so a control below the fold does not throw away the reader's place.
+
+**The board now says what moved.** It refreshes itself on a timer; a sighted user watches cards move
+and everyone else got silence. The announcement fires **only when a stage count actually changed** and
+never on the first load — a sentence on every tick is noise, and noise on this channel is the same
+failure as a guard that is always red. English and Arabic.
+
+**The ten pages, named, because "the ten main pages" cannot be verified by a reader** of an app with
+thirty-five feature folders: queue board, verification (order review), dispensing (labels), doses,
+dose safety (parameter policies), outpatient, pickup, controlled, compounding, patient profile.
+
+`keyboard-access.spec.ts` guards them in the shape this repo already uses for
+`design-tokens.spec.ts`, and reads what ships rather than what a test bed can construct — ten
+rendered pages would mean stubbing dozens of services, and a stub that fails to construct skips the
+assertion silently. It asserts: the ten files exist (so a rename cannot turn the suite into a guard
+over nothing), **no positive `tabindex`**, no click handler on a plain `div`/`span` without a role
+and a tab stop, **every icon-only `p-button` has an accessible name**, and decorative `pi` icons are
+`aria-hidden`.
+
+**It found one real defect on the verification page**, which is the point of writing it: the button
+that removes a finding was icon-only with no name at all, and there is one per finding — a screen
+reader read "button" several times over and the pharmacist had to guess which. It now names its
+position.
+
+Frontend: new `his-shared/src/lib/a11y/` (announcer, live region, autofocus, 13 specs) exported from
+the public API, with `@angular/cdk` declared as the peer dependency it now is; `queue-board.page.ts`
+announces stage changes; `order-review.page.ts` labels the remove-finding button; new
+`keyboard-access.spec.ts` (5); `board.announce.changed` and `review.removeFinding` in English and
+Arabic.
+
+Verify: `cd frontend && npx nx run-many -t lint test build -p his-shared his-pharmacy
+--configuration=production` — green: lint **0 problems**, `his-shared` **122/122** (was 109),
+`his-pharmacy` **132/132** (was 127), both production builds succeeded.
+
+## HIS-129 · Counting the round trips, and a cut the database makes · 2026-09-23
+
+The controller cut this block to a first slice and named four steps. Three of them landed; the
+fourth has an answer of "none", for a reason worth reading.
+
+**1. The query-count harness, which nothing in the repo had.** A sweep for a `DbCommandInterceptor`
+or anything named QueryCount returned zero hits in `src` and `tests` alike, so "a query-count test
+caps the hottest endpoints" started by building the thing that makes it possible.
+
+- `QueryCountInterceptor` sits on the one seam every provider goes through and counts the commands
+  themselves, so a tripped bound can **print the SQL** — the difference between "expected 5, got 23"
+  and knowing which twenty-three.
+- **It holds no state until a test asks.** The interceptor is registered on the shared SQLite fixture
+  that nearly four hundred test files use; recording every command for all of them would cost memory
+  for nothing. Outside a `QueryCountScope` it is a null check.
+- **Two overlapping scopes are refused, not silently split.** A nested second scope would take the
+  first one's commands and both numbers would be wrong with nobody the wiser. There is a test for it.
+- Registered on **both** fixtures, because the endpoint that most needed a bound does not run on
+  SQLite at all (below).
+
+**2. The follow-up HIS-072 actually left: the worklist's `Limit` now happens in SQL.** It used to
+read every matching row and take the limit in memory.
+
+- Three of the four sort keys translate on every provider. The fourth, `DetectedAt`, is a
+  `DateTimeOffset`, which SQLite cannot `ORDER BY` — so the SQL order ends on `Id` instead.
+- **`Id` is unique, which makes the order total and the cut repeatable.** This matters more than the
+  speed: the old code fed an *unordered* result set into a stable in-memory sort, so which rows
+  survived a tie at the limit boundary could differ between runs. The new version is **more**
+  deterministic than the one it replaces, not less, and a test runs the same query three times and
+  demands the same page.
+- The page is still re-sorted in memory afterwards, purely to put `DetectedAt` back as the last
+  tiebreak. That sorts at most `Limit` rows and cannot change *which* rows are in the page — only
+  their order within it, which is what a pharmacist reads.
+
+**3. Three endpoints carry a bound, and these are the measured counts — not round numbers.** A
+generous bound passes while an N+1 grows underneath it, which is the one thing a bound exists to
+stop. Each test also asserts the count is **unchanged** when the rows grow fifteenfold, which is the
+N+1 check itself.
+
+| Endpoint | Commands | Bound |
+|---|---|---|
+| Stock worklist, 30 lines | **1** | 1 |
+| Queue board, 15 orders (PostgreSQL) | **3** | 3 |
+| Operational dashboard, 22 orders | **9** | 9 |
+
+**The queue board's bound is measured on PostgreSQL because it cannot run on SQLite at all** — its
+`WHERE` compares `StatusChangedAt` to the start of today, and SQLite cannot translate a
+`DateTimeOffset` comparison, so the handler throws before reaching the database. That is
+pre-existing and unrelated to this task; `PharmacyQueueBoardReadTests` already ran on Postgres for
+the same reason.
+
+**4. Indexes: none, and that is the finding.** The block says "any index that step 3 shows is
+missing, **and only those**". Step 3 measures **round trips, not query plans** — it cannot show a
+missing index, and none of the three endpoints revealed one. Adding a migration on speculation would
+be the opposite of what was asked, so none was added and the one plausible candidate is recorded as
+a follow-up for whoever does the p95 sweep with a real `EXPLAIN`.
+
+**On p95, since the block asks:** not measured, and deliberately not invented. These counts come from
+an in-memory SQLite database and a local PostgreSQL clone on a Windows VM. They are round-trip counts,
+not latencies, and nothing here should ever be quoted as one.
+
+Backend: `PharmacyWorklistFeature` orders and cuts in SQL; new `TestDoubles/QueryCountInterceptor.cs`;
+`SqliteInMemoryFixture` and `PostgresFixture` each expose a `QueryCounter`. **No entity, no
+configuration and no migration** — `has-pending-model-changes` reports none, so the Migrations folder
+stays at 347,946 lines across 11 files, 58% of the 600,000 budget.
+
+Tests: new `PharmacyQueryCountTests` (4), `PharmacyQueueBoardQueryCountTests` (1, PostgreSQL) and
+`PharmacyWorklistPagingTests` (4) — the three bounds, the N+1 check at each, `LIMIT` proven present
+in the SQL the handler sent, the same page returned three times over rows tied on every other sort
+key, the open list still in expiry order, the filters still narrowing, overlapping scopes refused,
+and nothing recorded outside a scope.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~QueryCount|FullyQualifiedName~Paging"` — **11/11**, 0 skipped (the PostgreSQL case
+ran rather than skipping).
+
+## HIS-128 · Proving the write path, and a 409 nobody was showing · 2026-09-23
+
+This block shrank twice under the controller's narrowing, and correctly: HIS-099 had already
+tokenised the pharmacy model and `PharmacyConcurrencyTokenTests` answers the coverage question
+permanently by reflection, while `GlobalExceptionHandler` had mapped
+`DbUpdateConcurrencyException` to a 409 long before either of us. Neither is re-done here. Two
+things were genuinely left, and both turned out to be real.
+
+**1. The step nothing covered: does each _handler_ write through the tracked, tokened entity?**
+A handler that read with `AsNoTracking` and re-attached, or used `ExecuteUpdate`, would pass the
+reflection guard and still overwrite a colleague's edit. Twelve of the most collision-prone commands
+now run twice against the same row, through the **real handlers**, and the second writer has to be
+refused.
+
+- **Interleaved, not raced — and that is the stronger test.** Two writers on two threads almost
+  always serialise by luck: no conflict happens, the test passes for the wrong reason, and ten runs
+  later it fails for nobody's. So the collision is *constructed*: two `DbContext` instances over one
+  connection (two scoped contexts, exactly what two concurrent requests get), the second loads the
+  row first and holds it at the version it read — a pharmacist with the screen already open — then
+  the first commits, and only then does the second write. EF hands the second handler the instance it
+  is already tracking, stale token and all. The production race, every time, with no scheduler
+  involved.
+- **The result worth reading:** most pharmacy commands are stopped by their aggregate's own state
+  machine before the token is ever consulted — a second "close" or "verify" is refused because the
+  record has moved on. The token is what protects the **repeatable** commands, the ones a second
+  pharmacist may legitimately run: counting a case line, routing an order. Each test records which
+  of the two guards fired, and every one asserts the invariant that matters: the second writer never
+  silently succeeds.
+- **The gap the token cannot close, pinned rather than papered over.** `IssueToCase` and
+  `AddDestructionLine` *add a child row*, which does not mark the parent modified, so the parent's
+  `RowVersion` never rotates and there is nothing to compare. For two runners adding two different
+  lines that is correct. For a writer adding a line to a parent somebody else has just moved on, only
+  the aggregate's own status check stands there — and it is reading the state that writer loaded. A
+  test now asserts today's behaviour so that changing it is a deliberate act with a failing test
+  attached; closing it means making a child insert touch its parent, which is a design change and was
+  not this task's to make.
+
+**2. The client half was not merely unfinished — it was broken, and it hid a second bug.**
+`errorInterceptor` normalises every failure into an `AppError`, which carries `status`, `title` and
+`detail` and **no `message`**. Every page in this app reads `error?.message`, so that is always
+`undefined` and the page falls back to its own generic text. The server has been sending *"This
+record was changed by someone else since you loaded it. Reload and try again."* the whole time and
+**no user has ever seen it** — they saw "could not save" and pressed the button again, which is
+precisely the wrong thing to do with a conflict.
+
+- New `shared/write-conflict.ts` turns a 409 into a reload instruction, **translated**, because the
+  server writes that sentence in English only. Adopted at the write paths of the twelve commands the
+  new tests cover: the theatre count-back, the controlled register, the kits, the order review.
+- Deliberately narrow: it changes the 409 and nothing else. Surfacing `AppError.detail` for every
+  other failure would put English server text into an Arabic UI across the whole app — a separate
+  problem, recorded as a follow-up with its count.
+- **The second bug it exposed:** the order review's stale-parameter branch read
+  `error.error.title` — the raw `HttpErrorResponse` shape, which never reaches a page. Its own spec
+  hand-built that same shape, so spec and page agreed with each other and both disagreed with the
+  server: the branch could not fire in production. Both are now on the `AppError` shape.
+
+Backend: new `tests/.../PharmacyWriteConcurrencyTests.cs` (12); `PharmacyTestData` gains context-level
+overloads so a test can build several contexts over one connection. **No source change, no new
+entity, no migration** — the twelve handlers all passed.
+
+Frontend: new `shared/write-conflict.ts` and its spec; write paths updated in `case-supply.page.ts`,
+`controlled.page.ts`, `kits.page.ts` and `order-review.page.ts`; `common.changedBySomeoneElse` in
+English and Arabic.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter "FullyQualifiedName~Concurrency"` —
+**18/18** (6 before this task). `npx nx run-many -t lint test build -p his-pharmacy` green, 127 specs.
+
+## HIS-127 · Where every figure came from, and what changed since admission · 2026-09-23
+
+**The rule this task had to get right, and the one the next reader will need:** `MedicationAdministration`
+never rewrites a recorded outcome — its own guard throws once a row has one — so **a correction is a
+new row**, and a dose that was held and then given exists twice. Anything that counts eMAR rows
+counts that dose twice.
+
+- **How a correction is identified, and the honest limitation.** Unlike `LaboratoryResult`, which
+  carries an explicit `CorrectsResultId`, the eMAR row has **no linkage column at all**. So the
+  correction cannot be followed by a pointer; it is identified by the administration event the rows
+  are both about — the slot `(MedicationOrderId, ScheduledAt)`. Nothing in the schema enforces that
+  pair as unique, which is exactly how the second row is representable. Within a slot the **latest
+  row that carries an outcome** wins, ordered by when it was **written** and never by
+  `AdministeredAt`, because a correction usually back-dates the administration time and ordering by
+  it would pick the wrong row precisely when it matters. The rule lives in one place,
+  `AdministrationCorrections`, with its reasoning, so the next feature copies it instead of
+  inventing a second one.
+- **The trade this makes, stated rather than hidden.** Two genuinely separate doses booked on one
+  order at the identical instant would collapse into one. A schedule does not produce that;
+  corrections are routine; and over-counting doses in a medication profile is the dangerous
+  direction of the two errors.
+- **Doses are shown beside chart rows.** `1 dose given, from 2 chart rows` — so the difference a
+  correction makes is visible instead of being quietly absorbed. A row count is never presented as a
+  dose count.
+- **Every figure says where it came from, who recorded it and how old it is.** One `Provenance`
+  shape across home medications, current medications, allergies, laboratory results and
+  administrations. An age of `null` means **no date was recorded**, which is a different statement
+  from "it is new" and reads as one.
+- **Unverified is shown as unverified, not hidden and not promoted.** An allergy nobody confirmed and
+  a laboratory result the lab has not verified are both displayed and both flagged.
+- **What nobody recorded is named.** Empty sections carry a gap instead of reading as reassurance —
+  and "no allergy has ever been recorded" is spelled out as **not** the same as "no known allergies".
+- **The admission delta reports two different things and never conflates them:** what the chart shows
+  (derived from the orders) and what somebody decided (the reconciliation row). Where they disagree
+  — continued at admission with no active order, stopped at admission with one still running — that
+  is surfaced as a **discrepancy** and sorted first, rather than resolved by preferring one, because
+  which of the two is wrong is a clinical question a query cannot answer.
+- **A reconciliation is create-only, so a later decision amends an earlier one.** The latest decision
+  per order wins — the same collapse as the eMAR — and the row says it was amended, so the earlier
+  decision is not silently swallowed.
+- **A home medicine with no decision is `NotReconciled` even when a matching order exists**, because
+  the order might be a coincidence and §43 wants the decision recorded.
+- **Dose, route and frequency are compared, never parsed.** "5 mg" and "5mg" are reported as a
+  change: that is a pharmacist reading two strings that differ, rather than a parser deciding they
+  are the same dose and being wrong about a decimal point.
+- **Both new reads go through the same break-glass gate as the profile** (§47; HIS-099), with a test
+  that says so — a second read path into one chart must not be a way around the first one's gate.
+
+Backend: new `Features/Pharmacy/PatientProfile/MedicationProfileCompletenessFeature.cs`
+(`AdministrationCorrections`, `ProvenanceDto`, `GetMedicationProfileCompletenessQuery`,
+`GetMedicationChangesSinceAdmissionQuery`); two endpoints on `PatientMedicationProfileController`.
+**No new entity, no new permission and no migration** — every figure reads what is already recorded,
+and `has-pending-model-changes` reports none.
+
+Frontend: the patient profile page gains the admission delta (discrepancies first, the decision and
+who made it, amendments marked) and the completeness panel (gaps, home medications, allergies, labs
+and administrations, each line ending in its source, its recorder and its age; a corrected
+administration shows what was recorded before). Both read beside the profile and fail soft, so a user
+without the permission still sees the chart. English and Arabic.
+
+Tests: new `MedicationProfileCorrectionRuleTests` (5, no database — the collapse rule on its own),
+`MedicationProfileCompletenessTests` (7) and `MedicationProfileChangesSinceAdmissionTests` (6): a held
+dose later given is one dose and not two, a back-dated correction still wins, a correction raised but
+not yet recorded does not blank the outcome already on the chart, two slots stay two doses, the same
+slot on different orders is not a correction, every section carries its source and age, an
+unconfirmed allergy is shown and flagged, a corrected laboratory result replaces the one it
+superseded, the gaps are named, break-glass is required, and on the delta: the four classifications,
+the unreconciled gap, both discrepancy directions, and a later decision amending an earlier one.
+Five more frontend specs.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~PatientMedication|FullyQualifiedName~Profile"` — **25/25** (7 before this task).
+`npx nx run-many -t lint test build -p his-pharmacy` green, 123 specs.
+
+## HIS-126 · What the theatre was given, and what came back · 2026-09-23
+
+**The load-bearing decision, and the one a later reader is most likely to undo:** the case supply
+record keeps its **own counted quantities**, deliberately duplicating what the anaesthetic chart
+already records — because `AnaesthesiaEvent.Dose` is a **string**, so it cannot be summed, and a
+variance report built by parsing free text would be confidently wrong in a record that ends in a
+controlled-drug register. The chart stays the clinical narrative and is never written from here.
+
+- **Where the two can be compared without arithmetic, they are.** A `MedicationGiven` event for a
+  medicine with no issued line is surfaced: a **presence check**, not a sum. It catches the real and
+  common case — something was given that the pharmacy never sent, so it came from somewhere nobody
+  has accounted for. The dose on that event is shown as written and never parsed.
+- **Linked to the EMR's `SurgeryCase`.** No pharmacy-side case entity: the theatre list already has
+  one, and two would disagree about when a case started.
+- **The four quantities are counted, never derived.** Issued, used, wasted, returned — and the
+  variance is what is left over. Inferring any one from the others would make the variance always
+  zero, which is the single thing this record must never do.
+- **A negative variance is still a discrepancy.** A theatre returning more than it was given is as
+  much a question as one returning less, so it is reported rather than clamped.
+- **Close is refused while any variance is unexplained.** A case that closes with medicine
+  unaccounted for is exactly what §14 exists to prevent, and for a controlled line it is what the
+  register exists to prevent.
+- **A second trip for the same product is more of the same line, not a second line.** The count at
+  the end is per product; two lines would make the anaesthetist count the same vial twice.
+- **The controlled half reuses HIS-090 rather than inventing a third attestation.** The anaesthetist
+  counts, a second person witnesses, they can never be the same person, and at close the used and
+  wasted quantities become a `ControlledDrugRegisterEntry`. What came back is not a register
+  movement here — it re-enters by the ordinary return path.
+- **Whether a medicine is controlled is copied onto the line at issue**, because that is what governs
+  this record: a concept reclassified next year must not change how last year's case was counted.
+
+Backend: new `Domain/Entities/Pharmacy/CaseSupply.cs` (`CaseSupply`, `CaseSupplyLine`,
+`CaseSupplyStatus`); new `Features/Pharmacy/CaseSupply/CaseSupplyFeature.cs` (open, issue, account,
+reconcile, close, and the read with the given-but-not-issued check); new
+`Configurations/Pharmacy/CaseSupplyConfiguration.cs`; new `PharmacyCaseSupplyController`; three
+seeded permissions. Migration `AddCaseSupply` — Migrations folder **295,559 lines across 9 files →
+347,946 across 11**, 58% of the 600,000 budget.
+
+Frontend: new handheld `case-supply.page.ts` — one line at a time with thumb-sized number pads, the
+variance shown the moment it appears with its reason required, the witness named where a controlled
+medicine was carried, and the chart's unissued medicines warned about at the top. English and Arabic.
+
+Tests: new `CaseSupplyRuleTests` (9) and `CaseSupplyTests` (7) — the variance arithmetic with
+nothing inferred, a negative variance, the second trip merging, two signatures that must differ, no
+witness needed without a controlled line, close refused then allowed, close before counting refused,
+nothing to explain on a balanced line, a closed record refusing both issue and cancel, the register
+entry carrying the count and the witness, an uncontrolled case writing nothing to the register, the
+witness requirement through the handler, the presence check firing and not firing, and one live
+supply record per case.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~CaseSupply|FullyQualifiedName~Controlled"` — **66/66 on the first run** (50
+before this task). `npx nx run-many -t lint test build -p his-pharmacy` green.
+
+## HIS-125 · What will bite, and when · 2026-09-23
+
+- **A projection, not a second shortage record.** `MedicationShortage`'s own summary says it is "a
+  governance record, **not a stock reading**" — it holds the fact that a supplier has stopped
+  shipping, which Inventory cannot know. A projected time-to-shortage *is* a stock reading, so it
+  lives in a query and the declared shortage stays a governance row. The board shows both, side by
+  side, and the projection reports `HasDeclaredShortage` without letting it change the arithmetic.
+- **Its own grading, because `ShortageSeverity` exists twice with different ordinals.** Pharmacy's
+  `Critical = 2`; the Inventory report DTO's `Critical = 0`. The same word serialises to a different
+  number depending on which one a caller binds. `ShortageProjectionGrade` shares no member name with
+  either, **and a test asserts both the ordinal collision and the absence of overlap** — so nobody
+  later "simplifies" the projection onto one of them.
+- **Two double-counts, not one.** The block warned about reservations and was right: a hard hold has
+  **already** moved stock out of Available, so counting the same order's requested quantity as
+  demand subtracts it twice. But **"ordered" is not "coming"** either — a purchase-order line
+  received in full is already on the shelf. Open inbound is **ordered minus received**, floored at
+  zero, read from `PurchaseOrderLine.ReceivedQuantity` rather than by re-summing goods-receipt
+  lines, which would drift the first time a receipt was voided.
+- **Only an approved, sent or partly-received order counts as supply.** An order nobody has approved
+  is a wish, and telling a pharmacist they are covered by stock that was never ordered is how a
+  board earns being ignored.
+- **"Nothing issued recently" is `Unknown`, not `Covered`.** An item nobody has used might be dead
+  stock or might be one nobody has needed yet, and "covered" promises a supply nobody has measured.
+  `DaysUntilShortage` returns **null** rather than a large number standing in for "never", because a
+  sort by time-to-shortage would otherwise bury a real risk under an item nobody has touched —
+  `Unknown` sorts last for the same reason.
+- **The consumption rate is Inventory's, through the gateway.** `AverageDailyConsumption` is already
+  measured from the ledger and already read by the pharmacy board; a second calculation here would
+  eventually disagree with the replenishment page about the same item.
+- **Projected supply is not floored at zero.** A board that clamps cannot tell "just enough" from
+  "short by two hundred".
+
+Backend: new `Features/Pharmacy/Shortages/ShortageProjectionFeature.cs` (`ShortageProjectionGrade`,
+`ShortageProjection`, `ProjectedShortageQuery`); one endpoint on `ShortagesAndRecallsController`.
+No migration and no change to `MedicationShortage` — every figure reads what is already recorded.
+
+Tests: new `ShortageProjectionMathTests` (7, pure) and `ShortageProjectionQueryTests` (6, against
+**real Postgres**) — open inbound as ordered-minus-received including an over-receipt, the statuses
+that count, supply arithmetic, the null-not-covered rule, the grade boundaries, the
+`ShortageSeverity` collision, and on the database: an order that already holds a reservation counted
+once rather than twice, one without a reservation counted as demand, a **partial receipt** counting
+only the remainder, a draft order counting as nothing, `Unknown` for an unmeasured item, and a
+declared shortage shown beside the projection without changing it.
+
+The query tests are `[RequiresPostgresFact]` because the projection reads Inventory's
+`GetStockCoverAsync`, which does not translate on SQLite — the same reason Inventory's own
+`StockCoverQueryTests` are.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Shortage|FullyQualifiedName~Projection"` — **53/53** (40 before this task).
+
+## HIS-124 · The stock that was destroyed actually leaves the ledger · 2026-09-23
+
+- **The disposal leg the gateway never had.** `IInventoryStockGateway` had Issue, Return,
+  ReverseIssue, Reserve, Quarantine and Transfer — and no way to write stock off. `DisposeAsync`
+  creates, approves and disposes an Inventory `DisposalRequest` in one call, the same shape
+  `CreateStockTransferAsync` uses and for the same stated reason: **the approval it stands for has
+  already happened** on the caller's side. Inventory still owns the ledger and keeps its own record,
+  so a write-off raised from Pharmacy and one raised from the store look identical in its reports.
+- **The amendment expected the Inventory side to need building too. It did not.**
+  `DisposalRequest`, `RecordDisposalCommand` and `InventoryTransactionType.DisposalOut` all already
+  existed and were correct — **only the port was missing**. Nothing in Inventory was changed.
+- **HIS-090 is retrofitted, and the gap it closes is a real one.** Confirming a controlled
+  destruction now posts a `DisposalOut` out of Quarantine. Until now **the register entry was the
+  only record that the quantity was gone**: Inventory carried the drug as quarantined stock for
+  ever, so the ledger and the controlled register disagreed permanently about a controlled drug.
+- **Idempotent on a stable per-line key, checked before anything is written.** A disposal has no
+  reversing entry, so a retry that posted a second one would destroy stock nobody destroyed.
+- **Destroying more than is there is refused, not clamped.** A quarantine hold takes what it can
+  find; a write-off must not, because clamping would leave the certificate and the ledger
+  disagreeing about what was burned.
+- **A batch, not a row per item**, because that is how destruction happens: a trolley is burned in
+  one visit by one person with one witness. **The reason is per line** — one trolley holds expired
+  stock, damaged stock and a fridge failure's worth of vaccine, and a report calling them all
+  "expired" is one nobody can act on.
+- **The witness rule is policy, not ceremony.** Always for a high-alert or hazardous medicine, and
+  above a value threshold for anything else — a rule that makes a pharmacist find a colleague for
+  four expired paracetamol is one people work around, and a witness rule people work around protects
+  nothing. Where a witness is required it can never be the person authorising.
+- **Controlled stock is refused in this chain**, because HIS-090's records a collection witness, a
+  destruction store and a register entry; letting it through here would give it a second, weaker
+  path.
+- **Certificates are attachments now, on both chains**, and **the old strings stay readable beside
+  the new field**. For a destruction recorded before HIS-092 existed, that string is the only
+  evidence it has; migrating it away to a placeholder row would have been tidier and worse.
+- **Waste certificates get their own classification.** `DestructionCertificate` maps to
+  `pharmacy:controlled:read`/`:destroy`; requiring controlled-drug rights to file the certificate
+  for four boxes of expired paracetamol would either block ordinary work or push controlled-drug
+  access at people who do not need it. The classification is what decides who may see a document,
+  so two documents with different audiences are two classifications.
+
+**An existing test caught a real error in the new gateway.**
+`ControlledCustodyTests.TheDestructionChain_RunsShelfToCertificate_AndTakesTwoDifferentWitnesses`
+failed because `DisposeAsync` passed the witness as the disposer as well, collapsing Inventory's own
+"a witness is someone other than the person disposing" rule into one field. The request now carries
+both people separately.
+
+Backend: new `Domain/Entities/Pharmacy/DestructionBatch.cs` (`DestructionBatch`,
+`DestructionBatchLine`, `DestructionBatchStatus`); new
+`Features/Pharmacy/Destruction/DestructionBatchFeature.cs` (`DestructionWitnessPolicy`, open/add
+line/authorise/destroy/attach-certificate, the batch list and the waste report); new
+`Configurations/Pharmacy/DestructionBatchConfiguration.cs`; new `PharmacyDestructionController`;
+`IInventoryStockGateway.DisposeAsync` with `StockDisposalRequest`/`StockDisposalHandle`;
+`ControlledDestruction.CertificateAttachmentId` + `AttachCertificate`, and its destroy handler now
+posting the write-off; `PharmacyAttachmentClassification.WasteDestructionCertificate`; three seeded
+permissions. Migration `AddDestructionBatches` — Migrations folder **243,436 lines across 7 files
+→ 295,559 across 9**, 49% of the 600,000 budget.
+
+Tests: new `DestructionWitnessRuleTests` (7) and `DestructionBatchTests` (6) — the witness rules,
+the batch arithmetic with a reason per line, a batch that cannot be destroyed until every line's
+disposal is posted, the stable source key, the stock actually leaving the ledger with Inventory's
+own `DisposalRequest` marked Disposed, a second destroy posting nothing, controlled stock refused,
+over-quantity refused rather than clamped, and the waste report grouped by reason with the
+controlled half counted beside it.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Destruction|FullyQualifiedName~Waste"` — **22/22** (9 before this task).
+
+## HIS-123 · Which loud rules are earning it · 2026-09-23
+
+**The pre-check identified the one way this feature could do harm, and the whole design is built
+around it: a rule with no data is not a rule nobody minds.** Eight of the twelve `CdsRuleKind`
+values — Renal, Age, Pregnancy, Route, Monitoring, Formulary, Controlled, LookAlike — have no
+`ClinicalAlertType` at all. Built naively, the first thing this feature would recommend is demoting
+the renal, pregnancy, controlled and look-alike checks, on no evidence, because none can exist.
+
+- **"No data" is a distinct state from a measured 0%, everywhere.** `OverrideRate` is **null** for a
+  rule that never fired, never zero; every kind gets a row so an absent one cannot read as "fine";
+  and the explanation distinguishes "nothing fired this period" from "nothing can ever fire".
+- **A demotion proposal is impossible without evidence, and the rule lives in two places.**
+  `AlertFatigueRules.ShouldProposeDemotion` returns false for zero fires under *any* threshold, and
+  `CdsDemotionProposal.Raise` throws — so it cannot be reached around the handler. Both are tested.
+- **A high rate on too few fires is not evidence either.** Two overrides out of two is 100% and means
+  nothing; there is a minimum-volume floor beside the rate threshold.
+
+**The pre-check was half right about where the numbers come from, and the correction matters.** It
+says the raw material "is not in Pharmacy" and to read `ClinicalAlert`. For the **coded override
+reasons** that is exactly right and this reads them, with no second pharmacy-side override record.
+But **fire counts and override counts are already pharmacy-side**: HIS-087's
+`VerificationRuleEvaluation` records every rule that judged a signature, with `WasOverridden`, the
+`CdsRuleId` and `CdsRuleVersion` in force. That source is better for this purpose and is the one
+used, because it covers **all twelve kinds** rather than the four with an alert stream, and it is
+already attributed to the rule version. The alert join supplies the reason mix only, and only where
+a stream exists.
+
+- **The `CdsRuleKind` → `ClinicalAlertType` map is written down in one place**, with the eight
+  unmapped kinds named as a set rather than left to be inferred from a missing dictionary entry. A
+  test asserts every kind is *either* mapped *or* named — so a thirteenth kind nobody classified
+  fails immediately.
+- **Severity is the pharmacy's four-value `VerificationIssueSeverity`, and the DTO says so.** The
+  EMR's `ClinicalAlertSeverity` has three values graded differently; this report groups by the scale
+  the rule is actually configured in, because that is the scale a demotion changes.
+- **Evidence is frozen onto the proposal at the version it was measured against.** Counts move with
+  every verification, so a proposal pointing at a live query would change its own justification while
+  a committee read it — and a verification from last month has to stay explicable against last
+  month's rule.
+- **A demotion is a governed change, not a setting somebody turns down.** Accepting carries it out
+  through the ordinary `SaveCdsRuleCommand` path, so the rule gains a new version like any other,
+  and the proposal records which version resulted. A decision needs a reason either way, and a
+  decided proposal cannot be decided twice.
+- **A proposal must make the rule quieter or it is refused.** Raising severity is a different
+  decision with a different burden of proof, and letting it through here would launder it as
+  alert-fatigue work.
+
+- **The report is facility-scoped, and a standing guard is what said so.** `AlertFatigueReportQuery`
+  ends in `ReportQuery` and carries a `Guid? FacilityId`, so `FacilityScopeCoverageTests` failed until
+  it implemented `IPharmacyFacilityScopedQuery` with a **settable** property — `FacilityScopeBehavior`
+  corrects it in place before the handler sees it, so a caller cannot read another site by asking for
+  it. Override rates are governance evidence about how one site’s pharmacists work; cross-site
+  reading takes `pharmacy:orders:cross-facility:read`.
+
+Backend: new `Domain/Entities/Pharmacy/CdsDemotionProposal.cs`; new
+`Features/Pharmacy/Cds/AlertFatigueFeature.cs` (`CdsAlertTypeMap`, `AlertFatigueRules`,
+`AlertFatigueReportQuery`, `ProposeCdsDemotionCommand`, `DecideCdsDemotionCommand`,
+`CdsDemotionProposalsQuery`); new `Configurations/Pharmacy/CdsDemotionProposalConfiguration.cs` with
+one open proposal per kind; four endpoints on `PharmacyCdsController`. Migration
+`AddCdsDemotionProposals`.
+
+Tests: new `CdsAlertFatigueRuleTests` (6), `CdsDemotionProposalTests` (6) and
+`AlertFatigueReportTests` (3) — the null-not-zero rate, a demotion never proposed without data under
+any threshold, a high rate on too few fires, the inclusive threshold, the eight unmapped kinds named
+and every kind classified, the quieter-or-refused rule, the frozen evidence with its rule version,
+a decision needing a reason and refusing to be made twice, an acceptance naming the version it
+produced, and the rollup on an empty database reporting twelve "no data" rows and zero candidates.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Cds|FullyQualifiedName~AlertFatigue"` — **23/23** (8 before this task).
+
+## HIS-122 · Turnaround at the tail, and the journey a patient actually waits · 2026-09-23
+
+**The amendment asked which of its five items were already done. Answer: none of them — only the
+base reports existed.** `GetTurnaroundReportQuery` and `WorkloadRowDto` are real, exactly as the
+amendment says, and both are left in place; p90/p99, the outpatient journey, the staff and location
+filters, the localised export and the percentile tests were all missing.
+
+- **p90 and p99 sit beside the mean and the median, not instead of them.** Three numbers answering
+  three questions: the mean moves when any value moves, the median says what a typical order did,
+  and the tail is what actually breaks a turnaround target. HIS-100's report keeps its mean and
+  median untouched, and a test asserts the new p50 equals its median for the same orders.
+- **Nearest-rank percentiles, deliberately.** The answer is always a value somebody actually waited.
+  Interpolating between two orders produces a number no order experienced, and a manager reading
+  "p90 = 47.5 minutes" is entitled to assume some order took about 47.5 minutes.
+- **An empty sample is null, never zero.** "Nothing happened" and "everything was instant" are
+  opposite facts, and a chart cannot tell them apart once both are 0.
+- **Every step carries the volume behind it.** A p99 over four orders is a different claim from a
+  p99 over four thousand, and the percentile cannot be read safely without the count.
+- **The outpatient journey is its own report**, not a column on the order turnaround: received,
+  filled, collected. Three steps rather than one total, because the remedies differ — a slow fill is
+  a pharmacy problem and a slow collection is a patient who has not come to the counter, and one
+  combined number hides which is happening. **The collection step is the part a patient experiences
+  and no order-level figure measures it at all.**
+- **The clock starts where the pharmacy's knowledge starts, and the doc says so.**
+  `OutpatientPrescription` keeps `ValidFrom` as a **date** and has no prescribed-at instant, so a
+  minutes-level "written to filled" is not measurable. The order's `ReceivedAt` is a real business
+  instant and is the earliest honest anchor; using the row's audit `CreatedAt` would look like an
+  answer and be an artefact of when a record happened to be saved — the same mistake HIS-121 caught
+  in its recall window.
+- **An intervention has no location, so a location-scoped workload drops it rather than guessing.** A
+  count that silently means "everywhere" inside a report the reader has scoped to one pharmacy is
+  worse than an absent one.
+- **Pharmacy CSV exports have Arabic headers for the first time.** HIS-051's export machinery has
+  existed since then, but **only Inventory had column maps** — a pharmacy list asked for as CSV came
+  back with whatever the serializer chose. The new maps are reflected from the row DTO, so the
+  file's columns are the page's columns in the page's order, and the guard fails if a new column has
+  no label. Adding them immediately surfaced nineteen unlabelled columns, which is the guard working.
+
+Backend: new `Features/Pharmacy/Analytics/TurnaroundPercentilesFeature.cs` (`PercentileMath`,
+`TurnaroundStepDto`, `GetTurnaroundPercentilesQuery`, `GetOutpatientTurnaroundQuery`,
+`TurnaroundSteps`); new `Features/Pharmacy/Exports/PharmacyExportMaps.cs` registered in DI;
+nineteen new labels in `ExportLabels`; `GetWorkloadReportQuery` gains `PharmacyLocationId` and
+`UserId`; two endpoints on `PharmacyAnalyticsController` and two filters on its workload endpoint.
+No migration — every figure reads what is already recorded.
+
+Tests: new `TurnaroundPercentileMathTests` (6, known inputs worked out by hand) and
+`TurnaroundAndWorkloadExportMapTests` (2), plus six in `PharmacyAnalyticsTests` for the percentile
+report agreeing with the report beside it, an empty period reporting no steps rather than zeroes,
+the pharmacist and location filters, a backwards period refused, and the workload filters.
+**The test names were chosen to fall inside this task's own Verify filter** — the first draft did
+not, so the acceptance gate ran five fewer tests than it appeared to.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Turnaround|FullyQualifiedName~Workload"` — **19/19** (5 before this task).
+
+## HIS-121 · Consumption, cut the other four ways · 2026-09-23
+
+- **HIS-100's consumption report is untouched.** It already answers §46.3 per medication concept,
+  with returned and wasted reported beside dispensed rather than folded into it, and the amendment
+  was right to say so. What was missing is the rest of the section.
+- **One reader behind every figure, and a test that proves it.** Each new cut goes through
+  `ConsumptionReader`, so a figure and its drill-through cannot disagree — and
+  `GroupedByMedication_IsTheSameArithmeticAsTheReportHis100AlreadyServes` asserts row for row that
+  the new per-medication grouping equals the existing report. Five independently written sums that
+  each decide for themselves what "dispensed in June" means is exactly how a total stops matching
+  the report next to it.
+- **Four cuts: medication, product, location, department.** Department comes from the encounter's
+  `DepartmentItemId` — the reference id, never the legacy free-text field beside it, because a
+  report grouped on typed names cannot be totalled.
+- **A dispense with no department gets its own row rather than vanishing.** "Unattributed" is an
+  awkward row; a report whose rows do not add up to its own total is worse.
+- **Movers are ranked once and read from both ends**, and only medicines that actually moved are
+  ranked. A medicine nobody dispensed is an absence, not a slow mover, and filling the slow list
+  with the catalogue's untouched half buries the ones that moved a little — which are the
+  interesting case. The slow end keeps its rank in the full ordering, so a reader sees "48 of 50"
+  rather than "1st slowest", which reads like the opposite of what it is.
+- **The drill uses the same reader and the same key function as the figure**, so "the rows behind
+  this number" is true by construction rather than by a second query somebody has to keep in step.
+
+**Two things §46.3 asks for that this repo cannot honestly answer, both reported rather than faked:**
+
+- **Stock-out frequency is not computable.** `PharmacyStockWorklistItem` keeps one row per location,
+  item and kind, and `Evaluate` reopens a resolved row by **overwriting** `DetectedAt` — so an item
+  that stocked out five times is indistinguishable from one that stocked out once. The ledger cannot
+  supply it either: `InventoryTransaction` stores the movement, not the balance after it, so
+  counting crossings to zero means replaying every transaction for every item rather than running
+  one grouped query. Shipped instead: **what is out now and how long each has been out**, with the
+  limitation stated in the DTO's own doc and on the screen. A "frequency" derived from one surviving
+  detection time would be a number that looks like an answer and is not one.
+- **There is no service line in this system.** No entity, no catalog, no field — the nearest thing is
+  the `specialty` catalog, and a specialty is not a service line. Inventing one is reference-data
+  design, not a query, so it is named as a gap rather than guessed at.
+
+- **Recall exposure is windowed on the recall's announcement date, not the follow-up row's
+  `CreatedAt`.** The first version used the audit stamp and a test caught it: that is infrastructure,
+  and a backfilled or regenerated follow-up would have moved a recall into a different month.
+
+Backend: new `Features/Pharmacy/Analytics/ConsumptionAnalyticsFeature.cs` — `ConsumptionDimension`,
+`ConsumptionReader`, `GetConsumptionByDimensionQuery`, `GetMedicationMoversQuery`,
+`GetConsumptionDrillQuery`, `GetStockOutExposureQuery`, `GetRecallExposureQuery`; five endpoints on
+`PharmacyAnalyticsController`. No migration — every figure reads what is already recorded.
+
+Frontend: the analytics page gains the grouped table with a dimension picker and a per-row drill
+dialog, the ranked movers, the stock-out list with its limitation written on it, and recall
+exposure by how the lot left. English and Arabic.
+
+Tests: new `ConsumptionAnalyticsShapeTests` — eleven, one per figure as the task asks, plus the
+agreement test above: the product cut splitting what the medication cut combines and both totalling
+the same, location and department reading structured ids, the unattributed row adding up, the window
+excluding May on every cut, a backwards period refused rather than quietly empty, movers ranking
+only what moved, the drill totalling to its figure, an empty drill being an answer rather than an
+error, stock-outs reporting only what is open, and recall exposure keeping retrieved apart from
+outstanding.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Consumption|FullyQualifiedName~ReportQueryShape"` — **73/73** (62 before this
+task). `npx nx run-many -t lint test build -p his-pharmacy` green.
+
+## HIS-120 · The first dose nobody is waiting for any more · 2026-09-22
+
+- **The whole task is about silence, and that is why it is a sweep.** HIS-094 reconciles doses the
+  ward said something about — its inbox is driven by `MedicationAdministrationRecordedDomainEvent`,
+  which only fires from `RecordGiven`/`RecordNotGiven`. **A first dose that is verified, dispensed
+  and then simply never given raises no event at all**, so reconciliation is structurally blind to
+  it. Nothing woken by an event can catch that; the only way is to go and look, so the work is an
+  idempotent command run on a five-minute timer.
+- **The clock starts at verification**, in the same transaction as the pharmacist's signature — so
+  an order cannot be verified without the clock starting — and stops when the eMAR records the dose
+  given. `FirstDoseTracking` is a pharmacy-side row: **pharmacy does not write the MAR**, it reads
+  it, which three existing class docs say outright.
+- **The SLA is per priority and a whole journey**, verification to administration, not one board
+  stage. It reuses the queue board's convention that **a priority with no figure is never late**
+  rather than instantly late — a number a hospital has not set must not silently become zero and
+  paint every order red.
+- **Escalate exactly once, and the guard is on the row.** `Breach` and `Escalate` each return true
+  only on the transition, so a second sweep — or a second process running one — cannot tell anybody
+  again. An escalation that repeats every five minutes is one people learn to ignore, which is worse
+  than none.
+- **The escalation says whose problem it is.** `IsPharmacySide` distinguishes an order still
+  undispensed from one sitting on the ward untouched. "Late" without "whose" produces a list both
+  sides assume is the other's.
+- **Two closures that are decisions, not gaps.** A discontinued, cancelled or rejected order closes
+  the row **without a breach** — nobody is waiting for it — and so does a coded not-given outcome,
+  because at that point the ward has spoken and HIS-094 owns what happens to the medicine. Counting
+  either as late is how a worklist becomes something people close without reading.
+- **The missed-dose worklist is deliberately not HIS-094's list.** That one is doses the ward
+  recorded an outcome for; this one is scheduled doses nobody has touched. Different remedies, so
+  merging them would hide the one that needs chasing behind the one that needs accounting. Both
+  respect the same round window: a dose is not late the minute its time passes.
+- **No roster was invented.** The escalation is an `AlertCatalog` entry routed by the existing
+  role-based alert rules, exactly as the task's pre-check requires. HIS-091 hit the same wall for
+  STAT orders and shipped the lane with no notification; the difference here is that a role-based
+  recipient set already exists to send to.
+
+Backend: new `Domain/Entities/Pharmacy/FirstDoseTracking.cs` (`FirstDoseTracking`,
+`FirstDoseStage`, `FirstDoseRules`); new `FirstDoseOverdueDomainEvent`; new
+`Features/Pharmacy/Doses/FirstDoseFeature.cs` (the two worklists, `SweepFirstDosesCommand`,
+`FirstDoseClock`); `FirstDoseSlaOptions` on `PharmacyOptions` beside the queue board's;
+`FirstDoseClock.StartAsync` called from `VerificationFeature`; new
+`FirstDoseTrackingConfiguration`; new `Services/FirstDoseSweepHostedService.cs`; two endpoints on
+`PharmacyDosesController`; `PharmacyEventTypes.FirstDoseOverdue` with its outbox handler, envelope
+and `AlertCatalog` entry. Migration `AddFirstDoseTracking`.
+
+Tests: new `FirstDoseRulesTests` (6, pure) and `FirstDoseTests` (10) — the clock not restarting on
+re-verification, an outpatient order not starting one at all, a STAT breach escalating once and
+staying once, a routine order not being late at the hour a STAT one is, administration closing the
+row, a discontinued order and a ward refusal both closing it without a breach, the worklist naming
+the stage and who is holding it up, a silent scheduled dose reaching the missed list, and both a
+dose inside its round and one the ward answered staying off it.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~FirstDose|FullyQualifiedName~DoseDisposition"` — **22/22 on the first run**
+(10 before this task).
+
+## HIS-141 · Baseline3: the migration history is one file again · 2026-09-22
+
+- **688,287 lines across 25 files → 140,571 across 3.** Phase 16's eleven migrations took the folder
+  past HIS-135's 600,000-line budget, which exists because 188 Designer files once put Roslyn over
+  3 GB and the production box OOM-killed `csc` on every deploy. `Baseline3` retires
+  `Baseline2` and the eleven after it.
+- **This is what the guard working looks like.** HIS-118's whole-suite run caught the breach the day
+  it happened and the squash followed one task later. The previous one (HIS-134) followed its breach
+  by **thirty** tasks, because every task in between verified with a narrow `--filter` that never
+  touched `MigrationBaselineTests`. Same guard, same recipe; the difference is entirely the
+  standing rule that a task's evidence is the whole run.
+- **The six GIN indexes were carried by hand again.** A baseline is generated **from the model**, so
+  the `pg_trgm` expression indexes created by raw SQL in HIS-071 are not in it and every squash
+  drops them silently — nothing fails, the medication picker's `lower(name) LIKE '%term%'` just
+  becomes a sequential scan of the whole catalogue. They are hand-added to `Baseline3.Up()`/`Down()`
+  with the reason, and `FreshDatabase_FromTheBaseline_HasTheSchema_TheLegacyMigrationsProduce` is
+  what would have caught the omission, as it did in HIS-134.
+- **The other raw SQL was checked and deliberately not carried.** Three of the eleven retired
+  migrations run `migrationBuilder.Sql`, and all three are **data backfills** — a database built
+  from `Baseline3` has no rows for them to fix. Carrying them would have been wrong, not merely
+  unnecessary.
+- **The deploy chain is six scripts, not five.** The task block said five, quoting my own arithmetic
+  from the HIS-118 escalation; it was wrong. **Each link costs two files**, an idempotent script and
+  an adopt script, so a third link takes the chain from four to six. `deploy.yml` names every script
+  literally in two places — the `scp` source list and the `apply` calls — and both are updated,
+  which is the failure HIS-134's mid-task note warned about.
+- **The standing ordering trap holds at every link**: `adopt-baseline-N.sql` runs **before**
+  `migrate-baseline-N-idempotent.sql`, because that script's first section is baseline N's own
+  `CREATE TABLE`s guarded on baseline N being absent from the history.
+- **The budget is untouched.** HIS-135 derived 600,000 from the compile ceiling with evidence; a
+  squash that lands at 140,571 is a reason to leave it alone, not to raise it. That leaves roughly
+  **nine migrations** of headroom at the measured ~51 k a migration now costs.
+
+Backend: new migration `20260922175616_Baseline3` replacing `20260922012142_Baseline2` and the
+eleven after it; new `deploy/baseline-2-migration-ids.txt`, `deploy/migrate-baseline-2-idempotent.sql`
+and `deploy/adopt-baseline-3.sql`, all three kept forever; `.github/workflows/deploy.yml` uploads and
+applies six scripts in order, with a comment per link.
+
+Tests: `MigrationBaselineTests` gains a third link — **13 → 17 tests**. New: the Phase 16 id list is
+ordered, distinct, twelve, non-overlapping with the two earlier links and sorting before
+`Baseline3`; its idempotent script inserts exactly those twelve ids and not the new baseline;
+`adopt-baseline-3.sql`'s three constants match the assembly and the id list; and a database stopped
+**mid-Phase-16** is refused by the third adopt script until the idempotent script catches it up. The
+existing Postgres-backed chain tests now run all six steps, and the schema-equivalence test compares
+`Baseline3` against a database built by all 228 retired migrations in turn. The history assertions
+were already generalised to `AllMigrations()` / `.Skip(1)` in HIS-105, so they needed no change —
+which is what that generalisation was for.
+
+Docs: `docs/backend/Shared/migrations.md` — three links, the six-script deploy order, the "a link
+costs two files" rule, the five database states the chain handles, and what HIS-141 checked about
+raw SQL.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~MigrationBaseline"` — **17/17, 0 skipped**, so the Postgres-backed tests really
+ran. `has-pending-model-changes: none`.
+
+## HIS-119 · The leaflet the patient was handed, named · 2026-09-22
+
+- **A governed leaflet is not the instruction sheet §13 already prints.** That one
+  (`MedicationInstructionsFeature`) is rendered from the structured order and the catalogue every
+  time it is asked for, and has no version to record. §31 asks for something else: a document the
+  hospital wrote, approved and version-controlled, so that **"which leaflet did this patient get"
+  has an answer months later**. Both now exist, and the difference is written into the class doc of
+  each so the next reader does not collapse them.
+- **The counselling record names the version, not the leaflet.** Revising a leaflet must not
+  retroactively change what a patient was handed, so `CounselingRecord.PatientLeafletVersionId`
+  points at an immutable published revision. The handler checks it is published rather than trusting
+  the client: the whole value of the field is that it is still true in three years.
+- **A missing leaflet is visible, not silent.** The selection never comes back empty-handed. It
+  returns one of four outcomes, and the three failures are **kept apart because their remedies
+  differ**: nobody has written one (`NoLeafletAtAll`), one exists but not in this language
+  (`NoLeafletInThatLanguage`, and the message names the languages that do exist), or one exists in
+  this language with nothing published yet (`NoPublishedVersion`). Collapsing those three would send
+  a pharmacist to write a leaflet that is already sitting in draft.
+- **The medicine's own leaflet beats its class's**, and within a leaflet the newest published version
+  wins — deliberately the same specificity ordering HIS-097's substitution rules use, for the same
+  reason. A class leaflet is still handed over when there is no specific one: general beats none.
+- **An interpreted conversation has no leaflet.** `CounselingLanguage.Interpreted` describes how a
+  conversation happened, not a language a document is written in, so a leaflet cannot be created in
+  it and selecting for it says so. Handing over the English leaflet because the interpreter spoke
+  English would give the patient a document they cannot read and let the record claim otherwise.
+- **A version with no document cannot be published**, which is the one check that stops a pharmacist
+  "handing over" nothing; and **a published version is frozen** — a revision is a new version.
+- **A counselling that did not happen cannot have handed over a leaflet.** Recording one against a
+  refusal would make the refusal read as a partial success and the counter would stop chasing it.
+  Enforced on the entity as well as in the validator, so it does not live only where a caller can
+  skip it.
+- **A retired version is retired, never deleted**, and the foreign key is `Restrict` for the same
+  reason: a patient was handed it, and that record has to keep resolving.
+
+Backend: new `Domain/Entities/Pharmacy/PatientLeaflet.cs` (`PatientLeaflet`,
+`PatientLeafletVersion`); `CounselingRecord.PatientLeafletVersionId` with its guard;
+`PharmacyAttachmentOwner.PatientLeafletVersion`; new
+`Features/Pharmacy/Pickup/PatientLeafletFeature.cs` (`PatientLeafletSelector`, the per-dispense
+selection, leaflet and version governance, the library query); new
+`Configurations/Pharmacy/PatientLeafletConfigurations.cs` with one leaflet per subject per language;
+seven endpoints on `PharmacyPickupController`. Migration `AddPatientLeaflets`.
+
+Frontend: new `leaflets/leaflets.page.ts` — the leaflet library with its whole version history,
+draft/attach/publish/retire, and a subject picked from the medication catalogue or the
+`therapeutic-class` catalog, never typed. The document is an ordinary HIS-092 attachment classified
+`CounselingMaterial`. English and Arabic.
+
+Tests: new `PatientLeafletTests` — twelve, covering the subject rule, the interpreted refusal, the
+unpublishable empty version, version numbering, the wrong document classification, the duplicate
+subject, all three kinds of missing, specificity, supersession and retirement. Four more in
+`PickupAndCounselingTests` for the hand-over link: the record naming the exact version, the refusal
+that cannot carry one, the draft that cannot be handed over, and a dispense reporting its gaps per
+medication.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Counseling|FullyQualifiedName~Leaflet"` — **25/25** (12 before this task).
+`npx nx run-many -t lint test build -p his-pharmacy` green.
+
+## HIS-118 · An interchange that says what the dose becomes · 2026-09-22
+
+- **Built on HIS-097, not beside it.** The decision comes from `SubstitutionGate.ResolveAsync`, so
+  "most specific wins" is resolved in **exactly one place** — a second, differently-ordered resolution
+  would have been the worst outcome of this task. The prescriber's agreement is HIS-097's
+  `SubstitutionAcknowledgement`, raised through its own `Request`; there is no second acknowledgement
+  path.
+- **No parallel aggregate.** `MedicationAlternativeType.TherapeuticInterchange` already named this
+  concept, so the protocol hangs off the `MedicationAlternative` row: conditions, dose mappings and
+  an application record, all keyed to the relationship the hospital already approved. One record of
+  which swaps are permitted, not two that can disagree.
+- **The dose mapping is the point.** Pantoprazole 40 mg and omeprazole 20 mg are the same clinical
+  decision and different numbers on the label, so an interchange without one is an invitation to
+  dispense the ordered number of the wrong molecule. **Explicit pairs**, because real interchange
+  tables are written as pairs and the equivalences are rarely linear — with a linear factor on the
+  relationship as the fallback, and **the pair beating the factor**, deliberately mirroring HIS-097's
+  own precedence.
+- **No mapping and no factor invents nothing.** The evaluation reports the ordered dose and a null
+  mapped dose: a visible gap rather than a silent one-for-one.
+- **An unmet condition does not refuse the interchange — it prices it.** A pharmacist may have a
+  reason the protocol's author did not foresee, so applying it anyway requires a written one and the
+  record says `WasOutsideProtocol`. A forbidding rule *does* refuse, and a rule requiring the
+  prescriber's agreement raises the request and waits. Three refusals with three different remedies,
+  kept apart because they are different facts.
+- **An unknown fact does not satisfy a condition.** A protocol whose age limit passes because nobody
+  recorded a date of birth is worse than no protocol. Asserted on the entity rather than through the
+  database, and **the test says why**: a pharmacy order requires a patient and a patient requires a
+  date of birth, so the current shapes cannot produce the case — but the guarantee is what a later
+  caller with looser data will rely on.
+- **Conditions are a deliberately small, closed set** — minimum age, maximum age, same route. A
+  condition this system could record but never check would read as a control and be none.
+- **"Same route" is asked of the two concepts, not of the order.** The order carries a
+  `MedicationRoute` enum and a concept carries a "route" catalog id, with no mapping between them; and
+  a therapeutic interchange is a concept-level swap, so "does this change the route" is properly a
+  question about the two medications.
+- **The record keeps ordered versus dispensed at concept level**, which is the sentence a pharmacist,
+  a prescriber and an auditor all need and which **is not derivable from a product code** — a dispense
+  already says which product left the shelf, not that the molecule changed.
+
+Backend: new `Domain/Entities/Pharmacy/TherapeuticInterchange.cs` (`InterchangeCondition`,
+`InterchangeDoseMapping`, `InterchangeApplication`, `InterchangeConditionType`);
+`MedicationAlternative.DoseConversionFactor`; new
+`Features/Pharmacy/Substitution/TherapeuticInterchangeFeature.cs` (the gate over HIS-097's, the apply
+command, protocol governance, three queries); new
+`Configurations/Pharmacy/TherapeuticInterchangeConfigurations.cs` with unique indexes so one
+interchange has one answer per condition kind and per ordered dose; five endpoints on
+`PharmacySubstitutionController`. Migration `AddTherapeuticInterchangeProtocol`.
+
+Tests: new `TherapeuticInterchangeTests` — fifteen, covering the explicit pair, the pair beating the
+factor, the factor as fallback, no mapping inventing nothing, an unmet condition requiring a reason
+and being recorded, a met condition passing cleanly, the unknown-fact guarantee, a forbidding rule,
+the acknowledgement being raised once and waited on, the interchange applying once the prescriber
+agrees, ordered-versus-dispensed at concept level, an unapproved swap, a generic alternative refusing
+a protocol, and a re-save replacing rather than accumulating.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`--filter "FullyQualifiedName~Interchange|FullyQualifiedName~Substitution"` **27/27 on the first run**
+(12 before this task), and the whole `GreenLand.Application.Tests` suite **2797/2800**.
+
+**One of those three is new and is this task’s doing, reported rather than absorbed.**
+`MigrationBaselineTests.MigrationsFolder_StaysUnderTheLineBudget` now fails: the folder holds
+**636,958 lines across 23 files against HIS-135’s 600,000 budget**, and this task’s migration is what
+crossed it (HIS-117’s run was clean). The guard’s own message says what it means — *“a routine squash
+becoming due, not a fault”* — and the remedy is a new baseline, which is its own task with its own
+adopt-script chain (HIS-060, HIS-134). It is escalated in STATUS and the LOG rather than fixed here,
+because squashing the history is nowhere in this task’s Scope. The other two are the familiar
+`ClinicalReference.VisitReasonSeed_CoversEveryDepartment` (pre-existing since HIS-029) and the
+`NotificationCentreTests.Inbox_…` ordering flake.
+
+## HIS-117 · Somebody now runs the committee · 2026-09-22
+
+- **The shared committee model was reused, not copied.** As the controller's amendment said: a
+  Pharmacy &amp; Therapeutics committee is a `Committee` row in HR and its meetings are
+  `CommitteeMeeting` rows. No `FormularyCommittee`, no `FormularyMeeting`, no parallel decision type.
+  `CommitteeDecision`'s `CaseReferenceType`/`CaseReferenceId` generic link already pointed wherever it
+  was needed, so a formulary decision points at a `PharmacyAuthorizationRequest` with **no extension
+  at all**.
+- **One thing the shared model genuinely lacked, so it was added where it lives:** an agenda.
+  `CommitteeAgendaItem` is now in `Domain/Entities/Hr/`, using the same generic-link convention for the
+  same reason — **every** committee has an agenda, and a credentialing committee works through
+  privilege requests exactly as this one works through formulary requests. Putting it in Pharmacy
+  would have meant HR building the same table again.
+- **The decision writes the formulary entry, in one act.** A committee decision that did not change
+  the formulary would be minutes nobody acted on; a formulary entry with no decision behind it is what
+  §6's governance requirement exists to stop. Both are written in one unit of work, so a status in
+  force always has a meeting behind it. The effective dating is the repo's existing
+  `FormularyEntry.SupersedeWith`, which closes the previous decision **the day before** the new one
+  takes effect — so an order placed earlier keeps the status that was in force then.
+- **The agenda is built from the requests rather than typed.** A request that never reached an agenda
+  is the failure this exists to prevent: HIS-085 routed a request, and nobody ran the committee it was
+  routed to. Building it again adds only what is new.
+- **A patient-level request is not tabled.** A non-formulary request for one patient is a clinical
+  authorization HIS-085 already routes; tabling it would put a single patient's prescription in front
+  of a governance committee.
+- **Deferring is a real outcome, not a failure to decide.** The request stays open and the item can be
+  tabled at the next meeting — which is why `CommitteeDecisionOutcome` has four members and not two,
+  as its own doc comment already argued.
+- **Two domain rules caught the test world, and both were respected rather than worked around.** The
+  requester and the decider had to become different people, because `PharmacyAuthorizationRequest`
+  refuses to let the person who raised a request decide it — a committee chair deciding their own
+  submission is exactly what that rule exists to stop. And a committee decision is attributed to an
+  **employee**, not a user account, so an account with no employee record is told so rather than
+  having the decision recorded anonymously. There is a test for that refusal.
+- **The minutes needed one small extension to HIS-092:** `PharmacyAttachmentOwner` gains
+  `CommitteeMeeting`. The classification did not need one — `FormularyDecision` already said "a
+  formulary committee's decision, minutes or evidence review".
+
+Backend: new `Domain/Entities/Hr/CommitteeAgendaItem.cs` and its EF configuration (with a unique index
+so one case appears once on one agenda); new
+`Features/Pharmacy/Formulary/FormularyCommitteeFeature.cs` (agenda build, decision, defer/withdraw,
+meetings query); `PharmacyAttachmentOwner.CommitteeMeeting`; four endpoints on `FormularyController`.
+Migration `AddCommitteeAgendaItems`.
+
+Frontend: new `formulary/committee.page` at `/formulary/committee` with a nav entry beside the
+formulary itself; `formulary.models.ts` and `formulary.service.ts` gain the committee types and calls;
+en/ar strings. The decision dialog mirrors the server rule — the status and effective-date fields
+appear only for an approval, because only an approval changes the formulary.
+
+Tests: new `FormularyCommitteeTests` — eleven, covering the agenda built from open requests, an
+already-decided request not being re-tabled, a held meeting taking no more items, rebuilding adding
+only what is new, the approval writing the entry, the supersession closing the previous one the day
+before, rejection and deferral each leaving the formulary alone, the validator refusing an approval
+with no status or date, the double decision, the account with no employee record, and a meeting
+reporting its minutes.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`--filter "FullyQualifiedName~Formulary|FullyQualifiedName~Committee"` **23/23** (12 before this task), the
+whole `GreenLand.Application.Tests` suite **2783/2785** (the two are
+`ClinicalReference.VisitReasonSeed_CoversEveryDepartment`, pre-existing since HIS-029, and the known
+`NotificationCentreTests.Inbox_…` ordering flake), and
+`npx nx run-many -t lint test build -p his-pharmacy` green (118 frontend tests).
+
+## HIS-116 · A statement a regulator can check · 2026-09-22
+
+- **One correction to the block's premise, verified before building.** It says HIS-090 "adds the
+  matrix, not the reporting" — but a register **export already existed**, with an access record
+  capturing who, what range, what format and how many rows. What was genuinely missing is the three
+  things that make it *reportable*: a **hash**, a **statement that ties opening to closing**, and a
+  **mismatch against Inventory**.
+- **A row count says two exports were the same size; a digest says they were the same export.**
+  `ControlledAccessRecord` gains `ContentHash` — SHA-256 over the canonical rows, culture-invariant,
+  ordered, and **carrying no generation timestamp**, so re-running the same period for the same data
+  reproduces it. That is the whole meaning of "re-derivable", and there is a test that exports twice
+  three days apart and asserts the digests match, and another that changes one entry and asserts they
+  do not.
+- **The opening balance is derived, never stored.** Everything before the window, signed by entry
+  type. A stored opening would only ever be right for the periods somebody thought of in advance; a
+  derived one lets any period be produced at any time.
+- **The columns are kept apart rather than netted.** A line with 40 received and 40 wasted is not the
+  same fact as a line with nothing moving, and a regulator is asking about exactly that difference.
+  The statement still restates its own arithmetic — opening + inbound − outbound + adjustments =
+  closing — and a test asserts it the way a regulator would check it.
+- **Adjustments are summed signed.** A reversal and a count adjustment can go either way, and a
+  statement reporting their absolute value would not close.
+- **A disagreement with Inventory is listed, never netted.** Silently correcting the register to match
+  the shelf is how a diversion becomes a rounding difference. Both numbers and the difference are
+  reported, with different guidance each way: the register holding **more** than the shelf calls for a
+  count and an investigation; the shelf holding more says **find the movement** rather than adjust the
+  register. The statement reports itself as not reconciled and the page says it cannot be filed.
+- **The mismatches travel inside the exported content**, not in a separate file. An export that
+  dropped them would be a clean-looking document the register does not support.
+- **Per schedule, because a regulator asks for Schedule II and not for "everything at this
+  location".** The category lives on the medication concept, so the narrowing happens where the
+  concept is known rather than in the entry query.
+
+Backend: new `Features/Pharmacy/ControlledDrugs/ControlledPeriodStatementFeature.cs` (the statement
+query, the export command, a shared builder so both produce identical arithmetic, and a canonical
+renderer that is what gets hashed); `ControlledAccessRecord` gains `ContentHash` and
+`ControlledCategoryItemId`; two endpoints on `ControlledCustodyController`. Migration
+`AddControlledExportHash`.
+
+Frontend: new `controlled/controlled-statement.page` at `/controlled/statement` with a nav entry
+beside the custody chain; `controlled.models.ts` and `controlled.service.ts` gain the statement types
+and calls; en/ar strings. The digest is **shown** rather than hidden — a person filing the statement
+needs to be able to quote it.
+
+Tests: new `ControlledPeriodStatementTests` — eleven, covering the arithmetic closing with entries on
+both sides of the window, signed adjustments, a period with no movement carrying its opening through,
+the schedule narrowing, both directions of mismatch, a reconciled statement, the export record's
+fields, the digest reproducing across two runs, a different digest for different data, and the
+mismatches appearing in the exported content.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`--filter "FullyQualifiedName~Controlled"` **48/48** (37 before this task), the whole
+`GreenLand.Application.Tests` suite **2771/2772** (the one failure is
+`ClinicalReference.VisitReasonSeed_CoversEveryDepartment`, pre-existing since HIS-029), and
+`npx nx run-many -t lint test build -p his-pharmacy` green (118 frontend tests).
+
+## HIS-115 · Dispatched is not done · 2026-09-22
+
+- **The contract is the deliverable, and it deliberately guesses at no protocol.**
+  `IPharmacyDeviceAdapter` says: here is a transport you claim to serve, here is something to send,
+  tell me whether the device took it. It says nothing about ZPL, about a vendor's XML, or about how a
+  carousel numbers its totes — inventing any of that would produce an adapter that fits no real
+  machine. `Payload` is an opaque string and `CommandType` is free text, because the verbs are the
+  vendor's.
+- **The one rule everything else serves: an accepted command is not a finished one.** A printer may be
+  out of labels; a cabinet may have refused the drawer. `DeviceDispatchResult.Ok` means the device
+  *took* it. Only `Acknowledged` counts as done, and `IsComplete` is a property on the entity so
+  nobody has to remember.
+- **`TimedOut` is deliberately not `Failed`.** A failure knows what went wrong; a timeout means the
+  label may well have printed and **nobody knows**. Those are different things to tell a pharmacist,
+  so they are different statuses, and the reconciliation sweep exists to stop "sent" quietly becoming
+  "fine".
+- **A late acknowledgement is accepted and clears the timeout.** The machine did the thing, just
+  slowly, and a record that still said "timed out" would send somebody to look at a job that had
+  already finished.
+- **The replay guard is a database index, not just a read.** `(PharmacyDeviceId, CorrelationKey)` is
+  unique, so two callers retrying at once cannot both get past the dispatcher's check and print two
+  labels. The same key returns the first command; the device is never asked twice.
+- **The simulator does not acknowledge its own work.** It is not the device. A simulator that answered
+  on the machine's behalf would hide exactly the failure this contract exists to expose — so the test
+  that dispatches through it asserts the command is *not* complete.
+- **`VendorName` is free text, never an enum**, for the reason HR's `BiometricDevice` already records:
+  the moment a manufacturer becomes an enum member, integrating the next one becomes a code change.
+- **`pharmacy:devices:acknowledge` is granted to no job title, and the role-model guard made me say so.**
+  `PharmacyRoleModelTests` refuses a pharmacy permission that no baseline role grants unless it is listed as
+  deliberately unassigned with a reason. Confirming that a device carried out a command is the **machine’s** act:
+  putting it on a job title would let a technician mark a label printed by hand, which is precisely the
+  “sent quietly means fine” failure this whole contract exists to prevent.
+- **The HTTP adapter lives in `GreenLand.Infrastructure`, not in the Application layer.** It needs a
+  pooled `HttpClient` — and an adapter in a different assembly from its contract is the point rather
+  than an accident, which is what a vendor integration will be.
+
+Backend: new `Domain/Entities/Pharmacy/PharmacyDevice.cs` (`PharmacyDevice`, `PharmacyDeviceCommand`,
+kind/transport/status enums); new `Features/Pharmacy/Devices/PharmacyDeviceAdapter.cs` (the contract),
+`ReferenceAdapters.cs` (file-drop and simulator) and `PharmacyDeviceFeature.cs` (dispatcher, registry
+commands, acknowledgement, reconciliation, two queries); new
+`Infrastructure/Services/HttpPharmacyDeviceAdapter.cs`; new
+`Configurations/Pharmacy/PharmacyDeviceConfigurations.cs` with the unique replay index; new
+`Controllers/Pharmacy/PharmacyDevicesController.cs`; four permissions
+(`pharmacy:devices:read|dispatch|acknowledge|govern`), with **acknowledge held by the integration
+account rather than by a person**. Migration `AddPharmacyDeviceRegistry`.
+
+Docs: new `docs/backend/Pharmacy/DEVICE-ADAPTERS.md` — what to implement, what the contract
+deliberately leaves to the vendor, how to choose a correlation key that survives your own retries, and
+why returning success for a job you have not seen finish defeats the design.
+
+Tests: new `PharmacyDeviceTests` — fifteen, covering dispatched-is-not-done, the simulator declining
+to acknowledge, replay on the same key and on a different device, the timeout window from both sides,
+the late acknowledgement, the double acknowledgement, a refusing device, a transport with no adapter
+registered, an inactive device, a transport configured with no endpoint, and the real file-drop
+adapter writing to a scratch directory and containing a hostile correlation key.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`--filter "FullyQualifiedName~Device"` **15/15** (1 before this task), and the whole
+`GreenLand.Application.Tests` suite **2759/2761** — the two are
+`ClinicalReference.VisitReasonSeed_CoversEveryDepartment` (pre-existing since HIS-029) and the known
+`NotificationCentreTests.Inbox_…` ordering flake.
+
+## HIS-114 · A TPN number nobody acted on now refuses the bag · 2026-09-22
+
+- **The calculations already existed and were not rewritten.** `NutritionFeature.cs` computes volume,
+  calories, milliosmoles and osmolarity from the governed component profiles, and already reports what
+  it cannot calculate rather than filling a number in. This task is the safety half: **a computed
+  number nobody acts on is not a safety control.**
+- **The block assumed something the system did not have.** "A configured osmolarity ceiling for a
+  peripheral line" needs the system to know which vein the bag is for — and `Peripheral` matched
+  **nothing** in `backend/src` except an unrelated neuropathy seed entry. `CompoundingOrder` now
+  carries `NutritionAccessRoute`, because **1,875 mOsm/L is routine down a central line and causes
+  thrombophlebitis in a peripheral one**. Two tests make exactly that point: the same bag, the same
+  numbers, refused peripherally and made centrally.
+- **The refusal is at the moment somebody would make the bag, not at release.** A precipitating
+  admixture that has already been compounded is waste and a near miss, not a save. `RecordPreparation`
+  refuses with the breached limit named and the actual figures in the message.
+- **Calcium-phosphate roles are governed, not matched on a name.** `NutritionComponentProfile` gains a
+  `Role` and a `PrecipitationFactorPerUnit`; a hospital that renames "calcium gluconate 10%" would
+  otherwise silently stop being checked. A factor without a role is refused at configuration time,
+  because a number the check never reads is worse than absent — it looks configured.
+- **Three things that deliberately do not refuse**, each reported instead: a bag with **no access
+  route** (the ceilings were never applicable to it), a bag with an **unconfigured component** (the
+  osmolarity could not be computed), and a calcium or phosphate component with **no precipitation
+  factor**. "Could not tell" is a different statement from "unsafe", and a system that blocked every
+  bag it could not fully evaluate would be switched off within a week. A bag with **calcium but no
+  phosphate** is not unevaluable at all — it takes both to precipitate.
+- **The factors are snapshotted onto the batch.** A profile is edited in place, so "which version was
+  in force" has no answer to read back; what somebody actually asks about a bag made last month is
+  "what numbers produced these totals". `PreparationNutritionFactor` keeps them, and a test changes
+  the governed dextrose figure afterwards to prove the batch record does not move with it.
+- **The vectors are the published constants, not the code's own output** — dextrose monohydrate
+  3.4 kcal/g and 5.5 mOsm/g, crystalline amino acids 4 kcal/g and 10 mOsm/g. 250 g plus 50 g in one
+  litre is 1,050 kcal and 1,875 mOsm/L, and the test asserts those figures, so a pass says the code
+  agrees with the pharmacopoeia rather than with itself.
+- **The worksheet already showed the totals** (checked before building, as the block asked). What it
+  gains is the access-route picker and one message per limit, coloured by verdict.
+
+Backend: new `Domain/Entities/Pharmacy/NutritionSafety.cs` (`NutritionAccessRoute`,
+`NutritionComponentRole`, `NutritionSafetyLimitType`, `NutritionSafetyLimit`,
+`PreparationNutritionFactor`); new `Features/Pharmacy/Compounding/NutritionSafetyFeature.cs`
+(evaluator, limit configuration, access route, query, factor snapshot);
+`NutritionComponentProfile` gains `Role` and `PrecipitationFactorPerUnit`;
+`CompoundingOrder.NutritionAccessRoute`; `RecordPreparationCommandHandler` refuses a breach and
+captures the snapshot; new `Configurations/Pharmacy/NutritionSafetyConfigurations.cs`; five endpoints
+on `CompoundingController`. Migration `AddNutritionSafetyLimits`.
+
+Frontend: `compounding.models.ts` and `compounding.service.ts` gain the safety types and calls; the
+compounding **order detail** gains the access-route picker and the limit verdicts under the totals it
+already displayed; en/ar strings.
+
+Tests: new `NutritionSafetyTests` — eleven, covering the published vectors, the peripheral refusal and
+the central pass on the same bag, the missing route, the unconfigured component, the precipitation
+breach, calcium without phosphate, the unconfigured precipitation factor, both configuration-time
+refusals, and the factor snapshot surviving a change to the governance.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`--filter "FullyQualifiedName~Nutrition|FullyQualifiedName~Tpn"` **26/26 on the first run**,
+`npx nx run-many -t lint test build -p his-pharmacy` green (118 frontend tests).
+
+## HIS-113 · A chemotherapy dose now has something to be measured against · 2026-09-22
+
+- **There was no regimen library at all.** `Regimen` appeared **zero** times in `backend/src`, and
+  `CompoundingOrder` carried a formula version, a patient and a quantity but **no protocol, cycle or
+  day**. A chemotherapy batch could say what recipe it followed and not what treatment it was part of,
+  so there was nothing for a dose to be judged against.
+- **Modelled on the formula library on purpose, not merely similarly.** `OncologyProtocol` +
+  `OncologyProtocolVersion` is `CompoundingFormula` + `CompoundingFormulaVersion`'s split, sharing its
+  `FormulaVersionStatus` and its rule: a published version is immutable and the way to change a
+  regimen is to draft the next one. That is what lets a course given last year still explain the dose
+  it used.
+- **A band is a range to judge against, never a dose to calculate.** `PreparationClinicalContext`
+  already states outright that the system does not compute body surface area, because dose formulas
+  are clinical policy (§35). Nothing here changes that: the band check reads a BSA a pharmacist
+  verified, with its governed formula named, and scales an **approved range** by it. **The test suite
+  ran straight into that rule** — the entity refused a BSA that did not name the formula behind it,
+  which is exactly the guard working.
+- **"75" means nothing without a basis.** `OncologyDoseBasis` says whether a number is flat, per m² or
+  per kg. **AUC dosing is recorded and deliberately not evaluated**: Calvert-style dosing needs renal
+  function and a governed formula, so the band reads correctly in the library and the judgement stays
+  with the pharmacist.
+- **The dose judged is what actually goes in the bag** — the recipe's quantity scaled from the
+  version's expected yield to the batch requested. No second "ordered dose" field to drift out of step
+  with the number that reaches the ledger.
+- **Five verdicts, and two of them are refusals to guess.** `NoBandForThisDay` is a drug the regimen
+  does not call for on that day; `CannotEvaluate` is a band that could not be applied — no verified
+  BSA, a unit mismatch, or an AUC basis — **named, rather than passed**. Comparing two numbers in
+  different units is how a tenfold error survives a check, so a unit mismatch is reported instead of
+  judged.
+- **An off-protocol dose is not refused; it is made impossible to do silently.** Reducing a cytotoxic
+  for toxicity is ordinary oncology. What the system insists on is a **coded reason and a second
+  pharmacist**, and until both are there `ReleasePreparationCommand` will not release the batch. The
+  entity refuses a self-check, and recording a new reason **clears any second check already given** —
+  the second pharmacist agreed with the reason they read.
+- **Re-placing an order clears its verdicts and their deviations.** A reason given for yesterday's
+  cycle and day does not justify today's.
+- **The gate is permissive by default.** An order in no regimen has no checks and releases exactly as
+  before, so this can never become a reason a nutrition bag cannot be released.
+
+Backend: new `Domain/Entities/Pharmacy/OncologyProtocol.cs` (`OncologyProtocol`,
+`OncologyProtocolVersion`, `OncologyProtocolDay`, `OncologyProtocolDoseBand`, `OncologyDoseBandCheck`,
+`OncologyDoseBasis`, `OncologyDoseVerdict`); new
+`Features/Pharmacy/Oncology/OncologyProtocolFeature.cs` (library commands, placement + evaluation,
+deviation and second check, the release gate, three queries);
+`CompoundingOrder.OncologyProtocolVersionId`/`CycleNumber`/`ProtocolDayNumber` with `PlaceInProtocol`;
+`CompoundingProductionFeature` asks the new gate beside the environmental one; new
+`Configurations/Pharmacy/OncologyProtocolConfigurations.cs`; new
+`Controllers/Pharmacy/OncologyProtocolsController.cs`; four permissions
+(`pharmacy:oncology-protocols:read|author|publish|deviate`), with the **second check deliberately on
+`pharmacy:compounding:release`** so the person who deviates is not the one who confirms it; a seeded
+`oncology-dose-deviation` catalog. Migration `AddOncologyProtocols`.
+
+Frontend: new `compounding/protocols.page` (the library, beside `formulas.page`), `oncology.models.ts`
+and `oncology.service.ts`; the compounding **order detail** gains the placement picker and the dose
+verdict table with the deviation and second-check actions. Routed at `/protocols` with a nav entry
+next to the master formulas, en/ar strings for every key.
+
+Tests: new `OncologyProtocolTests` — fourteen, covering the published version's immutability, a draft
+refusing to be treated under, a day outside the cycle, all five verdicts, the per-m² band scaling by a
+verified BSA and refusing to guess without one, the unit mismatch, the deviation needing both halves
+(including the self-check refusal), a re-placement clearing the old verdicts, and an order in no
+regimen releasing as before.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`--filter "FullyQualifiedName~Protocol|FullyQualifiedName~Preparation"` **22/22**,
+`npx nx run-many -t lint test build -p his-pharmacy` green (118 frontend tests).
+
+## HIS-112 · The IV room is a control, and now it can say so · 2026-09-22
+
+- **Nothing existed.** No environmental entity of any kind, and the only trace of a work area was
+  `CompoundedPreparation.WorkAreaReference` — **a free-text string**. "ISO5 Hood A", "Hood A" and
+  "hood a" are one hood to a pharmacist and three rooms to a query, so no release gate and no
+  excursion sweep could have been written against it. `CleanRoomWorkAreaId` is now the structured
+  relation; the free-text note stays for batches recorded before any of this, rather than being
+  assigned an area nobody chose.
+- **A reading is an event, not a row of nullable columns.** `EnvironmentalReading` groups what the
+  gauges said at one moment; `EnvironmentalReadingValue` is one gauge. An ante-room with no particle
+  counter has **no particle reading, not a null one**, and a parameter the area has no limit for is
+  recorded and **does not judge** — reporting the number beats inventing a specification for it.
+  `IsWithinLimits` is computed at recording and stored, so a limit edited later cannot rewrite
+  history.
+- **The excursion window starts at the last GOOD reading, not at the bad one.** All the room can tell
+  anyone is that it was in specification at 07:15 and out of it at 13:40; everything compounded in
+  between was made in conditions nobody can vouch for. Starting at the breach would sweep only what
+  came after the alarm and **quietly release the hours actually in question**.
+- **The sweep runs again when the excursion closes**, and is idempotent for that reason: a batch
+  compounded after the alarm and before the room recovered is exactly what a one-shot sweep at
+  opening time would miss. `AGoodReading_ClosesTheExcursion_AndTheSweepCatchesWhatWasMadeAfterTheAlarm`
+  pins both halves.
+- **The release gate is permissive by default** (HIS-093's rule). A batch with no monitored area, and
+  an area nobody has asked to gate, release exactly as they did before this shipped — switching
+  `BlocksReleaseWithoutReading` on is the facility's deliberate act, not something that stops the IV
+  room the morning the feature lands. Where it does gate, it refuses two ways: **an excursion covering
+  the batch has not been judged**, or **no within-limits reading covers it**.
+- **There is deliberately no third refusal for "a reading covers it but the room was bad".** Every
+  out-of-limits reading opens or joins an excursion, so the excursion is the single place that
+  judgement lives; a separate refusal on the raw reading could only **overrule a pharmacist who had
+  already released that excursion on the same evidence**. For the same reason a *released* excursion
+  counts as cover in its own right — otherwise a batch made before the area ever gave a within-limits
+  reading would stay refused forever however the excursion was judged.
+- **The gate lives beside the hazardous double-check, not inside the entity.** `CompoundedPreparation`
+  cannot see readings, and `IEnvironmentalReleaseGate` is asked the same way `IColdChainGate` and
+  `IOutpatientRefillGate` are — one service, so nothing re-derives what "a valid reading" means.
+- **Releasing an excursion does not release the batches.** It lifts the environmental hold and leaves
+  each batch to its own independent second check, which is a different control belonging to a
+  different pharmacist. `Releasing_LiftsTheHold_AndLeavesEachBatchToItsOwnCheck` asserts the batch is
+  still `AwaitingCheck` afterwards.
+- **No `Destroyed` decision, deliberately.** It mirrors `ColdChainDecision` minus that one: destroying
+  a batch is already its own command against one preparation and carries its own judgement, and a
+  sweep-wide destroy would be a blunt instrument applied to work somebody may still salvage.
+  Quarantine holds them; destruction stays a decision per batch. Holding also **leaves a rejected or
+  destroyed batch alone**, because overwriting a pharmacist's specific coded reason with "the room was
+  out of specification" replaces a better record with a worse one.
+- **The HIS-104 guard caught this task's own defect.** The first sweep hung new
+  `EnvironmentalExcursionPreparation` rows off an excursion read back from the database, so their
+  inserts would have become updates of rows nothing ever wrote. The interceptor refused the save with
+  the exact message HIS-104 wrote for it. Both that and the limits-on-update path now say `Add`
+  outright.
+
+Backend: new `Domain/Entities/Pharmacy/CleanRoomMonitoring.cs` (`CleanRoomWorkArea`,
+`EnvironmentalLimit`, `EnvironmentalReading`, `EnvironmentalReadingValue`, `EnvironmentalExcursion`,
+`EnvironmentalExcursionPreparation`, `EnvironmentalParameter`, `EnvironmentalExcursionDecision`); new
+`Features/Pharmacy/Environment/EnvironmentalMonitoringFeature.cs` (govern, record, decide, three
+queries and the gate); `CompoundedPreparation.CleanRoomWorkAreaId`; `CompoundingProductionFeature`
+carries it and asks the gate on release; new `Configurations/Pharmacy/EnvironmentalMonitoringConfigurations.cs`
+with a partial unique index that allows **one open excursion per area**; new
+`Controllers/Pharmacy/CleanRoomController.cs`; four permissions in `IdentitySeeder`
+(`pharmacy:environment:read|record|decide|govern`) split so the technician who takes the readings is
+not the pharmacist who judges them. Migration `AddCleanRoomEnvironmentalMonitoring`.
+
+Frontend: new `his-pharmacy/src/app/clean-room/` (models, service, page, styles), routed at
+`/clean-room` with a nav entry, en/ar strings for every key.
+
+Tests: new `EnvironmentalMonitoringTests` — fourteen, covering every gate outcome, the window
+starting at the last good reading, the closing sweep, a second breach joining the open excursion, an
+unlimited parameter not judging, quarantine holding the swept batches, release leaving them to their
+own check, a decided excursion refusing a second decision, and the list saying when each area was last
+read, and a released excursion covering a batch that no good reading ever did.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`--filter "FullyQualifiedName~Environmental|FullyQualifiedName~Preparation"` **22/22**,
+`npx nx run-many -t lint test build -p his-pharmacy` green (118 frontend tests).
+
+## HIS-111 · A shortage appears when the demand appears · 2026-09-22
+
+- **The gap was documented in the code that had it.** `PharmacyStockWorklistProjector`'s own comment:
+  *"Pharmacy orders themselves (the 'open demand' half of a stock-out) are re-checked on the next
+  stock event for the item; a stock-out with no demand yet is not a worklist line until an order
+  arrives and stock moves."* A worklist line needs demand **and** a stock figure, and only Inventory
+  events triggered the check — so **an order written against an already-empty shelf moved nothing**
+  and the shortage stayed invisible until the next unrelated stock event for that item. On a
+  slow-moving medication, days.
+- **The event the block named did not exist.** `PharmacyOrder` raised exactly one domain event
+  (restricted antimicrobials) and nothing for being created or assigned, so
+  `PharmacyOrderQueuedDomainEvent` is new. Scope covers it: "event + projector subscription".
+- **Raised on assignment, not on creation**, because the worklist is per warehouse and an order with
+  no location yet has no shelf to be short in. `AssignToLocation` is the moment an order becomes
+  demand a particular pharmacy can fail to meet. Only a live, open version raises: a superseded
+  version is not demand any more.
+- **It evaluates every item the medication could be filled from**, not only the preferred product's.
+  A pharmacist who is out of the preferred brand and holding an alternative is **not** short, and a
+  worklist that said otherwise would be crying wolf.
+- **No inbox guard, and the test says why.** The evaluator recomputes a worklist entry's state rather
+  than applying a delta, so a redelivered event lands on the same row —the same reasoning the
+  Inventory-side projector already records for itself. `TheSameQueuedEventTwice_LeavesOneLine` pins
+  it.
+- **An order with no medication touches nothing.** It cannot be short of anything in particular and
+  belongs on the unmapped list, which is a different list.
+
+Backend: new `PharmacyOrderQueuedDomainEvent` in `Domain/Events/Pharmacy/PharmacyDomainEvents.cs`;
+`Domain/Entities/Pharmacy/PharmacyOrder.cs` (`AssignToLocation` raises it);
+`Features/Pharmacy/Stock/PharmacyWorklistFeature.cs` (new `PharmacyOrderStockWorklistProjector`).
+**No migration** — an event and a subscription, no schema.
+
+Tests: `PharmacyWorklistTests` gains three — the stock-out opening with no stock event at all, the
+duplicate event leaving one line, and the unmapped order touching nothing. The existing
+`StockOut_NeedsOpenDemand_AndCountsIt` still documents the Inventory-side path, unchanged.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors),
+`--filter "FullyQualifiedName~PharmacyWorklist"` **8/8**, and the whole
+`GreenLand.Application.Tests` suite **2706/2708** — the two are
+`ClinicalReference.VisitReasonSeed_CoversEveryDepartment` (pre-existing since HIS-029) and the known
+`NotificationCentreTests.Inbox_…` ordering flake.
+
+## HIS-110 · A pharmacy quantity says what it counts · 2026-09-22
+
+- **The assumption this ends.** `PharmacyOrder.RequestedQuantity` was documented as "in dispensing
+  units" and `CompoundingIngredientUse.Quantity` as nothing at all. **"30" against a ten-tablet box
+  is 30 tablets to a prescriber and 30 boxes to a storeman**, and nothing in either row said which.
+  Both now carry `QuantityUnitOfMeasureId`, following the precedent `DispenseLine` already set.
+- **The sharpest proof is a pair of tests on the same order.** Counted in boxes, "3" holds **3
+  boxes**; counted in tablets, "30" holds **3 boxes** too — the same shelf movement from numbers that
+  differ tenfold, because the conversion is now doing the work the convention used to.
+  `PharmacyReservationFeature` passed `null` as the unit — literally "assume the default" — and now
+  passes the order's own.
+- **Nothing was converted; only recorded.** The migration infers what each existing quantity already
+  means: an ingredient use takes the item's **base unit**, because its number goes straight to
+  `StockIssueRequest` and has therefore always *been* stock units; an order takes the dispensing unit
+  of the single preferred active product for its medication. **No number changes.** A row whose unit
+  cannot be inferred is left null and behaves exactly as it did, which the third test asserts
+  directly.
+- **A null unit is not broken, it is assumed** — and that is why the report exists. The readers still
+  fall back to the product's default, so nothing announces itself; the assumption is right nearly
+  always and silently wrong the once. `UnitlessQuantitiesQuery` lists what is left **and names the
+  unit each row is currently being treated as**, which is the difference between a visible gap and a
+  silent guess.
+- **The report reports what the readers actually assume**, not the tidier thing: preferred product
+  first, then any active product, because "no preferred product" is the commonest reason a unit could
+  not be inferred in the first place, and a report that went blank in exactly that case would be
+  useless.
+- **The ingredient input deliberately did not gain a unit.** Its number goes straight to the ledger,
+  so letting a caller supply a different unit would change issue quantities without the caller
+  knowing. Recording the truth about what the number already is makes a later change **explicit
+  rather than inherited**; the field is there when somebody wants it.
+- **The outpatient prescription can now say which unit a prescriber meant** (`QuantityUnitOfMeasureId`
+  on `EnterExternalPrescriptionCommand`, defaulting to null), which is the one place a mixed-unit
+  quantity enters the system from outside.
+
+Backend: `Domain/Entities/Pharmacy/PharmacyOrder.cs` and `CompoundingIngredientUse.cs` (the field,
+carried through `Create` and `Amend`); `Features/Pharmacy/Dispensing/PharmacyReservationFeature.cs`
+(sizes the hold from the order's unit); `Features/Pharmacy/Compounding/CompoundingProductionFeature.cs`
+(records the item's base unit on every new use); `Features/Pharmacy/Outpatient/OutpatientPrescriptionFeature.cs`;
+new `Features/Pharmacy/MedicationCatalog/UnitlessQuantityFeature.cs`. Migration
+`AddPharmacyQuantityUnits`, with both inference backfills.
+
+Tests: `MedicationProductUnitConversionTests` gains six — boxes vs tablets on the same order, the
+null-unit order still holding what it always held, a stock-unit round trip, and the report both
+listing an unmapped row with its assumed unit and leaving a mapped one alone.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`--filter "FullyQualifiedName~UnitConversion|FullyQualifiedName~PharmacyOrder"` **35/35**, and the
+whole `GreenLand.Application.Tests` suite **2704/2705** — the one failure is
+`ClinicalReference.VisitReasonSeed_CoversEveryDepartment`, pre-existing since HIS-029. Migrations
+folder 281,927 lines against HIS-135's 600,000 budget.
+
+## HIS-109 · Verification says what it did to the stock · 2026-09-22
+
+- **One discarded return value was the whole defect.** `VerificationFeature.cs` called
+  `ReserveForVerifiedOrderAsync(order, …)` and threw the result away, so a pharmacist signed an order
+  and was told nothing about whether its stock had been claimed — and found out at the shelf. The
+  outcome type already carried everything needed; nothing had to be invented.
+- **The rule that must not change, and did not:** verification **never fails for want of stock**. A
+  hold that cannot be placed is reported as not placed and the dispense goes on exactly as before.
+  This task makes the outcome visible; it does not make verification stricter. There is a test that
+  the signature stands when the hold is refused.
+- **There is no "held 2 of 3", and the DTO says so.** `StockGateway.ReserveAsync` is all-or-nothing:
+  either the whole quantity is held or none of it is, and the reason names which of about ten
+  specific things stopped it — "No eligible lot to hold at this location" being the nearest thing to
+  a short lot. A partial hold would be a **multi-lot reservation**, which does not exist; the block's
+  example phrasing implied one. Recorded in the DTO's own doc comment so the next reader does not go
+  looking for a feature that was never built.
+- **The screen says which, in plain words.** "Stock held: 3 for this order", or "No stock was held —
+  Policy does not hold stock for this medication at this location. The order is verified; the
+  dispense goes on as before." Rendered as *success* or *info*, never as an error, because it is not
+  one.
+- **The re-size on amendment already worked; what was missing was proof.** Intake releases the
+  superseded version's hold when it supersedes it, and the new version claims its own when somebody
+  verifies it — two halves that existed separately and had never been tested together. The new test
+  drives the arithmetic in between: the first hold is genuinely **released** rather than left
+  occupying the shelf, the second is for the **new** quantity, and the shelf is short by the second
+  only.
+- **A rejected verification reports no hold at all**, rather than reporting a hold of nothing: it
+  gives any earlier hold back, which is a different act from failing to place one.
+
+Backend: `Features/Pharmacy/Verification/VerificationFeature.cs` — new `VerificationReservationDto`
+and `VerificationResultDto`, the command returns the latter instead of a bare `Guid`, and the handler
+keeps the outcome it used to discard. Nothing else changed: the reservation service, its outcome
+type and its ten reasons are all as they were.
+
+Frontend: `queue/queue.models.ts` (`VerificationReservation`, `VerificationResult`),
+`queue/queue.service.ts`, `queue/order-review.page.ts`, en/ar i18n.
+
+Tests: `PharmacyReservationTests` gains four — the outcome when a hold is placed, the outcome and
+the standing signature when it is refused, the empty outcome on a rejection, and the amendment
+re-size end to end. Five existing call sites updated for the richer return type (`.Value` →
+`.Value.Id`).
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors),
+`--filter "FullyQualifiedName~Reservation|FullyQualifiedName~Verify"` **34/34**, the whole
+`GreenLand.Application.Tests` suite **2697/2699**, and
+`nx run-many -t lint test build -p his-pharmacy --configuration=production` green (118 specs). The
+two suite failures are `ClinicalReference.VisitReasonSeed_CoversEveryDepartment` (pre-existing since
+HIS-029) and the known `NotificationCentreTests.Inbox_…` ordering flake.
+
+## HIS-108 · The ward floor-stock list a pharmacy manager could not edit · 2026-09-22
+
+- **One of the two screens the block asked for already existed, so only the other shipped.** The
+  amendment told me to verify that against `floor-stock/floor-stock.page.ts` before building, and it
+  was right to: that page already shows the **run and its variance view** — on-hand against par and
+  max, the variance, what the ward consumed, and the suggested top-up per line — and it already
+  starts a run and confirms receipt with a witness. **The list behind it was the gap.**
+- **What was missing.** `saveList` existed on the service and **nothing in the app called it**. A ward
+  that needed its paracetamol par raised from 20 to 40 had to ask somebody who could reach the
+  endpoint.
+- **Named so the two runs cannot be confused**, as the amendment required: "Ward floor-stock lists",
+  routed at `/floor-stock/lists`. HIS-076's `replenishment/` page is a **pharmacy restocking itself**
+  from Inventory — a department requisition, where the pharmacy asks and Inventory fulfils. A ward
+  top-up is the opposite movement: pharmacy → ward, an Inventory transfer against this list. Nothing
+  was extended, renamed or merged, and a ward run still creates no requisition.
+- **The controlled, high-alert and witness flags are shown and never set.** The server derives them
+  from the medication catalogue when the list is saved, and drops products no longer approved — the
+  behaviour HIS-093 tested. Letting a ward set its own controlled flag would let a ward decide a drug
+  is not controlled, so the editor sends only the three fields the command accepts per line:
+  product, par, max.
+- **A maximum below its par is refused before saving, naming the product.** It reads as a typo and it
+  is one, but left in place it makes every run propose a top-up that its own ceiling immediately
+  refuses — a ward that quietly never gets restocked.
+- **The editor refills from what was stored, not from what was sent.** After a save the list is
+  re-read, so a product the server dropped as unapproved disappears from the editor instead of
+  lingering there looking saved.
+- A product already on the list is ignored rather than added twice: two par levels for one shelf is
+  not a thing a ward can have.
+
+Frontend: new `floor-stock/floor-stock-lists.page.{ts,scss}` and `floor-stock/floor-stock-lists.spec.ts`;
+`app.routes.ts`, `shared/pharmacy-nav.component.ts`, en/ar i18n. **No backend change and no new
+service method** — `FloorStockService.saveList` has existed since HIS-078 and simply had no caller.
+
+Verified: `npx nx run-many -t lint test build -p his-pharmacy --configuration=production` green —
+lint clean, **118 specs** (was 112), production build green, en/ar parity at 2,268 keys each. The new
+stylesheet is 1,939 bytes against the 4 kB warning budget.
+
+## HIS-107 · The policies a pharmacy manager could not reach · 2026-09-22
+
+- **The block said every policy was endpoint-only; that was wrong, and checking shrank the task.**
+  Already editable and left untouched: lot selection and reservation, label templates, high-alert and
+  look-alike governance, patient-parameter freshness, decision support, routing, substitution,
+  credentials, governance, and antimicrobial thresholds (edited inline on the stewardship worklist).
+  My own first pass wrongly reported patient parameters as missing — it has a full editor, and I
+  corrected that rather than build a second one that could disagree with it.
+- **Four policies genuinely had no editor**, and one of them had no HTTP surface at all:
+  - **Return eligibility** (§28) — the query and command have existed since HIS-093 with **no
+    controller route**, so the rule deciding whether a dispensed dose may go back on the shelf was
+    settable only by someone who could write to the database. `GET`/`PUT /pharmacy/returns/policy`
+    now exist.
+  - **Pharmaceutical acceptance** (§11) — endpoints and service methods existed; no page used them.
+  - **Counselling** (§31) — the app could read the policy and had no way to change it.
+  - **Outpatient dispensing** (§30) — the page read the policy to drive its behaviour and never
+    offered to edit it.
+- **Two pages, grouped by the question a manager is actually asking** rather than by which team built
+  what. *Receiving and returns*: what a delivery must bring before pharmacy accepts it, and what lets
+  a dose back on the shelf. *At the counter*: what must happen before a patient walks away, and what
+  a prescription may be refilled against.
+- **A "Pharmacy settings" hub that owns nothing.** Every card routes to the page that does the work,
+  so no policy grows a second editor that could disagree with the first. Cards a user has no grant
+  for are hidden rather than shown disabled, and a group whose cards are all hidden does not render
+  its heading.
+- **Each page shows where the value in force came from** — this facility's own row, the enterprise
+  default, or the built-in fallback — which is the provenance the dispensing-policies page
+  established and the thing a manager needs before diverging from a default.
+- **Saves send the whole policy, never a patch.** The commands replace, so a partial send would
+  silently drop the classes a pharmacy had already turned on; there is a test for that on both pages.
+  The acceptance scope is read back and returned unchanged, so editing the evidence rules cannot
+  re-scope the policy as a side effect.
+- **Audit was already complete and nothing was added.** All nine policy save commands already carry
+  `IAuditableAction`, so the block's third item was satisfied before this task started.
+- **Cold-chain settings are NOT built, and not because they were missed.** The amendment expected a
+  thresholds page, but there is no cold-chain policy in the domain at all — only excursion reviews
+  and decisions. Building one means designing a new policy aggregate (thresholds, excursion rules,
+  transit allowance), which is a backend feature in its own right and not something to invent inside
+  a frontend task. Recorded for the owner rather than guessed at.
+
+Backend: `Controllers/Pharmacy/PharmacyReturnsController.cs` — the two missing routes, and nothing
+else.
+
+Frontend: new `settings/pharmacy-settings.page.{ts,scss}`, `settings/receiving-policies.page.{ts,scss}`,
+`settings/counter-policies.page.{ts,scss}`, `settings/settings-policies.spec.ts`;
+`pickup/pickup.service.ts` (+`saveCounselingPolicy`), `queue/queue.service.ts` and `queue/queue.models.ts`
+(the return-eligibility policy), `app.routes.ts`, `shared/pharmacy-nav.component.ts`, en/ar i18n.
+
+Verified: `npx nx run-many -t lint test build -p his-pharmacy --configuration=production` green —
+lint clean, **112 specs** (was 105), production build green, en/ar parity at 2,242 keys each. The
+three new stylesheets are 944–1,076 bytes against the 4 kB warning budget.
+
+## HIS-106 · A dispense line can draw on more than one lot · 2026-09-22
+
+- **What was wrong.** A line drew from exactly one lot, so 30 tablets with 20 in the soonest-expiring
+  lot and 10 in the next was refused outright. The pharmacist's options were to split the line by
+  hand or to reach past the oldest stock and break FEFO. Neither is what a pharmacy does with a short
+  lot.
+- **The allocator is deliberately dull.** Take from the lots in the order the policy already ranked
+  them, as much from each as it has, until the quantity is met. FEFO is not re-decided here — the
+  ranking arrives carrying the facility's lot-selection policy, its shelf-life margin and its
+  eligibility blocks, and the allocator only respects that order.
+- **A shortfall is reported, never a partial fill.** The refusal carries the numbers, because
+  "3 short of 30 across 2 lots" tells a pharmacist whether to wait for a delivery and "insufficient
+  stock" does not. Handing back the partial shares as a success is the one thing it must not do: a
+  line that quietly dispenses 27 of 30 is a missed dose nobody was told about.
+- **A named lot is not topped up from the next one** — naming a lot is asking for that stock
+  specifically, and the pharmacist would not expect two lots in the bag. It is also **not** refused
+  early: that path belongs to Inventory, and HIS-075 settled it. The refusal comes back as
+  `Stock.InsufficientStock`, the dispense is recorded pending with the reason, and "Retry issue"
+  re-sends it when stock arrives. An earlier draft of this task refused up front and broke four tests
+  that exist to protect exactly that; the code now says so where somebody would be tempted again.
+- **One Inventory movement per lot, each with its own idempotency key** (`<lineKey>-L<rank>`). The
+  ledger never records a blended issue: a recall has to be able to say how much of *this* lot a
+  patient received, and an issue that averaged two lots cannot answer that. Per-lot keys mean a
+  retried finalize reconciles lot by lot instead of seeing one key already used and skipping the rest.
+- **Recall exposure was wrong in two directions and is now right.** It read the line's own lot
+  column, so a recall on a line's *second* lot found nothing at all, and a recall on its first claimed
+  the whole line quantity had been exposed. It now reads the allocations and apportions the quantity
+  into the units the line was dispensed in. **Cold-chain exposure had the same blind spot** and would
+  have told a ward that excursed stock was never given out.
+- **The migration backfills every existing line**, and that is not optional. Exposure is now read from
+  the allocations, and every dispense line already in a database has none — so without the backfill a
+  recall run the day after this deploys would trace nothing at all, with every dose ever dispensed
+  looking untraceable. One row per existing line that has a lot, rank 1, carrying the line's own
+  snapshot and its movement.
+- **The line keeps its lot columns as the primary lot's snapshot**, so the readers not swept here
+  (controlled register, returns, dashboard, acceptance, cycle fill) still see a real lot rather than a
+  null. That is a deliberate partial answer for multi-lot lines and it is recorded as such, not
+  presented as a finished sweep.
+
+Backend: new `Domain/Entities/Pharmacy/LotAllocation.cs` (the entity, `LotAllocator`, and the
+candidate/share/result records); `Domain/Entities/Pharmacy/DispenseLine.cs` (`Allocations`,
+`AllocateLots`, `DrewFromSeveralLots`); `Features/Pharmacy/Dispensing/DispenseFeature.cs` (the
+decision carries a split, one issue per lot, the stamper covers allocations);
+`Features/Pharmacy/Recalls/RecallFollowUpFeature.cs` and `Features/Pharmacy/ColdChain/ColdChainFeature.cs`
+(exposure through allocations); `Configurations/Pharmacy/PharmacyDispensingConfigurations.cs`,
+`IApplicationDbContext`, `ApplicationDbContext`. Migration
+`20260922043226_AddDispenseLotAllocations`, with the backfill.
+
+Tests: `LotSelectionTests` gains the allocator's arithmetic, the spread across two lots with a
+movement each, the shortfall refusal that issues nothing, and the named-short-lot case that waits for
+stock; `ShortageAndRecallPipelineTests` gains a recall on the lot the line does **not** carry on its
+own column, asserting ten of the thirty doses are traced and not all thirty; `ColdChainTests`'
+fixture now writes the allocation alongside the line it fabricates.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`--filter "FullyQualifiedName~LotSelection|FullyQualifiedName~FinalizeDispense"` 13/13,
+`~ShortageAndRecall|~RecallClosure` 23/23 against real PostgreSQL 18, and the whole
+`GreenLand.Application.Tests` suite 2694/2695 — the one failure is
+`ClinicalReference.VisitReasonSeed_CoversEveryDepartment`, pre-existing since HIS-029.
+
+## HIS-135 · The migration budget now protects the compiler instead of a habit · 2026-09-22
+
+- **The budget is 600,000 lines, up from 200,000**, and it is derived from three measured numbers
+  rather than chosen for being round:
+
+  | Number | What it is |
+  |---|---|
+  | **4.06 M lines** | where this actually broke — 188 migrations, Roslyn past 3 GB, `csc` OOM-killed on every deploy (HIS-060). The ceiling; everything else is margin. |
+  | **48,989 lines per migration** | measured on HIS-105's, not estimated: 48,880 of it the Designer file (a full copy of the model) plus 109 of actual schema change. |
+  | **~8 migrations of headroom** | 600,000 less the 183,653 the folder holds today, over that cost. Fewer later, because each Designer copy is bigger than the last. |
+
+- **600,000 sits 6.8× below the point where the compiler died**, so the margin is real, and a squash
+  becomes routine maintenance roughly twice a year instead of an incident every second task.
+- **200,000 was not wrong when it was chosen** — the baseline was 117 k and a migration cost about
+  2 k lines, so it meant a comfortable year. At ~49 k a migration it had come to mean *one*: HIS-105
+  took the folder to 183,653 and the next migration would have tripped the guard.
+- **Why that matters more than the inconvenience.** A guard that fires every other task is one people
+  learn to work around, and that is not hypothetical here — the last one sat failing, unrun behind a
+  narrow `--filter`, for thirty tasks. Re-deriving the threshold from the thing it protects is what
+  keeps it meaning something.
+- **The guard is not weakened in any other way.** It still fails the test run, it still names the
+  count and the file total, and it is still in the standing-guards CI step that HIS-134 added. Its
+  message now says what tripping it means: **"a routine squash is becoming due, not a fault"** —
+  with the recipe, which has been run twice.
+- **What must not happen next time**, written into both the test and the doc: raising the number again
+  without re-deriving it from the compile ceiling. That is the one response that throws the
+  protection away, and it is why the three numbers above are recorded where the constant is rather
+  than in a commit message nobody will find.
+
+Backend: `tests/.../Common/Persistence/MigrationBaselineTests.cs` (the constant and its reasoning, and
+the failure message), `docs/backend/Shared/migrations.md` ("Where 600,000 comes from", and the
+per-migration cost where a reader adding a migration will see it). No source change, no migration,
+no schema change.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `MigrationBaselineTests` 13/13 against
+real PostgreSQL 18, and the whole `GreenLand.Application.Tests` suite — the number is in
+`.control/LOG.md`. The whole suite rather than the task's own filter, because HIS-134 wrote that rule
+down and a one-constant change is exactly the kind of edit that invites an exception to it.
+
+## HIS-105 · The per-day dose limit stops being decorative · 2026-09-22
+
+- **What was wrong.** HIS-088 built the paediatric dose check — dose per kg, the day's total per kg,
+  and an absolute ceiling — and the middle one could never fire. The day's total needs to know how
+  many administrations a day, and frequency reached pharmacy as text: "BD", "Q8H", "as needed". The
+  limit sat in the code looking enforced.
+- **What was already there, and what was not.** `MedicationOrder.FrequencyItemId` already pointed at
+  the frequency catalogue, with the text kept beside it as a snapshot. What was missing was meaning:
+  `ClinicalCatalogItem` is the generic row for every clinical coded list and carries no dosing
+  fields at all, so "TID" told a dose check nothing.
+- **A `FrequencyDefinition` beside the catalogue item, not fields on it.** That row is shared by
+  routes, dose units, cancellation reasons and a dozen more lists; "administrations per cycle" is
+  meaningless for all of them but one. Columns there would be null for every other catalogue and
+  would invite the next one to add its own. One definition per item, uniquely keyed so "what does BID
+  mean" cannot have two answers.
+- **Administrations per cycle, per cycle hours — not "times per day".** It is the only shape the
+  seeded catalogue fits without a special case: `TID` is 3 per 24 h and `Q8H` is 1 per 8 h (the same
+  arithmetic, and a pharmacist means different things by them), while `WEEKLY` is 1 per 168 h, which
+  no times-per-day integer holds.
+- **So the check now takes a decimal, and that matters more than it sounds.** A weekly order is a
+  seventh of a day's worth. Rounding it up to 1 would overstate the daily total sevenfold — "safe"
+  and wrong, because a limit that fires on every methotrexate order is a limit nobody reads.
+- **Pharmacy carries the item, not only its text.** `PharmacyOrder.FrequencyItemId` is new and the
+  intake fills it, so a dose check resolves semantics instead of re-parsing a string. A changed
+  frequency *item* is now a clinically significant amendment in its own right: the text can stay the
+  same while the coded meaning changes.
+- **An order whose frequency cannot be read is neither refused nor waved through.** It reports
+  `CannotEvaluate` — the outcome HIS-088 already had for "a limit with no input to check it against"
+  — and appears on a new report. **Assuming "once daily" was the one option that could hurt somebody:
+  it turns a missing check into a passing one.** Prescribing was not made stricter either; requiring a
+  catalogue item would have stopped prescribers working on the morning this deploys.
+- **The report names three causes, because each is a different person's job.** No catalogue item (the
+  prescribing screen or the EMR feed), no definition (an administrator, once, and every order citing
+  that item becomes checkable), and as-needed with no ceiling (a clinical decision, since the safe
+  maximum depends on the medicine).
+- **Two of the twelve seeded frequencies are deliberately left undefined**, and that is the honest
+  answer rather than a gap. `AC` ("before meals") is three times a day in a hospital serving three
+  meals and twice in one serving two — the number belongs to the facility, not to a seeder. `PRN` has
+  no ceiling for the same kind of reason. Both show up on the report until somebody who knows fills
+  them in, which is what the report is for.
+- **A test of my own from an hour earlier had to be corrected.** HIS-134's baseline tests asserted the
+  migration history is *exactly* the baseline with nothing pending — true only in the window between
+  a squash and the next migration, and this task added one. They now assert against every migration
+  in the assembly, and the sharper claim: pending after adopting a baseline must be **only** what came
+  after it, so the baseline's own `CREATE TABLE`s are never queued against a schema that has them.
+  A `~Frequency|~DoseCalculation` filter would never have run them; the whole-suite rule HIS-134 wrote
+  down caught it on its first outing.
+
+Backend: new `Domain/Entities/Emr/FrequencyDefinition.cs`, new
+`Features/Pharmacy/DoseSafety/UnmappedFrequencyFeature.cs`; `Domain/Entities/Pharmacy/PharmacyOrder.cs`
+(+`FrequencyItemId`), `Domain/Entities/Pharmacy/DoseCalculation.cs` (`dosesPerDay` widened to decimal),
+`Features/Pharmacy/DoseSafety/DoseCalculationFeature.cs` (resolves the day's administrations from the
+catalogue; an explicit figure still overrides), `Features/Pharmacy/Orders/PharmacyOrderIntake.cs`,
+`Configurations/Emr/ClinicalReferenceConfigurations.cs`, `Configurations/Pharmacy/PharmacyDispensingConfigurations.cs`,
+`Seed/ClinicalReferenceSeeder.cs` (ten of the twelve frequencies defined), `IApplicationDbContext`,
+`ApplicationDbContext`. Migration `20260922...AddFrequencyDefinitions`.
+
+Tests: new `Features/Pharmacy/FrequencyDefinitionTests.cs` (11) — the arithmetic where a wrong answer
+would come from, the per-day limit firing on four times a day and not on twice, the three
+unevaluable cases, and the report naming each cause; `MigrationBaselineTests` generalised off "the
+baseline is the only migration".
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`--filter "FullyQualifiedName~Frequency|FullyQualifiedName~DoseCalculation"` 23/23, and the whole
+`GreenLand.Application.Tests` suite 2688/2689 — the one failure is
+`ClinicalReference.VisitReasonSeed_CoversEveryDepartment`, pre-existing since HIS-029.
+
+## HIS-134 · The migration history is squashed again, and this time the guard is somewhere that runs · 2026-09-22
+
+- **What was wrong.** HIS-060 squashed 188 migrations into one baseline because the compiler needed
+  more than 3 GB and the production box OOM-killed `csc` on every deploy. Phase 15's 29 migrations
+  put the folder back to **1,454,829 lines across 61 files** against a 200,000 budget, and
+  `MigrationBaselineTests` was **5 of 9 failing** — including the four that assert an old database can
+  still adopt the baseline. It had been failing for **thirty tasks**.
+- **Why nobody saw it, which is the more useful half.** Every worker task verified with a narrow
+  `--filter`, and CI's own backend step is filtered to `~Inventory` — `MigrationBaselineTests` lives
+  in `Common.Persistence`, so **nothing ran it on a push either**. The guard worked perfectly and was
+  never invoked.
+- **The fix: a second baseline, `20260922012142_Baseline2`.** The folder is back to **134,550 lines
+  across 3 files**. The chain is now two links, and each keeps its own three artefacts forever,
+  because together they are the only path from an old database to the current one: an id list, an
+  idempotent catch-up script generated *before* the migrations were deleted, and an adopt script that
+  swaps that history for one baseline row.
+- **Five database states, and what each does on the next deploy.** Fresh: all four scripts do
+  nothing and the API's `Migrate()` applies Baseline-2. Mid-legacy: catch up, adopt Baseline-1, catch
+  up Phase 15, adopt Baseline-2. At Baseline-1 (what a box deployed during Phase 15 is at): the first
+  two are no-ops, the last two carry it over. Mid-Phase-15: only the missing Phase 15 migrations,
+  then adopt. Fully migrated: 30 history rows become one. Both adopt scripts refuse a history that
+  has not reached their last retired id — a half-migrated database must not be told it is complete.
+- **A squash silently drops whatever the model cannot express, and it nearly did.** A new baseline is
+  generated from the model, so the six `pg_trgm` GIN indexes that HIS-071 created with raw SQL
+  (`gin_trgm_ops` on `lower(name)` — an expression index EF cannot model) were simply **not in it**.
+  Nothing would have failed: the medication picker's `lower(name) LIKE '%term%'` would have quietly
+  become a sequential scan of the whole catalogue. They are hand-added to `Baseline2.Up()` with a
+  comment saying why, and the schema-equivalence test is what caught them. The data-only raw SQL in
+  the same migration is deliberately *not* carried over: it backfills rows a fresh database has none of.
+- **The prevention, which the task rightly called as important as the fix.** A new CI step runs the
+  **standing guards** — the tests that exist to catch drift rather than to describe a feature, so
+  exactly the ones a feature-shaped filter misses: migration baseline, workflow runner, export column
+  maps, concurrency tokens, outbox-in-transaction, child-insert. **36 tests, 1 m 44 s.** It would have
+  caught this on the first Phase 15 push. The documented standing rule for a task's own evidence is
+  now the whole `GreenLand.Application.Tests` run, with the measured cost (29–33 min for ~2,675
+  tests) stated so the trade-off is visible rather than assumed.
+- **One thing the owner has to decide, and it is not hidden in a test constant.** Baseline-2 is
+  134,550 lines and the model has grown enough that each new migration's Designer file is a full
+  ~45 k copy — so the 200,000 budget now buys **one** migration, not the year HIS-060's note claimed.
+  Either squashes become scheduled maintenance, or the budget is re-derived from the compile-memory
+  ceiling it actually protects (4.06 M lines was the OOM point; 600 k–1 M would keep a real margin).
+  The budget was **not** quietly raised: doing that is the one answer that throws the protection away.
+
+Backend: retired 30 migrations into new `Migrations/20260922012142_Baseline2.cs` (+ Designer,
+snapshot); new `deploy/baseline-1-migration-ids.txt`, `deploy/migrate-baseline-1-idempotent.sql`,
+`deploy/adopt-baseline-2.sql`; `.github/workflows/deploy.yml` (uploads and applies all four scripts in
+order, with the ordering dependency written down); `.github/workflows/ci.yml` (the standing-guards
+step); `docs/backend/Shared/migrations.md` rewritten for a two-link chain.
+
+Tests: `MigrationBaselineTests` **9 → 13**, generalised from one baseline to a chain — new
+`RetiredIdList_…`, `RetiredScript_…`, `SecondAdoptScript_UsesTheSameConstants_…` and
+`SecondAdoptScript_OnADatabaseMidPhase15_DoesNothing_UntilTheRetiredScriptCatchesItUp`; the
+schema-equivalence test now diffs Baseline-2 against a database carried along the **entire** chain of
+217 retired migrations.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`MigrationBaselineTests` **13/13 against real PostgreSQL 18**, standing-guards filter 36/36, and the
+whole `GreenLand.Application.Tests` suite — the number is in `.control/LOG.md`.
+
+## HIS-104 · A lost line now fails loudly instead of quietly · 2026-09-22
+
+- **The defect, stated once.** Every entity here assigns its own Id in its factory method. EF decides
+  the state of an entity it finds through a navigation by looking at whether the key is set, so a
+  **new** child handed to a parent the tracker **already holds** is inferred `Modified`: the INSERT
+  goes out as an UPDATE of a row nobody wrote. Zero rows affected, reported as
+  `DbUpdateConcurrencyException` — blaming a collision that never happened, which is why it gets
+  misdiagnosed as locking — and the child is simply lost.
+- **Why it kept coming back.** The create path is correct and always was: a parent that is itself
+  `Added` cascades `Added` to its whole graph, and that is the path every feature has a test for.
+  Only the **second visit** to an aggregate is broken. HIS-079 found the first one when every kit
+  refill was broken; five more were found and fixed one at a time since.
+- **Four more were found, and all four were untested.** Adding a line to a shipping notice that
+  already exists, adding a component to a kit, adding a version to a procedure template and adding a
+  BOM line to that version. Nothing in the suite touched any of them, which is exactly how they
+  survived. All four now have one.
+- **It is now loud.** `ChildInsertGuardInterceptor` refuses the save and names the rows. It is
+  registered **first** of the four save interceptors, so it sees the change tracker as the handler
+  left it and refuses a phantom row before the audit interceptor stamps it and rotates a token on it
+  and before the outbox stages a message announcing a change that will not happen.
+- **The evidence is gathered where it exists.** By the time any interceptor runs, a `Modified` entry
+  looks the same whether it was loaded and edited or conjured out of a navigation. So the context
+  subscribes to `ChangeTracker.Tracked`, the one moment EF says whether an entity came from a query.
+  Suspicion is banked, not acted on, until `SavingChanges` — a handler that fixes the state
+  afterwards answers it.
+- **Telling it apart from an ordinary update was the hard part.** Specifications read `AsNoTracking`
+  by default, so `GenericRepository.Update` attaches a detached aggregate — root and existing
+  children alike — as `Modified`, none of it read by this context. Condemning that would condemn every
+  ordinary update in the codebase. The distinguishing fact is the **parent**: the defect is a child
+  handed to a parent *this context loaded*, so a row is refused only when it is the child end of a
+  collection navigation whose parent is tracked **and came from a query**. Under an attached root
+  nothing is, and that graph is taken at the developer's word.
+- **One case is left uncovered on purpose, and said so.** A genuinely new child added to a *detached*
+  root: EF marks it `Modified` exactly as it marks that root's existing children, and nothing at save
+  time tells them apart. Those call sites — Billing's bank reconciliation and budget handlers —
+  already add the child to its own set by hand.
+- **An ordering trap worth the comment it now carries.** `ChangeTracker.Entries()` is what *runs*
+  change detection, and change detection is what tracks the child at all. Checking the suspect set
+  before reading the entries finds it empty every time, and the guard sleeps through the exact case
+  it exists for.
+- **Four tests were doing it too**, seeding a row, clearing the tracker and attaching a detached copy.
+  The final guard does not refuse that, but it is still a smell, and all four got shorter written the
+  other way: put the entity in the state the test wants before the insert.
+- **The coverage half asks the model, not a list.** `EveryChildEntityInTheModel_CanBeAddedToItsOwnSet`
+  walks the EF model and fails when a child of a collection navigation has no `DbSet` — because
+  `dbContext.<Set>.Add(child)` is the only fix available at a call site, and a child that has no set
+  cannot be fixed at all. Following HIS-099's concurrency sweep, which caught fifteen tables a grep
+  had missed. It passes today: 61 of 62 child types already have one, and the 62nd is `IDomainEvent`.
+
+Backend: new `Persistence/Interceptors/ChildInsertGuard.cs` and
+`Persistence/Interceptors/ChildInsertGuardInterceptor.cs`; `Persistence/ApplicationDbContext.cs`
+(installs the watch), `Persistence/DependencyInjection.cs` (registers it first, with the reason),
+`Infrastructure/Repositories/GenericRepository.cs` (names a deliberate detached update). Fixes in
+`Features/Inventory/Asns/AsnFeature.cs`, `Features/Inventory/ProcedureTemplates/LogicalKitFeature.cs`
+and `.../ProcedureTemplateFeature.cs`. New `docs/backend/Shared/ef-tracking.md`. No migration: this
+changes which statement EF emits, not the schema.
+
+Tests: new `Features/Shared/EfChildInsertTrackingTests.cs`; regression tests in
+`Features/Inventory/Asns/AsnFeatureTests.cs` and
+`Features/Inventory/ProcedureTemplates/ProcedureDemandTests.cs`; detached updates rewritten in
+`LoginCommandHandlerTests`, `ListPurchaseOrdersQueryHandlerTests`,
+`SendContractForSignatureCommandHandlerTests` and `CreateOffboardingCaseCommandHandlerTests`; both test fixtures arm the guard, so every existing
+aggregate-family test — kit components, floor-stock lines, cold-chain review lots, controlled-register
+entries, dispense lines, dose calculations — now runs as a child-insert test as well.
+
+## HIS-103 · The label template finally decides what the label says · 2026-09-22
+
+- **HIS-081 built the template and said so itself:** "a configured template validates and audits, it
+  does not change what prints". A pharmacy could turn the counselling line off and watch it keep
+  printing, because the dispense label query returned every field it could find and the screen laid
+  them out in a fixed order.
+- **There are two template tables and they now own different things.** Inventory's `LabelTemplate`
+  owns the **stock**: geometry and symbology, because that table also prints shelf labels and is what
+  the printer is configured against. Pharmacy's `PharmacyLabelTemplate` owns the **content**: which
+  blocks a label of this class carries and which language leads. They are **not merged** — a shelf
+  label has no patient and a patient label has no bin location — and the split is written into the
+  handler's own documentation so the next person does not merge them by accident.
+- **The class follows the medicine, not the person printing.** Hazardous from the concept or the
+  compounding formula, IV admixture and compounded from the compounding order, controlled from the
+  concept, outpatient from the prescription. A cytotoxic dose gets a hazardous label whoever presses
+  the button.
+- **The renderer is a pure function**, so the rules are assertions about text rather than about a
+  printer driver: blocks render in a stable order however the switches were toggled, a block with
+  nothing to say is left off (a "Lot:" with nothing beside it reads as a missing lot), the hazard
+  warning prints only for something actually hazardous (crying wolf on an ordinary label is its own
+  harm), and Arabic-first puts the Arabic line first while the MRN — which is not a language — stays
+  last either way.
+- **The fallback is a decision, not an accident.** No pharmacy template for a class renders every
+  block the data supports, exactly as the query did before, and says so on the label DTO
+  (`UsedFallback`).
+- **An honest adjustment to the task's own test list.** The block asks for a test that an unapproved
+  or incomplete template never renders. Writing it showed the entity already closes that from both
+  ends: `Create` seeds the class's mandatory set and `Update` refuses to drop any of it, so **no
+  template the API can produce can fail the check**. Rather than fake a broken one through reflection,
+  the test asserts that invariant across all seven classes. The render-time check stays for the one
+  case it genuinely guards — a row written before the rule, or a class whose mandatory set grows
+  later — and the query refuses to print rather than dropping the block quietly.
+- **The screen prints the blocks.** `dispense-labels.page.ts` renders `label.blocks` instead of the
+  fixed HIS-053 layout, right-to-left when the template leads in Arabic. The high-alert, LASA and
+  controlled markers stay unconditional: they are not template blocks, and a high-alert flag is not a
+  formatting preference.
+
+Backend: new `Features/Pharmacy/Labels/PharmacyLabelRenderer.cs` (`LabelContent`,
+`RenderedLabelBlockDto`, the render and the mandatory-block check);
+`Features/Pharmacy/Dispensing/DispenseLabelFeature.cs` (resolves the pharmacy template per class and
+facility, derives the class, renders, and refuses on a missing mandatory block); new
+`tests/.../PharmacyLabelRenderTests.cs`. No migration — the template and the resolver already existed.
+
+Frontend: `queue/queue.models.ts` (the rendered blocks, class and language order),
+`queue/dispense-labels.page.{ts,scss}`.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`dotnet test --filter "FullyQualifiedName~Label"` 35/35, the whole `~Pharmacy` suite 523/523, and
+`nx run-many -t lint test build -p his-pharmacy --configuration=production` green (105 specs).
+
+## HIS-100 · The §46 report set, audited against the spec rather than against the task · 2026-09-22
+
+This was an audit, and most of what the task asked for already existed. What follows is what was
+actually found and what was actually added.
+
+- **§46.1 operational: eight tiles of nine were already there.** The missing one is **near-expiry and
+  recalled/quarantined lots**, now on the dashboard and scoped to the pharmacy's own shelves — a
+  shortage tile says what cannot be given; this says what is about to be lost. Ninety days ahead:
+  long enough to move stock to a ward that will use it, short enough that the tile is not
+  permanently lit.
+- **§46.2 safety: six figures of eight.** **Medication reconciliation completion** is now reported —
+  HIS-095 made it measurable five tasks ago and nothing surfaced it — as a rate that is **null rather
+  than zero** when there is nothing to reconcile, for the same reason the intervention acceptance
+  rate is. The eighth, near-miss/medication-error references, **has no source**: pharmacy owns no
+  such record type, so nothing was invented for it.
+- **§46.3 consumption was already served** by `GetConsumptionReportQuery`. Its two gaps stay open and
+  were already reasoned about: waste *value* needs prices (§41, not pharmacy's), and stock cover in
+  days needs Inventory's consumption rate and lead time.
+- **§46.4: two reports genuinely did not exist.** The **dispense register** — every line that left
+  over a period, with lot, patient and who dispensed it — and **returns, waste and destruction**,
+  which keeps restocked and wasted apart rather than netting them, because netting is how a waste
+  figure disappears. The **narcotic register is the dispense register narrowed to controlled lines**,
+  not a second report that could disagree with the first.
+- **Nine §46.4 reports existed as screens and were never in the hub's catalogue** — the medication
+  master, formulary and restrictions, antimicrobial utilisation, compounding batches, patient
+  medication history and near-expiry stock among them. Registered.
+- **The localised export was not the gap anybody expected.** `CsvExportResultFilter` has always
+  accepted `/pharmacy/` paths, writes UTF-8 with a BOM so Excel reads Arabic, and audits every
+  export. But it writes headers from an **export column map**, and **no pharmacy DTO has one**; it
+  also only unwraps a list or a paged result, and both new registers answer an envelope (totals plus
+  rows). So an export path on a pharmacy report would render a button that hands somebody an
+  English-headed or empty file. **The paths stay null**, the existing `ExportColumnMapGuardTests`
+  caught the attempt, and a new test says plainly what has to be built first: pharmacy export maps,
+  bilingual labels, and list-shaped endpoints.
+- **The implementation plan is updated** with phase 15 (HIS-071…100), the patterns worth carrying
+  into phase 16 — static gates, permissive defaults, the two exceptions where the loose behaviour was
+  a hole — and the two findings that changed what tasks could be: there is **no patient coverage or
+  prior-authorization model anywhere in this codebase**, and there were **never per-feature inboxes**.
+
+Backend: `Features/Pharmacy/Analytics/PharmacyDashboardFeature.cs` (the two missing figures);
+new `Features/Pharmacy/Analytics/PharmacyRegistersFeature.cs` (the dispense register and the disposal
+report, with `DisposalKind`); `Features/Reports/ReportsHub.cs` (nine new catalogue entries);
+`API/Controllers/Pharmacy/PharmacyAnalyticsController.cs`; new
+`tests/.../PharmacyReportQueryShapeTests.cs`. No migration — every figure is computed from records
+that already exist.
+
+Frontend: `his-pharmacy/src/app/analytics/analytics.models.ts`,
+`dashboard/pharmacy-dashboard.page.ts`, `public/i18n/{en,ar}.json`.
+
+Docs: `docs/backend/Pharmacy/PHARMACY_IMPLEMENTATION_PLAN.md` — phase table, a phase-15 section, and
+a rewritten "what the next phases have to establish".
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`dotnet test --filter "FullyQualifiedName~PharmacyAnalytics|FullyQualifiedName~ReportQueryShape|FullyQualifiedName~Report"`
+252/252, the whole `~Pharmacy` suite 513/513, and `nx run-many -t lint test build -p his-pharmacy
+--configuration=production` green (105 specs).
+
+## HIS-099 · Nobody checks their own work, nobody reads a chart unwatched, and every table can say it changed · 2026-09-22
+
+- **Writing the segregation-of-duties matrix as a test found two pairs nothing enforced.** A
+  pharmacist could approve the authorization request they raised, and the person whose count
+  produced a controlled-drug variance could close its own discrepancy. Both are now refused in the
+  domain — the second by threading the counter's id through from the reconciliation — and the test
+  asserts all five pairs the spec names: preparer ≠ releaser, custodian ≠ collection witness,
+  destroyer ≠ destruction witness, requester ≠ approver, counter ≠ investigator.
+- **Two existing tests broke on those rules, and their fixtures were what was wrong.** Both used one
+  person for every role. A hospital has a second person; the fixtures now do too. Named here because
+  **a deployment where one account raises and approves its own restricted-antimicrobial request will
+  start being refused** — which is the point.
+- **The concurrency sweep found more than a grep would.** Three configurations were missing
+  `IsConcurrencyToken` (all three added in HIS-095, HIS-097 and HIS-098 — my own), and a reflection
+  guard over the EF model found **fifteen more tables**, mostly child rows. All eighteen carry a
+  token now. The guard is a test rather than a list, because a list goes stale the moment somebody
+  adds a table — which is exactly how those three got missed. No migration: a concurrency token
+  changes the WHERE clause EF writes, not the schema.
+- **Break-glass, with the three things that make it work.** A reason typed at the moment and long
+  enough to read back; a four-hour window, because a break-glass that does not expire is a
+  permission; and a review list, because an access log nobody reads permits everything. Nobody
+  reviews their own, and any verdict other than "appropriate" needs words somebody can act on.
+- **The trigger is a working relationship, not a facility boundary.** Break-glass is required for a
+  patient with **no pharmacy order at all** — a pharmacist covering another site at night is doing
+  their job, and a pharmacist opening the chart of somebody pharmacy has never dispensed for is the
+  case worth asking about. It is wired into the patient medication profile, so the rule bites where
+  the reading happens.
+- **The task's inbox premise was out of date, and nothing was built for it.** There are no
+  per-feature inboxes to fold together: one shared `inbox.InboxMessages` table and one `IInboxGuard`
+  already serve every pharmacy subscription (`emr`, `hr`, `workflow`), keyed by message id and
+  source. What was missing was visibility, which the diagnostics page now gives: what each source has
+  sent and when it was last heard from, beside the outbox's pending, failed and delivered counts —
+  scoped to pharmacy's own event types, because a pharmacist wants to know whether their charges
+  reached Billing, not how payroll is going.
+- **A live bug from HIS-096, fixed in passing.** The recalls page referenced `common.remove`, which
+  did not exist, so the button rendered a raw translation key. Added, with `common.error`.
+- **What is not built.** The 409 contract: `GlobalExceptionHandler` already turns a
+  `DbUpdateConcurrencyException` into a 409 and the tokens now make it reachable everywhere, but
+  nothing proves it under parallel load — that is HIS-128's proof layer, which this task's sweep was
+  narrowed to feed. Audit export controls are not built (there is no pharmacy audit export to gate).
+  The break-glass dialog is not on the patient profile screen: the gate returns the refusal and the
+  command exists, so opening one is an API call today.
+
+Backend: new `Domain/Entities/Pharmacy/PharmacyBreakGlassAccess.cs` (entity, outcome enum and the
+`BreakGlassRules` pure functions); `Domain/Entities/Pharmacy/ControlledDrugDiscrepancy.cs` and
+`PharmacyAuthorizationRequest.cs` (the two new SoD rules); new
+`Application/Features/Pharmacy/Governance/PharmacyGovernanceFeature.cs` (the break-glass gate, the
+open/review commands, the review list and the diagnostics query);
+`Features/Pharmacy/PatientProfile/PatientMedicationProfileFeature.cs` (the gate at the reading);
+`Features/Pharmacy/ControlledDrugs/ControlledDrugFeature.cs`; eighteen EF configurations across the
+pharmacy schema; new `Persistence/Configurations/Pharmacy/PharmacyBreakGlassAccessConfiguration.cs`;
+`Persistence/Seed/IdentitySeeder.cs` (`pharmacy:break-glass:review`, `pharmacy:diagnostics:read`);
+new `API/Controllers/Pharmacy/PharmacyGovernanceController.cs`; new
+`tests/.../PharmacySegregationOfDutiesTests.cs` and `PharmacyBreakGlassTests.cs`. Migration
+`20260921212914_AddPharmacyBreakGlass`.
+
+Frontend: new `his-pharmacy/src/app/governance/*` (models with the review and health rules mirrored,
+service, page, spec); `shared/pharmacy-nav.component.ts`, `app.routes.ts`,
+`public/i18n/{en,ar}.json`.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`dotnet test --filter "FullyQualifiedName~SegregationOfDuties|FullyQualifiedName~BreakGlass|FullyQualifiedName~PharmacyInbox|FullyQualifiedName~Diagnostics"`
+15/15, the whole `~Pharmacy` suite 506/506, and `nx run-many -t lint test build -p his-pharmacy
+--configuration=production` green (105 specs).
+
+## HIS-098 · A licence, not a job title, is what makes dispensing lawful · 2026-09-22
+
+- **Permissions never asked whether the person still held a licence.** HR has known all along —
+  `Credential`, its category and its verification status — and pharmacy never looked. Verification and
+  dispensing now check, at the moment of the act rather than at login, because a licence can expire
+  between the two.
+- **The date beats the status nobody updated.** A licence marked Verified whose expiry passed last
+  week does not permit work. That case — the record HR has not touched since it lapsed — is the one
+  this gate exists for.
+- **Effective-dated, so a late notice still covers the lapse.** An expiry event that arrives three
+  days after the expiry raises a suspension dated from the **expiry**, not from the day the message
+  was processed. The alternative quietly blesses three days of work nobody was licensed for.
+- **Expiring is a warning, not a block.** Stopping a pharmacist a month before their licence runs out
+  is its own kind of harm. The board shows the month; the gate lets them work.
+- **Two things deliberately do not block.** A user with no HR employee record, and an employee with
+  no licence on file. Pharmacy does not own the employment register, and refusing everybody HR has
+  not linked yet would stop the pharmacy working on the morning this deploys. Both appear on the
+  credentials board, so the gap gets closed rather than hidden.
+- **Only a licence gates.** A degree and a BLS card are real credentials and neither is what makes
+  dispensing lawful, so only `ProfessionalLicense` is consulted.
+- **A suspension is lifted with a reason, and a bad licence is not lifted here at all** — that is
+  fixed in HR. A block removed with no explanation is the audit question nobody can answer a year later.
+- **The other half of this task was not built, and that is the finding.** §41 asks for payer
+  authorization status on the order. **There is no patient coverage, payer, claim or prior-authorization
+  model anywhere in this codebase** — verified by search, not assumed: Billing's 74 entities are a
+  general ledger (Account, Accrual, Bank\*, Budget…), and the only `Insurance*` entities in the whole
+  domain are HR's `InsuranceEnrollment`, `InsurancePlan` and `InsuranceProvider`, which are **employee
+  benefits** — the hospital's staff health cover. Putting those on a patient's pharmacy order would be
+  wrong and a privacy breach. So nothing ships for it: no placeholder field, no "authorization:
+  unknown" badge, no stub entity. A screen that shows an authorization status the system cannot know
+  is worse than one that does not mention authorization. The missing model is a module, not a task.
+
+Backend: new `Domain/Entities/Pharmacy/PharmacyCredentialGate.cs` (`PharmacyPermissionSuspension`,
+`PharmacySuspensionReason`, and the `PharmacyCredentialRules` pure functions); new
+`Application/Features/Pharmacy/Credentials/PharmacyCredentialFeature.cs` (the gate, the board, the
+two HR event handlers, suspend and lift); `Features/Pharmacy/Verification/VerificationFeature.cs` and
+`Dispensing/DispenseFeature.cs` (the gate at both acts); new
+`Persistence/Configurations/Pharmacy/PharmacyPermissionSuspensionConfiguration.cs`;
+`Persistence/Seed/IdentitySeeder.cs` (`pharmacy:credentials:read`, `pharmacy:credentials:govern`);
+new `API/Controllers/Pharmacy/PharmacyCredentialsController.cs`; tests. Migration
+`20260921205229_AddPharmacyCredentialGating`.
+
+Frontend: new `his-pharmacy/src/app/credentials/*` (models with the board's three states, service,
+page, spec); `shared/pharmacy-nav.component.ts`, `app.routes.ts`, `public/i18n/{en,ar}.json`.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`dotnet test --filter "FullyQualifiedName~BillingAuthorization|FullyQualifiedName~PharmacistCredential"`
+13/13, the whole `~Pharmacy` suite 491/491, and `nx run-many -t lint test build -p his-pharmacy
+--configuration=production` green (100 specs).
+
+## HIS-097 · Substitution rules: what the hospital allows, and an agreement somebody actually gave · 2026-09-21
+
+- **A behaviour change worth reading twice.** Naming a user in `SubstitutionApprovedByUserId` no
+  longer satisfies "this substitution requires the prescriber's agreement". It never should have:
+  whoever held the pharmacist's dispensing permission could put their own id there, so the gate
+  proved nothing. The dispense now looks for a `SubstitutionAcknowledgement` the prescriber
+  answered. **A deployment that relies on the old field will start being refused** until it raises
+  the acknowledgement — and an existing test asserted the weak path, which was rewritten to the new
+  flow rather than kept.
+- **"Generics freely, therapeutic interchange never" is now writable.** It was not: the answer lived
+  as one boolean on each alternative relationship, so a hospital could only hold that position by
+  editing every row. A `SubstitutionRule` is per facility, per kind of swap, and scoped as narrowly
+  as the hospital wants — the whole hospital, a therapeutic class, an interchange group, or one
+  medicine. More specific wins, and a facility's own rule beats the enterprise's at the same scope.
+- **Empty rules table, unchanged behaviour.** Where no rule covers a swap, the governed alternative
+  row's own flag still decides. This ships into hospitals that have written nothing, and a policy
+  that refused every substitution on the morning it deployed would be switched off by lunchtime.
+  (The HIS-093 lesson, applied on purpose this time.)
+- **Who approved the rule is on the rule.** A policy permitting one molecule to be swapped for
+  another is a therapeutics-committee decision, and a table that cannot say who took it is a table
+  nobody will defend at an inspection.
+- **Declining says why.** "No" with no reason sends the pharmacist back to the same swap tomorrow,
+  and the shortage that prompted it has not gone away.
+- **The question reaches the prescriber**, through the clarification path (§16) that already feeds
+  their task list — and answering the acknowledgement closes the clarification with it, so the
+  prescriber does not find the same question twice.
+- **`pharmacy:substitution:acknowledge` is held by no pharmacy role, deliberately.** It is the
+  prescriber's act; the entire point of the record is that somebody outside pharmacy answered. It is
+  on the intentionally-unassigned list with that reason.
+- **The shortage board stops conflating two things.** "Has an alternative" and "has one anybody may
+  dispense" are different: a hospital that forbids interchange for a class has no answer, and the
+  board now says which of the three problems it is — nothing listed, everything listed also short,
+  or the rules forbid what is left. Unresolved shortages sort first, because patients are waiting on
+  those and nobody can act from the screen alone.
+- **What is not built.** The ordered *product* is not recorded against the dispensed one, because a
+  clinical order names a concept and not a product — the ordered-vs-dispensed relationship is
+  preserved at the concept level, where it exists; the rules screen writes the hospital-wide rules
+  and the narrower ones (class, group, concept) are API-level until their own records carry the
+  control; nothing on the dispense screen raises the acknowledgement yet, so today it is requested
+  through the API; and jurisdiction lists stay out of scope as the task says.
+
+Backend: new `Domain/Entities/Pharmacy/SubstitutionPolicy.cs` (`SubstitutionRule`,
+`SubstitutionAcknowledgement`, `SubstitutionDecision`, `SubstitutionRuleScope`, and the
+`SubstitutionPolicy` rules); new `Application/Features/Pharmacy/Substitution/SubstitutionFeature.cs`
+(the `SubstitutionGate`, rule CRUD, the request and decision commands, the waiting list);
+`Features/Pharmacy/Dispensing/DispenseFeature.cs` (the gate replaces the trusted user id);
+`Features/Pharmacy/Shortages/MedicationShortageFeature.cs` (eligible alternatives and unresolved);
+new `Persistence/Configurations/Pharmacy/SubstitutionConfigurations.cs`;
+`Persistence/Seed/IdentitySeeder.cs` (four permissions; acknowledge intentionally unassigned);
+new `API/Controllers/Pharmacy/PharmacySubstitutionController.cs`; tests. Migration
+`20260921202659_AddSubstitutionRules`.
+
+Frontend: new `his-pharmacy/src/app/substitution/*` (models with the specificity and scope rules
+mirrored, service, rules page, spec); `shortages/{shortage.models.ts,shortage-board.page.ts}`,
+`shared/pharmacy-nav.component.ts`, `app.routes.ts`, `public/i18n/{en,ar}.json`.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`dotnet test --filter "FullyQualifiedName~Substitution|FullyQualifiedName~Shortage"` 45/45, the whole
+`~Pharmacy` suite 478/478, and `nx run-many -t lint test build -p his-pharmacy
+--configuration=production` green (97 specs).
+
+## HIS-096 · Recall closure: a closed recall means every unit is accounted for · 2026-09-21
+
+- **The word "closed" had no test behind it.** A recall could be closed while a ward still held four
+  of the six ampoules it was sent. Closure is now refused while any follow-up is open *or* any
+  distributed quantity is unaccounted for — and "not retrievable" counts as accounted, because the
+  entity already refuses that outcome without an explanation.
+- **Partial retrieval, which is the normal case.** A ward returns four of six and used the other two.
+  The follow-up records what actually came back rather than all-or-nothing, and the balance counts
+  the two that did not. Said without a figure, "returned" still means all of it — saying nothing and
+  meaning "some" is how a recall closes with stock on a ward.
+- **Two exposures nobody was chasing.** Kits on wards (HIS-079) and floor stock (HIS-078) both carry
+  the lot and neither was on the list. A sealed kit is the easiest exposure to miss and the easiest
+  to retrieve, which is exactly why it belongs there. A kit component already used up is *not*
+  chased: a row nobody can close is a row nobody reads.
+- **The ward, on every row.** A recall is chased ward by ward, because the person who can walk to the
+  cupboard is a charge nurse and not a pharmacist. Dispensed doses take the patient's current ward;
+  floor stock has no patient at all, so the ward is the whole of the traceability.
+- **What was on the shelf, as its own number.** `QuantityBlocked` is what the recall says must not be
+  used; `QuantityQuarantined` is what pharmacy found and physically took off the shelf, recorded by
+  an explicit sweep through the Inventory gateway and accumulated across sweeps. A shortfall between
+  them does not bar closure — the batch was usually issued before the notice arrived — but the
+  closure note has to say so, and the command refuses an unexplained one.
+- **Quarantine is a command, not a side effect.** It runs when a pharmacist runs it, over the
+  warehouses pharmacy actually keeps stock in. A stock movement that happens invisibly on somebody
+  else's shelf is one nobody can be asked about afterwards.
+- **Acknowledgement is progress, not closure.** A recall whose follow-ups are merely acknowledged has
+  not been reconciled, and the balance keeps saying so.
+- **The traceability report** groups the exposure by how it left and by ward, unaccounted first —
+  because the report is read to find what is still out there.
+- **What is not built.** The quarantine sweep does not reach ward-held stock (Inventory's ward
+  warehouses are not pharmacy's to move from a pharmacy screen); the evidence document is linked by
+  attachment id and the screen still takes a reference string rather than offering HIS-092's upload;
+  patient contact is a reference, not a contact record; and regulator reporting formats stay out of
+  scope as the task says.
+
+Backend: `Domain/Entities/Inventory/ProductRecall.cs` (+`QuantityQuarantined`,
+`QuarantineTransactionId`, `RecordQuarantine`); `Domain/Entities/Pharmacy/RecallFollowUp.cs`
+(+`RecallExposureKind`, ward, kit and floor-stock links, `RetrievedQuantity`, `UnaccountedQuantity`,
+acknowledgement, attachment, partial retrieval in `Record`); `RecallFollowUpStatus.cs`
+(+`RecallClosureRules`); `Application/Features/Pharmacy/Recalls/RecallFollowUpFeature.cs` (exposure in
+the generator, the fuller balance, the acknowledge command); `RecallClosureFeature.cs` (new:
+quarantine sweep, closure, traceability report);
+`Persistence/Configurations/{Inventory/ProductRecallConfiguration,Pharmacy/ShortageAndRecallConfigurations}.cs`;
+`API/Controllers/Pharmacy/ShortagesAndRecallsController.cs`; tests. Migration
+`20260921195619_AddRecallClosureAndExposure`.
+
+Frontend: `his-pharmacy/src/app/recalls/recall-balance.component.{ts,scss}` (new, its own stylesheet so
+the recalls page keeps its budget), `recall.models.ts` (the closure rules mirrored so the screen
+explains the refusal instead of waiting for it), `recall.service.ts`, `recalls.page.ts`,
+`recalls.spec.ts` (new), `public/i18n/{en,ar}.json`.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`dotnet test --filter "FullyQualifiedName~Recall"` 62/62, the whole `~Pharmacy` suite 470/470, and
+`nx run-many -t lint test build -p his-pharmacy --configuration=production` green (93 specs).
+
+## HIS-095 · Pharmacist reconciliation and discharge medication: the differences somebody has to answer for, and a "ready" that is true when it is said · 2026-09-21
+
+- **Pharmacy's pass over the EMR's reconciliation, not a second copy of it.** The clinical record
+  classifies each order at a care transition. What it does not hold is where the medication history
+  came from, how much it can be trusted, and which medicines nobody could decide about. Those are
+  pharmacy's, and without them "reconciliation was done" is a tick box.
+- **A review with an open question cannot be signed off.** That is the load-bearing rule: a
+  reconciliation marked complete with an unresolved discrepancy reads downstream as "a pharmacist
+  checked this", which is exactly the claim §29 exists to make true. The screen disables the button
+  and says why.
+- **An `Unknown` classification becomes a question, not a silent Continue.** Nobody knowing what a
+  medicine was for is the discrepancy reconciliation is looking for, so it arrives as one.
+- **A history nobody could obtain is never high confidence.** `NotObtained` forces `Low`, in the
+  entity and in the form. A list read off the patient's own bottles and one recited from memory are
+  different evidence, and the second is where reconciliation errors live.
+- **Stopping, changing, holding or substituting names its reason, from a coded list.** Continuing
+  needs no explanation. The new `reason-reconciliation-change` catalogue is what makes "what do we
+  change at admission, and why" answerable without reading two hundred free-text notes.
+- **A question goes to the prescriber through the existing clarification path (§16), or not at all.**
+  A medicine the pharmacy never received has no order for a task to point at, and the command says so
+  rather than recording a question that reaches nobody.
+- **"Medication ready" is computed, never typed.** The discharge plan's status follows its lines:
+  empty is `NotStarted` (pharmacy has not built it — *not* that the patient needs nothing), some
+  supplied is `PartiallyReady`, and only all-supplied is `Ready`. `PartiallyReady` is the value most
+  systems do not have, and it is the state a patient goes home in without their anticoagulant.
+- **Discharge planning reads the claim rather than ringing the pharmacy.**
+  `Pharmacy.DischargeMedicationStatus.v1` carries the status and the counts, so a ward board can say
+  "3 of 4" instead of only "not ready".
+- **What is not built.** The take-home line is typed in rather than picked from the medication
+  catalogue (structured picking is HIS-097's substitution work and the product picker it needs); the
+  supply does not itself finalize a dispense or print through HIS-081's renderer — it records the
+  dispense id and the label time it is given; counselling (HIS-084) is linked by id and nothing on
+  the screen raises it; the ward filter on the discharge board is applied client-side over the
+  board's own rows; and the intake mirrors the EMR row by row, so a medicine the prescriber never
+  reconciled does not appear until somebody adds it.
+
+Backend: `Domain/Entities/Pharmacy/PharmacyReconciliation.cs` (new: review, item, `ReconciliationAction`,
+history source and confidence, `ReconciliationRules`); `PharmacyDischargePlan.cs` (new: plan, line,
+`DischargeMedicationStatus`, `DischargeStatusRules`); `Events/Pharmacy/PharmacyDomainEvents.cs`
+(+`DischargeMedicationStatusChangedDomainEvent`);
+`Application/Features/Pharmacy/Reconciliation/PharmacyReconciliationFeature.cs` and
+`Discharge/DischargeMedicationFeature.cs` (new: both EMR intakes, worklist, board, per-patient reads,
+the decision, history and completion commands, the line commands);
+`Features/Pharmacy/Integration/{PharmacyIntegrationEvents,PharmacyIntegrationEnvelopes}.cs`;
+`Features/Pharmacy/Reference/PharmacyReferenceFeature.cs`;
+`Persistence/Configurations/Pharmacy/PharmacyReconciliationConfigurations.cs` (new);
+`Persistence/Seed/{IdentitySeeder,PharmacyReferenceSeeder}.cs`;
+`API/Controllers/Pharmacy/PharmacyReconciliationController.cs` (new, two controllers). Migration
+`20260921192407_AddPharmacyReconciliationAndDischarge`.
+
+Frontend: `his-pharmacy/src/app/reconciliation/*` and `discharge/*` (new: models with the rules
+mirrored so the form asks before the server refuses, services, pages, specs);
+`patient-profile/patient-profile.page.ts` (both histories on the chart), `shared/pharmacy-nav.component.ts`,
+`shared/pharmacy-reference.service.ts`, `app.routes.ts`, `public/i18n/{en,ar}.json`.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`dotnet test --filter "FullyQualifiedName~Reconciliation|FullyQualifiedName~Discharge"` 75/75, the
+whole `~Pharmacy` suite 457/457, and `nx run-many -t lint test build -p his-pharmacy
+--configuration=production` green (90 specs, lint clean).
+
+## HIS-094 · Doses after preparation: the ward did not give it, so where did the medicine go · 2026-09-21
+
+- **The other half of a fact the EMR already records.** A ward marks a dose held, refused or missed
+  and the eMAR is complete. Pharmacy's record is not: the medicine for that dose left the pharmacy
+  and did not go into a patient. Until somebody says where it went, the dispensed quantity and the
+  ward drawer disagree — and §27's "BCMA failures should not silently alter Pharmacy dispense
+  records" is exactly that disagreement going unnoticed.
+- **Pharmacy does not write to the MAR.** The EMR owns it. This consumes `MedicationAdministrationRecorded`
+  through the inbox (source `emr`), keyed on the administration id, so a replayed event changes
+  nothing and a dose given late is a new message rather than one the guard swallows.
+- **A dose nobody dispensed is not pharmacy's problem.** Floor stock, a patient's own supply: there
+  is no pharmacy order behind it, so it is marked processed and never reaches the worklist. A
+  worklist full of rows nobody can act on is a worklist nobody opens.
+- **Delayed is deliberately not "not given".** A late dose is still going to be given. Including it
+  would fill the list with rows that resolve themselves — the other way a worklist stops being read.
+- **A dose is not chased the minute its time passes.** Wards give medicines in a round, so the
+  worklist takes a window (60 minutes by default, set on the screen). What is left after the round
+  is a real question.
+- **Four honest answers, and Outstanding is not one of them.** Returned (which must name the return
+  that moved the stock — HIS-093), wasted on the ward, the dispense reversed (HIS-056), or nothing
+  needed. Outstanding is where a dose starts, never something anybody decides; the screen refuses to
+  clear a row as returned on its own, because the return is what moves the stock.
+- **Three refusals on one order is a pattern, not an accident.** The order's dose summary says so —
+  counted per order, because "this patient refuses things" is a conversation and "this order has been
+  refused three times" is a prescribing question. The threshold is `Pharmacy:DoseReviewThreshold`.
+- **What is not built.** The worklist does not filter by ward from the screen (the query takes one;
+  nothing on the page sets it yet), the coded reason is carried through the command and nothing
+  offers the catalogue yet, and a dose recorded as returned still has to be linked from the returns
+  screen by hand — the return does not yet find the dose it came from.
+
+Backend: `Domain/Entities/Pharmacy/DoseDisposition.cs` (new: entity, `DoseDispositionAction`, and the
+`DoseReconciliation` rules); `Application/Features/Pharmacy/Doses/DoseDispositionFeature.cs` (new:
+inbox handler, worklist query, disposition command, order summary);
+`Persistence/Configurations/Pharmacy/DoseDispositionConfiguration.cs` (new);
+`Application/Common/Interfaces/IApplicationDbContext.cs`, `Persistence/ApplicationDbContext.cs`,
+`Features/Pharmacy/Verification/PatientParameterPolicy.cs` (`DoseReviewThreshold`),
+`Persistence/Seed/IdentitySeeder.cs` (`pharmacy:doses:read`, `pharmacy:doses:reconcile`);
+`API/Controllers/Pharmacy/PharmacyDosesController.cs` (new). Migration
+`20260921185824_AddDoseDispositions`.
+
+Frontend: `his-pharmacy/src/app/doses/*` (new: models, service, worklist page, the order-detail
+reconciliation panel as its own component so the review sheet keeps its budget, spec);
+`queue/order-review.page.ts`, `shared/pharmacy-nav.component.ts`, `app.routes.ts`, `public/i18n/{en,ar}.json`.
+
+Verified: `dotnet build GreenLand.slnx -c Release` (0 errors), `has-pending-model-changes` none,
+`dotnet test --filter "FullyQualifiedName~DoseDisposition|FullyQualifiedName~DoseReconciliation"`
+10/10, the whole `~Pharmacy` suite 440/440, and `nx run-many -t lint test build -p his-pharmacy
+--configuration=production` green (78 specs).
+
+## HIS-093 · Return eligibility: seven questions instead of two, a proposal with every reason behind it, and a credit that names the charge it reverses · 2026-09-21
+
+- **Two reasons became seven.** A restock used to be refused for an expired or recalled lot and
+  accepted on the word of whoever typed it for everything else. §28 lists five more, and every one is
+  a fact the system already holds: whether the product is returnable, whether the packaging is
+  confirmed intact, how long a refrigerated medicine was out of storage (HIS-080's hand-over records
+  exactly that), whether the preparation was made for one patient, and whether it is controlled.
+- **"Nobody recorded it" is not "it was fine".** A refrigerated medicine with no cold-chain record
+  counts against a restock exactly as an exceeded limit does. Treating silence as confirmation is
+  the failure this check exists to catch.
+- **A compounded preparation is never restocked**, whatever else is true of it. A syringe with
+  somebody's name on it is not stock.
+- **Packaging confirmation is off by default, and that is deliberate.** "Silence is not
+  confirmation" is the right rule and the wrong default: this ships into hospitals whose returns
+  screen has never asked about packaging, and a policy that refused every restock on the morning it
+  deployed would be switched off by lunchtime and take the other six checks with it. A facility turns
+  it on when its screen starts asking. (The first cut had it on; five existing tests caught it.)
+- **The policy proposes; the pharmacist decides.** `ReturnEligibilityPolicy` is per facility —
+  minutes out of storage, the return window, whether packaging must be confirmed — resolved facility
+  → enterprise → built-in. What it buys is that the default is right and the exception is visible,
+  which is the opposite of a system that silently restocks what it is handed.
+- **Every reason, not only the first.** A pharmacist who fixes the packaging wants to see that the
+  cold chain is still against them. The reasons are coded rather than a sentence, because "how much
+  did we waste last quarter and why" is a question the pharmacy answers to its own management.
+- **Expired, recalled and patient-specific go to waste; everything else quarantines.** There is
+  nowhere to put the first three back, and the rest still exist and are somebody's decision.
+- **Controlled is named and does not block.** The quantity comes back into the register either way
+  (HIS-090); the flag is there so the screen can say the destruction chain applies.
+- **The credit names the charge it reverses.** `DispenseLineChargeReversedDomainEvent` gained
+  `OriginalChargeSourceId` and the return id, and the envelope carries both, so Billing credits by
+  identity rather than by matching and does not have to know that the dispense line is the charge's
+  key. A return raises it for **every** disposition, not only a restock: the patient did not receive
+  the medicine either way, and charging somebody for a vial that came back because it had been out
+  of the fridge too long would turn the hospital's storage failure into the patient's bill.
+- **Files.** `Domain/Entities/Pharmacy/ReturnEligibility.cs` (policy, inputs, proposal, evaluator),
+  `MedicationProduct.cs` (+`IsReturnable`), `PharmacyReturn.cs` (+`RaiseLineCredited`),
+  `Events/Pharmacy/PharmacyDomainEvents.cs`;
+  `Application/Features/Pharmacy/Dispensing/{ReturnEligibilityFeature,PharmacyReturnFeature}.cs`,
+  `Integration/PharmacyIntegrationEnvelopes.cs`;
+  `Persistence/Configurations/Pharmacy/ReturnEligibilityConfiguration.cs`, `Seed/IdentitySeeder.cs`;
+  `frontend/his-pharmacy/src/app/queue/{order-review.page.ts,queue.models.ts}`, en/ar catalogues.
+  Migration `20260921182830_AddReturnEligibilityPolicy`.
+- **Permissions.** `pharmacy:returns:govern`.
+- **Verified.** Release build clean; no pending model changes; the task filter green at 12 —
+  compounded never restocked, the cold-chain limit and the unrecorded case, the packaging rule in
+  both directions, the product flag, the return window, controlled named but not blocking, every
+  reason reported, and the credit carrying the charge's key; whole `~Pharmacy` filter green;
+  `nx run-many -t lint test build -p his-pharmacy` green.
+- **Not built, deliberately.** Invoice edits stay §41's, as the task says: this raises the credit
+  event and Billing decides what to do with it. There is no screen for the policy — the query, the
+  command, the permission and the resolver are there, and the figures are three numbers on a settings
+  page nobody has asked for yet. `IsReturnable` defaults to true and no screen sets it, so the
+  product flag is an API-level decision until the product form carries it.
+
+## HIS-092 · Documents on pharmacy records: metadata here, bytes in the shared store, versioned by supersession and gated by what kind of document it is · 2026-09-21
+
+- **Metadata in pharmacy tables, bytes in the shared store.** `PharmacyAttachment` holds the file
+  name, content type, size, SHA-256, the storage provider and an opaque storage key —
+  never a path. The store is `IFileStorageService`, the same one EMR's clinical documents and HR's
+  candidate documents already use. *(The task block guessed `IDocumentStore`; the name in this
+  codebase is `IFileStorageService` and it is the same idea.)*
+- **Versioned by supersession, never by overwrite.** Replacing a compounding worksheet writes a new
+  row at the next version and points the old one at it; the old bytes stay. The question asked later
+  is "what did the technician actually have in front of them", and an overwritten file cannot answer
+  it. A version that has already been replaced cannot be replaced again, and a replacement must
+  belong to the same record as the version it replaces.
+- **The classification decides who may look, not only the attachment permission.** A destruction
+  certificate is a controlled-drug record whatever table it is filed under, so reading one takes
+  `pharmacy:controlled:read` on top of `pharmacy:attachments:read`, and attaching one takes
+  `pharmacy:controlled:destroy`. Seven classifications map to the permission their subject already
+  uses, so there is one answer to "who may see a formulary decision" rather than two.
+- **A restricted document is left out of the list, not made into an error.** A panel that refused the
+  whole record because one document on it is restricted would hide the six the reader is entitled
+  to.
+- **Hashed on the way out.** Every download re-hashes the bytes and compares them with what was
+  stored, and the answer is recorded with the download. A file that changed under its record is worth
+  knowing about at the moment somebody relies on it, not at the next audit — and the bytes are still
+  served, because a mismatch is a fact about the store rather than a reason to withhold what may be
+  the only copy of a certificate.
+- **Every download is recorded**, for the same reason as the controlled-drug access log: a download
+  is a read, so the mutation audit never sees it, and "who took a copy of this" is the question asked
+  afterwards.
+- **Nothing scanned it, and the record says so.** `ScanStatus` defaults to `NotScanned` rather than
+  implying clean; an attachment marked `Infected` is refused on download whatever the permissions
+  say. A scanner, when the platform has one, sets the status.
+- **What may be attached is a short list** — PDF, JPEG, PNG, TIFF, plain text, Word and Excel, at most
+  25 MB. Everything else would be somebody using the attachment store as a file share.
+- **`gl-attachments` in his-shared**, presentational: the host owns the HTTP, the permissions and the
+  classification vocabulary and hands it a list and two outputs, which is what lets Inventory reuse
+  it later without pharmacy leaking into the shared library. Wired on the compounding order.
+- **Files.** `Domain/Entities/Pharmacy/PharmacyAttachment.cs` (entity, download record and the
+  access map); `Application/Features/Pharmacy/Attachments/PharmacyAttachmentFeature.cs`;
+  `Persistence/Configurations/Pharmacy/PharmacyAttachmentConfigurations.cs`; `Seed/IdentitySeeder.cs`;
+  `API/Controllers/Pharmacy/PharmacyAttachmentsController.cs`;
+  `frontend/his-shared/src/lib/ui/attachments/*`, `his-pharmacy/src/app/attachments/attachments.service.ts`,
+  `compounding/order-detail.page.ts`, en/ar catalogues.
+  Migration `20260921180625_AddPharmacyAttachments`.
+- **Permissions.** `pharmacy:attachments:read`, `pharmacy:attachments:write`.
+- **Verified.** Release build clean; no pending model changes; `~PharmacyAttachment` green at 10;
+  whole `~Pharmacy` filter green; `nx run-many -t lint test -p his-shared his-pharmacy` green at 111
+  and 71; production build green.
+- **Not built, deliberately.** Malware scanning is the platform's, as the task says: there is no
+  scanner to call here, so the status is `NotScanned` and honest rather than assumed. The panel is
+  wired on the compounding order only — the other five owners have the entity, the endpoints, the
+  permissions and the tests, and each needs a panel on its own page, which is the same shape again
+  five times. And the attachment table has no foreign key to its owner, deliberately: the owner is
+  one of seven tables, and seven nullable columns with seven constraints would make adding the eighth
+  a migration on every attachment row.
+
+## HIS-091 · Service routing: rules that decide which pharmacy an order belongs to, hours a location can actually keep, a STAT lane, and a record of what happened overnight · 2026-09-21
+
+- **Hours a hospital can actually state.** One pair of times for the whole week could not say "the
+  satellite closes at 16:00 on weekdays and does not open on Friday", which is what every hospital
+  needs to say. `PharmacyLocationHours` is one row per weekday, a weekday with no row is **closed**
+  — absence means closed rather than unknown, because routing has to decide and a maybe is not a
+  decision — and a shift that runs 22:00 to 06:00 still covers the following morning. A location with
+  no weekday rows behaves exactly as it did before this existed.
+- **Routing by rule, not by whoever picks the order up.** `RoutingRule` is ordered and the first
+  match wins: encounter type, priority, medication class and ward, any of them optional. Rules that
+  all apply and are then combined by a score are rules nobody can predict, and "why did this go to
+  the main pharmacy" is the question the whole feature exists to answer — so the order stores the
+  rule id and the sentence, and the answer is a rule number and a name.
+- **A rule whose target cannot hold the medicine is skipped, not obeyed.** A cytotoxic sent to a
+  location that cannot prepare one is a mistake in the rules; moving to the next rule is how it gets
+  caught rather than acted on. The classes routed on are the ones a location is already gated on, so
+  the rule and the flag cannot disagree.
+- **Closed means the fallback, or the next rule — never a locked door.** A matched rule whose target
+  is shut hands the order to that location's after-hours fallback, and the stored reason says so. If
+  there is no fallback the engine tries the next rule rather than queueing the order somewhere nobody
+  will see it until morning.
+- **Try it before it goes live.** "Test an order" runs the rules against a hypothetical order and
+  changes nothing. A person who can see that rule 20 would have sent this to the theatre satellite
+  will write rule 20; one who has to find out by dispensing will keep assigning by hand.
+- **A STAT lane, not a sixth column.** Every open STAT order, whatever stage it is also in, gathered
+  so nobody has to scan five columns for the one that cannot wait. Its SLA is the stage each card is
+  really in — HIS-062's thresholds, unchanged — because a lane with an SLA of its own would be a
+  second answer to the same question. Delivered and discontinued STAT orders stay out: a lane that
+  kept them would grow all shift and stop being read.
+- **And a record of the night.** `AfterHoursEvent` stamps a verification, a dispense or a
+  controlled-register write made while the location was closed, with the hours as they stood at that
+  moment so the record explains itself later. Its own table rather than a flag on three entities,
+  because "what happened in this building last night, and who was here" is a question about a night.
+  Recording is never a refusal — a night pharmacist who must verify a STAT order at 3 a.m. has to be
+  able to, and a block would only move the work onto paper. A location may demand a coded reason, and
+  then the reason is asked for before the signature rather than after.
+- **Files.** `Domain/Entities/Pharmacy/{PharmacyRouting,PharmacyLocation,PharmacyOrder}.cs`;
+  `Application/Features/Pharmacy/Routing/{PharmacyRoutingService,RoutingRuleFeature,AfterHoursFeature}.cs`;
+  `Orders/{PharmacyOrderIntake,PharmacyQueueBoardFeature}.cs`; `Verification/VerificationFeature.cs`;
+  `ControlledDrugs/ControlledDrugRegistrar.cs`; `Reference/PharmacyReferenceFeature.cs`;
+  `Persistence/Configurations/Pharmacy/{RoutingConfigurations,PharmacyCatalogConfigurations}.cs`;
+  `Seed/{IdentitySeeder,PharmacyReferenceSeeder}.cs`;
+  `API/Controllers/Pharmacy/PharmacyRoutingController.cs`;
+  `frontend/his-pharmacy/src/app/routing/*`, `queue/queue.models.ts`, en/ar catalogues.
+  Migration `20260921173037_AddServiceRoutingAndAfterHours`.
+- **Permissions.** `pharmacy:routing:read`, `pharmacy:routing:govern`, `pharmacy:after-hours:read`.
+- **Verified.** Release build clean; no pending model changes; the task filter green at 20; whole
+  `~Pharmacy` filter green; `nx run-many -t lint test build -p his-pharmacy` green.
+- **Not built, deliberately.** Staff rostering stays HR's, as the task says, so the "on-duty list"
+  a STAT notification would go to does not exist here — the lane and the SLA are on the board and no
+  notification is sent. Supported service types stay the location's single `ServiceType` plus the
+  medication-class flags it already had; a second list of classes would be a second place for the
+  same fact to be wrong. The location form does not yet edit the weekly hours or the fallback: the
+  domain, the resolver, the migration and the tests are there, and the screen for them is a form over
+  an existing shape. And the routing rules editor lists, tests and deactivates rules — creating one
+  is an API call today.
+
+## HIS-090 · Controlled-drug custody completion: an authorization matrix the register enforces, a destruction chain with two witnesses, and an audit that records reads · 2026-09-21
+
+- **A matrix, not a permission.** `pharmacy:controlled:*` answers "may this person use the
+  controlled-drug screens". It cannot answer "is this person authorized for schedule II at the
+  theatre satellite this month", which is what a regulator asks and where a diversion investigation
+  starts. `ControlledAuthorization` is role × location × schedule × dates; answering the same
+  question with permissions would mean a permission per location per schedule.
+- **Enforced at the one place every register write passes through.** `ControlledDrugRegistrar` now
+  returns a `Result`, checks the matrix before it posts anything, and every caller — dispense,
+  dispense reversal, return, floor-stock issue, kit consumption — stops on a refusal. A gate on the
+  screens is a gate with an endpoint around it, and a partial post followed by a failure would be
+  worse than either.
+- **An empty matrix authorizes everyone, and says so on the screen.** This ships into hospitals that
+  are already running; a feature that locks the controlled cupboard on the morning it deploys is a
+  feature that gets reverted at two a.m. It binds from the moment somebody grants the first row.
+- **The destruction chain is three states because the gap between them is real.** Collected → held in
+  the destruction store → destroyed. Stock collected for destruction has left the working shelf and
+  has not been destroyed; without that state it is either still counted where it no longer is, or
+  written off while it is still in the building. Collection is what moves the stock in Inventory —
+  into quarantine, which is precisely "exists, nobody may use it" — and the register records a
+  transfer out, not a destruction that has not happened.
+- **Two witnesses, not one signature twice.** The collection witness saw it leave the shelf; the
+  destruction witness watched it happen. One person who collected a drug and later says it was
+  destroyed is the exact gap the chain exists to close, so the destruction refuses a witness who is
+  the collector. The method is coded (a regulator counts methods) and the certificate reference is
+  recorded.
+- **Corrections still never edit.** The register had no mutator for a posted quantity before this
+  task and still has none; a correction is a `ReversalAdjustment` that names the entry it reverses,
+  and one that does not name it is refused. That is now covered by a test rather than only by a
+  comment.
+- **The audit records reads.** An export is not a mutation, so the ordinary action audit never sees
+  it — and an export is the event an investigation wants: who pulled the whole register for last
+  March, how many rows, in what format. `ControlledAccessRecord` records exports and patient-history
+  views, written by the handler that serves them rather than by the client reporting itself, and
+  exporting takes its own permission because it is a disclosure decision, not a read.
+- **The custody chain names both parties.** `CounterpartyUserId` on a register entry, and
+  `ReturnedByUserId` on a pharmacy return: a chain with one name per link records who moved the
+  stock and not who they moved it to or from.
+- **Screens.** A custody page with the matrix, the destruction chain and the access log; an Export
+  button on the register page where the location, product and period are already chosen.
+- **Files.** `Domain/Entities/Pharmacy/{ControlledCustody,ControlledDrugRegisterEntry,PharmacyReturn}.cs`;
+  `Application/Features/Pharmacy/ControlledDrugs/{ControlledAuthorizationFeature,ControlledDestructionFeature,ControlledAccessAuditFeature,ControlledDrugRegistrar}.cs`;
+  the five registrar callers; `Persistence/Configurations/Pharmacy/{ControlledCustodyConfigurations,ControlledDrugConfigurations}.cs`;
+  `Seed/{IdentitySeeder,PharmacyReferenceSeeder}.cs`; `API/Controllers/Pharmacy/ControlledCustodyController.cs`;
+  `frontend/his-pharmacy/src/app/controlled/*`, en/ar catalogues.
+  Migration `20260921170210_AddControlledCustodyChain`.
+- **Permissions.** `pharmacy:controlled:authorize`, `pharmacy:controlled:destroy`,
+  `pharmacy:controlled:export`.
+- **Verified.** Release build clean; no pending model changes; `~Controlled` green at 36; whole
+  `~Pharmacy` filter green at 395; `nx run-many -t lint test build -p his-pharmacy` green.
+- **Not built, deliberately.** The destruction does not post the Inventory write-off itself: the
+  collection posts the quarantine leg that takes the quantity out of dispensable stock, and the
+  physical write-off stays Inventory's own disposal command — adding a disposal method to
+  `IInventoryStockGateway` is an Inventory change this task did not make, and pharmacy writing off
+  ledger quantity by itself is what that boundary exists to prevent. The certificate is a reference
+  string until HIS-092's attachment store exists. The custody screens read: granting an
+  authorization, collecting, holding and destroying all have endpoints, permissions and tests, but no
+  form yet, so today they are API-level actions. A ward return with no originating dispense still has
+  no path — the return flow requires one, and the returning nurse is now recorded on the returns that
+  do.
+
+## HIS-089 · Antimicrobial stewardship: a rounds worklist that names one question per patient, courses that survive an amended order, and a gate that is a stewardship decision rather than a formulary one · 2026-09-21
+
+- **A course, not an order.** `AntimicrobialCourse` holds the clinical context §23 asks for —
+  indication from a coded list, the culture being treated against as an EMR laboratory result, the
+  planned duration, the start, the review and the stop with a coded reason. It is a separate record
+  from the pharmacy order on purpose: an order is a request to supply a medicine and a course is a
+  treatment decision, and an amended order (HIS-082) starts a new version of the request without
+  restarting the therapy. Counting order rows would restart the days of therapy every time a dose
+  changed.
+- **The rounds list says one thing per line.** The worklist flags, in order: an agent nobody approved,
+  a course past its plan, a culture back that nobody has narrowed against, a drip that could be a
+  tablet, a review due, a missing indication. One flag, not six. A list that flags everything is a
+  list that gets skimmed, and then the line that mattered is skimmed with the rest — the row still
+  carries every column for whoever wants them.
+- **Intravenous-to-oral needs the system to know the two are one treatment.** `MedicationConcept`
+  gained `OralEquivalentConceptId`; without it nothing knows that intravenous levofloxacin and oral
+  levofloxacin are the same agent, and the switch stays something a pharmacist has to remember. A
+  candidate is an intravenous order, with an oral form in the catalogue, not already switched, at
+  least two days in — day one of a drip is the treatment, not an opportunity.
+- **A stewardship gate beside the formulary one.** §6's gate asks whether the formulary restricts a
+  medicine. `AntimicrobialPolicy` asks a different question with a different answer: at or above
+  which *antimicrobial level* does this hospital want somebody's approval before a pharmacist signs.
+  A formulary-approved carbapenem is still a carbapenem. Per facility, resolved facility → enterprise
+  → built-in, and the built-in gates only approval-required agents, so nothing changes for a hospital
+  that configures nothing.
+- **The numbers a programme reports.** Days of therapy per 1000 patient-days (one day per calendar
+  day on the agent, whatever the dose count — which is what makes DOT comparable between hospitals),
+  restricted share, **median** authorization turnaround (one request that waited over a weekend
+  should not describe the week) and stewardship-intervention acceptance over the *answered*
+  interventions, because an unanswered one is not a rejected one. The arithmetic is a set of pure
+  functions tested against its definitions: these figures are audited, and "the dashboard said so"
+  is not a defence.
+- **A prescriber's own plan beats the ceiling.** Fourteen days is the default duration exception; a
+  six-week endocarditis course with a planned duration of forty-two days is not an exception on day
+  twenty. It is the plan.
+- **Indications are coded, never typed.** Two new bilingual catalogues ship seeded —
+  `antimicrobial-indication` (the usual syndromic list) and `reason-antimicrobial-stop` — because
+  §23 counts indications and free text cannot be counted.
+- **Screens.** A stewardship page with three tabs: the rounds worklist, the utilization dashboard and
+  the policy; plus an antimicrobial-course card on the order review, shown only for an antimicrobial.
+- **Files.** `Domain/Entities/Pharmacy/AntimicrobialStewardship.cs` (course, policy and the
+  arithmetic), `Domain/Entities/Pharmacy/MedicationConcept.cs`;
+  `Application/Features/Pharmacy/Stewardship/{AntimicrobialPolicyFeature,StewardshipWorklistFeature}.cs`;
+  `Verification/VerificationFeature.cs`; `Reference/PharmacyReferenceFeature.cs`;
+  `Persistence/Configurations/Pharmacy/StewardshipConfigurations.cs`, `Seed/PharmacyReferenceSeeder.cs`,
+  `Seed/IdentitySeeder.cs`; `API/Controllers/Pharmacy/PharmacyStewardshipController.cs`;
+  `frontend/his-pharmacy/src/app/stewardship/*`, `queue/order-review.page.ts`, en/ar catalogues.
+  Migration `20260921161929_AddAntimicrobialStewardship`.
+- **Permissions.** `pharmacy:stewardship:read`, `pharmacy:stewardship:record`,
+  `pharmacy:stewardship:govern`.
+- **Verified.** Release build clean; no pending model changes; `~Antimicrobial|~Stewardship` green at
+  16; whole `~Pharmacy` filter green; `nx run-many -t lint test build -p his-pharmacy` green at 63
+  specs.
+- **Not built, deliberately.** Guideline content stays configurable rather than coded, as the task
+  says. Infection Control keeps its read-only baseline role: the existing role model holds that the
+  team that watches is not the team that records, and a guard test asserts it, so stewardship courses
+  and interventions are recorded by the pharmacist who is accountable for them. `RequireIndication`
+  is stored and shown but does not yet refuse a verification — making the indication a hard gate is a
+  policy switch this task did not turn on. Patient-days come from admissions, so a purely outpatient
+  antimicrobial contributes days of therapy to a denominator it is not part of; an outpatient
+  denominator is its own decision.
+
+## HIS-088 · Dose safety: renal function by the facility's chosen equation, paediatric and infusion checks, and a freshness policy that refuses rather than warns · 2026-09-21
+
+- **The arithmetic is kept, not just shown.** `DoseCalculation` stores what was computed *and* what
+  it was computed from: age, sex, weight, height, serum creatinine normalised to mg/dL, body surface
+  area, the equation and its version, and the moment. A creatinine clearance is worth nothing without
+  those — a year later, asked why a dose was reduced, "the system calculated 38 mL/min" is not an
+  answer unless the inputs are beside it. Every verification now writes one, whatever its outcome: a
+  rejection explained by a dose four times the paediatric limit is exactly the record worth having.
+- **The equation is a local decision, and the record says which one ran.** Cockcroft-Gault (1976) is
+  what most drug-dosing references are written against; the 2021 race-free CKD-EPI equation is what
+  most laboratories now report; a laboratory's own reported clearance beats both where it exists. For
+  the same 60-year-old man at 1.0 mg/dL the first says 77.8 mL/min and the second 86.2 — far enough
+  apart to change a dosing band — so the number is never displayed or stored without its method.
+- **A freshness policy per facility, per risk class.** `PatientParameterFreshnessPolicy` sets how old
+  a weight, a creatinine and a liver result may be for each of Standard, HepaticAdjusted,
+  RenalAdjusted, Paediatric and HighAlert; an order that is several at once is governed by the
+  strictest. The resolver takes the facility's row, then the enterprise row, then the figure from
+  configuration — so a facility that configures nothing behaves exactly as it did before.
+- **And for the two classes that matter, a refusal rather than a warning.** Until now a missing or
+  stale parameter was a block with a documented override behind it, for every order alike. That stays
+  right for an ordinary adult order — a block people learn to route around records nothing — and is
+  wrong for chemotherapy dosed by body surface area or a child dosed by weight, where the missing
+  number *is* the dose. High-alert and paediatric orders now refuse: the permission and the reason
+  are both present and neither helps.
+- **Paediatric limits from the EMR's own dose rules.** `MedicationDoseRule` gained a daily
+  per-kilogram limit and a per-square-metre limit beside the existing per-kilogram and absolute
+  ceilings, and pharmacy reads them rather than keeping a second copy that could disagree. Where two
+  applicable rules differ the lower ceiling stands. A dose can be reasonable on its own and wrong
+  four times a day, so the day's total is checked separately — and a limit that could not be checked
+  reports *CannotEvaluate*, never a quiet pass.
+- **Infusions.** Total volume and duration give the pump rate in mL/hour, and the dose over the volume
+  gives the concentration in mg/mL. None of the three can be read off a prescription — frequency is
+  free text, and an infusion's volume and duration are decisions made at the counter — so the
+  pharmacist supplies them on the card and the server records what it was given.
+- **On the order review**, a dose-safety card shows the renal estimate with its equation, the dose
+  against the rules with the limit that applied, the infusion rate, and the inputs the whole thing
+  rests on; from there a pharmacist raises an intervention with those numbers already written into
+  the recommendation. A new **Parameter freshness** settings page governs the policy.
+- **Files.** `Domain/Entities/Pharmacy/{DoseCalculation,PatientParameterFreshnessPolicy}.cs`;
+  `Domain/Entities/Emr/DecisionSupportRules.cs`;
+  `Application/Features/Pharmacy/DoseSafety/{DoseCalculationFeature,ParameterPolicyResolver}.cs`;
+  `Application/Features/Pharmacy/Verification/{PatientParameterPolicy,VerificationFeature}.cs`;
+  `Persistence/Configurations/Pharmacy/DoseSafetyConfigurations.cs`; `Persistence/Seed/IdentitySeeder.cs`;
+  `API/Controllers/Pharmacy/PharmacyDoseSafetyController.cs`;
+  `frontend/his-pharmacy/src/app/dose-safety/*`, `queue/order-review.page.ts`, `queue/queue.models.ts`,
+  en/ar catalogues. Migration `20260921154733_AddDoseSafetyCalculations`.
+- **Permissions.** `pharmacy:dose-calculations:read`, `pharmacy:dose-calculations:record`,
+  `pharmacy:parameter-policy:govern`.
+- **Verified.** Release build clean; no pending model changes; `~DoseCalculation|~PatientParameter`
+  green at 23 including Cockcroft-Gault and CKD-EPI against their published equations, the mg/kg and
+  per-day breaches, the BSA breach, the infusion arithmetic and the high-alert refusal; whole
+  `~Pharmacy` filter green at 372; `nx run-many -t lint test build -p his-pharmacy` green at 59 specs.
+- **Not built, deliberately.** Pregnancy prohibition logic stays a flag, as the task says. The
+  paediatric limits are checked for adults too, because a rule that applies is a rule that applies;
+  the field keeps the spec's name. Frequency is still free text on the prescription, so the day's
+  total can only be checked when a pharmacist supplies the number of doses — a structured frequency
+  on the order would close that, and is not this task.
+
+## HIS-087 · Governed decision support: a versioned presentation catalogue, rules recorded on every signature, and a degraded check that is never silently clean · 2026-09-21
+
+- **Pharmacy governs presentation, not clinical content.** `CdsRule` sets, per facility and per kind
+  — allergy, interaction, duplicate therapy, dose range, renal, age, pregnancy, route, monitoring,
+  formulary, controlled, look-alike — how severe a finding of that kind is treated as and whether it
+  **interrupts** the pharmacist. Which interaction matters at what dose stays the EMR's knowledge
+  base, and the screen says so. Interruptiveness is rationed on purpose: a screen that interrupts for
+  everything is a screen nobody reads, and then the interruption that mattered is clicked through
+  with the rest.
+- **Versioned, never edited.** Changing a rule closes the one in force the day before and starts its
+  successor at the next version, exactly as a formulary entry does — so a verification signed last
+  month is still explicable against the rule as it stood last month.
+- **Every signature remembers what judged it.** `VerificationRuleEvaluation` records, per finding,
+  the clinical rule's own version as the source reported it, the catalogue version that decided how
+  loudly it was shown, the severity, whether it interrupted and whether it was overridden. The
+  verification itself now carries the **knowledge source's version**.
+- **A source that does not answer degrades the record.** `IDecisionSupportGateway` returns a
+  *status* — available, unavailable, timed out — because a call that failed and a call that found
+  nothing are the same empty list and utterly different facts, and a screen that cannot tell them
+  apart shows a clean bill of health for an order nobody checked. The server decides "degraded" from
+  what the source did, not from the client's assertion, and the order review shows a red, bordered
+  banner saying the checks did not run and what that means.
+- **The governed severity decides whether an override needs a reason.** A hospital that treats
+  interactions as contraindications means it for a pharmacist's own finding too, so the finding is
+  stored at the governed severity and overriding it takes a coded reason. It is raised, never
+  lowered: a quiet catalogue setting cannot silence what a pharmacist marked as serious.
+- **Pharmacy can ask about an allergy without editing it** (§19). `RequestAllergyClarificationCommand`
+  raises a clarification of type Allergy on the order, linked to the allergy row, with the question
+  composed from the allergen, the reaction and the medicine — so the prescriber can answer without
+  opening three screens. The allergy record is untouched: a pharmacist who silently "corrects" one
+  has removed a clinician's documented observation without their knowledge.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/CdsRule.cs`,
+  `.../PharmacyVerification.cs`, `.../PrescriberClarification.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/Cds/{CdsGovernanceFeature,DecisionSupportGateway,AllergyClarificationFeature}.cs`;
+  `.../Features/Pharmacy/Verification/VerificationFeature.cs`; `.../DependencyInjection.cs`;
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/Pharmacy/{CdsConfigurations,PharmacyDispensingConfigurations}.cs`,
+  `.../Seed/IdentitySeeder.cs`;
+  `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/PharmacyCdsController.cs`;
+  `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/CdsGovernanceTests.cs`;
+  `frontend/his-pharmacy/src/app/cds/*`, the degraded banner and allergy-clarification lines on order
+  review, route, nav, en+ar i18n.
+- Permissions: `pharmacy:cds:read` (Pharmacist, Technician, Manager) and `:govern` (Manager).
+- Migration: `20260921151252_AddGovernedDecisionSupport`.
+- Not built, stated rather than implied: the timeout is **real but unreachable today** — the
+  knowledge base is in the same database, so the gateway's five-second budget can only fire if that
+  query hangs; the seam is where a timeout belongs once pharmacy and the EMR are separated, and the
+  degraded path is tested through a stub gateway rather than a real timeout. The rules screen
+  **reads and re-versions** the catalogue but has no facility selector, so only the enterprise rules
+  can be edited from the UI. Nothing on the review screen **raises** an allergy clarification: the
+  command and query exist, are permissioned and are tested, and the screen lists what has been
+  asked, but there is no button. The knowledge-source version is derived (the highest rule version
+  the source answered with) rather than reported by the source itself.
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet ef migrations
+  has-pending-model-changes` reports none; `dotnet test --filter
+  "FullyQualifiedName~Cds|FullyQualifiedName~Verification"` 18/18 passed; whole `~Pharmacy` filter
+  355/355; `npx nx run-many -t lint test build -p his-pharmacy --configuration=production` green
+  (54 specs).
+
+## HIS-086 · High-alert and look-alike governance: a control per class, tall-man only where approved, and an override you can count · 2026-09-21
+
+- **The double check is no longer hard-coded.** Until now one line in the product loader said
+  high-alert, controlled or hazardous needs a second pharmacist, full stop. That is now the
+  **built-in default** rather than the law: `HighAlertPolicy` sets a control per class per facility —
+  independent double check, barcode confirmation, an approved workflow request (HIS-085), or an
+  explicit confirmation — so a hospital can ask for a scan on look-alikes and a signature on
+  chemotherapy without the code choosing for it. A facility that configures nothing sees exactly the
+  behaviour it had yesterday, and a test asserts that.
+- **Four classes, governed separately.** A medicine can be high-alert *and* controlled *and* a
+  look-alike; each class is evaluated on its own, so a facility never has to pick one answer for
+  three different risks.
+- **Tall-man spelling reaches a screen only once somebody approved it.** `LasaGroup` holds the
+  members, the spelling for each as the committee wrote it — `vinCRIStine`, `vinBLAStine` — who
+  signed it and from when. The spelling is **stored, not computed**: which letters are capitalised is
+  the decision, and a rule that guesses them gives a different answer for every list it has not seen.
+  An unapproved group renders the plain name, because an unapproved spelling is a new way to get it
+  wrong. A group needs two medicines to be approved at all: one medicine is not confusable with
+  anything.
+- **The medication picker now says what you might have meant instead.** Search results print the
+  approved tall-man form and, underneath, "Not: vinBLAStine" — one call for the whole page of
+  results, because a warning that flickers in per row as the user reads is worse than none.
+- **The override is the honest part.** A control that can never be overridden stops the one case it
+  was not written for — a crash call at 3 a.m. with one pharmacist in the building — and what
+  actually happens then is that somebody works around the system and nothing is recorded. Where the
+  policy allows it, proceeding takes a **coded reason** from the new
+  `reason-high-alert-override` catalogue and lands in `HighAlertOverride`, reportable by location,
+  class and window. Where the policy does not allow it, the refusal stands and says so.
+- **The refusal names the way through.** "This look-alike medication requires confirmation of which
+  medicine is meant. Record an override reason to proceed without it." A refusal that hides the exit
+  is how a pharmacist ends up telephoning somebody.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/{LasaGroup,HighAlertPolicy}.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/HighAlert/{HighAlertGovernanceFeature,LasaLookupFeature,HighAlertEnforcement}.cs`;
+  `.../Features/Pharmacy/Dispensing/DispenseFeature.cs`; `.../Features/Pharmacy/Reference/PharmacyReferenceFeature.cs`;
+  `.../DependencyInjection.cs`;
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/Pharmacy/HighAlertConfigurations.cs`,
+  `.../Seed/{IdentitySeeder,PharmacyReferenceSeeder}.cs`;
+  `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/PharmacyHighAlertController.cs`;
+  `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/LasaAndHighAlertTests.cs`;
+  `frontend/his-pharmacy/src/app/high-alert/*`, `.../shared/medication-picker.component.ts`, route, nav, en+ar i18n.
+- Permissions: `pharmacy:high-alert:read` (Pharmacist, Technician, Manager) and `:govern` (Manager).
+- Migration: `20260921144739_AddHighAlertAndLasaGovernance`.
+- Not built, stated rather than implied: the governance screen **reads** look-alike groups and
+  approves them but does not compose one — `PUT /pharmacy/high-alert/lasa-groups` exists, is
+  permissioned and is tested, but there is no member-picker form, so a group is created through the
+  API today. The dispense screen does not yet offer the confirmation tick or the override reason
+  picker: the command accepts `LookAlikeConfirmedProductIds`, `BarcodeConfirmedProductIds` and the
+  override reason, and all three are enforced and tested, but the counter page has no control for
+  them. The barcode control is satisfied by the caller asserting a scan happened; it does not itself
+  re-verify the code against the line (HIS-081's `scan-check` does that and is still unwired). The
+  concept's older `LasaGroupItemId` catalogue label is untouched and still drives the picker's LASA
+  mark and the verification context's sibling list — the new group is the governance layer beside it,
+  not a replacement, and reconciling the two is its own task.
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet ef migrations
+  has-pending-model-changes` reports none; `dotnet test --filter
+  "FullyQualifiedName~Lasa|FullyQualifiedName~HighAlert"` 22/22 passed; whole `~Pharmacy` filter
+  348/348; `npx nx run-many -t lint test build -p his-pharmacy --configuration=production` green
+  (54 specs).
+
+## HIS-085 · Pharmacy's first use of the shared workflow platform: non-formulary, restricted, formulary-change and emergency-override requests · 2026-09-21
+
+- **One request entity, four questions.** `PharmacyAuthorizationRequest` covers a non-formulary
+  medicine for one patient, authorization to use a restricted one, a change to the formulary itself,
+  and the review of an override already taken. Each starts its **own workflow definition**, because
+  they are four different committees' business: a non-formulary request is decided within the hour by
+  a duty pharmacist, a formulary change by a committee that meets monthly, and one definition with a
+  branch would force one escalation ladder onto both.
+- **Pharmacy points at the platform; it does not reach into it.** The request stores the instance,
+  task and correlation ids as plain columns — no foreign keys into the workflow schema, which would
+  make the two schemas one — and renders the platform's task deep link from them. The start seam is a
+  domain-event handler in `Features/Workflow/Integration/`, exactly where Inventory's and HR's live.
+- **Best-effort start, like every other module.** Where no definition is published for the kind, the
+  request stays Submitted and a pharmacy manager decides it inside the module. A hospital that has not
+  configured the committee workflow still has to be able to give a patient a non-formulary medicine.
+- **The context carries routing facts, never the narrative.** Ids, kind, requested status, whether an
+  override was already taken — the things an approval rule is set against. The clinical rationale note
+  stays in pharmacy: copying a paragraph about one patient's failed first-line into the platform would
+  put clinical detail in a second place that then has to be governed again. A test asserts the note is
+  not in the context JSON.
+- **Two guards on the way back in.** The inbox (`IInboxGuard`, keyed `workflow:{instance}:{task}`)
+  makes a re-delivered completion a no-op rather than a second decision. The request's own
+  **version** check throws away an outcome for a version that has since been rewritten: a returned
+  request that is resubmitted is v2, and an approval of v1 arriving afterwards decided a question
+  nobody is asking. It is recorded as ignored rather than applied, and the order stays unauthorized.
+- **Approval unlocks verification.** A concept whose standing formulary entry says `RequiresApproval`,
+  or is Restricted or NonFormulary, cannot be positively verified without an approved request — a
+  clarification, a hold or a rejection is not a signature and is not gated. Silence is not a
+  restriction: most of the catalogue has no formulary row, and treating that as a block would stop the
+  hospital rather than govern it.
+- **The emergency override is taken now and reviewed afterwards** (§6). Its own permission, a
+  mandatory reason, and the submit that raises the review is part of the same command — so the review
+  is not something anybody has to remember to start. It authorizes the order immediately and stops
+  doing so if the review goes against it.
+- **An approved formulary change becomes a formulary decision**, superseded onto the entry in the same
+  shape the formulary editor produces, with the request id as the decision reference.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/PharmacyAuthorizationRequest.cs`,
+  `.../Events/Pharmacy/PharmacyDomainEvents.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/Authorization/PharmacyAuthorizationFeature.cs`;
+  `.../Features/Workflow/Integration/PharmacyAuthorization/{PharmacyAuthorizationWorkflowCodes,PharmacyAuthorizationWorkflowHandlers}.cs`;
+  `.../Features/Pharmacy/Verification/VerificationFeature.cs`; `.../Features/Pharmacy/Reference/PharmacyReferenceFeature.cs`;
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/Pharmacy/PharmacyAuthorizationConfigurations.cs`,
+  `.../Seed/{IdentitySeeder,PharmacyReferenceSeeder,WorkflowDefinitionSeeder}.cs`;
+  `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/PharmacyAuthorizationsController.cs`;
+  `backend/tests/GreenLand.Application.Tests/Features/Workflow/PharmacyAuthorizationWorkflowIntegrationTests.cs`;
+  `frontend/his-pharmacy/src/app/authorizations/*`, the panel on order review, routes, nav, en+ar i18n.
+- Seeded definitions (sensible defaults; the routing is the platform admin's to re-cut):
+  `pharmacy-non-formulary-request`, `pharmacy-restricted-medication-authorization`,
+  `pharmacy-formulary-change-request` (two steps — a committee decision one person can make alone is
+  not a committee decision) and `pharmacy-emergency-override-review`. Entity type
+  `pharmacy/PharmacyAuthorizationRequest` joins the starter catalogue.
+- Permissions: `pharmacy:authorizations:read`, `:request` and `:emergency-override`. Reference data:
+  `reason-non-formulary-request` (8 coded reasons, bilingual).
+- Migration: `20260921140544_AddPharmacyAuthorizationRequests`.
+- Not built, stated rather than implied: the request sheet on the order review screen **reads** the
+  requests and links to the task but does not raise one — the create and emergency-override endpoints
+  exist, are permissioned and are tested, but no form posts to them yet. Nothing in pharmacy decides a
+  request in-module when no definition is published; the request simply waits, which is the honest
+  behaviour but leaves that hospital without a button. The deep link is built from a route format
+  constant rather than asked of the platform, so a platform that moves its task route would need that
+  constant changed.
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet ef migrations
+  has-pending-model-changes` reports none; `dotnet test --filter
+  "FullyQualifiedName~PharmacyAuthorization|FullyQualifiedName~Workflow"` 125/125 passed; whole
+  `~Pharmacy` filter 338/338; `npx nx run-many -t lint test build -p his-pharmacy
+  --configuration=production` green (54 specs).
+
+## HIS-084 · The outpatient counter: a ticket a waiting room can read, a hand-over that names who took it, and counselling that can record a refusal · 2026-09-21
+
+- **The nine pickup statuses are a reading of the order, not a second state machine.** `PickupStatuses`
+  lists the statuses spec §13 names, and every one of them is a `PharmacyOrderStatus` the order
+  already has. Only `ReadyForPickup` and `PartiallyDispensed` mean "come to the counter": a board
+  that says ready while the bag is still being filled teaches patients to queue at the window instead
+  of sitting down.
+- **The waiting-area board cannot leak, by construction.** `PickupBoardEntryDto` has four fields —
+  ticket number, ready, called, issued — and no name, MRN or medicine anywhere in its shape. The
+  query reads only those fields, so there is nothing identifying to project by mistake; a test asserts
+  the DTO's property list, so adding a patient name to it fails the build rather than a review. The
+  screen itself lives outside the app shell: it goes on a wall and has nothing to click.
+- **Ticket numbers are short and daily.** `OPD-042` restarts each day per location, because a number
+  a pharmacist has to read across a room is a different thing from a document number. Issuing is
+  idempotent on the order: asking twice returns the number the patient is already holding, since a
+  patient with two numbers will miss one of them.
+- **The hand-over is its own record, because the person taking the medicine is not a system user.**
+  `DispenseHandover` names them, records **how they were identified** and **how they are related to
+  the patient** — both coded reference data, never typed prose, because "how did this leave the
+  building" has to be countable — and holds the reference of whatever signature was captured. A
+  representative with nothing checked is refused by the entity itself, not by a form.
+- **Counselling can say "the patient declined", and that is the point.** `CounselingRecord` carries
+  Done, Refused or Unable, with a **coded reason** required for the last two and **coded topics** for
+  the first: the question this record answers years later is "was the inhaler technique actually
+  shown", and a paragraph of prose cannot be counted. Where the facility's policy blocks, the
+  hand-over is refused until a record exists — and a refusal satisfies it, which is why refusals are
+  modelled at all. Without that escape a policy with teeth would strand a patient who simply said no.
+- **The block sits at the hand-over, not at the finalize.** The stock has to be off the shelf and in a
+  bag before anyone counsels over it; refusing the earlier step would leave the supply neither on the
+  shelf nor with the patient.
+- **The leaflet is rendered from structured data**, in the patient's recorded language or one asked
+  for: dose, schedule, route, a short technique note per dose form, precautions derived from the
+  medicine's own controlled/high-alert/hazardous flags, and storage from its cold-chain and light
+  rules. Nothing depends on somebody having typed the instructions into a comment. A patient with no
+  recorded language gets the English sheet rather than a guess.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/{PickupTicket,CounselingRecord}.cs` and
+  `Dispense.MarkHandedOverToPatient`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/Pickup/{PickupQueueFeature,CounselingFeature,HandoverFeature,MedicationInstructionsFeature}.cs`;
+  `.../Features/Pharmacy/Reference/PharmacyReferenceFeature.cs`; `.../DependencyInjection.cs`;
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/Pharmacy/PickupConfigurations.cs`,
+  `.../Seed/{IdentitySeeder,PharmacyReferenceSeeder}.cs`;
+  `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/PharmacyPickupController.cs`;
+  `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/PickupAndCounselingTests.cs`;
+  `frontend/his-pharmacy/src/app/pickup/*`, routes, nav, en+ar i18n.
+- Reference data: `counseling-topic` (11 topics), `reason-counseling-not-given` (7),
+  `identification-type` (6) and `patient-relationship` (9), all bilingual.
+- Permissions: `pharmacy:pickup:read`, `:board`, `:manage`, `:handover` and
+  `pharmacy:counseling:read`, `:record`, `:govern`.
+- Migration: `20260921134040_AddPickupAndCounseling`.
+- Not built, stated rather than implied: the hand-over emits **no integration event** — the dispense
+  already emitted its finalize events, and a ward delivery raises `DispenseDeliveredDomainEvent`,
+  which means something different (a member of staff received it), so overloading it would have made
+  both meanings unreliable. HIS-092's document service does not exist, so the signature is a typed
+  reference and nothing captures or stores an actual signature. The leaflet's technique notes cover
+  four dose-form families and fall back to nothing rather than to filler. The counselling policy has
+  no editor screen: the endpoints exist and are tested, but only an API caller can change it today.
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet ef migrations
+  has-pending-model-changes` reports none; `dotnet test --filter
+  "FullyQualifiedName~Pickup|FullyQualifiedName~Counseling"` 10/10 passed; whole `~Pharmacy` filter
+  331/331; `npx nx run-many -t lint test build -p his-pharmacy --configuration=production` green
+  (54 specs).
+
+## HIS-083 · Outpatient prescriptions: supply, repeats, validity — and a refill that is refused before the tablets are counted · 2026-09-21
+
+- **A prescription is a supply plan, and pharmacy now writes it down.** `OutpatientPrescription` sits
+  over a pharmacy order with the four numbers an outpatient prescription has and an inpatient order
+  does not: how much one collection supplies, how many collections it allows, between which dates,
+  and **how many days one fill is meant to last**. Days supply is the load-bearing one — it is what
+  makes "too soon" answerable at all, and where a prescriber gives none, no too-soon check is claimed
+  rather than guessed.
+- **The refusals are named, ordered, and only two of them are a pharmacist's to judge.**
+  `OutpatientRefillRules` answers with a `RefillBlockReason`: not yet valid, expired, no fills left,
+  too soon, or the same medicine already dispensed to this patient recently. Expired beats too-soon,
+  because expired is the one the patient has to take back to the prescriber. Too-soon and duplicate
+  can be filled past with the new `pharmacy:outpatient:override-refill` permission and a coded reason
+  from `reason-refill-override`; validity and exhaustion cannot be, by anybody, because a
+  prescription that has run out has run out.
+- **The duplicate check crosses locations on purpose.** The case it exists for is the patient who
+  collects at the outpatient window in the morning and the satellite pharmacy in the afternoon, which
+  a per-location check cannot see. It compares the pharmacy **concept**, never the name: an unmapped
+  prescription is not compared at all, because a name match is the guess the catalogue exists to
+  avoid.
+- **The refusal reaches the pharmacist before the count does.** The page asks `refill-check` for every
+  open prescription as it loads, so "too soon until the 25th" is on screen before anyone reaches for a
+  bottle — and the answer says whether it is overridable, so the screen never offers a button the
+  server will refuse.
+- **The fill is counted in the dispense's own transaction**, not by a listener: how many fills a
+  prescription has left is not advisory. A reversed dispense gives the fill back and winds the clock
+  to the fill before it, so a counting error does not silently cost the patient next month's
+  collection.
+- **A paper prescription builds the whole chain or none of it.** `EnterExternalPrescriptionCommand`
+  creates the clinical order, the pharmacy order and the prescription together, because a dispense has
+  to hang off a real order whatever door it came through. The outside prescriber is recorded by name
+  and licence; the pharmacist who typed it is the prescriber of record on the clinical row, since
+  attributing the clinical decision to somebody who did not make it would be worse. It is refused
+  unless the facility's policy allows it, and that policy is **off by default** — this is a legal
+  question, and the safe default is the one that needs a decision to turn on.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/{OutpatientPrescription,OutpatientDispensingPolicy}.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/Outpatient/{OutpatientPrescriptionFeature,OutpatientRefillGate,OutpatientFillReversalListener}.cs`;
+  `.../Features/Pharmacy/Dispensing/DispenseFeature.cs`; `.../Features/Pharmacy/Orders/PharmacyOrderIntake.cs`;
+  `.../Features/Pharmacy/Reference/PharmacyReferenceFeature.cs`; `.../DependencyInjection.cs`;
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/Pharmacy/OutpatientPrescriptionConfigurations.cs`,
+  `.../Seed/{IdentitySeeder,PharmacyReferenceSeeder}.cs`;
+  `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/OutpatientPrescriptionsController.cs`;
+  `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/OutpatientPrescriptionTests.cs`;
+  `frontend/his-pharmacy/src/app/outpatient/*`, `.../patient-profile/patient-profile.page.ts`, routes, nav, en+ar i18n.
+- Permissions: `pharmacy:outpatient:read` (Pharmacist, Technician, Manager), `:manage`,
+  `:enter-external` and `:override-refill` (Pharmacist), `:govern` (Manager).
+- Migration: `20260921131357_AddOutpatientPrescriptions`.
+- Not built, stated rather than implied: the external-entry form does **not** capture the route (it
+  sends Oral and the pharmacist corrects the order), and it reuses the encounter and location of an
+  order the pharmacy already holds for that patient — a walk-in with no prior order cannot be entered
+  from this screen. HIS-092's source-document attachment does not exist yet, so
+  `ExternalDocumentReference` is a typed reference, not a scan. The dispense screen does not yet ask
+  for the refill-override reason: the endpoint accepts it, the permission gates it and the fill records
+  it, but the counter page has no picker, so an override is currently an API-level action. Nothing
+  expires a prescription in the background — the rules refuse a fill past `ValidUntil`, but the stored
+  status stays Active until something touches it.
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet ef migrations
+  has-pending-model-changes` reports none; `dotnet test --filter
+  "FullyQualifiedName~Outpatient|FullyQualifiedName~Refill"` 12/12 passed; whole `~Pharmacy` filter
+  322/322; `npx nx run-many -t lint test build -p his-pharmacy --configuration=production` green
+  (54 specs).
+
+## HIS-082 · Order amendments as versions, replay-proof intake, and lanes for modified, held and stopped orders · 2026-09-21
+
+- **An amendment is a new version, not an edit.** When the prescriber changes what is ordered,
+  `PharmacyOrder.Amend` returns the next version as its own row — `OrderVersion + 1`,
+  `SupersedesPharmacyOrderId` pointing at the one it replaced — and freezes the previous row as
+  `Superseded`. The old version keeps its text, its verification and, crucially, the dispenses made
+  under it. That is the whole point: a year later a pharmacist can still answer "what did this order
+  say when those doses went out", which an overwrite destroys. Exactly one row per clinical order is
+  `IsCurrentVersion`, and the unique index says so, so intake and the queue still see one live entry.
+- **A replayed EMR message changes nothing.** Intake now goes through the existing `IInboxGuard`
+  (source `emr`) rather than a second inbox of its own. These order events are raised in-process and
+  carry no transport id, so the key is the clinical order plus the state that was saved: `RowVersion`
+  rotates on every write to the order, so held → resumed → held gets three keys while three
+  deliveries of the same event get one. A content fingerprint rides along for a row written without
+  the audit interceptor. The outcome is recorded on the inbox row, so the table says what each
+  message did, not merely that it arrived.
+- **Discontinued now means discontinued.** Until now a part-dispensed order that the prescriber
+  stopped was left in `PartiallyDispensed` to preserve its history — which also left it
+  **dispensable**. It now moves to a real `Discontinued` status that keeps every dispensed unit and
+  refuses further supply, and `Cancel` does the same. The history was never in the status; it is on
+  the dispense records, where it stays.
+- **§24's way through, and only that way.** A dose that physically left the shelf before the stop
+  reached the pharmacy still has to be recorded — an unrecorded dose is worse than a documented
+  exception. `FinalizeDispenseCommand` accepts a `RetrospectiveCorrectionReasonItemId` from the new
+  `reason-retrospective-dispense` catalogue; it is refused without the coded reason, refused without
+  the new `pharmacy:dispensing:retrospective-correction` permission, refused if the reason is not
+  from that catalogue, and refused if it is offered for an order nobody stopped. The reason is stored
+  on the dispense, so the exception is countable rather than anecdotal.
+- **A hold remembers where it was.** `StatusBeforeHold` is stamped when an order is parked and read
+  when it resumes, so a held order returns to the stage it left rather than to the back of the queue —
+  its verification is a verification of the same version and still counts.
+- **Three lanes the spec asks for by name** (§12): Modified, Held and Discontinued join the five
+  pipeline columns. Modified and New share a status and are told apart by the version, so the column
+  counts are grouped on both in SQL. The Modified card carries the **diff** — medication, dose, route,
+  frequency, dates — because "v2" on its own tells nobody whether to re-check the dose, and it warns
+  when the previous version already dispensed something. Held and Discontinued have no SLA: they wait
+  on somebody outside the pharmacy, and colouring them red teaches people to ignore red. A card can be
+  dragged out of Held, never into Modified or Discontinued — the prescriber decides those.
+- **Version history on the order screen**, oldest first, naming what each version changed and what was
+  dispensed under it. It reads from any version's id, including a superseded one, because a pharmacist
+  arriving from an old dispense holds that one.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/{PharmacyOrder,PharmacyOrderStatus,Dispense}.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/Orders/{PharmacyOrderIntake,PharmacyOrderVersionFeature,PharmacyQueueFeature,PharmacyQueueBoardFeature}.cs`;
+  `.../Features/Pharmacy/Dispensing/DispenseFeature.cs`; `.../Features/Pharmacy/Reference/PharmacyReferenceFeature.cs`;
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/Pharmacy/PharmacyDispensingConfigurations.cs`,
+  `.../Seed/{IdentitySeeder,PharmacyReferenceSeeder}.cs`;
+  `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/PharmacyDispensingController.cs`;
+  `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/{PharmacyOrderVersionTests,DispensingPipelineTests,CycleFillTests,PharmacyQueueBoardReadTests,PharmacyQueueTests,PharmacyReservationTests}.cs`;
+  `backend/tests/GreenLand.Domain.Tests/Entities/Pharmacy/PharmacyOrderTests.cs`;
+  `frontend/his-pharmacy/src/app/queue/*`, `.../patient-medications/patient-medications.page.ts`, en+ar i18n.
+- Migration: `20260921122736_AddPharmacyOrderVersions`. It backfills `IsCurrentVersion = true` before
+  creating the filtered unique index — without that every existing queue entry would fall out of
+  intake, the queue and the board at once.
+- Not built, stated rather than implied: **the EMR has no amend command** (`MedicationOrder` exposes
+  only Hold/Resume/Complete/Discontinue), and editing EMR orders is out of this task's scope, so today
+  nothing in the product drives the amendment path end to end — pharmacy is ready for it and the
+  version chain is exercised by tests that change the clinical row directly. `AmendmentReason` is
+  therefore populated on a discontinuation (from the EMR's own reason) and left null on an amendment,
+  because the clinical order carries no amendment-reason field and pharmacy does not invent one.
+  Nothing renders the retrospective-correction reason picker: the endpoint, the permission and the
+  catalogue exist and are tested, but the dispense screen does not yet offer it.
+- Also here, because the board grew from five columns to eight: the queue board's stylesheet was at
+  its 8 kB per-component budget, so the three duplicated "late/refused" surfaces were factored into one
+  `%danger-surface` placeholder and the priority accent into a single custom property. Same rendering,
+  less repetition, and the file is back under budget with room.
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet ef migrations
+  has-pending-model-changes` reports none; `dotnet test --filter
+  "FullyQualifiedName~PharmacyOrderIntake|FullyQualifiedName~PharmacyOrder|FullyQualifiedName~QueueBoard"`
+  19/19 passed (Postgres-backed board reads included); whole `~Pharmacy` filter 312/312;
+  `GreenLand.Domain.Tests` 1705/1705; `npx nx run-many -t lint test build -p his-pharmacy
+  --configuration=production` green (54 specs).
+
+## HIS-081 · Label templates per class, an audited reprint, and a barcode mismatch that stops by risk · 2026-09-21
+
+- **A label class is a rule, not a name.** `PharmacyLabelTemplate` configures a layout per class —
+  inpatient unit dose, outpatient prescription, compounded, IV admixture, hazardous, repackaged,
+  controlled — with the blocks it carries, its size and which language leads. The mandatory set per
+  class is enforced in the entity: a compounded template without a beyond-use date, or a hazardous one
+  without its warning, is refused when it is saved rather than discovered on a ward. Templates resolve
+  facility-default → enterprise-default → any active one, the same three steps as every other pharmacy
+  policy, and only one template per class and facility can be the default.
+- **Every label that comes off a printer is on the record**, with who, when, which template and how
+  many copies. A reprint of a controlled or high-alert label needs a coded reason from the new
+  `reason-label-reprint` catalogue — because a second label for a controlled dose is a second object
+  in the world saying "this is that drug for that patient", and if one goes missing and nobody knew a
+  second existed, the count that follows is unanswerable.
+- **A barcode mismatch stops by risk, and the page is told which.** `CheckLabelScanQuery` compares a
+  scanned code against the line in hand and answers with a `LabelMismatchRisk`: high for controlled,
+  hazardous and IV-admixture classes and for anything the medicine itself flags as high-alert — a hard
+  stop, no override — and low for everything else, which warns. The asymmetry is the point: blocking
+  every scan of a paracetamol label that came off the wrong printer teaches people to click through
+  warnings, and then the hard stop means nothing either.
+- **The class is derived, never chosen.** `LabelClassRules` reads it from the medicine and the
+  dispensing location, so a cytotoxic dose gets a hazardous label whoever presses the button. Letting
+  the caller name the class would have made the mandatory field set a suggestion.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/{PharmacyLabelTemplate,LabelPrintRecord}.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/Labels/{PharmacyLabelTemplateFeature,LabelPrintFeature}.cs`;
+  `.../Features/Pharmacy/Reference/PharmacyReferenceFeature.cs`; `.../DependencyInjection.cs`;
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/Pharmacy/PharmacyLabelConfigurations.cs`,
+  `.../Seed/{IdentitySeeder,PharmacyReferenceSeeder}.cs`;
+  `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/PharmacyLabelsController.cs`;
+  `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/PharmacyLabelTemplateTests.cs`;
+  `frontend/his-pharmacy/src/app/label-templates/*`, routes, nav, en+ar i18n.
+- Permissions: `pharmacy:label-templates:read` (Pharmacist, Technician, Manager) and
+  `pharmacy:label-templates:govern` (Manager). Printing and the scan check stay under the existing
+  `pharmacy:dispense:label`.
+- Migration: `20260921115932_AddPharmacyLabelTemplates`.
+- Not built, stated rather than implied: the renderer still produces HIS-053's label shape — the new
+  template's blocks are **not yet applied to what `GetDispenseLabelsQuery` returns**, so configuring a
+  template changes what is recorded and validated, not yet what prints. The compounded and
+  IV-admixture classes are reachable by configuration and by the print audit, but a plain dispense
+  line never resolves to them (those belong to preparations, which carry their own record). The
+  handheld pages do not yet call `scan-check`; the endpoint and its risk answer exist and are tested.
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet ef migrations
+  has-pending-model-changes` reports none; `dotnet test --filter
+  "FullyQualifiedName~Label|FullyQualifiedName~PharmacyScan"` 27/27 passed; whole `~Pharmacy` filter
+  301/301; `npx nx run-many -t lint test build -p his-pharmacy --configuration=production` green
+  (54 specs).
+
+## HIS-080 · Cold chain reaches dispensing: a warm fridge holds its lots, a pharmacist judges them, and an outpatient hand-off is recorded · 2026-09-21
+
+- **An excursion now stops the stock.** An Inventory temperature excursion raises a `ColdChainReview`
+  naming the refrigerated medication lots that were in that fridge, what was on hand, and how many
+  dispenses of each already went out — the first question anyone asks is who received stock from a
+  warm fridge. Until a pharmacist judges them, lot selection (HIS-073) refuses those lots with the
+  new `LotBlockReason.ColdChainExcursion`, and no policy override reaches it: whether a vaccine
+  survived is a stability assessment, not a preference.
+- **The judgement is the pharmacy's, and it is asymmetric on purpose.** Releasing needs the
+  pharmacist's name; withdrawing stock needs the assessment that justifies it, because that is the
+  record somebody reads in a year. Quarantining or destroying asks Inventory to hold the quantity
+  through the same gateway the rest of pharmacy moves stock with; destruction itself stays Inventory's.
+  A second decision on the same review is refused — changing one's mind about stability is a new
+  assessment, not an edit.
+- **The hand-off is where the chain leaves the hospital.** Dispensing a refrigerated product from an
+  outpatient pharmacy records a `ColdChainHandoff`: packaging (insulated bag, validated shipper, the
+  patient's own box, or none with a short transit), minutes already out of storage, the product's own
+  transit allowance, and that the patient was counselled — which the domain requires, not the UI. A
+  hand-off beyond the allowance is flagged rather than refused: the medicine has already gone, and
+  pretending otherwise would just stop it being recorded.
+- **Storage rules are structured.** `MedicationConcept` gained light protection, controlled ambient
+  and a transit allowance in minutes, so a storage rule can reach a label and a pick list instead of
+  living in a free-text note.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/{ColdChainReview,ColdChainHandoff,MedicationConcept}.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/ColdChain/{ColdChainFeature,ColdChainHandoffFeature}.cs`;
+  `.../Features/Pharmacy/Dispensing/LotSelectionFeature.cs`; `.../DependencyInjection.cs`;
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/Pharmacy/ColdChainConfigurations.cs`,
+  `.../Seed/IdentitySeeder.cs`; `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/ColdChainController.cs`;
+  `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/ColdChainTests.cs`;
+  `frontend/his-pharmacy/src/app/cold-chain/*`, routes, nav, en+ar i18n.
+- Permissions: `pharmacy:cold-chain:read` (Pharmacist, Technician, Manager) and
+  `pharmacy:cold-chain:decide` (Pharmacist, Manager).
+- Migration: `20260921112915_AddPharmacyColdChain`.
+- Not built, stated rather than implied: the task also asks for the storage instruction to print on
+  the label (that is HIS-081's template work) and for the special-storage flags to show on the
+  medication form and pick list. The flags are modelled and exposed, but no form or label surface was
+  changed here. The hand-off is recorded through its own endpoint; `FinalizeDispenseCommand` does not
+  yet refuse an outpatient refrigerated dispense that has none — `ColdChainRules.RequiresHandoffAsync`
+  exists and is tested, but nothing calls it from the finalize path.
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet ef migrations
+  has-pending-model-changes` reports none; `dotnet test --filter
+  "FullyQualifiedName~ColdChain|FullyQualifiedName~SuggestLots"` 41/41 passed; whole `~Pharmacy`
+  filter 291/291; `npx nx run-many -t lint test build -p his-pharmacy --configuration=production`
+  green (54 specs).
+
+## HIS-079 · Emergency carts and procedure kits: sealed, lot-traceable, opened on the record and counted back in · 2026-09-21
+
+- **A sealed cart is no longer a hole in the ledger.** A `MedicationKitTemplate` agrees the standard
+  contents; assembling a `MedicationKit` issues those contents out of the owning pharmacy's stock
+  FEFO, lot by lot, through `IInventoryStockGateway`. The ledger then says those units are not
+  available to dispense, and the kit's component rows say exactly which lots are sitting on which
+  ward — which is what lets a recall reach a trolley at three in the morning. A kit the pharmacy
+  cannot complete is refused rather than sealed with a gap.
+- **Opening one is a record, not an event nobody sees.** Breaking the seal captures who opened it,
+  when, and for which patient or case; the seal number is cleared, so a ward can tell at a glance that
+  a cart has been into a resuscitation since it was last checked.
+- **The post-case count has to add up.** Reconciliation takes used and returned per lot and refuses
+  to accept more than went in. What came back goes back on the shelf through an Inventory return;
+  what was used stays issued — it is not coming back — and the controlled lines reach the register as
+  `IssueToPatient` against the patient and the procedure reference, which is what links theatre
+  consumption to the case. A kit holding controlled or high-alert stock cannot be counted by one
+  person: the witness is required and cannot be the counter.
+- **Refilling keeps what stayed.** What remains in an opened kit counts towards the template, so only
+  the gap is reissued, and the unit seals again as the next cycle with a new seal number.
+- **Nothing quietly expires.** Each kit carries the soonest expiry among its components; a nightly
+  sweep flags sealed units inside the template's warning window, because a cart nobody opens for a
+  year is exactly the one whose adrenaline goes out of date.
+- **A defect found and fixed while testing this, worth naming because it was silent:** a child entity
+  whose Id is assigned in the entity (every aggregate here) and which is added to an *already-tracked*
+  parent is inferred by EF as `Modified`, not `Added` — so the insert becomes an UPDATE against a row
+  that was never written, and the save fails with a concurrency error. It broke every kit refill. The
+  same latent trap existed in HIS-078's floor-stock list editor and the kit-template editor; all three
+  now add the child to its `DbSet` explicitly.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/{MedicationKitTemplate,MedicationKit}.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/Kits/{KitFeature,KitLifecycleFeature}.cs`;
+  `.../Features/Pharmacy/ControlledDrugs/ControlledDrugRegistrar.cs` (`RecordKitConsumptionAsync`);
+  `.../Features/Pharmacy/FloorStock/FloorStockFeature.cs` (the same EF fix);
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/Pharmacy/KitConfigurations.cs`,
+  `.../Seed/IdentitySeeder.cs`; `backend/src/Presentation/GreenLand.API/{Controllers/Pharmacy/MedicationKitsController.cs,Program.cs}`;
+  `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/MedicationKitTests.cs`;
+  `frontend/his-pharmacy/src/app/kits/*`, routes, nav, en+ar i18n.
+- Naming: the pharmacy types are `MedicationKit*` because Inventory already owns `KitComponent` for
+  its logical kits; two `KitComponent`s in one solution would have been a coin toss at every call site.
+- Permissions: `pharmacy:kits:read`, `pharmacy:kits:assemble`, `pharmacy:kits:use` (Pharmacist,
+  Technician, Manager) and `pharmacy:kits:govern` (Manager).
+- Migration: `20260921105817_AddMedicationKits`.
+- Not built, stated rather than implied: the frontend scope names a kit-template editor and a
+  handheld-friendly reconcile page with the HIS-067 scan directive. One page ships — the kit board
+  with break-seal, reconcile and refill dialogs. Templates are managed through
+  `PUT /pharmacy/kits/templates` (tested) but have no editor screen, and the reconcile dialog is not
+  scan-driven.
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet test --filter
+  "FullyQualifiedName~Kit"` 18/18 passed (kits + floor stock); whole `~Pharmacy` filter green;
+  `npx nx run-many -t lint test build -p his-pharmacy --configuration=production` green (54 specs).
+
+## HIS-078 · Ward floor stock: an approved list per ward, top-ups that are real Inventory transfers, and a witness at the ward door · 2026-09-21
+
+- **A ward's floor stock stops being a cupboard nobody can see.** A `FloorStockList` names what a
+  ward may hold — product, par level, ceiling, the responsible nurse manager — and, crucially, the
+  Inventory location the stock physically sits in. The ward's on-hand is then read from stock
+  balances rather than a number the pharmacy keeps for itself, which is what spec §38 means by "ward
+  stock issue as a real transfer, never a hidden quantity".
+- **Two replenishment rules, both with a ceiling.** A par-level run tops the trolley back up to par; a
+  consumption-based run replaces what the ward actually used over its look-back window, read from
+  Inventory issues out of the ward's own store. Both stop at the ward's maximum, because the failure
+  mode of floor stock is not running out — it is a trolley holding six months of a drug that expires
+  in three. A ward at par is sent nothing, and says so rather than creating an empty transfer.
+- **Every top-up is a lot-explicit FEFO transfer.** Lines are filled from the serving pharmacy's
+  eligible lots in first-expiry order, splitting across lots where one cannot cover the ask, so what
+  reaches the trolley is what the pharmacy would have dispensed next and a recall can answer which
+  ward holds which lot. The transfer is created and approved through `IInventoryStockGateway`;
+  Inventory's own dispatch and receipt commands move the stock, so the ward's balance stays a ledger
+  fact. A line the pharmacy cannot fill is skipped rather than promised against an unnamed lot.
+- **Controlled contents need two people at the ward door.** The witness rule is taken from the
+  catalogue when the list is approved and stored on the line, so a later catalogue edit cannot quietly
+  relax a signed-off list. A delivery carrying controlled or high-alert stock cannot be received
+  without naming a witness, and the witness cannot be the receiver; on receipt the controlled lines
+  are posted to the register as `IssueToWard` with that witness, so the custody chain does not break
+  where the pharmacy's responsibility ends.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/{FloorStockList,FloorStockReplenishment}.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/FloorStock/{FloorStockFeature,FloorStockReplenishmentFeature}.cs`;
+  `.../Features/Pharmacy/ControlledDrugs/ControlledDrugRegistrar.cs` (`RecordFloorStockIssueAsync`);
+  `.../Features/Inventory/Common/InventoryStockGateway.cs` (`CreateStockTransferAsync`);
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/Pharmacy/FloorStockConfigurations.cs`,
+  `.../Seed/IdentitySeeder.cs`; `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/FloorStockController.cs`;
+  `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/FloorStockTests.cs`;
+  `frontend/his-pharmacy/src/app/floor-stock/*`, routes, nav, en+ar i18n.
+- Permissions: `pharmacy:floor-stock:read` (Pharmacist, Technician, Manager),
+  `pharmacy:floor-stock:replenish` (Pharmacist, Technician, Manager) and
+  `pharmacy:floor-stock:govern` (Manager) — approving what a ward may hold is a governance decision,
+  running the top-up is daily work.
+- Migration: `20260921103847_AddFloorStock`.
+- Not built, stated rather than implied: the task asks for three screens (list editor, ward page, run
+  page). One page ships — the ward view with the run action and the witness-aware receipt dialog. The
+  approved list is editable through `PUT /pharmacy/floor-stock/lists` but has no editor screen yet;
+  it is a form over an endpoint that already exists and is tested.
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet ef migrations
+  has-pending-model-changes` reports none; `dotnet test --filter
+  "FullyQualifiedName~FloorStock|FullyQualifiedName~StockTransfer"` 10/10 passed; whole `~Pharmacy`
+  filter green; `npx nx run-many -t lint test build -p his-pharmacy --configuration=production`
+  green (54 specs).
+
+## HIS-102 · Deploy hardening: probes audited, migrations that say what they did, current action majors, and a one-page summary · 2026-09-21
+
+- **The probe failure that broke another repo's deploy does not exist here, and now says so.** Every
+  health check runs as the `until` condition of `wait_for`, where bash deliberately suppresses
+  `errexit` — so a transient refusal (curl exit 56, a Postgres still opening its socket) retries
+  instead of aborting the step. The audit found no bare `X=$(curl …)` capture in any `script:` block
+  in any workflow; the only command substitutions were two `docker inspect` reads in CI's smoke step,
+  which now go through a `running()` helper that defaults to `unknown` rather than an empty string —
+  because an empty string read as a container state is how a probe silently decides the wrong thing.
+- **A deploy log can now answer "did anything migrate?".** The two migration scripts are still applied
+  unconditionally — there is no switch that skips them, which is precisely why this repo cannot ship
+  an image against a database that has not caught up — but the step prints the
+  `__EFMigrationsHistory` row count and the last migration id before and after, and one line saying
+  whether anything moved. A script that trips `ON_ERROR_STOP` now fails with a single line naming the
+  script and the psql error instead of a wall of output.
+- **Actions on current majors.** `actions/checkout` v4→v7, `actions/setup-node` v4→v7,
+  `actions/setup-dotnet` v4→v6, `actions/cache` v4→v6, `actions/upload-artifact` v4→v7 — each
+  verified against that action's own releases page rather than guessed, since a tag that does not
+  exist breaks every workflow at once. `appleboy/*` left as they are.
+- **One page instead of 500 log lines.** The deploy job ends by writing a `$GITHUB_STEP_SUMMARY`
+  block: commit and ref, the two images with their build time and size, the checks that ran, and the
+  job result. The migration counts stay in the step log and are not repeated there — the pinned
+  `appleboy/ssh-action@v1.0.3` exposes no stdout output to read them back, and bumping it was out of
+  scope.
+- Files: `.github/workflows/{ci,deploy,diagnose}.yml`; `README.md`.
+- Verified: all three workflows YAML-parse with every job still `self-hosted` and the new step inside
+  the `deploy` job; `grep -rn '\$(curl|\$(docker' .github/workflows/` → only the hardened smoke
+  helper; the migration-failure path was proved with a stub `docker` that makes `psql` fail — a good
+  script exits 0, a broken one exits 1 printing
+  `FAILED: deploy/adopt-baseline.sql stopped on a psql error -- ERROR: syntax error at or near "this"`
+  (no deploy was run); `dotnet build GreenLand.slnx -c Release` → 0 errors; the HIS-101 runner guard
+  still passes 2/2.
+
+## HIS-077 · Pharmaceutical acceptance: a pharmacist signs for a received medication lot before it can be dispensed · 2026-09-21
+
+- **A received lot waits for a pharmacist when policy says so.** When a goods receipt is posted,
+  every medication line the facility's `PharmaceuticalAcceptancePolicy` covers raises a pending
+  acceptance carrying what arrived: lot, expiry, quantity, the manufacturer the delivery actually
+  came from, and the manufacturer the pharmacy approved for that product (HIS-076). The default scope
+  is controlled and high-alert products — requiring a signature on every carton of paracetamol makes
+  the queue long enough that the signature stops meaning anything — and a facility can widen it to
+  cold-chain or to every medication, or turn it off.
+- **The gate is at dispensing, not a second hold on the stock.** Inventory already receives into
+  `PendingInspection` and its own quality inspection is what releases stock to Available. Putting a
+  second hold on the same units would give two modules two release paths over one number, which is
+  how balances drift. Instead, while an acceptance is pending or rejected, lot selection (HIS-073)
+  refuses that lot with the new `LotBlockReason.PendingPharmaceuticalAcceptance`, and no policy
+  override reaches it — the point of the check is that nobody dispenses the lot until it is signed
+  for.
+- **The checks are facts, not a comment box.** Manufacturer approved, lot and expiry legible,
+  cold-chain evidence seen on arrival, certificate of analysis seen — four booleans recorded as
+  found, so the record answers "what was actually verified" years later. Accepting while declaring a
+  check the policy demanded as unseen is refused, naming the missing one, rather than quietly stored.
+  A rejection needs a coded reason from the new `reason-acceptance-rejection` catalogue (cold chain
+  broken, manufacturer not approved, packaging damaged, …), never free text.
+- **A rejection takes the stock off the shelf.** The decision asks Inventory to quarantine what
+  arrived, through `IInventoryStockGateway.QuarantineAsync` — the same paired status-move legs
+  Inventory's own quality decisions post, under the item/warehouse advisory lock. Releasing it again
+  is Inventory's own command under its own permission: undoing a quality hold is not something the
+  module that raised it should do alone. If the stock has already moved and cannot be held, the
+  refusal still stands and still blocks dispensing; what could not be done is logged rather than
+  failing the pharmacist's decision.
+- **Where it shows.** A pharmacy Acceptance page lists the waiting lots with the manufacturer
+  mismatch called out, and a dialog that records the four checks; the Inventory goods-receipt detail
+  gains a read-only "Pharmaceutical acceptance" tab with a pending count, so a storekeeper can see
+  that some of what arrived is not dispensable yet and why. en/ar throughout.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/{PharmaceuticalAcceptance,PharmaceuticalAcceptancePolicy}.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/Acceptance/PharmaceuticalAcceptanceFeature.cs`;
+  `.../Features/Pharmacy/Dispensing/LotSelectionFeature.cs`;
+  `.../Features/Inventory/Common/InventoryStockGateway.cs`; `.../Features/Pharmacy/Reference/PharmacyReferenceFeature.cs`;
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/Pharmacy/PharmaceuticalAcceptanceConfigurations.cs`,
+  `.../Seed/{IdentitySeeder,PharmacyReferenceSeeder}.cs`;
+  `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/PharmaceuticalAcceptanceController.cs`;
+  `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/PharmaceuticalAcceptanceTests.cs`;
+  `frontend/his-pharmacy/src/app/acceptance/*`, routes, nav, en+ar i18n;
+  `frontend/his-inventory/src/app/goods-receipts/{goods-receipt-detail.page.ts,pharmaceutical-acceptance.service.ts}`, en+ar i18n.
+- Permissions: `pharmacy:acceptance:read` (Pharmacist, Technician, Manager),
+  `pharmacy:acceptance:record` (Pharmacist, Manager) and `pharmacy:acceptance:govern` (Manager) — a
+  technician sees the queue but does not sign for a lot.
+- Migration: `20260921100451_AddPharmaceuticalAcceptance`.
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet test --filter
+  "FullyQualifiedName~PharmaceuticalAcceptance|FullyQualifiedName~QualityInspection"` 20/20 passed;
+  `npx nx run-many -t lint test build -p his-pharmacy his-inventory --configuration=production`
+  green (his-pharmacy 54, his-inventory 101).
+
+## HIS-101 · Every workflow job runs on the self-hosted runner, and a test keeps it that way · 2026-09-21
+
+- **No job asks for a runner this account cannot use.** All six jobs across `ci.yml`, `deploy.yml` and
+  `diagnose.yml` now say `runs-on: self-hosted`. GitHub-hosted minutes have been refused billing since
+  2026-09-12, so a hosted job was not a slower job — it was a job that never ran, failing in seconds
+  with a billing annotation and telling nobody anything about the commit.
+- **The `BUILD_ON_HOSTED` escape hatch is gone.** `deploy.yml`'s build job no longer resolves its
+  runner from `${{ vars.BUILD_ON_HOSTED == 'true' && 'ubuntu-latest' || 'self-hosted' }}`, and the four
+  steps that existed only for that path — save the images to a tarball, upload it, download it, scp it
+  to the box — are deleted along with the `docker load` branch that consumed it. The box builds the
+  images and the box runs them, so there was never anything to ship; the variable read plausibly and
+  could not have worked. The README section that documented it is rewritten.
+- **A missing database can no longer pass as a green build.** CI's backend job keeps its `postgres:18`
+  service container, and now waits for it in a step that fails loudly if it never answers. This
+  matters because `[RequiresPostgresFact]` tests *skip* when the server is unreachable: without the
+  check, a service container that failed to start would have turned the job green while proving
+  nothing.
+- **Written for one box instead of a fresh VM.** `diagnose.yml` gained a `concurrency` group (the other
+  two had one), so a queue of stale runs cannot block the single runner; the CI images job removes its
+  smoke container and its two throwaway images in an `if: always()` step; and the buildx GitHub-cache
+  backend (`type=gha`) is dropped in favour of the box's own persistent layer cache.
+- **The guard.** `WorkflowRunnerGuardTests` fails the build when any `runs-on:` under
+  `.github/workflows` is not exactly `self-hosted`, naming the file and line, with a second test that
+  the guard is actually reading workflows rather than passing over an empty set.
+- Files: `.github/workflows/{ci,deploy,diagnose}.yml`;
+  `backend/tests/GreenLand.Application.Tests/Common/WorkflowRunnerGuardTests.cs`; `README.md`.
+- Verified: `grep -rn "runs-on:" .github/workflows/ | grep -v "self-hosted"` → no output; each
+  workflow parses (YAML load of all three, jobs resolving to `self-hosted`);
+  `dotnet build GreenLand.slnx -c Release` → 0 errors; the guard 2/2 passed, then failed with
+  `diagnose.yml:19 runs-on: ubuntu-latest` when that line was deliberately flipped, and passed again
+  once reverted.
+
+## HIS-076 · Replenishment recommendations from dispensing velocity, and one click that turns them into an Inventory requisition · 2026-09-21
+
+- **The pharmacy can see what it is running out of, and why.** A new Replenishment page per pharmacy
+  location lists every product at or below its reorder point with the figures behind the number:
+  available (on hand less what is held for patients), reorder point, par, safety stock, the pharmacy's
+  own 30-day dispensing velocity, days of cover, the supplier's lead time, and what it would take to
+  restore par plus lead-time demand — rounded up to whole packs, because asking the store for seven
+  capsules out of a box of twenty wastes a picker's afternoon. Min/max, safety stock and lead time are
+  read from Inventory (`StockParLevel`, the approved supplier relationship): the pharmacy keeps no
+  second set of planning parameters to disagree with. Deliberately excluded, as on the purchasing side:
+  seasonality, admission and theatre schedules, supplier pack contracts.
+- **The pharmaceutical constraints travel with the request.** `DepartmentRequisitionLine` gained
+  structured fields — approved manufacturer, dose form, storage condition, cold chain, how far
+  substitution may go (`SubstitutionAcceptability`: any equivalent / same substitution group only /
+  this exact item only) and how hard the line presses (`SupplyPriority`) — so the picker can filter and
+  sort on them instead of reading a free-text note nobody can query. Pharmacy fills them from the
+  product and its concept; a live shortage or a controlled/high-alert product raises the priority.
+- **One click, one requisition, owned by Inventory.** `CreateRequisitionFromRecommendationsCommand`
+  (`POST /pharmacy/replenishment/requisitions`, `pharmacy:replenishment:request`) turns the selected
+  rows into a single submitted `DepartmentRequisition` addressed to the store that supplies the
+  pharmacy (`PharmacyLocation.SupplyingWarehouseId`; refused rather than guessed when unset), created
+  through `IInventoryStockGateway` — the same port the pharmacy dispenses and reserves through, so the
+  pharmacist acts under a pharmacy permission and Inventory still owns the document. Each row then
+  points back at the requisition it became and cannot be requested twice.
+- **Recomputed, without rewriting history.** Recommendations are keyed (location, product, day): a
+  second run the same day revises the row rather than stacking a second opinion, a row that no longer
+  breaches its reorder point is withdrawn, and a row already requisitioned is left exactly as it was
+  asked for. Quantity already coming on an open requisition is deducted, so the same shortfall is not
+  ordered twice. A nightly job recalculates every active pharmacy; finalizing a dispense recalculates
+  just the products it consumed, and a failure there is logged rather than failing the dispense.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Inventory/{SupplyConstraints,DepartmentRequisition}.cs`;
+  `.../Entities/Pharmacy/{PharmacyReplenishmentRecommendation,MedicationProduct,PharmacyLocation}.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/Replenishment/PharmacyReplenishmentFeature.cs`;
+  `.../Features/Inventory/Common/InventoryStockGateway.cs`;
+  `backend/src/Infrastructure/GreenLand.Persistence/Configurations/{Pharmacy/PharmacyReplenishmentConfigurations.cs,Pharmacy/PharmacyCatalogConfigurations.cs,Inventory/DistributionConfigurations.cs}`;
+  `.../Seed/IdentitySeeder.cs`; `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/PharmacyReplenishmentController.cs`,
+  `Program.cs`; `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/PharmacyReplenishmentTests.cs`;
+  `frontend/his-pharmacy/src/app/replenishment/*`, `app.routes.ts`, `shared/pharmacy-nav.component.ts`,
+  `public/i18n/{en,ar}.json`.
+- Permissions: `pharmacy:replenishment:read` (Pharmacist, Technician, Manager) and
+  `pharmacy:replenishment:request` (Pharmacist, Manager) — the technician reads the worklist but does
+  not commit the department to a request.
+- Migration: `20260921092955_AddPharmacyReplenishmentRecommendations` (the new table, the requisition
+  line's constraint columns, the product's two supply rules, and the pharmacy's supplying store).
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet ef migrations
+  has-pending-model-changes` reports none; `dotnet test --filter
+  "FullyQualifiedName~ReplenishmentRecommendation|FullyQualifiedName~DepartmentRequisition"` 10/10
+  passed; `npx nx run-many -t lint test build -p his-pharmacy his-inventory --configuration=production`
+  green (his-pharmacy 54, his-inventory 101).
+
+## HIS-075 · A refused stock issue no longer loses the dispense: pending state, retry under the same keys, and a dispensed-vs-issued report · 2026-09-21
+
+- **Inventory refusing a line stops being a dead end.** Finalizing a dispense used to fail the whole
+  command when Inventory would not issue — and because the command failed, `TransactionBehavior`
+  rolled back the dispense along with the reason it was refused, leaving the pharmacist with an error
+  message and no record. A dispense now issues line by line through one shared `StockIssuer`, stops
+  at the first refusal, keeps the transactions of the lines that did issue, and comes to rest in the
+  new `DispenseStatus.StockIssuePending` carrying the refusal (`StockCommitError`), the number of
+  attempts (`StockIssueAttemptCount`) and when the last one was (`LastStockIssueAttemptAt`). The
+  command returns Success so that state survives the transaction; the screen says "pending", not
+  "dispensed". `StockIssuePending` supersedes `FailedStockCommit`, which no path reaches any more.
+- **"Retry issue" re-sends only what is still unissued.** `RetryStockIssueCommand`
+  (`POST /pharmacy/dispenses/{id}/retry-stock-issue`, `pharmacy:dispensing:dispense`) rebuilds the
+  reservation hold and the already-issued lines, runs the same `StockIssuer`, and is a no-op on a
+  dispense that is not pending. Every issue keeps its per-line idempotency key, so a retry after a
+  partial success cannot double-issue: Inventory recognises the keys it has already seen. A retry
+  that succeeds finalizes the dispense, registers the controlled-drug entries and raises the charge
+  events for the lines issued at that attempt — never twice for a line issued earlier.
+- **What is dispensed but not issued is now findable.** `DispenseIssueReconciliationQuery`
+  (`GET /pharmacy/dispenses/issue-reconciliation`, `pharmacy:dispensing:read`, date window +
+  location) reports every line whose Inventory issue is missing (`MissingIssue`), whose ledger entry
+  has gone (`IssueNotFound`), or whose issued quantity differs from the line's stock quantity
+  (`QuantityMismatch`). It is a report, not a repair: a pending dispense is retried from the order,
+  a mismatch is a person's decision. Listed in the reports hub as
+  `pharmacy.dispense-issue-reconciliation`.
+- **The pharmacist sees it where the work is.** The order review's dispense history shows a
+  "Stock issue pending" tag with the refusal text and the attempt count, plus a "Retry issue" button;
+  finalizing a dispense that came back pending toasts the refusal instead of "dispensed"; the queue
+  board card carries the same tag and action (`stockIssuePendingDispenseId` on the queue item and the
+  board card); and `/reports/dispense-issue-reconciliation` is the report screen. en/ar throughout.
+- Files: `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/{Dispense,DispenseStatus}.cs`;
+  `backend/src/Core/GreenLand.Application/Features/Pharmacy/Dispensing/DispenseFeature.cs`;
+  `.../Features/Pharmacy/Orders/{PharmacyQueueFeature,PharmacyQueueBoardFeature}.cs`;
+  `.../Features/Reports/ReportsHub.cs`;
+  `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/PharmacyDispensingController.cs`;
+  `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/{RetryStockIssueTests,DispensingPipelineTests}.cs`;
+  `frontend/his-pharmacy/src/app/queue/{queue.models.ts,queue.service.ts,order-review.page.ts,queue-board.page.ts}`,
+  `frontend/his-pharmacy/src/app/reports/dispense-issue-reconciliation.page.{ts,scss}`,
+  `frontend/his-pharmacy/src/app/app.routes.ts`, `frontend/his-pharmacy/public/i18n/{en,ar}.json`.
+- Migration: `20260920212411_AddDispenseStockIssueAttempts` (two columns on `pharmacy."Dispenses"`).
+- Verified: `dotnet build GreenLand.slnx -c Release` (0 errors); `dotnet ef migrations
+  has-pending-model-changes` reports none; `dotnet test --filter FullyQualifiedName~Pharmacy`
+  248/248 passed; `npx nx run-many -t lint test build -p his-pharmacy --configuration=production
+  --skip-nx-cache` green (54 specs).
+
 ## HIS-074 · Patient-specific stock reservation: hold at verification, convert at dispense, release on cancel/expiry, reserved-for-whom on the panel · 2026-09-20
 
 - **A verified order claims its stock.** `PharmacyReservationService` decides *whether* from the

@@ -49,3 +49,25 @@
   text-align: center;
   color: var(--gl-color-text-muted);
 }
+
+.analytics__movers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--gl-space-4);
+}
+
+.analytics__ranked {
+  margin: 0;
+  padding-inline-start: var(--gl-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--gl-space-2);
+  }
+}

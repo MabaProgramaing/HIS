@@ -475,6 +475,72 @@ public static class ClinicalReferenceSeeder
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        await SeedFrequencyDefinitionsAsync(dbContext, cancellationToken);
+    }
+
+    /// <summary>
+    /// What each seeded frequency actually means, so a per-day dose limit can be evaluated instead of
+    /// reported as unevaluable (spec §20; HIS-105). Without these rows the catalogue is a list of
+    /// labels: "TID" tells a dose check nothing.
+    ///
+    /// <para>
+    /// Two of the twelve are deliberately left without a definition, and that is the interesting
+    /// part. <c>HS</c> ("at bedtime") is once a day and is defined. <c>AC</c> ("before meals") is
+    /// <em>not</em>: it is three times a day in a hospital that serves three meals and two in one
+    /// that serves two, so the number belongs to the facility and not to this seeder. <c>PRN</c> is
+    /// as-needed with no ceiling in the catalogue, because the safe maximum depends on the medicine.
+    /// Both appear in the unmapped-frequency report until somebody who knows fills them in, which is
+    /// the whole point of having the report.
+    /// </para>
+    /// </summary>
+    private static async Task SeedFrequencyDefinitionsAsync(
+        ApplicationDbContext dbContext, CancellationToken cancellationToken)
+    {
+        // code -> administrations per cycle, cycle hours
+        var definitions = new (string Code, int PerCycle, int CycleHours)[]
+        {
+            ("OD", 1, 24),
+            ("BID", 2, 24),
+            ("TID", 3, 24),
+            ("QID", 4, 24),
+            ("Q4H", 1, 4),
+            ("Q6H", 1, 6),
+            ("Q8H", 1, 8),
+            ("Q12H", 1, 12),
+            ("HS", 1, 24),
+            ("WEEKLY", 1, 24 * 7),
+        };
+
+        var catalogId = await dbContext.ClinicalCatalogs.AsNoTracking()
+            .Where(c => c.Code == "frequency")
+            .Select(c => c.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (catalogId == Guid.Empty)
+            return;
+
+        var items = await dbContext.ClinicalCatalogItems.AsNoTracking()
+            .Where(i => i.CatalogId == catalogId)
+            .Select(i => new { i.Id, i.Code })
+            .ToListAsync(cancellationToken);
+
+        var already = await dbContext.FrequencyDefinitions.AsNoTracking()
+            .Select(f => f.ClinicalCatalogItemId)
+            .ToListAsync(cancellationToken);
+
+        foreach (var (code, perCycle, cycleHours) in definitions)
+        {
+            var item = items.FirstOrDefault(i => i.Code == code);
+
+            if (item is null || already.Contains(item.Id))
+                continue;
+
+            dbContext.FrequencyDefinitions.Add(
+                FrequencyDefinition.Create(item.Id, perCycle, cycleHours));
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>

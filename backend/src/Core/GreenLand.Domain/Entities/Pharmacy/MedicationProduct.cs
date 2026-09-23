@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Entities.Inventory;
 
 namespace GreenLand.Domain.Entities.Pharmacy;
 
@@ -52,6 +53,13 @@ public sealed class MedicationProduct : AuditableEntity
     /// <summary>The product dispensed by default for its concept when nothing else constrains the choice.</summary>
     public bool IsPreferred { get; private set; }
 
+    /// <summary>
+    /// Whether this product may ever go back on the shelf once it has left it (spec §28; HIS-093).
+    /// True for nearly everything; false for the ones a hospital has decided it will never restock,
+    /// whatever they look like coming back.
+    /// </summary>
+    public bool IsReturnable { get; private set; } = true;
+
     /// <summary>Products in the same <see cref="MedicationSubstitutionGroup"/> are interchangeable without a therapeutic decision (spec §5.2, §40).</summary>
     public Guid? SubstitutionGroupId { get; private set; }
 
@@ -60,6 +68,16 @@ public sealed class MedicationProduct : AuditableEntity
     public DateOnly? MarketAuthorizationExpiry { get; private set; }
 
     public bool IsActive { get; private set; }
+
+    /// <summary>
+    /// How far a supplying store may deviate from this product when it fills a pharmacy request
+    /// (spec §11; HIS-076). Distinct from <see cref="SubstitutionGroupId"/>, which says what is
+    /// interchangeable at the point of dispensing: this says what the store may put in the box.
+    /// </summary>
+    public SubstitutionAcceptability SubstitutionAcceptability { get; private set; } = SubstitutionAcceptability.AnyEquivalent;
+
+    /// <summary>How hard a replenishment request for this product presses (spec §11; HIS-076). A live shortage can raise it further for one request.</summary>
+    public SupplyPriority SupplyPriority { get; private set; } = SupplyPriority.Routine;
 
     private MedicationProduct()
     {
@@ -134,6 +152,16 @@ public sealed class MedicationProduct : AuditableEntity
 
     /// <summary>Enterprise default for the concept, set or cleared without touching the rest of the product.</summary>
     public void SetPreferred(bool isPreferred) => IsPreferred = isPreferred;
+
+    /// <summary>Whether this product may be restocked from a return (HIS-093).</summary>
+    public void SetReturnable(bool isReturnable) => IsReturnable = isReturnable;
+
+    /// <summary>The supply rules the pharmacy attaches to every requisition line for this product (HIS-076).</summary>
+    public void SetSupplyConstraints(SubstitutionAcceptability substitutionAcceptability, SupplyPriority supplyPriority)
+    {
+        SubstitutionAcceptability = substitutionAcceptability;
+        SupplyPriority = supplyPriority;
+    }
 
     public void Deactivate() => IsActive = false;
 

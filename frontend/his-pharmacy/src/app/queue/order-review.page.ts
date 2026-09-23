@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, PermissionService, ToastService, isAppError } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
@@ -25,6 +25,7 @@ import { PharmacyLookupItem } from '../shared/pharmacy-reference.service';
 import { NotifyIndicatorComponent } from '../shared/notify-indicator.component';
 import { PHARMACY_ALERT_EVENTS } from '../shared/pharmacy-alerts.service';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
+import { writeErrorMessage } from '../shared/write-conflict';
 import { PharmacyAvailabilityComponent } from '../stock/availability.component';
 import { EligibleLotAvailability } from '../stock/stock.models';
 import {
@@ -33,19 +34,30 @@ import {
   LotSuggestion,
   LotSuggestions,
   OrderFulfilmentReconciliation,
+  PharmacyOrderVersion,
   PharmacyQueueItem,
   PharmacyReturn,
   ReturnDisposition,
   ReturnableLine,
+  ReturnIneligibilityReason,
   PharmacyStaffMember,
   DecisionSupportFinding,
   VerificationContext,
   VerificationIssueInput,
   VerificationIssueSeverity,
   VerificationIssueType,
+  VerificationReservation,
   VerificationOutcome,
   PatientParameter,
 } from './queue.models';
+import { AllergyClarification } from '../cds/cds.models';
+import { DoseCalculation, outcomeTone } from '../dose-safety/dose-safety.models';
+import { StewardshipService } from '../stewardship/stewardship.service';
+import { DoseSafetyService } from '../dose-safety/dose-safety.service';
+import { DoseReconciliationComponent } from '../doses/dose-reconciliation.component';
+import { CdsService } from '../cds/cds.service';
+import { PharmacyAuthorizationRequest } from '../authorizations/authorization.models';
+import { PharmacyAuthorizationService } from '../authorizations/authorization.service';
 import { QueueService } from './queue.service';
 import { ageInDays, freshnessTone } from './patient-parameters';
 import { isDispenseReversible, isReversalReasonValid } from './dispense-reversal';
@@ -112,6 +124,7 @@ interface IssueRow {
     RouterLink,
     PharmacyNavComponent,
     NotifyIndicatorComponent,
+    DoseReconciliationComponent,
     PharmacyAvailabilityComponent,
     PharmacyLookupComponent,
     AutoCompleteModule,
@@ -203,6 +216,18 @@ interface IssueRow {
               <p-message severity="warn" [closable]="false">
                 {{ 'review.allergies' | translate }}: {{ ctx.activeAllergies.join(', ') }}
               </p-message>
+
+              @if (allergyClarifications().length) {
+                @for (clarification of allergyClarifications(); track clarification.id) {
+                  <p class="review__meta">
+                    {{ 'cds.allergyAsked' | translate }}: {{ clarification.allergen }} ·
+                    {{ 'queue.statuses.' + clarification.status | translate }}
+                    @if (clarification.response) {
+                      — {{ clarification.response }}
+                    }
+                  </p>
+                }
+              }
             } @else {
               <p class="review__meta">{{ 'review.noKnownAllergies' | translate }}</p>
             }
@@ -218,6 +243,75 @@ interface IssueRow {
               </div>
             }
           </section>
+
+          <!-- Restricted or off-formulary medicine: what has been asked, and of whom (spec §6; HIS-085). -->
+          @if (authorizations().length > 0) {
+            <section class="review__section">
+              <h2>{{ 'authorizations.title' | translate }}</h2>
+              @for (authorization of authorizations(); track authorization.id) {
+                <p-message
+                  [severity]="authorization.authorizes ? 'success' : authorization.status === 'Rejected' ? 'error' : 'warn'"
+                  [closable]="false"
+                >
+                  {{ 'authorizations.kinds.' + authorization.kind | translate }} ·
+                  {{ 'authorizations.statuses.' + authorization.status | translate }}
+                  @if (authorization.clinicalRationaleName) {
+                    · {{ authorization.clinicalRationaleName }}
+                  }
+                  @if (authorization.taskDeepLink) {
+                    ·
+                    <a [href]="authorization.taskDeepLink" target="_blank" rel="noopener">
+                      {{ 'authorizations.openTask' | translate }}
+                    </a>
+                  }
+                </p-message>
+              }
+            </section>
+          }
+
+          @if (versions().length > 1) {
+            <section class="review__section">
+              <h2>{{ 'review.versions.title' | translate }}</h2>
+              <p class="review__meta">{{ 'review.versions.hint' | translate }}</p>
+
+              <p-table [value]="versions()" [tableStyle]="{ 'min-width': '40rem' }">
+                <ng-template pTemplate="header">
+                  <tr>
+                    <th scope="col">{{ 'review.versions.version' | translate }}</th>
+                    <th scope="col">{{ 'queue.medication' | translate }}</th>
+                    <th scope="col">{{ 'review.versions.dose' | translate }}</th>
+                    <th scope="col">{{ 'review.versions.route' | translate }}</th>
+                    <th scope="col">{{ 'review.versions.frequency' | translate }}</th>
+                    <th scope="col">{{ 'review.versions.changed' | translate }}</th>
+                    <th scope="col">{{ 'review.versions.dispensed' | translate }}</th>
+                    <th scope="col">{{ 'queue.status' | translate }}</th>
+                  </tr>
+                </ng-template>
+                <ng-template pTemplate="body" let-version>
+                  <tr [class.review__version--current]="version.isCurrentVersion">
+                    <td>
+                      v{{ version.orderVersion }}
+                      @if (version.isCurrentVersion) {
+                        <p-tag severity="info" [value]="'review.versions.current' | translate" />
+                      }
+                    </td>
+                    <td>{{ version.medicationDisplay }}</td>
+                    <td>{{ version.doseDisplay || '—' }}</td>
+                    <td>{{ version.route }}</td>
+                    <td>{{ version.frequencyDisplay || '—' }}</td>
+                    <td>{{ changedFields(version) }}</td>
+                    <td>{{ version.dispensedQuantity }} ({{ version.dispenseCount }})</td>
+                    <td>
+                      <p-tag severity="secondary" [value]="'queue.statuses.' + version.status | translate" />
+                      @if (version.amendmentReason) {
+                        <span class="review__meta">{{ version.amendmentReason }}</span>
+                      }
+                    </td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            </section>
+          }
 
           <section class="review__section review__parameters">
             <h2>{{ 'parameters.title' | translate }}</h2>
@@ -237,7 +331,12 @@ interface IssueRow {
               }
               @if (params.estimatedCreatinineClearanceMlMin !== null) {
                 · {{ 'parameters.crcl' | translate }} {{ params.estimatedCreatinineClearanceMlMin }} mL/min
-                <span class="review__meta">({{ 'parameters.crclEstimate' | translate }})</span>
+                <span class="review__meta">
+                  ({{ 'doseSafety.methods.' + (params.renalMethod ?? 'CockcroftGault') | translate }})
+                </span>
+              }
+              @if (params.riskClass) {
+                · {{ 'doseSafety.riskClasses.' + params.riskClass | translate }}
               }
             </p>
             <div class="review__parameter-grid">
@@ -282,7 +381,11 @@ interface IssueRow {
                     <li>{{ reason }}</li>
                   }
                 </ul>
-                @if (staleOverrideReason(); as reason) {
+                @if (params.staleOverrideAllowed === false) {
+                  <!-- The class refuses (spec §20; HIS-088): no override is offered, because here the
+                       missing number is the dose. -->
+                  <div>{{ 'doseSafety.overrideRefused' | translate }}</div>
+                } @else if (staleOverrideReason(); as reason) {
                   <div>{{ 'parameters.overrideArmed' | translate }}: {{ reason }}</div>
                 } @else if (canOverrideStale()) {
                   <p-button [text]="true" [label]="'parameters.override' | translate" (onClick)="openStaleOverride()" />
@@ -290,6 +393,151 @@ interface IssueRow {
                   <div>{{ 'parameters.noOverridePermission' | translate }}</div>
                 }
               </p-message>
+            }
+          </section>
+
+          <!-- Antimicrobial stewardship (spec §23; HIS-089): the context an antimicrobial order
+               needs. Shown only for an antimicrobial, because a card that appears on every order is
+               a card nobody reads on the one where it matters. -->
+          @if (ctx.antimicrobialLevel !== 'NotAntimicrobial') {
+            <section class="review__section">
+              <h2>{{ 'stewardship.courseTitle' | translate }}</h2>
+
+              <p class="review__meta">
+                {{ 'stewardship.levels.' + ctx.antimicrobialLevel | translate }}
+                @if (courseSaved()) {
+                  · {{ 'stewardship.courseSaved' | translate }}
+                }
+              </p>
+
+              <div class="review__dose-inputs">
+                <his-pharmacy-lookup
+                  catalog="antimicrobial-indication"
+                  [label]="'stewardship.indication' | translate"
+                  [selected]="indication()"
+                  (selectedChange)="indication.set($event)"
+                />
+
+                <label for="planned-duration">{{ 'stewardship.plannedDuration' | translate }}</label>
+                <p-inputnumber
+                  inputId="planned-duration"
+                  [(ngModel)]="plannedDurationDays"
+                  [min]="1"
+                  [max]="365"
+                  [ngModelOptions]="{ standalone: true }"
+                />
+
+                <p-button
+                  [label]="'stewardship.saveCourse' | translate"
+                  icon="pi pi-save"
+                  [disabled]="!canRecordCourse()"
+                  (onClick)="saveCourse()"
+                />
+              </div>
+            </section>
+          }
+
+          <!-- Dose safety (spec §20; HIS-088): the arithmetic done once, with the inputs beside the
+               answer, and the pharmacist's own frequency and infusion figures that the order cannot
+               state. -->
+          <section class="review__section">
+            <h2>{{ 'doseSafety.title' | translate }}</h2>
+
+            <div class="review__dose-inputs">
+              <label for="doses-per-day">{{ 'doseSafety.dosesPerDay' | translate }}</label>
+              <p-inputnumber inputId="doses-per-day" [(ngModel)]="dosesPerDay" [min]="1" [max]="48" [ngModelOptions]="{ standalone: true }" />
+
+              <label for="total-volume">{{ 'doseSafety.totalVolume' | translate }}</label>
+              <p-inputnumber inputId="total-volume" [(ngModel)]="totalVolumeMl" [min]="1" [max]="10000" [ngModelOptions]="{ standalone: true }" />
+
+              <label for="duration-minutes">{{ 'doseSafety.duration' | translate }}</label>
+              <p-inputnumber inputId="duration-minutes" [(ngModel)]="durationMinutes" [min]="1" [max]="1440" [ngModelOptions]="{ standalone: true }" />
+
+              <p-button
+                [label]="'doseSafety.calculate' | translate"
+                icon="pi pi-calculator"
+                [loading]="calculating()"
+                [disabled]="!canCalculate()"
+                (onClick)="calculate()"
+              />
+            </div>
+
+            @if (latestCalculation(); as calc) {
+              <div class="review__parameter-grid">
+                <div class="review__parameter">
+                  <span class="review__label">{{ 'doseSafety.renalFunction' | translate }}</span>
+                  <strong>
+                    @if (calc.renalFunctionMlMin !== null) {
+                      {{ calc.renalFunctionMlMin }} mL/min
+                    } @else {
+                      {{ 'doseSafety.notCalculated' | translate }}
+                    }
+                  </strong>
+                  <span class="review__meta">
+                    {{ 'doseSafety.methods.' + (calc.renalMethod ?? 'CockcroftGault') | translate }}
+                    @if (calc.renalMethodVersion) {
+                      ({{ calc.renalMethodVersion }})
+                    }
+                  </span>
+                  @if (!calc.inputsFresh) {
+                    <p-tag severity="warn" [value]="'doseSafety.inputsStale' | translate" />
+                  }
+                </div>
+
+                <div class="review__parameter">
+                  <span class="review__label">{{ 'doseSafety.doseCheck' | translate }}</span>
+                  <strong>
+                    @if (calc.dosePerKg !== null) {
+                      {{ calc.dosePerKg }} /kg
+                    } @else {
+                      —
+                    }
+                  </strong>
+                  <p-tag [severity]="outcomeTone(calc.paediatricOutcome)" [value]="'doseSafety.outcomes.' + calc.paediatricOutcome | translate" />
+                  @if (calc.maxDosePerKg !== null) {
+                    <span class="review__meta">{{ 'doseSafety.limitPerKg' | translate: { limit: calc.maxDosePerKg } }}</span>
+                  }
+                  @if (calc.dosePerKgPerDay !== null) {
+                    <span class="review__meta">{{ 'doseSafety.perDay' | translate: { value: calc.dosePerKgPerDay } }}</span>
+                  }
+                  @if (calc.dosePerBsa !== null) {
+                    <span class="review__meta">{{ 'doseSafety.perBsa' | translate: { value: calc.dosePerBsa } }}</span>
+                  }
+                </div>
+
+                @if (calc.rateMlPerHour !== null) {
+                  <div class="review__parameter">
+                    <span class="review__label">{{ 'doseSafety.infusionRate' | translate }}</span>
+                    <strong>{{ calc.rateMlPerHour }} mL/h</strong>
+                    @if (calc.concentrationMgPerMl !== null) {
+                      <span class="review__meta">{{ 'doseSafety.concentration' | translate: { value: calc.concentrationMgPerMl } }}</span>
+                    }
+                    <span class="review__meta">{{ 'doseSafety.over' | translate: { minutes: calc.durationMinutes } }}</span>
+                  </div>
+                }
+
+                <div class="review__parameter">
+                  <span class="review__label">{{ 'doseSafety.inputs' | translate }}</span>
+                  <span class="review__meta">{{ 'doseSafety.inputSummary' | translate: inputSummary(calc) }}</span>
+                  <span class="review__meta">{{ calc.calculatedAt | date: 'yyyy-MM-dd HH:mm' }} · {{ calc.calculatedByName }}</span>
+                </div>
+              </div>
+
+              @if (calc.notes) {
+                <p class="review__meta">{{ calc.notes }}</p>
+              }
+
+              @if (calc.paediatricOutcome === 'Exceeded' || calc.paediatricOutcome === 'CannotEvaluate') {
+                <p-button
+                  [text]="true"
+                  icon="pi pi-flag"
+                  [label]="'doseSafety.recordIntervention' | translate"
+                  [disabled]="!canRecordIntervention() || interventionRecorded()"
+                  (onClick)="recordDoseIntervention(calc)"
+                />
+              }
+            } @else {
+              <p class="review__meta">{{ 'doseSafety.noneYet' | translate }}</p>
             }
           </section>
 
@@ -305,7 +553,15 @@ interface IssueRow {
             <h2>{{ 'decisionSupport.title' | translate }}</h2>
 
             @if (ctx.decisionSupportUnavailable) {
-              <p-message severity="warn" [closable]="false">{{ 'decisionSupport.unavailable' | translate }}</p-message>
+              <!-- Degraded, never silently clean (spec §17; HIS-087): a source that did not answer
+                   and a source that found nothing are the same empty list and different facts. -->
+              <div class="review__degraded" role="alert">
+                <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+                <div>
+                  <strong>{{ 'decisionSupport.degradedTitle' | translate }}</strong>
+                  <p>{{ 'decisionSupport.degradedBody' | translate }}</p>
+                </div>
+              </div>
             } @else if (!ctx.decisionSupportFindings.length) {
               <p class="review__meta">{{ 'decisionSupport.noFindings' | translate }}</p>
             } @else {
@@ -447,7 +703,13 @@ interface IssueRow {
                         (selectedChange)="updateIssue($index, { overrideReason: $event })"
                       />
                     }
-                    <p-button icon="pi pi-trash" severity="danger" [text]="true" (onClick)="removeIssue($index)" />
+                    <p-button
+                      icon="pi pi-trash"
+                      severity="danger"
+                      [text]="true"
+                      [ariaLabel]="'review.removeFinding' | translate: { number: $index + 1 }"
+                      (onClick)="removeIssue($index)"
+                    />
                   </div>
                 }
 
@@ -455,6 +717,21 @@ interface IssueRow {
 
                 @if (verifyError(); as message) {
                   <p-message severity="error" [closable]="false">{{ message }}</p-message>
+                }
+
+                <!--
+                  What the signature did to the stock (spec §8.1; HIS-109). Never an error: a hold
+                  that could not be placed does not fail the verification, and saying so here is the
+                  difference between a pharmacist knowing now and finding out at the shelf.
+                -->
+                @if (reservationOutcome(); as reservation) {
+                  <p-message [severity]="reservation.held ? 'success' : 'info'" [closable]="false">
+                    @if (reservation.held) {
+                      {{ 'review.stockHeld' | translate: { quantity: reservation.heldStockQuantity } }}
+                    } @else {
+                      {{ 'review.stockNotHeld' | translate: { reason: reservation.reason } }}
+                    }
+                  </p-message>
                 }
 
                 <div class="review__actions">
@@ -761,6 +1038,10 @@ interface IssueRow {
             </section>
           }
 
+          @if (orderId) {
+            <his-pharmacy-dose-reconciliation [pharmacyOrderId]="orderId" />
+          }
+
           @if (fulfilment(); as summary) {
             <section class="review__section">
               <h2>{{ 'fulfilment.title' | translate }}</h2>
@@ -826,6 +1107,12 @@ interface IssueRow {
                             · {{ 'reversal.witnessedBy' | translate: { witness: dispense.reversalWitnessName } }}
                           }
                         </div>
+                      } @else if (dispense.status === 'StockIssuePending') {
+                        <p-tag severity="danger" [value]="'review.stockIssuePending' | translate" />
+                        <div class="review__meta">
+                          {{ dispense.stockCommitError }}
+                          · {{ 'review.stockIssueAttempts' | translate: { count: dispense.stockIssueAttemptCount } }}
+                        </div>
                       } @else {
                         {{ dispense.status }}
                       }
@@ -841,6 +1128,16 @@ interface IssueRow {
                       }
                     </td>
                     <td>
+                      @if (dispense.status === 'StockIssuePending' && canDispense()) {
+                        <p-button
+                          [text]="true"
+                          severity="danger"
+                          icon="pi pi-replay"
+                          [label]="'review.retryStockIssue' | translate"
+                          [disabled]="retryingIssue()"
+                          (onClick)="retryStockIssue(dispense)"
+                        />
+                      }
                       @if (!dispense.deliveredAt && canDeliver()) {
                         <p-button [text]="true" [label]="'fulfilment.markDelivered' | translate" (onClick)="openDelivery(dispense)" />
                       }
@@ -1056,6 +1353,21 @@ interface IssueRow {
                     }
                     @if (!line.canRestock) {
                       <p-tag severity="warn" [value]="'returns.notRestockable' | translate" />
+
+                      @if (line.proposedDisposition) {
+                        <span class="review__meta">
+                          {{ 'returns.proposed' | translate }}:
+                          {{ 'returns.dispositions.' + line.proposedDisposition | translate }}
+                        </span>
+                      }
+
+                      <!-- Every reason, not only the first: a pharmacist who fixes the packaging
+                           wants to see the cold chain is still against them (HIS-093). -->
+                      <ul class="review__list">
+                        @for (reason of blockingReasons(line); track reason) {
+                          <li>{{ 'returns.reasons.' + reason | translate }}</li>
+                        }
+                      </ul>
                     }
                   </div>
                   <label class="review__field" [for]="'return-qty-' + line.dispenseLineId">
@@ -1148,6 +1460,10 @@ interface IssueRow {
 })
 export class OrderReviewPage {
   private readonly queueService = inject(QueueService);
+  private readonly authorizationService = inject(PharmacyAuthorizationService);
+  private readonly cdsService = inject(CdsService);
+  private readonly doseSafetyService = inject(DoseSafetyService);
+  private readonly stewardshipService = inject(StewardshipService);
   private readonly productService = inject(ProductService);
   private readonly formularyService = inject(FormularyService);
   private readonly locationService = inject(LocationService);
@@ -1157,13 +1473,185 @@ export class OrderReviewPage {
   private readonly route = inject(ActivatedRoute);
   private readonly permissionService = inject(PermissionService);
 
-  private readonly orderId = this.route.snapshot.paramMap.get('id') ?? '';
+  protected readonly orderId = this.route.snapshot.paramMap.get('id') ?? '';
 
   protected readonly order = signal<PharmacyQueueItem | null>(null);
   protected readonly restrictedAntimicrobialEvent = PHARMACY_ALERT_EVENTS.restrictedAntimicrobialRequested;
 
   protected isRestrictedAntimicrobial(level: string): boolean {
     return level === 'Restricted' || level === 'ApprovalRequired';
+  }
+
+  /** Allergy clarifications raised on this order (spec §19; HIS-087). */
+  protected readonly allergyClarifications = signal<AllergyClarification[]>([]);
+
+  // ---- Dose safety (spec §20; HIS-088) ----------------------------------------------------------
+
+  /** The calculations kept against this order, newest first. */
+  protected readonly calculations = signal<DoseCalculation[]>([]);
+
+  protected readonly latestCalculation = computed(() => this.calculations()[0] ?? null);
+
+  protected readonly calculating = signal(false);
+
+  protected readonly interventionRecorded = signal(false);
+
+  /**
+   * The three figures the order cannot state: a prescription's frequency is free text, and an
+   * infusion's volume and duration are decisions somebody makes at the counter.
+   */
+  protected dosesPerDay: number | null = null;
+  protected totalVolumeMl: number | null = null;
+  protected durationMinutes: number | null = null;
+
+  protected readonly canCalculate = computed(() => this.permissionService.hasPermission('pharmacy:dose-calculations:record'));
+
+  // ---- Antimicrobial stewardship (spec §23; HIS-089) --------------------------------------------
+
+  /** The coded indication; §23 counts indications, so this is never a note. */
+  protected readonly indication = signal<PharmacyLookupItem | null>(null);
+
+  protected plannedDurationDays: number | null = null;
+
+  protected readonly courseSaved = signal(false);
+
+  protected readonly canRecordCourse = computed(() => this.permissionService.hasPermission('pharmacy:stewardship:record'));
+
+  protected saveCourse(): void {
+    this.stewardshipService
+      .recordCourse({
+        pharmacyOrderId: this.orderId,
+        indicationItemId: this.indication()?.id ?? null,
+        plannedDurationDays: this.plannedDurationDays,
+      })
+      .subscribe({
+        next: () => {
+          this.courseSaved.set(true);
+          this.toastService.success(this.translate.instant('stewardship.courseSaved'));
+        },
+        error: (error: { message?: string }) =>
+          this.toastService.error(error?.message || this.translate.instant('stewardship.courseSaveError')),
+      });
+  }
+
+  protected readonly canRecordIntervention = computed(() => this.permissionService.hasPermission('pharmacy:interventions:record'));
+
+  protected readonly outcomeTone = outcomeTone;
+
+  protected inputSummary(calc: DoseCalculation): Record<string, unknown> {
+    return {
+      weight: calc.weightKg ?? '—',
+      height: calc.heightCm ?? '—',
+      creatinine: calc.serumCreatinineMgDl ?? '—',
+      bsa: calc.bodySurfaceAreaM2 ?? '—',
+      age: calc.ageYears ?? '—',
+    };
+  }
+
+  protected calculate(): void {
+    this.calculating.set(true);
+
+    this.doseSafetyService
+      .record({
+        pharmacyOrderId: this.orderId,
+        dosesPerDay: this.dosesPerDay,
+        totalVolumeMl: this.totalVolumeMl,
+        durationMinutes: this.durationMinutes,
+      })
+      .subscribe({
+        next: (calculation) => {
+          this.calculations.update((rows) => [calculation, ...rows]);
+          this.interventionRecorded.set(false);
+          this.calculating.set(false);
+        },
+        error: (error: { message?: string }) => {
+          this.toastService.error(error?.message || this.translate.instant('doseSafety.calculateError'));
+          this.calculating.set(false);
+        },
+      });
+  }
+
+  /**
+   * Raises the intervention from the calculation that prompted it, with the numbers already in the
+   * recommendation -- the pharmacist should not have to retype what the screen just worked out.
+   */
+  protected recordDoseIntervention(calculation: DoseCalculation): void {
+    const order = this.order();
+
+    if (!order) {
+      return;
+    }
+
+    const recommendation = this.translate.instant('doseSafety.interventionRecommendation', {
+      perKg: calculation.dosePerKg ?? '—',
+      limit: calculation.maxDosePerKg ?? '—',
+      renal: calculation.renalFunctionMlMin ?? '—',
+    });
+
+    this.queueService
+      .recordIntervention(
+        {
+          patientId: order.patientId,
+          interventionType: calculation.renalFunctionMlMin !== null ? 'RenalAdjustment' : 'DoseAdjustment',
+          severity: 'Significant',
+          recommendation,
+          encounterId: order.encounterId ?? null,
+          pharmacyOrderId: order.id,
+          medicationConceptId: order.medicationConceptId ?? null,
+          notes: calculation.notes,
+        },
+        `dose-intervention-${calculation.id}`,
+      )
+      .subscribe({
+        next: () => {
+          this.interventionRecorded.set(true);
+          this.toastService.success(this.translate.instant('doseSafety.interventionRecorded'));
+        },
+        error: (error: { message?: string }) =>
+          this.toastService.error(error?.message || this.translate.instant('doseSafety.interventionError')),
+      });
+  }
+
+  /** Authorization requests raised against this order (spec §6; HIS-085). */
+  protected readonly authorizations = signal<PharmacyAuthorizationRequest[]>([]);
+
+  /** Every version of this clinical order, oldest first (spec §15; HIS-082). */
+  protected readonly versions = signal<PharmacyOrderVersion[]>([]);
+
+  /**
+   * What a version changed, named rather than merely counted: "v2, dose" is actionable where
+   * "amended" is not.
+   */
+  protected changedFields(version: PharmacyOrderVersion): string {
+    const amendment = version.amendment;
+
+    if (!amendment) {
+      return '—';
+    }
+
+    const parts: string[] = [];
+
+    if (amendment.medicationChanged) {
+      parts.push(this.translate.instant('board.amendment.medication'));
+    }
+
+    if (amendment.doseChanged) {
+      parts.push(this.translate.instant('board.amendment.dose'));
+    }
+
+    if (amendment.routeChanged) {
+      parts.push(this.translate.instant('board.amendment.route'));
+    }
+
+    if (amendment.frequencyChanged) {
+      parts.push(this.translate.instant('board.amendment.frequency'));
+    }
+
+    if (amendment.scheduleChanged) {
+      parts.push(this.translate.instant('board.amendment.schedule'));
+    }
+
+    return parts.length ? parts.join(', ') : '—';
   }
 
   protected readonly context = signal<VerificationContext | null>(null);
@@ -1202,6 +1690,9 @@ export class OrderReviewPage {
   protected readonly verifying = signal(false);
   protected readonly dispensing = signal(false);
   protected readonly verifyError = signal<string | null>(null);
+
+  /** What the last verification did to the stock (HIS-109); null until one is signed. */
+  protected readonly reservationOutcome = signal<VerificationReservation | null>(null);
   protected readonly dispenseError = signal<string | null>(null);
   protected readonly clarifyVisible = signal(false);
   protected readonly answerVisible = signal(false);
@@ -1211,6 +1702,14 @@ export class OrderReviewPage {
   protected readonly fulfilment = signal<OrderFulfilmentReconciliation | null>(null);
   protected readonly returns = signal<PharmacyReturn[]>([]);
   protected readonly returnableLines = signal<ReturnableLine[]>([]);
+
+  /**
+   * The reasons worth showing. Controlled is filtered out: it is on the line as its own red tag and
+   * is not a reason the quantity cannot be restocked (HIS-093).
+   */
+  protected blockingReasons(line: ReturnableLine): ReturnIneligibilityReason[] {
+    return (line.ineligibilityReasons ?? []).filter((reason) => reason !== 'ControlledSubstance');
+  }
   protected readonly returnVisible = signal(false);
   protected readonly returning = signal(false);
   protected readonly returnError = signal<string | null>(null);
@@ -1545,7 +2044,30 @@ export class OrderReviewPage {
         this.load();
       },
       error: (error: { message?: string }) =>
-        this.toastService.error(error?.message || this.translate.instant('fulfilment.deliverError')),
+        this.toastService.error(writeErrorMessage(this.translate, error, this.translate.instant('fulfilment.deliverError')) ?? ''),
+    });
+  }
+
+  protected readonly retryingIssue = signal(false);
+
+  /** Re-sends the refused lines under the same idempotency keys; the answer is the dispense as it now stands (HIS-075). */
+  protected retryStockIssue(dispense: Dispense): void {
+    this.retryingIssue.set(true);
+    this.queueService.retryStockIssue(dispense.id).subscribe({
+      next: (updated) => {
+        this.retryingIssue.set(false);
+        if (updated.status === 'StockIssuePending') {
+          this.toastService.warning(this.translate.instant('review.stockIssuePendingToast', { error: updated.stockCommitError ?? '' }));
+        } else {
+          this.toastService.success(this.translate.instant('review.stockIssueRetried'));
+        }
+        this.availabilityRefresh.update((n) => n + 1);
+        this.load();
+      },
+      error: (error: { message?: string }) => {
+        this.retryingIssue.set(false);
+        this.toastService.error(error?.message || this.translate.instant('review.stockIssueRetryError'));
+      },
     });
   }
 
@@ -1719,18 +2241,27 @@ export class OrderReviewPage {
         crypto.randomUUID(),
       )
       .subscribe({
-        next: () => {
+        next: (result) => {
           this.toastService.success(this.translate.instant('review.verifiedToast'));
+
+          // What the hold did (HIS-109). Verification never fails for want of stock, so a refused
+          // hold is not an error -- but a pharmacist who is not told finds out at the shelf.
+          this.reservationOutcome.set(result.reservation);
           this.verifying.set(false);
           this.issues.set([]);
           this.staleOverrideReason.set(null);
           this.load();
         },
-        error: (error: { message?: string; error?: { title?: string; detail?: string } }) => {
+        error: (error: unknown) => {
+          // errorInterceptor normalises to AppError, whose title and detail are top level -- this
+          // used to read error.error.title, the raw HttpErrorResponse shape that never gets here,
+          // so the stale-parameter branch could not fire at all (HIS-128).
+          const problem = isAppError(error) ? error : null;
+
           this.verifyError.set(
-            error?.error?.title === 'PharmacyVerification.ParametersStale'
-              ? (error.error.detail ?? this.translate.instant('parameters.blocked'))
-              : (error?.message || this.translate.instant('review.verifyError')),
+            problem?.title === 'PharmacyVerification.ParametersStale'
+              ? (problem.detail ?? this.translate.instant('parameters.blocked'))
+              : writeErrorMessage(this.translate, error, this.translate.instant('review.verifyError')),
           );
           this.verifying.set(false);
         },
@@ -1753,7 +2284,7 @@ export class OrderReviewPage {
         this.load();
       },
       error: (error: { message?: string }) =>
-        this.toastService.error(error?.message || this.translate.instant('review.clarificationError')),
+        this.toastService.error(writeErrorMessage(this.translate, error, this.translate.instant('review.clarificationError')) ?? ''),
     });
   }
 
@@ -1778,7 +2309,7 @@ export class OrderReviewPage {
         this.load();
       },
       error: (error: { message?: string }) =>
-        this.toastService.error(error?.message || this.translate.instant('review.clarificationError')),
+        this.toastService.error(writeErrorMessage(this.translate, error, this.translate.instant('review.clarificationError')) ?? ''),
     });
   }
 
@@ -1875,8 +2406,16 @@ export class OrderReviewPage {
         crypto.randomUUID(),
       )
       .subscribe({
-        next: () => {
-          this.toastService.success(this.translate.instant('review.dispensedToast'));
+        next: ({ id }) => {
+          // A refusal by Inventory is not a failure of the command (spec §24; HIS-075): the dispense
+          // is on record, pending, and the pharmacist is told so rather than shown "dispensed".
+          this.queueService.dispense(id).subscribe({
+            next: (dispense) =>
+              dispense.status === 'StockIssuePending'
+                ? this.toastService.warning(this.translate.instant('review.stockIssuePendingToast', { error: dispense.stockCommitError ?? '' }))
+                : this.toastService.success(this.translate.instant('review.dispensedToast')),
+            error: () => this.toastService.success(this.translate.instant('review.dispensedToast')),
+          });
           this.dispensing.set(false);
           this.quantity.set(null);
           this.selectedLotId.set(null);
@@ -1898,6 +2437,26 @@ export class OrderReviewPage {
   }
 
   private load(): void {
+    this.queueService.versions(this.orderId).subscribe({
+      next: (rows) => this.versions.set(rows),
+      error: () => this.versions.set([]),
+    });
+
+    this.authorizationService.list({ pharmacyOrderId: this.orderId }).subscribe({
+      next: (rows) => this.authorizations.set(rows),
+      error: () => this.authorizations.set([]),
+    });
+
+    this.cdsService.allergyClarifications(this.orderId).subscribe({
+      next: (rows) => this.allergyClarifications.set(rows),
+      error: () => this.allergyClarifications.set([]),
+    });
+
+    this.doseSafetyService.calculations(this.orderId).subscribe({
+      next: (rows) => this.calculations.set(rows),
+      error: () => this.calculations.set([]),
+    });
+
     this.queueService.get(this.orderId).subscribe({
       next: (order) => {
         this.order.set(order);

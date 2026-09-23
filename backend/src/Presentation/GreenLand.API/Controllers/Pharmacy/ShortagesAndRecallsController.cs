@@ -43,6 +43,26 @@ public sealed class MedicationShortagesController(ISender sender) : ControllerBa
         return result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// What will bite and when (spec §9; HIS-125): on-hand and what is still coming, against open
+    /// demand and the measured rate of use, sorted by time-to-shortage.
+    ///
+    /// <para>
+    /// Beside the declared-shortage board above, never folded into it — a declared shortage is a
+    /// governance fact about a supplier, and a projection is a stock reading.
+    /// </para>
+    /// </summary>
+    [HttpGet("projection")]
+    public async Task<IActionResult> Projection(
+        [FromQuery] Guid pharmacyLocationId, [FromQuery] int horizonDays, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new ProjectedShortageQuery(pharmacyLocationId, horizonDays == 0 ? ShortageProjection.DefaultHorizonDays : horizonDays),
+            cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
     [HttpPost]
     [Idempotent]
     public async Task<IActionResult> Declare(DeclareShortageCommand command, CancellationToken cancellationToken)
@@ -126,14 +146,48 @@ public sealed class PharmacyRecallsController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>Everything about one recall in the shape somebody has to answer for it (spec §39).</summary>
+    [HttpGet("{productRecallId:guid}/traceability")]
+    public async Task<IActionResult> Traceability(Guid productRecallId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new RecallTraceabilityQuery(productRecallId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Takes what is still on the pharmacy's shelves off it. Safe to re-run.</summary>
+    [HttpPost("{productRecallId:guid}/quarantine")]
+    public async Task<IActionResult> Quarantine(Guid productRecallId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new QuarantineRecalledStockCommand(productRecallId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Closes the recall. Refused while anything that left the pharmacy is unaccounted for.</summary>
+    [HttpPost("{productRecallId:guid}/close")]
+    public async Task<IActionResult> Close(
+        Guid productRecallId, [FromBody] CloseRecallRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new CloseRecallCommand(productRecallId, request.ClosureNote), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     [HttpPut("follow-ups/{id:guid}")]
     public async Task<IActionResult> RecordOutcome(
         Guid id, [FromBody] RecallFollowUpOutcomeRequest request, CancellationToken cancellationToken)
     {
         var command = new RecordRecallFollowUpCommand(
-            id, request.Status, request.PatientContactReference, request.EvidenceReference, request.Notes);
+            id, request.Status, request.PatientContactReference, request.EvidenceReference, request.Notes,
+            request.RetrievedQuantity, request.AttachmentId);
 
         var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>The ward has seen it. Progress, not closure.</summary>
+    [HttpPost("follow-ups/{id:guid}/acknowledge")]
+    public async Task<IActionResult> Acknowledge(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new AcknowledgeRecallFollowUpCommand(id), cancellationToken);
         return result.ToActionResult(this);
     }
 }
@@ -142,4 +196,8 @@ public sealed record RecallFollowUpOutcomeRequest(
     RecallFollowUpStatus Status,
     string? PatientContactReference,
     string? EvidenceReference,
-    string? Notes);
+    string? Notes,
+    decimal? RetrievedQuantity,
+    Guid? AttachmentId);
+
+public sealed record CloseRecallRequest(string? ClosureNote);

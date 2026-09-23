@@ -1,0 +1,13 @@
+@use '../shared/pharmacy-page' as page;
+
+.parameter-policies {
+  @include page.shell;
+}
+
+.parameter-policies__header {
+  @include page.page-header;
+}
+
+.parameter-policies__subtitle {
+  @include page.page-subtitle;
+}

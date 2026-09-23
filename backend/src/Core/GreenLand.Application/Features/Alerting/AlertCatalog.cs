@@ -46,6 +46,9 @@ public static class AlertCatalog
             m => $"/pharmacy/queue/{m.AggregateId}"),
         new(PharmacyEventTypes.ShortageDeclared, "Medication shortage declared", AlertModule.Pharmacy, _ => "/pharmacy/shortages"),
         new(PharmacyEventTypes.ControlledDrugDiscrepancyOpened, "Controlled-drug discrepancy opened", AlertModule.Pharmacy, _ => "/pharmacy/controlled"),
+        // HIS-120: the escalation goes to whoever the alert rule names, which is a role. There is no
+        // on-duty roster to send to -- HIS-091 hit the same wall for STAT orders and said so.
+        new(PharmacyEventTypes.FirstDoseOverdue, "First dose overdue: the patient has not had it yet", AlertModule.Pharmacy, _ => "/pharmacy/doses/first-dose"),
     ];
 
     private static readonly Dictionary<string, Entry> ByType = Entries.ToDictionary(e => e.EventType, StringComparer.OrdinalIgnoreCase);

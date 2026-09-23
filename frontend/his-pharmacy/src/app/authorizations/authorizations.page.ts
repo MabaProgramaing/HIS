@@ -1,0 +1,220 @@
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ButtonModule } from 'primeng/button';
+import { CheckboxModule } from 'primeng/checkbox';
+import { MessageModule } from 'primeng/message';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
+import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
+import { PharmacyAuthorizationRequest, PharmacyAuthorizationStatus } from './authorization.models';
+import { PharmacyAuthorizationService } from './authorization.service';
+
+/**
+ * The requests this pharmacist has outstanding with somebody else (spec §3.2; HIS-085): what was
+ * asked, where it is, and the link across to the task that will decide it.
+ *
+ * The deep link is the point of the screen. A request that has gone to a committee is not pharmacy's
+ * to chase in pharmacy's own system; what a pharmacist needs is to get to the task and see who is
+ * sitting on it.
+ */
+@Component({
+  selector: 'his-pharmacy-authorizations-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    AppShellLayoutComponent,
+    ButtonModule,
+    CheckboxModule,
+    DatePipe,
+    FormsModule,
+    MessageModule,
+    PharmacyNavComponent,
+    TableModule,
+    TagModule,
+    TranslatePipe,
+  ],
+  template: `
+    <gl-app-shell-layout>
+      <div gl-sidebar-nav>
+        <his-pharmacy-nav />
+      </div>
+
+      <div class="authorizations">
+        <header class="authorizations__header">
+          <div>
+            <h1>{{ 'authorizations.title' | translate }}</h1>
+            <p class="authorizations__subtitle">{{ 'authorizations.subtitle' | translate }}</p>
+          </div>
+          <div class="authorizations__header-actions">
+            <label class="authorizations__check" for="authorizations-mine">
+              <p-checkbox inputId="authorizations-mine" [binary]="true" [ngModel]="mineOnly()" (ngModelChange)="onMineOnlyChange($event)" />
+              {{ 'authorizations.mineOnly' | translate }}
+            </label>
+            <label class="authorizations__check" for="authorizations-open">
+              <p-checkbox inputId="authorizations-open" [binary]="true" [ngModel]="openOnly()" (ngModelChange)="onOpenOnlyChange($event)" />
+              {{ 'authorizations.openOnly' | translate }}
+            </label>
+            <p-button icon="pi pi-refresh" [text]="true" [label]="'queue.refresh' | translate" (onClick)="load()" />
+          </div>
+        </header>
+
+        @if (error(); as message) {
+          <p-message severity="error" [closable]="false">{{ message }}</p-message>
+        }
+
+        <p-table [value]="rows()" dataKey="id" [loading]="loading()" styleClass="pharmacy-table">
+          <ng-template #header>
+            <tr>
+              <th>{{ 'authorizations.kind' | translate }}</th>
+              <th>{{ 'queue.medication' | translate }}</th>
+              <th>{{ 'queue.patient' | translate }}</th>
+              <th>{{ 'authorizations.rationale' | translate }}</th>
+              <th>{{ 'common.status' | translate }}</th>
+              <th>{{ 'authorizations.requested' | translate }}</th>
+              <th>{{ 'common.actions' | translate }}</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-row>
+            <tr>
+              <td>
+                {{ 'authorizations.kinds.' + row.kind | translate }}
+                @if (row.requestVersion > 1) {
+                  <span class="authorizations__meta">v{{ row.requestVersion }}</span>
+                }
+              </td>
+              <td>{{ row.medicationDisplay || row.medicationGenericName || '—' }}</td>
+              <td>{{ row.patientName || '—' }}</td>
+              <td>
+                {{ row.clinicalRationaleName || '—' }}
+                @if (row.rationaleNote) {
+                  <span class="authorizations__meta">{{ row.rationaleNote }}</span>
+                }
+              </td>
+              <td>
+                <p-tag [severity]="statusTone(row.status)" [value]="'authorizations.statuses.' + row.status | translate" />
+                @if (row.wasEmergencyOverride) {
+                  <p-tag severity="danger" [value]="'authorizations.overrideTaken' | translate" />
+                }
+                @if (row.authorizes) {
+                  <p-tag severity="success" [value]="'authorizations.authorizes' | translate" />
+                }
+              </td>
+              <td>
+                {{ row.requestedAt | date: 'short' }}
+                <span class="authorizations__meta">{{ row.requestedByName }}</span>
+              </td>
+              <td class="authorizations__row-actions">
+                @if (row.taskDeepLink) {
+                  <a class="authorizations__link" [href]="row.taskDeepLink" target="_blank" rel="noopener">
+                    {{ 'authorizations.openTask' | translate }}
+                  </a>
+                }
+                @if (row.pharmacyOrderId) {
+                  <p-button
+                    icon="pi pi-search"
+                    [text]="true"
+                    size="small"
+                    [label]="'queue.review' | translate"
+                    (onClick)="openOrder(row)"
+                  />
+                }
+                @if (row.status === 'Returned' && canRequest()) {
+                  <p-button
+                    icon="pi pi-send"
+                    [text]="true"
+                    size="small"
+                    [label]="'authorizations.resubmit' | translate"
+                    (onClick)="resubmit(row)"
+                  />
+                }
+              </td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr>
+              <td colspan="7">{{ 'authorizations.empty' | translate }}</td>
+            </tr>
+          </ng-template>
+        </p-table>
+      </div>
+    </gl-app-shell-layout>
+  `,
+  styleUrl: './authorizations.page.scss',
+})
+export class AuthorizationsPage {
+  private readonly authorizationService = inject(PharmacyAuthorizationService);
+  private readonly permissions = inject(PermissionService);
+  private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
+
+  protected readonly rows = signal<PharmacyAuthorizationRequest[]>([]);
+  protected readonly loading = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly mineOnly = signal(true);
+  protected readonly openOnly = signal(false);
+
+  protected readonly canRequest = computed(() => this.permissions.hasPermission('pharmacy:authorizations:request'));
+
+  constructor() {
+    this.load();
+  }
+
+  protected statusTone(status: PharmacyAuthorizationStatus): 'success' | 'danger' | 'warn' | 'info' | 'secondary' {
+    switch (status) {
+      case 'Approved':
+        return 'success';
+      case 'Rejected':
+      case 'Cancelled':
+        return 'danger';
+      case 'Returned':
+        return 'warn';
+      case 'PendingExternalApproval':
+      case 'Submitted':
+        return 'info';
+      default:
+        return 'secondary';
+    }
+  }
+
+  protected onMineOnlyChange(value: boolean): void {
+    this.mineOnly.set(value);
+    this.load();
+  }
+
+  protected onOpenOnlyChange(value: boolean): void {
+    this.openOnly.set(value);
+    this.load();
+  }
+
+  protected openOrder(row: PharmacyAuthorizationRequest): void {
+    window.location.assign(`/pharmacy/queue/${row.pharmacyOrderId}`);
+  }
+
+  protected load(): void {
+    this.loading.set(true);
+    this.error.set(null);
+
+    this.authorizationService.list({ mineOnly: this.mineOnly(), openOnly: this.openOnly() }).subscribe({
+      next: (rows) => {
+        this.rows.set(rows);
+        this.loading.set(false);
+      },
+      error: (error: { message?: string }) => {
+        this.error.set(error?.message || this.translate.instant('authorizations.loadError'));
+        this.loading.set(false);
+      },
+    });
+  }
+
+  protected resubmit(row: PharmacyAuthorizationRequest): void {
+    this.authorizationService.submit(row.id).subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant('authorizations.resubmitted'));
+        this.load();
+      },
+      error: (error: { message?: string }) => this.error.set(error?.message || this.translate.instant('authorizations.submitError')),
+    });
+  }
+}

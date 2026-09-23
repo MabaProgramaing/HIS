@@ -70,6 +70,30 @@ public sealed class PharmacyFulfilmentController(ISender sender) : ControllerBas
         var result = await sender.Send(command, cancellationToken);
         return result.ToActionResult(this);
     }
+
+    /// <summary>
+    /// The return-eligibility policy in force (spec §28; HIS-093): how long a dose may be out of
+    /// storage and still go back on the shelf, how long after a dispense a return is accepted, and
+    /// whether intact packaging is required. Per facility, or the enterprise default when no facility
+    /// is given.
+    ///
+    /// The query and the command have existed since HIS-093; what was missing until HIS-107 was any
+    /// way to reach them, so the policy was settable only by whoever could write to the database.
+    /// </summary>
+    [HttpGet("policy")]
+    public async Task<IActionResult> Policy([FromQuery] Guid? facilityId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ReturnEligibilityPolicyQuery(facilityId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("policy")]
+    public async Task<IActionResult> SavePolicy(
+        SaveReturnEligibilityPolicyCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
 }
 
 public sealed record MarkDeliveredRequest(Guid ReceivedByUserId, string? Notes);

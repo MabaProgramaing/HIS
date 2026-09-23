@@ -1,0 +1,126 @@
+@use '../shared/pharmacy-page' as page;
+
+.lists {
+  @include page.shell;
+}
+
+.lists__header {
+  @include page.page-header;
+}
+
+.lists__subtitle {
+  @include page.page-subtitle;
+}
+
+.lists__layout {
+  display: grid;
+  grid-template-columns: minmax(14rem, 18rem) 1fr;
+  gap: var(--gl-space-4);
+  align-items: start;
+
+  @media (max-width: 60rem) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lists__index {
+  @include page.card;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+
+  h2 {
+    margin: 0;
+    font-size: var(--gl-font-size-md);
+  }
+}
+
+.lists__index-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  padding: var(--gl-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--gl-radius);
+  background: none;
+  text-align: start;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--gl-color-primary);
+  }
+}
+
+.lists__index-item--active {
+  border-color: var(--gl-color-primary);
+  background: var(--gl-color-bg);
+}
+
+.lists__index-title {
+  font-weight: 600;
+}
+
+.lists__editor {
+  @include page.card;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+.lists__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: var(--gl-space-3);
+}
+
+.lists__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+}
+
+.lists__section {
+  margin: 0;
+  font-size: var(--gl-font-size-md);
+}
+
+.lists__add {
+  max-width: 28rem;
+}
+
+.lists__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.lists__num {
+  text-align: end;
+}
+
+.lists__flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+  margin-top: var(--gl-space-1);
+}
+
+.lists__meta,
+.lists__hint,
+.lists__empty {
+  @include page.field-hint;
+}
+
+.lists__empty {
+  text-align: center;
+}
+
+.lists__actions {
+  display: flex;
+  justify-content: flex-end;
+}

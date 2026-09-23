@@ -662,6 +662,8 @@ public interface IApplicationDbContext
 
     DbSet<CommitteeDecision> CommitteeDecisions { get; }
 
+    DbSet<CommitteeAgendaItem> CommitteeAgendaItems { get; }
+
     DbSet<Survey> Surveys { get; }
 
     DbSet<SurveyQuestion> SurveyQuestions { get; }
@@ -741,6 +743,8 @@ public interface IApplicationDbContext
     DbSet<ClinicalCatalog> ClinicalCatalogs { get; }
 
     DbSet<ClinicalCatalogItem> ClinicalCatalogItems { get; }
+
+    DbSet<FrequencyDefinition> FrequencyDefinitions { get; }
 
     DbSet<DiagnosisDefinition> DiagnosisDefinitions { get; }
 
@@ -844,6 +848,125 @@ public interface IApplicationDbContext
 
     DbSet<PharmacyStockWorklistItem> PharmacyStockWorklistItems { get; }
 
+    DbSet<PharmacyReplenishmentRecommendation> PharmacyReplenishmentRecommendations { get; }
+
+    DbSet<PharmaceuticalAcceptance> PharmaceuticalAcceptances { get; }
+
+    DbSet<PharmacyLabelTemplate> PharmacyLabelTemplates { get; }
+
+    DbSet<LabelPrintRecord> LabelPrintRecords { get; }
+
+    DbSet<OutpatientDispensingPolicy> OutpatientDispensingPolicies { get; }
+
+    DbSet<OutpatientPrescription> OutpatientPrescriptions { get; }
+
+    DbSet<OutpatientPrescriptionFill> OutpatientPrescriptionFills { get; }
+
+    DbSet<PickupTicket> PickupTickets { get; }
+
+    DbSet<DispenseHandover> DispenseHandovers { get; }
+
+    DbSet<CounselingRecord> CounselingRecords { get; }
+
+    DbSet<CounselingTopicCovered> CounselingTopicsCovered { get; }
+
+    DbSet<CounselingPolicy> CounselingPolicies { get; }
+
+    DbSet<PharmacyAuthorizationRequest> PharmacyAuthorizationRequests { get; }
+
+    DbSet<LasaGroup> LasaGroups { get; }
+
+    DbSet<LasaGroupMember> LasaGroupMembers { get; }
+
+    DbSet<HighAlertPolicy> HighAlertPolicies { get; }
+
+    DbSet<HighAlertOverride> HighAlertOverrides { get; }
+
+    DbSet<CdsRule> CdsRules { get; }
+
+    DbSet<VerificationRuleEvaluation> VerificationRuleEvaluations { get; }
+
+    DbSet<CdsDemotionProposal> CdsDemotionProposals { get; }
+
+    DbSet<CaseSupply> CaseSupplies { get; }
+
+    DbSet<CaseSupplyLine> CaseSupplyLines { get; }
+
+    DbSet<DestructionBatch> DestructionBatches { get; }
+
+    DbSet<DestructionBatchLine> DestructionBatchLines { get; }
+
+    DbSet<PatientParameterFreshnessPolicy> PatientParameterFreshnessPolicies { get; }
+
+    DbSet<DoseCalculation> DoseCalculations { get; }
+
+    DbSet<AntimicrobialCourse> AntimicrobialCourses { get; }
+
+    DbSet<AntimicrobialPolicy> AntimicrobialPolicies { get; }
+
+    DbSet<ControlledAuthorization> ControlledAuthorizations { get; }
+
+    DbSet<ControlledDestruction> ControlledDestructions { get; }
+
+    DbSet<ControlledAccessRecord> ControlledAccessRecords { get; }
+
+    DbSet<PharmacyLocationHours> PharmacyLocationHours { get; }
+
+    DbSet<RoutingRule> RoutingRules { get; }
+
+    DbSet<AfterHoursEvent> AfterHoursEvents { get; }
+
+    DbSet<PharmacyAttachment> PharmacyAttachments { get; }
+
+    DbSet<PharmacyAttachmentDownload> PharmacyAttachmentDownloads { get; }
+
+    DbSet<ReturnEligibilityPolicy> ReturnEligibilityPolicies { get; }
+
+    DbSet<DoseDisposition> DoseDispositions { get; }
+
+    DbSet<FirstDoseTracking> FirstDoseTrackings { get; }
+
+    DbSet<PharmacyReconciliationReview> PharmacyReconciliationReviews { get; }
+
+    DbSet<PharmacyReconciliationItem> PharmacyReconciliationItems { get; }
+
+    DbSet<PharmacyDischargePlan> PharmacyDischargePlans { get; }
+
+    DbSet<PharmacyDischargeLine> PharmacyDischargeLines { get; }
+
+    DbSet<SubstitutionRule> SubstitutionRules { get; }
+
+    DbSet<SubstitutionAcknowledgement> SubstitutionAcknowledgements { get; }
+
+    DbSet<PharmacyPermissionSuspension> PharmacyPermissionSuspensions { get; }
+
+    DbSet<PharmacyBreakGlassAccess> PharmacyBreakGlassAccesses { get; }
+
+
+    DbSet<ColdChainReview> ColdChainReviews { get; }
+
+    DbSet<ColdChainReviewLot> ColdChainReviewLots { get; }
+
+    DbSet<ColdChainHandoff> ColdChainHandoffs { get; }
+
+    DbSet<MedicationKitTemplate> MedicationKitTemplates { get; }
+
+    DbSet<MedicationKitTemplateLine> MedicationKitTemplateLines { get; }
+
+    DbSet<MedicationKit> MedicationKits { get; }
+
+    DbSet<MedicationKitComponent> MedicationKitComponents { get; }
+
+    DbSet<FloorStockList> FloorStockLists { get; }
+
+    DbSet<FloorStockListLine> FloorStockListLines { get; }
+
+    DbSet<FloorStockReplenishment> FloorStockReplenishments { get; }
+
+    DbSet<FloorStockReplenishmentLine> FloorStockReplenishmentLines { get; }
+
+    DbSet<PharmaceuticalAcceptancePolicy> PharmaceuticalAcceptancePolicies { get; }
+
     DbSet<LotSelectionPolicy> LotSelectionPolicies { get; }
 
     DbSet<PharmacyReservationPolicy> PharmacyReservationPolicies { get; }
@@ -865,6 +988,8 @@ public interface IApplicationDbContext
     DbSet<Dispense> Dispenses { get; }
 
     DbSet<DispenseLine> DispenseLines { get; }
+
+    DbSet<LotAllocation> DispenseLineLotAllocations { get; }
     DbSet<PharmacyReturn> PharmacyReturns { get; }
 
     DbSet<PharmacyReturnLine> PharmacyReturnLines { get; }
@@ -894,6 +1019,46 @@ public interface IApplicationDbContext
     DbSet<PreparationSafetyCheck> PreparationSafetyChecks { get; }
 
     DbSet<PreparationVerificationCheck> PreparationVerificationChecks { get; }
+
+    DbSet<PatientLeaflet> PatientLeaflets { get; }
+
+    DbSet<PatientLeafletVersion> PatientLeafletVersions { get; }
+
+    DbSet<InterchangeCondition> InterchangeConditions { get; }
+
+    DbSet<InterchangeDoseMapping> InterchangeDoseMappings { get; }
+
+    DbSet<InterchangeApplication> InterchangeApplications { get; }
+
+    DbSet<PharmacyDevice> PharmacyDevices { get; }
+
+    DbSet<PharmacyDeviceCommand> PharmacyDeviceCommands { get; }
+
+    DbSet<NutritionSafetyLimit> NutritionSafetyLimits { get; }
+
+    DbSet<PreparationNutritionFactor> PreparationNutritionFactors { get; }
+
+    DbSet<OncologyProtocol> OncologyProtocols { get; }
+
+    DbSet<OncologyProtocolVersion> OncologyProtocolVersions { get; }
+
+    DbSet<OncologyProtocolDay> OncologyProtocolDays { get; }
+
+    DbSet<OncologyProtocolDoseBand> OncologyProtocolDoseBands { get; }
+
+    DbSet<OncologyDoseBandCheck> OncologyDoseBandChecks { get; }
+
+    DbSet<CleanRoomWorkArea> CleanRoomWorkAreas { get; }
+
+    DbSet<EnvironmentalLimit> EnvironmentalLimits { get; }
+
+    DbSet<EnvironmentalReading> EnvironmentalReadings { get; }
+
+    DbSet<EnvironmentalReadingValue> EnvironmentalReadingValues { get; }
+
+    DbSet<EnvironmentalExcursion> EnvironmentalExcursions { get; }
+
+    DbSet<EnvironmentalExcursionPreparation> EnvironmentalExcursionPreparations { get; }
 
     DbSet<NutritionComponentProfile> NutritionComponentProfiles { get; }
 

@@ -1,9 +1,12 @@
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Pharmacy.Acceptance;
+using GreenLand.Application.Features.Pharmacy.ColdChain;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Common.Events;
 using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.Orders;
+using GreenLand.Application.Features.Pharmacy.Routing;
 using GreenLand.Domain.Events;
 using GreenLand.Application.Features.Pharmacy.Stock;
 using GreenLand.Application.Features.Pharmacy.Verification;
@@ -13,6 +16,7 @@ using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
 using GreenLand.Domain.Entities.Shared;
 using GreenLand.Domain.ValueObjects;
+using GreenLand.Persistence.Integration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -31,19 +35,21 @@ public class PharmacyReservationTests : IDisposable
     private readonly FakeCurrentUserService _currentUser = new() { UserId = Guid.NewGuid() };
     private readonly MutableDateTimeProvider _clock = new(new DateTimeOffset(2026, 6, 1, 8, 0, 0, TimeSpan.Zero));
 
-    private InventoryStockGateway Gateway() => new(_fixture.DbContext, _fixture.ConcurrencyLock, _clock);
+    private InventoryStockGateway Gateway() => new(_fixture.DbContext, _fixture.ConcurrencyLock, _clock, _fixture.DocumentNumberGenerator);
 
     private PharmacyReservationService Reservations() => PharmacyTestData.Reservations(_fixture, _clock);
 
     private VerifyPharmacyOrderCommandHandler VerifyHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()), Reservations());
+        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()), Reservations(),
+            PharmacyTestData.DecisionSupport(_fixture), PharmacyTestData.CdsRules(_fixture));
 
     private FinalizeDispenseCommandHandler DispenseHandler() =>
         new(
             _fixture.UnitOfWork, _fixture.DbContext, Gateway(), new ControlledDrugRegistrar(_fixture.DbContext),
             _fixture.DocumentNumberGenerator, _currentUser, _clock, new PharmacyUnitConversionService(_fixture.DbContext),
-            new LotSelectionService(_fixture.DbContext, new PharmacyUnitConversionService(_fixture.DbContext), new LotSelectionPolicyResolver(_fixture.DbContext), _clock),
-            Reservations());
+            new LotSelectionService(_fixture.DbContext, new PharmacyUnitConversionService(_fixture.DbContext), new LotSelectionPolicyResolver(_fixture.DbContext), new PharmaceuticalAcceptanceGate(_fixture.DbContext), new ColdChainGate(_fixture.DbContext), _clock),
+            Reservations(),
+            PharmacyTestData.RefillGate(_fixture, _clock), PharmacyTestData.HighAlertPolicies(_fixture));
 
     [Fact]
     public async Task Verify_ReservesTheRequestedQuantity_ForAControlledMedication_UnderTheBuiltInPolicy()
@@ -62,7 +68,14 @@ public class PharmacyReservationTests : IDisposable
         Assert.Equal(ReservationStatus.Active, hold!.Status);
         Assert.Equal(world.LotId, hold.StockLotId);
         Assert.Equal(_clock.UtcNow.AddHours(24), hold.ExpiresAt);
-        Assert.Equal("RSV-PHARM-ORD-" + world.OrderId.ToString("N"), hold.Number);
+        // This used to assert "RSV-PHARM-ORD-" + the full guid -- 46 characters against a
+        // varchar(32), so the number it demanded could never have been stored by a real database.
+        // SQLite accepted it happily, which is precisely how HIS-143's defect stayed invisible.
+        var expected = InventoryStockGateway.ReservationNumber($"PHARM-ORD-{world.OrderId:N}");
+
+        Assert.Equal(expected, hold.Number);
+        Assert.True(hold.Number.Length <= 32, $"'{hold.Number}' would not fit the column.");
+        Assert.StartsWith("RSV-PHARM-ORD-", hold.Number, StringComparison.Ordinal);
 
         // Three boxes moved from Available to Reserved; nothing left the building.
         Assert.Equal(2m, await Gateway().GetAvailableQuantityAsync(world.ItemId, world.WarehouseId, null, CancellationToken.None));
@@ -93,6 +106,153 @@ public class PharmacyReservationTests : IDisposable
         var fits = await BuildOrderAsync(plain, requestedTablets: 20m);
         Assert.True((await VerifyAsync(fits)).IsSuccess);
         Assert.NotNull((await _fixture.DbContext.PharmacyOrders.AsNoTracking().SingleAsync(o => o.Id == fits.OrderId)).StockReservationId);
+    }
+
+    // ---- What the pharmacist is told about the hold (HIS-109) ---------------------------------
+    //
+    // The reservation service has always produced this outcome and verification always threw it
+    // away, so a pharmacist signed an order and learned nothing about whether its stock was claimed.
+
+    [Fact]
+    public async Task Verification_TellsThePharmacistWhatTheHoldDid()
+    {
+        var world = await BuildWorldAsync(isControlled: true, requestedTablets: 30m, onHandBoxes: 5m);
+
+        var verified = await VerifyAsync(world);
+        Assert.True(verified.IsSuccess, verified.IsFailure ? verified.FirstError.Message : null);
+
+        var reservation = verified.Value.Reservation;
+
+        Assert.NotNull(reservation);
+        Assert.True(reservation!.Held);
+        Assert.Equal(3m, reservation.HeldStockQuantity);
+        Assert.NotNull(reservation.ReservationId);
+
+        // The reason is written for a person, not a log: it says how much and until when.
+        Assert.Contains("Held 3", reservation.Reason);
+    }
+
+    /// <summary>
+    /// The half that matters most: verification <b>never</b> fails for want of stock, and now says so
+    /// out loud instead of silently. A pharmacist who cannot see that the hold was refused finds out
+    /// at the shelf.
+    /// </summary>
+    [Fact]
+    public async Task Verification_SaysWhyNoStockWasHeld_AndStillSigns()
+    {
+        var world = await BuildWorldAsync(isControlled: false, requestedTablets: 30m, onHandBoxes: 5m);
+
+        var verified = await VerifyAsync(world);
+
+        Assert.True(verified.IsSuccess, verified.IsFailure ? verified.FirstError.Message : null);
+
+        var reservation = verified.Value.Reservation;
+
+        Assert.NotNull(reservation);
+        Assert.False(reservation!.Held);
+        Assert.Null(reservation.HeldStockQuantity);
+        Assert.Null(reservation.ReservationId);
+
+        // Which of the roughly ten reasons it was -- not a generic failure.
+        Assert.Equal("Policy does not hold stock for this medication at this location.", reservation.Reason);
+
+        // And the signature stands.
+        var order = await _fixture.DbContext.PharmacyOrders.AsNoTracking().SingleAsync(o => o.Id == world.OrderId);
+        Assert.Equal(PharmacyOrderStatus.ReadyForPreparation, order.Status);
+    }
+
+    /// <summary>
+    /// A rejected order is not a held order, and there is nothing to report about a hold that was
+    /// given back rather than placed.
+    /// </summary>
+    [Fact]
+    public async Task ARejectedVerification_ReportsNoHold()
+    {
+        var world = await BuildWorldAsync(isControlled: true, requestedTablets: 30m, onHandBoxes: 5m);
+
+        var rejected = await VerifyHandler().Handle(
+            new VerifyPharmacyOrderCommand(
+                world.OrderId, 1, VerificationOutcome.NotVerified, "Prescriber contacted; dose in doubt.", false, null),
+            CancellationToken.None);
+
+        Assert.True(rejected.IsSuccess, rejected.IsFailure ? rejected.FirstError.Message : null);
+        Assert.Null(rejected.Value.Reservation);
+    }
+
+    /// <summary>
+    /// An amended order re-sizes its hold (HIS-074 follow-up (b)). The mechanism is two halves that
+    /// already existed and had never been proved together: intake releases the old version's hold
+    /// when it supersedes it, and the new version claims its own when somebody verifies it. The
+    /// point of the test is the arithmetic in between — the second hold is for the NEW quantity, and
+    /// the first is actually given back rather than left occupying the shelf.
+    /// </summary>
+    [Fact]
+    public async Task AnAmendment_GivesBackTheOldHold_AndReVerificationHoldsTheNewQuantity()
+    {
+        var world = await BuildWorldAsync(isControlled: true, requestedTablets: 30m, onHandBoxes: 5m);
+
+        // Intake re-resolves the medication from the EMR order's definition when it amends, and the
+        // world links the pharmacy order to its concept directly, so the link has to exist for the
+        // new version to be dispensable. Written through the entry: both setters are private.
+        var definition = MedicationDefinition.Create("AMOX", "Amoxicillin");
+        _fixture.DbContext.MedicationDefinitions.Add(definition);
+        await _fixture.DbContext.SaveChangesAsync();
+
+        var conceptRow = await _fixture.DbContext.MedicationConcepts.SingleAsync(c => c.Code == "AMOX-500");
+        _fixture.DbContext.Entry(conceptRow).Property(nameof(MedicationConcept.MedicationDefinitionId)).CurrentValue = definition.Id;
+
+        var clinicalRow = await _fixture.DbContext.MedicationOrders.SingleAsync(o => o.Id == world.MedicationOrderId);
+        _fixture.DbContext.Entry(clinicalRow).Property(nameof(MedicationOrder.MedicationDefinitionId)).CurrentValue = definition.Id;
+
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        await VerifyAsync(world);
+
+        var first = await _fixture.DbContext.PharmacyOrders.AsNoTracking().SingleAsync(o => o.Id == world.OrderId);
+        var firstHold = first.StockReservationId!.Value;
+        Assert.Equal(3m, first.ReservedStockQuantity);
+
+        // The prescriber halves the dose. Written through the EF entry because the EMR order's
+        // setters are private and an amendment is something the EMR does to it, not a pharmacy act
+        // -- the same idiom PharmacyOrderVersionTests uses.
+        var clinical = await _fixture.DbContext.MedicationOrders.SingleAsync(o => o.Id == world.MedicationOrderId);
+        var entry = _fixture.DbContext.Entry(clinical);
+        entry.Property(nameof(MedicationOrder.Dose)).CurrentValue = "15 tablets";
+        entry.Property(nameof(MedicationOrder.DoseValue)).CurrentValue = 15m;
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        await new MedicationOrderStatusChangedPharmacyIntakeHandler(_fixture.DbContext, _clock, Reservations(), new InboxGuard(_fixture.DbContext, _clock), new PharmacyRoutingService(_fixture.DbContext))
+            .Handle(new DomainEventNotification<MedicationOrderStatusChangedDomainEvent>(
+                new MedicationOrderStatusChangedDomainEvent(world.MedicationOrderId, world.PatientId, MedicationOrderStatus.Active, MedicationOrderStatus.Active)), CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        // The superseded version let its stock go the moment it stopped being the live one.
+        Assert.Equal(ReservationStatus.Released, (await Gateway().GetReservationAsync(firstHold, CancellationToken.None))!.Status);
+
+        var amended = await _fixture.DbContext.PharmacyOrders.AsNoTracking()
+            .SingleAsync(o => o.MedicationOrderId == world.MedicationOrderId && o.IsCurrentVersion);
+
+        Assert.Equal(2, amended.OrderVersion);
+        Assert.Null(amended.StockReservationId);
+
+        var reverified = await VerifyHandler().Handle(
+            new VerifyPharmacyOrderCommand(amended.Id, amended.OrderVersion, VerificationOutcome.Verified, null, false, null),
+            CancellationToken.None);
+
+        Assert.True(reverified.IsSuccess, reverified.IsFailure ? reverified.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var held = await _fixture.DbContext.PharmacyOrders.AsNoTracking().SingleAsync(o => o.Id == amended.Id);
+
+        Assert.NotNull(held.StockReservationId);
+        Assert.NotEqual(firstHold, held.StockReservationId!.Value);
+        Assert.True(reverified.Value.Reservation!.Held);
+
+        // The shelf is short by the new hold only: the old one is not still sitting on it.
+        Assert.Equal(5m - held.ReservedStockQuantity!.Value,
+            await Gateway().GetAvailableQuantityAsync(world.ItemId, world.WarehouseId, null, CancellationToken.None));
     }
 
     [Fact]
@@ -142,13 +302,13 @@ public class PharmacyReservationTests : IDisposable
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        await new MedicationOrderStatusChangedPharmacyIntakeHandler(_fixture.DbContext, _clock, Reservations())
+        await new MedicationOrderStatusChangedPharmacyIntakeHandler(_fixture.DbContext, _clock, Reservations(), new InboxGuard(_fixture.DbContext, _clock), new PharmacyRoutingService(_fixture.DbContext))
             .Handle(new DomainEventNotification<MedicationOrderStatusChangedDomainEvent>(
                 new MedicationOrderStatusChangedDomainEvent(world.MedicationOrderId, world.PatientId, MedicationOrderStatus.Active, MedicationOrderStatus.Discontinued)), CancellationToken.None);
         _fixture.DbContext.ChangeTracker.Clear();
 
         var order = await _fixture.DbContext.PharmacyOrders.AsNoTracking().SingleAsync(o => o.Id == world.OrderId);
-        Assert.Equal(PharmacyOrderStatus.Cancelled, order.Status);
+        Assert.Equal(PharmacyOrderStatus.Discontinued, order.Status);
         Assert.Null(order.StockReservationId);
         Assert.Equal(ReservationStatus.Released, (await Gateway().GetReservationAsync(held, CancellationToken.None))!.Status);
         Assert.Equal(5m, await Gateway().GetAvailableQuantityAsync(world.ItemId, world.WarehouseId, null, CancellationToken.None));
@@ -229,7 +389,7 @@ public class PharmacyReservationTests : IDisposable
         Guid OrderId, Guid MedicationOrderId, Guid PatientId, Guid EncounterId, Guid ConceptId, Guid ProductId, Guid ItemId,
         Guid WarehouseId, Guid LocationId, Guid FacilityId, Guid LotId, Guid PharmacistId, Guid CheckerId);
 
-    private async Task<Application.Common.Models.Result<Guid>> VerifyAsync(World world)
+    private async Task<Application.Common.Models.Result<VerificationResultDto>> VerifyAsync(World world)
     {
         var result = await VerifyHandler().Handle(
             new VerifyPharmacyOrderCommand(world.OrderId, 1, VerificationOutcome.Verified, null, false, null), CancellationToken.None);

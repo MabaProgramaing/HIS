@@ -42,7 +42,39 @@ public sealed record PharmacyQueueItemDto(
     bool RequiresFormularyApproval,
     bool IsVerifiedForCurrentVersion,
     int OpenClarificationCount,
-    string? Instructions);
+    string? Instructions,
+    /* HIS-075: a dispense of this order that Inventory refused and that awaits "Retry issue". */
+    Guid? StockIssuePendingDispenseId = null,
+    /* HIS-082: the version this one replaced, and what the prescriber changed. Null on a first version. */
+    Guid? SupersedesPharmacyOrderId = null,
+    string? AmendmentReason = null,
+    PharmacyOrderAmendmentDto? Amendment = null);
+
+/// <summary>
+/// What changed between the previous version of a clinical order and this one (spec §15; HIS-082).
+/// The card shows this so a pharmacist sees <em>what</em> the prescriber altered, not merely that
+/// something was altered -- "v2" on its own tells nobody whether to re-check the dose.
+/// </summary>
+public sealed record PharmacyOrderAmendmentDto(
+    Guid PreviousPharmacyOrderId,
+    int PreviousVersion,
+    bool MedicationChanged,
+    bool DoseChanged,
+    bool RouteChanged,
+    bool FrequencyChanged,
+    bool ScheduleChanged,
+    string PreviousMedicationDisplay,
+    string? PreviousDoseDisplay,
+    MedicationRoute PreviousRoute,
+    string? PreviousFrequencyDisplay,
+    DateOnly PreviousStartDate,
+    DateOnly? PreviousEndDate,
+    decimal PreviousDispensedQuantity,
+    string? Reason)
+{
+    /// <summary>True when nothing clinically material moved -- a re-issue of the same text.</summary>
+    public bool IsEmpty => !MedicationChanged && !DoseChanged && !RouteChanged && !FrequencyChanged && !ScheduleChanged;
+}
 
 // ---- Shared projection -----------------------------------------------------------------------
 
@@ -86,6 +118,15 @@ internal static class PharmacyQueueProjection
                          && (v.Outcome == VerificationOutcome.Verified || v.Outcome == VerificationOutcome.VerifiedWithIntervention)),
                 OpenClarifications = dbContext.PrescriberClarifications
                     .Count(c => c.PharmacyOrderId == o.Id && c.Status == ClarificationStatus.Open),
+                StockIssuePendingDispenseId = dbContext.Dispenses
+                    .Where(d => d.PharmacyOrderId == o.Id && d.Status == DispenseStatus.StockIssuePending)
+                    .Select(d => (Guid?)d.Id)
+                    .FirstOrDefault(),
+                // The version this one replaced, so the card can say what the prescriber changed
+                // rather than only that something changed (HIS-082).
+                Previous = dbContext.PharmacyOrders
+                    .Where(p => p.Id == o.SupersedesPharmacyOrderId)
+                    .FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);
 
@@ -120,7 +161,11 @@ internal static class PharmacyQueueProjection
             r.Formulary?.RequiresApproval ?? false,
             r.IsVerified,
             r.OpenClarifications,
-            r.Order.Instructions)).ToList();
+            r.Order.Instructions,
+            r.StockIssuePendingDispenseId,
+            r.Order.SupersedesPharmacyOrderId,
+            r.Order.AmendmentReason,
+            r.Previous is null ? null : PharmacyOrderAmendments.Between(r.Previous, r.Order))).ToList();
     }
 }
 
@@ -160,7 +205,9 @@ public sealed class GetPharmacyQueueQueryHandler(IApplicationDbContext dbContext
     {
         var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
 
-        var query = dbContext.PharmacyOrders.AsNoTracking();
+        // Superseded versions are history, never worklist: the live version of the same clinical
+        // order is in the queue beside them (HIS-082).
+        var query = dbContext.PharmacyOrders.AsNoTracking().Where(o => o.IsCurrentVersion);
 
         if (request.Status is { } status)
             query = query.Where(o => o.Status == status);

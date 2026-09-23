@@ -1,0 +1,72 @@
+@use '../shared/pharmacy-page' as page;
+
+.high-alert {
+  @include page.shell;
+}
+
+.high-alert__header {
+  @include page.page-header;
+}
+
+.high-alert__subtitle {
+  @include page.page-subtitle;
+}
+
+.high-alert__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+}
+
+.high-alert__meta {
+  display: block;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs);
+}
+
+.high-alert__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-3);
+  background: var(--gl-color-surface);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+}
+
+.high-alert__group-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+
+  h3 {
+    margin: 0;
+    font-size: var(--gl-font-size-md);
+  }
+}
+
+.high-alert__tags {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+}
+
+// The members are the point of the group, so the approved spelling is what stands out.
+.high-alert__members {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--gl-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: var(--gl-space-2);
+    border: 1px solid var(--gl-color-border);
+    border-radius: var(--gl-radius);
+    font-size: var(--gl-font-size-sm);
+  }
+}

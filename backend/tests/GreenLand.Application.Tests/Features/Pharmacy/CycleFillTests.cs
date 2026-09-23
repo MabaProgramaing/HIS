@@ -1,4 +1,6 @@
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Pharmacy.Acceptance;
+using GreenLand.Application.Features.Pharmacy.ColdChain;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
@@ -24,16 +26,16 @@ public class CycleFillTests : IDisposable
     private readonly FakeCurrentUserService _currentUser = new() { UserId = Guid.NewGuid() };
     private readonly MutableDateTimeProvider _clock = new(new DateTimeOffset(2026, 6, 1, 8, 0, 0, TimeSpan.Zero));
 
-    private InventoryStockGateway Gateway() => new(_fixture.DbContext, _fixture.ConcurrencyLock, _clock);
+    private InventoryStockGateway Gateway() => new(_fixture.DbContext, _fixture.ConcurrencyLock, _clock, _fixture.DocumentNumberGenerator);
 
     private LotSelectionService LotSelection() =>
-        new(_fixture.DbContext, new PharmacyUnitConversionService(_fixture.DbContext), new LotSelectionPolicyResolver(_fixture.DbContext), _clock);
+        new(_fixture.DbContext, new PharmacyUnitConversionService(_fixture.DbContext), new LotSelectionPolicyResolver(_fixture.DbContext), new PharmaceuticalAcceptanceGate(_fixture.DbContext), new ColdChainGate(_fixture.DbContext), _clock);
 
     private FinalizeDispenseCommandHandler Finalize() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, Gateway(), new ControlledDrugRegistrar(_fixture.DbContext),
             _fixture.DocumentNumberGenerator, _currentUser, _clock,
             new PharmacyUnitConversionService(_fixture.DbContext),
-            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock));
+            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock), PharmacyTestData.RefillGate(_fixture, _clock), PharmacyTestData.HighAlertPolicies(_fixture));
 
     private MarkDispenseDeliveredCommandHandler Deliver() => new(_fixture.UnitOfWork, _fixture.DbContext, _clock);
 
@@ -102,6 +104,29 @@ public class CycleFillTests : IDisposable
         Assert.Equal(0m, morphine.ProposedQuantity);
         // Excluded lines sort last.
         Assert.Equal(world.Morphine.OrderId, proposal.Lines[^1].PharmacyOrderId);
+    }
+
+    [Fact]
+    public async Task TheProposal_SkipsAHeldOrDiscontinuedPharmacyOrder()
+    {
+        // Spec §15/§12 (HIS-082): a prescriber's hold pauses the ward's fill, and a stopped order is
+        // not filled at all. Both fall out because the cycle fill only reads dispensable statuses --
+        // this is the test that says so, so a later widening of that set cannot pass unnoticed.
+        var world = await BuildWorldAsync();
+        await ScheduleAsync(world.Amox, [4, 12]);
+        await ScheduleAsync(world.Para, [4, 12]);
+
+        var amox = await _fixture.DbContext.PharmacyOrders.FirstAsync(o => o.Id == world.Amox.OrderId);
+        amox.HoldForPrescriber(_clock.UtcNow);
+        var para = await _fixture.DbContext.PharmacyOrders.FirstAsync(o => o.Id == world.Para.OrderId);
+        para.Discontinue(_clock.UtcNow, "Course finished");
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var proposal = (await Proposal().Handle(new GetCycleFillProposalQuery(world.WardId, world.LocationId, 24), CancellationToken.None)).Value;
+
+        Assert.DoesNotContain(proposal.Lines, l => l.PharmacyOrderId == world.Amox.OrderId);
+        Assert.DoesNotContain(proposal.Lines, l => l.PharmacyOrderId == world.Para.OrderId);
     }
 
     [Fact]
@@ -304,7 +329,7 @@ public class CycleFillTests : IDisposable
         await db.SaveChangesAsync();
 
         // Verified, so it may be dispensed against.
-        var verify = await new VerifyPharmacyOrderCommandHandler(_fixture.UnitOfWork, db, _currentUser, _clock, Options.Create(new PharmacyOptions()), PharmacyTestData.Reservations(_fixture, _clock))
+        var verify = await new VerifyPharmacyOrderCommandHandler(_fixture.UnitOfWork, db, _currentUser, _clock, Options.Create(new PharmacyOptions()), PharmacyTestData.Reservations(_fixture, _clock), PharmacyTestData.DecisionSupport(_fixture), PharmacyTestData.CdsRules(_fixture))
             .Handle(new VerifyPharmacyOrderCommand(order.Id, 1, VerificationOutcome.Verified, null, false, null), CancellationToken.None);
         Assert.True(verify.IsSuccess, verify.IsFailure ? verify.FirstError.Message : null);
 

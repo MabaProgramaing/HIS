@@ -37,6 +37,29 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./queue/dispense-labels.page').then((m) => m.DispenseLabelsPage),
       },
       {
+        path: 'authorizations',
+        loadComponent: () => import('./authorizations/authorizations.page').then((m) => m.AuthorizationsPage),
+      },
+      {
+        path: 'pickup',
+        loadComponent: () => import('./pickup/pickup.page').then((m) => m.PickupPage),
+      },
+      {
+        // The waiting-area screen. Inside the module guard -- it is a hospital display, not a public
+        // web page -- but outside the app shell: nothing to navigate, nothing to click (HIS-084).
+        path: 'pickup/board/:locationId',
+        loadComponent: () => import('./pickup/pickup-board.page').then((m) => m.PickupBoardPage),
+      },
+      {
+        // The leaflet library (HIS-119): governed documents, not the sheet the counter renders.
+        path: 'pickup/leaflets',
+        loadComponent: () => import('./leaflets/leaflets.page').then((m) => m.PatientLeafletsPage),
+      },
+      {
+        path: 'outpatient',
+        loadComponent: () => import('./outpatient/outpatient.page').then((m) => m.OutpatientPage),
+      },
+      {
         path: 'patient-medications',
         loadComponent: () =>
           import('./patient-medications/patient-medications.page').then((m) => m.PatientMedicationsPage),
@@ -44,6 +67,30 @@ export const appRoutes: Route[] = [
       {
         path: 'patients/:id/profile',
         loadComponent: () => import('./patient-profile/patient-profile.page').then((m) => m.PatientProfilePage),
+      },
+      {
+        path: 'settings/governance',
+        loadComponent: () => import('./governance/governance.page').then((m) => m.PharmacyGovernancePage),
+      },
+      {
+        path: 'settings/credentials',
+        loadComponent: () => import('./credentials/credentials.page').then((m) => m.PharmacyCredentialsPage),
+      },
+      {
+        path: 'settings/substitution',
+        loadComponent: () => import('./substitution/substitution.page').then((m) => m.SubstitutionPage),
+      },
+      {
+        path: 'reconciliation',
+        loadComponent: () => import('./reconciliation/reconciliation.page').then((m) => m.ReconciliationPage),
+      },
+      {
+        path: 'discharge',
+        loadComponent: () => import('./discharge/discharge.page').then((m) => m.DischargePage),
+      },
+      {
+        path: 'doses',
+        loadComponent: () => import('./doses/doses.page').then((m) => m.DosesPage),
       },
       {
         path: 'controlled',
@@ -117,12 +164,100 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./formulary/formulary-list.page').then((m) => m.FormularyListPage),
       },
       {
+        path: 'formulary/committee',
+        loadComponent: () => import('./formulary/committee.page').then((m) => m.FormularyCommitteePage),
+      },
+      {
         path: 'alternatives',
         loadComponent: () => import('./formulary/alternatives.page').then((m) => m.AlternativesPage),
       },
       {
+        path: 'cold-chain',
+        loadComponent: () => import('./cold-chain/cold-chain.page').then((m) => m.ColdChainPage),
+      },
+      {
+        path: 'clean-room',
+        loadComponent: () => import('./clean-room/clean-room.page').then((m) => m.CleanRoomPage),
+      },
+      {
+        path: 'protocols',
+        loadComponent: () => import('./compounding/protocols.page').then((m) => m.OncologyProtocolsPage),
+      },
+      {
+        path: 'kits',
+        loadComponent: () => import('./kits/kits.page').then((m) => m.MedicationKitsPage),
+      },
+      {
+        path: 'floor-stock/lists',
+        loadComponent: () => import('./floor-stock/floor-stock-lists.page').then((m) => m.FloorStockListsPage),
+      },
+      {
+        path: 'floor-stock',
+        loadComponent: () => import('./floor-stock/floor-stock.page').then((m) => m.FloorStockPage),
+      },
+      {
+        path: 'acceptance',
+        loadComponent: () => import('./acceptance/acceptance.page').then((m) => m.PharmaceuticalAcceptancePage),
+      },
+      {
+        path: 'replenishment',
+        loadComponent: () => import('./replenishment/replenishment.page').then((m) => m.ReplenishmentPage),
+      },
+      {
         path: 'reports',
         loadComponent: () => import('./reports/reports-hub.page').then((m) => m.ReportsHubPage),
+      },
+      {
+        path: 'reports/dispense-issue-reconciliation',
+        loadComponent: () =>
+          import('./reports/dispense-issue-reconciliation.page').then((m) => m.DispenseIssueReconciliationPage),
+      },
+      {
+        path: 'settings/decision-support',
+        loadComponent: () => import('./cds/cds-rules.page').then((m) => m.CdsRulesPage),
+      },
+      {
+        path: 'settings/routing',
+        loadComponent: () => import('./routing/routing.page').then((m) => m.RoutingPage),
+      },
+      {
+        path: 'controlled/statement',
+        loadComponent: () =>
+          import('./controlled/controlled-statement.page').then((m) => m.ControlledStatementPage),
+      },
+      {
+        path: 'controlled/custody',
+        loadComponent: () =>
+          import('./controlled/controlled-custody.page').then((m) => m.ControlledCustodyPage),
+      },
+      {
+        path: 'stewardship',
+        loadComponent: () => import('./stewardship/stewardship.page').then((m) => m.StewardshipPage),
+      },
+      {
+        path: 'settings/parameter-policies',
+        loadComponent: () =>
+          import('./dose-safety/parameter-policies.page').then((m) => m.ParameterPoliciesPage),
+      },
+      {
+        path: 'settings',
+        loadComponent: () => import('./settings/pharmacy-settings.page').then((m) => m.PharmacySettingsPage),
+      },
+      {
+        path: 'settings/receiving',
+        loadComponent: () => import('./settings/receiving-policies.page').then((m) => m.ReceivingPoliciesPage),
+      },
+      {
+        path: 'settings/counter',
+        loadComponent: () => import('./settings/counter-policies.page').then((m) => m.CounterPoliciesPage),
+      },
+      {
+        path: 'settings/high-alert',
+        loadComponent: () => import('./high-alert/high-alert.page').then((m) => m.HighAlertPage),
+      },
+      {
+        path: 'settings/label-templates',
+        loadComponent: () => import('./label-templates/label-templates.page').then((m) => m.LabelTemplatesPage),
       },
       {
         path: 'settings/dispensing',
@@ -141,6 +276,11 @@ export const appRoutes: Route[] = [
       {
         path: 'handheld',
         loadComponent: () => import('./handheld/handheld-hub.page').then((m) => m.HandheldHubPage),
+      },
+      {
+        // The theatre count-back (HIS-126): one line at a time, thumb-sized controls.
+        path: 'handheld/case-supply/:surgeryCaseId',
+        loadComponent: () => import('./handheld/case-supply.page').then((m) => m.CaseSupplyPage),
       },
       {
         path: 'handheld/pick/:dispenseId',

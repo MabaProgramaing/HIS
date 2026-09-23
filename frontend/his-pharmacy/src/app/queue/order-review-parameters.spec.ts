@@ -8,6 +8,10 @@ import { of, throwError } from 'rxjs';
 import { OrderReviewPage } from './order-review.page';
 import { ageInDays, freshnessTone, isBlockingFreshness } from './patient-parameters';
 import { PatientParameter, PatientParameters, VerificationContext, VerifyOrderRequest } from './queue.models';
+import { CdsService } from '../cds/cds.service';
+import { DoseSafetyService } from '../dose-safety/dose-safety.service';
+import { StewardshipService } from '../stewardship/stewardship.service';
+import { PharmacyAuthorizationService } from '../authorizations/authorization.service';
 import { QueueService } from './queue.service';
 import { MedicationService } from '../medications/medication.service';
 import { FormularyService } from '../formulary/formulary.service';
@@ -97,7 +101,16 @@ describe('OrderReviewPage patient parameters (HIS-055)', () => {
     verify.mockReturnValue(
       verifyResult === 'ok'
         ? of({ id: 'verification' })
-        : throwError(() => ({ error: { title: 'PharmacyVerification.ParametersStale', detail: 'stale creatinine' } })),
+        : // The AppError errorInterceptor actually throws: title and detail are top level. This mock
+          // used to nest them under .error -- the raw HttpErrorResponse shape, which never reaches a
+          // page -- so the spec and the page agreed with each other and both disagreed with the
+          // server, and the stale-parameter branch could not fire in production (HIS-128).
+          throwError(() => ({
+            status: 422,
+            title: 'PharmacyVerification.ParametersStale',
+            detail: 'stale creatinine',
+            correlationId: null,
+          })),
     );
 
     const order = { id: 'order-1', orderVersion: 1, status: 'PendingVerification', patientId: 'patient' };
@@ -112,6 +125,7 @@ describe('OrderReviewPage patient parameters (HIS-055)', () => {
           provide: QueueService,
           useValue: {
             get: () => of(order),
+            versions: () => of([]),
             verificationContext: () => of(context(blocked)),
             dispenses: () => of([]),
             fulfilment: () => of(null),
@@ -121,6 +135,10 @@ describe('OrderReviewPage patient parameters (HIS-055)', () => {
             verify,
           },
         },
+        { provide: PharmacyAuthorizationService, useValue: { list: () => of([]) } },
+        { provide: CdsService, useValue: { allergyClarifications: () => of([]) } },
+        { provide: DoseSafetyService, useValue: { calculations: () => of([]), record: () => of(null) } },
+        { provide: StewardshipService, useValue: { recordCourse: () => of({ id: 'course-1' }) } },
         { provide: MedicationService, useValue: { search: () => of([]) } },
         { provide: FormularyService, useValue: { listAlternatives: () => of([]) } },
         { provide: LocationService, useValue: { list: () => of([]) } },

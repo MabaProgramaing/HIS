@@ -37,45 +37,84 @@ public class PharmacyOrderTests
     }
 
     [Fact]
-    public void ApplyAmendment_BumpsVersionAndReopensTheQueueEntry()
+    public void Amend_ReturnsTheNextVersionAndFreezesThisOne()
     {
-        // The point of the version bump: a verification of the old text must not carry over.
+        // The point of a version rather than an edit: a verification of the old text cannot carry
+        // over, and the old text is still there to read.
         var order = Verified();
 
-        order.ApplyAmendment(
+        var next = order.Amend(
             DateTimeOffset.UtcNow,
             "Amoxicillin 250 mg", MedicationRoute.Oral, new DateOnly(2026, 6, 1),
             null, "250 mg", 250m, null, "TDS", null, OrderPriority.Routine, null);
 
-        Assert.Equal(2, order.OrderVersion);
-        Assert.Equal(PharmacyOrderStatus.Received, order.Status);
+        Assert.Equal(2, next.OrderVersion);
+        Assert.Equal(PharmacyOrderStatus.Received, next.Status);
+        Assert.True(next.IsCurrentVersion);
+        Assert.Equal(order.Id, next.SupersedesPharmacyOrderId);
+        Assert.Equal(order.MedicationOrderId, next.MedicationOrderId);
+
+        Assert.Equal(1, order.OrderVersion);
+        Assert.False(order.IsCurrentVersion);
+        Assert.Equal(PharmacyOrderStatus.Superseded, order.Status);
     }
 
     [Fact]
-    public void ApplyAmendment_AfterPartialDispense_KeepsPartiallyDispensed()
+    public void Amend_AfterAPartialDispense_LeavesTheDispensesOnThePreviousVersion()
     {
         var order = Verified(requestedQuantity: 30m);
         order.RecordDispensed(10m, DateTimeOffset.UtcNow);
 
-        order.ApplyAmendment(
+        var next = order.Amend(
             DateTimeOffset.UtcNow,
             "Amoxicillin 250 mg", MedicationRoute.Oral, new DateOnly(2026, 6, 1),
             null, "250 mg", 250m, null, "TDS", null, OrderPriority.Routine, null);
 
-        Assert.Equal(PharmacyOrderStatus.PartiallyDispensed, order.Status);
+        // What was given was given under the previous text, and stays counted against it.
         Assert.Equal(10m, order.DispensedQuantity);
+        Assert.Equal(0m, next.DispensedQuantity);
+        Assert.Equal(30m, next.RequestedQuantity);
     }
 
     [Fact]
-    public void ApplyAmendment_OnAClosedOrder_Throws()
+    public void Amend_OnAClosedOrder_Throws()
     {
         var order = Verified(requestedQuantity: 10m);
         order.RecordDispensed(10m, DateTimeOffset.UtcNow);
 
-        Assert.Throws<InvalidOperationException>(() => order.ApplyAmendment(
+        Assert.Throws<InvalidOperationException>(() => order.Amend(
             DateTimeOffset.UtcNow,
             "Amoxicillin 250 mg", MedicationRoute.Oral, new DateOnly(2026, 6, 1),
             null, "250 mg", 250m, null, "TDS", null, OrderPriority.Routine, null));
+    }
+
+    [Fact]
+    public void Discontinue_AfterAPartialDispense_StopsFutureSupplyAndKeepsWhatWasGiven()
+    {
+        var order = Verified(requestedQuantity: 20m);
+        order.RecordDispensed(5m, DateTimeOffset.UtcNow);
+
+        order.Discontinue(DateTimeOffset.UtcNow, "Rash");
+
+        Assert.Equal(PharmacyOrderStatus.Discontinued, order.Status);
+        Assert.Equal(5m, order.DispensedQuantity);
+        Assert.Equal("Rash", order.AmendmentReason);
+        Assert.False(order.AllowsDispensing);
+    }
+
+    [Fact]
+    public void Resume_PutsTheOrderBackWhereTheHoldFoundIt()
+    {
+        var order = Verified();
+        order.MarkReadyForPreparation(DateTimeOffset.UtcNow);
+
+        order.HoldForPrescriber(DateTimeOffset.UtcNow);
+        Assert.Equal(PharmacyOrderStatus.OnHold, order.Status);
+
+        order.Resume(DateTimeOffset.UtcNow);
+
+        Assert.Equal(PharmacyOrderStatus.ReadyForPreparation, order.Status);
+        Assert.Null(order.StatusBeforeHold);
     }
 
     [Fact]
@@ -142,8 +181,11 @@ public class PharmacyOrderTests
 
         order.Cancel(DateTimeOffset.UtcNow);
 
-        Assert.Equal(PharmacyOrderStatus.PartiallyDispensed, order.Status);
+        // The status says cancelled -- nothing more may be dispensed -- and the five that were
+        // given are still counted here and still on their dispense records (HIS-082).
+        Assert.Equal(PharmacyOrderStatus.Cancelled, order.Status);
         Assert.Equal(5m, order.DispensedQuantity);
+        Assert.False(order.AllowsDispensing);
     }
 
     [Fact]

@@ -32,6 +32,13 @@ public sealed class PharmacyReturn : AuditableEntity
     /// </summary>
     public Guid? WitnessUserId { get; private set; }
 
+    /// <summary>
+    /// The nurse or patient representative who handed the medication back (spec §22; HIS-090).
+    /// <see cref="ReceivedByUserId"/> is the pharmacy side of the same handover; a custody record
+    /// that names only the receiving pharmacist cannot say where the quantity came from.
+    /// </summary>
+    public Guid? ReturnedByUserId { get; private set; }
+
     /// <summary>Coded return reason ("reason-pharmacy-return" catalog, structured-data policy).</summary>
     public Guid? ReasonItemId { get; private set; }
 
@@ -102,6 +109,9 @@ public sealed class PharmacyReturn : AuditableEntity
         Status = PharmacyReturnStatus.PendingStockCommit;
     }
 
+    /// <summary>Names the person who handed the medication back (HIS-090).</summary>
+    public void SetReturnedBy(Guid? returnedByUserId) => ReturnedByUserId = returnedByUserId;
+
     public void CompleteStockCommit(DateTimeOffset completedAt)
     {
         if (Status is not PharmacyReturnStatus.PendingStockCommit)
@@ -130,4 +140,24 @@ public sealed class PharmacyReturn : AuditableEntity
     public void RaiseWasted(Guid dispenseLineId, Guid medicationConceptId, decimal quantity, bool isControlled) =>
         AddDomainEvent(new MedicationWastedDomainEvent(
             Id, dispenseLineId, medicationConceptId, quantity, isControlled, WitnessUserId));
+
+    /// <summary>
+    /// The credit for a returned quantity (spec §28, §41; HIS-093), keyed by the same dispense line
+    /// the charge was raised under.
+    ///
+    /// Raised for every disposition, not only a restock. The patient did not receive the medicine;
+    /// whether the pharmacy could put it back on the shelf is the pharmacy's problem, and charging
+    /// somebody for a vial that came back because it had been out of the fridge too long would make
+    /// the hospital's storage failure into the patient's bill.
+    /// </summary>
+    public void RaiseLineCredited(
+        Guid dispenseLineId,
+        Guid medicationConceptId,
+        Guid medicationProductId,
+        Guid inventoryItemId,
+        decimal quantity,
+        Guid? inventoryTransactionId) =>
+        AddDomainEvent(new DispenseLineChargeReversedDomainEvent(
+            DispenseId, dispenseLineId, PatientId, EncounterId, medicationConceptId, medicationProductId,
+            inventoryItemId, quantity, inventoryTransactionId, Id));
 }

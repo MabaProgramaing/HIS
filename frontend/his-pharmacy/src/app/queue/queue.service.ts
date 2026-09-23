@@ -5,6 +5,7 @@ import {
   CycleFillManifest,
   CycleFillProposal,
   Dispense,
+  DispenseIssueDiscrepancy,
   DispenseLabelSheet,
   DispenseReversal,
   ExecuteCycleFillRequest,
@@ -24,8 +25,11 @@ import {
   ReverseDispenseRequest,
   RecordReturnRequest,
   ReturnableLine,
+  ReturnEligibilityPolicy,
+  VerificationResult,
   OrderPriority,
   PharmacyOrderStatus,
+  PharmacyOrderVersion,
   PharmacyQueueItem,
   QueueBoard,
   QueueBoardActionResult,
@@ -88,6 +92,14 @@ export class QueueService {
     return this.apiClient.get<PharmacyQueueItem>(`/pharmacy/orders/${id}`);
   }
 
+  /**
+   * Every version of this clinical order, oldest first, with what changed between each pair
+   * (spec §15; HIS-082). Takes any version's id, including a superseded one.
+   */
+  versions(id: string): Observable<PharmacyOrderVersion[]> {
+    return this.apiClient.get<PharmacyOrderVersion[]>(`/pharmacy/orders/${id}/versions`);
+  }
+
   resolveMedication(id: string, medicationConceptId: string): Observable<void> {
     return this.apiClient.put<void>(`/pharmacy/orders/${id}/medication`, { medicationConceptId });
   }
@@ -108,8 +120,8 @@ export class QueueService {
     return this.apiClient.get<PharmacyVerification[]>(`/pharmacy/verification/orders/${pharmacyOrderId}`);
   }
 
-  verify(request: VerifyOrderRequest, idempotencyKey: string): Observable<{ id: string }> {
-    return this.apiClient.post<{ id: string }>('/pharmacy/verification', request, idempotencyKey);
+  verify(request: VerifyOrderRequest, idempotencyKey: string): Observable<VerificationResult> {
+    return this.apiClient.post<VerificationResult>('/pharmacy/verification', request, idempotencyKey);
   }
 
   raiseClarification(
@@ -203,6 +215,21 @@ export class QueueService {
     return this.apiClient.post<{ id: string }>('/pharmacy/dispenses', request, idempotencyKey);
   }
 
+  /** Sends the unissued lines of a StockIssuePending dispense to Inventory again under the same keys (HIS-075). */
+  retryStockIssue(dispenseId: string): Observable<Dispense> {
+    return this.apiClient.post<Dispense>(`/pharmacy/dispenses/${dispenseId}/retry-stock-issue`, {});
+  }
+
+  /** Dispensed-versus-issued reconciliation (spec §8.1; HIS-075). */
+  issueReconciliation(options: { from?: string | null; to?: string | null; pharmacyLocationId?: string | null; limit?: number } = {}): Observable<DispenseIssueDiscrepancy[]> {
+    return this.apiClient.get<DispenseIssueDiscrepancy[]>('/pharmacy/dispenses/issue-reconciliation', {
+      from: options.from ?? undefined,
+      to: options.to ?? undefined,
+      pharmacyLocationId: options.pharmacyLocationId ?? undefined,
+      limit: options.limit ?? undefined,
+    });
+  }
+
   markDelivered(dispenseId: string, receivedByUserId: string, notes: string | null): Observable<void> {
     return this.apiClient.put<void>(`/pharmacy/fulfilment/dispenses/${dispenseId}/delivered`, {
       receivedByUserId,
@@ -229,6 +256,23 @@ export class QueueService {
 
   recordReturn(request: RecordReturnRequest, idempotencyKey: string): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/pharmacy/returns', request, idempotencyKey);
+  }
+
+  /**
+   * The return-eligibility policy (spec §28; HIS-093). Its query and command have existed since
+   * HIS-093 and had no controller route until HIS-107, so the rule that decides whether a dose can
+   * go back on the shelf was settable only by writing to the database.
+   */
+  returnEligibilityPolicy(facilityId: string | null = null): Observable<ReturnEligibilityPolicy> {
+    return this.apiClient.get<ReturnEligibilityPolicy>('/pharmacy/returns/policy', {
+      facilityId: facilityId ?? undefined,
+    });
+  }
+
+  saveReturnEligibilityPolicy(
+    policy: Omit<ReturnEligibilityPolicy, 'id' | 'scopeSource'>,
+  ): Observable<{ id: string }> {
+    return this.apiClient.put<{ id: string }>('/pharmacy/returns/policy', policy);
   }
 
   fulfilment(pharmacyOrderId: string): Observable<OrderFulfilmentReconciliation> {

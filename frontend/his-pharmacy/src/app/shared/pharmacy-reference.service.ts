@@ -32,12 +32,21 @@ export type PharmacyLookupCatalog =
   | 'reason-pharmacy-return'
   | 'reason-controlled-discrepancy'
   | 'reason-preparation-rejection'
+  | 'reason-acceptance-rejection'
   | 'preparation-safety-check'
+  | 'oncology-dose-deviation'
   | 'bsa-formula'
   | 'nutrition-component-type'
   | 'reason-medication-shortage'
   | 'reason-medication-substitution'
-  | 'reason-lot-override';
+  | 'reason-lot-override'
+  | 'reason-counseling-not-given'
+  | 'counseling-topic'
+  | 'antimicrobial-indication'
+  | 'reason-antimicrobial-stop'
+  | 'reason-reconciliation-change'
+  | 'identification-type'
+  | 'patient-relationship';
 
 /** An Inventory unit of measure, for the quantities a compounding formula is written in. */
 export interface PharmacyUnitOfMeasure {

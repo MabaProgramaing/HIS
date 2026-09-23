@@ -1,6 +1,11 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
+using GreenLand.Application.Features.Pharmacy.Acceptance;
+using GreenLand.Application.Features.Pharmacy.Cds;
+using GreenLand.Application.Features.Pharmacy.ColdChain;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
+using GreenLand.Application.Features.Pharmacy.HighAlert;
+using GreenLand.Application.Features.Pharmacy.Outpatient;
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Tests.TestDoubles;
@@ -19,20 +24,65 @@ namespace GreenLand.Application.Tests.Features.Pharmacy;
 /// </summary>
 internal static class PharmacyTestData
 {
+    /// <summary>The decision-support seam the verify handler takes (HIS-087), wired on the fixture's context.</summary>
+    internal static DecisionSupportGateway DecisionSupport(SqliteInMemoryFixture fixture) =>
+        new(fixture.DbContext, NullLogger<DecisionSupportGateway>.Instance);
+
+    internal static DecisionSupportGateway DecisionSupport(PostgresFixture fixture) =>
+        new(fixture.DbContext, NullLogger<DecisionSupportGateway>.Instance);
+
+    /// <summary>The governed presentation rules the verify handler takes (HIS-087).</summary>
+    /// <summary>The return rules (HIS-093); with no row configured it resolves the built-in figures.</summary>
+    internal static ReturnEligibilityPolicyResolver ReturnPolicies(SqliteInMemoryFixture fixture) => new(fixture.DbContext);
+
+    internal static ReturnEligibilityPolicyResolver ReturnPolicies(PostgresFixture fixture) => new(fixture.DbContext);
+
+    internal static CdsRuleResolver CdsRules(SqliteInMemoryFixture fixture) => new(fixture.DbContext);
+
+    internal static CdsRuleResolver CdsRules(PostgresFixture fixture) => new(fixture.DbContext);
+
+    /// <summary>The high-alert policy resolver the finalize handler takes (HIS-086), wired on the fixture's context.</summary>
+    internal static HighAlertPolicyResolver HighAlertPolicies(SqliteInMemoryFixture fixture) => new(fixture.DbContext);
+
+    internal static HighAlertPolicyResolver HighAlertPolicies(PostgresFixture fixture) => new(fixture.DbContext);
+
+    /// <summary>The outpatient refill gate the finalize handler takes (HIS-083), wired on the fixture's context.</summary>
+    internal static OutpatientRefillGate RefillGate(SqliteInMemoryFixture fixture, IDateTimeProvider clock) =>
+        new(fixture.DbContext, new OutpatientDispensingPolicyResolver(fixture.DbContext), clock);
+
+    internal static OutpatientRefillGate RefillGate(PostgresFixture fixture, IDateTimeProvider clock) =>
+        new(fixture.DbContext, new OutpatientDispensingPolicyResolver(fixture.DbContext), clock);
+
     /// <summary>The reservation service the verify and finalize handlers take (HIS-074), wired on the fixture's context.</summary>
     internal static PharmacyReservationService Reservations(SqliteInMemoryFixture fixture, IDateTimeProvider clock) =>
-        Reservations(fixture.DbContext, fixture.ConcurrencyLock, clock);
+        Reservations(fixture.DbContext, fixture.ConcurrencyLock, clock, fixture.DocumentNumberGenerator);
 
     internal static PharmacyReservationService Reservations(PostgresFixture fixture, IDateTimeProvider clock) =>
-        Reservations(fixture.DbContext, fixture.ConcurrencyLock, clock);
+        Reservations(fixture.DbContext, fixture.ConcurrencyLock, clock, fixture.DocumentNumberGenerator);
 
-    private static PharmacyReservationService Reservations(ApplicationDbContext db, IInventoryConcurrencyLock concurrencyLock, IDateTimeProvider clock) =>
+    /// <summary>
+    /// Wired on a bare context rather than a fixture, for tests that build several contexts over one
+    /// connection to make two concurrent writers (HIS-128).
+    /// </summary>
+    internal static PharmacyReservationService Reservations(ApplicationDbContext db, IDateTimeProvider clock) =>
+        Reservations(db, new NoOpInventoryConcurrencyLock(), clock, new DocumentNumberGenerator(db, clock));
+
+    internal static DecisionSupportGateway DecisionSupport(ApplicationDbContext db) =>
+        new(db, NullLogger<DecisionSupportGateway>.Instance);
+
+    internal static CdsRuleResolver CdsRules(ApplicationDbContext db) => new(db);
+
+    private static PharmacyReservationService Reservations(
+        ApplicationDbContext db,
+        IInventoryConcurrencyLock concurrencyLock,
+        IDateTimeProvider clock,
+        IDocumentNumberGenerator documentNumberGenerator) =>
         new(
             db,
-            new InventoryStockGateway(db, concurrencyLock, clock),
+            new InventoryStockGateway(db, concurrencyLock, clock, documentNumberGenerator),
             new PharmacyReservationPolicyResolver(db),
             new PharmacyUnitConversionService(db),
-            new LotSelectionService(db, new PharmacyUnitConversionService(db), new LotSelectionPolicyResolver(db), clock),
+            new LotSelectionService(db, new PharmacyUnitConversionService(db), new LotSelectionPolicyResolver(db), new PharmaceuticalAcceptanceGate(db), new ColdChainGate(db), clock),
             clock,
             NullLogger<PharmacyReservationService>.Instance);
 

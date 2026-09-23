@@ -192,3 +192,36 @@ public sealed class RadiologyStudyDefinitionConfiguration : IEntityTypeConfigura
         builder.HasIndex(r => r.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }
 }
+
+/// <summary>
+/// The dosing meaning of a frequency catalogue item (HIS-105). Separate from
+/// <see cref="ClinicalCatalogItemConfiguration"/> because the catalogue row is generic and shared by
+/// every clinical coded list; see <see cref="FrequencyDefinition"/> for why.
+/// </summary>
+public sealed class FrequencyDefinitionConfiguration : IEntityTypeConfiguration<FrequencyDefinition>
+{
+    public void Configure(EntityTypeBuilder<FrequencyDefinition> builder)
+    {
+        builder.ToTable("FrequencyDefinitions", "emr");
+        builder.HasKey(f => f.Id);
+
+        builder.Property(f => f.ClinicalCatalogItemId).IsRequired();
+        builder.Property(f => f.AdministrationsPerCycle).IsRequired();
+        builder.Property(f => f.CycleHours).IsRequired();
+        builder.Property(f => f.IsAsNeeded).IsRequired();
+
+        builder.Property(f => f.CreatedAt).IsRequired();
+        builder.Property(f => f.RowVersion).IsConcurrencyToken();
+
+        // Computed from the stored columns; nothing to persist.
+        builder.Ignore(f => f.AdministrationsPerDay);
+        builder.Ignore(f => f.IntervalHours);
+
+        builder.HasOne(f => f.CatalogItem).WithMany()
+            .HasForeignKey(f => f.ClinicalCatalogItemId).OnDelete(DeleteBehavior.Cascade);
+
+        // One definition per item: two would make "what does BID mean" a question with two answers.
+        builder.HasIndex(f => f.ClinicalCatalogItemId).IsUnique();
+        builder.HasIndex(f => f.IsDeleted).HasFilter("\"IsDeleted\" = false");
+    }
+}

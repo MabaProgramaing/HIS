@@ -1,5 +1,6 @@
 using System.Globalization;
 using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Features.Pharmacy.Labels;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Domain.Entities.Inventory;
@@ -63,7 +64,17 @@ public sealed record DispenseLabelDto(
     DateTimeOffset? DispensedAt,
     string? Gtin,
     string Gs1ElementString,
-    string Gs1Payload);
+    string Gs1Payload,
+    /// <summary>Derived from the medicine and where it is going, never chosen by whoever prints (spec §26).</summary>
+    PharmacyLabelClass LabelClass,
+    /// <summary>The pharmacy template this rendered through; null when none is configured for the class.</summary>
+    Guid? PharmacyTemplateId,
+    string? PharmacyTemplateCode,
+    LabelLanguageOrder LanguageOrder,
+    /// <summary>True when no pharmacy template exists for the class and every block was rendered.</summary>
+    bool UsedFallback,
+    /// <summary>What will actually print, in order, already in the template's language order.</summary>
+    IReadOnlyList<RenderedLabelBlockDto> Blocks);
 
 public sealed record DispenseLabelSheetDto(
     DispenseLabelTemplateDto Template,
@@ -171,7 +182,18 @@ public sealed record GetDispenseLabelsQuery(Guid DispenseId, IReadOnlyList<Guid>
     public string PermissionCode => LabelPermission;
 }
 
-public sealed class GetDispenseLabelsQueryHandler(IApplicationDbContext dbContext)
+/// <summary>
+/// Reads the labels for a dispense (spec §26).
+///
+/// Two templates are in play and they own different things (HIS-103). Inventory's
+/// <c>LabelTemplate</c> owns the <em>stock</em>: the label's geometry and its symbology, because that
+/// table also prints shelf labels and is what the printer is configured against. Pharmacy's
+/// <see cref="PharmacyLabelTemplate"/> owns the <em>content</em>: which blocks a label of this class
+/// carries and which language leads. They are not merged, because a shelf label has no patient and a
+/// patient label has no bin location.
+/// </summary>
+public sealed class GetDispenseLabelsQueryHandler(
+    IApplicationDbContext dbContext, IPharmacyLabelTemplateResolver labelTemplates)
     : IRequestHandler<GetDispenseLabelsQuery, Result<DispenseLabelSheetDto>>
 {
     public async Task<Result<DispenseLabelSheetDto>> Handle(GetDispenseLabelsQuery request, CancellationToken cancellationToken)
@@ -246,6 +268,7 @@ public sealed class GetDispenseLabelsQueryHandler(IApplicationDbContext dbContex
                         c.GenericNameAr,
                         c.StrengthDisplay,
                         c.IsHighAlert,
+                        c.IsHazardous,
                         IsLasa = c.LasaGroupItemId != null,
                         c.IsControlled,
                         c.RequiresRefrigeration,
@@ -265,6 +288,33 @@ public sealed class GetDispenseLabelsQueryHandler(IApplicationDbContext dbContex
         var patientName = patient is null ? string.Empty : $"{patient.FirstName} {patient.LastName}".Trim();
         var labels = new List<DispenseLabelDto>();
 
+        // The facility behind this pharmacy, so a facility's own template for a class wins.
+        var facilityId = await dbContext.PharmacyLocations.AsNoTracking()
+            .Where(l => l.Id == dispense.PharmacyLocationId)
+            .Select(l => dbContext.Warehouses.Where(w => w.Id == l.WarehouseId).Select(w => w.FacilityId).FirstOrDefault())
+            .FirstOrDefaultAsync(cancellationToken);
+
+        // Whether this dispense came out of the compounding room, and of what kind. The class follows
+        // the medicine and the preparation, not the person pressing print.
+        var compounding = await dbContext.CompoundingOrders.AsNoTracking()
+            .Where(co => co.PharmacyOrderId == dispense.PharmacyOrderId)
+            .Select(co => new
+            {
+                CompoundingType = dbContext.CompoundingFormulaVersions
+                    .Where(v => v.Id == co.CompoundingFormulaVersionId)
+                    .Select(v => dbContext.CompoundingFormulas
+                        .Where(f => f.Id == v.CompoundingFormulaId)
+                        .Select(f => (CompoundingType?)f.CompoundingType)
+                        .FirstOrDefault())
+                    .FirstOrDefault(),
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var isOutpatient = await dbContext.OutpatientPrescriptions.AsNoTracking()
+            .AnyAsync(op => op.PharmacyOrderId == dispense.PharmacyOrderId, cancellationToken);
+
+        var resolved = new Dictionary<PharmacyLabelClass, PharmacyLabelTemplate?>();
+
         for (var index = 0; index < lines.Count; index++)
         {
             var line = lines[index];
@@ -276,6 +326,67 @@ public sealed class GetDispenseLabelsQueryHandler(IApplicationDbContext dbContex
             var serial = DispenseLabelGs1.Serial(dispense.Number, ordinal);
             var gtin = DispenseLabelGs1.Gtin14(line.Product?.GlobalTradeItemNumber ?? line.ItemGtin);
             var (elementString, payload) = DispenseLabelGs1.Compose(gtin, line.LotNumber, line.ExpiryDate, serial);
+
+            var isHazardous = (line.Concept?.IsHazardous ?? false)
+                || compounding?.CompoundingType is CompoundingType.Hazardous;
+
+            var labelClass = LabelClassRules.ForLine(
+                isHazardous: isHazardous,
+                isControlled: line.Concept?.IsControlled ?? false,
+                isCompounded: compounding is not null,
+                isIvAdmixture: compounding?.CompoundingType is CompoundingType.IvAdmixture,
+                isOutpatient: isOutpatient);
+
+            if (!resolved.TryGetValue(labelClass, out var pharmacyTemplate))
+            {
+                pharmacyTemplate = await labelTemplates.ResolveAsync(labelClass, facilityId, cancellationToken);
+                resolved[labelClass] = pharmacyTemplate;
+            }
+
+            var content = new LabelContent(
+                patientName,
+                patient?.Mrn,
+                null,
+                line.Concept?.GenericNameEn ?? string.Empty,
+                line.Concept?.GenericNameAr,
+                line.Concept?.StrengthDisplay,
+                line.Concept?.DoseForm,
+                line.Concept?.DoseFormAr,
+                line.Quantity,
+                order?.DoseDisplay,
+                order?.FrequencyDisplay,
+                order?.Route.ToString(),
+                order?.Instructions,
+                line.LotNumber,
+                line.ExpiryDate,
+                beyondUseDate,
+                line.Concept?.RequiresRefrigeration ?? false,
+                isHazardous,
+                locationName,
+                null,
+                serial);
+
+            IReadOnlyList<RenderedLabelBlockDto> blocks;
+
+            if (pharmacyTemplate is null)
+            {
+                // No template for this class: every block the data supports, which is what this query
+                // did before HIS-103. A fallback by decision rather than by omission.
+                blocks = PharmacyLabelRenderer.RenderFallback(content);
+            }
+            else if (PharmacyLabelRenderer.Check(pharmacyTemplate) is { } problem)
+            {
+                // Saving such a template is refused; a row that predates the rule is not. A hazardous
+                // label with no warning is the thing the class exists to guarantee, so it does not print.
+                return Result.Failure<DispenseLabelSheetDto>(Error.Conflict(
+                    "LabelTemplate.MandatoryBlockMissing",
+                    $"The {problem.LabelClass} label template is missing {string.Join(", ", problem.MissingMandatoryBlocks)}. "
+                    + "Fix the template before printing."));
+            }
+            else
+            {
+                blocks = PharmacyLabelRenderer.Render(pharmacyTemplate, content);
+            }
 
             labels.Add(new DispenseLabelDto(
                 dispense.Id,
@@ -310,7 +421,13 @@ public sealed class GetDispenseLabelsQueryHandler(IApplicationDbContext dbContex
                 dispense.FinalizedAt,
                 gtin,
                 elementString,
-                payload));
+                payload,
+                labelClass,
+                pharmacyTemplate?.Id,
+                pharmacyTemplate?.Code,
+                pharmacyTemplate?.LanguageOrder ?? LabelLanguageOrder.EnglishFirst,
+                pharmacyTemplate is null,
+                blocks));
         }
 
         return Result.Success(new DispenseLabelSheetDto(template, templates, labels));

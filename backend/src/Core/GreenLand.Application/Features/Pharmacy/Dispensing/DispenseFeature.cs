@@ -5,6 +5,10 @@ using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
+using GreenLand.Application.Features.Pharmacy.Credentials;
+using GreenLand.Application.Features.Pharmacy.HighAlert;
+using GreenLand.Application.Features.Pharmacy.Outpatient;
+using GreenLand.Application.Features.Pharmacy.Substitution;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
@@ -51,6 +55,8 @@ public sealed record DispenseDto(
     DateTimeOffset? FinalizedAt,
     string? Notes,
     string? StockCommitError,
+    int StockIssueAttemptCount,
+    DateTimeOffset? LastStockIssueAttemptAt,
     Guid? ReversalOfDispenseId,
     DateTimeOffset? ReversedAt,
     Guid? ReversedByUserId,
@@ -202,6 +208,8 @@ internal static class DispenseReader
             d.FinalizedAt,
             d.Notes,
             d.StockCommitError,
+            d.StockIssueAttemptCount,
+            d.LastStockIssueAttemptAt,
             d.ReversalOfDispenseId,
             d.ReversedAt,
             d.ReversedByUserId,
@@ -311,7 +319,18 @@ public sealed record FinalizeDispenseCommand(
     Guid PharmacyLocationId,
     IReadOnlyList<DispenseLineInput> Lines,
     Guid? CheckedByUserId = null,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null,
+    /* HIS-082: the coded reason for dispensing against a discontinued order (spec §24). */
+    Guid? RetrospectiveCorrectionReasonItemId = null,
+    /* HIS-083: the coded reason for filling past a refill-too-soon or duplicate refusal (spec §13). */
+    Guid? RefillOverrideReasonItemId = null,
+    /* HIS-086: medicines whose barcode was scanned and matched at the counter (spec §21). */
+    IReadOnlyList<Guid>? BarcodeConfirmedProductIds = null,
+    /* HIS-086: look-alike medicines the dispenser confirmed in words -- "this one, not its neighbour". */
+    IReadOnlyList<Guid>? LookAlikeConfirmedProductIds = null,
+    /* HIS-086: the coded reason for proceeding without a control the policy asked for. */
+    Guid? HighAlertOverrideReasonItemId = null,
+    string? HighAlertOverrideComment = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "pharmacy:dispensing:dispense";
 
@@ -347,19 +366,34 @@ public sealed class FinalizeDispenseCommandHandler(
     IDateTimeProvider clock,
     IPharmacyUnitConversionService unitConversions,
     ILotSelectionService lotSelection,
-    IPharmacyReservationService reservations) : IRequestHandler<FinalizeDispenseCommand, Result<Guid>>
+    IPharmacyReservationService reservations,
+    IOutpatientRefillGate refillGate,
+    IHighAlertPolicyResolver highAlertPolicies) : IRequestHandler<FinalizeDispenseCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(FinalizeDispenseCommand request, CancellationToken cancellationToken)
     {
         if (currentUser.UserId is not { } pharmacistId)
             return Result.Failure<Guid>(Error.Unauthorized("Auth.Unauthenticated", "The current user could not be identified."));
 
+        // Same gate as verification (spec §42; HIS-098): the licence is what makes the act lawful.
+        if (await PharmacyCredentialGate.CheckAsync(
+                dbContext, pharmacistId, DateOnly.FromDateTime(clock.UtcNow.UtcDateTime), cancellationToken)
+            is { } credentialBlock)
+        {
+            return Result.Failure<Guid>(credentialBlock);
+        }
+
         var order = await dbContext.PharmacyOrders.FirstOrDefaultAsync(o => o.Id == request.PharmacyOrderId, cancellationToken);
 
         if (order is null)
             return Result.Failure<Guid>(Error.NotFound("PharmacyOrder.NotFound", "The requested pharmacy order does not exist."));
 
-        var guard = await CheckOrderIsDispensableAsync(order, request, cancellationToken);
+        // The outpatient rules, if this order is a prescription: too soon, duplicate elsewhere,
+        // expired, exhausted (spec §13; HIS-083). An inpatient order has no prescription and the
+        // check comes back as "does not apply".
+        var refill = await refillGate.CheckAsync(order, null, cancellationToken);
+
+        var guard = await CheckOrderIsDispensableAsync(order, request, refill, cancellationToken);
         if (guard is not null)
             return Result.Failure<Guid>(guard);
 
@@ -390,6 +424,18 @@ public sealed class FinalizeDispenseCommandHandler(
 
         var products = productsResult.Value;
 
+        // What this facility asks for before a high-alert, controlled, hazardous or look-alike
+        // medicine leaves the counter, and whether it has been done (spec §21; HIS-086).
+        var controlsResult = await HighAlertEnforcement.EvaluateAsync(
+            dbContext, highAlertPolicies, request, order, location,
+            products.Values.Select(p => new HighAlertProduct(p.Id, p.MedicationConceptId, p.IsControlled, p.IsHazardous, p.IsHighAlert)).ToList(),
+            clock.UtcNow, cancellationToken);
+
+        if (controlsResult.IsFailure)
+            return Result.Failure<Guid>(controlsResult.FirstError);
+
+        var controls = controlsResult.Value;
+
         var number = await documentNumberGenerator.GenerateAsync("DISP", cancellationToken);
 
         Dispense dispense;
@@ -398,7 +444,8 @@ public sealed class FinalizeDispenseCommandHandler(
         {
             dispense = Dispense.Create(
                 number, order.Id, order.PatientId, order.EncounterId, request.PharmacyLocationId,
-                pharmacistId, request.CheckedByUserId, request.Notes);
+                pharmacistId, request.CheckedByUserId, request.Notes,
+                retrospectiveCorrectionReasonItemId: request.RetrospectiveCorrectionReasonItemId);
         }
         catch (ArgumentException ex)
         {
@@ -408,6 +455,7 @@ public sealed class FinalizeDispenseCommandHandler(
         await unitOfWork.Repository<Dispense>().AddAsync(dispense, cancellationToken);
 
         var lines = new List<DispenseLine>();
+        var allocations = new List<LotAllocation>();
         var heldLineIds = new HashSet<Guid>();
 
         var alternativeTypes = await LoadAlternativeTypesAsync(order, products.Values, cancellationToken);
@@ -450,9 +498,15 @@ public sealed class FinalizeDispenseCommandHandler(
                               && (input.StockLotId is null || input.StockLotId == hold.StockLotId)
                               && stockQuantity.Value <= hold.RemainingQuantity;
 
+            // A held line's lot is the hold's lot and its quantity is already reserved, so there is
+            // nothing to spread: one share, as before.
             var lotDecision = drawsOnHold
-                ? Result.Success(new LotDecision(hold!.StockLotId ?? Guid.Empty, IsOverride: false))
-                : await DecideLotAsync(product.Id, request.PharmacyLocationId, order.Id, input, cancellationToken);
+                ? Result.Success(LotDecision.Single(hold!.StockLotId ?? Guid.Empty, isOverride: false) with
+                {
+                    Shares = [new LotShare(hold!.StockLotId ?? Guid.Empty, stockQuantity.Value, 1, null, null)],
+                })
+                : await DecideLotAsync(
+                    product.Id, request.PharmacyLocationId, order.Id, input, stockQuantity.Value, cancellationToken);
             if (lotDecision.IsFailure)
                 return Result.Failure<Guid>(lotDecision.FirstError);
 
@@ -462,7 +516,7 @@ public sealed class FinalizeDispenseCommandHandler(
                 product.Id,
                 product.InventoryItemId,
                 dispensingQuantity.Value,
-                lotDecision.Value.StockLotId == Guid.Empty ? null : lotDecision.Value.StockLotId,
+                lotDecision.Value.PrimaryStockLotId == Guid.Empty ? null : lotDecision.Value.PrimaryStockLotId,
                 isLotOverride: lotDecision.Value.IsOverride,
                 lotOverrideReasonItemId: lotDecision.Value.IsOverride ? input.LotOverrideReasonItemId : null,
                 lotOverrideComment: lotDecision.Value.IsOverride ? input.LotOverrideComment : null,
@@ -472,93 +526,209 @@ public sealed class FinalizeDispenseCommandHandler(
                 substitutionApprovedByUserId: isSubstitution ? input.SubstitutionApprovedByUserId : null);
 
             line.SetUnits(profile.Value.DefaultUnitOfMeasureId, stockQuantity.Value);
+
+            // The split is recorded on the line before the stock is committed, so the issue loop has
+            // one row to post against per lot and a retry reconciles to the same rows (HIS-106).
+            if (lotDecision.Value.PrimaryStockLotId != Guid.Empty)
+                allocations.AddRange(line.AllocateLots(lotDecision.Value.Shares));
+
             lines.Add(line);
 
             if (drawsOnHold)
                 heldLineIds.Add(line.Id);
         }
 
-        dispense.BeginStockCommit();
-
-        foreach (var line in lines)
-        {
-            // Held stock is converted straight out of the Reserved bucket (idempotent on the line's
-            // source key, so a retried finalize reconciles to the issue already posted); anything
-            // else is an ordinary issue from the shelf.
-            var issue = heldLineIds.Contains(line.Id) && hold is not null
-                ? await stockGateway.ConvertReservationToIssueAsync(
-                    new ReservationIssueRequest(hold.Id, line.StockQuantity ?? line.Quantity, line.StockSourceKey, ReasonCode: "PHARMACY-DISPENSE"),
-                    cancellationToken)
-                : await stockGateway.IssueAsync(
-                    new StockIssueRequest(
-                        line.InventoryItemId,
-                        location.WarehouseId,
-                        line.StockQuantity ?? line.Quantity,
-                        line.StockSourceKey,
-                        ReasonCode: "PHARMACY-DISPENSE",
-                        StockLotId: line.StockLotId,
-                        LocationId: location.WarehouseLocationId),
-                    cancellationToken);
-
-            // Failing the whole command rolls the transaction back, so no line, no partial issue and
-            // no order-quantity change survives a stock refusal (spec §24, §51).
-            if (issue.IsFailure)
-                return Result.Failure<Guid>(issue.FirstError);
-
-            line.AttachInventoryTransaction(issue.Value);
-        }
-
-        // The lot/expiry snapshot is taken after the issue, from the lots the gateway actually drew
-        // on, so the traceability on the line matches the ledger rather than the request.
-        await StampLotDetailsAsync(lines, cancellationToken);
-
+        dispense.BeginStockCommit(clock.UtcNow);
         dbContext.DispenseLines.AddRange(lines);
 
-        var totalQuantity = lines.Sum(l => l.Quantity);
-        order.RecordDispensed(totalQuantity, clock.UtcNow);
+        // Children of lines that are themselves Added cascade, but these are added explicitly for the
+        // same reason every other child in this codebase is: the Id is assigned in the entity, so a
+        // line that is already tracked would have its allocations inferred Modified (HIS-104).
+        dbContext.DispenseLineLotAllocations.AddRange(allocations);
 
-        // Whatever the hold still has after this dispense goes back to the shelf once the order is
-        // complete; a partial dispense keeps the remainder held for the next one.
-        if (hold is not null && order.IsClosed)
-            await reservations.ReleaseForOrderAsync(order, expired: false, cancellationToken);
-        else if (hold is not null && heldLineIds.Count > 0)
+        foreach (var taken in controls.Overrides)
         {
-            var remaining = await stockGateway.GetReservationAsync(hold.Id, cancellationToken);
-            if (remaining is null || remaining.Status != ReservationStatus.Active)
-                order.ClearReservation();
+            dbContext.HighAlertOverrides.Add(HighAlertOverride.Create(
+                dispense.Id, taken.MedicationConceptId, request.PharmacyLocationId, taken.MedicationClass,
+                taken.Control, taken.ReasonItemId, pharmacistId, clock.UtcNow, request.HighAlertOverrideComment));
         }
 
-        dispense.CompleteStockCommit(clock.UtcNow, order.Status is PharmacyOrderStatus.Dispensed);
-
-        // The controlled-drug register is posted inside this transaction: a custody record that could
-        // lag behind the shelf would be worse than none (spec §22).
-        await controlledDrugRegistrar.RecordDispenseAsync(
-            request.PharmacyLocationId, order.PatientId, order.Id, lines,
-            pharmacistId, request.CheckedByUserId, clock.UtcNow, cancellationToken);
-
-        // One chargeable fact per line, keyed by the line, so Billing dedupes on source identity
-        // rather than guessing (spec §41). Staged in the outbox inside this same transaction.
-        foreach (var line in lines)
+        // The fill is counted here rather than by a listener: how many fills a prescription has left
+        // is not advisory, and it has to move in the same transaction as the dispense that consumed
+        // it (spec §13; HIS-083).
+        if (refill.Prescription is { } prescribed)
         {
-            var product = products[line.MedicationProductId];
-            dispense.RaiseLineCharged(
-                line.Id, line.MedicationConceptId, product.MedicationCode, line.MedicationProductId,
-                line.InventoryItemId, line.Quantity, line.InventoryTransactionId);
+            var prescription = await dbContext.OutpatientPrescriptions
+                .FirstAsync(x => x.Id == prescribed.Id, cancellationToken);
+
+            prescription.RecordFill(clock.UtcNow);
+
+            dbContext.OutpatientPrescriptionFills.Add(OutpatientPrescriptionFill.Create(
+                prescription.Id,
+                dispense.Id,
+                prescription.FillsUsed,
+                lines.Sum(l => l.Quantity),
+                clock.UtcNow,
+                pharmacistId,
+                prescription.DaysSupply,
+                refill.IsBlocked ? refill.Block : null,
+                refill.IsBlocked ? request.RefillOverrideReasonItemId : null));
+        }
+
+        var codes = products.ToDictionary(p => p.Key, p => p.Value.MedicationCode);
+
+        try
+        {
+            await StockIssuer.IssueAsync(
+                new StockIssuer.Context(dbContext, stockGateway, controlledDrugRegistrar, reservations, clock),
+                dispense, order, location.WarehouseId, location.WarehouseLocationId, lines, heldLineIds, hold,
+                pharmacistId, request.CheckedByUserId, codes, cancellationToken);
+        }
+        catch (ControlledCustodyRefusedException ex)
+        {
+            // The custody matrix refused this person for this schedule here (spec §22; HIS-090).
+            // Nothing is saved: the stock issue and its register entry are one decision.
+            return Result.Failure<Guid>(Error.Forbidden("ControlledAuthorization.NotAuthorized", ex.Message));
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
+        // A refusal is not a failure of the command: the dispense is on record in StockIssuePending
+        // with the reason, the lines that issued stand, and "Retry issue" sends the rest (spec §24).
         return Result.Success(dispense.Id);
     }
 
+    /// <summary>Dispensing against a discontinued order is its own permission, held by few (spec §24).</summary>
+    public const string RetrospectiveCorrectionPermission = "pharmacy:dispensing:retrospective-correction";
+
+    /// <summary>The coded reasons a retrospective correction may give.</summary>
+    public const string RetrospectiveCorrectionReasonCatalog = "reason-retrospective-dispense";
+
+    /// <summary>
+    /// The §13 refill rules at the dispensing boundary (HIS-083). A refusal a pharmacist may not
+    /// judge -- expired, not yet valid, no fills left -- is final: only the prescriber can write
+    /// another prescription. A refusal they can judge, too-soon or a duplicate elsewhere, takes the
+    /// override permission and a coded reason, and the reason is stored on the fill so the pharmacy
+    /// can count how often its own tolerance is being filled past.
+    /// </summary>
+    private async Task<Error?> CheckRefillAsync(
+        FinalizeDispenseCommand request, RefillCheck refill, CancellationToken cancellationToken)
+    {
+        if (!refill.Applies)
+        {
+            return request.RefillOverrideReasonItemId is null
+                ? null
+                : Error.Validation(
+                    "Dispense.RefillOverrideNotApplicable",
+                    "A refill override belongs only to a dispense against an outpatient prescription.");
+        }
+
+        if (!refill.IsBlocked)
+        {
+            return request.RefillOverrideReasonItemId is null
+                ? null
+                : Error.Validation(
+                    "Dispense.RefillOverrideNotApplicable",
+                    "This prescription may be filled; there is nothing to override.");
+        }
+
+        if (!refill.IsOverridable)
+        {
+            return Error.Conflict(
+                $"Dispense.Refill{refill.Block}",
+                RefillRefusal(refill));
+        }
+
+        if (request.RefillOverrideReasonItemId is not { } reasonItemId)
+            return Error.Conflict($"Dispense.Refill{refill.Block}", RefillRefusal(refill));
+
+        if (!currentUser.HasPermission(RefillOverridePermission))
+        {
+            return Error.Forbidden(
+                "Dispense.RefillOverrideNotAllowed",
+                "Filling past this refusal needs the refill-override permission.");
+        }
+
+        var reasonIsValid = await dbContext.ClinicalCatalogItems.AsNoTracking()
+            .AnyAsync(
+                i => i.Id == reasonItemId && i.IsActive
+                     && dbContext.ClinicalCatalogs.Any(c => c.Id == i.CatalogId && c.Code == RefillOverrideReasonCatalog),
+                cancellationToken);
+
+        return reasonIsValid
+            ? null
+            : Error.Validation(
+                "Dispense.InvalidRefillOverrideReason", "Choose a refill-override reason from the catalogue.");
+    }
+
+    private static string RefillRefusal(RefillCheck refill) => refill.Block switch
+    {
+        RefillBlockReason.NotYetValid => "This prescription is not valid yet.",
+        RefillBlockReason.Expired => "This prescription has expired; the patient needs a new one.",
+        RefillBlockReason.NoFillsRemaining => "This prescription has no fills left.",
+        RefillBlockReason.TooSoon => refill.EarliestNextFill is { } earliest
+            ? $"Too soon: the previous supply runs to {earliest:yyyy-MM-dd}."
+            : "Too soon: not enough of the previous supply has been used.",
+        RefillBlockReason.DuplicateDispense => refill.DuplicateMedicationDisplay is { Length: > 0 } display
+            ? $"The same medicine ({display}) was already dispensed to this patient recently."
+            : "The same medicine was already dispensed to this patient recently.",
+        _ => "This prescription cannot be filled.",
+    };
+
+    /// <summary>Filling past a refill refusal is its own permission and its own coded reason (spec §13).</summary>
+    public const string RefillOverridePermission = "pharmacy:outpatient:override-refill";
+
+    /// <summary>The coded reasons a refill override may give.</summary>
+    public const string RefillOverrideReasonCatalog = "reason-refill-override";
+
     private async Task<Error?> CheckOrderIsDispensableAsync(
-        PharmacyOrder order, FinalizeDispenseCommand request, CancellationToken cancellationToken)
+        PharmacyOrder order, FinalizeDispenseCommand request, RefillCheck refill, CancellationToken cancellationToken)
     {
         if (!order.AllowsDispensing)
         {
-            return Error.Conflict(
-                "Dispense.OrderNotReady",
-                $"An order in status '{order.Status}' cannot be dispensed against.");
+            // A discontinued order is the one refusal with a way through (spec §24): a dose that
+            // physically left the shelf before the stop reached the pharmacy still has to be
+            // recorded, and the alternative -- an unrecorded dose -- is worse than a documented
+            // exception. It takes its own permission and a coded reason, so it is countable.
+            if (order.Status is not PharmacyOrderStatus.Discontinued)
+            {
+                return Error.Conflict(
+                    "Dispense.OrderNotReady",
+                    $"An order in status '{order.Status}' cannot be dispensed against.");
+            }
+
+            if (request.RetrospectiveCorrectionReasonItemId is not { } reasonItemId)
+            {
+                return Error.Conflict(
+                    "Dispense.OrderDiscontinued",
+                    "This order was discontinued. Recording a dose given before the stop needs a retrospective-correction reason.");
+            }
+
+            if (!currentUser.HasPermission(RetrospectiveCorrectionPermission))
+            {
+                return Error.Forbidden(
+                    "Dispense.RetrospectiveCorrectionNotAllowed",
+                    "Dispensing against a discontinued order needs the retrospective-correction permission.");
+            }
+
+            var reasonIsValid = await dbContext.ClinicalCatalogItems.AsNoTracking()
+                .AnyAsync(
+                    i => i.Id == reasonItemId && i.IsActive
+                         && dbContext.ClinicalCatalogs.Any(c => c.Id == i.CatalogId && c.Code == RetrospectiveCorrectionReasonCatalog),
+                    cancellationToken);
+
+            if (!reasonIsValid)
+            {
+                return Error.Validation(
+                    "Dispense.InvalidRetrospectiveCorrectionReason",
+                    "Choose a retrospective-correction reason from the catalogue.");
+            }
+        }
+        else if (request.RetrospectiveCorrectionReasonItemId is not null)
+        {
+            return Error.Validation(
+                "Dispense.RetrospectiveCorrectionNotApplicable",
+                "A retrospective-correction reason belongs only to a dispense against a discontinued order.");
         }
 
         if (order.MedicationConceptId is null)
@@ -582,6 +752,9 @@ public sealed class FinalizeDispenseCommandHandler(
         if (openClarifications)
             return Error.Conflict("Dispense.OpenClarification", "This order has an unanswered prescriber clarification.");
 
+        if (await CheckRefillAsync(request, refill, cancellationToken) is { } refillError)
+            return refillError;
+
         var requestedTotal = request.Lines.Sum(l => l.Quantity);
 
         if (order.RemainingQuantity is { } remaining && requestedTotal > remaining)
@@ -594,7 +767,18 @@ public sealed class FinalizeDispenseCommandHandler(
         return null;
     }
 
-    private sealed record LotDecision(Guid StockLotId, bool IsOverride);
+    /// <summary>
+    /// Which lots this line draws on, in the policy's own order. One share is the ordinary case; more
+    /// than one happens when no single eligible lot covers the quantity (HIS-106).
+    /// </summary>
+    private sealed record LotDecision(IReadOnlyList<LotShare> Shares, bool IsOverride)
+    {
+        public static LotDecision Single(Guid stockLotId, bool isOverride, string? lotNumber = null, DateOnly? expiry = null) =>
+            new([new LotShare(stockLotId, 0m, 1, lotNumber, expiry)], isOverride);
+
+        /// <summary>The primary lot, for the line's own snapshot columns.</summary>
+        public Guid PrimaryStockLotId => Shares.Count > 0 ? Shares[0].StockLotId : Guid.Empty;
+    }
 
     /// <summary>
     /// Turns the pharmacist's lot input into the lot that will be issued (spec §10). No lot named:
@@ -604,7 +788,7 @@ public sealed class FinalizeDispenseCommandHandler(
     /// policy must allow lot overrides; either way a coded reason is required.
     /// </summary>
     private async Task<Result<LotDecision>> DecideLotAsync(
-        Guid productId, Guid locationId, Guid orderId, DispenseLineInput input, CancellationToken cancellationToken)
+        Guid productId, Guid locationId, Guid orderId, DispenseLineInput input, decimal stockQuantity, CancellationToken cancellationToken)
     {
         var evaluation = await lotSelection.EvaluateAsync(productId, locationId, orderId, cancellationToken);
         if (evaluation.IsFailure)
@@ -620,11 +804,35 @@ public sealed class FinalizeDispenseCommandHandler(
                     "Dispense.LotRequired", "This medication requires the pharmacist to name the lot; no lot is suggested for it."));
             }
 
-            return suggestions.SuggestedStockLotId is { } suggested
-                ? Result.Success(new LotDecision(suggested, IsOverride: false))
-                : Result.Failure<LotDecision>(Error.Validation(
+            if (suggestions.SuggestedStockLotId is null)
+            {
+                return Result.Failure<LotDecision>(Error.Validation(
                     "Dispense.NoEligibleLot",
                     $"No lot at this location keeps {suggestions.RequiredShelfLifeDays} days of shelf life for this order; choose a lot with a reason if policy allows, or transfer stock."));
+            }
+
+            // Nobody named a lot, so the policy's ranking decides -- and when the first lot is short
+            // the quantity carries on into the next one rather than being refused (HIS-106). This is
+            // the only path that spreads: a named lot means that lot.
+            var eligible = suggestions.Lots
+                .Where(l => l.IsEligible && l.AvailableQuantity > 0)
+                .Select(l => new LotCandidate(l.StockLotId, l.AvailableQuantity, l.Rank, l.LotNumber, l.ExpiryDate))
+                .ToList();
+
+            var allocation = LotAllocator.Allocate(eligible, stockQuantity);
+
+            if (!allocation.IsComplete)
+            {
+                // The numbers are in the message on purpose: "3 short of 30 across 2 lots" tells a
+                // pharmacist whether to wait for a delivery, and "insufficient stock" does not.
+                return Result.Failure<LotDecision>(Error.Conflict(
+                    "Dispense.LotsCannotCoverQuantity",
+                    $"The eligible lots at this location hold {stockQuantity - allocation.Shortfall} of the {stockQuantity} needed "
+                    + $"({allocation.Shortfall} short across {allocation.Shares.Count} lot(s)). Nothing has been dispensed; "
+                    + "transfer stock, or dispense a smaller quantity."));
+            }
+
+            return Result.Success(new LotDecision(allocation.Shares, IsOverride: false));
         }
 
         var chosen = suggestions.Lots.FirstOrDefault(l => l.StockLotId == input.StockLotId);
@@ -671,7 +879,17 @@ public sealed class FinalizeDispenseCommandHandler(
                 return Result.Failure<LotDecision>(Error.Validation("Dispense.InvalidLotOverrideReason", "The lot override reason does not exist."));
         }
 
-        return Result.Success(new LotDecision(chosen.StockLotId, isOverride));
+        // A named lot is a named lot: it is not topped up from the next one, because the pharmacist
+        // asked for this stock specifically. It is also NOT refused here when it is short -- that
+        // path belongs to Inventory, and HIS-075 settled what happens: the refusal comes back as
+        // Stock.InsufficientStock, the dispense is recorded StockIssuePending with the reason on it,
+        // and "Retry issue" re-sends the same line under the same key once the stock arrives.
+        // Refusing the command here instead would throw the dispense away along with its reason, and
+        // leave nothing to retry. (An earlier draft of HIS-106 did exactly that and broke four tests
+        // that exist to protect this behaviour.)
+        return Result.Success(new LotDecision(
+            [new LotShare(chosen.StockLotId, stockQuantity, chosen.Rank, chosen.LotNumber, chosen.ExpiryDate)],
+            isOverride));
     }
 
     /// <summary>
@@ -720,15 +938,6 @@ public sealed class FinalizeDispenseCommandHandler(
                     "This pharmacy location is not authorized to dispense hazardous medications."));
             }
 
-            // High-alert, controlled and hazardous medications need a second pharmacist to check the
-            // dispense before it leaves (spec §21, §22, §35). The entity already refuses a self-check,
-            // so requiring the field here is the whole rule.
-            if ((product.IsHighAlert || product.IsControlled || product.IsHazardous) && request.CheckedByUserId is null)
-            {
-                return Result.Failure<Dictionary<Guid, ProductRow>>(Error.Validation(
-                    "Dispense.DoubleCheckRequired",
-                    "This medication requires an independent double check by a second pharmacist."));
-            }
         }
 
         return Result.Success(products);
@@ -768,36 +977,43 @@ public sealed class FinalizeDispenseCommandHandler(
         if (!reasonValid)
             return Error.Validation("Dispense.InvalidSubstitutionReason", "The selected substitution reason is not a valid catalog entry.");
 
-        // A therapeutic interchange crosses molecules, so the relationship usually demands the
-        // prescriber's agreement -- and the governance row, not this code, decides that.
-        if (alternative.RequiresPrescriberApproval && input.SubstitutionApprovedByUserId is null)
+        // What the hospital allows for this kind of swap (spec §40; HIS-097). Where it has written
+        // no rule, the governed alternative row's own flag still decides, so a hospital with an empty
+        // rules table behaves exactly as it did before.
+        var facilityId = await dbContext.PharmacyLocations.AsNoTracking()
+            .Where(l => l.Id == request.PharmacyLocationId)
+            .Select(l => dbContext.Warehouses.Where(w => w.Id == l.WarehouseId).Select(w => w.FacilityId).FirstOrDefault())
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var decision = await SubstitutionGate.ResolveAsync(
+            dbContext,
+            order.MedicationConceptId!.Value,
+            product.MedicationConceptId,
+            alternative.AlternativeType,
+            alternative.RequiresPrescriberApproval,
+            facilityId,
+            DateOnly.FromDateTime(clock.UtcNow.UtcDateTime),
+            cancellationToken);
+
+        if (decision.Decision is SubstitutionDecision.Forbidden)
+        {
+            return Error.Conflict(
+                "Dispense.SubstitutionForbidden",
+                "This hospital does not permit that substitution. Ask the prescriber to change the order.");
+        }
+
+        // The prescriber's agreement is a row somebody answered, not a user id in the request: the
+        // old check was satisfied by whoever held the pharmacist's permission supplying their own.
+        if (decision.Decision is SubstitutionDecision.RequiresAcknowledgement
+            && !await SubstitutionGate.IsAcknowledgedAsync(
+                dbContext, order.Id, order.MedicationConceptId.Value, product.MedicationConceptId, cancellationToken))
         {
             return Error.Conflict(
                 "Dispense.SubstitutionApprovalRequired",
-                "This substitution requires the prescriber's agreement before it can be dispensed.");
+                "This substitution requires the prescriber's agreement. Raise it and dispense once they have answered.");
         }
 
         return null;
-    }
-
-    private async Task StampLotDetailsAsync(List<DispenseLine> lines, CancellationToken cancellationToken)
-    {
-        var lotIds = lines.Where(l => l.StockLotId is not null).Select(l => l.StockLotId!.Value).Distinct().ToList();
-
-        if (lotIds.Count == 0)
-            return;
-
-        var lots = await dbContext.StockLots.AsNoTracking()
-            .Where(l => lotIds.Contains(l.Id))
-            .Select(l => new { l.Id, l.LotNumber, l.ExpiryDate })
-            .ToListAsync(cancellationToken);
-
-        foreach (var line in lines.Where(l => l.StockLotId is not null))
-        {
-            var lot = lots.FirstOrDefault(l => l.Id == line.StockLotId);
-            if (lot is not null)
-                line.StampLot(lot.LotNumber, lot.ExpiryDate);
-        }
     }
 
     /// <summary>
@@ -829,4 +1045,432 @@ public sealed class FinalizeDispenseCommandHandler(
     private sealed record ProductRow(
         Guid Id, Guid MedicationConceptId, string MedicationCode, Guid InventoryItemId,
         bool IsControlled, bool IsHazardous, bool IsHighAlert);
+}
+
+// ---- Stock issue: shared by finalize and retry (HIS-075) ---------------------------------------
+
+/// <summary>
+/// Issues every line that has no Inventory transaction yet, in order, and settles the dispense:
+/// complete when all issued, <see cref="DispenseStatus.StockIssuePending"/> with the refusal when one
+/// was refused (the lines before it keep their issues; the ones after it are not attempted, so the
+/// retry sends them together). The register entries and the charge facts are raised only for the
+/// lines that issued in this attempt, so a retry never posts them twice. Every issue is idempotent
+/// on the line's source key, so a retried line that did in fact issue reconciles to its transaction.
+/// </summary>
+internal static class StockIssuer
+{
+    internal sealed record Context(
+        IApplicationDbContext DbContext,
+        IInventoryStockGateway StockGateway,
+        IControlledDrugRegistrar ControlledDrugRegistrar,
+        IPharmacyReservationService Reservations,
+        IDateTimeProvider Clock);
+
+    internal static async Task<bool> IssueAsync(
+        Context context,
+        Dispense dispense,
+        PharmacyOrder order,
+        Guid warehouseId,
+        Guid? warehouseLocationId,
+        IReadOnlyList<DispenseLine> lines,
+        IReadOnlySet<Guid> heldLineIds,
+        StockReservationSnapshot? hold,
+        Guid pharmacistId,
+        Guid? checkedByUserId,
+        IReadOnlyDictionary<Guid, string> medicationCodesByProduct,
+        CancellationToken cancellationToken)
+    {
+        var issuedNow = new List<DispenseLine>();
+        Error? refusal = null;
+
+        foreach (var line in lines.Where(l => l.InventoryTransactionId is null))
+        {
+            if (heldLineIds.Contains(line.Id) && hold is not null)
+            {
+                var held = await context.StockGateway.ConvertReservationToIssueAsync(
+                    new ReservationIssueRequest(hold.Id, line.StockQuantity ?? line.Quantity, line.StockSourceKey, ReasonCode: "PHARMACY-DISPENSE"),
+                    cancellationToken);
+
+                if (held.IsFailure)
+                {
+                    refusal = held.FirstError;
+                    break;
+                }
+
+                line.AttachInventoryTransaction(held.Value);
+
+                foreach (var allocation in line.Allocations.Where(a => a.InventoryTransactionId is null))
+                    allocation.AttachInventoryTransaction(held.Value);
+
+                issuedNow.Add(line);
+                continue;
+            }
+
+            // One movement per lot (HIS-106). The ledger never records a blended issue: a recall five
+            // years from now has to be able to say how much of THIS lot went to this patient, and an
+            // issue that averaged two lots cannot answer that.
+            //
+            // The source key is suffixed per lot so each movement keeps its own idempotency: a
+            // retried finalize reconciles lot by lot instead of seeing one key already used and
+            // skipping the rest.
+            var parts = line.Allocations.Where(a => a.InventoryTransactionId is null).OrderBy(a => a.Rank).ToList();
+
+            var requests = parts.Count > 0
+                ? parts.Select(a => (Allocation: (LotAllocation?)a, Quantity: a.Quantity, Lot: (Guid?)a.StockLotId,
+                    Key: line.Allocations.Count > 1 ? $"{line.StockSourceKey}-L{a.Rank}" : line.StockSourceKey)).ToList()
+                // A line with no allocation at all (no lot tracking on this item) issues as it always did.
+                : [(null, line.StockQuantity ?? line.Quantity, line.StockLotId, line.StockSourceKey)];
+
+            Guid? firstTransaction = null;
+
+            foreach (var (allocation, quantity, lot, key) in requests)
+            {
+                var issue = await context.StockGateway.IssueAsync(
+                    new StockIssueRequest(
+                        line.InventoryItemId, warehouseId, quantity, key,
+                        ReasonCode: "PHARMACY-DISPENSE", StockLotId: lot, LocationId: warehouseLocationId),
+                    cancellationToken);
+
+                if (issue.IsFailure)
+                {
+                    refusal = issue.FirstError;
+                    break;
+                }
+
+                allocation?.AttachInventoryTransaction(issue.Value);
+                firstTransaction ??= issue.Value;
+            }
+
+            if (refusal is not null)
+                break;
+
+            // The line's own column points at the primary lot's movement, so every reader written
+            // before allocations existed still finds a transaction; the per-lot ones are on the rows.
+            if (firstTransaction is { } transactionId)
+                line.AttachInventoryTransaction(transactionId);
+
+            issuedNow.Add(line);
+        }
+
+        // The lot/expiry snapshot is taken after the issue, from the lots the gateway actually drew
+        // on, so the traceability on the line matches the ledger rather than the request.
+        await DispenseLotStamper.StampAsync(context.DbContext, issuedNow, cancellationToken);
+
+        var now = context.Clock.UtcNow;
+
+        if (issuedNow.Count > 0)
+            order.RecordDispensed(issuedNow.Sum(l => l.Quantity), now);
+
+        // Whatever the hold still has after this dispense goes back to the shelf once the order is
+        // complete; a partial dispense keeps the remainder held for the next one.
+        if (hold is not null && order.IsClosed)
+            await context.Reservations.ReleaseForOrderAsync(order, expired: false, cancellationToken);
+        else if (hold is not null && issuedNow.Any(l => heldLineIds.Contains(l.Id)))
+        {
+            var remaining = await context.StockGateway.GetReservationAsync(hold.Id, cancellationToken);
+            if (remaining is null || remaining.Status != ReservationStatus.Active)
+                order.ClearReservation();
+        }
+
+        if (refusal is null)
+            dispense.CompleteStockCommit(now, order.Status is PharmacyOrderStatus.Dispensed);
+        else
+            dispense.MarkStockIssuePending($"{refusal.Code}: {refusal.Message}");
+
+        // The controlled-drug register is posted inside this transaction: a custody record that could
+        // lag behind the shelf would be worse than none (spec §22). Only for what moved.
+        if (issuedNow.Count > 0)
+        {
+            var registered = await context.ControlledDrugRegistrar.RecordDispenseAsync(
+                dispense.PharmacyLocationId, order.PatientId, order.Id, issuedNow, pharmacistId, checkedByUserId, now, cancellationToken);
+
+            // The custody matrix refused this person for this schedule here (HIS-090). The dispense
+            // does not proceed: a controlled movement nobody may account for must not happen.
+            if (registered.IsFailure)
+                throw new ControlledCustodyRefusedException(registered.FirstError.Message);
+        }
+
+        // One chargeable fact per issued line, keyed by the line, so Billing dedupes on source
+        // identity rather than guessing (spec §41). Staged in the outbox inside this same transaction.
+        foreach (var line in issuedNow)
+        {
+            dispense.RaiseLineCharged(
+                line.Id, line.MedicationConceptId, medicationCodesByProduct.GetValueOrDefault(line.MedicationProductId, string.Empty),
+                line.MedicationProductId, line.InventoryItemId, line.Quantity, line.InventoryTransactionId);
+        }
+
+        return refusal is null;
+    }
+}
+
+internal static class DispenseLotStamper
+{
+    internal static async Task StampAsync(IApplicationDbContext dbContext, IReadOnlyList<DispenseLine> lines, CancellationToken cancellationToken)
+    {
+        // Every lot the lines touched, allocations included -- a multi-lot line's second lot is only
+        // on its allocation rows, and an unstamped allocation is a recall lookup that comes back
+        // blank (HIS-106).
+        var lotIds = lines
+            .SelectMany(l => l.Allocations.Select(a => (Guid?)a.StockLotId).Append(l.StockLotId))
+            .Where(id => id is not null)
+            .Select(id => id!.Value)
+            .Distinct()
+            .ToList();
+
+        if (lotIds.Count == 0)
+            return;
+
+        var lots = await dbContext.StockLots.AsNoTracking()
+            .Where(l => lotIds.Contains(l.Id))
+            .Select(l => new { l.Id, l.LotNumber, l.ExpiryDate })
+            .ToDictionaryAsync(l => l.Id, cancellationToken);
+
+        foreach (var line in lines)
+        {
+            if (line.StockLotId is { } lotId && lots.TryGetValue(lotId, out var lot))
+                line.StampLot(lot.LotNumber, lot.ExpiryDate);
+
+            foreach (var allocation in line.Allocations)
+            {
+                if (lots.TryGetValue(allocation.StockLotId, out var allocated))
+                    allocation.StampLot(allocated.LotNumber, allocated.ExpiryDate);
+            }
+        }
+    }
+}
+
+// ---- Retry -----------------------------------------------------------------------------------
+
+/// <summary>
+/// Sends the unissued lines of a <see cref="DispenseStatus.StockIssuePending"/> dispense to Inventory
+/// again (spec §24, §8.1 "prevent duplicate issues on retry through idempotency keys"): the same
+/// line keys, the same lots decided at finalize, the same hold. A dispense that is no longer
+/// pending is a no-op success -- a second click, or a click after another user's retry, changes
+/// nothing. A refusal leaves it pending with the new reason and the attempt counted.
+/// </summary>
+public sealed record RetryStockIssueCommand(Guid DispenseId) : ICommand<Result<DispenseDto>>, IRequirePermission, IAuditableAction
+{
+    public string PermissionCode => "pharmacy:dispensing:dispense";
+
+    public string EntityName => "Dispense";
+
+    public string? EntityId => DispenseId.ToString();
+}
+
+public sealed class RetryStockIssueCommandHandler(
+    IUnitOfWork unitOfWork,
+    IApplicationDbContext dbContext,
+    IInventoryStockGateway stockGateway,
+    IControlledDrugRegistrar controlledDrugRegistrar,
+    IPharmacyReservationService reservations,
+    ICurrentUserService currentUser,
+    IDateTimeProvider clock) : IRequestHandler<RetryStockIssueCommand, Result<DispenseDto>>
+{
+    public async Task<Result<DispenseDto>> Handle(RetryStockIssueCommand request, CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId is not { } pharmacistId)
+            return Result.Failure<DispenseDto>(Error.Unauthorized("Auth.Unauthenticated", "The current user could not be identified."));
+
+        var dispense = await dbContext.Dispenses.FirstOrDefaultAsync(d => d.Id == request.DispenseId, cancellationToken);
+
+        if (dispense is null)
+            return Result.Failure<DispenseDto>(Error.NotFound("Dispense.NotFound", "The requested dispense does not exist."));
+
+        if (!dispense.IsStockIssuePending)
+            return await ReadAsync(dispense.Id, cancellationToken);
+
+        var order = await dbContext.PharmacyOrders.FirstOrDefaultAsync(o => o.Id == dispense.PharmacyOrderId, cancellationToken);
+
+        if (order is null)
+            return Result.Failure<DispenseDto>(Error.NotFound("PharmacyOrder.NotFound", "The dispense's order does not exist."));
+
+        var location = await dbContext.PharmacyLocations.AsNoTracking()
+            .Where(l => l.Id == dispense.PharmacyLocationId)
+            .Select(l => new { l.WarehouseId, l.WarehouseLocationId })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (location is null)
+            return Result.Failure<DispenseDto>(Error.NotFound("PharmacyLocation.NotFound", "The dispense's location does not exist."));
+
+        var lines = await dbContext.DispenseLines.Where(l => l.DispenseId == dispense.Id).ToListAsync(cancellationToken);
+
+        var productIds = lines.Select(l => l.MedicationProductId).Distinct().ToList();
+        var codes = await (
+            from product in dbContext.MedicationProducts.AsNoTracking()
+            join concept in dbContext.MedicationConcepts.AsNoTracking() on product.MedicationConceptId equals concept.Id
+            where productIds.Contains(product.Id)
+            select new { product.Id, concept.Code })
+            .ToDictionaryAsync(p => p.Id, p => p.Code, cancellationToken);
+
+        // The hold, if the order still has a live one at this warehouse; a line on its item and lot
+        // draws from it exactly as the finalize would have.
+        var hold = order.StockReservationId is { } reservationId
+            ? await stockGateway.GetReservationAsync(reservationId, cancellationToken)
+            : null;
+
+        if (hold is not null && (hold.Status != ReservationStatus.Active || hold.WarehouseId != location.WarehouseId))
+            hold = null;
+
+        var heldLineIds = hold is null
+            ? new HashSet<Guid>()
+            : lines.Where(l => l.InventoryTransactionId is null && l.InventoryItemId == hold.ItemId
+                               && l.StockLotId == hold.StockLotId && (l.StockQuantity ?? l.Quantity) <= hold.RemainingQuantity)
+                .Select(l => l.Id).ToHashSet();
+
+        dispense.BeginStockCommit(clock.UtcNow);
+
+        try
+        {
+            await StockIssuer.IssueAsync(
+                new StockIssuer.Context(dbContext, stockGateway, controlledDrugRegistrar, reservations, clock),
+                dispense, order, location.WarehouseId, location.WarehouseLocationId, lines, heldLineIds, hold,
+                pharmacistId, dispense.CheckedByUserId, codes, cancellationToken);
+        }
+        catch (ControlledCustodyRefusedException ex)
+        {
+            return Result.Failure<DispenseDto>(Error.Forbidden("ControlledAuthorization.NotAuthorized", ex.Message));
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return await ReadAsync(dispense.Id, cancellationToken);
+    }
+
+    private async Task<Result<DispenseDto>> ReadAsync(Guid dispenseId, CancellationToken cancellationToken)
+    {
+        var dto = (await DispenseReader.BuildAsync(dbContext, dbContext.Dispenses.AsNoTracking().Where(d => d.Id == dispenseId), cancellationToken)).FirstOrDefault();
+
+        return dto is null
+            ? Result.Failure<DispenseDto>(Error.NotFound("Dispense.NotFound", "The requested dispense does not exist."))
+            : Result.Success(dto);
+    }
+}
+
+// ---- Reconciliation ----------------------------------------------------------------------------
+
+public enum DispenseIssueDiscrepancyKind
+{
+    /// <summary>The line carries no Inventory transaction: the dispense is pending, or the record is inconsistent.</summary>
+    MissingIssue = 1,
+
+    /// <summary>The Inventory issue's quantity differs from what the line says was dispensed (in stock units).</summary>
+    QuantityMismatch = 2,
+
+    /// <summary>The line points at a transaction the ledger does not have.</summary>
+    IssueNotFound = 3,
+}
+
+public sealed record DispenseIssueDiscrepancyDto(
+    Guid DispenseId,
+    string DispenseNumber,
+    DispenseStatus DispenseStatus,
+    DateTimeOffset DispenseCreatedAt,
+    DateTimeOffset? FinalizedAt,
+    string? StockCommitError,
+    Guid PharmacyLocationId,
+    string LocationName,
+    Guid PatientId,
+    string PatientName,
+    Guid DispenseLineId,
+    Guid MedicationProductId,
+    string ProductCode,
+    string BrandNameEn,
+    string MedicationGenericName,
+    decimal DispensedQuantity,
+    decimal? DispensedStockQuantity,
+    Guid? InventoryTransactionId,
+    decimal? IssuedQuantity,
+    DispenseIssueDiscrepancyKind Kind);
+
+/// <summary>
+/// Dispensed versus issued (spec §8.1 "reconcile Pharmacy dispense quantity against Inventory issue
+/// quantity"; HIS-075): every dispense line of a finalized or pending dispense in the window whose
+/// Inventory transaction is missing, absent from the ledger, or of a different quantity than the
+/// line's stock quantity. Read-only -- what to do about a mismatch is a person's decision.
+/// </summary>
+public sealed record DispenseIssueReconciliationQuery(
+    DateOnly? From = null,
+    DateOnly? To = null,
+    Guid? PharmacyLocationId = null,
+    int Limit = 500) : IQuery<Result<IReadOnlyList<DispenseIssueDiscrepancyDto>>>, IRequirePermission
+{
+    public string PermissionCode => "pharmacy:dispensing:read";
+}
+
+public sealed class DispenseIssueReconciliationQueryValidator : AbstractValidator<DispenseIssueReconciliationQuery>
+{
+    public DispenseIssueReconciliationQueryValidator()
+    {
+        RuleFor(x => x.Limit).InclusiveBetween(1, 5000);
+        RuleFor(x => x).Must(x => x.From is null || x.To is null || x.From <= x.To).WithMessage("The window's start must not be after its end.");
+    }
+}
+
+public sealed class DispenseIssueReconciliationQueryHandler(IApplicationDbContext dbContext)
+    : IRequestHandler<DispenseIssueReconciliationQuery, Result<IReadOnlyList<DispenseIssueDiscrepancyDto>>>
+{
+    public async Task<Result<IReadOnlyList<DispenseIssueDiscrepancyDto>>> Handle(
+        DispenseIssueReconciliationQuery request, CancellationToken cancellationToken)
+    {
+        var dispenses = dbContext.Dispenses.AsNoTracking()
+            .Where(d => d.Status == DispenseStatus.Finalized || d.Status == DispenseStatus.PartiallyFinalized
+                        || d.Status == DispenseStatus.StockIssuePending || d.Status == DispenseStatus.Reversed);
+
+        if (request.PharmacyLocationId is { } locationId)
+            dispenses = dispenses.Where(d => d.PharmacyLocationId == locationId);
+
+        // The window is applied after materializing: SQLite (the test provider) cannot compare a
+        // DateTimeOffset in SQL, the same accommodation the pharmacy analytics make.
+        var fromAt = request.From is { } from ? new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : (DateTimeOffset?)null;
+        var toAt = request.To is { } to ? new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : (DateTimeOffset?)null;
+
+        var rows = await (
+            from dispense in dispenses
+            join line in dbContext.DispenseLines.AsNoTracking() on dispense.Id equals line.DispenseId
+            join product in dbContext.MedicationProducts.AsNoTracking() on line.MedicationProductId equals product.Id
+            join concept in dbContext.MedicationConcepts.AsNoTracking() on line.MedicationConceptId equals concept.Id
+            join location in dbContext.PharmacyLocations.AsNoTracking() on dispense.PharmacyLocationId equals location.Id
+            join patient in dbContext.Patients.AsNoTracking() on dispense.PatientId equals patient.Id
+            from issue in dbContext.InventoryTransactions.AsNoTracking().Where(t => t.Id == line.InventoryTransactionId).DefaultIfEmpty()
+            select new
+            {
+                dispense.Id, dispense.Number, dispense.Status, dispense.CreatedAt, dispense.FinalizedAt, dispense.StockCommitError,
+                dispense.PharmacyLocationId, LocationName = location.NameEn,
+                dispense.PatientId, PatientName = patient.Name.FirstName + " " + patient.Name.LastName,
+                LineId = line.Id, line.MedicationProductId, ProductCode = product.Code, product.BrandNameEn, concept.GenericNameEn,
+                line.Quantity, line.StockQuantity, line.InventoryTransactionId,
+                IssuedQuantity = issue != null ? (decimal?)issue.Quantity : null,
+                IssueExists = issue != null,
+            })
+            .ToListAsync(cancellationToken);
+
+        // The comparison is on stock units -- what the ledger moved -- with the dispensing quantity
+        // as the fallback for lines written before units were recorded (HIS-071).
+        var discrepancies = rows
+            .Where(r => (fromAt is null || r.CreatedAt >= fromAt) && (toAt is null || r.CreatedAt < toAt))
+            .Select(r =>
+            {
+                var expected = r.StockQuantity ?? r.Quantity;
+                DispenseIssueDiscrepancyKind? kind =
+                    r.InventoryTransactionId is null ? DispenseIssueDiscrepancyKind.MissingIssue
+                    : !r.IssueExists ? DispenseIssueDiscrepancyKind.IssueNotFound
+                    : r.IssuedQuantity != expected ? DispenseIssueDiscrepancyKind.QuantityMismatch
+                    : null;
+
+                return kind is null
+                    ? null
+                    : new DispenseIssueDiscrepancyDto(
+                        r.Id, r.Number, r.Status, r.CreatedAt, r.FinalizedAt, r.StockCommitError,
+                        r.PharmacyLocationId, r.LocationName, r.PatientId, r.PatientName,
+                        r.LineId, r.MedicationProductId, r.ProductCode, r.BrandNameEn, r.GenericNameEn,
+                        r.Quantity, r.StockQuantity, r.InventoryTransactionId, r.IssuedQuantity, kind.Value);
+            })
+            .Where(d => d is not null)
+            .Select(d => d!)
+            .OrderByDescending(d => d.DispenseCreatedAt)
+            .Take(request.Limit)
+            .ToList();
+
+        return Result.Success<IReadOnlyList<DispenseIssueDiscrepancyDto>>(discrepancies);
+    }
 }

@@ -1,3 +1,4 @@
+using GreenLand.Application.Features.Pharmacy.Labels;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Emr;
@@ -18,7 +19,8 @@ public class DispenseLabelTests : IDisposable
     private readonly SqliteInMemoryFixture _fixture = new();
     private readonly MutableDateTimeProvider _clock = new(new DateTimeOffset(2026, 6, 1, 9, 0, 0, TimeSpan.Zero));
 
-    private GetDispenseLabelsQueryHandler Labels() => new(_fixture.DbContext);
+    private GetDispenseLabelsQueryHandler Labels() =>
+        new(_fixture.DbContext, new PharmacyLabelTemplateResolver(_fixture.DbContext));
 
     private ResolveDispenseScanQueryHandler Scan() => new(_fixture.DbContext, _clock);
 
@@ -260,6 +262,12 @@ public class DispenseLabelTests : IDisposable
         await db.SaveChangesAsync();
 
         var first = DispenseLine.Create(dispense.Id, concept.Id, product.Id, item.Id, 21m, lot.Id, "LOT-A1", new DateOnly(2027, 3, 31));
+
+        // The lot-tracked line states its single lot as one share (HIS-144). The second line names no
+        // lot at all -- an item that is not lot-tracked -- and is left exactly as it was, which is
+        // also what proves the guard does not fire on that path.
+        first.AllocateLots([new LotShare(lot.Id, 21m, 1, "LOT-A1", new DateOnly(2027, 3, 31))]);
+
         var second = DispenseLine.Create(dispense.Id, plainConcept.Id, plainProduct.Id, plainItem.Id, 10m);
         db.DispenseLines.AddRange(first, second);
         await db.SaveChangesAsync();

@@ -127,6 +127,20 @@ public static class PharmacyReferenceSeeder
                 ("EXPIRED-INGREDIENT", "Expired ingredient used", "استخدام مكوّن منتهي"),
                 ("ENVIRONMENTAL-EXCURSION", "Environmental excursion", "خروج عن الظروف البيئية"),
             }),
+            // Why a chemotherapy dose differs from the approved regimen (HIS-113, spec §35). Coded
+            // because "dose reduced" and "reduced for neutropenia" are different facts, and only the
+            // second one answers a question a year later.
+            ("oncology-dose-deviation", "Oncology Dose Deviation Reasons", "أسباب انحراف جرعة العلاج الكيماوي", new (string, string, string?)[]
+            {
+                ("HAEMATOLOGIC-TOXICITY", "Reduced for haematologic toxicity", "خُفّضت لسمية دموية"),
+                ("ORGAN-DYSFUNCTION", "Reduced for renal or hepatic dysfunction", "خُفّضت لقصور كلوي أو كبدي"),
+                ("PERFORMANCE-STATUS", "Reduced for performance status or age", "خُفّضت للحالة العامة أو العمر"),
+                ("PRIOR-REACTION", "Reduced after a previous reaction", "خُفّضت بعد تفاعل سابق"),
+                ("TUMOUR-BOARD", "Tumour board decision", "قرار مجلس الأورام"),
+                ("CLINICAL-TRIAL", "Trial protocol requires it", "يقتضيه بروتوكول دراسة"),
+                ("ROUNDING-TO-VIAL", "Rounded to a whole vial", "تقريب إلى فيال كامل"),
+                ("PRESCRIBER-DIRECTION", "Prescriber directed, documented", "توجيه الواصف موثَّق"),
+            }),
             ("reason-medication-shortage", "Shortage Reasons", "أسباب النقص", new (string, string, string?)[]
             {
                 ("MANUFACTURING", "Manufacturing problem", "مشكلة في التصنيع"),
@@ -147,6 +161,172 @@ public static class PharmacyReferenceSeeder
                 ("MANUFACTURER-REQUESTED", "Specific manufacturer requested", "طُلبت شركة مصنّعة محددة"),
                 ("CLINICAL-TRIAL", "Trial or study batch required", "مطلوب دفعة تجربة أو دراسة"),
                 ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
+            }),
+            ("reason-label-reprint", "Label Reprint Reasons", "أسباب إعادة طباعة الملصق", new (string, string, string?)[]
+            {
+                ("PRINTER-JAM", "Printer jammed or misprinted", "انحشار الطابعة أو طباعة تالفة"),
+                ("LABEL-DAMAGED", "Label damaged or illegible", "الملصق تالف أو غير مقروء"),
+                ("LABEL-LOST", "Label lost before application", "فُقد الملصق قبل لصقه"),
+                ("WRONG-TEMPLATE", "Printed with the wrong template", "طُبع بقالب خاطئ"),
+                ("EXTRA-COPY", "Additional copy required for the record", "نسخة إضافية مطلوبة للسجل"),
+                ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
+            }),
+            ("reason-high-alert-override", "High-Alert Control Override Reasons", "أسباب تجاوز ضوابط الأدوية عالية الخطورة", new (string, string, string?)[]
+            {
+                ("NO-SECOND-PHARMACIST", "No second pharmacist on duty", "لا يوجد صيدلي ثانٍ في الوردية"),
+                ("EMERGENCY", "Emergency: the patient could not wait", "حالة طارئة: لم يكن بالإمكان انتظار المريض"),
+                ("SCANNER-UNAVAILABLE", "Scanner or barcode unreadable", "الماسح غير متاح أو الباركود غير مقروء"),
+                ("SYSTEM-DOWNTIME", "Recorded after a downtime period", "سُجّل بعد فترة توقف النظام"),
+                ("CHECK-DONE-ON-PAPER", "Check performed and recorded on paper", "أُجري التحقق وسُجّل ورقيًا"),
+                ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
+            }),
+            ("reason-non-formulary-request", "Non-Formulary Request Reasons", "أسباب طلب دواء خارج القائمة", new (string, string, string?)[]
+            {
+                ("FIRST-LINE-FAILED", "First-line formulary option failed", "أخفق الخيار الأول من القائمة"),
+                ("CONTRAINDICATED", "Formulary option is contraindicated for this patient", "خيار القائمة مضاد استطباب لهذا المريض"),
+                ("ALLERGY", "Patient is allergic to the formulary option", "المريض لديه حساسية تجاه خيار القائمة"),
+                ("FORMULARY-SHORTAGE", "Formulary option is short or unavailable", "خيار القائمة غير متوفر أو ناقص"),
+                ("CONTINUITY-OF-CARE", "Continuing therapy started elsewhere", "استكمال علاج بدأ في مكان آخر"),
+                ("SPECIALIST-REQUEST", "Requested by the treating specialist", "بطلب من الطبيب الأخصائي المعالج"),
+                ("CLINICAL-TRIAL", "Required by a trial or study protocol", "مطلوب حسب بروتوكول دراسة أو تجربة"),
+                ("OTHER", "Other (see note)", "أخرى (انظر الملاحظة)"),
+            }),
+            ("reason-counseling-not-given", "Counseling Not Given Reasons", "أسباب عدم تقديم الإرشاد", new (string, string, string?)[]
+            {
+                ("PATIENT-DECLINED", "Patient declined counselling", "رفض المريض الإرشاد"),
+                ("PATIENT-IN-A-HURRY", "Patient could not wait", "لم يستطع المريض الانتظار"),
+                ("COLLECTED-BY-REPRESENTATIVE", "Collected by someone other than the patient", "استلمها شخص غير المريض"),
+                ("LANGUAGE-BARRIER", "No interpreter available", "لا يتوفر مترجم"),
+                ("PATIENT-UNABLE", "Patient not able to take part", "المريض غير قادر على المشاركة"),
+                ("ALREADY-COUNSELED", "Counselled on an earlier fill of the same medicine", "قُدِّم الإرشاد عند صرف سابق للدواء نفسه"),
+                ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
+            }),
+            ("counseling-topic", "Counseling Topics", "مواضيع الإرشاد الدوائي", new (string, string, string?)[]
+            {
+                ("INDICATION", "What the medicine is for", "دواعي استعمال الدواء"),
+                ("DOSE-AND-SCHEDULE", "Dose and when to take it", "الجرعة ومواعيد تناولها"),
+                ("ADMINISTRATION-TECHNIQUE", "How to use it (technique demonstrated)", "طريقة الاستعمال (مع العرض العملي)"),
+                ("MISSED-DOSE", "What to do about a missed dose", "ماذا يفعل عند نسيان جرعة"),
+                ("SIDE-EFFECTS", "Common and serious side effects", "الأعراض الجانبية الشائعة والخطيرة"),
+                ("INTERACTIONS", "Interactions with food, drink or other medicines", "التداخلات مع الطعام أو الشراب أو الأدوية"),
+                ("STORAGE", "How to store it", "طريقة التخزين"),
+                ("DURATION-AND-ADHERENCE", "Finishing the course", "إكمال مدة العلاج"),
+                ("MONITORING", "Tests or monitoring needed", "الفحوصات أو المتابعة اللازمة"),
+                ("DISPOSAL", "Disposing of what is left over", "التخلص من المتبقي"),
+                ("WHEN-TO-SEEK-HELP", "When to come back or seek help", "متى يعود أو يطلب المساعدة"),
+            }),
+            // §14 asks for the reason a person was working out of hours, and a reason nobody can
+            // count is a reason nobody reviews.
+            ("reason-after-hours-access", "After-Hours Access Reasons", "أسباب العمل خارج الدوام", new (string, string, string?)[]
+            {
+                ("STAT-ORDER", "A STAT order could not wait", "أمر عاجل لا يحتمل الانتظار"),
+                ("EMERGENCY-CASE", "Emergency case in theatre or resuscitation", "حالة طارئة في العمليات أو الإنعاش"),
+                ("WARD-URGENT-SUPPLY", "Urgent ward supply", "تزويد عاجل لجناح"),
+                ("CONTROLLED-COUNT", "Controlled-drug count at shift handover", "جرد المواد الخاضعة للرقابة عند تسليم الوردية"),
+                ("ON-CALL-COVER", "On-call cover for a closed satellite", "تغطية مناوبة لصيدلية فرعية مغلقة"),
+                ("OTHER", "Other (see note)", "أخرى (انظر الملاحظة)"),
+            }),
+            // A regulator counts destruction methods, so the method is a coded item (spec §22).
+            ("controlled-destruction-method", "Controlled Destruction Methods", "طرق إتلاف المواد الخاضعة للرقابة", new (string, string, string?)[]
+            {
+                ("DENATURING-KIT", "Denaturing kit", "عدة تعطيل الفعالية"),
+                ("INCINERATION", "Incineration by a licensed contractor", "الترميد عبر متعهد مرخص"),
+                ("CHEMICAL-NEUTRALISATION", "Chemical neutralisation", "التعطيل الكيميائي"),
+                ("REGULATOR-COLLECTION", "Collected by the regulator", "تسليم للجهة الرقابية"),
+                ("OTHER", "Other (see note)", "أخرى (انظر الملاحظة)"),
+            }),
+            // §23 counts indications, so the indication is a coded item and never a note. The list
+            // is the usual syndromic one a stewardship programme reports by; a hospital adds its own.
+            ("antimicrobial-indication", "Antimicrobial Indications", "دواعي استعمال مضادات الميكروبات", new (string, string, string?)[]
+            {
+                ("CAP", "Community-acquired pneumonia", "الالتهاب الرئوي المكتسب من المجتمع"),
+                ("HAP", "Hospital-acquired pneumonia", "الالتهاب الرئوي المكتسب من المستشفى"),
+                ("VAP", "Ventilator-associated pneumonia", "الالتهاب الرئوي المرتبط بالتنفس الصناعي"),
+                ("UTI", "Urinary tract infection", "التهاب المسالك البولية"),
+                ("SSTI", "Skin and soft-tissue infection", "التهاب الجلد والأنسجة الرخوة"),
+                ("IAI", "Intra-abdominal infection", "التهاب داخل البطن"),
+                ("BSI", "Bloodstream infection", "التهاب مجرى الدم"),
+                ("CNS", "Central nervous system infection", "التهاب الجهاز العصبي المركزي"),
+                ("BONE-JOINT", "Bone and joint infection", "التهاب العظام والمفاصل"),
+                ("NEUTROPENIC-FEVER", "Febrile neutropenia", "الحمى مع قلة العدلات"),
+                ("SURGICAL-PROPHYLAXIS", "Surgical prophylaxis", "الوقاية الجراحية"),
+                ("MEDICAL-PROPHYLAXIS", "Medical prophylaxis", "الوقاية الطبية"),
+                ("EMPIRIC-SEPSIS", "Empirical therapy for suspected sepsis", "علاج تجريبي لاشتباه الإنتان"),
+                ("OTHER", "Other (see note)", "أخرى (انظر الملاحظة)"),
+            }),
+            // Why a course ended, for the same reason: "how many ended because the culture was
+            // negative" is a question the programme has to answer.
+            ("reason-antimicrobial-stop", "Antimicrobial Stop Reasons", "أسباب إيقاف مضادات الميكروبات", new (string, string, string?)[]
+            {
+                ("COURSE-COMPLETED", "Planned course finished", "اكتمل الكورس المخطط"),
+                ("DE-ESCALATED", "Narrowed after the culture reported", "تم التضييق بعد ظهور الزرعة"),
+                ("ESCALATED", "Broadened for resistance or no response", "تم التوسيع لمقاومة أو عدم استجابة"),
+                ("SWITCHED-TO-ORAL", "Switched from intravenous to oral", "تحويل من الوريد إلى الفم"),
+                ("INFECTION-EXCLUDED", "Infection ruled out", "استُبعدت العدوى"),
+                ("ADVERSE-REACTION", "Adverse reaction", "تفاعل ضار"),
+                ("NO-LONGER-APPLICABLE", "No longer applicable", "لم يعد منطبقاً"),
+            }),
+            ("identification-type", "Identification Types", "أنواع إثبات الهوية", new (string, string, string?)[]
+            {
+                ("NATIONAL-ID", "National identity card", "بطاقة الهوية الوطنية"),
+                ("PASSPORT", "Passport", "جواز السفر"),
+                ("RESIDENCE-PERMIT", "Residence permit", "إقامة"),
+                ("DRIVING-LICENCE", "Driving licence", "رخصة القيادة"),
+                ("HOSPITAL-CARD", "Hospital card", "بطاقة المستشفى"),
+                ("STAFF-BADGE", "Staff badge", "بطاقة موظف"),
+            }),
+            ("patient-relationship", "Relationship to Patient", "صلة القرابة بالمريض", new (string, string, string?)[]
+            {
+                ("SELF", "The patient", "المريض نفسه"),
+                ("PARENT", "Parent", "أحد الوالدين"),
+                ("CHILD", "Son or daughter", "ابن أو ابنة"),
+                ("SPOUSE", "Spouse", "الزوج أو الزوجة"),
+                ("SIBLING", "Brother or sister", "أخ أو أخت"),
+                ("CARER", "Carer", "مقدّم الرعاية"),
+                ("GUARDIAN", "Legal guardian", "الوصي القانوني"),
+                ("COURIER", "Courier or ward runner", "مندوب توصيل أو مراسل قسم"),
+                ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
+            }),
+            ("reason-refill-override", "Refill Override Reasons", "أسباب تجاوز قيود إعادة الصرف", new (string, string, string?)[]
+            {
+                ("PATIENT-TRAVELLING", "Patient is travelling and needs the supply early", "المريض مسافر ويحتاج الكمية مبكرًا"),
+                ("SUPPLY-LOST", "Previous supply lost, damaged or stolen", "الكمية السابقة فُقدت أو تلفت أو سُرقت"),
+                ("DOSE-INCREASED", "Dose increased, so the previous supply ran out sooner", "زيدت الجرعة فنفدت الكمية السابقة مبكرًا"),
+                ("PRESCRIBER-CONFIRMED", "Prescriber confirmed the early supply", "أكّد الطبيب الواصف الصرف المبكر"),
+                ("DIFFERENT-INDICATION", "The other dispense was for a different indication", "الصرف الآخر كان لدواعٍ مختلفة"),
+                ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
+            }),
+            ("reason-retrospective-dispense", "Retrospective Dispense Reasons", "أسباب الصرف بأثر رجعي", new (string, string, string?)[]
+            {
+                ("DOSE-GIVEN-BEFORE-STOP", "Dose left the shelf before the stop reached pharmacy", "غادرت الجرعة الرف قبل وصول الإيقاف إلى الصيدلية"),
+                ("LATE-ORDER-ENTRY", "Order was discontinued in the record after the dose was given", "أُوقف الطلب في السجل بعد إعطاء الجرعة"),
+                ("SYSTEM-OUTAGE", "Dispensed during a downtime period, recorded afterwards", "صُرف أثناء توقف النظام وسُجّل لاحقًا"),
+                ("CORRECTING-A-MISSED-RECORD", "Correcting a dispense that was never recorded", "تصحيح صرف لم يُسجَّل"),
+                ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
+            }),
+            ("reason-acceptance-rejection", "Acceptance Rejection Reasons", "أسباب رفض الاستلام الصيدلاني", new (string, string, string?)[]
+            {
+                ("COLD-CHAIN-BREACH", "Cold chain broken in transit", "انقطاع سلسلة التبريد أثناء النقل"),
+                ("MANUFACTURER-NOT-APPROVED", "Manufacturer is not the approved one", "الشركة المصنّعة ليست المعتمدة"),
+                ("SHORT-SHELF-LIFE", "Remaining shelf life too short on arrival", "الصلاحية المتبقية قصيرة عند الوصول"),
+                ("LOT-ILLEGIBLE", "Lot number or expiry not legible", "رقم الدفعة أو تاريخ الانتهاء غير مقروء"),
+                ("PACKAGING-DAMAGED", "Primary packaging damaged", "العبوة الأولية تالفة"),
+                ("NO-CERTIFICATE", "Certificate of analysis missing", "شهادة التحليل مفقودة"),
+                ("WRONG-PRODUCT", "Delivered product does not match the order", "المنتج المسلّم لا يطابق الطلب"),
+                ("OTHER", "Other (see comment)", "أخرى (انظر التعليق)"),
+            }),
+            ("reason-reconciliation-change", "Reconciliation Decision Reasons", "أسباب قرارات مطابقة الأدوية", new (string, string, string?)[]
+            {
+                ("DUPLICATE-THERAPY", "Duplicate therapy", "ازدواج علاجي"),
+                ("NOT-INDICATED", "No longer indicated", "لم تعد هناك دواعٍ للاستعمال"),
+                ("ADVERSE-REACTION", "Adverse reaction", "تفاعل دوائي ضار"),
+                ("INTERACTION", "Interaction with a new medicine", "تداخل مع دواء جديد"),
+                ("RENAL-HEPATIC", "Renal or hepatic function changed", "تغيّر وظائف الكلى أو الكبد"),
+                ("NOT-ON-FORMULARY", "Not on the hospital formulary", "غير مدرج في دليل الأدوية"),
+                ("DOSE-ADJUSTED", "Dose adjusted for this admission", "تعديل الجرعة لهذا الدخول"),
+                ("PATIENT-NOT-TAKING", "Patient was not actually taking it", "المريض لم يكن يتناوله فعلياً"),
+                ("SUPPLY-UNAVAILABLE", "Product not available here", "المنتج غير متوفر هنا"),
+                ("PRESCRIBER-DECISION", "Prescriber's decision", "قرار الطبيب"),
             }),
             ("reason-medication-substitution", "Substitution Reasons", "أسباب الاستبدال", new (string, string, string?)[]
             {

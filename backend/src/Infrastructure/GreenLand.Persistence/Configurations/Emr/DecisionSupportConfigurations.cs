@@ -87,6 +87,8 @@ public sealed class MedicationDoseRuleConfiguration : IEntityTypeConfiguration<M
         builder.Property(x => x.MinSingleDose).HasPrecision(18, 4);
         builder.Property(x => x.MaxSingleDose).HasPrecision(18, 4);
         builder.Property(x => x.MaxSingleDosePerKg).HasPrecision(18, 4);
+        builder.Property(x => x.MaxDosePerKgPerDay).HasPrecision(18, 4);
+        builder.Property(x => x.MaxSingleDosePerBsa).HasPrecision(18, 4);
         builder.Property(x => x.CreatedAt).IsRequired();
         builder.Property(x => x.RowVersion).IsConcurrencyToken();
 

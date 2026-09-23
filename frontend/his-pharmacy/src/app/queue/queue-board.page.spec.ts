@@ -98,10 +98,19 @@ describe('QueueBoardPage', () => {
     service.board.mockReturnValue(of(BOARD));
   });
 
-  it('draws all five columns in pipeline order, empty ones included, with the server count not the card count', () => {
+  it('draws every column in order -- the five pipeline stages then the three §12 lanes -- with the server count not the card count', () => {
     const page = create();
 
-    expect(page.columns().map((c) => c.stage)).toEqual(['New', 'Verifying', 'Preparing', 'Ready', 'Delivered']);
+    expect(page.columns().map((c) => c.stage)).toEqual([
+      'New',
+      'Verifying',
+      'Preparing',
+      'Ready',
+      'Delivered',
+      'Modified',
+      'Held',
+      'Discontinued',
+    ]);
     expect(page.columns()[0].count).toBe(12);
     expect(page.columns()[0].cards).toHaveLength(2);
     expect(page.columns()[1].count).toBe(0);

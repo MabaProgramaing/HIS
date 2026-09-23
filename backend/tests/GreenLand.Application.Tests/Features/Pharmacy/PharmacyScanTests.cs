@@ -163,7 +163,12 @@ public class PharmacyScanTests : IDisposable
 
             var dispense = Dispense.Create($"DISP-2026-00000{i}", order.Id, patient.Id, encounter.Id, location.Id, pharmacist.Id, notes: note);
             db.Dispenses.Add(dispense);
-            db.DispenseLines.Add(DispenseLine.Create(dispense.Id, concept.Id, product.Id, item.Id, 2m, lot.Id, "LOT-CD", new DateOnly(2027, 6, 30)));
+            // A line that names a lot has to say which lots it drew on (HIS-144). A single lot is
+            // one share; without it the guard refuses the save, which is the point of the guard.
+            var scannedLine = DispenseLine.Create(
+                dispense.Id, concept.Id, product.Id, item.Id, 2m, lot.Id, "LOT-CD", new DateOnly(2027, 6, 30));
+            scannedLine.AllocateLots([new LotShare(lot.Id, 2m, 1, "LOT-CD", new DateOnly(2027, 6, 30))]);
+            db.DispenseLines.Add(scannedLine);
             dispense.BeginStockCommit();
             dispense.CompleteStockCommit(_clock.UtcNow, true);
             if (i == 1)

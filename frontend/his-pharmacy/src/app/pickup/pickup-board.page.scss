@@ -1,0 +1,92 @@
+// A screen on a wall, read from across a room: large type, high contrast, nothing to click.
+.board-screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+  min-height: 100vh;
+  padding: var(--gl-space-5);
+  background: var(--gl-color-bg);
+  color: var(--gl-color-text);
+}
+
+.board-screen__header {
+  text-align: center;
+
+  h1 {
+    margin: 0;
+    font-size: clamp(1.75rem, 4vw, 3rem);
+  }
+}
+
+.board-screen__subtitle {
+  margin: var(--gl-space-1) 0 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-lg);
+}
+
+.board-screen__error {
+  padding: var(--gl-space-3);
+  background: var(--gl-color-danger-bg);
+  color: var(--gl-color-danger-fg);
+  border-radius: var(--gl-radius-lg);
+  text-align: center;
+}
+
+.board-screen__columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: var(--gl-space-4);
+  flex: 1;
+}
+
+.board-screen__column {
+  padding: var(--gl-space-4);
+  background: var(--gl-color-surface);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+
+  h2 {
+    margin: 0 0 var(--gl-space-3);
+    font-size: clamp(1.25rem, 2.5vw, 2rem);
+    text-align: center;
+  }
+
+  &--ready {
+    border-color: var(--gl-color-success-border);
+    background: var(--gl-color-success-bg);
+  }
+}
+
+.board-screen__tickets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: var(--gl-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &--muted {
+    opacity: 0.75;
+  }
+}
+
+.board-screen__ticket {
+  padding: var(--gl-space-2);
+  text-align: center;
+  font-size: clamp(1.5rem, 3vw, 2.5rem);
+  font-weight: var(--gl-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-bg);
+
+  // A called number is the one being served right now.
+  &--called {
+    outline: 3px solid var(--gl-color-primary);
+  }
+}
+
+.board-screen__empty {
+  text-align: center;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-lg);
+}

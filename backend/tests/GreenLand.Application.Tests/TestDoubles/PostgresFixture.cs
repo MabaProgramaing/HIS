@@ -284,6 +284,13 @@ public sealed class PostgresFixture : IAsyncDisposable, IDisposable
     /// A test's own INSERT queued behind it is slow, not wrong; run 3 of the HIS-047 measurements
     /// failed fifteen tests that way, and run 4 one more on the 15 s connection-open timeout.
     /// </summary>
+    /// <summary>
+    /// Counts the SQL one operation sends (HIS-129), the same counter the SQLite fixture carries, so
+    /// a query-count bound can be written against whichever provider the query actually translates
+    /// on. Dormant until a test calls <see cref="QueryCountInterceptor.Measure"/>.
+    /// </summary>
+    public QueryCountInterceptor QueryCounter { get; } = new();
+
     private string ConnectionString => $"{ServerConnectionString};Database={_databaseName};Maximum Pool Size=6;Timeout=60;Command Timeout=180";
 
     private ApplicationDbContext CreateContext()
@@ -291,6 +298,9 @@ public sealed class PostgresFixture : IAsyncDisposable, IDisposable
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseNpgsql(ConnectionString)
             .AddInterceptors(
+                QueryCounter,
+                new ChildInsertGuardInterceptor(),
+                new DispenseLineAllocationGuardInterceptor(),
                 new AuditableEntitySaveChangesInterceptor(new FakeCurrentUserService(), new FakeDateTimeProvider()),
                 new DispatchDomainEventsInterceptor(new NoOpPublisher()))
             .Options;

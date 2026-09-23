@@ -3,6 +3,37 @@ using GreenLand.Domain.Common;
 namespace GreenLand.Domain.Events.Pharmacy;
 
 /// <summary>
+/// An order has both a medication and a pharmacy to fill it from, which is the moment it becomes
+/// demand somebody can be short of (spec §9; HIS-111).
+///
+/// <para>
+/// The stock worklist is the "what is this pharmacy short of" list, and it is driven by Inventory
+/// events. That leaves one gap, which the projector's own comment named: a stock-out only becomes a
+/// worklist line when an order arrives <em>and</em> stock moves. If the shelf is already empty when
+/// the order is written, nothing moves, and the shortage stays invisible until the next unrelated
+/// stock event for that item — which could be days.
+/// </para>
+///
+/// <para>
+/// Raised on assignment rather than on creation because the worklist is per warehouse, and an order
+/// with no location yet has no warehouse to be short in.
+/// </para>
+/// </summary>
+public sealed class PharmacyOrderQueuedDomainEvent(
+    Guid pharmacyOrderId,
+    Guid? medicationConceptId,
+    Guid pharmacyLocationId) : IDomainEvent
+{
+    public Guid PharmacyOrderId { get; } = pharmacyOrderId;
+
+    public Guid? MedicationConceptId { get; } = medicationConceptId;
+
+    public Guid PharmacyLocationId { get; } = pharmacyLocationId;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
 /// Raised once per finalized dispense (spec §49.2 <c>Pharmacy.Dispense.Finalized</c>). Header-level:
 /// the chargeable detail rides on <see cref="DispenseLineChargedDomainEvent"/>, one per line, because
 /// Billing dedupes charges by the line that produced them (§41).
@@ -273,11 +304,22 @@ public sealed class DispenseLineChargeReversedDomainEvent(
     Guid medicationProductId,
     Guid inventoryItemId,
     decimal quantity,
-    Guid? reversalInventoryTransactionId) : IDomainEvent
+    Guid? reversalInventoryTransactionId,
+    Guid? pharmacyReturnId = null) : IDomainEvent
 {
     public Guid DispenseId { get; } = dispenseId;
 
     public Guid DispenseLineId { get; } = dispenseLineId;
+
+    /// <summary>
+    /// The charge this credits, named rather than implied (spec §28; HIS-093). It is the dispense
+    /// line id, because that is the key the charge was raised under -- saying so on the event means
+    /// Billing does not have to know that, and a later change of key is one place to fix.
+    /// </summary>
+    public Guid OriginalChargeSourceId { get; } = dispenseLineId;
+
+    /// <summary>The return that caused the credit, where one did. Null for a dispense reversal.</summary>
+    public Guid? PharmacyReturnId { get; } = pharmacyReturnId;
 
     public Guid PatientId { get; } = patientId;
 
@@ -407,6 +449,135 @@ public sealed class ControlledDrugDiscrepancyOpenedDomainEvent(
     public decimal Variance { get; } = variance;
 
     public Guid RaisedByUserId { get; } = raisedByUserId;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// Raised when a pharmacy authorization request is submitted (spec §3.2, §3.3; HIS-085). The shared
+/// workflow platform's start seam listens for this; pharmacy neither knows nor cares whether a
+/// definition is published for the kind, which is why the request is submitted either way.
+/// </summary>
+public sealed class PharmacyAuthorizationRequestedDomainEvent(
+    Guid requestId,
+    string kind,
+    int requestVersion,
+    Guid? pharmacyOrderId,
+    Guid? medicationConceptId,
+    Guid? patientId,
+    Guid? pharmacyLocationId) : IDomainEvent
+{
+    public Guid RequestId { get; } = requestId;
+
+    public string Kind { get; } = kind;
+
+    /// <summary>The version being decided; an outcome for any other version is stale (spec §4.2).</summary>
+    public int RequestVersion { get; } = requestVersion;
+
+    public Guid? PharmacyOrderId { get; } = pharmacyOrderId;
+
+    public Guid? MedicationConceptId { get; } = medicationConceptId;
+
+    public Guid? PatientId { get; } = patientId;
+
+    public Guid? PharmacyLocationId { get; } = pharmacyLocationId;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// Raised when a pharmacy authorization request is approved or rejected (spec §6; HIS-085). A
+/// formulary change that is approved carries the status it asked for, which is what the formulary
+/// projector records.
+/// </summary>
+public sealed class PharmacyAuthorizationDecidedDomainEvent(
+    Guid requestId,
+    string kind,
+    bool approved,
+    Guid? pharmacyOrderId,
+    Guid? medicationConceptId,
+    string? requestedFormularyStatus) : IDomainEvent
+{
+    public Guid RequestId { get; } = requestId;
+
+    public string Kind { get; } = kind;
+
+    public bool Approved { get; } = approved;
+
+    public Guid? PharmacyOrderId { get; } = pharmacyOrderId;
+
+    public Guid? MedicationConceptId { get; } = medicationConceptId;
+
+    public string? RequestedFormularyStatus { get; } = requestedFormularyStatus;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// Raised when the take-home supply for a discharge moves between states (spec §30; HIS-095).
+///
+/// Discharge planning consumes this rather than asking pharmacy: the claim "medication ready" is
+/// pharmacy's to make, and it is made only when every line on the plan is supplied. The counts
+/// travel with it so a board can say "3 of 4" instead of only "not ready".
+/// </summary>
+public sealed class DischargeMedicationStatusChangedDomainEvent(
+    Guid dischargePlanId,
+    Guid patientId,
+    Guid encounterId,
+    string status,
+    int lineCount,
+    int suppliedCount) : IDomainEvent
+{
+    public Guid DischargePlanId { get; } = dischargePlanId;
+
+    public Guid PatientId { get; } = patientId;
+
+    public Guid EncounterId { get; } = encounterId;
+
+    public string Status { get; } = status;
+
+    public int LineCount { get; } = lineCount;
+
+    public int SuppliedCount { get; } = suppliedCount;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// A new order's first dose passed its SLA without reaching the patient (spec §12; HIS-120).
+///
+/// <para>
+/// Raised once per order, by the sweep rather than by anybody's click, because the case it exists
+/// for is the one where nobody clicked anything.
+/// </para>
+/// </summary>
+public sealed class FirstDoseOverdueDomainEvent(
+    Guid firstDoseTrackingId,
+    Guid pharmacyOrderId,
+    Guid patientId,
+    Guid? pharmacyLocationId,
+    string priority,
+    string stage,
+    bool isPharmacySide,
+    int minutesLate) : IDomainEvent
+{
+    public Guid FirstDoseTrackingId { get; } = firstDoseTrackingId;
+
+    public Guid PharmacyOrderId { get; } = pharmacyOrderId;
+
+    public Guid PatientId { get; } = patientId;
+
+    public Guid? PharmacyLocationId { get; } = pharmacyLocationId;
+
+    public string Priority { get; } = priority;
+
+    /// <summary>Where it actually stopped. A breach with no stage tells the reader nothing they can act on.</summary>
+    public string Stage { get; } = stage;
+
+    /// <summary>Whether the pharmacy is the one holding it up, or the ward. Saying "late" without saying "whose" produces a list both sides assume is the other's.</summary>
+    public bool IsPharmacySide { get; } = isPharmacySide;
+
+    public int MinutesLate { get; } = minutesLate;
 
     public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
 }

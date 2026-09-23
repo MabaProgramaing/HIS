@@ -117,7 +117,7 @@ public class VerificationParameterGateTests : IDisposable
     private readonly MutableDateTimeProvider _clock = new(new DateTimeOffset(2026, 6, 1, 9, 0, 0, TimeSpan.Zero));
 
     private VerifyPharmacyOrderCommandHandler Handler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()), PharmacyTestData.Reservations(_fixture, _clock));
+        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()), PharmacyTestData.Reservations(_fixture, _clock), PharmacyTestData.DecisionSupport(_fixture), PharmacyTestData.CdsRules(_fixture));
 
     private GetVerificationContextQueryHandler Context() =>
         new(_fixture.DbContext, _clock, Options.Create(new PharmacyOptions()));
@@ -185,7 +185,7 @@ public class VerificationParameterGateTests : IDisposable
         Assert.Contains(reason, command.Summary);
 
         _fixture.DbContext.ChangeTracker.Clear();
-        var issue = await _fixture.DbContext.VerificationIssues.SingleAsync(i => i.PharmacyVerificationId == overridden.Value);
+        var issue = await _fixture.DbContext.VerificationIssues.SingleAsync(i => i.PharmacyVerificationId == overridden.Value.Id);
         Assert.True(issue.IsOverridden);
         Assert.Equal(reason, issue.OverrideNotes);
         Assert.Contains("5 days old", issue.Detail);

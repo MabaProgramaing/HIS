@@ -73,18 +73,59 @@ export class PharmacyNavComponent {
     { key: 'nav.lowStock', icon: 'pi-arrow-down', routerLink: '/worklists/low-stock' },
     { key: 'nav.nearExpiry', icon: 'pi-clock', routerLink: '/worklists/near-expiry' },
     { key: 'nav.stockOut', icon: 'pi-ban', routerLink: '/worklists/stock-out' },
+    { key: 'nav.replenishment', icon: 'pi-shopping-cart', routerLink: '/replenishment' },
+    { key: 'nav.outpatient', icon: 'pi-id-card', routerLink: '/outpatient' },
+    { key: 'nav.pickup', icon: 'pi-ticket', routerLink: '/pickup' },
+    { key: 'nav.authorizations', icon: 'pi-verified', routerLink: '/authorizations' },
+    { key: 'nav.acceptance', icon: 'pi-check-square', routerLink: '/acceptance' },
+    { key: 'nav.floorStock', icon: 'pi-th-large', routerLink: '/floor-stock' },
+    // The lists behind the ward worklist (HIS-108). Named for what it holds, not 'replenishment':
+    // HIS-076's replenishment page is the pharmacy restocking ITSELF, a different movement entirely.
+    { key: 'nav.floorStockLists', icon: 'pi-list-check', routerLink: '/floor-stock/lists' },
+    { key: 'nav.kits', icon: 'pi-briefcase', routerLink: '/kits' },
+    { key: 'nav.coldChain', icon: 'pi-sun', routerLink: '/cold-chain' },
+    // The room rather than the fridge (HIS-112): clean-room readings and the excursions they raise
+    // over the batches compounded in them.
+    { key: 'nav.cleanRoom', icon: 'pi-cloud', routerLink: '/clean-room' },
     { key: 'nav.recalls', icon: 'pi-undo', routerLink: '/recalls' },
+    { key: 'nav.custody', icon: 'pi-lock', routerLink: '/controlled/custody' },
+    // The legally required period statement (HIS-116), beside the custody chain it reports on.
+    { key: 'nav.controlledStatement', icon: 'pi-file-check', routerLink: '/controlled/statement' },
+    { key: 'nav.reconciliation', icon: 'pi-sync', routerLink: '/reconciliation' },
+    { key: 'nav.discharge', icon: 'pi-sign-out', routerLink: '/discharge' },
+    { key: 'nav.doses', icon: 'pi-inbox', routerLink: '/doses' },
+    { key: 'nav.stewardship', icon: 'pi-shield', routerLink: '/stewardship' },
     { key: 'nav.analytics', icon: 'pi-chart-bar', routerLink: '/analytics' },
     { key: 'nav.reportsHub', icon: 'pi-folder-open', routerLink: '/reports' },
 
     { key: 'nav.medications', icon: 'pi-book', routerLink: '/medications', groupKey: 'navGroup.catalog' },
     { key: 'nav.products', icon: 'pi-box', routerLink: '/products' },
     { key: 'nav.formulary', icon: 'pi-verified', routerLink: '/formulary' },
+    // The governance half (HIS-117): the committee that decides what the formulary above says.
+    { key: 'nav.formularyCommittee', icon: 'pi-users', routerLink: '/formulary/committee' },
     { key: 'nav.alternatives', icon: 'pi-arrow-right-arrow-left', routerLink: '/alternatives' },
+    { key: 'nav.substitutionRules', icon: 'pi-sliders-v', routerLink: '/settings/substitution' },
+    { key: 'nav.credentials', icon: 'pi-id-card', routerLink: '/settings/credentials' },
+    { key: 'nav.governance', icon: 'pi-shield', routerLink: '/settings/governance' },
     { key: 'nav.formulas', icon: 'pi-file-edit', routerLink: '/formulas' },
+    // Beside the master formulas because it is the same kind of thing (HIS-113): an approved,
+    // versioned document a preparation is made against.
+    { key: 'nav.protocols', icon: 'pi-sitemap', routerLink: '/protocols' },
 
     { key: 'nav.locations', icon: 'pi-building', routerLink: '/locations', groupKey: 'navGroup.configuration' },
+    // One way in to everything below it (HIS-107); the individual pages keep their own entries so a
+    // pharmacist who knows where they are going does not have to go via the hub.
+    { key: 'nav.pharmacySettings', icon: 'pi-cog', routerLink: '/settings' },
     { key: 'nav.dispensingPolicies', icon: 'pi-sliders-h', routerLink: '/settings/dispensing' },
+    { key: 'nav.receivingPolicies', icon: 'pi-inbox', routerLink: '/settings/receiving' },
+    { key: 'nav.counterPolicies', icon: 'pi-comments', routerLink: '/settings/counter' },
+    // The documents the counter hands over (HIS-119), beside the policy that says when it must.
+    { key: 'nav.patientLeaflets', icon: 'pi-file', routerLink: '/pickup/leaflets' },
+    { key: 'nav.labelTemplates', icon: 'pi-tag', routerLink: '/settings/label-templates' },
+    { key: 'nav.highAlert', icon: 'pi-exclamation-triangle', routerLink: '/settings/high-alert' },
+    { key: 'nav.decisionSupport', icon: 'pi-shield', routerLink: '/settings/decision-support' },
+    { key: 'nav.parameterPolicies', icon: 'pi-calculator', routerLink: '/settings/parameter-policies' },
+    { key: 'nav.routing', icon: 'pi-directions', routerLink: '/settings/routing' },
     { key: 'nav.nutritionProfiles', icon: 'pi-calculator', routerLink: '/nutrition-profiles' },
   ];
 

@@ -33,6 +33,13 @@ public sealed class MedicationShortageDeclaredToOutboxHandler(IDomainEventOutbox
         publisher.PublishAsync(notification.DomainEvent, cancellationToken);
 }
 
+public sealed class FirstDoseOverdueToOutboxHandler(IDomainEventOutboxPublisher publisher)
+    : INotificationHandler<DomainEventNotification<FirstDoseOverdueDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<FirstDoseOverdueDomainEvent> notification, CancellationToken cancellationToken) =>
+        publisher.PublishAsync(notification.DomainEvent, cancellationToken);
+}
+
 public sealed class ControlledDrugDiscrepancyOpenedToOutboxHandler(IDomainEventOutboxPublisher publisher)
     : INotificationHandler<DomainEventNotification<ControlledDrugDiscrepancyOpenedDomainEvent>>
 {

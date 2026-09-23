@@ -34,6 +34,12 @@ public sealed class PharmacyLocationConfiguration : IEntityTypeConfiguration<Pha
         builder.HasOne<WarehouseLocation>().WithMany().HasForeignKey(x => x.WarehouseLocationId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ResponsiblePharmacistUserId).OnDelete(DeleteBehavior.Restrict);
 
+        // Per-weekday hours and the after-hours fallback (HIS-091). The fallback is Restrict: a
+        // location other locations fall back to should not vanish out from under them.
+        builder.HasMany(x => x.Hours).WithOne().HasForeignKey(h => h.PharmacyLocationId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<PharmacyLocation>().WithMany().HasForeignKey(x => x.AfterHoursFallbackLocationId).OnDelete(DeleteBehavior.Restrict);
+        builder.Property(x => x.RequiresAfterHoursOverrideReason).IsRequired();
+
         builder.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = false");
         builder.HasIndex(x => new { x.ServiceType, x.IsActive });
     }
@@ -66,6 +72,10 @@ public sealed class MedicationConceptConfiguration : IEntityTypeConfiguration<Me
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.DefaultDoseUnitItemId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.ControlledCategoryItemId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.LasaGroupItemId).OnDelete(DeleteBehavior.Restrict);
+
+        // The oral form of the same agent (HIS-089); Restrict, because retiring the oral concept
+        // should be a decision about the switch, not a silent break of it.
+        builder.HasOne<MedicationConcept>().WithMany().HasForeignKey(x => x.OralEquivalentConceptId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.StorageConditionItemId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.PregnancyCategoryItemId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.DispensingUnitOfMeasureId).OnDelete(DeleteBehavior.Restrict);
@@ -95,6 +105,8 @@ public sealed class MedicationConceptIngredientConfiguration : IEntityTypeConfig
     {
         builder.ToTable("MedicationConceptIngredients", "pharmacy");
 
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.StrengthValue).HasPrecision(18, 6);
@@ -114,6 +126,8 @@ public sealed class MedicationConceptRouteConfiguration : IEntityTypeConfigurati
     {
         builder.ToTable("MedicationConceptRoutes", "pharmacy");
 
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
         builder.HasKey(x => x.Id);
 
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.RouteItemId).OnDelete(DeleteBehavior.Restrict);
@@ -127,6 +141,8 @@ public sealed class MedicationSynonymConfiguration : IEntityTypeConfiguration<Me
     public void Configure(EntityTypeBuilder<MedicationSynonym> builder)
     {
         builder.ToTable("MedicationSynonyms", "pharmacy");
+
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
 
         builder.HasKey(x => x.Id);
 
@@ -155,6 +171,8 @@ public sealed class MedicationProductConfiguration : IEntityTypeConfiguration<Me
         builder.Property(x => x.ManufacturerProductCode).HasMaxLength(64);
         builder.Property(x => x.AdministrationUnitsPerDispensingUnit).HasPrecision(18, 6);
         builder.Property(x => x.MarketAuthorizationNumber).HasMaxLength(64);
+        builder.Property(x => x.SubstitutionAcceptability).HasConversion<string>().HasMaxLength(24).IsRequired();
+        builder.Property(x => x.SupplyPriority).HasConversion<string>().HasMaxLength(16).IsRequired();
         builder.Property(x => x.IsActive).IsRequired();
         builder.Property(x => x.RowVersion).IsConcurrencyToken();
 
@@ -256,6 +274,8 @@ public sealed class FormularyRestrictionConfiguration : IEntityTypeConfiguration
     {
         builder.ToTable("FormularyRestrictions", "pharmacy");
 
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.RestrictionType).HasConversion<string>().HasMaxLength(32).IsRequired();
@@ -277,6 +297,8 @@ public sealed class MedicationAlternativeConfiguration : IEntityTypeConfiguratio
     public void Configure(EntityTypeBuilder<MedicationAlternative> builder)
     {
         builder.ToTable("MedicationAlternatives", "pharmacy");
+
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
 
         builder.HasKey(x => x.Id);
 

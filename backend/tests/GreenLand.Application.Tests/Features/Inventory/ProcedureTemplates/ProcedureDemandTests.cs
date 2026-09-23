@@ -96,6 +96,85 @@ public class ProcedureDemandTests : IDisposable
         return kit.Id;
     }
 
+    // ---- Editing something that already exists (HIS-104) ----------------------------------------
+    //
+    // Everything above builds an aggregate and saves it once, which is the path that was always
+    // correct: a parent that is itself Added cascades Added to its whole graph. The three below come
+    // back to an aggregate that is already in the table, which is the path that was broken and that
+    // nothing here covered -- the child carries an Id assigned in the entity, so EF read the set key
+    // as "this row exists" and turned the INSERT into an UPDATE of a row nobody wrote.
+
+    [Fact]
+    public async Task AddComponent_ToAKitThatAlreadyExists_InsertsTheComponent()
+    {
+        var kitId = await KitAsync((_sutureId, 2m, true));
+
+        var result = await new AddKitComponentCommandHandler(_fixture.UnitOfWork, _fixture.DbContext)
+            .Handle(new AddKitComponentCommand(kitId, _glovesId, 4m, _uomId), CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var components = await _fixture.DbContext.KitComponents.AsNoTracking()
+            .Where(c => c.LogicalKitId == kitId)
+            .ToListAsync();
+
+        Assert.Equal(2, components.Count);
+        Assert.Contains(components, c => c.Id == result.Value && c.ItemId == _glovesId && c.Quantity == 4m);
+    }
+
+    [Fact]
+    public async Task AddVersion_ToATemplateThatAlreadyExists_InsertsTheVersion()
+    {
+        var templateId = await TemplateAsync((_gauzeId, 5m, true, null));
+
+        var result = await new AddProcedureTemplateVersionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext)
+            .Handle(
+                new AddProcedureTemplateVersionCommand(templateId, new DateOnly(2026, 6, 1), "Second edition"),
+                CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var versions = await _fixture.DbContext.ProcedureTemplateVersions.AsNoTracking()
+            .Where(v => v.ProcedureTemplateId == templateId)
+            .ToListAsync();
+
+        Assert.Equal(2, versions.Count);
+        Assert.Contains(versions, v => v.Id == result.Value);
+    }
+
+    [Fact]
+    public async Task AddBomLine_ToAVersionThatAlreadyExists_InsertsTheLine()
+    {
+        var templateId = await TemplateAsync((_gauzeId, 5m, true, null));
+
+        var version = await new AddProcedureTemplateVersionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext)
+            .Handle(new AddProcedureTemplateVersionCommand(templateId, new DateOnly(2026, 6, 1)), CancellationToken.None);
+
+        Assert.True(version.IsSuccess, version.IsFailure ? version.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var versionNumber = await _fixture.DbContext.ProcedureTemplateVersions.AsNoTracking()
+            .Where(v => v.Id == version.Value)
+            .Select(v => v.VersionNumber)
+            .SingleAsync();
+
+        var result = await new AddProcedureBomLineCommandHandler(_fixture.UnitOfWork, _fixture.DbContext)
+            .Handle(
+                new AddProcedureBomLineCommand(templateId, versionNumber, _sutureId, 3m, _uomId),
+                CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var lines = await _fixture.DbContext.ProcedureBomLines.AsNoTracking()
+            .Where(l => l.ProcedureTemplateVersionId == version.Value)
+            .ToListAsync();
+
+        Assert.Contains(lines, l => l.Id == result.Value && l.ItemId == _sutureId && l.StandardQuantity == 3m);
+    }
+
     [Fact]
     public async Task Demand_MultipliesTheStandardQuantityByTheCaseCount()
     {

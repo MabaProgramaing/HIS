@@ -4,6 +4,8 @@ import { AutocompleteComponent } from '@greenland/his-shared';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MedicationConceptLookup } from '../medications/medication.models';
 import { MedicationService } from '../medications/medication.service';
+import { LasaAdvisory } from '../high-alert/high-alert.models';
+import { HighAlertService } from '../high-alert/high-alert.service';
 
 /**
  * THE medication picker (spec §7, HIS-071): `gl-autocomplete` over the server-side medication search
@@ -12,8 +14,10 @@ import { MedicationService } from '../medications/medication.service';
  * lookup row or null, never text.
  *
  * Every row renders the safety marks a pharmacist must see while choosing (controlled, high-alert,
- * hazardous, non-formulary) and carries `data-lasa-group` for the look-alike/sound-alike group, so
- * HIS-086 can add Tall Man lettering and pair warnings here without another picker appearing.
+ * hazardous, non-formulary). Where an approved look-alike group covers the medicine (HIS-086), the
+ * row prints the **approved tall-man spelling** instead of the plain name and names what it is
+ * confusable with -- because "vinCRIStine, not vinBLAStine" is the only form of that warning anybody
+ * reads while typing.
  */
 @Component({
   selector: 'his-pharmacy-medication-picker',
@@ -37,7 +41,7 @@ import { MedicationService } from '../medications/medication.service';
       <ng-template #option let-item>
         <div class="medication-picker__option" [attr.data-lasa-group]="item.lasaGroupItemId" [attr.data-concept-id]="item.id">
           <span class="medication-picker__name">
-            {{ item.genericNameEn }}
+            {{ advisories()[item.id]?.displayName || item.genericNameEn }}
             @if (item.strengthDisplay) {
               <span class="medication-picker__strength">{{ item.strengthDisplay }}</span>
             }
@@ -63,6 +67,16 @@ import { MedicationService } from '../medications/medication.service';
               <span class="medication-picker__mark medication-picker__mark--non-formulary">{{ 'medicationPicker.nonFormulary' | translate }}</span>
             }
           </span>
+          @if (advisories()[item.id]; as advisory) {
+            @if (advisory.confusableWith.length) {
+              <span class="medication-picker__lasa-warning">
+                {{ 'medicationPicker.notThis' | translate }}:
+                @for (other of advisory.confusableWith; track other.medicationConceptId) {
+                  {{ other.displayName }}
+                }
+              </span>
+            }
+          }
         </div>
       </ng-template>
     </gl-autocomplete>
@@ -72,6 +86,13 @@ import { MedicationService } from '../medications/medication.service';
       display: flex;
       flex-direction: column;
       gap: var(--gl-space-1);
+    }
+
+    // The pair warning: quiet enough not to shout on every row, loud enough to stop a hand.
+    .medication-picker__lasa-warning {
+      color: var(--gl-color-danger-fg);
+      font-size: var(--gl-font-size-xs, 0.75rem);
+      font-weight: var(--gl-font-weight-semibold);
     }
 
     .medication-picker__strength {
@@ -131,6 +152,7 @@ import { MedicationService } from '../medications/medication.service';
 })
 export class MedicationPickerComponent implements ControlValueAccessor {
   private readonly medicationService = inject(MedicationService);
+  private readonly highAlertService = inject(HighAlertService);
 
   readonly label = input('');
   readonly placeholder = input('');
@@ -146,6 +168,9 @@ export class MedicationPickerComponent implements ControlValueAccessor {
   readonly selected = output<MedicationConceptLookup | null>();
 
   protected readonly suggestions = signal<MedicationConceptLookup[]>([]);
+
+  /** Look-alike advisories for the rows on screen, keyed by concept id (HIS-086). */
+  protected readonly advisories = signal<Record<string, LasaAdvisory>>({});
   protected readonly value = signal<MedicationConceptLookup | null>(null);
   protected readonly disabled = signal(false);
 
@@ -179,9 +204,32 @@ export class MedicationPickerComponent implements ControlValueAccessor {
         includeInactive: this.includeInactive(),
       })
       .subscribe({
-        next: (rows) => this.suggestions.set(rows),
-        error: () => this.suggestions.set([]),
+        next: (rows) => {
+          this.suggestions.set(rows);
+          this.loadAdvisories(rows);
+        },
+        error: () => {
+          this.suggestions.set([]);
+          this.advisories.set({});
+        },
       });
+  }
+
+  /**
+   * One call for the whole page of results. A look-alike warning that arrives per row would flicker
+   * in as the user reads, which is worse than not showing it.
+   */
+  private loadAdvisories(rows: MedicationConceptLookup[]): void {
+    if (rows.length === 0) {
+      this.advisories.set({});
+      return;
+    }
+
+    this.highAlertService.advisories(rows.map((row) => row.id)).subscribe({
+      next: (advisories) =>
+        this.advisories.set(Object.fromEntries(advisories.map((advisory) => [advisory.medicationConceptId, advisory]))),
+      error: () => this.advisories.set({}),
+    });
   }
 
   protected select(value: unknown): void {

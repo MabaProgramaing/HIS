@@ -79,25 +79,76 @@ public class PharmacyQueueBoardReadTests(ITestOutputHelper output) : IDisposable
         Assert.True(result.IsSuccess, result.FirstError.Message);
         var board = result.Value;
 
-        Assert.Equal(QueueStages.Ordered, board.Stages.Select(s => s.Stage));
+        Assert.Equal(QueueStages.Ordered.Append(QueueStage.Stat), board.Stages.Select(s => s.Stage));
 
         var byStage = board.Stages.ToDictionary(s => s.Stage);
         Assert.Equal(1, byStage[QueueStage.New].Count);
-        Assert.Equal(2, byStage[QueueStage.Verifying].Count);
+        Assert.Equal(1, byStage[QueueStage.Verifying].Count);
         Assert.Equal(1, byStage[QueueStage.Preparing].Count);
         Assert.Equal(1, byStage[QueueStage.Ready].Count);
         Assert.Equal(1, byStage[QueueStage.Delivered].Count); // yesterday's is off the board; rejected never on it
 
-        // One card per column was asked for; the count still says two are verifying.
-        Assert.Single(byStage[QueueStage.Verifying].Cards);
+        // A held order has its own lane since HIS-082; it is no longer counted as work in progress.
+        Assert.Equal(1, byStage[QueueStage.Held].Count);
+        Assert.Equal(onHold, Assert.Single(byStage[QueueStage.Held].Cards).Id);
+
         Assert.Equal(received, Assert.Single(byStage[QueueStage.New].Cards).Id);
         Assert.Equal(ready, Assert.Single(byStage[QueueStage.Preparing].Cards).Id);
         Assert.Equal(prepared, Assert.Single(byStage[QueueStage.Ready].Cards).Id);
-        Assert.Contains(Assert.Single(byStage[QueueStage.Verifying].Cards).Id, new[] { underReview, onHold });
+        Assert.Equal(underReview, Assert.Single(byStage[QueueStage.Verifying].Cards).Id);
 
         // The SLA matrix is the one the cards were judged against.
         Assert.Equal(5, board.Sla.Single(s => s.Priority == OrderPriority.Stat && s.Stage == QueueStage.New).Minutes);
         Assert.Null(board.Sla.Single(s => s.Priority == OrderPriority.Stat && s.Stage == QueueStage.Delivered).Minutes);
+    }
+
+    [RequiresPostgresFact]
+    public async Task Board_GivesModifiedHeldAndDiscontinuedPharmacyOrdersTheirOwnLanes()
+    {
+        // Spec §12 asks for these three queues by name (HIS-082). Modified and New share a status and
+        // are told apart by the version, which is why the count is grouped on both.
+        var world = await SeedAsync();
+
+        var plain = await AddOrderAsync(world, "Plain", OrderPriority.Routine);
+        var firstVersion = await AddOrderAsync(world, "Amended", OrderPriority.Routine);
+        var held = await AddOrderAsync(world, "Held", OrderPriority.Routine, o => o.HoldForPrescriber(_clock.UtcNow));
+        var stopped = await AddOrderAsync(world, "Stopped", OrderPriority.Routine, o => o.Discontinue(_clock.UtcNow, "Course finished"));
+
+        var previous = await _fixture.DbContext.PharmacyOrders.SingleAsync(o => o.Id == firstVersion);
+        var amended = previous.Amend(
+            _clock.UtcNow, "Amended 250 mg", MedicationRoute.IV, previous.StartDate, previous.MedicationConceptId,
+            previous.DoseDisplay, previous.DoseValue, previous.DoseUnitItemId, previous.FrequencyDisplay,
+            previous.EndDate, previous.Priority, previous.Instructions);
+        _fixture.DbContext.PharmacyOrders.Add(amended);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var board = (await BoardHandler().Handle(new GetQueueBoardQuery(), CancellationToken.None)).Value;
+        var byStage = board.Stages.ToDictionary(s => s.Stage);
+
+        Assert.Equal(1, byStage[QueueStage.New].Count);
+        Assert.Equal(plain, Assert.Single(byStage[QueueStage.New].Cards).Id);
+
+        Assert.Equal(1, byStage[QueueStage.Modified].Count);
+        var modified = Assert.Single(byStage[QueueStage.Modified].Cards);
+        Assert.Equal(amended.Id, modified.Id);
+        Assert.Equal(2, modified.OrderVersion);
+
+        // The diff is on the card: a pharmacist sees what moved, not only that something did.
+        Assert.NotNull(modified.Amendment);
+        Assert.True(modified.Amendment!.MedicationChanged);
+        Assert.True(modified.Amendment.RouteChanged);
+        Assert.False(modified.Amendment.FrequencyChanged);
+        Assert.Equal(MedicationRoute.Oral, modified.Amendment.PreviousRoute);
+
+        Assert.Equal(held, Assert.Single(byStage[QueueStage.Held].Cards).Id);
+
+        var discontinued = Assert.Single(byStage[QueueStage.Discontinued].Cards);
+        Assert.Equal(stopped, discontinued.Id);
+        Assert.Equal("Course finished", discontinued.AmendmentReason);
+
+        // A superseded version is history: it is on nobody's board.
+        Assert.DoesNotContain(board.Stages.SelectMany(s => s.Cards), c => c.Id == firstVersion);
     }
 
     [RequiresPostgresFact]
@@ -149,6 +200,44 @@ public class PharmacyQueueBoardReadTests(ITestOutputHelper output) : IDisposable
     }
 
     // ---- Seeding --------------------------------------------------------------------------------
+
+    /// <summary>
+    /// The STAT lane (spec §14; HIS-091): every open STAT order, whatever column it is in. A lane
+    /// rather than a step, because a STAT order is also in New or Verifying and the point is that
+    /// nobody has to scan five columns to find the one that cannot wait.
+    /// </summary>
+    [RequiresPostgresFact]
+    public async Task StatLane_GathersOpenStatOrders_FromEveryStage_AndLeavesTheFinishedOnesOut()
+    {
+        var world = await SeedAsync();
+
+        var statNew = await AddOrderAsync(world, "STAT new", OrderPriority.Stat);
+        var statPreparing = await AddOrderAsync(world, "STAT verified", OrderPriority.Stat, o => o.MarkReadyForPreparation(_clock.UtcNow));
+        await AddOrderAsync(world, "Routine new", OrderPriority.Routine);
+        await AddOrderAsync(world, "STAT delivered", OrderPriority.Stat, o =>
+        {
+            o.MarkReadyForPreparation(_clock.UtcNow);
+            o.RecordDispensed(10m, _clock.UtcNow);
+        }, requestedQuantity: 10m);
+
+        var result = await BoardHandler().Handle(new GetQueueBoardQuery(), CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.FirstError.Message);
+
+        var lane = result.Value.Stages.Single(s => s.Stage == QueueStage.Stat);
+
+        // Two open STAT orders from two different stages; the delivered one is finished with and the
+        // routine one was never the lane's business.
+        Assert.Equal(2, lane.Count);
+        Assert.Equal([statNew, statPreparing], lane.Cards.Select(c => c.Id).Order());
+        Assert.All(lane.Cards, c => Assert.Equal(OrderPriority.Stat, c.Priority));
+
+        // The pipeline columns are unchanged: the same cards are still where they were. A verified
+        // order sits in Preparing -- Ready is the one that has been prepared.
+        var byStage = result.Value.Stages.ToDictionary(s => s.Stage);
+        Assert.Equal(2, byStage[QueueStage.New].Count);
+        Assert.Equal(1, byStage[QueueStage.Preparing].Count);
+    }
 
     private sealed record World(Guid PatientId, Guid EncounterId, Guid PharmacistId, Guid ConceptId);
 

@@ -25,11 +25,17 @@ public static class PharmacyEventTypes
     public const string MedicationReturned = "Pharmacy.Medication.Returned.v1";
     public const string MedicationWasted = "Pharmacy.Medication.Wasted.v1";
 
+    /// <summary>Whether pharmacy has the take-home supply ready (spec §30; HIS-095).</summary>
+    public const string DischargeMedicationStatus = "Pharmacy.DischargeMedicationStatus.v1";
+
     // Alertable events (HIS-057): routed to people through the shared alert rules, not to systems.
     public const string RecallFollowUpCreated = "Pharmacy.Recall.FollowUpCreated.v1";
     public const string RestrictedAntimicrobialRequested = "Pharmacy.Order.RestrictedAntimicrobialRequested.v1";
     public const string ShortageDeclared = "Pharmacy.Shortage.Declared.v1";
     public const string ControlledDrugDiscrepancyOpened = "Pharmacy.ControlledDrug.DiscrepancyOpened.v1";
+
+    /// <summary>A new order's first dose passed its SLA without reaching the patient (spec §12; HIS-120).</summary>
+    public const string FirstDoseOverdue = "Pharmacy.Order.FirstDoseOverdue.v1";
 
     public const int SchemaVersion = 1;
 }
@@ -116,6 +122,17 @@ public sealed class DispenseDeliveredToOutboxHandler(IDomainEventOutboxPublisher
     : INotificationHandler<DomainEventNotification<DispenseDeliveredDomainEvent>>
 {
     public Task Handle(DomainEventNotification<DispenseDeliveredDomainEvent> notification, CancellationToken cancellationToken) =>
+        publisher.PublishAsync(notification.DomainEvent, cancellationToken);
+}
+
+/// <summary>
+/// Publishes the take-home supply's readiness (spec §30; HIS-095) so discharge planning reads the
+/// claim rather than ringing the pharmacy to ask.
+/// </summary>
+public sealed class DischargeMedicationStatusToOutboxHandler(IDomainEventOutboxPublisher publisher)
+    : INotificationHandler<DomainEventNotification<DischargeMedicationStatusChangedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<DischargeMedicationStatusChangedDomainEvent> notification, CancellationToken cancellationToken) =>
         publisher.PublishAsync(notification.DomainEvent, cancellationToken);
 }
 

@@ -191,6 +191,20 @@ public sealed class MedicationDoseRule : AuditableEntity
     /// <summary>Milligrams (or the rule's unit) per kilogram of body weight for a single dose.</summary>
     public decimal? MaxSingleDosePerKg { get; private set; }
 
+    /// <summary>
+    /// The day's total per kilogram (HIS-088). Separate from the single-dose limit because a dose can
+    /// be reasonable on its own and wrong four times a day, and a rule that knows only one of the two
+    /// cannot see the difference.
+    /// </summary>
+    public decimal? MaxDosePerKgPerDay { get; private set; }
+
+    /// <summary>
+    /// Per square metre of body surface area (HIS-088) -- how cytotoxics and many paediatric regimens
+    /// are actually written. Held beside the per-kilogram limit rather than converted into it: the two
+    /// scale differently with size, which is the reason BSA dosing exists at all.
+    /// </summary>
+    public decimal? MaxSingleDosePerBsa { get; private set; }
+
     /// <summary>Dose unit ("dose-unit" catalog, policy §16); the rule only applies to orders written in the same unit.</summary>
     public Guid? DoseUnitItemId { get; private set; }
 
@@ -208,6 +222,23 @@ public sealed class MedicationDoseRule : AuditableEntity
     }
 
     public void AttachToBatch(Guid importBatchId) => ImportBatchId = importBatchId;
+
+    /// <summary>
+    /// Adds the limits the pharmacy dose calculator checks against (HIS-088). Set separately from
+    /// <see cref="Create"/> so the existing rule -- that a dose rule must set at least one limit --
+    /// keeps its meaning: these narrow a rule that already exists, they do not make one out of nothing.
+    /// </summary>
+    public void SetPaediatricLimits(decimal? maxDosePerKgPerDay, decimal? maxSingleDosePerBsa)
+    {
+        if (maxDosePerKgPerDay is <= 0)
+            throw new ArgumentOutOfRangeException(nameof(maxDosePerKgPerDay), "A daily limit must be positive.");
+
+        if (maxSingleDosePerBsa is <= 0)
+            throw new ArgumentOutOfRangeException(nameof(maxSingleDosePerBsa), "A body-surface-area limit must be positive.");
+
+        MaxDosePerKgPerDay = maxDosePerKgPerDay;
+        MaxSingleDosePerBsa = maxSingleDosePerBsa;
+    }
 
     public static MedicationDoseRule Create(
         Guid medicationDefinitionId,

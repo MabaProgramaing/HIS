@@ -143,6 +143,10 @@ public sealed class AddProcedureTemplateVersionCommandHandler(IUnitOfWork unitOf
             return Result.Failure<Guid>(Error.Conflict("ProcedureTemplate.CannotAddVersion", ex.Message));
         }
 
+        // The template is already tracked and the version carries an Id assigned in the entity, so
+        // EF infers Modified and the insert becomes an UPDATE of a row never written (HIS-104).
+        dbContext.ProcedureTemplateVersions.Add(version);
+
         unitOfWork.Repository<ProcedureTemplate>().Update(template);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -211,6 +215,9 @@ public sealed class AddProcedureBomLineCommandHandler(IUnitOfWork unitOfWork, IA
         {
             return Result.Failure<Guid>(Error.Conflict("ProcedureTemplate.InvalidLine", ex.Message));
         }
+
+        // Same trap one level down: the version is tracked, the line is new (HIS-104).
+        dbContext.ProcedureBomLines.Add(line);
 
         unitOfWork.Repository<ProcedureTemplate>().Update(template);
         await unitOfWork.SaveChangesAsync(cancellationToken);

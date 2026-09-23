@@ -9,9 +9,20 @@ using Npgsql;
 namespace GreenLand.Application.Tests.Common.Persistence;
 
 /// <summary>
-/// HIS-060: the migration history was squashed to one baseline because 188 Designer snapshots
-/// (4.06 M lines) made <c>GreenLand.Persistence</c> need more than 3 GB to compile. These tests are
-/// what keeps the squash honest:
+/// HIS-060: the migration history was squashed to a baseline because 188 Designer snapshots
+/// (4.06 M lines) made <c>GreenLand.Persistence</c> need more than 3 GB to compile. HIS-134 had to
+/// do it a second time: Phase 15 added 29 migrations, the folder was back to 1.45 M lines, and these
+/// tests had been failing unseen for thirty tasks because every task verified with a narrow filter.
+///
+/// HIS-141 did it a third time, for the same reason and on schedule rather than late: Phase 16's
+/// eleven migrations put the folder at 688,287 lines, over the budget these tests set.
+///
+/// So there are now <b>three links</b> in the chain, and a database is carried along it one link at
+/// a time: legacy history -> <c>adopt-baseline.sql</c> -> Baseline-1 -> Phase 15 ->
+/// <c>adopt-baseline-2.sql</c> -> Baseline-2 -> Phase 16 -> <c>adopt-baseline-3.sql</c> ->
+/// Baseline-3, which is the only migration in the assembly. Each link keeps its own pair of
+/// artefacts forever, because together they are the only path from an old database to the current
+/// one. These tests are what keeps every squash honest:
 ///
 /// <list type="bullet">
 ///   <item>the folder must stay small, or the same OOM comes back one migration at a time;</item>
@@ -27,16 +38,52 @@ namespace GreenLand.Application.Tests.Common.Persistence;
 /// </summary>
 public class MigrationBaselineTests
 {
-    private const string BaselineId = "20260920173243_Baseline";
+    /// <summary>The only migration in the assembly: everything before it has been squashed into it.</summary>
+    private const string BaselineId = "20260922175616_Baseline3";
+
+    /// <summary>Link 3, retired by HIS-141: Baseline-2 and the eleven Phase 16 migrations after it.</summary>
+    private const string Baseline2Id = "20260922012142_Baseline2";
+    private const string LastPhase16Id = "20260922165600_AddPatientLeaflets";
+    private const int Phase16MigrationCount = 12;
+
+    /// <summary>Link 2, retired by HIS-134: Baseline-1 and Phase 15's 29 migrations.</summary>
+    private const string PreviousBaselineId = "20260920173243_Baseline";
+    private const string LastRetiredId = "20260921212914_AddPharmacyBreakGlass";
+    private const int RetiredMigrationCount = 30;
+
+    /// <summary>Link 1, retired by HIS-060: the 188 migrations that predate Baseline-1.</summary>
     private const string LastLegacyId = "20260914202859_AddUserUiPreferences";
     private const int LegacyMigrationCount = 188;
 
     /// <summary>
-    /// Designer + snapshot for one migration is ~85 k lines; the baseline's Up() another ~32 k.
-    /// 200 k leaves room for a normal year of migrations (each adds its own ~42 k Designer) before
-    /// this trips — and when it trips, the answer is another squash, not a bigger number.
+    /// The budget protects the compiler, and it is derived from three measured numbers rather than
+    /// chosen for being round (HIS-135, deciding the question HIS-134 escalated):
+    ///
+    /// <list type="number">
+    ///   <item><b>4.06 M lines</b> — where this actually broke. 188 migrations put Roslyn past 3 GB
+    ///   and the production box OOM-killed <c>csc</c> on every deploy (HIS-060). That is the ceiling;
+    ///   everything else is margin.</item>
+    ///   <item><b>~49 k lines per migration</b> — measured, not estimated: HIS-105's migration cost
+    ///   48,989 (48,880 of it the Designer file, which is a full copy of the model, plus 109 of
+    ///   actual schema change). It grows as the model grows.</item>
+    ///   <item><b>~8 migrations of headroom</b> — 600,000 less the 183,653 the folder holds after
+    ///   HIS-105, divided by that cost. Fewer later, since each Designer copy is bigger than the
+    ///   last.</item>
+    /// </list>
+    ///
+    /// 600,000 sits <b>6.8× below</b> the point where the compiler died, so it is a real margin, and
+    /// it makes a squash routine maintenance roughly twice a year instead of an incident every second
+    /// task. 200,000 meant a comfortable year when the baseline was 117 k and a migration cost ~2 k;
+    /// at ~49 k it meant <em>one</em>, and a guard that fires that often is one people learn to
+    /// silence — which is precisely how the last one sat failing, unrun behind a narrow filter, for
+    /// thirty tasks (HIS-134).
+    ///
+    /// When this trips it means "time for a routine squash", not "something is broken". The recipe is
+    /// in <c>docs/backend/Shared/migrations.md</c> and has been run twice. Raising the number again
+    /// without re-deriving it from the ceiling above is the one response that throws the protection
+    /// away.
     /// </summary>
-    private const int MaxMigrationsFolderLines = 200_000;
+    private const int MaxMigrationsFolderLines = 600_000;
 
     private static readonly Regex MigrationId = new(@"^\d{14}_\w+$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
@@ -52,6 +99,18 @@ public class MigrationBaselineTests
 
     private static string LegacyIdsPath => Path.Combine(DeployDirectory, "legacy-migration-ids.txt");
 
+    private static string RetiredScriptPath => Path.Combine(DeployDirectory, "migrate-baseline-1-idempotent.sql");
+
+    private static string AdoptBaseline2Path => Path.Combine(DeployDirectory, "adopt-baseline-2.sql");
+
+    private static string RetiredIdsPath => Path.Combine(DeployDirectory, "baseline-1-migration-ids.txt");
+
+    private static string Phase16ScriptPath => Path.Combine(DeployDirectory, "migrate-baseline-2-idempotent.sql");
+
+    private static string AdoptBaseline3Path => Path.Combine(DeployDirectory, "adopt-baseline-3.sql");
+
+    private static string Phase16IdsPath => Path.Combine(DeployDirectory, "baseline-2-migration-ids.txt");
+
     [Fact]
     public void MigrationsFolder_StaysUnderTheLineBudget()
     {
@@ -62,19 +121,25 @@ public class MigrationBaselineTests
             lines < MaxMigrationsFolderLines,
             $"src/Infrastructure/GreenLand.Persistence/Migrations holds {lines:N0} lines across {files.Length} files; "
             + $"the budget is {MaxMigrationsFolderLines:N0}. Every migration's Designer file is a full copy of the model, "
-            + "and 188 of them put csc past 3 GB (HIS-060). Squash the history to a new baseline — see docs/backend/Shared/migrations.md.");
+            + "and 188 of them put csc past 3 GB (HIS-060). This is a routine squash becoming due, not a fault: "
+            + "the budget is ~8 migrations' worth and sits 6.8x below that compile ceiling (HIS-135). "
+            + "Squash the history to a new baseline — see docs/backend/Shared/migrations.md.");
     }
 
     [Fact]
     public void MigrationsAssembly_StartsAtTheBaseline_AndContainsNoLegacyId()
     {
         var migrations = MigrationsInAssembly();
-        var legacy = LegacyIds();
 
         Assert.NotEmpty(migrations);
         Assert.Equal(BaselineId, migrations[0]);
-        Assert.Empty(migrations.Intersect(legacy, StringComparer.Ordinal));
         Assert.All(migrations, id => Assert.Matches(MigrationId, id));
+
+        // Neither link's retired ids may come back. Restoring one "for reference" puts an id in the
+        // assembly that no history table has, and brings the compile-memory problem straight back.
+        Assert.Empty(migrations.Intersect(LegacyIds(), StringComparer.Ordinal));
+        Assert.Empty(migrations.Intersect(RetiredIds(), StringComparer.Ordinal));
+        Assert.Empty(migrations.Intersect(Phase16Ids(), StringComparer.Ordinal));
     }
 
     [Fact]
@@ -87,7 +152,54 @@ public class MigrationBaselineTests
         Assert.Equal(legacy, legacy.OrderBy(id => id, StringComparer.Ordinal).ToList());
         Assert.Equal(legacy.Count, legacy.Distinct(StringComparer.Ordinal).Count());
         Assert.All(legacy, id => Assert.Matches(MigrationId, id));
-        Assert.True(string.CompareOrdinal(legacy[^1], BaselineId) < 0, "every legacy id must sort before the baseline: adopt-baseline.sql deletes by that ordering");
+        Assert.True(string.CompareOrdinal(legacy[^1], PreviousBaselineId) < 0, "every legacy id must sort before Baseline-1: adopt-baseline.sql deletes by that ordering");
+    }
+
+    /// <summary>
+    /// Link 2's id list: Baseline-1 itself plus the 29 Phase 15 migrations that HIS-134 retired into
+    /// Baseline-2. Baseline-1 is in the list because adopt-baseline-2.sql has to delete its history
+    /// row too — a database that only ever reached Baseline-1 is the commonest one this carries.
+    /// </summary>
+    [Fact]
+    public void RetiredIdList_IsTheOrderedHistory_EndingWhereTheSecondAdoptScriptExpects()
+    {
+        var retired = RetiredIds();
+
+        Assert.Equal(RetiredMigrationCount, retired.Count);
+        Assert.Equal(PreviousBaselineId, retired[0]);
+        Assert.Equal(LastRetiredId, retired[^1]);
+        Assert.Equal(retired, retired.OrderBy(id => id, StringComparer.Ordinal).ToList());
+        Assert.Equal(retired.Count, retired.Distinct(StringComparer.Ordinal).Count());
+        Assert.All(retired, id => Assert.Matches(MigrationId, id));
+        Assert.True(string.CompareOrdinal(retired[^1], Baseline2Id) < 0, "every retired id must sort before Baseline-2: adopt-baseline-2.sql deletes by that ordering");
+
+        // The links must not overlap, or one adopt script would delete another's rows early.
+        Assert.Empty(retired.Intersect(LegacyIds(), StringComparer.Ordinal));
+        Assert.True(string.CompareOrdinal(LastLegacyId, retired[0]) < 0, "link 1 must end before link 2 begins");
+    }
+
+    /// <summary>
+    /// Link 3's id list: Baseline-2 itself plus the eleven Phase 16 migrations that HIS-141 retired
+    /// into Baseline-3. Baseline-2 is in the list for the same reason Baseline-1 is in link 2's —
+    /// adopt-baseline-3.sql has to delete its history row too, and a database that only ever reached
+    /// Baseline-2 is the commonest one this carries.
+    /// </summary>
+    [Fact]
+    public void Phase16IdList_IsTheOrderedHistory_EndingWhereTheThirdAdoptScriptExpects()
+    {
+        var phase16 = Phase16Ids();
+
+        Assert.Equal(Phase16MigrationCount, phase16.Count);
+        Assert.Equal(Baseline2Id, phase16[0]);
+        Assert.Equal(LastPhase16Id, phase16[^1]);
+        Assert.Equal(phase16, phase16.OrderBy(id => id, StringComparer.Ordinal).ToList());
+        Assert.Equal(phase16.Count, phase16.Distinct(StringComparer.Ordinal).Count());
+        Assert.All(phase16, id => Assert.Matches(MigrationId, id));
+        Assert.True(string.CompareOrdinal(phase16[^1], BaselineId) < 0, "every Phase 16 id must sort before Baseline-3: adopt-baseline-3.sql deletes by that ordering");
+
+        Assert.Empty(phase16.Intersect(LegacyIds(), StringComparer.Ordinal));
+        Assert.Empty(phase16.Intersect(RetiredIds(), StringComparer.Ordinal));
+        Assert.True(string.CompareOrdinal(LastRetiredId, phase16[0]) < 0, "link 2 must end before link 3 begins");
     }
 
     [Fact]
@@ -100,6 +212,7 @@ public class MigrationBaselineTests
 
         Assert.Equal(LegacyIds(), inserted.Select(i => i.Id).ToList());
         Assert.DoesNotContain(BaselineId, script);
+        Assert.DoesNotContain(PreviousBaselineId, script);
         Assert.Equal(LegacyMigrationCount, LegacyScriptSegments().Count);
 
         // After its header comment the script must open with the history table so a brand-new
@@ -109,11 +222,67 @@ public class MigrationBaselineTests
     }
 
     [Fact]
+    public void RetiredScript_InsertsEveryRetiredId_AndNotTheNewBaseline()
+    {
+        var script = File.ReadAllText(RetiredScriptPath);
+        var inserted = Regex.Matches(script, @"VALUES \('(\d{14}_\w+)', '([^']+)'\)")
+            .Select(m => m.Groups[1].Value)
+            .ToList();
+
+        Assert.Equal(RetiredIds(), inserted);
+        Assert.DoesNotContain(Baseline2Id, script);
+        Assert.Equal(RetiredMigrationCount, RetiredScriptSegments().Count);
+
+        var firstStatement = script.Split('\n').Select(l => l.TrimEnd('\r'))
+            .First(l => l.Length > 0 && !l.StartsWith("--", StringComparison.Ordinal));
+
+        Assert.StartsWith("CREATE TABLE IF NOT EXISTS \"__EFMigrationsHistory\"", firstStatement, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Phase16Script_InsertsEveryPhase16Id_AndNotTheNewBaseline()
+    {
+        var script = File.ReadAllText(Phase16ScriptPath);
+        var inserted = Regex.Matches(script, @"VALUES \('(\d{14}_\w+)', '([^']+)'\)")
+            .Select(m => m.Groups[1].Value)
+            .ToList();
+
+        Assert.Equal(Phase16Ids(), inserted);
+        Assert.DoesNotContain(BaselineId, script);
+        Assert.Equal(Phase16MigrationCount, Phase16ScriptSegments().Count);
+
+        var firstStatement = script.Split('\n').Select(l => l.TrimEnd('\r'))
+            .First(l => l.Length > 0 && !l.StartsWith("--", StringComparison.Ordinal));
+
+        Assert.StartsWith("CREATE TABLE IF NOT EXISTS \"__EFMigrationsHistory\"", firstStatement, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AdoptScript_UsesTheSameConstants_AsTheAssemblyAndTheIdList()
     {
         var script = File.ReadAllText(AdoptScriptPath);
 
         Assert.Contains($"last_legacy  constant text := '{LastLegacyId}';", script, StringComparison.Ordinal);
+        Assert.Contains($"baseline     constant text := '{PreviousBaselineId}';", script, StringComparison.Ordinal);
+        Assert.Contains($"tool_version constant text := '{ProductInfo.GetVersion()}';", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SecondAdoptScript_UsesTheSameConstants_AsTheAssemblyAndTheIdList()
+    {
+        var script = File.ReadAllText(AdoptBaseline2Path);
+
+        Assert.Contains($"last_retired constant text := '{LastRetiredId}';", script, StringComparison.Ordinal);
+        Assert.Contains($"baseline     constant text := '{Baseline2Id}';", script, StringComparison.Ordinal);
+        Assert.Contains($"tool_version constant text := '{ProductInfo.GetVersion()}';", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ThirdAdoptScript_UsesTheSameConstants_AsTheAssemblyAndTheIdList()
+    {
+        var script = File.ReadAllText(AdoptBaseline3Path);
+
+        Assert.Contains($"last_retired constant text := '{LastPhase16Id}';", script, StringComparison.Ordinal);
         Assert.Contains($"baseline     constant text := '{BaselineId}';", script, StringComparison.Ordinal);
         Assert.Contains($"tool_version constant text := '{ProductInfo.GetVersion()}';", script, StringComparison.Ordinal);
     }
@@ -129,12 +298,23 @@ public class MigrationBaselineTests
             await context.Database.MigrateAsync();
 
             Assert.Empty(await context.Database.GetPendingMigrationsAsync());
-            Assert.Equal(new[] { BaselineId }, await context.Database.GetAppliedMigrationsAsync());
+            Assert.Equal(AllMigrations(), await context.Database.GetAppliedMigrationsAsync());
         }
 
-        await fromLegacy.ExecuteAsync(LegacyScriptSegments());
+        // The other database is built the long way round -- every legacy migration, then every
+        // Phase 15 one, then every Phase 16 one -- so this compares what Baseline-3 creates against
+        // what the 228 migrations it stands for actually did.
+        await CarryAlongTheChainAsync(fromLegacy);
 
-        Assert.Equal(LegacyIds(), await fromLegacy.HistoryAsync());
+        Assert.Equal(new[] { BaselineId }, await fromLegacy.HistoryAsync());
+
+        // The chain ends at the baseline; anything a later task added on top is applied the ordinary
+        // way, and has to be, or the two schemas would differ by exactly those migrations.
+        await using (var carried = fromLegacy.CreateContext())
+        {
+            await carried.Database.MigrateAsync();
+            Assert.Equal(AllMigrations(), await carried.Database.GetAppliedMigrationsAsync());
+        }
 
         var expected = await fromLegacy.SchemaAsync();
         var actual = await fromBaseline.SchemaAsync();
@@ -151,7 +331,7 @@ public class MigrationBaselineTests
 
         Assert.True(
             missing.Count == 0 && extra.Count == 0,
-            "The baseline does not reproduce the legacy schema."
+            "Baseline-3 does not reproduce the schema the retired migrations produce."
             + $"{Environment.NewLine}Only in legacy ({missing.Count}):{Environment.NewLine}  {string.Join(Environment.NewLine + "  ", missing.Take(40))}"
             + $"{Environment.NewLine}Only in baseline ({extra.Count}):{Environment.NewLine}  {string.Join(Environment.NewLine + "  ", extra.Take(40))}");
 
@@ -166,19 +346,110 @@ public class MigrationBaselineTests
         await database.ExecuteAsync(LegacyScriptSegments());
         Assert.Equal(LegacyMigrationCount, (await database.HistoryAsync()).Count);
 
+        // Link 1: the legacy rows become Baseline-1. On its own this is no longer "nothing pending",
+        // because Baseline-1 is not in the assembly any more -- link 2 has to follow.
         await database.ExecuteAsync(File.ReadAllText(AdoptScriptPath));
+        Assert.Equal(new[] { PreviousBaselineId }, await database.HistoryAsync());
+
+        // Link 2: Phase 15, then Baseline-2.
+        await database.ExecuteAsync(RetiredScriptSegments());
+        Assert.Equal(RetiredIds(), await database.HistoryAsync());
+
+        await database.ExecuteAsync(File.ReadAllText(AdoptBaseline2Path));
+        Assert.Equal(new[] { Baseline2Id }, await database.HistoryAsync());
+
+        // Link 3: Phase 16, then Baseline-3.
+        await database.ExecuteAsync(Phase16ScriptSegments());
+        Assert.Equal(Phase16Ids(), await database.HistoryAsync());
+
+        await database.ExecuteAsync(File.ReadAllText(AdoptBaseline3Path));
         Assert.Equal(new[] { BaselineId }, await database.HistoryAsync());
 
-        // Idempotent: a second run is a no-op.
+        // Idempotent: a second run of any adopt script is a no-op.
         await database.ExecuteAsync(File.ReadAllText(AdoptScriptPath));
+        await database.ExecuteAsync(File.ReadAllText(AdoptBaseline2Path));
+        await database.ExecuteAsync(File.ReadAllText(AdoptBaseline3Path));
         Assert.Equal(new[] { BaselineId }, await database.HistoryAsync());
 
         await using var context = database.CreateContext();
-        Assert.Empty(await context.Database.GetPendingMigrationsAsync());
 
-        // The application's boot-time Migrate() must now be a no-op, not a second CREATE TABLE.
+        // Pending is whatever came after the baseline, and the point is that it is ONLY that: the
+        // baseline's own CREATE TABLEs must not be queued again against a schema that has them.
+        Assert.Equal(AllMigrations().Skip(1), await context.Database.GetPendingMigrationsAsync());
+
         await context.Database.MigrateAsync();
+        Assert.Equal(AllMigrations(), await database.HistoryAsync());
+    }
+
+    /// <summary>
+    /// The database this squash is actually for: one that stopped somewhere inside Phase 15. The
+    /// second adopt script must refuse it until the idempotent script has caught it up, exactly as
+    /// the first one refuses a half-migrated legacy database.
+    /// </summary>
+    [RequiresPostgresFact]
+    public async Task SecondAdoptScript_OnADatabaseMidPhase15_DoesNothing_UntilTheRetiredScriptCatchesItUp()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var segments = RetiredScriptSegments();
+
+        await database.ExecuteAsync(LegacyScriptSegments());
+        await database.ExecuteAsync(File.ReadAllText(AdoptScriptPath));
+
+        // Two Phase 15 migrations short of the end.
+        await database.ExecuteAsync(segments.Take(RetiredMigrationCount - 2));
+        var behind = await database.HistoryAsync();
+        Assert.Equal(RetiredMigrationCount - 2, behind.Count);
+        Assert.DoesNotContain(LastRetiredId, behind);
+
+        await database.ExecuteAsync(File.ReadAllText(AdoptBaseline2Path));
+        Assert.Equal(behind, await database.HistoryAsync());
+
+        // Caught up, then adopted.
+        await database.ExecuteAsync(segments);
+        await database.ExecuteAsync(File.ReadAllText(AdoptBaseline2Path));
+        Assert.Equal(new[] { Baseline2Id }, await database.HistoryAsync());
+
+        // And on to the current baseline, because Baseline-2 is not in the assembly any more.
+        await database.ExecuteAsync(Phase16ScriptSegments());
+        await database.ExecuteAsync(File.ReadAllText(AdoptBaseline3Path));
         Assert.Equal(new[] { BaselineId }, await database.HistoryAsync());
+
+        await using var context = database.CreateContext();
+        Assert.Equal(AllMigrations().Skip(1), await context.Database.GetPendingMigrationsAsync());
+    }
+
+    /// <summary>
+    /// The database this squash exists for: one that stopped somewhere inside Phase 16 — which is
+    /// every environment deployed while Phase 16 was being built. The third adopt script must refuse
+    /// it until the idempotent script has caught it up, exactly as the two before it do.
+    /// </summary>
+    [RequiresPostgresFact]
+    public async Task ThirdAdoptScript_OnADatabaseMidPhase16_DoesNothing_UntilThePhase16ScriptCatchesItUp()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var segments = Phase16ScriptSegments();
+
+        await database.ExecuteAsync(LegacyScriptSegments());
+        await database.ExecuteAsync(File.ReadAllText(AdoptScriptPath));
+        await database.ExecuteAsync(RetiredScriptSegments());
+        await database.ExecuteAsync(File.ReadAllText(AdoptBaseline2Path));
+
+        // Two Phase 16 migrations short of the end.
+        await database.ExecuteAsync(segments.Take(Phase16MigrationCount - 2));
+        var behind = await database.HistoryAsync();
+        Assert.Equal(Phase16MigrationCount - 2, behind.Count);
+        Assert.DoesNotContain(LastPhase16Id, behind);
+
+        await database.ExecuteAsync(File.ReadAllText(AdoptBaseline3Path));
+        Assert.Equal(behind, await database.HistoryAsync());
+
+        // Caught up, then adopted.
+        await database.ExecuteAsync(segments);
+        await database.ExecuteAsync(File.ReadAllText(AdoptBaseline3Path));
+        Assert.Equal(new[] { BaselineId }, await database.HistoryAsync());
+
+        await using var context = database.CreateContext();
+        Assert.Equal(AllMigrations().Skip(1), await context.Database.GetPendingMigrationsAsync());
     }
 
     [RequiresPostgresFact]
@@ -201,10 +472,18 @@ public class MigrationBaselineTests
         Assert.Equal(LegacyMigrationCount, (await database.HistoryAsync()).Count);
 
         await database.ExecuteAsync(File.ReadAllText(AdoptScriptPath));
+        Assert.Equal(new[] { PreviousBaselineId }, await database.HistoryAsync());
+
+        await database.ExecuteAsync(RetiredScriptSegments());
+        await database.ExecuteAsync(File.ReadAllText(AdoptBaseline2Path));
+        Assert.Equal(new[] { Baseline2Id }, await database.HistoryAsync());
+
+        await database.ExecuteAsync(Phase16ScriptSegments());
+        await database.ExecuteAsync(File.ReadAllText(AdoptBaseline3Path));
         Assert.Equal(new[] { BaselineId }, await database.HistoryAsync());
 
         await using var context = database.CreateContext();
-        Assert.Empty(await context.Database.GetPendingMigrationsAsync());
+        Assert.Equal(AllMigrations().Skip(1), await context.Database.GetPendingMigrationsAsync());
     }
 
     [RequiresPostgresFact]
@@ -212,14 +491,26 @@ public class MigrationBaselineTests
     {
         await using var database = await TestDatabase.CreateAsync();
 
+        // Every link is a no-op on an empty history, which is what lets the deploy run all six
+        // steps unconditionally without special-casing a new environment.
         await database.ExecuteAsync(File.ReadAllText(AdoptScriptPath));
+        await database.ExecuteAsync(File.ReadAllText(AdoptBaseline2Path));
+        await database.ExecuteAsync(File.ReadAllText(AdoptBaseline3Path));
         Assert.Null(await database.HistoryOrNullAsync());
 
         await using var context = database.CreateContext();
         await context.Database.MigrateAsync();
 
-        Assert.Equal(new[] { BaselineId }, await database.HistoryAsync());
+        Assert.Equal(AllMigrations(), await database.HistoryAsync());
     }
+
+    /// <summary>
+    /// Everything the assembly holds, in order. The baseline stopped being the only migration the
+    /// moment a task added one after it (HIS-105 was the first), so "the history after a full
+    /// migrate" is this and not the baseline alone. Asserting the baseline by itself over-fits to a
+    /// repository that has just been squashed and breaks on the next ordinary piece of work.
+    /// </summary>
+    private static string[] AllMigrations() => MigrationsInAssembly().ToArray();
 
     private static IReadOnlyList<string> MigrationsInAssembly()
     {
@@ -232,20 +523,49 @@ public class MigrationBaselineTests
         return context.Database.GetMigrations().ToList();
     }
 
-    private static List<string> LegacyIds() =>
-        File.ReadAllLines(LegacyIdsPath)
+    private static List<string> LegacyIds() => IdsFrom(LegacyIdsPath);
+
+    private static List<string> RetiredIds() => IdsFrom(RetiredIdsPath);
+
+    private static List<string> Phase16Ids() => IdsFrom(Phase16IdsPath);
+
+    private static List<string> IdsFrom(string path) =>
+        File.ReadAllLines(path)
             .Select(line => line.Trim())
             .Where(line => line.Length > 0)
             .ToList();
+
+    /// <summary>
+    /// The whole chain, as a deploy runs it: catch up the legacy history, adopt Baseline-1, catch up
+    /// Phase 15, adopt Baseline-2, catch up Phase 16, adopt Baseline-3. Every step is a no-op on a
+    /// database that is already past it, which is what makes it safe to run unconditionally — and
+    /// each adopt script must run before the next link's idempotent script, because it is the row
+    /// that script's first section is guarded on.
+    /// </summary>
+    private static async Task CarryAlongTheChainAsync(TestDatabase database)
+    {
+        await database.ExecuteAsync(LegacyScriptSegments());
+        await database.ExecuteAsync(File.ReadAllText(AdoptScriptPath));
+        await database.ExecuteAsync(RetiredScriptSegments());
+        await database.ExecuteAsync(File.ReadAllText(AdoptBaseline2Path));
+        await database.ExecuteAsync(Phase16ScriptSegments());
+        await database.ExecuteAsync(File.ReadAllText(AdoptBaseline3Path));
+    }
 
     /// <summary>
     /// The idempotent script as EF emits it for Npgsql: the history table, then one
     /// <c>START TRANSACTION … COMMIT;</c> block per migration. Splitting at the commits gives one
     /// segment per legacy migration, which is what "a database N migrations behind" is made of.
     /// </summary>
-    private static List<string> LegacyScriptSegments()
+    private static List<string> Phase16ScriptSegments() => SegmentsOf(Phase16ScriptPath);
+
+    private static List<string> RetiredScriptSegments() => SegmentsOf(RetiredScriptPath);
+
+    private static List<string> LegacyScriptSegments() => SegmentsOf(LegacyScriptPath);
+
+    private static List<string> SegmentsOf(string path)
     {
-        var script = File.ReadAllText(LegacyScriptPath);
+        var script = File.ReadAllText(path);
         var segments = Regex.Split(script, @"(?<=COMMIT;)\r?\n")
             .Select(s => s.Trim())
             .Where(s => s.Length > 0)

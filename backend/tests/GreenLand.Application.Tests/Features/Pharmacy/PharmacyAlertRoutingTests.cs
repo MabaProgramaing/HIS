@@ -193,8 +193,10 @@ public class PharmacyAlertRoutingTests : IDisposable
 
         var rules = await _fixture.DbContext.InventoryAlertRules.AsNoTracking().ToListAsync();
 
-        // No Inventory Controller role here, so only the pharmacy half is seeded: 4 + 2 rules, once.
-        Assert.Equal(6, rules.Count);
+        // No Inventory Controller role here, so only the pharmacy half is seeded: 5 + 2 rules,
+        // once. The fifth is HIS-120’s overdue first dose, which the seeder gives to the manager
+        // role like every other pharmacy event — there is no on-duty roster to send it to.
+        Assert.Equal(7, rules.Count);
         Assert.All(AlertCatalog.EventTypesFor(AlertModule.Pharmacy), e =>
             Assert.Contains(rules, r => r.EventType == e.EventType && r.RecipientRoleId == _managerRoleId && r.FacilityId == null));
         Assert.Contains(rules, r => r.EventType == PharmacyEventTypes.RestrictedAntimicrobialRequested && r.RecipientRoleId == _infectionControlRoleId);
