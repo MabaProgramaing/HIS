@@ -6,7 +6,15 @@ public enum OutboxMessageStatus
 {
     Pending = 1,
     Published = 2,
+
+    /// <summary>Retriable. The dispatcher will pick it up again once <c>NextAttemptAt</c> has passed.</summary>
     Failed = 3,
+
+    /// <summary>
+    /// Terminal (HIS-155). The attempt budget is spent and nothing will try again, so the row is a
+    /// standing exception waiting for a person rather than a queue entry waiting for a retry.
+    /// </summary>
+    DeadLettered = 4,
 }
 
 /// <summary>
@@ -16,9 +24,36 @@ public enum OutboxMessageStatus
 /// a failed publish leaves the row retriable with an incremented attempt count. Today the drain is
 /// in-process (matching the rest of the codebase), but the table + envelope are shaped so a real
 /// async publisher drops in without touching domain code.
+///
+/// <para>
+/// <b>Since HIS-155 a message that cannot succeed stops being retried.</b> Before that,
+/// <c>MarkFailed</c> incremented the attempt count and nothing else — there was no budget, no backoff
+/// and no terminal state, so a poison row was retried <b>forever</b>. The failure mode was never
+/// "charges are lost"; it was <b>blockage and backlog</b>, a row spinning in its own loop with nothing
+/// to lift it out and no signal that anything was wrong.
+/// </para>
+///
+/// <para>
+/// <b>Why that matters more here than it looks.</b> This outbox is not only notifications.
+/// <c>DispenseLineChargedDomainEvent</c> and its reversal/return credits each have exactly one
+/// consumer — an outbox handler — and there is no patient-billing module to fall back on, so the
+/// outbox is the whole road out of the building. The asymmetry is the argument for a threshold: a
+/// stuck <b>charge</b> is unbilled revenue someone finds at a month-end reconciliation; a stuck
+/// <b>credit</b> is <b>a patient billed for a drug they handed back</b>, found by the patient.
+/// <b>Any dead-lettered <c>Pharmacy.Dispense*</c> message is a financial exception, not a retry.</b>
+/// </para>
+///
+/// <para>
+/// The budget and the curve are <b>copied from <c>WorkflowNotificationDelivery</c></b>, which already
+/// had this and had it right, rather than invented here — two retry conventions in one codebase is
+/// how they drift.
+/// </para>
 /// </summary>
 public sealed class OutboxMessage : AuditableEntity
 {
+    /// <summary>Copied from <c>WorkflowNotificationDelivery.MaxAttempts</c>, deliberately the same number.</summary>
+    private const int MaxAttempts = 5;
+
     /// <summary>Globally unique event identity for consumer-side deduplication (spec §4.1 EventId).</summary>
     public Guid EventId { get; private set; }
 
@@ -53,6 +88,12 @@ public sealed class OutboxMessage : AuditableEntity
     public DateTimeOffset? PublishedAt { get; private set; }
 
     public string? Error { get; private set; }
+
+    /// <summary>
+    /// When this row becomes eligible again. Null means "now" — a row that has never failed, or one
+    /// that is <see cref="OutboxMessageStatus.DeadLettered"/> and will never be due at all (HIS-155).
+    /// </summary>
+    public DateTimeOffset? NextAttemptAt { get; private set; }
 
     private OutboxMessage()
     {
@@ -112,6 +153,11 @@ public sealed class OutboxMessage : AuditableEntity
             FacilityId = facilityId;
     }
 
+    /// <summary>Whether the dispatcher should try this row now. Mirrors <c>WorkflowNotificationDelivery.IsDue</c>.</summary>
+    public bool IsDue(DateTimeOffset now) =>
+        Status is OutboxMessageStatus.Pending or OutboxMessageStatus.Failed
+        && (NextAttemptAt is null || NextAttemptAt <= now);
+
     public void MarkPublished(DateTimeOffset publishedAt)
     {
         Status = OutboxMessageStatus.Published;
@@ -119,13 +165,29 @@ public sealed class OutboxMessage : AuditableEntity
         LastAttemptAt = publishedAt;
         PublishedAt = publishedAt;
         Error = null;
+        NextAttemptAt = null;
     }
 
+    /// <summary>
+    /// Records a failed attempt with exponential backoff; dead-letters once the attempt budget is spent
+    /// (HIS-155). The shape, the budget and the curve are <c>WorkflowNotificationDelivery.MarkFailedAttempt</c>'s.
+    /// </summary>
     public void MarkFailed(DateTimeOffset attemptedAt, string error)
     {
-        Status = OutboxMessageStatus.Failed;
         AttemptCount++;
         LastAttemptAt = attemptedAt;
         Error = error;
+
+        if (AttemptCount >= MaxAttempts)
+        {
+            // Terminal: no further attempt, and NextAttemptAt is cleared so no query can ever select it
+            // as due. Getting it out is a person's decision, not a timer's.
+            Status = OutboxMessageStatus.DeadLettered;
+            NextAttemptAt = null;
+            return;
+        }
+
+        Status = OutboxMessageStatus.Failed;
+        NextAttemptAt = attemptedAt.AddMinutes(Math.Pow(2, AttemptCount));
     }
 }

@@ -3,6 +3,67 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-155 · A message that cannot succeed now stops being retried · 2026-09-23
+
+`OutboxMessage.MarkFailed` incremented the attempt count and **nothing else** — no attempt budget, no
+backoff, no terminal state. A poison row was retried **forever**.
+
+**The failure mode was never "charges are lost".** It was **blockage and backlog**: a row spinning in
+its own loop with nothing to lift it out and no signal that anything was wrong. The health check read
+`Failed` as **Degraded**, justified entirely by *"it will be retried"* — which stayed true and stayed
+useless.
+
+**Why that matters more here than it looks.** This outbox is not only notifications.
+`DispenseLineChargedDomainEvent` and the reversal/return credits each have **exactly one consumer**, an
+outbox handler, and `Entities/Billing` holds 74 entities with **nothing matching charge, claim, payer,
+patient or insurance** — there is no patient-billing module to fall back on, so **the outbox is the
+whole road out of the building.** The asymmetry is the argument for the threshold: a stuck **charge** is
+unbilled revenue someone finds at a month-end reconciliation; a stuck **credit** is **a patient billed
+for a drug they handed back**, found by the patient.
+
+> **Any dead-lettered `Pharmacy.Dispense*` message is a financial exception, not a retry.**
+
+**Ported, not designed.** `WorkflowNotificationDelivery.MarkFailedAttempt` already had this and had it
+right, so `MaxAttempts = 5`, the `AttemptCount >= MaxAttempts` cap and the `AddMinutes(Math.Pow(2,
+AttemptCount))` curve are copied verbatim rather than reinvented — two retry conventions in one codebase
+is how they drift. **A test drives both objects through the same failures and asserts they agree at
+every step**, on attempt count, next attempt and terminal state, rather than comparing two private
+constants.
+
+**What changed:** `OutboxMessageStatus.DeadLettered`; a nullable `NextAttemptAt`; `IsDue(now)` mirroring
+the sibling; `MarkPublished` clears the backoff; the dispatcher filters
+`NextAttemptAt == null || NextAttemptAt <= now` **SQL-side**; and a dead letter logs at **Critical**,
+separately from an ordinary retry, because it is not one.
+
+**The health check now separates the two.** A dead letter is **Unhealthy**, checked first — one of them
+outranks any number of ordinary retries, because the retries resolve themselves and it will not. Counts
+for all three states are always in `Data`.
+
+**The filter is SQL-side on purpose, and SQLite cannot translate it.** Filtering in memory after `Take`
+would let a handful of backing-off rows occupy the whole batch and starve rows that are actually due,
+and dead letters would be re-read on every poll forever. The SQLite provider **throws** on a
+`DateTimeOffset` comparison, so the two dispatcher tests moved to `PostgresFixture` with their intent
+unchanged. **HIS-147 established that bending a production query to suit the test provider had already
+produced two user-facing defects**, and this is the same decision made the right way round.
+
+**Files.** `Domain/Entities/Integration/OutboxMessage.cs`;
+`Application/Common/Integration/OutboxDispatcher.cs`;
+`Application/Common/HealthChecks/OutboxHealthCheck.cs`;
+`Migrations/20260923201035_OutboxDeadLettering`;
+`tests/.../Integration/OutboxDeadLetteringTests.cs` (new, 6 tests — 5 PostgreSQL, 1 pure-domain);
+`tests/.../Integration/OutboxAndInboxTests.cs` (the two dispatcher tests removed, with a pointer).
+
+**Migration.** One nullable `timestamp with time zone` column; the new enum value needs no schema change.
+**Folder before: 17 files, 484,263 lines. After: 19 files, 536,217 lines — 89.4% of the 600,000 budget.**
+**This has crossed the 500,000 squash mark**, which the standing rule names as the point to squash again.
+(The block's own figure — *"347,946 lines across 11 files, 58%"* — predates the owner's merge `84b825ff`.)
+
+**Verified.** `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Outbox|FullyQualifiedName~Dispatcher"` — **Failed: 0, Passed: 26, Skipped: 0** (22
+before). **Skipped: 0 matters here**: the five `[RequiresPostgresFact]` tests really ran, and a skip
+would have read like a pass.
+
 ## HIS-154 · The person who orders the medicine is now checked, not just the person who hands it over · 2026-09-23
 
 Pharmacy consults HR's credentialing data in three places before verifying and before dispensing.
