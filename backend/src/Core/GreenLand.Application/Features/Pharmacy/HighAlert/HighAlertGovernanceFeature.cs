@@ -127,6 +127,8 @@ public sealed class HighAlertPolicyResolver(IApplicationDbContext dbContext) : I
 }
 
 // ---- Policy queries and commands -----------------------------------------------------------------
+[CrossFacilityByDesign(
+    "FacilityId selects WHOSE policy to read, not which rows of a shared list to show. A pharmacist opening another site's configuration is doing configuration, gated by the same permission as the save alongside it.")]
 
 public sealed record GetHighAlertPoliciesQuery(Guid? FacilityId = null)
     : IQuery<Result<IReadOnlyList<HighAlertPolicyDto>>>, IRequirePermission
@@ -145,6 +147,8 @@ public sealed class GetHighAlertPoliciesQueryHandler(IHighAlertPolicyResolver re
         return Result.Success<IReadOnlyList<HighAlertPolicyDto>>(all.Values.OrderBy(p => p.MedicationClass).ToList());
     }
 }
+[CrossFacilityByDesign(
+    "FacilityId names the facility this record is written FOR, not a filter on a read. Scoping it would silently redirect the write to the caller's own site rather than narrow a result set, which is a different and worse failure than over-disclosure. Who may write for another facility is answered by the permission on this request.")]
 
 public sealed record SaveHighAlertPolicyCommand(
     Guid? FacilityId,
@@ -275,6 +279,8 @@ internal static class LasaGroupReader
             .ToList();
     }
 }
+[CrossFacilityByDesign(
+    "FacilityId selects WHOSE policy to read, not which rows of a shared list to show. A pharmacist opening another site's configuration is doing configuration, gated by the same permission as the save alongside it.")]
 
 public sealed record LasaGroupsQuery(Guid? FacilityId = null, bool ApprovedOnly = false, int Limit = 200)
     : IQuery<Result<IReadOnlyList<LasaGroupDto>>>, IRequirePermission
@@ -312,6 +318,8 @@ public sealed class LasaGroupsQueryHandler(IApplicationDbContext dbContext)
 public sealed record LasaGroupMemberInput(Guid MedicationConceptId, string? TallManName, int DisplayOrder = 0);
 
 /// <summary>Creates or rewrites a look-alike group and its members (spec §21).</summary>
+[CrossFacilityByDesign(
+    "FacilityId names the facility this record is written FOR, not a filter on a read. Scoping it would silently redirect the write to the caller's own site rather than narrow a result set, which is a different and worse failure than over-disclosure. Who may write for another facility is answered by the permission on this request.")]
 public sealed record SaveLasaGroupCommand(
     string Code,
     string NameEn,

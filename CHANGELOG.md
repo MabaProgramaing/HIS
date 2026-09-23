@@ -3,6 +3,83 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-150 · The guard that proves facility scoping is complete could see 11 of 170 · 2026-09-23
+
+`FacilityScopeCoverageTests` narrowed its population to types **named `*ReportQuery`** or living under a
+**`.Reports.` namespace**. Both halves are naming conventions that nothing enforces, so a request that
+followed the *rule* but not the *habit* was invisible to the guard meant to cover it. It reported zero
+offenders and meant almost nothing.
+
+**The real population is 170**, not the 65 the task estimated — permission-gated requests exposing a
+client-facing `Guid? FacilityId`. **88 of them said nothing at all** about how they are scoped.
+
+**Why both original numbers were low.** They came from `grep -rl "Guid? FacilityId" --include=*Query.cs`,
+which answers a question about *filenames* while the question was about *types*. It misses every
+**command** (38 of the 88 carry a `FacilityId`), and every query declared inside a multi-type feature
+file rather than its own `*Query.cs` — which is how inventory and pharmacy are written throughout. This
+is the same failure as HIS-148 two tasks ago, where `[Authorize]` on a method and on a class were the
+same bytes and opposite facts: **a grep over file text answering a question about declarations.**
+
+**The fix** widens the population to the shape that matters and requires every member to answer, one of
+three ways: `IFacilityScopedReportQuery`, `IInventoryFacilityScopedQuery`, or the new
+`[CrossFacilityByDesign("reason")]`. Nothing's behaviour changes — that is the point. An invisible
+population becomes a reviewed list, and the next request cannot be added without classifying itself.
+
+**Final counts.**
+
+| classification | count |
+|---|---|
+| `IInventoryFacilityScopedQuery` — inventory-scoped, on inventory's own cross-facility permission | **71** |
+| `IFacilityScopedReportQuery` — restricted to the caller's facility | **11** |
+| `[CrossFacilityByDesign]` — added by this task | **88** |
+| **of which settled** | 67 |
+| **of which `Pending = true`** | **21** |
+
+**`Pending` is the honest half.** Most of the 88 are genuinely cross-facility, for two solid reasons:
+a **command**'s `FacilityId` is the facility the record is written *for*, so scoping it would silently
+**redirect the write** rather than narrow a read — a different and worse failure than over-disclosure
+(38 requests); and a **policy query**'s `FacilityId` selects *whose* configuration to read, gated by the
+same permission as the save beside it (17). Another 12 are admin-managed master data keyed by facility.
+
+But **21 are ordinary reads over people, money and analytics that almost certainly should be
+facility-scoped, are not, and had never been decided either way.** Calling those "by design" would be
+untrue, so they declare `Pending = true` and a test counts them — the backlog is a number in a test
+result, not a paragraph in a document nobody opens, and **if the count ever rises, a new query joined
+the backlog instead of deciding.**
+
+**The concrete one, and the answer to the task's item 1: HR permission codes are *not* facility-bound.**
+A grant is `(User, Role) → Permission` with no facility dimension anywhere — `ICurrentUserService` has
+no facility concept at all and says so in its own doc comment, and `UserRole`/`RolePermission` carry no
+`FacilityId`. A caller's facility is *derived*, from their linked employee's current position, and only
+consulted for requests that opt in. So the task's second branch is the true one:
+**`ListEmployeesQuery` lists another facility's staff to anyone holding `hr:employees:read`** —
+`ListEmployeesQueryHandler` applies the filter only `if (request.FacilityId is not null)`, and the old
+guard could not see the query at all. It is now `Pending`, and a test asserts by name that it is one of
+the types the old filter missed.
+
+**The demonstration, done without lying to the test.** The acceptance asked for a renamed type to show
+the old guard still passing while the new one fails. Renaming production code for a test's benefit is
+its own small dishonesty, so the proof is done by asking **both questions of the real assembly** and
+showing the answers differ, with `ListEmployeesQuery` asserted by name as a type the old filter never
+examined. If that test ever fails with an empty set, the two guards have converged and the widened one
+has stopped earning its keep.
+
+**One more thing the widening caught, fittingly.** Two distinct types are both named
+`ListCostCentersQuery` — one in Billing, one in HR — and only HR's carries a `FacilityId`. A
+name-keyed script cannot tell them apart. **The task about name-based filters failing was itself
+delayed by a name-based filter failing.**
+
+**Files.** `Common/Messaging/CrossFacilityByDesignAttribute.cs` (new); 69 request types across HR,
+Inventory and Pharmacy (attribute only — no behaviour, no property, no handler changed);
+`tests/.../Common/Behaviors/FacilityScopeCoverageTests.cs` (widened guard, the old narrower one kept
+alongside it, plus the old-filter demonstration, a reason-is-not-empty check, and the pending count).
+No migration.
+
+**Verified.** `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter "FullyQualifiedName~FacilityScope"`
+— **Failed: 0, Passed: 60, Skipped: 0** (58 before, and the widened guard failed with all 88 named
+before classification).
+
 ## HIS-149 · A patient classified confidential is now read differently, not just audited differently · 2026-09-23
 
 `PatientConfidentialityLevel` has three levels and a doc comment naming the real case — *"e.g. a staff

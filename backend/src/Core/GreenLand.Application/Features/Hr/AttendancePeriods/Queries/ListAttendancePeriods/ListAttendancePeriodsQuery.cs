@@ -4,6 +4,8 @@ using GreenLand.Application.Features.Hr.AttendancePeriods.DTOs;
 using GreenLand.Domain.Entities.Hr;
 
 namespace GreenLand.Application.Features.Hr.AttendancePeriods.Queries.ListAttendancePeriods;
+[CrossFacilityByDesign(
+    "Admin-managed master data keyed by facility. An HR administrator configuring the estate needs to see every site's, and FacilityId is the selector for which site is being configured rather than a filter concealing the others.")]
 
 public sealed record ListAttendancePeriodsQuery(Guid? FacilityId, AttendancePeriodStatus? Status) : IQuery<Result<IReadOnlyList<AttendancePeriodDto>>>, IRequirePermission
 {

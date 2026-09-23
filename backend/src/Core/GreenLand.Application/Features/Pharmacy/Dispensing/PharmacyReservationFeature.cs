@@ -25,6 +25,8 @@ public sealed record PharmacyReservationPolicyDto(
     int ReservationTtlHours,
     // "Facility" (its own row), "Enterprise" (the default row) or "BuiltIn".
     string Source);
+[CrossFacilityByDesign(
+    "FacilityId selects WHOSE policy to read, not which rows of a shared list to show. A pharmacist opening another site's configuration is doing configuration, gated by the same permission as the save alongside it.")]
 
 public sealed record GetPharmacyReservationPolicyQuery(Guid? FacilityId = null)
     : IQuery<Result<PharmacyReservationPolicyDto>>, IRequirePermission
@@ -40,6 +42,8 @@ public sealed class GetPharmacyReservationPolicyQueryHandler(IPharmacyReservatio
 }
 
 /// <summary>Creates or updates the reservation policy for a facility (null = enterprise default); the location-configuration grant.</summary>
+[CrossFacilityByDesign(
+    "FacilityId names the facility this record is written FOR, not a filter on a read. Scoping it would silently redirect the write to the caller's own site rather than narrow a result set, which is a different and worse failure than over-disclosure. Who may write for another facility is answered by the permission on this request.")]
 public sealed record SavePharmacyReservationPolicyCommand(
     Guid? FacilityId,
     bool ReserveControlled,

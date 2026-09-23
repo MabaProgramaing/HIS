@@ -86,6 +86,8 @@ public static class AntimicrobialStewardshipGate
 }
 
 // ---- Queries and commands ----------------------------------------------------------------------
+[CrossFacilityByDesign(
+    "FacilityId selects WHOSE policy to read, not which rows of a shared list to show. A pharmacist opening another site's configuration is doing configuration, gated by the same permission as the save alongside it.")]
 
 public sealed record AntimicrobialPolicyQuery(Guid? FacilityId = null)
     : IQuery<Result<AntimicrobialPolicyDto>>, IRequirePermission
@@ -100,6 +102,8 @@ public sealed class AntimicrobialPolicyQueryHandler(IAntimicrobialPolicyResolver
         AntimicrobialPolicyQuery request, CancellationToken cancellationToken) =>
         Result.Success(await resolver.ResolveAsync(request.FacilityId, cancellationToken));
 }
+[CrossFacilityByDesign(
+    "FacilityId names the facility this record is written FOR, not a filter on a read. Scoping it would silently redirect the write to the caller's own site rather than narrow a result set, which is a different and worse failure than over-disclosure. Who may write for another facility is answered by the permission on this request.")]
 
 public sealed record SaveAntimicrobialPolicyCommand(
     AntimicrobialRestrictionLevel AuthorizationThreshold,

@@ -241,6 +241,8 @@ public sealed class GetMedicationProductQueryHandler(IApplicationDbContext dbCon
 /// facility's own choice when it has one, else the enterprise default, else nothing -- never an
 /// arbitrary active product, because "we had no preference" must stay visible to the pharmacist.
 /// </summary>
+[CrossFacilityByDesign(
+    "FacilityId selects WHOSE policy to read, not which rows of a shared list to show. A pharmacist opening another site's configuration is doing configuration, gated by the same permission as the save alongside it.")]
 public sealed record GetPreferredMedicationProductQuery(Guid MedicationConceptId, Guid? FacilityId = null)
     : IQuery<Result<MedicationProductDto?>>, IRequirePermission
 {
