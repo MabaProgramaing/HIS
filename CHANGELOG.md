@@ -3,6 +3,72 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-159 · A line appended to a record somebody else has closed is now refused · 2026-09-23
+
+HIS-128 ran twelve pharmacy commands through their real handlers against a deliberately interleaved
+second writer. **Ten were refused.** `IssueToCase` and `AddDestructionLine` were refused by neither the
+concurrency token nor the aggregate's state machine, and the reason was structural: **inserting a child
+does not make EF write the parent**, so the parent's `RowVersion` never rotates and there is nothing to
+compare. The aggregate's own status check then runs against **the state that writer loaded**, not the
+state on disk.
+
+So a writer holding an open case-supply record could append a line to one somebody else had already
+closed, and the same for a controlled-drug destruction batch — a line landing on a record that was
+finished.
+
+### The fix is a conditional touch, not a token rotation — and that distinction is the whole design
+
+Rotating the parent's token on every child insert would have closed this **and broken something that is
+currently right**: two theatre runners issuing two different products to one case are **two legitimate
+lines, not a lost edit**, and they must both succeed. A rotated token refuses the second one.
+
+So each handler now issues **one `UPDATE` against the parent predicated on the state that makes the
+append legal** — `Open` for a case supply, `Draft` for a destruction batch — inside the same transaction
+as the child insert:
+
+```csharp
+var stillOpen = await dbContext.CaseSupplies
+    .Where(s => s.Id == request.CaseSupplyId && s.Status == CaseSupplyStatus.Open)
+    .ExecuteUpdateAsync(s => s.SetProperty(x => x.UpdatedAt, DateTimeOffset.UtcNow), token);
+
+if (stillOpen == 0) return Conflict("…was closed by someone else while this line was being added.");
+```
+
+**Two appenders both match the predicate and both succeed; an appender whose parent has moved on matches
+nothing and is refused.** It is the difference between *"has anyone touched this row"* and *"is this row
+still something I may append to"* — and only the second is the question being asked. This is the
+Scope's "set an explicit `UpdatedAt`" option rather than its "mark the parent modified" one, chosen
+precisely because the latter cannot satisfy both halves of the acceptance.
+
+### The pinning test was updated, not deleted
+
+HIS-128 left `AddingAChildRow_DoesNotRotateTheParentsToken_SoTwoCollectorsBothSucceed` so that changing
+this behaviour would be a deliberate act with a failing test attached. It is now
+`TwoRunnersAddingDifferentLines_BothSucceed_BecauseThoseAreNotALostEdit` — **same assertions, unchanged,
+because that behaviour was and remains correct**; only the name and the explanation changed, since the
+old name advertised a conclusion that is no longer true. A new test,
+`AppendingALine_ToAParentSomebodyElseHasClosed_IsRefused`, covers the shape that was uncovered.
+
+**That new test was proved in both directions.** With the status predicate temporarily neutered to
+`s.Status == s.Status`, it fails with its own assertion message — *"the line landed on a record that had
+already been closed"* — so the line genuinely does land without the condition. The predicate was then
+restored and the suite re-run.
+
+**And it had to be built carefully to fail for the right reason.** The first version pre-loaded the
+parent *with its lines*, and in the neutered run it failed with a raw `DbUpdateConcurrencyException`
+instead: the same product was already on the record, so `Issue` updated an **existing line** that the
+interleaved writer had since modified, and a line-level conflict fired before the parent was ever
+consulted. The test now loads the parent **without** its lines, so the handler reads them fresh and the
+only stale thing in play is the parent's status.
+
+**Files.** `Features/Pharmacy/CaseSupply/CaseSupplyFeature.cs`,
+`Features/Pharmacy/Destruction/DestructionBatchFeature.cs`,
+`tests/.../Pharmacy/PharmacyWriteConcurrencyTests.cs`. No migration.
+
+**Verified.** `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter "FullyQualifiedName~Concurrency"` —
+**Failed: 0, Passed: 19, Skipped: 0** (18 before).
+
 ## HIS-158 · A recall can no longer be closed while doses are still unchased · 2026-09-23
 
 Pharmacy computes `QuantityUnaccounted` and documents it in one sentence: *"What left the pharmacy and
