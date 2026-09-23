@@ -97,6 +97,11 @@ export * from './lib/ui/printable-document/printable-document.component';
 export * from './lib/ui/attachments/attachments.component';
 export * from './lib/ui/status-badge.util';
 
+// Accessibility (HIS-130): announcement and focus management, absent from every app until now.
+export * from './lib/a11y/announcer.service';
+export * from './lib/a11y/live-region.component';
+export * from './lib/a11y/autofocus.directive';
+
 // Theme
 export * from './lib/theme/prime-ng-license-key';
 

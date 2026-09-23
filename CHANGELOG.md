@@ -3,6 +3,73 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-130 · Telling the people who cannot see the board · 2026-09-23
+
+The controller's pre-check said to audit before adding anything. The audit changed what this task
+shipped twice, so it is worth reading before the code.
+
+**What the audit found.** Labelling is present on both sides and did not need touching:
+`his-shared` has **36 `aria-label`, 28 `role=`, 8 `tabindex`**; `his-pharmacy` has **25, 8 and 1**.
+What is absent is everything to do with **announcement and focus**: `aria-live`, `aria-describedby`,
+`cdkTrapFocus`, `FocusMonitor` and `LiveAnnouncer` are **zero** in `his-shared`, and the whole of
+`his-pharmacy` had exactly **one** `aria-live` — the handheld scan frame's accept/reject echo. So a
+pharmacist working the queue board by keyboard was told nothing when a card moved, and every inline
+panel opened with focus still behind it.
+
+**And the audit found one thing the pre-check did not: the contrast check already exists.**
+`his-shared/src/lib/ui/styles/tokens.spec.ts` (HIS-070) reads `tokens.scss` directly and holds
+**35 text/background pairs to WCAG AA 4.5:1 in both themes**, naming any pair that drops below. It
+passes. **No second contrast spec was written, and no pair fails** — building one would have been
+duplicated work dressed up as delivery.
+
+**The primitives live in `his-shared`, because five other apps inherit the same gap.**
+
+- `AnnouncerService` — a thin wrapper over the CDK's `LiveAnnouncer`, for an event with no home on
+  screen. It **drops empty messages**: the CDK would clear the region and announce nothing, which
+  reads as a working call at the call site. Politeness is a parameter because it is a judgement —
+  `assertive` interrupts mid-sentence and is for a refused verification, not a routine update.
+  Marking everything assertive teaches people to ignore the channel.
+- `GlLiveRegionComponent` — the declarative form of the scan frame's pattern, **cited in the source
+  as the thing it generalises** rather than a new house style. It is a component and not a directive
+  for one reason: the region must be in the accessibility tree *before* the text lands in it, or the
+  change reads as initial content and is never announced. Hiding is by CSS, never `@if` — removal
+  and `display: none` both silence it.
+- `GlAutofocusDirective` — moves focus onto a panel when it appears, **once**. Re-focusing on later
+  change detection would yank the caret out of whatever the user moved to, which is worse than never
+  focusing. `preventScroll` is on so a control below the fold does not throw away the reader's place.
+
+**The board now says what moved.** It refreshes itself on a timer; a sighted user watches cards move
+and everyone else got silence. The announcement fires **only when a stage count actually changed** and
+never on the first load — a sentence on every tick is noise, and noise on this channel is the same
+failure as a guard that is always red. English and Arabic.
+
+**The ten pages, named, because "the ten main pages" cannot be verified by a reader** of an app with
+thirty-five feature folders: queue board, verification (order review), dispensing (labels), doses,
+dose safety (parameter policies), outpatient, pickup, controlled, compounding, patient profile.
+
+`keyboard-access.spec.ts` guards them in the shape this repo already uses for
+`design-tokens.spec.ts`, and reads what ships rather than what a test bed can construct — ten
+rendered pages would mean stubbing dozens of services, and a stub that fails to construct skips the
+assertion silently. It asserts: the ten files exist (so a rename cannot turn the suite into a guard
+over nothing), **no positive `tabindex`**, no click handler on a plain `div`/`span` without a role
+and a tab stop, **every icon-only `p-button` has an accessible name**, and decorative `pi` icons are
+`aria-hidden`.
+
+**It found one real defect on the verification page**, which is the point of writing it: the button
+that removes a finding was icon-only with no name at all, and there is one per finding — a screen
+reader read "button" several times over and the pharmacist had to guess which. It now names its
+position.
+
+Frontend: new `his-shared/src/lib/a11y/` (announcer, live region, autofocus, 13 specs) exported from
+the public API, with `@angular/cdk` declared as the peer dependency it now is; `queue-board.page.ts`
+announces stage changes; `order-review.page.ts` labels the remove-finding button; new
+`keyboard-access.spec.ts` (5); `board.announce.changed` and `review.removeFinding` in English and
+Arabic.
+
+Verify: `cd frontend && npx nx run-many -t lint test build -p his-shared his-pharmacy
+--configuration=production` — green: lint **0 problems**, `his-shared` **122/122** (was 109),
+`his-pharmacy` **132/132** (was 127), both production builds succeeded.
+
 ## HIS-129 · Counting the round trips, and a cut the database makes · 2026-09-23
 
 The controller cut this block to a first slice and named four steps. Three of them landed; the

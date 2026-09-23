@@ -703,7 +703,13 @@ interface IssueRow {
                         (selectedChange)="updateIssue($index, { overrideReason: $event })"
                       />
                     }
-                    <p-button icon="pi pi-trash" severity="danger" [text]="true" (onClick)="removeIssue($index)" />
+                    <p-button
+                      icon="pi pi-trash"
+                      severity="danger"
+                      [text]="true"
+                      [ariaLabel]="'review.removeFinding' | translate: { number: $index + 1 }"
+                      (onClick)="removeIssue($index)"
+                    />
                   </div>
                 }
 

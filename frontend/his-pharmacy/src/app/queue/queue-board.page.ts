@@ -5,7 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Subject, debounceTime, interval } from 'rxjs';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { GlLiveRegionComponent, AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -69,6 +69,7 @@ export function allowedTargets(stage: QueueStage): QueueStage[] {
   selector: 'his-pharmacy-queue-board-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    GlLiveRegionComponent,
     QueueStatLaneComponent,
     PharmacyAvailabilityComponent,
     AppShellLayoutComponent,
@@ -124,6 +125,15 @@ export function allowedTargets(stage: QueueStage): QueueStage[] {
               />
             </div>
             <p-button icon="pi pi-refresh" [text]="true" [label]="'queue.refresh' | translate" [loading]="loading()" (onClick)="load()" />
+
+            <!--
+              The board refreshes itself on a timer (HIS-130). A sighted user watches cards move; a
+              keyboard or screen-reader user was told nothing at all, because this app had exactly one
+              live region and it was the handheld scan frame. Announced politely and only when a stage
+              count actually changed -- a sentence on every tick would be noise, and noise on this
+              channel teaches people to ignore it.
+            -->
+            <gl-live-region [message]="boardAnnouncement()" />
           </div>
         </header>
 
@@ -391,6 +401,12 @@ export class QueueBoardPage {
   protected readonly canDispense = computed(() => this.permissionService.hasPermission('pharmacy:dispensing:dispense'));
 
   protected readonly board = signal<QueueBoard | null>(null);
+
+  /** What changed on the last refresh, for the live region. Empty when nothing moved. */
+  protected readonly boardAnnouncement = signal('');
+
+  /** The counts the last announcement was measured against; null until the first board arrives. */
+  private announcedCounts: Map<string, number> | null = null;
   protected readonly loading = signal(false);
   protected readonly busy = signal(false);
   protected readonly loadError = signal<string | null>(null);
@@ -584,6 +600,35 @@ export class QueueBoardPage {
     }
   }
 
+  /**
+   * Says what moved, for anyone not watching the board (HIS-130).
+   *
+   * Only when a stage count actually changed, and never on the first load -- the first board is not
+   * a change, and a sentence on every timer tick would train people to tune the channel out, which
+   * is the same failure as a guard that is always red.
+   */
+  private announceStageChanges(board: QueueBoard): void {
+    const counts = new Map(board.stages.map((stage) => [stage.stage as string, stage.count]));
+    const previous = this.announcedCounts;
+    this.announcedCounts = counts;
+
+    if (previous === null) {
+      return;
+    }
+
+    const moved = [...counts].filter(([stage, count]) => (previous.get(stage) ?? count) !== count);
+
+    if (moved.length === 0) {
+      return;
+    }
+
+    const changes = moved
+      .map(([stage, count]) => this.translate.instant('board.stages.' + stage) + ': ' + count)
+      .join(', ');
+
+    this.boardAnnouncement.set(this.translate.instant('board.announce.changed', { changes }));
+  }
+
   protected load(silent = false): void {
     if (!silent) {
       this.loading.set(true);
@@ -595,6 +640,7 @@ export class QueueBoardPage {
         // A card that left the board leaves the selection too.
         const present = new Set(board.stages.flatMap((s) => s.cards.map((c) => c.id)));
         this.selectedIds.set(new Set([...this.selectedIds()].filter((id) => present.has(id))));
+        this.announceStageChanges(board);
         this.loading.set(false);
       },
       error: () => {

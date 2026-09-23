@@ -446,6 +446,7 @@
     "findings": "الملاحظات المرصودة",
     "findingsHint": "سجّل ما رصدته كملاحظات منظّمة، ليبقى معدّل التجاوز وتوزيع الملاحظات قابلاً للتقرير.",
     "addFinding": "إضافة ملاحظة",
+    "removeFinding": "إزالة الملاحظة {{number}}",
     "issueType": "نوع الملاحظة",
     "severity": "الخطورة",
     "detail": "التفصيل",
@@ -1327,6 +1328,9 @@
       "frequency": "التكرار",
       "schedule": "تغيّرت التواريخ",
       "alreadyDispensed": "صُرف {{quantity}} بموجب النسخة السابقة"
+    },
+    "announce": {
+      "changed": "تغيّرت اللوحة. {{changes}}"
     }
   },
   "palette": {

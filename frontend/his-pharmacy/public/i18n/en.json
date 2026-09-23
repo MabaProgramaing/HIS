@@ -446,6 +446,7 @@
     "findings": "Findings",
     "findingsHint": "Record what you found as structured findings, so override rates and issue mix stay reportable.",
     "addFinding": "Add finding",
+    "removeFinding": "Remove finding {{number}}",
     "issueType": "Finding",
     "severity": "Severity",
     "detail": "Detail",
@@ -1327,6 +1328,9 @@
       "frequency": "Frequency",
       "schedule": "Dates changed",
       "alreadyDispensed": "{{quantity}} already dispensed under the previous version"
+    },
+    "announce": {
+      "changed": "The board changed. {{changes}}"
     }
   },
   "palette": {
