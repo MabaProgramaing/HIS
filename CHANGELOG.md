@@ -3,6 +3,75 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-132 · A table that cannot go stale again · 2026-09-23
+
+Phase 16's close-out. The controller cut the block first: "docs only" breaks owner rule R-002, the
+Phase 15 write-up already existed, and the Phase 17 candidate list belongs to the controller under
+R-016. What was left is a guard, a doc brought up to date, and a gaps list re-derived by reading the
+module rather than copied forward.
+
+**The guard is the code, and it found something on its first run.** The phase table had gone stale
+once already — it described phases 0–9 while 15 and 16 were being built on top of it — and a table
+a reader trusts is worse stale than absent. `PharmacyPlanCoverageTests` fails when the table omits a
+pharmacy task that has shipped.
+
+- **The expected set is derived, never hand-kept.** A guard with a typed-in list rots exactly the way
+  the thing it guards does. The ids come from `CHANGELOG.md`, which R-006 already requires every task
+  to write to, and a task counts as pharmacy when its own entry names a pharmacy path. The only
+  hand-maintained thing left is the table being checked.
+- **It understands ranges**, so `HIS-103…132` covers thirty ids rather than one, and a second test
+  asserts the range parser still resolves something — a parser that silently matches nothing is how a
+  guard starts passing for free.
+- **On its first run it named fifteen tasks the table had never accounted for**: HIS-052…059 and most
+  of HIS-061…070. The table jumped from phase 9 to phase 15, so the pharmacy depth work before the UI
+  phase and the UI phase itself were simply missing. Two rows now cover them, named by task range
+  rather than by invented phase numbers.
+- **What it cannot catch, said in the test itself:** it checks membership, not description — a row
+  covering a range satisfies it whatever the row's prose claims. It cannot see a task that touched
+  pharmacy without saying so in its entry, nor one with no entry, nor a range covering an id that was
+  never built.
+
+**The doc now has a Phase 16 section** — what HIS-103…131 delivered, grouped by what kind of work it
+turned out to be, including that ten of the thirty were follow-ups this module's own log had banked,
+which is why several read as corrections rather than features.
+
+**Three corrections to the open-items list, from reading the code rather than the list:**
+
+- **§51's 409 proof is closed** (HIS-128) — and the item is replaced by the worse thing it exposed.
+  The demonstration exists; what it found is that the **client half was broken, not unfinished**:
+  `AppError` has no `message` property, every page reads `error?.message`, and the server's "changed
+  by someone else, reload" sentence has therefore never reached a user. Twelve write paths were
+  fixed; **~114 call sites across 41 files** still show a generic fallback instead of any server
+  message. That remainder is the live item now.
+- **"Stock cover in days" was wrong and is removed.** The list said it needed data pharmacy does not
+  own. It exists: `GetStockCoverAsync` supplies the consumption rate and HIS-125's
+  `ShortageProjection.DaysUntilShortage` turns it into a per-location projection — returning
+  `Unknown` rather than a large number when the rate is not known. HIS-052 had already put days of
+  cover on the shortage board. The *value* half (expiry and waste in money) is still open, and still
+  for the stated reason: prices.
+- **Near-miss records: the claim holds, with a refinement.** Pharmacy still owns no such record type,
+  but `Domain/Entities/Hr/SafetyIncidentType` exists — so whoever takes this should decide whether a
+  medication error belongs in that incident model before building a second one, or the hospital ends
+  up with two incident registers that disagree.
+
+**And six gaps now visible from the code that the list did not anticipate**, each found by building
+on the thing in question rather than by reading about it: free-text `AnaesthesiaEvent.Dose`; the eMAR
+having no correction linkage where `LaboratoryResult` has one; a child insert not rotating its
+parent's concurrency token; 23 of 87 pharmacy feature files returning a collection against 2 using
+`PagedResult`; `aria-describedby` and `cdkTrapFocus` at zero across both front-end libraries; and
+`InventorySeeder` being unable to run on SQLite.
+
+Backend: new `tests/.../Common/PharmacyPlanCoverageTests.cs` (2), using the repository-root walk
+`WorkflowRunnerGuardTests` already established. **No source change and no migration** — this task
+ships a guard and a document.
+
+Docs: `PHARMACY_IMPLEMENTATION_PLAN.md` — two missing table rows, a Phase 16 row and section, a note
+on the numbering, and the corrected open-items list. The Phase 15 section is untouched; HIS-100 wrote
+it.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release` — **0 errors**. The new guard:
+**2/2**.
+
 ## HIS-131 · A day the boards can show · 2026-09-23
 
 An empty board and a broken board look identical. Every pharmacy screen built across phases 15 and 16
