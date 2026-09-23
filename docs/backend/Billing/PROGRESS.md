@@ -78,9 +78,15 @@ is still not modeled, since AR/AP itself carries no currency at all yet -- exten
 architecture decision touching every subledger, not a pure addition), Multi-Company/Consolidation (§47-50), Discount
 Engine (§42-43), Document Numbering (§65-67), Idempotency/Concurrency (§89-91), Money/DB Precision
 & Rounding (§92-94), Master Data Management (§105-111), Business Document State Machines (§112),
-Validation Engine (§113), Reconciliation Center (§115), Reference System (§159), Change History
+Validation Engine (§113), Reference System (§159), Change History
 (§161), Background Jobs/Outbox (§162-167), API Versioning (§168), Error Handling (§169-171), CQRS
 Readiness (§152), DDD (§153).
+
+**Reconciliation Center (§115) is now done** -- see the vertical slice below: one dashboard combining
+AR, AP, Tax, and (new) Fixed Asset subledger-to-GL reconciliation, plus the (new) global Bank
+unreconciled figure. Inventory's own reconciliation difference, spec §115's sixth bullet, has no
+section there -- Inventory owns that workflow entirely, the same boundary the Period Closing
+Checklist's own Inventory tasks already draw.
 
 ## Final Required Deliverables (§235 A-Z)
 
@@ -377,6 +383,68 @@ period) -- it's an honesty-based manual sign-off, the same as a paper closing ch
 accounting team would use, not a validation engine. Auto-detection would need bespoke logic per task
 type against eleven structurally unrelated subledgers, a much larger and more brittle undertaking
 for a feature spec §116 itself describes as a checklist, not an auditor.
+
+## Vertical slice done end-to-end: Reconciliation Center (spec §115)
+
+One dashboard combining every subledger-to-GL reconciliation this codebase builds, closing spec
+§115's own gap. AR, AP, and Tax reconciliation already existed as separate report pages; this slice
+adds the two pieces spec §115 lists that didn't exist yet -- Fixed Asset reconciliation and a global
+Bank unreconciled figure -- and combines all four (plus Bank) into one screen.
+
+- **Fixed Asset reconciliation is new** (`GetFixedAssetReconciliationQuery`): unlike AR/AP's single
+  receivable/payable account, a fixed asset touches *two* account roles -- the Asset account
+  (register total = sum of Active assets' own acquisition cost) and the Accumulated Depreciation
+  account (register total = accumulated depreciation plus accumulated impairment, both derived from
+  their own append-only ledgers exactly as `ListFixedAssetsQueryHandler` already computes them) --
+  each compared against that account's own cumulative GL balance. Disposed assets are excluded from
+  the register side deliberately: their own Dispose/Sell posting already zeroed out their GL effect,
+  so counting them again would manufacture a difference that was never real, the same reasoning AR/AP
+  reconciliation already applies by only counting open invoices.
+- **A real sign bug caught by its own test before this ever reached the API**: the Accumulated
+  Depreciation side was first written as a *positive* register total, but that account is credited by
+  depreciation, so its own GL balance is negative in this codebase's Debit-minus-Credit convention --
+  comparing a positive register figure against a negative GL figure doubled the apparent difference
+  instead of reporting zero. A dedicated regression test (register exactly matching GL after a real
+  depreciation run) caught this immediately; fixed by subtracting the contra total instead of adding
+  it.
+- **Bank unreconciled is new** (`GetBankUnreconciledSummaryQuery`): across every active bank account,
+  every transaction that has never been matched into any `BankReconciliation`'s own statement lines --
+  a current, global figure, unlike `GetBankReconciliationQuery`'s own "outstanding as of one specific
+  statement date" scope, which is what a dashboard actually needs.
+- **The dashboard composes the existing handlers directly rather than duplicating their logic** --
+  `GetReconciliationCenterQueryHandler` instantiates `GetArReconciliationQueryHandler`,
+  `GetApReconciliationQueryHandler`, `GetTaxReconciliationQueryHandler`, and the two new handlers
+  above and calls `Handle()` on each; every one of them is a pure, stateless read (just `dbContext` in,
+  a DTO out), so this skips only the outer pipeline's own permission check, which the composing
+  query's own `IRequirePermission` already covers for the four sharing its exact permission code.
+- **Bank is the one section gated by its own, different permission** -- omitted (null) rather than
+  failing the whole call for a caller who lacks `billing:bank-reconciliations:read`, the same "each
+  section only shown to someone who could open the records behind it" rule the Alerts dashboard
+  already follows.
+- **API**: two new endpoints on the existing `ReportsController` (`fixed-asset-reconciliation`,
+  `reconciliation-center`) and one on `BankReconciliationsController` (`unreconciled-summary`). No
+  new permissions -- all four reconciliation sections reuse `billing:journal-entries:read`, matching
+  how AR/AP/Tax reconciliation already share it (reconciliation reports are gated by GL read access,
+  not a subledger's own permission), and Bank reuses its own existing read permission.
+- **Frontend**: a new Reconciliation Center page -- a compact difference summary + link to the
+  existing detail page for AR/AP/Tax (which already have one each), and full line-level detail
+  rendered inline for Fixed Assets and Bank (which don't have a dedicated page of their own yet).
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- 6 new tests (3
+  for Fixed Asset reconciliation, including the sign-bug regression and the disposed-asset-exclusion
+  proof; 1 for Bank unreconciled correctly excluding a matched transaction; 2 for the dashboard's own
+  permission-gated Bank section). No migration needed -- pure read-only reporting over existing
+  tables. `nx run his-billing:build:production` clean, new `reconciliation-center-page` lazy chunk.
+  Full Application regression suite: 2687/2688 passing (the one pre-existing EMR failure). Live
+  end-to-end against the running API: confirmed all three new endpoints return real data from this
+  session's own accumulated dev database, and -- the one property that actually needed proving --
+  confirmed the dashboard's own composed `fixedAsset`/`bank` figures are byte-for-byte identical to
+  calling each individual endpoint directly, so the composition introduces no drift of its own.
+  Confirmed the identical figures rendering correctly in a real browser session at
+  `localhost:8090/billing/reconciliation-center` after logging in as `admin`.
+
+**Not** part of this slice: Inventory's own reconciliation difference (spec §115's sixth bullet) --
+Inventory owns that reconciliation entirely, the same boundary the Period Closing Checklist's own
+Inventory tasks already draw.
 
 ## Vertical slice done end-to-end: Financial Dimensions (Cost Center / Profit Center)
 
@@ -5820,4 +5888,13 @@ entity (reachable via the API only, matching this session's other supporting-dim
   confirmed by the full regression suite passing unchanged (2681/2682, the one pre-existing EMR failure)
   and live end-to-end against the running API with a real second user (the creator's own approval attempt
   rejected with `JournalEntry.ApprovedBySameUser`; a different person's approval succeeding normally).
+- **Cross-cutting gap closed: Reconciliation Center (§115)** -- see "Reconciliation Center" above, picked
+  as the next target since AR/AP/Tax reconciliation already existed as separate pages and the two missing
+  pieces (Fixed Asset reconciliation, global Bank unreconciled) were both tractable, self-contained
+  additions rather than a new architecture. A real sign bug in the new Fixed Asset reconciliation --
+  treating the Accumulated Depreciation side as a positive register total against its own negative
+  (credited) GL balance, doubling the apparent difference instead of reporting zero -- was caught by its
+  own dedicated regression test before this ever reached the API, the same "write the test that proves the
+  arithmetic, not just that it runs" discipline this session has applied all along. Full Application
+  regression suite: 2687/2688 passing (the one pre-existing EMR failure, unrelated).
 

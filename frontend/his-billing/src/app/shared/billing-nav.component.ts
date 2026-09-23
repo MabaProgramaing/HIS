@@ -71,6 +71,7 @@ export class BillingNavComponent {
     { label: 'AR Reconciliation', icon: 'pi-check-circle', routerLink: '/ar-reconciliation' },
     { label: 'AP Reconciliation', icon: 'pi-check-circle', routerLink: '/ap-reconciliation' },
     { label: 'Tax Reconciliation', icon: 'pi-check-circle', routerLink: '/tax-reconciliation' },
+    { label: 'Reconciliation Center', icon: 'pi-th-large', routerLink: '/reconciliation-center' },
   ]);
 
   constructor() {

@@ -64,6 +64,10 @@ export const appRoutes: Route[] = [
       { path: 'ar-reconciliation', loadComponent: () => import('./reports/ar-reconciliation.page').then((m) => m.ArReconciliationPage) },
       { path: 'ap-reconciliation', loadComponent: () => import('./reports/ap-reconciliation.page').then((m) => m.ApReconciliationPage) },
       { path: 'tax-reconciliation', loadComponent: () => import('./reports/tax-reconciliation.page').then((m) => m.TaxReconciliationPage) },
+      {
+        path: 'reconciliation-center',
+        loadComponent: () => import('./reports/reconciliation-center.page').then((m) => m.ReconciliationCenterPage),
+      },
       { path: 'statement-of-changes-in-equity', loadComponent: () => import('./reports/statement-of-changes-in-equity.page').then((m) => m.StatementOfChangesInEquityPage) },
     ],
   },
