@@ -3,6 +3,71 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-167 · A pharmacist can now run a controlled-waste destruction end to end from the app · 2026-09-24
+
+Seven endpoints under `/pharmacy/destruction` existed, were tested, and **had no page at all** — a search of
+the whole `frontend/` tree for the route returned zero hits across all six Angular apps. The register, the
+waste report, and every step of the spine were reachable only from a REST client.
+
+### What shipped
+
+Two pages in `his-pharmacy`, both bilingual:
+
+- **`/destruction`** — the register, plus one dialog per batch carrying whichever of the four actions it is
+  currently owed: add lines, authorise (naming a witness), destroy, file the certificate.
+- **`/destruction/waste-report`** — what was destroyed over a period and why.
+
+**All seven routes are consumed.** `GET /` (register), `GET /waste-report`, `POST /` (open),
+`POST /{id}/lines`, `POST /{id}/authorise`, `POST /{id}/destroy`, `POST /{id}/certificate`.
+
+### The register is built around what each batch is waiting for, not around its status
+
+Those are not the same thing, and the difference is the point: **a destroyed batch still owes its
+certificate.** The stock has left the ledger, nothing else will happen to it, and the document a regulator
+asks for is the one most easily forgotten once the shelf is clear. `destructionNextStep` derives that, the
+register shows it in its own column, and the case has its own test.
+
+### Two decisions about where rules live
+
+**The witness rule is not re-implemented in the client.** Whether a witness is required is policy, and the
+server also refuses an authoriser who names themselves. The page collects the name, sends it, and shows the
+refusal. A client-side "witness required" would be a second copy of a rule it cannot see, and wrong for every
+batch the policy exempts.
+
+**Every action shows the server's own message unchanged.** These endpoints refuse for reasons a client cannot
+predict — a controlled medication in a waste batch, a line appended to a batch somebody else has authorised —
+and rewording any of them would let the page's explanation drift from the rule that produced it.
+
+### The waste report is its own page, and its two totals are never added together
+
+Controlled and non-controlled destruction are counted separately by the backend on purpose: they happen under
+different rules and are reported to different people, so one total would be useless to both. The page shows
+them side by side, the controlled card is visually set apart, and the header says why. A test asserts the
+waste total equals the sum of its own reason rows and **not** the sum including the controlled figures.
+
+### One thing that cannot be finished from the frontend
+
+The certificate is filed **by identifier**, not by uploading a file, and the page says so. The endpoint
+requires an attachment classified `WasteDestructionCertificate` — which exists, and HIS-124 deliberately
+separated it from the controlled `DestructionCertificate` so that filing a certificate for four boxes of
+expired paracetamol does not need controlled-drug rights. But `PharmacyAttachmentOwner` has **no
+waste-destruction member**: its nine values include `ControlledDestruction`, which is the controlled chain.
+So the document cannot be stored against a waste batch without adding one enum member, and backend is out of
+scope for this task. Uploading it under `ControlledDestruction` would have recorded a controlled-chain owner
+for ordinary waste and undone exactly the separation HIS-124 built.
+
+### Files
+
+New: `destruction/destruction.models.ts`, `destruction.service.ts`, `destruction.page.ts`/`.scss`,
+`waste-report.page.ts`/`.scss`, `destruction.spec.ts` (14 cases). Changed: `app.routes.ts` (two routes),
+`shared/pharmacy-nav.component.ts` (two entries), `public/i18n/en.json` and `ar.json`. **No backend change.**
+
+### Verified
+
+`npx nx run-many -t lint test build -p his-pharmacy` — lint **all files pass**, **31 suites / 145 tests
+passed, 0 failed**, production build succeeded. The four SCSS budget warnings are pre-existing and on other
+pages; neither new stylesheet is among them.
+
 ## HIS-166 · A pharmacy device endpoint must be a URL this server can call, and one it cannot is refused politely · 2026-09-24
 
 The only validation on a device endpoint anywhere in the application was `MaximumLength(500)` — no scheme, no

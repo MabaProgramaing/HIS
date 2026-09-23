@@ -87,7 +87,9 @@
     "cleanRoom": "الغرفة النظيفة",
     "protocols": "بروتوكولات الكيماوي",
     "controlledStatement": "بيان المراقبة",
-    "formularyCommittee": "لجنة الدليل"
+    "formularyCommittee": "لجنة الدليل",
+    "destruction": "الإتلاف",
+    "wasteReport": "تقرير النفايات"
   },
   "navGroup": {
     "overview": "نظرة عامة",
@@ -3053,5 +3055,92 @@
       "Published": "منشور",
       "Retired": "مسحوب"
     }
+  },
+  "destruction": {
+    "title": "سجل الإتلاف",
+    "subtitle": "النفايات المتلَفة خارج سلسلة المواد الخاضعة للرقابة: افتح دفعة، اعتمدها، أتلفها ثم أرفق الشهادة.",
+    "open": "فتح دفعة",
+    "batch": "الدفعة",
+    "location": "موقع الصيدلية",
+    "method": "مسار النفايات",
+    "methodHint": "النفايات الدوائية والسامة للخلايا والحادة تخرج من المستشفى بقواعد مختلفة وتحتاج أدلة مختلفة.",
+    "lines": "البنود",
+    "quantity": "الكمية",
+    "reason": "السبب",
+    "posted": "مُرحَّل إلى الدفتر",
+    "waitingFor": "في انتظار",
+    "review": "مراجعة",
+    "none": "لا توجد دفعات إتلاف.",
+    "noLines": "لم يُضَف شيء إلى هذه الدفعة بعد.",
+    "addLine": "إضافة بند",
+    "authorise": "اعتماد",
+    "destroy": "إتلاف",
+    "destroyWarning": "يخرج المخزون من الدفتر هنا ولا يعود.",
+    "destroyedBy": "أتلفها",
+    "certificate": "شهادة الإتلاف",
+    "certificateId": "معرّف المستند",
+    "certificateHint": "تُرفَق الشهادة بالمعرّف: مرفق مصنَّف كشهادة إتلاف نفايات. الرفع من هذه الصفحة غير متاح بعد — لا يتضمن سجل مالكي المرفقات دفعة إتلاف نفايات، فلا يمكن حفظ المستند على هذه الدفعة بعد.",
+    "certificateFiled": "الشهادة مرفقة:",
+    "fileCertificate": "إرفاق الشهادة",
+    "witnessHint": "الشاهد مطلوب حيث تنص السياسة، ولا يكون المعتمد نفسه. القرار للنظام وسيوضّحه.",
+    "allStatuses": "أي حالة",
+    "openedToast": "تم فتح الدفعة.",
+    "lineAddedToast": "تمت إضافة البند.",
+    "authorisedToast": "تم اعتماد الدفعة.",
+    "destroyedToast": "تم إتلاف الدفعة.",
+    "certificateFiledToast": "تم إرفاق الشهادة.",
+    "loadError": "تعذّر تحميل سجل الإتلاف.",
+    "actionError": "تعذّر تنفيذ ذلك.",
+    "statuses": {
+      "Draft": "مسودة",
+      "Authorised": "معتمدة",
+      "Destroyed": "مُتلَفة",
+      "Cancelled": "ملغاة"
+    },
+    "steps": {
+      "AddLines": "بنود تُضاف",
+      "Authorise": "الاعتماد",
+      "Destroy": "الإتلاف",
+      "FileCertificate": "شهادتها",
+      "Complete": "لا شيء",
+      "None": "—"
+    },
+    "methods": {
+      "GeneralWaste": "نفايات عامة",
+      "PharmaceuticalWaste": "نفايات دوائية",
+      "CytotoxicWaste": "نفايات سامة للخلايا",
+      "Sharps": "أدوات حادة",
+      "Incineration": "ترميد",
+      "ReturnToManufacturer": "إرجاع إلى المُصنِّع",
+      "RegulatoryHandover": "تسليم إلى الجهة الرقابية"
+    },
+    "reasons": {
+      "Expired": "منتهي الصلاحية",
+      "Damaged": "تالف",
+      "Contaminated": "ملوَّث",
+      "Recalled": "مستدعى",
+      "TemperatureExcursion": "انحراف حراري",
+      "FailedInspection": "فشل الفحص",
+      "OpenedUnused": "مفتوح وغير مستخدم",
+      "Other": "أخرى"
+    }
+  },
+  "waste": {
+    "title": "تقرير النفايات",
+    "subtitle": "ما أُتلِف خلال فترة، ولماذا.",
+    "from": "من",
+    "to": "إلى",
+    "allLocations": "كل المواقع",
+    "run": "تشغيل",
+    "quantityDestroyed": "الكمية المُتلَفة",
+    "batchesDestroyed": "الدفعات المُتلَفة",
+    "controlledDestructions": "إتلافات المواد الخاضعة للرقابة",
+    "controlledQuantity": "الكمية:",
+    "batches": "الدفعات",
+    "products": "المنتجات",
+    "period": "الفترة",
+    "separateCounts": "المواد الخاضعة للرقابة تُحسَب منفصلة ولا تُضاف إلى إجماليات النفايات: الاثنان يُتلَفان بقواعد مختلفة ويُبلَّغ عنهما لجهات مختلفة.",
+    "none": "لم يُتلَف شيء في هذه الفترة.",
+    "loadError": "تعذّر تحميل تقرير النفايات."
   }
 }

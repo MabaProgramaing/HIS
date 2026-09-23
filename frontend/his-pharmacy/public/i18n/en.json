@@ -87,7 +87,9 @@
     "cleanRoom": "Clean room",
     "protocols": "Chemo regimens",
     "controlledStatement": "CD statement",
-    "formularyCommittee": "P&T committee"
+    "formularyCommittee": "P&T committee",
+    "destruction": "Destruction",
+    "wasteReport": "Waste report"
   },
   "navGroup": {
     "overview": "Overview",
@@ -3053,5 +3055,92 @@
       "Published": "Published",
       "Retired": "Retired"
     }
+  },
+  "destruction": {
+    "title": "Destruction register",
+    "subtitle": "Waste destroyed outside the controlled-drug chain: raise a batch, authorise it, destroy it and file the certificate.",
+    "open": "Open a batch",
+    "batch": "Batch",
+    "location": "Pharmacy location",
+    "method": "Waste stream",
+    "methodHint": "Pharmaceutical, cytotoxic and sharps waste leave the hospital under different rules and need different evidence.",
+    "lines": "Lines",
+    "quantity": "Quantity",
+    "reason": "Reason",
+    "posted": "Posted to the ledger",
+    "waitingFor": "Waiting for",
+    "review": "Review",
+    "none": "No destruction batches.",
+    "noLines": "Nothing has been added to this batch yet.",
+    "addLine": "Add a line",
+    "authorise": "Authorise",
+    "destroy": "Destroy",
+    "destroyWarning": "The stock leaves the ledger here and does not come back.",
+    "destroyedBy": "Destroyed by",
+    "certificate": "Destruction certificate",
+    "certificateId": "Document identifier",
+    "certificateHint": "The certificate is filed by identifier: an attachment classified as a waste destruction certificate. Uploading it from this page is not possible yet — the attachment owner list has no waste-destruction batch, so the document cannot yet be stored against this batch.",
+    "certificateFiled": "Certificate filed:",
+    "fileCertificate": "File the certificate",
+    "witnessHint": "A witness is required where policy says so, and never the authoriser. The server decides and will say so.",
+    "allStatuses": "Any status",
+    "openedToast": "Batch opened.",
+    "lineAddedToast": "Line added.",
+    "authorisedToast": "Batch authorised.",
+    "destroyedToast": "Batch destroyed.",
+    "certificateFiledToast": "Certificate filed.",
+    "loadError": "The destruction register could not be loaded.",
+    "actionError": "That could not be done.",
+    "statuses": {
+      "Draft": "Draft",
+      "Authorised": "Authorised",
+      "Destroyed": "Destroyed",
+      "Cancelled": "Cancelled"
+    },
+    "steps": {
+      "AddLines": "Lines to add",
+      "Authorise": "Authorisation",
+      "Destroy": "Destruction",
+      "FileCertificate": "Its certificate",
+      "Complete": "Nothing",
+      "None": "—"
+    },
+    "methods": {
+      "GeneralWaste": "General waste",
+      "PharmaceuticalWaste": "Pharmaceutical waste",
+      "CytotoxicWaste": "Cytotoxic waste",
+      "Sharps": "Sharps",
+      "Incineration": "Incineration",
+      "ReturnToManufacturer": "Return to manufacturer",
+      "RegulatoryHandover": "Handover to the regulator"
+    },
+    "reasons": {
+      "Expired": "Expired",
+      "Damaged": "Damaged",
+      "Contaminated": "Contaminated",
+      "Recalled": "Recalled",
+      "TemperatureExcursion": "Temperature excursion",
+      "FailedInspection": "Failed inspection",
+      "OpenedUnused": "Opened, unused",
+      "Other": "Other"
+    }
+  },
+  "waste": {
+    "title": "Waste report",
+    "subtitle": "What was destroyed over a period, and why.",
+    "from": "From",
+    "to": "To",
+    "allLocations": "Every location",
+    "run": "Run",
+    "quantityDestroyed": "Quantity destroyed",
+    "batchesDestroyed": "Batches destroyed",
+    "controlledDestructions": "Controlled destructions",
+    "controlledQuantity": "Quantity:",
+    "batches": "Batches",
+    "products": "Products",
+    "period": "Period",
+    "separateCounts": "Controlled stock is counted separately and is never added into the waste totals: the two are destroyed under different rules and reported to different people.",
+    "none": "Nothing was destroyed in this period.",
+    "loadError": "The waste report could not be loaded."
   }
 }
