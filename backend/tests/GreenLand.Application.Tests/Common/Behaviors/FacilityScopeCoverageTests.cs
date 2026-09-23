@@ -24,7 +24,7 @@ public sealed class FacilityScopeCoverageTests
         var offenders = assembly.GetTypes()
             .Where(t => t is { IsClass: true, IsAbstract: false })
             .Where(t => typeof(IRequirePermission).IsAssignableFrom(t))
-            .Where(t => t.Name.EndsWith("ReportQuery", StringComparison.Ordinal))
+            .Where(IsReportQuery)
             .Where(t => t.GetProperty("FacilityId", typeof(Guid?)) is not null)
             .Where(t => !typeof(IFacilityScopedReportQuery).IsAssignableFrom(t))
             .Select(t => t.FullName)
@@ -34,4 +34,14 @@ public sealed class FacilityScopeCoverageTests
             "These report queries expose a client-facing Guid? FacilityId but don't implement IFacilityScopedReportQuery, " +
             "so FacilityScopeBehavior never restricts them to the caller's own facility: " + string.Join(", ", offenders));
     }
+
+    /// <summary>
+    /// A report query by name <em>or</em> by where it lives. The name alone was the original rule, and it
+    /// only holds while everyone keeps calling them <c>...ReportQuery</c> -- a facility-filtered query
+    /// added to a Reports folder under any other name would have slipped straight past the guard that
+    /// exists precisely because the reference example was missed once already.
+    /// </summary>
+    private static bool IsReportQuery(Type type) =>
+        type.Name.EndsWith("ReportQuery", StringComparison.Ordinal)
+        || type.Namespace?.Contains(".Reports.", StringComparison.Ordinal) == true;
 }
