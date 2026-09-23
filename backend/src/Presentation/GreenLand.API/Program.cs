@@ -112,7 +112,12 @@ try
         .AddCheck<GreenLand.Application.Common.HealthChecks.OutboxHealthCheck>("outbox", tags: ["ready"])
         .AddCheck<GreenLand.Application.Common.HealthChecks.WorkflowEmailHeartbeatHealthCheck>("workflow-email", tags: ["ready"])
         .AddCheck<GreenLand.Application.Common.HealthChecks.WorkflowTimerHeartbeatHealthCheck>("workflow-timer", tags: ["ready"])
-        .AddCheck<GreenLand.Application.Common.HealthChecks.AttendanceRecalculationBacklogHealthCheck>("attendance-recalculation-backlog", tags: ["ready"]);
+        .AddCheck<GreenLand.Application.Common.HealthChecks.AttendanceRecalculationBacklogHealthCheck>("attendance-recalculation-backlog", tags: ["ready"])
+        // The three sweeps that could previously die silently (HIS-165). Tagged "ready" because that is
+        // where the deploy already looks -- a check nothing queries is a check nobody is kept honest by.
+        .AddCheck<GreenLand.Application.Common.HealthChecks.ReservationExpiryHeartbeatHealthCheck>("reservation-expiry-sweep", tags: ["ready"])
+        .AddCheck<GreenLand.Application.Common.HealthChecks.FirstDoseSweepHeartbeatHealthCheck>("first-dose-sweep", tags: ["ready"])
+        .AddCheck<GreenLand.Application.Common.HealthChecks.StockExpiryHeartbeatHealthCheck>("stock-expiry-sweep", tags: ["ready"]);
 
     builder.Services.AddResponseCompression(options =>
     {

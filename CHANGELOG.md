@@ -3,6 +3,71 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-165 · The three background sweeps that could die silently now report a heartbeat, and `/health/ready` says so · 2026-09-24
+
+The risk was already written here in this codebase's own words. `OutboxHealthCheck`'s doc comment: health
+checks covered only DB and Redis, with no visibility into the outbox backlog — *"the dispatcher hosted service
+that drains it could die silently and nothing would notice"*. **Three sweeps were left out of that fix**:
+`ReservationExpiryHostedService`, `FirstDoseSweepHostedService` and `StockExpiryHostedService` had no
+heartbeat and no registered check.
+
+**The symptom of one dying is not an error — it is a slow absence of work.** Expired reservations hold stock
+nobody can use and nobody comes back for. Expiry events stop being raised, and expiry was already the thing
+somebody had to remember to look at. And worst: a first dose that is verified, dispensed and then simply never
+given **raises no event at all**, which is why that sweep exists — so a dead sweep looks exactly like a ward
+where every first dose was given on time.
+
+### What shipped
+
+All three record a heartbeat on each successful pass, and each has a check registered on `/health/ready`,
+where the deploy already looks. A check goes **Degraded** past 2 missed passes and **Unhealthy** past 6, and
+the response carries the interval, the missed-pass count and the last-success timestamp — because "Degraded"
+on its own starts an investigation rather than ending one.
+
+Each sweep's interval now lives **on its health check**, and the poller times itself by that constant, so a
+check cannot end up judging a sweep against a cadence the sweep no longer keeps.
+
+### The thresholds are multiples of each sweep's own interval, not one figure
+
+A bare "older than one interval" would flap on every pass: a heartbeat is by definition up to one interval
+old, plus however long the work took. And the three cadences differ by a factor of twelve — five minutes
+against an hour — so one shared number would have made the hourly sweep permanently unhealthy, and the usual
+response to a check that is always red is to stop looking at it. The existing pair already implies the
+multiple: a flat three minutes against a thirty-second poll is **six** intervals, which is exactly the
+multiple used here for Unhealthy. Nothing new is treated as broken; the Degraded tier is an earlier warning
+the existing pair does not have.
+
+### A guard, because the finding was an omission rather than a mistake
+
+Three of six sweeps were fixed and three were not, and nothing said so. A seventh added next month would
+repeat the finding exactly — so `BackgroundSweepVisibilityTests` reflects over every `BackgroundService` in
+the API assembly and requires each to declare how its failure becomes visible: a heartbeat and check, the
+outbox's backlog check (a **stronger** signal than a heartbeat, since a dispatcher that ticks without draining
+is also broken), or an explicit reason it needs neither — `ReferenceDataBootstrapper` runs once at startup
+and exits on purpose, so "it has not ticked recently" is its correct state.
+
+### Two mechanisms, stated because a later reader will find one and assume it is the only one
+
+Scheduled work in this process runs on **two** mechanisms: these `BackgroundService` pollers, and **Hangfire**
+recurring jobs registered in `Program.cs` — eleven of them, with their own dashboard at `/hangfire`, their own
+storage and their own retry behaviour. This work covers the first only. That fact is now recorded on
+`IWorkflowHeartbeat` and in the guard's own doc comment, which is where somebody looking at one will be.
+
+### Files
+
+`Common/HealthChecks/SweepHeartbeatHealthCheck.cs` (new), `Common/HealthChecks/SweepHeartbeats.cs` (new, the
+three checks), `Common/HealthChecks/IWorkflowHeartbeat.cs` (its doc said "these two"; five pollers use it now),
+`Services/{ReservationExpiry,FirstDoseSweep,StockExpiry}HostedService.cs`, `Program.cs`,
+`tests/.../Common/HealthChecks/SweepHeartbeatHealthCheckTests.cs` (new, 21 cases),
+`tests/GreenLand.API.Tests/Middleware/BackgroundSweepVisibilityTests.cs` (new, 2 guards). **No migration.**
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~HealthCheck|FullyQualifiedName~HostedService"` — **Failed: 0, Passed: 33, Skipped: 0**
+(12 before). Also the whole API suite, since the guard lives there: **Failed: 0, Passed: 38, Skipped: 0.**
+
 ## HIS-164 · A cache entry this deployment cannot read is now a miss, not an outage that lasts until the TTL · 2026-09-24
 
 `CacheService.GetAsync<T>` was `return bytes is null ? default : JsonSerializer.Deserialize<T>(bytes);` —

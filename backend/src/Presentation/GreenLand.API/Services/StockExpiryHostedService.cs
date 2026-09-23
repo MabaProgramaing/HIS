@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.HealthChecks;
 using GreenLand.Application.Features.Inventory.Expiry;
 using MediatR;
 
@@ -18,9 +19,11 @@ namespace GreenLand.API.Services;
 /// </summary>
 public sealed class StockExpiryHostedService(
     IServiceScopeFactory scopeFactory,
+    IWorkflowHeartbeat heartbeat,
     ILogger<StockExpiryHostedService> logger) : BackgroundService
 {
-    private static readonly TimeSpan PollInterval = TimeSpan.FromHours(1);
+    // The cadence lives on the health check (HIS-165), so the two cannot drift apart.
+    private static readonly TimeSpan PollInterval = StockExpiryHeartbeatHealthCheck.Interval;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -36,6 +39,9 @@ public sealed class StockExpiryHostedService(
                 using var scope = scopeFactory.CreateScope();
                 var sender = scope.ServiceProvider.GetRequiredService<ISender>();
                 var result = await sender.Send(new SweepStockExpiryCommand(), stoppingToken);
+
+                if (result.IsSuccess)
+                    heartbeat.RecordSuccess(StockExpiryHeartbeatHealthCheck.JobName);
 
                 if (result.IsSuccess && result.Value > 0)
                     logger.LogInformation("Raised {Count} stock expiry event(s).", result.Value);
