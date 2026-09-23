@@ -3,6 +3,55 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-158 · A recall can no longer be closed while doses are still unchased · 2026-09-23
+
+Pharmacy computes `QuantityUnaccounted` and documents it in one sentence: *"What left the pharmacy and
+nobody has accounted for. **This is what bars closure.**"* It is also honest that it is *"reported rather
+than enforced here, because the recall record itself belongs to Inventory."*
+
+Inventory's `CloseProductRecallCommandHandler` loaded the recall, called `recall.Close(...)` and mapped
+`InvalidOperationException` to `Recall.CannotClose` — **a lifecycle guard (is this recall in a closable
+state), not an accounting one.** So **the number that was supposed to bar closure was computed by one
+module and never asked for by the other.**
+
+### The contradiction this removes
+
+**A closed recall and its own open follow-ups were both true, and they contradicted each other.** The
+recall record said it had run its course; the follow-up rows said doses were still out there unchased.
+Nothing reconciled the two, and the one that a regulator or a ward would read first was the closed one.
+
+### What shipped
+
+`CloseProductRecallCommandHandler` now asks, and refuses with `Recall.UnaccountedDoses` naming both the
+outstanding quantity and the number of open follow-ups.
+
+**With an override that records who, when and why**, because closure is sometimes a judgement call — a
+ward that has physically gone, a patient who cannot be reached — and **the right answer to a judgement
+call is to record it, not to forbid it and have it taken by editing the database instead.** The override
+reason is appended to the closure note alongside the outstanding quantity, because "closed early" means
+nothing without the number it was closed over. The original note survives rather than being replaced:
+both are things a later reader needs.
+
+**The reconciliation became a shared reader rather than a cross-module query.** Pharmacy's
+`GetRecallReconciliationQueryHandler` now delegates to `RecallReconciliationReader`, which inventory
+calls directly. Sending `GetRecallReconciliationQuery` through `ISender` instead would have put
+`pharmacy:recalls:read` in front of an inventory user closing an inventory record — closure would have
+failed for the wrong reason. Same shape as `UnpostedInventoryMovementReader` (HIS-156), and it keeps
+**one** derivation of the number rather than two.
+
+**Files.** `Features/Pharmacy/Recalls/RecallFollowUpFeature.cs` (reader extracted);
+`Features/Inventory/Recalls/ProductRecallFeature.cs` (the `OverrideReason` parameter, the refusal and the
+recorded note); `Application/DependencyInjection.cs`;
+`tests/.../Pharmacy/ShortageAndRecallPipelineTests.cs` (three new `[RequiresPostgresFact]` tests and the
+arrangement helper); `tests/.../Inventory/Recalls/ProductRecallTests.cs` and
+`tests/.../Pharmacy/RecallClosureTests.cs` (constructor arity, plus a pointer saying where the new tests
+live and why). **No migration** — the override is recorded in the existing closure note.
+
+**Verified.** `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter "FullyQualifiedName~Recall"` —
+**Failed: 0, Passed: 67, Skipped: 0** (64 before). **Skipped: 0 matters**: all three new tests are
+`[RequiresPostgresFact]` and would have skipped silently while the run still printed "Passed!".
+
 ## HIS-157 · Maker-checker on journal entries is now enforced, not described · 2026-09-23
 
 `ApproveJournalEntryCommand`'s doc comment claimed maker-checker, and a distinct

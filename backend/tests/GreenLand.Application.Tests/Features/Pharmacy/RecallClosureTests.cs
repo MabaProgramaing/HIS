@@ -138,7 +138,8 @@ public class RecallExposureTests : IDisposable
     private RecordRecallFollowUpCommandHandler Record() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock);
 
-    private GetRecallReconciliationQueryHandler Reconciliation() => new(_fixture.DbContext);
+    private GetRecallReconciliationQueryHandler Reconciliation() =>
+        new(new RecallReconciliationReader(_fixture.DbContext));
 
     private CloseRecallCommandHandler Close() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock);
@@ -318,7 +319,7 @@ public class RecallExposureTests : IDisposable
         public async Task<TResponse> Send<TResponse>(
             MediatR.IRequest<TResponse> request, CancellationToken cancellationToken = default)
         {
-            var handled = await new GetRecallReconciliationQueryHandler(dbContext)
+            var handled = await new GetRecallReconciliationQueryHandler(new RecallReconciliationReader(dbContext))
                 .Handle((GetRecallReconciliationQuery)(object)request, cancellationToken);
 
             return (TResponse)(object)handled;

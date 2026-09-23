@@ -257,6 +257,11 @@ public static class DependencyInjection
         // list query, the count and the tests so the number and the list cannot disagree.
         services.AddScoped<Features.Billing.InventoryPosting.UnpostedInventoryMovementReader>();
 
+        // The one derivation of "can this recall honestly be closed" (HIS-158), shared by pharmacy's
+        // reconciliation query and inventory's close handler so the number that bars closure is the same
+        // number in both places.
+        services.AddScoped<Features.Pharmacy.Recalls.RecallReconciliationReader>();
+
         return services;
     }
 }

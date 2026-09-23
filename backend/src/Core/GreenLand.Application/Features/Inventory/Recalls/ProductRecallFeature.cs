@@ -1,4 +1,5 @@
 using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Features.Pharmacy.Recalls;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Inventory.Common;
@@ -242,7 +243,13 @@ public sealed class ActivateProductRecallCommandHandler(
 
 // ---- Close -----------------------------------------------------------------------------------
 
-public sealed record CloseProductRecallCommand(Guid Id, string? ClosureNote)
+/// <param name="OverrideReason">
+/// Why this recall is being closed although doses are still unaccounted for (HIS-158). Closure is
+/// sometimes a judgement call — a ward that has physically gone, a patient who cannot be reached — and
+/// the answer to that is to <b>record</b> it, not to forbid it. Leave it null and closure is refused
+/// while anything is unaccounted.
+/// </param>
+public sealed record CloseProductRecallCommand(Guid Id, string? ClosureNote, string? OverrideReason = null)
     : ICommand<Result>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:recalls:activate";
@@ -254,12 +261,29 @@ public sealed record CloseProductRecallCommand(Guid Id, string? ClosureNote)
 /// Closes a recall that has run its course. Deliberately does <b>not</b> release the held stock:
 /// closing means every affected unit was accounted for — returned to the supplier, destroyed, or
 /// released on its own decision — not that the batch is usable again.
+///
+/// <para>
+/// <b>Since HIS-158 that sentence is checked rather than assumed.</b> Pharmacy computes
+/// <c>QuantityUnaccounted</c> and documents it as <i>"This is what bars closure"</i>; this handler used
+/// to call <c>recall.Close(...)</c>, which is a <b>lifecycle</b> guard — is this recall in a closable
+/// state — and never asked. So <b>the number that was supposed to bar closure was produced by one
+/// module and never read by the other</b>, and a closed recall could sit alongside its own open
+/// follow-ups: two true records that contradict each other, one saying the recall ran its course while
+/// doses were still unchased.
+/// </para>
+///
+/// <para>
+/// The override exists because closure is sometimes a judgement call, and the right answer to a
+/// judgement call is to record who made it and why — not to forbid it and have it taken by editing the
+/// database.
+/// </para>
 /// </summary>
 public sealed class CloseProductRecallCommandHandler(
     IUnitOfWork unitOfWork,
     IApplicationDbContext dbContext,
     IDateTimeProvider dateTimeProvider,
-    ICurrentUserService currentUserService)
+    ICurrentUserService currentUserService,
+    RecallReconciliationReader reconciliation)
     : IRequestHandler<CloseProductRecallCommand, Result>
 {
     public async Task<Result> Handle(CloseProductRecallCommand request, CancellationToken cancellationToken)
@@ -271,9 +295,30 @@ public sealed class CloseProductRecallCommandHandler(
         if (recall is null)
             return Result.Failure(Error.NotFound("Recall.NotFound", $"Recall '{request.Id}' was not found."));
 
+        var readiness = await reconciliation.ReadAsync(request.Id, cancellationToken);
+        var overridden = !string.IsNullOrWhiteSpace(request.OverrideReason);
+
+        if (readiness.QuantityUnaccounted > 0m && !overridden)
+        {
+            return Result.Failure(Error.Conflict(
+                "Recall.UnaccountedDoses",
+                $"{readiness.QuantityUnaccounted} unit(s) that left the pharmacy are still unaccounted for "
+                + $"across {readiness.OpenFollowUps} open follow-up(s). Close them, or supply an override reason."));
+        }
+
+        // The note is where the override lives. It is appended rather than replacing the closure note,
+        // because both are things a later reader needs: what was concluded, and on what authority it was
+        // concluded early.
+        var note = overridden
+            ? $"{request.ClosureNote}{(string.IsNullOrWhiteSpace(request.ClosureNote) ? "" : " | ")}"
+              + $"OVERRIDE by {currentUserService.Username ?? currentUserService.UserId?.ToString() ?? "unknown"} "
+              + $"at {dateTimeProvider.UtcNow:O}: closed with {readiness.QuantityUnaccounted} unit(s) unaccounted "
+              + $"across {readiness.OpenFollowUps} open follow-up(s). Reason: {request.OverrideReason!.Trim()}"
+            : request.ClosureNote;
+
         try
         {
-            recall.Close(currentUserService.UserId, dateTimeProvider.UtcNow, request.ClosureNote);
+            recall.Close(currentUserService.UserId, dateTimeProvider.UtcNow, note);
         }
         catch (InvalidOperationException ex)
         {

@@ -1,4 +1,5 @@
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Inventory.Recalls;
 using GreenLand.Application.Features.Inventory.Replenishment.Queries.GetStockCover;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
@@ -62,7 +63,8 @@ public class ShortageAndRecallPipelineTests : IDisposable
     private RecordRecallFollowUpCommandHandler RecordFollowUp() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock);
 
-    private GetRecallReconciliationQueryHandler Reconciliation() => new(_fixture.DbContext);
+    private GetRecallReconciliationQueryHandler Reconciliation() =>
+        new(new RecallReconciliationReader(_fixture.DbContext));
 
     // ---- Shortages ------------------------------------------------------------------------------
 
@@ -510,6 +512,120 @@ public class ShortageAndRecallPipelineTests : IDisposable
     }
 
     // ---- Helpers ---------------------------------------------------------------------------------
+
+    // ---- Closure accounting (HIS-158) --------------------------------------------------------------
+    //
+    // Pharmacy computes QuantityUnaccounted and documents it as "This is what bars closure"; Inventory's
+    // CloseProductRecallCommandHandler called recall.Close(...), a LIFECYCLE guard, and never asked. So a
+    // closed recall could sit alongside its own open follow-ups: two true records contradicting each
+    // other, one saying the recall had run its course while doses were still unchased.
+
+    [RequiresPostgresFact]
+    public async Task ClosingARecallWithDosesStillUnaccountedFor_IsRefused()
+    {
+        var (recallId, _) = await RecallWithOneUnchasedFollowUpAsync();
+
+        var result = await CloseRecall().Handle(
+            new CloseProductRecallCommand(recallId, "Manufacturer notified."), CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Recall.UnaccountedDoses", result.FirstError.Code);
+
+        // The refusal must leave the recall open, or a "failed" closure would still have closed it.
+        var recall = await _fixture.DbContext.ProductRecalls.AsNoTracking().SingleAsync(r => r.Id == recallId);
+        Assert.NotEqual(ProductRecallStatus.Closed, recall.Status);
+    }
+
+    [RequiresPostgresFact]
+    public async Task ClosingARecallWithAnOverride_IsAllowed_AndRecordsWhoWhenAndWhy()
+    {
+        // Closure is sometimes a judgement call -- a ward that has physically gone, a patient who cannot
+        // be reached -- and the answer to a judgement call is to record it, not to forbid it and have it
+        // taken by editing the database instead.
+        var (recallId, quantity) = await RecallWithOneUnchasedFollowUpAsync();
+
+        var result = await CloseRecall().Handle(
+            new CloseProductRecallCommand(recallId, "Manufacturer notified.", "Ward closed; stock destroyed on site."),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var recall = await _fixture.DbContext.ProductRecalls.AsNoTracking().SingleAsync(r => r.Id == recallId);
+        Assert.Equal(ProductRecallStatus.Closed, recall.Status);
+
+        Assert.Contains("OVERRIDE by", recall.ClosureNote);
+        Assert.Contains("Ward closed; stock destroyed on site.", recall.ClosureNote);
+
+        // The outstanding quantity is in the note, because "closed early" means nothing without it.
+        Assert.Contains(quantity.ToString(System.Globalization.CultureInfo.InvariantCulture), recall.ClosureNote);
+
+        // And the original note survives rather than being replaced -- both are things a later reader needs.
+        Assert.Contains("Manufacturer notified.", recall.ClosureNote);
+    }
+
+    [RequiresPostgresFact]
+    public async Task ClosingAFullyAccountedRecall_IsUnchanged()
+    {
+        // The case that must not have become harder: every dose accounted for, so no override is needed.
+        var (recallId, _) = await RecallWithOneUnchasedFollowUpAsync(settle: true);
+
+        var result = await CloseRecall().Handle(
+            new CloseProductRecallCommand(recallId, "All affected units returned."), CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var recall = await _fixture.DbContext.ProductRecalls.AsNoTracking().SingleAsync(r => r.Id == recallId);
+        Assert.Equal(ProductRecallStatus.Closed, recall.Status);
+        Assert.DoesNotContain("OVERRIDE", recall.ClosureNote ?? string.Empty);
+    }
+
+    private CloseProductRecallCommandHandler CloseRecall() =>
+        new(_fixture.UnitOfWork, _fixture.DbContext, _clock, _currentUser,
+            new RecallReconciliationReader(_fixture.DbContext));
+
+    /// <summary>
+    /// A recall with one real, persisted follow-up against a dispensed lot — the same route the pipeline
+    /// tests above use, because a RecallFollowUp has real foreign keys and cannot be conjured.
+    /// </summary>
+    private async Task<(Guid RecallId, decimal Quantity)> RecallWithOneUnchasedFollowUpAsync(bool settle = false)
+    {
+        var world = await BuildWorldAsync();
+        await VerifyAsync(world);
+
+        const decimal Dispensed = 20m;
+
+        var dispensed = await DispenseHandler().Handle(
+            new FinalizeDispenseCommand(world.OrderId, world.LocationId, [new DispenseLineInput(world.ProductId, Dispensed, world.LotId)]),
+            CancellationToken.None);
+
+        Assert.True(dispensed.IsSuccess, dispensed.IsFailure ? dispensed.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var recallId = await RecallLotAsync(world.LotId, world.ItemId);
+
+        var generated = await GenerateFollowUps().Handle(new GenerateRecallFollowUpsCommand(recallId), CancellationToken.None);
+        Assert.True(generated.IsSuccess, generated.IsFailure ? generated.FirstError.Message : null);
+        Assert.Equal(1, generated.Value);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        if (settle)
+        {
+            var followUpId = await _fixture.DbContext.RecallFollowUps.AsNoTracking()
+                .Where(f => f.ProductRecallId == recallId).Select(f => f.Id).SingleAsync();
+
+            var recorded = await RecordFollowUp().Handle(
+                new RecordRecallFollowUpCommand(
+                    followUpId, RecallFollowUpStatus.Returned, null, "GRN-RETURN-1", "Returned in full.", Dispensed),
+                CancellationToken.None);
+
+            Assert.True(recorded.IsSuccess, recorded.IsFailure ? recorded.FirstError.Message : null);
+            _fixture.DbContext.ChangeTracker.Clear();
+        }
+
+        return (recallId, Dispensed);
+    }
 
     private async Task<Guid> RecallLotAsync(Guid stockLotId, Guid itemId)
     {
