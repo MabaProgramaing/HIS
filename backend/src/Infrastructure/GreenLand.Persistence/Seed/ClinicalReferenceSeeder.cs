@@ -1,4 +1,5 @@
 using GreenLand.Domain.Entities.Emr;
+using GreenLand.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Persistence.Seed;
@@ -287,9 +288,13 @@ public static class ClinicalReferenceSeeder
                 ("OUT-EMESIS", "Vomiting", "تقيؤ"), ("OUT-STOOL", "Stool", "براز"),
                 ("OUT-OTHER", "Other output", "مخرجات أخرى"),
             }),
-            ("consciousness-level", "Consciousness Levels (AVPU)", "مستويات الوعي", new (string, string, string?)[]
+            // ACVPU, not AVPU. NEWS2 scores new confusion or delirium the same 3 points as
+            // responding only to voice, and a scale without a "C" gives a newly delirious patient
+            // the same consciousness score as a fully alert one.
+            ("consciousness-level", "Consciousness Levels (ACVPU)", "مستويات الوعي", new (string, string, string?)[]
             {
-                ("ALERT", "Alert", "واعٍ"), ("VOICE", "Responds to voice", "يستجيب للصوت"),
+                ("ALERT", "Alert", "واعٍ"), ("CONFUSION", "New confusion or delirium", "تخليط ذهني جديد"),
+                ("VOICE", "Responds to voice", "يستجيب للصوت"),
                 ("PAIN", "Responds to pain", "يستجيب للألم"), ("UNRESPONSIVE", "Unresponsive", "لا يستجيب"),
             }),
             ("assessment-type", "Assessment Instruments", "أدوات التقييم", new (string, string, string?)[]
@@ -355,6 +360,20 @@ public static class ClinicalReferenceSeeder
                 ("BRONCHODILATOR", "Bronchodilators", "موسعات القصبات"),
                 ("ANTIEMETIC", "Antiemetics", "مضادات القيء"),
                 ("ANTICOAGULANT-LMWH", "Low molecular weight heparins", "هيبارينات منخفضة الوزن الجزيئي"),
+                ("ANTIBIOTIC-NITROIMIDAZOLE", "Nitroimidazoles", "نيتروإيميدازولات"),
+                ("ANTIBIOTIC-GLYCOPEPTIDE", "Glycopeptides", "غليكوببتيدات"),
+                ("ANTIBIOTIC-CARBAPENEM", "Carbapenems", "كاربابينيمات"),
+                ("ANTIFUNGAL", "Antifungals", "مضادات الفطريات"),
+                ("ANTIVIRAL", "Antivirals", "مضادات الفيروسات"),
+                ("IV-FLUID", "Intravenous fluids", "سوائل وريدية"),
+                ("ELECTROLYTE", "Electrolyte concentrates", "مركّزات الشوارد"),
+                ("ANTIHISTAMINE", "Antihistamines", "مضادات الهيستامين"),
+                ("THYROID", "Thyroid agents", "أدوية الغدة الدرقية"),
+                ("DIURETIC-LOOP", "Loop diuretics", "مدرات بول عروية"),
+                ("DIURETIC-THIAZIDE", "Thiazide diuretics", "مدرات بول ثيازيدية"),
+                ("DIURETIC-POTASSIUM-SPARING", "Potassium-sparing diuretics", "مدرات بول حافظة للبوتاسيوم"),
+                ("NITRATE", "Nitrates", "نترات"),
+                ("VITAMIN-MINERAL", "Vitamins and minerals", "فيتامينات ومعادن"),
                 ("OTHER", "Other", "أخرى"),
             }),
             ("asa-classification", "ASA Physical Status", "التصنيف الفيزيائي ASA", new (string, string, string?)[]
@@ -692,6 +711,25 @@ public static class ClinicalReferenceSeeder
                 ("OPD-REFERRAL", "Referral assessment", "تقييم إحالة"),
                 ("OPD-CERTIFICATE", "Medical certificate", "تقرير طبي"),
             }),
+            // Appended rather than inserted alongside their catalog neighbours: every other group's
+            // DisplayOrder is a page position an existing test already pins, and these two were
+            // simply missing (assessment gap), not reordered.
+            ("INT-MED", "Internal Medicine", "الباطنية", new[]
+            {
+                ("INT-MED-FEVER", "Fever of unknown origin", "حرارة مجهولة السبب"),
+                ("INT-MED-DIABETES", "Diabetes follow-up", "متابعة السكري"),
+                ("INT-MED-HTN", "Hypertension follow-up", "متابعة ارتفاع ضغط الدم"),
+                ("INT-MED-WEAKNESS", "Generalized weakness or fatigue", "ضعف أو تعب عام"),
+                ("INT-MED-MULTI-MORBID", "Multiple chronic conditions", "أمراض مزمنة متعددة"),
+            }),
+            ("GEN-SURG", "General Surgery", "الجراحة العامة", new[]
+            {
+                ("GEN-SURG-ABD-PAIN", "Acute abdominal pain", "ألم بطن حاد"),
+                ("GEN-SURG-HERNIA", "Hernia", "فتق"),
+                ("GEN-SURG-GALLBLADDER", "Gallbladder disease", "مرض المرارة"),
+                ("GEN-SURG-PRE-OP", "Pre-operative assessment", "تقييم قبل العملية"),
+                ("GEN-SURG-POST-OP", "Post-operative follow-up", "متابعة بعد العملية"),
+            }),
         };
 
         const string catalogCode = "visit-reason";
@@ -810,53 +848,71 @@ public static class ClinicalReferenceSeeder
                 continue;
 
             dbContext.DiagnosisDefinitions.Add(DiagnosisDefinition.Create(
-                normalized, en, ar, standardCode: normalized, codingSystem: "ICD-10", codingSystemVersion: "2019"));
+                normalized, en, ar, standardCode: normalized, codingSystem: CodingSystems.Icd10, codingSystemVersion: "2019"));
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// The starter formulary. Every row now carries the three things that were missing and that
+    /// silently disabled safety checks downstream:
+    ///
+    ///   - a therapeutic class, resolved against the "therapeutic-class" catalog. Class-level
+    ///     interaction and cross-reactivity rules ("NSAIDs x anticoagulants") match on this, so
+    ///     without it a hospital could load a correct knowledge base and still see no alerts.
+    ///   - the controlled flag, which was left at its default: morphine and tramadol were recorded
+    ///     as ordinary medicines.
+    ///   - an RxNorm ingredient code, resolved from the NLM's public RxNav service. RxNorm is US
+    ///     National Library of Medicine data in the public domain, so it can be shipped; ATC cannot
+    ///     (WHO licences it), which is why the therapeutic class is this system's own catalog and
+    ///     not an ATC code.
+    ///
+    /// Ringer's lactate has no RxNorm ingredient code because it is a multi-ingredient solution
+    /// with no single ingredient concept — left null rather than guessed.
+    /// </summary>
     private static async Task SeedMedicationsAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken)
     {
-        // (code, nameEn, nameAr, generic, form, strength, defaultRoute, defaultUnit, highAlert)
-        var rows = new (string Code, string En, string? Ar, string Generic, string Form, string Strength, string Route, string Unit, bool HighAlert)[]
+        var rows = new MedicationSeedRow[]
         {
-            ("MED-AMOX500", "Amoxicillin 500 mg", "أموكسيسيلين ٥٠٠ ملغ", "Amoxicillin", "Capsule", "500 mg", "PO", "MG", false),
-            ("MED-AUGM1G", "Amoxicillin/Clavulanate 1 g", "أوجمنتين ١ غ", "Amoxicillin/Clavulanate", "Tablet", "1 g", "PO", "MG", false),
-            ("MED-AZITH500", "Azithromycin 500 mg", "أزيثروميسين ٥٠٠ ملغ", "Azithromycin", "Tablet", "500 mg", "PO", "MG", false),
-            ("MED-CEFTRI1G", "Ceftriaxone 1 g", "سيفترياكسون ١ غ", "Ceftriaxone", "Injection", "1 g", "IV", "G", false),
-            ("MED-CIPRO500", "Ciprofloxacin 500 mg", "سيبروفلوكساسين ٥٠٠ ملغ", "Ciprofloxacin", "Tablet", "500 mg", "PO", "MG", false),
-            ("MED-METRO500", "Metronidazole 500 mg", "ميترونيدازول ٥٠٠ ملغ", "Metronidazole", "Tablet", "500 mg", "PO", "MG", false),
-            ("MED-PARA500", "Paracetamol 500 mg", "باراسيتامول ٥٠٠ ملغ", "Paracetamol", "Tablet", "500 mg", "PO", "MG", false),
-            ("MED-PARA1GIV", "Paracetamol 1 g IV", "باراسيتامول ١ غ وريدي", "Paracetamol", "Infusion", "1 g", "IV", "G", false),
-            ("MED-IBU400", "Ibuprofen 400 mg", "إيبوبروفين ٤٠٠ ملغ", "Ibuprofen", "Tablet", "400 mg", "PO", "MG", false),
-            ("MED-DICLO75", "Diclofenac 75 mg", "ديكلوفيناك ٧٥ ملغ", "Diclofenac", "Injection", "75 mg", "IM", "MG", false),
-            ("MED-TRAMADOL50", "Tramadol 50 mg", "ترامادول ٥٠ ملغ", "Tramadol", "Capsule", "50 mg", "PO", "MG", false),
-            ("MED-MORPH10", "Morphine 10 mg", "مورفين ١٠ ملغ", "Morphine", "Injection", "10 mg", "IV", "MG", true),
-            ("MED-OMEP20", "Omeprazole 20 mg", "أوميبرازول ٢٠ ملغ", "Omeprazole", "Capsule", "20 mg", "PO", "MG", false),
-            ("MED-METF500", "Metformin 500 mg", "ميتفورمين ٥٠٠ ملغ", "Metformin", "Tablet", "500 mg", "PO", "MG", false),
-            ("MED-GLICLA80", "Gliclazide 80 mg", "غليكلازيد ٨٠ ملغ", "Gliclazide", "Tablet", "80 mg", "PO", "MG", false),
-            ("MED-INS-R", "Insulin Regular 100 IU/mL", "أنسولين سريع", "Insulin human regular", "Injection", "100 IU/mL", "SC", "IU", true),
-            ("MED-INS-GLAR", "Insulin Glargine 100 IU/mL", "أنسولين غلارجين", "Insulin glargine", "Injection", "100 IU/mL", "SC", "IU", true),
-            ("MED-AMLO5", "Amlodipine 5 mg", "أملوديبين ٥ ملغ", "Amlodipine", "Tablet", "5 mg", "PO", "MG", false),
-            ("MED-LISIN10", "Lisinopril 10 mg", "ليزينوبريل ١٠ ملغ", "Lisinopril", "Tablet", "10 mg", "PO", "MG", false),
-            ("MED-LOSAR50", "Losartan 50 mg", "لوسارتان ٥٠ ملغ", "Losartan", "Tablet", "50 mg", "PO", "MG", false),
-            ("MED-BISOP5", "Bisoprolol 5 mg", "بيسوبرولول ٥ ملغ", "Bisoprolol", "Tablet", "5 mg", "PO", "MG", false),
-            ("MED-ATOR20", "Atorvastatin 20 mg", "أتورفاستاتين ٢٠ ملغ", "Atorvastatin", "Tablet", "20 mg", "PO", "MG", false),
-            ("MED-ASA100", "Aspirin 100 mg", "أسبرين ١٠٠ ملغ", "Acetylsalicylic acid", "Tablet", "100 mg", "PO", "MG", false),
-            ("MED-CLOPI75", "Clopidogrel 75 mg", "كلوبيدوغريل ٧٥ ملغ", "Clopidogrel", "Tablet", "75 mg", "PO", "MG", false),
-            ("MED-WARF5", "Warfarin 5 mg", "وارفارين ٥ ملغ", "Warfarin", "Tablet", "5 mg", "PO", "MG", true),
-            ("MED-ENOX40", "Enoxaparin 40 mg", "إينوكسابارين ٤٠ ملغ", "Enoxaparin", "Injection", "40 mg", "SC", "MG", true),
-            ("MED-SALBU", "Salbutamol inhaler 100 mcg", "بخاخ سالبوتامول", "Salbutamol", "Inhaler", "100 mcg/puff", "INH", "PUFFS", false),
-            ("MED-BUDES", "Budesonide inhaler 200 mcg", "بخاخ بوديزونيد", "Budesonide", "Inhaler", "200 mcg/puff", "INH", "PUFFS", false),
-            ("MED-PREDN5", "Prednisolone 5 mg", "بريدنيزولون ٥ ملغ", "Prednisolone", "Tablet", "5 mg", "PO", "MG", false),
-            ("MED-HYDROCORT100", "Hydrocortisone 100 mg", "هيدروكورتيزون ١٠٠ ملغ", "Hydrocortisone", "Injection", "100 mg", "IV", "MG", false),
-            ("MED-ONDAN4", "Ondansetron 4 mg", "أوندانسيترون ٤ ملغ", "Ondansetron", "Injection", "4 mg", "IV", "MG", false),
-            ("MED-NS09", "Normal Saline 0.9% 500 mL", "محلول ملحي ٠٫٩٪", "Sodium chloride 0.9%", "Infusion", "500 mL", "IV", "ML", false),
-            ("MED-RL", "Ringer's Lactate 500 mL", "رينغر لاكتات", "Ringer's lactate", "Infusion", "500 mL", "IV", "ML", false),
-            ("MED-D5W", "Dextrose 5% 500 mL", "دكستروز ٥٪", "Dextrose 5%", "Infusion", "500 mL", "IV", "ML", false),
-            ("MED-KCL", "Potassium chloride 15% amp", "كلوريد البوتاسيوم", "Potassium chloride", "Injection", "15%", "IV", "ML", true),
+            new("MED-AMOX500", "Amoxicillin 500 mg", "أموكسيسيلين ٥٠٠ ملغ", "Amoxicillin", "Capsule", "500 mg", "PO", "MG", false, false, "ANTIBIOTIC-PENICILLIN", "723"),
+            new("MED-AUGM1G", "Amoxicillin/Clavulanate 1 g", "أوجمنتين ١ غ", "Amoxicillin/Clavulanate", "Tablet", "1 g", "PO", "MG", false, false, "ANTIBIOTIC-PENICILLIN", "19711"),
+            new("MED-AZITH500", "Azithromycin 500 mg", "أزيثروميسين ٥٠٠ ملغ", "Azithromycin", "Tablet", "500 mg", "PO", "MG", false, false, "ANTIBIOTIC-MACROLIDE", "18631"),
+            new("MED-CEFTRI1G", "Ceftriaxone 1 g", "سيفترياكسون ١ غ", "Ceftriaxone", "Injection", "1 g", "IV", "G", false, false, "ANTIBIOTIC-CEPHALOSPORIN", "2193"),
+            new("MED-CIPRO500", "Ciprofloxacin 500 mg", "سيبروفلوكساسين ٥٠٠ ملغ", "Ciprofloxacin", "Tablet", "500 mg", "PO", "MG", false, false, "ANTIBIOTIC-QUINOLONE", "2551"),
+            new("MED-METRO500", "Metronidazole 500 mg", "ميترونيدازول ٥٠٠ ملغ", "Metronidazole", "Tablet", "500 mg", "PO", "MG", false, false, "ANTIBIOTIC-NITROIMIDAZOLE", "6922"),
+            new("MED-PARA500", "Paracetamol 500 mg", "باراسيتامول ٥٠٠ ملغ", "Paracetamol", "Tablet", "500 mg", "PO", "MG", false, false, "ANALGESIC-PARACETAMOL", "161"),
+            new("MED-PARA1GIV", "Paracetamol 1 g IV", "باراسيتامول ١ غ وريدي", "Paracetamol", "Infusion", "1 g", "IV", "G", false, false, "ANALGESIC-PARACETAMOL", "161"),
+            new("MED-IBU400", "Ibuprofen 400 mg", "إيبوبروفين ٤٠٠ ملغ", "Ibuprofen", "Tablet", "400 mg", "PO", "MG", false, false, "ANALGESIC-NSAID", "5640"),
+            new("MED-DICLO75", "Diclofenac 75 mg", "ديكلوفيناك ٧٥ ملغ", "Diclofenac", "Injection", "75 mg", "IM", "MG", false, false, "ANALGESIC-NSAID", "3355"),
+            new("MED-TRAMADOL50", "Tramadol 50 mg", "ترامادول ٥٠ ملغ", "Tramadol", "Capsule", "50 mg", "PO", "MG", false, true, "ANALGESIC-OPIOID", "10689"),
+            new("MED-MORPH10", "Morphine 10 mg", "مورفين ١٠ ملغ", "Morphine", "Injection", "10 mg", "IV", "MG", true, true, "ANALGESIC-OPIOID", "7052"),
+            new("MED-OMEP20", "Omeprazole 20 mg", "أوميبرازول ٢٠ ملغ", "Omeprazole", "Capsule", "20 mg", "PO", "MG", false, false, "PPI", "7646"),
+            new("MED-METF500", "Metformin 500 mg", "ميتفورمين ٥٠٠ ملغ", "Metformin", "Tablet", "500 mg", "PO", "MG", false, false, "ANTIDIABETIC-ORAL", "6809"),
+            new("MED-GLICLA80", "Gliclazide 80 mg", "غليكلازيد ٨٠ ملغ", "Gliclazide", "Tablet", "80 mg", "PO", "MG", false, false, "ANTIDIABETIC-ORAL", "4816"),
+            new("MED-INS-R", "Insulin Regular 100 IU/mL", "أنسولين سريع", "Insulin human regular", "Injection", "100 IU/mL", "SC", "IU", true, false, "ANTIDIABETIC-INSULIN", "253182"),
+            new("MED-INS-GLAR", "Insulin Glargine 100 IU/mL", "أنسولين غلارجين", "Insulin glargine", "Injection", "100 IU/mL", "SC", "IU", true, false, "ANTIDIABETIC-INSULIN", "274783"),
+            new("MED-AMLO5", "Amlodipine 5 mg", "أملوديبين ٥ ملغ", "Amlodipine", "Tablet", "5 mg", "PO", "MG", false, false, "ANTIHYPERTENSIVE-CCB", "17767"),
+            new("MED-LISIN10", "Lisinopril 10 mg", "ليزينوبريل ١٠ ملغ", "Lisinopril", "Tablet", "10 mg", "PO", "MG", false, false, "ANTIHYPERTENSIVE-ACEI", "29046"),
+            new("MED-LOSAR50", "Losartan 50 mg", "لوسارتان ٥٠ ملغ", "Losartan", "Tablet", "50 mg", "PO", "MG", false, false, "ANTIHYPERTENSIVE-ARB", "52175"),
+            new("MED-BISOP5", "Bisoprolol 5 mg", "بيسوبرولول ٥ ملغ", "Bisoprolol", "Tablet", "5 mg", "PO", "MG", false, false, "ANTIHYPERTENSIVE-BETABLOCKER", "19484"),
+            new("MED-ATOR20", "Atorvastatin 20 mg", "أتورفاستاتين ٢٠ ملغ", "Atorvastatin", "Tablet", "20 mg", "PO", "MG", false, false, "STATIN", "83367"),
+            new("MED-ASA100", "Aspirin 100 mg", "أسبرين ١٠٠ ملغ", "Acetylsalicylic acid", "Tablet", "100 mg", "PO", "MG", false, false, "ANTIPLATELET", "1191"),
+            new("MED-CLOPI75", "Clopidogrel 75 mg", "كلوبيدوغريل ٧٥ ملغ", "Clopidogrel", "Tablet", "75 mg", "PO", "MG", false, false, "ANTIPLATELET", "32968"),
+            new("MED-WARF5", "Warfarin 5 mg", "وارفارين ٥ ملغ", "Warfarin", "Tablet", "5 mg", "PO", "MG", true, false, "ANTICOAGULANT", "11289"),
+            new("MED-ENOX40", "Enoxaparin 40 mg", "إينوكسابارين ٤٠ ملغ", "Enoxaparin", "Injection", "40 mg", "SC", "MG", true, false, "ANTICOAGULANT-LMWH", "67108"),
+            new("MED-SALBU", "Salbutamol inhaler 100 mcg", "بخاخ سالبوتامول", "Salbutamol", "Inhaler", "100 mcg/puff", "INH", "PUFFS", false, false, "BRONCHODILATOR", "435"),
+            new("MED-BUDES", "Budesonide inhaler 200 mcg", "بخاخ بوديزونيد", "Budesonide", "Inhaler", "200 mcg/puff", "INH", "PUFFS", false, false, "CORTICOSTEROID", "19831"),
+            new("MED-PREDN5", "Prednisolone 5 mg", "بريدنيزولون ٥ ملغ", "Prednisolone", "Tablet", "5 mg", "PO", "MG", false, false, "CORTICOSTEROID", "8638"),
+            new("MED-HYDROCORT100", "Hydrocortisone 100 mg", "هيدروكورتيزون ١٠٠ ملغ", "Hydrocortisone", "Injection", "100 mg", "IV", "MG", false, false, "CORTICOSTEROID", "5492"),
+            new("MED-ONDAN4", "Ondansetron 4 mg", "أوندانسيترون ٤ ملغ", "Ondansetron", "Injection", "4 mg", "IV", "MG", false, false, "ANTIEMETIC", "26225"),
+            new("MED-NS09", "Normal Saline 0.9% 500 mL", "محلول ملحي ٠٫٩٪", "Sodium chloride 0.9%", "Infusion", "500 mL", "IV", "ML", false, false, "IV-FLUID", "9863"),
+            new("MED-RL", "Ringer's Lactate 500 mL", "رينغر لاكتات", "Ringer's lactate", "Infusion", "500 mL", "IV", "ML", false, false, "IV-FLUID", null),
+            new("MED-D5W", "Dextrose 5% 500 mL", "دكستروز ٥٪", "Dextrose 5%", "Infusion", "500 mL", "IV", "ML", false, false, "IV-FLUID", "4850"),
+            new("MED-KCL", "Potassium chloride 15% amp", "كلوريد البوتاسيوم", "Potassium chloride", "Injection", "15%", "IV", "ML", true, false, "ELECTROLYTE", "8591"),
         };
+
+        var classes = await TherapeuticClassLookupAsync(dbContext, cancellationToken);
 
         var existing = await dbContext.MedicationDefinitions.AsNoTracking()
             .Select(m => m.Code)
@@ -867,14 +923,44 @@ public static class ClinicalReferenceSeeder
             if (existing.Contains(row.Code))
                 continue;
 
+            classes.TryGetValue(row.TherapeuticClassCode, out var therapeuticClass);
+
             dbContext.MedicationDefinitions.Add(MedicationDefinition.Create(
                 row.Code, row.En, row.Ar, row.Generic, brandName: null, row.Form, row.Strength,
-                row.Route, row.Unit, row.HighAlert));
+                row.Route, row.Unit, row.HighAlert, row.IsControlled,
+                synonymsCsv: null,
+                standardCode: row.RxNormCode,
+                codingSystem: row.RxNormCode is null ? null : CodingSystems.RxNorm,
+                therapeuticClassItemId: therapeuticClass.Id == Guid.Empty ? null : therapeuticClass.Id,
+                therapeuticClass: therapeuticClass.NameEn));
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
+    private sealed record MedicationSeedRow(
+        string Code, string En, string? Ar, string Generic, string Form, string Strength,
+        string Route, string Unit, bool HighAlert, bool IsControlled,
+        string TherapeuticClassCode, string? RxNormCode);
+
+    /// <summary>Therapeutic-class item code → (id, English name), so seed rows can name a class by code.</summary>
+    private static async Task<Dictionary<string, (Guid Id, string? NameEn)>> TherapeuticClassLookupAsync(
+        ApplicationDbContext dbContext, CancellationToken cancellationToken)
+    {
+        var catalogId = await dbContext.ClinicalCatalogs.AsNoTracking()
+            .Where(c => c.Code == "therapeutic-class")
+            .Select(c => c.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (catalogId == Guid.Empty)
+            return new Dictionary<string, (Guid, string?)>(StringComparer.OrdinalIgnoreCase);
+
+        return (await dbContext.ClinicalCatalogItems.AsNoTracking()
+                .Where(i => i.CatalogId == catalogId)
+                .Select(i => new { i.Code, i.Id, i.NameEn })
+                .ToListAsync(cancellationToken))
+            .ToDictionary(i => i.Code, i => (i.Id, (string?)i.NameEn), StringComparer.OrdinalIgnoreCase);
+    }
     private static async Task SeedLabTestsAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken)
     {
         // (code, nameEn, nameAr, category, specimen, unit, low, high, loinc)
@@ -930,7 +1016,7 @@ public static class ClinicalReferenceSeeder
 
             dbContext.LabTestDefinitions.Add(LabTestDefinition.Create(
                 row.Code, row.En, row.Ar, row.Cat, row.Spec, row.Unit, row.Low, row.High,
-                standardCode: row.Loinc, codingSystem: row.Loinc is null ? null : "LOINC"));
+                standardCode: row.Loinc, codingSystem: row.Loinc is null ? null : CodingSystems.Loinc));
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);

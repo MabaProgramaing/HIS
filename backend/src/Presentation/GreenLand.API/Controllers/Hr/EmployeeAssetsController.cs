@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.Assets.Commands.IssueEmployeeAsset;
 using GreenLand.Application.Features.Hr.Assets.Commands.RecordAssetReturn;
 using GreenLand.Application.Features.Hr.Assets.Queries.GetEmployeeAssetById;
@@ -36,6 +37,7 @@ public sealed class EmployeeAssetsController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Issue(IssueEmployeeAssetCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

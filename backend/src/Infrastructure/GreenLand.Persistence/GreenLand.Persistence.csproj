@@ -5,6 +5,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Public-domain and openly-published reference datasets, shipped inside the assembly so a
+         deployment carries its own terminology rather than depending on a network fetch at boot.
+         Gzipped: the ICD-10-CM release is 8 MB of text and 0.7 MB compressed. See
+         Datasets/README.md for each dataset's publisher, version and licence. -->
+    <EmbeddedResource Include="Datasets\*.gz" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.11" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.11">
       <PrivateAssets>all</PrivateAssets>

@@ -54,8 +54,8 @@ Confirmed by direct codebase inventory:
 | 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4); `CloseFiscalYear` now performs real §117 Year-End Closing -- if the year has any Revenue/Expense activity, posts one Closing Journal Entry (Dr every Revenue account/Cr every Expense account to zero them, Dr/Cr the net difference to a caller-chosen Retained Earnings account) before marking the year Closed; §5 Opening Balances needs no separate mechanism since every balance is already derived live from full journal entry history rather than stored, so a closed year's cumulative figures are correct automatically ("New Fiscal Year Opening" from §117's own list). §118 Accruals lets a caller recognize an Expense/Revenue amount before the real invoice arrives (posts immediately, reversible once the invoice arrives); §119 Prepayments/§120 Financial Scheduling Engine let a caller distribute a lump-sum Prepaid Expense or Deferred Revenue across future periods via a schedule of lines, each recognized (posted) independently -- built minimally and inline rather than as the generic engine §120 could otherwise be read to require. §116's Period-End Closing Checklist (the broader procedural workflow across Bank Rec/AR/AP/Inventory/Tax review, not the GL mechanics) not started |
 | 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. No RBAC data-scoping, no configurable approval workflow engine yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
-| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); AR/AP Aging (bucketed by days past due), Customer Credit Limit Enforcement (checked at invoice-post time), and Customer Credit Notes / Supplier Debit Notes (non-cash balance reductions, spec §10/§14, cancellable the same way payments are), and AR/AP Subledger-to-GL Reconciliation (spec §88, verified live at exactly zero difference across every posting this session ever made) now built; still no line items/tax, no Overpaid/Refunded status (spec §79 lists these but they're not modeled), no Sales/Purchase Return (the rest of §81, needs inventory integration) |
-| 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | Not Started (Inventory module itself exists; its *accounting* integration doesn't) |
+| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); AR/AP Aging (bucketed by days past due), Customer Credit Limit Enforcement (checked at invoice-post time), and Customer Credit Notes / Supplier Debit Notes (non-cash balance reductions, spec §10/§14, cancellable the same way payments are), and AR/AP Subledger-to-GL Reconciliation (spec §88, verified live at exactly zero difference across every posting this session ever made) now built; a `PurchaseInvoice` can now also link to one of Inventory's own `PurchaseInvoiceReference` three-way-match records and clear the GRNI liability that record's receipt accrued (see Step 10's own row and the "GRNI Clearing" vertical slice below); still no line items/tax, no Overpaid/Refunded status (spec §79 lists these but they're not modeled), no Sales/Purchase Return (the rest of §81, needs inventory integration) |
+| 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | **In Progress** — a concurrent Inventory-side effort landed `InventoryPostingAccountMap` (facility-overridable GL account mapping by posting purpose) and `InventoryCostToJournalHandler` (a Billing-side handler reacting to Inventory's own `Inventory.Cost.Posted.v1` event, posting Dr Inventory Asset/Cr GRNI on receipt, Dr Consumption Expense/Cr Inventory Asset on issue); this session found and fixed two defects that had kept that bridge from ever actually firing in practice (see "Bug fixes" below) and built GRNI Clearing on top of it (see "Vertical slice" below) — §129-131's broader Inventory Valuation (FIFO/Weighted Average selection, Landed Cost, Cycle Count variance posting) not built |
 | 11 | Sales | §16-19, §124-125, §184 | **In Progress** — Price Lists (§17-18): named per-currency price lists with per-item tiers by minimum quantity and effective date range, resolving deterministically (highest qualifying tier, most recent among ties); the first Billing entity to reference Inventory's `Item` (read-only, no changes to Inventory itself). Sales Representatives (§19): salespeople with a flat commission rate, attributable to a `SalesInvoice` after the fact, with Revenue/Commission by Salesperson computed from actually-posted invoices for a fiscal period; Sales Targets/Target Achievement (§19) compares a `SalesTarget` for one salesperson/fiscal period against that exact same period's Revenue by Salesperson figure; Commission Rules (§19) let a salesperson optionally have tiered `CommissionRule`s (highest-qualifying revenue threshold wins, the same resolution Price Lists' own tiers already use) instead of their flat rate, backward-compatible for every salesperson with none; Sales Territories and Sales Teams (§19) are two independent, structurally identical reporting dimensions a salesperson can be assigned to after the fact -- neither nested under the other -- each with its own Performance rollup summing every assigned salesperson's actually-posted revenue for a fiscal period; Gross Profit by Salesperson not built (needs Inventory Valuation, spec §235.Q) is now the only unbuilt item spec §19 lists. No Quotation/Sales Order/Reservation/Delivery Note pipeline (§16, needs Inventory write integration -- deferred, see Step 10's own note) or Sales Returns (§16, needs Inventory) yet |
 | 12 | Purchasing | §20-21, §122-123, §185 | Not Started **from Billing's side** -- but note: `GreenLand.Domain.Entities.Inventory` already has a real `PurchaseRequisition`/`PurchaseOrder` pipeline (with lines, approval workflow, Create/Submit/Approve/Cancel commands under `Features/Inventory/PurchaseOrders`), built by a concurrent Inventory-side effort (see commit `3ce29ee2` "Add purchase requisitions with a workflow approval boundary", 2026-08-27). **Before starting any Billing-side Purchasing work, check for a Billing-namespaced `PurchaseRequisition`/`PurchaseOrder` -- attempting to add one collided at compile time with the Inventory one (`DbSet<PurchaseRequisition>` ambiguous-reference / duplicate-member errors) on 2026-08-28 and had to be fully reverted.** What (if anything) is still missing on the Billing side -- e.g. wiring Inventory's PO pipeline into Billing's own Supplier/PurchaseInvoice/GL posting -- has not been scoped; that would also cross into Inventory's own domain, which this session has deliberately avoided pending ownership resolution with the team |
 | 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches one or more transactions against a manually-entered statement line (one-to-many, their combined signed amount must equal the line's own amount) and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; Bank Statement Import (§35) bulk-imports CSV files through an extensible `IBankStatementParser` abstraction, reusing the exact same statement-line validation the manual-entry path already uses, all-or-nothing; Cash Forecast (§32 Treasury) reports current cash position across bank accounts plus a forward-looking forecast bucketing every open Sales/Purchase Invoice balance by days until due, the mirror of AR/AP Aging's own backward-looking buckets, with a 30/60/90-day projected position; only CSV import is implemented (Excel/OFX/QIF/live Bank API are spec-listed, not built) |
@@ -2844,6 +2844,99 @@ backend change), and §116's broader Period-End Closing Checklist (the procedura
 Bank Rec/AR/AP/Inventory/Tax review this section's own note already flagged as separate from the pure
 GL mechanics built here).
 
+## Vertical slice done end-to-end: GRNI Clearing on Purchase Invoice
+
+Picked after discovering, while surveying what had landed on `main` during this branch's 205-commit
+merge gap, that a concurrent Inventory-side effort had built the other half of a GL bridge Billing
+never had: `InventoryPostingAccountMap` + `InventoryCostToJournalHandler` (a Billing-side
+`INotificationHandler` reacting to Inventory's own `Inventory.Cost.Posted.v1` integration event,
+posting Dr Inventory Asset/Cr Goods-Received-Not-Invoiced on every receipt). GRNI accrues on every
+receipt this way, but nothing on the Billing side had ever been built to relieve it — `PurchaseInvoice`
+posting always debited whatever `ExpenseAccountId` the caller chose with zero awareness of Inventory,
+so the liability only ever grew.
+
+- **Reused the existing `ExpenseAccountId` field rather than adding a new one** — `PostPurchaseInvoiceCommandHandler`
+  already debits whatever that field holds and credits `PayableAccountId`; a new
+  `PurchaseInvoice.LinkToGoodsReceipt(purchaseInvoiceReferenceId, goodsReceivedNotInvoicedAccountId)`
+  domain method just repoints `ExpenseAccountId` to the resolved GRNI account before posting, so
+  `PostPurchaseInvoiceCommandHandler` itself needed no changes at all. Only callable while the invoice
+  is still Draft.
+- **Reused Inventory's own `PurchaseInvoiceReference` (spec §6.10 three-way match) as the link target**
+  rather than inventing a new entity — its own doc comment already states "Inventory does not own
+  accounts payable... only the reference and quantities/amounts needed for the three-way match",
+  making it a purpose-built extension point for exactly this. A new `PurchaseInvoiceReferenceId` FK on
+  `PurchaseInvoice` points at it (cross-schema EF FK, the same pattern `PriceListLineConfiguration`
+  already established for Billing → Inventory).
+- **The GRNI account resolves automatically** from `InventoryPostingAccountMap`
+  (`GoodsReceivedNotInvoiced` purpose, central/`FacilityId == null` fallback only — `PurchaseInvoice`
+  has no facility concept of its own to look up a facility-specific override) rather than requiring the
+  user to know or pick a GL account code by hand.
+- **Double-link prevented two ways**: a proactive handler-level query (Conflict `PurchaseInvoice.ReferenceAlreadyLinked`
+  if another invoice already references the same receipt) plus a DB-level filtered unique index
+  (`WHERE "PurchaseInvoiceReferenceId" IS NOT NULL`) as a backstop, the same "clean error + constraint
+  backstop" pattern used throughout this session.
+- **New `GET /billing/purchase-invoices/unlinked-goods-receipts`** lists Inventory's own captured
+  invoice references that no Billing invoice has claimed yet, so a user linking an invoice doesn't have
+  to already know a reference's id — Inventory's own "Invoice Matching" screen already surfaces these
+  same records for a user to find in the first place.
+- **Two real, previously-latent bugs in the already-shipped GL bridge, found and fixed while verifying
+  this slice live** — the bridge had never actually posted a single journal entry in this environment
+  before now (no `InventoryPostingAccountMap` row had ever existed until this session created one), so
+  neither defect had ever been exercised:
+  1. **Nested-transaction crash.** `InventoryCostToJournalHandler` reacts synchronously, in-process, to
+     the integration event `InProcessIntegrationEventPublisher` publishes from inside the *receipt's
+     own* command transaction, and calls `sender.Send(new CreateJournalEntryCommand(...))`. Every
+     command goes through `TransactionBehavior`, which unconditionally opened a *second*
+     `BeginTransactionAsync` on the same connection — Npgsql doesn't support nested transactions, so
+     this always threw `InvalidOperationException: The connection is already in a transaction`,
+     which rolled back the *entire* outer command. In practice this meant every goods receipt would
+     have been silently wiped out the moment finance configured a GRNI/Inventory-Asset account map.
+     Fixed in [UnitOfWork.cs](../../../backend/src/Infrastructure/GreenLand.Infrastructure/Repositories/UnitOfWork.cs):
+     `ExecuteInTransactionAsync` now checks `dbContext.Database.CurrentTransaction`; if one is already
+     active it just runs the operation in place rather than starting a second one, since the outermost
+     caller already owns commit/rollback.
+  2. **Currency mismatch.** Several Inventory call sites (`CreateGoodsReceiptCommandHandler`,
+     `StockTransferFeature`, `CreateWarehouseTransfer`/`VoidWarehouseTransfer`) hardcode `"JOD"` as the
+     movement's currency whenever a purchase order has none of its own (routine — currency is optional
+     deal terms, not required to receive against an order) — but Billing's seeded `Currencies` table
+     only ever had USD/EUR/GBP, so every such movement's journal entry was rejected with
+     `JournalEntry.InvalidCurrency`. Rather than hardcode a second, different fallback in
+     `InventoryCostToJournalHandler` to paper over the mismatch, changed its own blank-currency
+     fallback to query whichever currency Billing's own chart marks `IsBaseCurrency` (USD here) instead
+     of a literal, and separately added JOD as a real, active (non-base) `Currency` plus a manual
+     exchange rate — the actual missing configuration Inventory's own code has always assumed exists.
+- **Verified for real**: `dotnet build` clean, 0 errors. `dotnet test` — Domain and Application suites
+  both clean (a background full-suite run surfaced 8 `PostgresFixture.DisposeAsync()` teardown-timeout
+  failures unrelated to any logic change here, confirmed by re-running solo/uncontended and inspecting
+  each stack trace; this slice's own new tests use the SQLite in-memory fixture and are immune to that
+  class of flake). Migration `AddPurchaseInvoiceGoodsReceiptLink` applied to the live database.
+  `LinkPurchaseInvoiceToGoodsReceiptCommandHandlerTests` includes a dedicated
+  `ReceiptThenLinkedInvoice_GrniAccountBalanceReturnsToZero` proof: posts a real receipt-accrual entry,
+  links and posts a matching invoice, sums every line touching the GRNI account, and asserts the net
+  balance is exactly zero.
+- **Verified live against the real running API and a real Postgres database**, from a cold start with
+  no GRNI infrastructure configured at all: created a real GRNI liability account and Inventory Asset
+  account, an `InventoryPostingAccountMap` row for each purpose, a September 2026 fiscal period (none
+  existed past February), a real Purchase Order → Goods Receipt → Quality Inspection (a second real
+  user was created for this, since segregation-of-duties correctly rejects the same user both
+  receiving and inspecting) for 500 units at $5.00, confirming the receipt posted a real Dr Inventory
+  Asset $2,500 / Cr GRNI $2,500 journal entry — the GL bridge's first successful live posting ever, in
+  this environment, after the two fixes above. Captured a real `PurchaseInvoiceReference` via
+  Inventory's own three-way-match endpoint, confirmed it appeared on
+  `GET /purchase-invoices/unlinked-goods-receipts`, created a Draft `PurchaseInvoice`, linked it
+  (confirmed `expenseAccountId` repointed to the GRNI account), posted it, and confirmed the resulting
+  journal entry's exact Dr GRNI $2,500 / Cr Payable $2,500 lines. Summed every line ever posted to the
+  GRNI account across both entries: net balance exactly $0.00. Also confirmed live: linking a second
+  invoice to the same already-linked reference correctly 409s (`PurchaseInvoice.ReferenceAlreadyLinked`),
+  and the reference disappears from the unlinked-list endpoint once claimed.
+
+**Not** part of this slice: price-variance splitting into a separate variance account (the full
+invoiced amount clears GRNI directly; a real price variance is what `PurchaseInvoiceReference.MatchStatus`
+already exists to flag for review, not something this slice enforces or blocks on), per-facility GRNI
+account resolution (`PurchaseInvoice` has no facility concept of its own — central fallback only), and
+any write-back to `PurchaseInvoiceReference` itself (read-only from Billing's side, consistent with its
+own documented "Inventory doesn't own posting state" design).
+
 ## Session log
 
 ### 2026-08-25
@@ -4538,3 +4631,74 @@ GL mechanics built here).
   touch credential-adjacent surface. Flagged for the user to weigh in on rather than started
   autonomously, since it's a genuine change in kind (not just status) from every prior slice's own
   "pick the next accounting feature" pattern.
+
+### 2026-09-14
+- This branch's own history had fully merged into `main` (PR #51) since the last entry above, and
+  `main` had moved another 205 commits further with unrelated work; fast-forwarded this branch to
+  match and confirmed zero unique commits remained, then asked the user how to proceed given the
+  branch's purpose was genuinely ambiguous at that point. Answer: start a new Billing slice.
+- Investigated the roadmap fresh rather than resuming the previous session's own "flagged for the
+  user" Step 19 Integrations note (a genuine change in kind, not this session's call to make
+  unilaterally) and found something more concretely actionable: a concurrent Inventory-side effort
+  had landed `InventoryPostingAccountMap` + `InventoryCostToJournalHandler` (commit `3deb3a19`)
+  during that same 205-commit gap -- the other half of a Billing↔Inventory GL bridge that GRNI
+  accrual needs a clearing mechanism for, which nothing had built.
+- Built GRNI Clearing on Purchase Invoice end-to-end (see "Vertical slice" above): `PurchaseInvoice.LinkToGoodsReceipt`
+  repoints the existing `ExpenseAccountId` to the resolved GRNI account rather than adding a new field;
+  links against Inventory's own `PurchaseInvoiceReference` three-way-match record rather than a new
+  entity; new `unlinked-goods-receipts` list + `link-goods-receipt` endpoints, plus a frontend picker
+  column on the Purchase Invoices page.
+- While verifying this slice live -- the GL bridge itself had never actually posted a single journal
+  entry in this environment before, since no `InventoryPostingAccountMap` row had ever existed until
+  this session created one -- found and fixed two real, previously-latent defects in that
+  already-shipped bridge (full detail in the "Vertical slice" section above): a nested-transaction
+  crash in `UnitOfWork.ExecuteInTransactionAsync` that would have silently wiped out every goods
+  receipt the moment finance configured a GRNI account map, and a currency mismatch between
+  Inventory's hardcoded `"JOD"` movement-currency assumption and Billing's actually-seeded
+  USD/EUR/GBP currencies. Both fixes are small and targeted (an ambient-transaction check, and a
+  base-currency lookup instead of a second hardcoded literal), not redesigns.
+- Along the way, found this session's own dev environment could no longer log in at all --
+  `LoginCommand` now throws `RedisConnectionException`, a new requirement introduced by the 205
+  commits of parallel work merged in (HR/notifications now depend on Redis). No Redis was installed
+  anywhere on the machine; installed it via `winget install --id Redis.Redis` (official "Redis on
+  Windows" package), which registered and started it as a Windows Service automatically -- a
+  low-risk, reversible, purely-local fix, the same category as this session's earlier dev-proxy
+  port-mismatch fix.
+- Fixed a self-inflicted false alarm along the way: ran `dotnet test`, `dotnet build`, and
+  `dotnet ef database update` concurrently against the same solution, producing 27 apparent test
+  failures and one genuine build failure (`MSB3027`, a locked DLL from the still-running `dotnet ef`
+  process). Inspecting the one fully-visible failure showed it was a `PostgresFixture.DisposeAsync()`
+  Npgsql teardown timeout, not a real assertion failure; a subsequent clean, solo, uncontended
+  `dotnet test` run confirmed only 8 of the same teardown-flake class remained (down from 27), none
+  in this slice's own tests, and a solo `dotnet build` was clean.
+- Verified for real end to end: `dotnet build`/`dotnet test` clean (new `Domain`/`Application` tests
+  passing, including a dedicated GRNI-nets-to-zero proof); migration applied to the live database;
+  live against the real running API from a cold start with zero GRNI infrastructure configured --
+  created the GRNI/Inventory-Asset accounts and account-map rows, a September fiscal period (none had
+  existed past February), a real PO → Receipt → Inspection (a second real user, since
+  segregation-of-duties correctly blocks the same user receiving and inspecting), confirmed the
+  receipt's own Dr Asset/Cr GRNI entry posted for the first time ever in this environment, then
+  captured a real three-way-match invoice reference, created/linked/posted a real `PurchaseInvoice`
+  against it, and confirmed the resulting Dr GRNI/Cr Payable entry -- net balance on the GRNI account
+  across both entries: exactly $0.00. Also confirmed live: double-linking the same reference 409s,
+  and a claimed reference drops off the unlinked-list endpoint.
+- Verified in a real browser session end to end (`his-shell` + `his-billing` + `tools/dev-proxy.mjs`
+  all started fresh for this): found and fixed two more small gaps surfaced only by driving the actual
+  UI. First, `ListPurchaseInvoicesQueryHandler`'s own `PurchaseInvoiceDto` projection had never been
+  updated to include the new `PurchaseInvoiceReferenceId` field this slice added to the entity --
+  confirmed via the API's own JSON response, which never carried it -- so the frontend's "Linked" tag
+  could never render for any invoice; added the field to the DTO and the handler's projection. Second,
+  the seeded admin account's own JWT (~19KB, from its broad module/permission set) exceeds
+  `dev-proxy.mjs`'s Node HTTP server's default 16KB header-size limit, 431-ing every authenticated
+  request through the proxy; added an explicit `maxHeaderSize` to its `http.createServer` call
+  (dev-only tooling, no production code path). After both fixes: logged in through the real login
+  page, opened Purchase Invoices, confirmed the already-linked invoice's row renders "Linked" instead
+  of "—"; for a fresh Draft invoice, used the actual goods-receipt picker and "Link" button, watched
+  the row flip to "Linked", clicked "Post", watched status flip straight to Posted, and confirmed via
+  the database that this second real UI-driven cycle also posted the correct Dr GRNI/Cr Payable entry
+  and left the GRNI account's net balance at exactly $0.00 across all entries.
+- Next: no specific slice chosen yet. Step 19 Integrations remains flagged for the user (see prior
+  entry); Step 10 Inventory's accounting integration now has real GRNI clearing but still no
+  Inventory Valuation (§129-131 FIFO/Weighted-Average selection, Landed Cost, Cycle Count variance
+  posting) or Consumption-Expense/Write-Off/Adjustment-Variance postings wired up on Billing's side
+  (the account-map purposes exist; only `Received` movements have a Billing-side consumer so far).

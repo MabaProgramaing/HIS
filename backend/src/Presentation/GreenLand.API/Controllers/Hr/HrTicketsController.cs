@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.ServiceDesk.Commands.AddTicketComment;
 using GreenLand.Application.Features.Hr.ServiceDesk.Commands.AssignHrTicket;
 using GreenLand.Application.Features.Hr.ServiceDesk.Commands.CloseHrTicket;
@@ -51,6 +52,7 @@ public sealed class HrTicketsController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Create(CreateHrTicketCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

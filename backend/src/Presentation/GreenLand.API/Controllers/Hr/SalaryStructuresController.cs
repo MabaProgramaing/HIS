@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.SalaryStructures.Commands.AdvanceSalaryStep;
 using GreenLand.Application.Features.Hr.SalaryStructures.Commands.CreateSalaryBand;
 using GreenLand.Application.Features.Hr.SalaryStructures.Commands.CreateSalaryStep;
@@ -33,6 +34,7 @@ public sealed class SalaryStructuresController(ISender sender) : ControllerBase
     }
 
     [HttpPost("bands")]
+    [Idempotent]
     public async Task<IActionResult> CreateBand(CreateSalaryBandCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);
@@ -63,6 +65,7 @@ public sealed class SalaryStructuresController(ISender sender) : ControllerBase
     }
 
     [HttpPost("steps")]
+    [Idempotent]
     public async Task<IActionResult> CreateStep(CreateSalaryStepCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

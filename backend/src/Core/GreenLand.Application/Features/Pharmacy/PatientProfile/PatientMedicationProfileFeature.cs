@@ -39,7 +39,7 @@ public sealed record ProfileEventDto(
     string? Detail,
     string? Status,
     Guid? PharmacyOrderId,
-    /// <summary>Where to open it: the order review for anything on an order, the interventions page otherwise.</summary>
+    // Where to open it: the order review for anything on an order, the interventions page otherwise.
     string Route);
 
 /// <summary>What is pinned at the top: the things a pharmacist must not miss before touching anything.</summary>

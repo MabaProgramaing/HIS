@@ -50,7 +50,7 @@ jobs:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: postgres
         ports:
-          - 5432:5432
+          - 5432
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
@@ -176,7 +176,7 @@ jobs:
           if-no-files-found: ignore
 
   frontend:
-    name: Frontend · his-shared + his-inventory + his-pharmacy lint and test; his-inventory build
+    name: Frontend · his-shared + his-inventory lint, test, build
     runs-on: self-hosted
     timeout-minutes: 30
     defaults:

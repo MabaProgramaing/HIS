@@ -93,7 +93,7 @@ public sealed record ListMyNotificationsQuery(
     string? Category = null,
     bool UnreadOnly = false,
     int PageNumber = 1,
-    int PageSize = 25) : IQuery<Result<PagedResult<NotificationDto>>>;
+    int PageSize = 25) : IQuery<Result<PagedResult<NotificationDto>>>, ISelfScopedRequest;
 
 public sealed class ListMyNotificationsQueryValidator : AbstractValidator<ListMyNotificationsQuery>
 {
@@ -127,8 +127,10 @@ public sealed class ListMyNotificationsQueryHandler(IApplicationDbContext dbCont
         var total = await query.CountAsync(cancellationToken);
 
         var items = await query
-            // Ids are time-ordered (v7), so this is newest-first without a timestamp ORDER BY, which the
-            // SQLite provider the tests run on cannot translate for a DateTimeOffset.
+            // Ids are time-ordered (v7), so this is newest-first without a timestamp ORDER BY, which
+            // SQLite -- the provider the tests run on -- rejects outright for a DateTimeOffset. The
+            // ordering it gives is by millisecond: notifications written inside the same millisecond
+            // (one event fanning out) sort by the random tail of their ids, in no meaningful order.
             .OrderByDescending(n => n.Id)
             .Skip((request.PageNumber - 1) * request.PageSize)
             .Take(request.PageSize)
@@ -140,7 +142,7 @@ public sealed class ListMyNotificationsQueryHandler(IApplicationDbContext dbCont
 }
 
 /// <summary>The badge: unread total and the split by category, grouped in SQL, for the 60-second poll.</summary>
-public sealed record GetMyNotificationBadgeQuery : IQuery<Result<NotificationBadgeDto>>;
+public sealed record GetMyNotificationBadgeQuery : IQuery<Result<NotificationBadgeDto>>, ISelfScopedRequest;
 
 public sealed class GetMyNotificationBadgeQueryHandler(IApplicationDbContext dbContext, ICurrentUserService currentUser)
     : IRequestHandler<GetMyNotificationBadgeQuery, Result<NotificationBadgeDto>>
@@ -162,7 +164,7 @@ public sealed class GetMyNotificationBadgeQueryHandler(IApplicationDbContext dbC
 
 // ---- Mark read -------------------------------------------------------------------------------
 
-public sealed record MarkNotificationReadCommand(Guid Id) : ICommand<Result>;
+public sealed record MarkNotificationReadCommand(Guid Id) : ICommand<Result>, ISelfScopedRequest;
 
 public sealed class MarkNotificationReadCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ICurrentUserService currentUser, IDateTimeProvider clock)
     : IRequestHandler<MarkNotificationReadCommand, Result>
@@ -186,7 +188,7 @@ public sealed class MarkNotificationReadCommandHandler(IUnitOfWork unitOfWork, I
 }
 
 /// <summary>Everything unread, or everything unread in one category, read at once.</summary>
-public sealed record MarkAllNotificationsReadCommand(string? Category = null) : ICommand<Result<int>>;
+public sealed record MarkAllNotificationsReadCommand(string? Category = null) : ICommand<Result<int>>, ISelfScopedRequest;
 
 public sealed class MarkAllNotificationsReadCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ICurrentUserService currentUser, IDateTimeProvider clock)
     : IRequestHandler<MarkAllNotificationsReadCommand, Result<int>>
@@ -219,7 +221,7 @@ public sealed class MarkAllNotificationsReadCommandHandler(IUnitOfWork unitOfWor
 // ---- Preferences -----------------------------------------------------------------------------
 
 /// <summary>Every category with its switches -- a row the user never touched reads as on/on.</summary>
-public sealed record GetMyNotificationPreferencesQuery : IQuery<Result<IReadOnlyList<NotificationPreferenceDto>>>;
+public sealed record GetMyNotificationPreferencesQuery : IQuery<Result<IReadOnlyList<NotificationPreferenceDto>>>, ISelfScopedRequest;
 
 public sealed class GetMyNotificationPreferencesQueryHandler(IApplicationDbContext dbContext, ICurrentUserService currentUser)
     : IRequestHandler<GetMyNotificationPreferencesQuery, Result<IReadOnlyList<NotificationPreferenceDto>>>
@@ -250,7 +252,7 @@ public sealed class GetMyNotificationPreferencesQueryHandler(IApplicationDbConte
 
 /// <summary>The whole matrix in one write, so the settings page saves once rather than per switch.</summary>
 public sealed record SetMyNotificationPreferencesCommand(IReadOnlyList<NotificationPreferenceInput> Preferences)
-    : ICommand<Result<IReadOnlyList<NotificationPreferenceDto>>>;
+    : ICommand<Result<IReadOnlyList<NotificationPreferenceDto>>>, ISelfScopedRequest;
 
 public sealed class SetMyNotificationPreferencesCommandValidator : AbstractValidator<SetMyNotificationPreferencesCommand>
 {

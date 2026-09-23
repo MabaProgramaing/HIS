@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Pharmacy.Compounding;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
@@ -39,6 +40,7 @@ public sealed class CompoundingFormulasController(ISender sender) : ControllerBa
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Save(SaveFormulaCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);
@@ -46,6 +48,7 @@ public sealed class CompoundingFormulasController(ISender sender) : ControllerBa
     }
 
     [HttpPost("versions")]
+    [Idempotent]
     public async Task<IActionResult> SaveVersion(SaveFormulaVersionCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);
@@ -53,6 +56,7 @@ public sealed class CompoundingFormulasController(ISender sender) : ControllerBa
     }
 
     [HttpPost("versions/{versionId:guid}/publish")]
+    [Idempotent]
     public async Task<IActionResult> PublishVersion(Guid versionId, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new PublishFormulaVersionCommand(versionId), cancellationToken);
@@ -60,6 +64,7 @@ public sealed class CompoundingFormulasController(ISender sender) : ControllerBa
     }
 
     [HttpPost("versions/{versionId:guid}/retire")]
+    [Idempotent]
     public async Task<IActionResult> RetireVersion(Guid versionId, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new RetireFormulaVersionCommand(versionId), cancellationToken);

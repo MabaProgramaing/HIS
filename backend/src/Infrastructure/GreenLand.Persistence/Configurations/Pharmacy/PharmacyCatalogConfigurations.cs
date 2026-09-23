@@ -61,7 +61,7 @@ public sealed class MedicationConceptConfiguration : IEntityTypeConfiguration<Me
         builder.Property(x => x.AntimicrobialLevel).HasConversion<string>().HasMaxLength(24).IsRequired();
         builder.Property(x => x.DosingNotes).HasMaxLength(4000);
         builder.Property(x => x.StandardCode).HasMaxLength(64);
-        builder.Property(x => x.CodingSystem).HasMaxLength(64);
+        builder.Property(x => x.CodingSystem).HasMaxLength(200);
         builder.Property(x => x.IsActive).IsRequired();
         builder.Property(x => x.RowVersion).IsConcurrencyToken();
 

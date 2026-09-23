@@ -29,7 +29,8 @@ public sealed class UpdateVitalSignsCommandHandler(IUnitOfWork unitOfWork) : IRe
                 request.PainScore,
                 request.BloodGlucose,
                 request.ConsciousnessScore,
-                request.Notes);
+                request.Notes,
+                request.IsOnSupplementalOxygen);
         }
         catch (ArgumentException ex)
         {

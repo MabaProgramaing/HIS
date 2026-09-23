@@ -152,7 +152,7 @@ public static class ReportCatalog
 }
 
 /// <summary>The catalogue for one module (or all), narrowed to what the caller may open.</summary>
-public sealed record ListReportsQuery(string? Module = null) : IQuery<Result<IReadOnlyList<ReportDescriptorDto>>>;
+public sealed record ListReportsQuery(string? Module = null) : IQuery<Result<IReadOnlyList<ReportDescriptorDto>>>, ISelfScopedRequest;
 
 public sealed class ListReportsQueryHandler(ICurrentUserService currentUser) : IRequestHandler<ListReportsQuery, Result<IReadOnlyList<ReportDescriptorDto>>>
 {
@@ -172,7 +172,7 @@ public sealed class ListReportsQueryHandler(ICurrentUserService currentUser) : I
 
 public sealed record SavedReportFilterDto(Guid Id, string ReportKey, string Name, string QueryString, DateTimeOffset CreatedAt);
 
-public sealed record ListMySavedReportFiltersQuery(string? ReportKey = null) : IQuery<Result<IReadOnlyList<SavedReportFilterDto>>>;
+public sealed record ListMySavedReportFiltersQuery(string? ReportKey = null) : IQuery<Result<IReadOnlyList<SavedReportFilterDto>>>, ISelfScopedRequest;
 
 public sealed class ListMySavedReportFiltersQueryHandler(IApplicationDbContext dbContext, ICurrentUserService currentUser)
     : IRequestHandler<ListMySavedReportFiltersQuery, Result<IReadOnlyList<SavedReportFilterDto>>>
@@ -196,7 +196,7 @@ public sealed class ListMySavedReportFiltersQueryHandler(IApplicationDbContext d
 }
 
 /// <summary>Save (or, by name, replace) a filter set for a catalogued report.</summary>
-public sealed record SaveReportFilterCommand(string ReportKey, string Name, string QueryString) : ICommand<Result<SavedReportFilterDto>>;
+public sealed record SaveReportFilterCommand(string ReportKey, string Name, string QueryString) : ICommand<Result<SavedReportFilterDto>>, ISelfScopedRequest;
 
 public sealed class SaveReportFilterCommandValidator : AbstractValidator<SaveReportFilterCommand>
 {
@@ -241,7 +241,7 @@ public sealed class SaveReportFilterCommandHandler(IUnitOfWork unitOfWork, IAppl
     }
 }
 
-public sealed record DeleteReportFilterCommand(Guid Id) : ICommand<Result>;
+public sealed record DeleteReportFilterCommand(Guid Id) : ICommand<Result>, ISelfScopedRequest;
 
 public sealed class DeleteReportFilterCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ICurrentUserService currentUser)
     : IRequestHandler<DeleteReportFilterCommand, Result>

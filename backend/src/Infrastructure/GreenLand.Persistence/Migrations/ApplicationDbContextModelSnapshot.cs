@@ -2272,6 +2272,9 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<Guid>("PayableAccountId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("PurchaseInvoiceReferenceId")
+                        .HasColumnType("uuid");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -2304,6 +2307,10 @@ namespace GreenLand.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("PayableAccountId");
+
+                    b.HasIndex("PurchaseInvoiceReferenceId")
+                        .IsUnique()
+                        .HasFilter("\"PurchaseInvoiceReferenceId\" IS NOT NULL");
 
                     b.HasIndex("SupplierId");
 
@@ -4455,8 +4462,8 @@ namespace GreenLand.Persistence.Migrations
                         .HasColumnType("character varying(100)");
 
                     b.Property<string>("CodingSystem")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -5625,8 +5632,8 @@ namespace GreenLand.Persistence.Migrations
                         .HasColumnType("character varying(50)");
 
                     b.Property<string>("CodingSystem")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<string>("CodingSystemVersion")
                         .HasMaxLength(20)
@@ -5648,6 +5655,9 @@ namespace GreenLand.Persistence.Migrations
                         .HasColumnType("integer");
 
                     b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsBillable")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("IsDeleted")
@@ -5690,6 +5700,8 @@ namespace GreenLand.Persistence.Migrations
 
                     b.HasIndex("IsDeleted")
                         .HasFilter("\"IsDeleted\" = false");
+
+                    b.HasIndex("IsActive", "IsBillable");
 
                     b.ToTable("DiagnosisDefinitions", "emr");
                 });
@@ -6380,6 +6392,14 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
+                    b.Property<decimal?>("L")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)");
+
+                    b.Property<decimal?>("M")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)");
+
                     b.Property<string>("Measure")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -6409,6 +6429,10 @@ namespace GreenLand.Persistence.Migrations
                         .IsConcurrencyToken()
                         .IsRequired()
                         .HasColumnType("bytea");
+
+                    b.Property<decimal?>("S")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)");
 
                     b.Property<string>("Sex")
                         .IsRequired()
@@ -6772,8 +6796,8 @@ namespace GreenLand.Persistence.Migrations
                         .HasColumnType("character varying(50)");
 
                     b.Property<string>("CodingSystem")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -7250,8 +7274,8 @@ namespace GreenLand.Persistence.Migrations
                         .HasColumnType("character varying(50)");
 
                     b.Property<string>("CodingSystem")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -8984,8 +9008,8 @@ namespace GreenLand.Persistence.Migrations
                         .HasColumnType("character varying(50)");
 
                     b.Property<string>("CodingSystem")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -9194,8 +9218,8 @@ namespace GreenLand.Persistence.Migrations
                         .HasColumnType("character varying(50)");
 
                     b.Property<string>("CodingSystem")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -9367,6 +9391,75 @@ namespace GreenLand.Persistence.Migrations
                     b.HasIndex("TargetEntityType", "TargetEntityId");
 
                     b.ToTable("RecordCorrectionRequests", "emr");
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Emr.ReferenceDatasetLoad", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DatasetCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsCurrent")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("LoadedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<int>("RowsLoaded")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RowsSkipped")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted")
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    b.HasIndex("DatasetCode", "Version", "IsCurrent");
+
+                    b.ToTable("ReferenceDatasetLoads", "emr");
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Emr.Referral", b =>
@@ -9954,6 +10047,9 @@ namespace GreenLand.Persistence.Migrations
                         .HasColumnType("numeric(6,2)");
 
                     b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool?>("IsOnSupplementalOxygen")
                         .HasColumnType("boolean");
 
                     b.Property<string>("Notes")
@@ -34974,8 +35070,8 @@ namespace GreenLand.Persistence.Migrations
                         .HasColumnType("character varying(64)");
 
                     b.Property<string>("CodingSystem")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<Guid?>("ControlledCategoryItemId")
                         .HasColumnType("uuid");
@@ -42898,6 +42994,11 @@ namespace GreenLand.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("GreenLand.Domain.Entities.Inventory.PurchaseInvoiceReference", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseInvoiceReferenceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GreenLand.Domain.Entities.Billing.Supplier", null)
                         .WithMany()
                         .HasForeignKey("SupplierId")
@@ -43317,8 +43418,8 @@ namespace GreenLand.Persistence.Migrations
 
                             b1.Property<string>("System")
                                 .IsRequired()
-                                .HasMaxLength(64)
-                                .HasColumnType("character varying(64)")
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
                                 .HasColumnName("CodeSystem");
 
                             b1.Property<string>("SystemVersion")
@@ -43719,8 +43820,8 @@ namespace GreenLand.Persistence.Migrations
 
                             b1.Property<string>("System")
                                 .IsRequired()
-                                .HasMaxLength(64)
-                                .HasColumnType("character varying(64)")
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
                                 .HasColumnName("CodeSystem");
 
                             b1.Property<string>("SystemVersion")
@@ -43860,8 +43961,8 @@ namespace GreenLand.Persistence.Migrations
 
                             b1.Property<string>("System")
                                 .IsRequired()
-                                .HasMaxLength(64)
-                                .HasColumnType("character varying(64)")
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
                                 .HasColumnName("CodeSystem");
 
                             b1.Property<string>("SystemVersion")
@@ -44284,8 +44385,8 @@ namespace GreenLand.Persistence.Migrations
 
                             b1.Property<string>("System")
                                 .IsRequired()
-                                .HasMaxLength(64)
-                                .HasColumnType("character varying(64)")
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
                                 .HasColumnName("CodeSystem");
 
                             b1.Property<string>("SystemVersion")
@@ -44519,8 +44620,8 @@ namespace GreenLand.Persistence.Migrations
 
                             b1.Property<string>("System")
                                 .IsRequired()
-                                .HasMaxLength(64)
-                                .HasColumnType("character varying(64)")
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
                                 .HasColumnName("CodeSystem");
 
                             b1.Property<string>("SystemVersion")

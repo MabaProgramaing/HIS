@@ -28,6 +28,14 @@ public sealed class UnitOfWork(ApplicationDbContext dbContext) : IUnitOfWork
         Func<CancellationToken, Task<TResult>> operation, CancellationToken cancellationToken = default)
         where TResult : Result
     {
+        // A command can trigger another command synchronously and in-process -- e.g. a domain event
+        // publishes an integration event that a notification handler reacts to by sending another
+        // command -- while still inside the outer command's own transaction. The connection does not
+        // support nested transactions, and the outermost caller already owns commit/rollback, so just
+        // run the operation in place rather than starting a second one.
+        if (dbContext.Database.CurrentTransaction is not null)
+            return await operation(cancellationToken);
+
         var strategy = dbContext.Database.CreateExecutionStrategy();
 
         return await strategy.ExecuteAsync(async () =>

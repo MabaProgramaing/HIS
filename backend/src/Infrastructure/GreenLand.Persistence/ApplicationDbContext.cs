@@ -836,6 +836,9 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<EarlyWarningBand> EarlyWarningBands => Set<EarlyWarningBand>();
 
+    /// <summary>Which bundled reference datasets are loaded, at which version, and from where.</summary>
+    public DbSet<ReferenceDatasetLoad> ReferenceDatasetLoads => Set<ReferenceDatasetLoad>();
+
     public DbSet<PharmacyLocation> PharmacyLocations => Set<PharmacyLocation>();
 
     public DbSet<MedicationConcept> MedicationConcepts => Set<MedicationConcept>();

@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.Calibration.Commands.CloseCalibrationSession;
 using GreenLand.Application.Features.Hr.Calibration.Commands.CreateCalibrationSession;
 using GreenLand.Application.Features.Hr.Calibration.Commands.RecordCalibrationAdjustment;
@@ -37,6 +38,7 @@ public sealed class CalibrationController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Create(CreateCalibrationSessionCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

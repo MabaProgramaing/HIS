@@ -28,7 +28,7 @@ import {
 } from './decision-support.service';
 import { CsvSection, csvToPayloadSection, downloadFile, exportToCsv } from './knowledge-base-file.util';
 
-const SEVERITIES: AlertSeverity[] = ['Informational', 'Warning', 'Critical'];
+const SEVERITIES: AlertSeverity[] = ['Info', 'Warning', 'Critical'];
 const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical', 'Inhalation', 'Rectal', 'Other'];
 
 /**

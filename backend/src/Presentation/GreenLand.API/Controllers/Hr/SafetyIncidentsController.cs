@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.WorkplaceSafety.Commands.CloseSafetyIncident;
 using GreenLand.Application.Features.Hr.WorkplaceSafety.Commands.RecordSafetyIncidentActionsTaken;
 using GreenLand.Application.Features.Hr.WorkplaceSafety.Commands.RecordSafetyIncidentReturnToWork;
@@ -44,6 +45,7 @@ public sealed class SafetyIncidentsController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Report(ReportSafetyIncidentCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

@@ -828,6 +828,9 @@ public interface IApplicationDbContext
 
     DbSet<EarlyWarningBand> EarlyWarningBands { get; }
 
+    /// <summary>Which bundled reference datasets are loaded, at which version, and from where.</summary>
+    DbSet<ReferenceDatasetLoad> ReferenceDatasetLoads { get; }
+
     DbSet<PharmacyLocation> PharmacyLocations { get; }
 
     DbSet<MedicationConcept> MedicationConcepts { get; }
@@ -1070,7 +1073,7 @@ public interface IApplicationDbContext
     /// <summary>Detaches every currently tracked entity. Needed by callers that invoke more than one
     /// command handler against the *same* entity within a single logical operation (e.g.
     /// <c>ApplyPayrollWorkflowOutcomeHandler</c> replaying two sequential approval decisions) --
-    /// <see cref="GreenLand.Infrastructure.Repositories.GenericRepository{T}.GetByIdAsync"/> always reads
+    /// <c>GenericRepository&lt;T&gt;.GetByIdAsync</c> always reads
     /// with <c>AsNoTracking()</c>, so a second handler's own <c>Update()</c> call on a freshly-read instance
     /// throws "already tracked" against the first handler's still-tracked, already-saved instance unless the
     /// tracker is cleared in between.</summary>

@@ -19,7 +19,7 @@ public sealed class DiagnosisConfiguration : IEntityTypeConfiguration<Diagnosis>
 
         builder.OwnsOne(d => d.Code, code =>
         {
-            code.Property(c => c.System).HasColumnName("CodeSystem").HasMaxLength(64).IsRequired();
+            code.Property(c => c.System).HasColumnName("CodeSystem").HasMaxLength(200).IsRequired();
             code.Property(c => c.Code).HasColumnName("Code").HasMaxLength(64).IsRequired();
             code.Property(c => c.Display).HasColumnName("CodeDisplay").HasMaxLength(300).IsRequired();
             code.Property(c => c.SystemVersion).HasColumnName("CodeSystemVersion").HasMaxLength(32);

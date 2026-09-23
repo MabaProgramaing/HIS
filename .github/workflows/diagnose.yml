@@ -14,8 +14,6 @@ concurrency:
 jobs:
   diagnose:
     name: Inspect containers
-    # The self-hosted runner (HIS-101). This job only opens an SSH session, so it needs nothing from
-    # a hosted image -- and a hosted job would not run at all while Actions billing is refused.
     runs-on: self-hosted
     steps:
       - name: Compose state, api logs, disk

@@ -11,6 +11,7 @@ export interface PurchaseInvoice {
   description: string | null;
   payableAccountId: string;
   expenseAccountId: string;
+  purchaseInvoiceReferenceId: string | null;
   amount: number;
   amountPaid: number;
   amountCredited: number;
@@ -18,6 +19,23 @@ export interface PurchaseInvoice {
   status: PurchaseInvoiceStatus;
   journalEntryId: string | null;
   voidJournalEntryId: string | null;
+}
+
+export type InvoiceMatchStatus = 'Unmatched' | 'Matched' | 'VarianceQuantity' | 'VariancePrice' | 'VarianceBoth';
+
+/** Inventory's own three-way-match record for a goods receipt (spec §6.10) not yet linked to any
+ * purchase invoice -- what LinkGoodsReceiptRequest picks from. */
+export interface UnlinkedPurchaseInvoiceReference {
+  id: string;
+  supplierInvoiceNumber: string;
+  invoiceDate: string;
+  invoicedAmount: number;
+  currency: string | null;
+  matchStatus: InvoiceMatchStatus;
+}
+
+export interface LinkGoodsReceiptRequest {
+  purchaseInvoiceReferenceId: string;
 }
 
 export interface CreatePurchaseInvoiceRequest {
