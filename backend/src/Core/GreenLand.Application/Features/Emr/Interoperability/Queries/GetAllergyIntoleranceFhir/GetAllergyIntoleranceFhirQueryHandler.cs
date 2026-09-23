@@ -13,7 +13,8 @@ namespace GreenLand.Application.Features.Emr.Interoperability.Queries.GetAllergy
 /// system actually captures, not a fabricated code. See PHASE_18_INTEROPERABILITY_BLUEPRINT.md §1
 /// for why Allergy wasn't retrofitted onto ClinicalCode as part of this phase.
 /// </summary>
-public sealed class GetAllergyIntoleranceFhirQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetAllergyIntoleranceFhirQueryHandler(
+    IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
     : IRequestHandler<GetAllergyIntoleranceFhirQuery, Result<FhirAllergyIntolerance>>
 {
     private const string ClinicalSystem = "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical";
@@ -36,6 +37,10 @@ public sealed class GetAllergyIntoleranceFhirQueryHandler(IApplicationDbContext 
                 a.VerificationStatus,
                 a.Status,
                 a.OnsetDate,
+                ConfidentialityLevel = dbContext.Patients
+                    .Where(p => p.Id == a.PatientId)
+                    .Select(p => p.ConfidentialityLevel)
+                    .FirstOrDefault(),
             })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -55,6 +60,10 @@ public sealed class GetAllergyIntoleranceFhirQueryHandler(IApplicationDbContext 
             new FhirReference($"Patient/{allergy.PatientId}"),
             allergy.OnsetDate?.ToString("yyyy-MM-dd"),
             [new FhirAllergyReaction(allergy.ReactionDescription, ToFhirSeverity(allergy.Severity))]);
+
+        await FhirChartAccessAudit.RecordAsync(
+            auditService, currentUser, allergy.PatientId, allergy.ConfidentialityLevel,
+            nameof(Allergy), allergy.Id, "AllergyIntolerance", cancellationToken);
 
         return Result.Success(resource);
     }

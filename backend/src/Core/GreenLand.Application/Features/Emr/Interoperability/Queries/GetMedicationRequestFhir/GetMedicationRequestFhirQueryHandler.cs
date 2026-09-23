@@ -13,7 +13,8 @@ namespace GreenLand.Application.Features.Emr.Interoperability.Queries.GetMedicat
 /// an honest reflection of what this system captures, not a fabricated RxNorm code. See
 /// PHASE_18_INTEROPERABILITY_BLUEPRINT.md §1.
 /// </summary>
-public sealed class GetMedicationRequestFhirQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetMedicationRequestFhirQueryHandler(
+    IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
     : IRequestHandler<GetMedicationRequestFhirQuery, Result<FhirMedicationRequest>>
 {
     public async Task<Result<FhirMedicationRequest>> Handle(GetMedicationRequestFhirQuery request, CancellationToken cancellationToken)
@@ -33,6 +34,10 @@ public sealed class GetMedicationRequestFhirQueryHandler(IApplicationDbContext d
                 m.StartDate,
                 m.PrescriberId,
                 m.Status,
+                ConfidentialityLevel = dbContext.Patients
+                    .Where(p => p.Id == m.PatientId)
+                    .Select(p => p.ConfidentialityLevel)
+                    .FirstOrDefault(),
             })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -50,6 +55,10 @@ public sealed class GetMedicationRequestFhirQueryHandler(IApplicationDbContext d
             order.StartDate.ToString("yyyy-MM-dd"),
             new FhirReference($"Practitioner/{order.PrescriberId}"),
             [new FhirDosage($"{order.Dose} {order.Route} {order.Frequency}", new FhirCodeableConcept(null, order.Route.ToString()))]);
+
+        await FhirChartAccessAudit.RecordAsync(
+            auditService, currentUser, order.PatientId, order.ConfidentialityLevel,
+            nameof(MedicationOrder), order.Id, "MedicationRequest", cancellationToken);
 
         return Result.Success(resource);
     }

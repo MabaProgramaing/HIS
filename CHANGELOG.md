@@ -3,6 +3,68 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-152 · The FHIR door is no longer the unwatched one · 2026-09-23
+
+Opening a patient's chart through the internal API wrote `emr.patient.chart_viewed`, or
+`emr.patient.sensitive_chart_accessed` for a patient classified `Sensitive` or `Restricted`. Reading
+**the same chart** through FHIR wrote **nothing**, across all five mapped resource handlers. An
+integration engine could pull a colleague's medication history and the trail would not show that anyone
+had looked.
+
+**The five now write the same event**, sensitive branch included — `Patient`, `Encounter`, `Condition`,
+`AllergyIntolerance`, `MedicationRequest`.
+
+**One helper, not five copies.** `FhirChartAccessAudit.RecordAsync` holds the whole call, including the
+branch on `ConfidentialityLevel`. HIS-151 in this same session was a rule stated twice that drifted
+apart; five copies would drift faster, and the branch is exactly the part a sixth handler would forget.
+Forgetting it is not a missing row — it is a **sensitive** access recorded as an ordinary one, which is
+worse, because the trail then looks complete.
+
+**The classification is read in the same query**, as a correlated sub-select on the four handlers that
+already project `PatientId`, rather than a second round trip — HIS-129's query-count discipline would
+have counted the extra one.
+
+**Origin and session are not passed here**, because `AuditService` fills them from the request in flight
+(HIS-153). **That is exactly why HIS-153 was taken first:** this block warned that these five would
+otherwise become five more call sites that could not say where an export went, *"the hardest to go back
+for, because by then the door looks watched."* The acceptance clause *"the events carry whatever
+provenance HIS-153 made available"* is satisfied without these handlers knowing anything about it.
+
+**The trail can now tell the two doors apart.** Each row carries
+`{"door":"fhir","resourceType":"…"}` in its metadata, so *"the same chart was read twice — was one of
+those an export?"* is answerable, which is the question this task exists to make askable.
+
+---
+
+### Two things the work turned up, neither fixed here
+
+**1. The premise is stale: there are 14 FHIR read routes, not 5.** The controller's own doc comment says
+*"Only 5 resources are mapped"*, and `FhirExportExpansionFeature.cs` declares **nine more**, all live
+and controller-wired: `Observation` (vitals and lab), `Immunization`, `Procedure`,
+`DiagnosticReport` (pathology and imaging), `MedicationAdministration`, `DocumentReference` — and
+**`GetPatientSummaryBundleQuery`, the entire patient chart in one call**, gated on `emr:patients:read`.
+**None of the nine audits anything.** Scope names five, so five is what shipped; **the audit story is
+5 of 14 and the bundle is the urgent one**, because a whole-chart export that leaves no trace is the
+worst case of the very defect this task addresses.
+
+**2. Since HIS-149, the two doors now disagree about access, not just about auditing.** HIS-149 made the
+internal chart read **refuse** a `Sensitive` or `Restricted` patient without `emr:patients:restricted:read`.
+The FHIR route is gated on the base `emr:patients:read` only, so **a caller refused at
+`/patients/{id}` can still export the same patient at `/emr/fhir/r4/Patient/{id}`** — and now with an
+audit row saying so. Out of scope here says *"changing what FHIR returns"*, so this was recorded and not
+gated; a test pins the current behaviour explicitly so the asymmetry is visible rather than assumed.
+
+---
+
+**Files.** `Features/Emr/Interoperability/FhirChartAccessAudit.cs` (new); the five handlers under
+`Features/Emr/Interoperability/Queries/`;
+`tests/.../Interoperability/FhirChartAccessAuditTests.cs` (new, 5 tests) and the five existing
+per-handler test files updated for the new constructor arguments. No migration.
+
+**Verified.** `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Fhir|FullyQualifiedName~Audit"` — **Failed: 0, Passed: 72, Skipped: 0** (67 before).
+
 ## HIS-153 · A clinical audit row can now say where it came from · 2026-09-23
 
 The `AuditEvents` table has always had an `IpAddress` column. **Five of forty files filled it** — four

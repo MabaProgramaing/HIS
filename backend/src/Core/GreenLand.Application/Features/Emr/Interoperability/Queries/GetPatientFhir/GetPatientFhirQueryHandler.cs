@@ -12,8 +12,15 @@ namespace GreenLand.Application.Features.Emr.Interoperability.Queries.GetPatient
 /// adaptation, not a renamed passthrough: MRN/national ID become proper `identifier` entries,
 /// BiologicalSex is translated to FHIR's administrative-gender value set rather than exposed
 /// as-is. See PHASE_18_INTEROPERABILITY_BLUEPRINT.md.
+///
+/// <para>
+/// <b>Audited since HIS-152</b> — the same event the internal chart read writes, sensitive branch
+/// included. See <see cref="FhirChartAccessAudit"/> for why that branch is not repeated here.
+/// </para>
 /// </summary>
-public sealed class GetPatientFhirQueryHandler(IApplicationDbContext dbContext) : IRequestHandler<GetPatientFhirQuery, Result<FhirPatient>>
+public sealed class GetPatientFhirQueryHandler(
+    IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
+    : IRequestHandler<GetPatientFhirQuery, Result<FhirPatient>>
 {
     public async Task<Result<FhirPatient>> Handle(GetPatientFhirQuery request, CancellationToken cancellationToken)
     {
@@ -35,6 +42,7 @@ public sealed class GetPatientFhirQueryHandler(IApplicationDbContext dbContext) 
                 p.AddressLine,
                 p.City,
                 p.NationalId,
+                p.ConfidentialityLevel,
             })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -78,6 +86,10 @@ public sealed class GetPatientFhirQueryHandler(IApplicationDbContext dbContext) 
             patient.DateOfBirth.ToString("yyyy-MM-dd"),
             telecom,
             address);
+
+        await FhirChartAccessAudit.RecordAsync(
+            auditService, currentUser, patient.Id, patient.ConfidentialityLevel,
+            nameof(Patient), patient.Id, "Patient", cancellationToken);
 
         return Result.Success(resource);
     }

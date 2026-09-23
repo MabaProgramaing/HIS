@@ -15,7 +15,9 @@ namespace GreenLand.Application.Features.Emr.Interoperability.Queries.GetConditi
 /// than a new subsystem. Every Diagnosis in this system is encounter-scoped (unlike Problem),
 /// so `category` is always "encounter-diagnosis".
 /// </summary>
-public sealed class GetConditionFhirQueryHandler(IApplicationDbContext dbContext) : IRequestHandler<GetConditionFhirQuery, Result<FhirCondition>>
+public sealed class GetConditionFhirQueryHandler(
+    IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
+    : IRequestHandler<GetConditionFhirQuery, Result<FhirCondition>>
 {
     private const string ConditionCategorySystem = "http://terminology.hl7.org/CodeSystem/condition-category";
     private const string ConditionClinicalSystem = "http://terminology.hl7.org/CodeSystem/condition-clinical";
@@ -37,6 +39,10 @@ public sealed class GetConditionFhirQueryHandler(IApplicationDbContext dbContext
                 CodeValue = d.Code.Code,
                 CodeDisplay = d.Code.Display,
                 CodeVersion = d.Code.SystemVersion,
+                ConfidentialityLevel = dbContext.Patients
+                    .Where(p => p.Id == d.PatientId)
+                    .Select(p => p.ConfidentialityLevel)
+                    .FirstOrDefault(),
             })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -52,6 +58,10 @@ public sealed class GetConditionFhirQueryHandler(IApplicationDbContext dbContext
             new FhirReference($"Patient/{diagnosis.PatientId}"),
             new FhirReference($"Encounter/{diagnosis.EncounterId}"),
             diagnosis.DiagnosedAt.ToString("O"));
+
+        await FhirChartAccessAudit.RecordAsync(
+            auditService, currentUser, diagnosis.PatientId, diagnosis.ConfidentialityLevel,
+            nameof(Diagnosis), diagnosis.Id, "Condition", cancellationToken);
 
         return Result.Success(resource);
     }
