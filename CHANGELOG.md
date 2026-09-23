@@ -3,6 +3,71 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-153 · A clinical audit row can now say where it came from · 2026-09-23
+
+The `AuditEvents` table has always had an `IpAddress` column. **Five of forty files filled it** — four
+login handlers and `CsvExportResultFilter` — each because the address had been threaded through its own
+command. So the audit trail could say where a **spreadsheet download** came from and **not where a
+patient's chart was opened from.** There was no session column at all.
+
+**Taken ahead of HIS-152**, which declares `Depends: HIS-153` and explains why: giving the five FHIR
+handlers audit calls first would have created five more call sites with the same omission, and *"they
+are the hardest to go back for, because by then the door looks watched."*
+
+**Two premises in the block were already satisfied, and that made the task smaller and safer.**
+
+1. **The correct way to source the address already exists here.** The block warns that the estate's
+   other product reads `X-Forwarded-For` with no trust list, recording an attacker-chosen address.
+   This repository has `IClientNetworkContextResolver` / `ClientNetworkContextResolver`, which reads
+   `Connection.RemoteIpAddress` **after** `ForwardedHeadersMiddleware` has walked the chain, normalises
+   IPv4-mapped IPv6, and states in its own doc comment that it *"deliberately does not re-parse
+   X-Forwarded-For itself."* The trust list is configured, cleared-then-populated from
+   `SessionSecuritySettings`, with a Production warning when it is empty. **So no new IP plumbing was
+   written — the existing resolver is reused.**
+2. **`SessionId` was already first-class on `ICurrentUserService`**, carried as the JWT `sid` claim.
+   Only the audit *column* was missing.
+
+**The trusted hop, as the block asked.** `SessionSecurity:TrustedNetworks = ["172.16.0.0/12"]` in
+`appsettings.json` — the Docker bridge range the nginx sidecar sits on. `TrustedProxies` is
+deliberately empty (*"rarely needed in this topology; prefer TrustedNetworks"*). `ForwardLimit` is left
+at its default of **1**, so exactly **one hop** is believed: nginx. A forwarded address arriving from
+anywhere else is ignored and the direct peer is recorded instead.
+
+**The fix is in the service, not at forty call sites.** `AuditService` now takes `ICurrentUserService`
+and fills `ipAddress` and `sessionId` from the request in flight **unless the caller passes them**. An
+explicit argument still wins, which is what keeps the four authentication handlers right: they record
+the address of an attempt made *before* anyone is authenticated. Both are `null` outside an HTTP
+request, which is the honest answer for a background sweep — nothing was accessed from anywhere.
+
+Doing it this way fixes all **52 call sites across 40 files** at once, including
+`PatientChartViewed` / `SensitivePatientChartAccessed`, and **means the call sites HIS-152 is about to
+add cannot have the hole** — which is the whole reason that task was sequenced behind this one.
+
+**`SessionId` is indexed**, because the question it answers is a lookup: *"what else happened in this
+session"* is the first thing asked after a suspicious row, and revoking the session is the action that
+follows.
+
+**Files.** `Common/Interfaces/ICurrentUserService.cs` (`IpAddress`);
+`Infrastructure/Services/CurrentUserService.cs` (delegates to the resolver);
+`Common/Interfaces/IAuditService.cs` and `Infrastructure/Services/AuditService.cs` (`sessionId`, and the
+ambient fallback); `Domain/Entities/Shared/AuditEvent.cs` (`SessionId`);
+`Persistence/Configurations/Shared/AuditEventConfiguration.cs` (the index);
+`Migrations/20260923193300_AuditEventSessionId`; `tests/.../Common/AuditProvenanceTests.cs` (new, 8
+tests) and four test doubles updated for the new members.
+
+**Migration.** `20260923193300_AuditEventSessionId` — one nullable `uuid` column and one index, nothing
+else, which also shows the model was otherwise in sync. **Folder before: 15 files, 432,299 lines.
+After: 17 files, 484,263 lines — 80.7% of the 600,000 budget, and within 16,000 lines of the 500,000
+squash mark, so the next migration crosses it.** Note this is nowhere near the 3 files / 140,571 lines
+the TASKS.md banner still reports: the owner's merge `84b825ff` brought `main`'s migrations with it.
+
+**Verified.** `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Audit|FullyQualifiedName~CurrentUser"` — **Failed: 0, Passed: 52, Skipped: 0** (44
+before). Blast radius outside the filter: all auth handler tests pass, and `GreenLand.API.Tests` is
+**36/36** — the only red is the known merge failure naming `SweepFirstDosesCommand`, which HIS-174
+covers.
+
 ## HIS-151 · The two-witness rule on controlled destruction is now enforced, not described · 2026-09-23
 
 `ControlledCustody` carries three distinct people: `CollectedByUserId`, `CollectionWitnessUserId` and

@@ -31,7 +31,7 @@ public class CsvExportResultFilterTests
 
         public Task RecordAsync(string eventType, string result, Guid? actorUserId = null, string? actorUsername = null, Guid? subjectUserId = null,
             string? ipAddress = null, string? metadata = null, Guid? patientId = null, string? entityType = null, Guid? entityId = null,
-            string? facility = null, CancellationToken cancellationToken = default)
+            string? facility = null, Guid? sessionId = null, CancellationToken cancellationToken = default)
         {
             Events.Add((eventType, metadata));
             return Task.CompletedTask;
@@ -42,6 +42,7 @@ public class CsvExportResultFilterTests
     {
         public Guid? UserId => Guid.NewGuid();
         public Guid? SessionId => null;
+        public string? IpAddress => null;
         public string? Username => "alice";
         public bool IsAuthenticated => true;
         public bool HasPermission(string permissionCode) => true;
