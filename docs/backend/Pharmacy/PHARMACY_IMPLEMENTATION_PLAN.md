@@ -57,12 +57,15 @@ and §7 of the requirements restates it for pharmacy. Practical consequences alr
 | 14 — Cross-module UI/UX (HIS-061…070) | The queue board with SLA timers and bulk actions, global search and command palette, patient medication profile v2, the notification centre, handheld pick/deliver/count by scan, the reports hub, and dark mode with density preferences | **Done** |
 | 15 — Spec completion (HIS-071…100) | The spec sections phases 0–9 left shallow: catalogue depth, queue/board, cycle fill, floor stock, kits, cold chain, labels, order amendment, outpatient, pickup/counselling, authorization workflow, LASA/high-alert, CDS, dose safety, stewardship, controlled custody, routing/after-hours, attachments, return eligibility, dose disposition, reconciliation/discharge, recall closure, substitution rules, credential gating, SoD/break-glass/concurrency, and the §46 report set | **Done** |
 | 16 — Spec completion, second pass (HIS-103…132) | What phases 0–15 left shallow or decorative: label templates that decide the label, per-day dose limits, multi-lot dispense lines, the policy and floor-stock screens managers could not reach, quantities that say what they count, IV-room and chemotherapy controls, a regulator-checkable controlled statement, patient leaflets, first-dose tracking, consumption/turnaround/alert-fatigue analytics, destruction that leaves the ledger, shortage projection, theatre case supply, profile provenance and the admission delta, the §51 write-path proof, query-count bounds, the accessibility primitives, and demonstration data | **Done** |
+| 17 — Defects, custody and the gates that were never gates (HIS-143…172) | Delivered so far: the reservation number that overflowed `varchar(32)` and broke stock claiming on every verified order against PostgreSQL (HIS-143); per-lot controlled custody, so a drug dispensed from N lots has N entries, with a guard refusing a dispense line that names a lot without saying which (HIS-144); the model/migration drift check moved into CI (HIS-145); and `his-pharmacy` joining CI lint and test, which it had never been in (HIS-146). The remainder is queued in `.control/TASKS.md`. | **In progress** |
 
 **On the numbering.** The table jumps from 9 to 14 because phases 10–13 were cross-module efforts
 planned outside this document; the rows above name the task ranges rather than invent phase numbers
 for them. `PharmacyPlanCoverageTests` checks that every pharmacy task in `CHANGELOG.md` is accounted
 for by some row here — it is what found the two missing ranges, which had been absent since the UI
-phase landed.
+phase landed, and it is what added the phase 17 row: HIS-146's own entry named a pharmacy path, the
+table did not yet cover it, and the guard refused the push. A phase row goes in when its first task
+ships, not when the phase ends.
 
 ## Delivered in phases 0–1
 

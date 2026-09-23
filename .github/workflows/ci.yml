@@ -176,7 +176,7 @@ jobs:
           if-no-files-found: ignore
 
   frontend:
-    name: Frontend · his-shared + his-inventory lint, test, build
+    name: Frontend · his-shared + his-inventory + his-pharmacy lint and test; his-inventory build
     runs-on: self-hosted
     timeout-minutes: 30
     defaults:
@@ -196,9 +196,22 @@ jobs:
       - name: Install
         run: npm ci
 
+      # HIS-146: his-pharmacy appeared in NO workflow file in this repository, while being the app
+      # under active development for two entire phases and carrying the largest spec suite in the
+      # repo (30 files, 132 specs). It was compiled on every push -- the images job builds the
+      # frontend image and the Dockerfile copies dist/his-pharmacy/browser -- so a build break was
+      # caught. A lint violation or a failing spec was not.
+      #
+      # Same shape the backend already paid for, and ci.yml says so about itself eight lines into the
+      # backend job: the line-budget guard "had been failing for thirty tasks" because the step that
+      # would have run it was filtered to ~Inventory. This job carried the identical -p scope and
+      # nobody noticed when pharmacy became the active app.
       - name: Lint and unit tests
-        run: npx nx run-many -t lint test -p his-shared his-inventory
+        run: npx nx run-many -t lint test -p his-shared his-inventory his-pharmacy
 
+      # Deliberately still his-inventory only: the images job below compiles his-pharmacy the way
+      # the deploy does, and a second production build would be runtime spent twice for the same
+      # answer.
       - name: Production build
         run: npx nx build his-inventory --configuration=production
 

@@ -3,6 +3,69 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-146 · The app everyone is working on is finally linted and tested by CI · 2026-09-23
+
+`his-pharmacy` appeared in **no workflow file in this repository**. It has been the app under active
+development for two entire phases and carries the **largest spec suite in the repo** — 30 files, 132
+specs, more than `his-shared` (25) or `his-inventory` (23) — and CI had never executed one of them.
+
+**What was already covered, so this does not duplicate it.** The images job builds the frontend image
+on every push and `frontend/Dockerfile` copies `dist/his-pharmacy/browser`, so pharmacy **was**
+compiled. A build break would have been caught. A lint violation or a failing spec would not.
+
+**The same shape the backend already paid for, and `ci.yml` says so about itself.** Eight lines into
+the backend job: the line-budget guard *"had been failing for thirty tasks"* because the step that
+would have run it was filtered to `~Inventory`. The frontend job carried the identical
+`-p his-shared his-inventory` scope, written when inventory was the active app, and nobody revisited
+it when pharmacy became one. Three tasks running now — HIS-134, HIS-145, this — have found the same
+thing by asking *"does anything automatic run this?"* rather than *"does this exist?"*.
+
+**The job name was accurate and would have become a lie**, so it changed with the scope:
+*"Frontend · his-shared + his-inventory + his-pharmacy lint and test; his-inventory build"*.
+
+**The added runtime, measured rather than estimated** — three runs, all with `--skip-nx-cache` so the
+comparison is fair:
+
+| Scope | Time |
+|---|---|
+| `his-shared his-inventory` (before) | **40 s** |
+| `+ his-pharmacy` (now) | **81 s** |
+| `+ the other four apps` | **127 s** |
+
+So pharmacy costs **+41 s**. All three runs pass.
+
+**On the other four apps — his-emr, his-hr, his-billing, his-lab — and the recommendation.** They
+hold **6 spec files between them** and would add **+46 s**, which is *more* than pharmacy's 30 files
+cost. That is the useful finding: almost all of it is **per-project lint and startup overhead, not
+per-spec**, so the marginal cost of an app is roughly fixed regardless of how much it tests.
+
+**Recommendation: add them, but as their own task, not silently here.** The blindness is identical to
+the one this task fixes and 46 seconds is cheap. But what it would buy is **lint coverage almost
+entirely** — six specs across four apps is close to no test coverage — so it should be planned
+alongside the real gap, which is that those apps have no specs, rather than presented as having made
+them safe.
+
+**No production build was added for pharmacy**, deliberately: the images job already compiles it the
+way the deploy does, and a second build would be runtime spent twice for the same answer. The
+existing `his-inventory` production build is left exactly as it was, with a comment saying why.
+
+**Adding pharmacy did not make the job fail** — lint clean, 132/132 specs — so there was no finding to
+report under that head.
+
+CI: `ci.yml`'s frontend job gains `his-pharmacy` in its `run-many -t lint test` scope, a renamed job,
+and comments recording why the production build stays where it is.
+
+**HIS-132’s own guard caught this task**, which is the best evidence it works. The whole-suite run
+went red on `PharmacyPlanCoverageTests`: this entry names `his-pharmacy`, so HIS-146 counts as a
+pharmacy task, and the phase table stopped at HIS-132. The plan doc gains a **phase 17 row marked in
+progress**, listing what has shipped so far. The lesson is in the doc now too — **a phase row goes in
+when its first task ships, not when the phase ends**.
+
+**No source file changed**, so nothing this repository ships behaves differently.
+
+Verify: `cd frontend && npx nx run-many -t lint test -p his-shared his-inventory his-pharmacy` —
+**green for 3 projects**: lint clean, **355 specs** (122 + 101 + 132).
+
 ## HIS-145 · The drift check stops depending on somebody remembering · 2026-09-23
 
 `has-pending-model-changes` appeared **zero times across all three workflow files**. Every task's LOG
