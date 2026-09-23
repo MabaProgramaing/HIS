@@ -207,12 +207,21 @@ public sealed class CreateGoodsReceiptCommandHandler(
         unitOfWork.Repository<PurchaseOrder>().Update(purchaseOrder);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
+        // Every lock this receipt needs, taken up front in the fixed order (HIS-162). It used to be one
+        // lock per line, acquired as the loop reached it -- and the loop walks request.Lines BY INDEX, in
+        // whatever order the client submitted them. So two clients receiving the same purchase order with
+        // its lines in different sequences could hold each other's next lock and wait forever. That is
+        // not a load-dependent possibility; it is two users doing an ordinary thing in a different order.
+        //
+        // The work below still runs in the client's order, because the receipt lines pair up with the
+        // request lines by index. Only the LOCKING is reordered.
+        await concurrencyLock.AcquireAllAsync(
+            createdLines.Select(line => (line.ItemId, purchaseOrder.WarehouseId)), cancellationToken);
+
         for (var index = 0; index < request.Lines.Count; index++)
         {
             var lineInput = request.Lines[index];
             var receiptLine = createdLines[index];
-
-            await concurrencyLock.AcquireAsync(receiptLine.ItemId, purchaseOrder.WarehouseId, cancellationToken);
 
             var stockLot = await StockLotResolver.ResolveOrCreateAsync(
                 dbContext, receiptLine.ItemId, lineInput.LotNumber, lineInput.ExpiryDate,

@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -103,21 +104,19 @@ public sealed class CreateWarehouseTransferCommandHandler(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         // Acquire every (item, warehouse) lock for this batch up front, in a fixed order, before
-        // posting any ledger leg -- sorted by warehouse id then item id so two concurrent transfers
-        // between the same two warehouses (in either direction) always request locks in the same
-        // sequence and can't deadlock each other.
-        var lockPairs = itemIds
-            .SelectMany(itemId => new[]
+        // posting any ledger leg, so two concurrent transfers between the same two warehouses (in
+        // either direction) always request locks in the same sequence and can't deadlock each other.
+        //
+        // The ordering itself moved into ConcurrencyLockOrdering (HIS-162): this handler wrote the
+        // protocol out by hand and was right, a second handler copied it and was right, and a third
+        // walked client-submitted order and was not. One copy is now the only copy.
+        await concurrencyLock.AcquireAllAsync(
+            itemIds.SelectMany(itemId => new[]
             {
-                (WarehouseId: request.SourceWarehouseId, ItemId: itemId),
-                (WarehouseId: request.DestinationWarehouseId, ItemId: itemId)
-            })
-            .OrderBy(p => p.WarehouseId)
-            .ThenBy(p => p.ItemId)
-            .ToList();
-
-        foreach (var pair in lockPairs)
-            await concurrencyLock.AcquireAsync(pair.ItemId, pair.WarehouseId, cancellationToken);
+                (ItemId: itemId, WarehouseId: request.SourceWarehouseId),
+                (ItemId: itemId, WarehouseId: request.DestinationWarehouseId)
+            }),
+            cancellationToken);
 
         foreach (var line in request.Lines)
         {

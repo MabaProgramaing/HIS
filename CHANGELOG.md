@@ -3,6 +3,59 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-162 · Multi-item stock writes now take their locks in one fixed order, so two users doing the same thing in a different sequence cannot deadlock · 2026-09-24
+
+A handler that takes one advisory lock cannot deadlock with itself. A handler that takes **several in a
+loop** can: two operations each holding the other's next lock wait forever. The defence is not more
+locking, it is **one deterministic sequence** — if every caller asks for the same pairs in the same order,
+one of them simply waits and then proceeds.
+
+`CreateWarehouseTransferCommandHandler` and `VoidWarehouseTransferCommandHandler` each wrote that
+protocol out by hand and were right. `CreateGoodsReceiptCommandHandler` acquired one lock per line as its
+index loop reached it — and that loop walks `request.Lines` **in the order the client submitted them**. So
+**two people receiving the same purchase order with its lines listed in different sequences could deadlock
+each other**, with no load required. `VoidGoodsReceiptCommandHandler` had the same defect for a different
+reason (below).
+
+### What shipped
+
+A single implementation of the protocol, `ConcurrencyLockOrdering.AcquireAllAsync`, which collapses
+duplicates and sorts by warehouse then item — the transfer handlers' existing choice, kept rather than
+improved on, because what matters is only that every caller agrees. **All four handlers now call it**,
+including the two that were already correct, so there is one copy of the rule instead of four promises to
+remember it.
+
+### The two things the tests found
+
+**The void path's loop order is not a client order — it is an unspecified database order.** Its
+`Include(g => g.Lines)` carries no `OrderBy`, so the sequence is whatever the provider returns; lines
+submitted 3rd, 2nd, 1st came back 3rd, 1st, 2nd. That is **worse** than a client order, not better: a
+client order can at least be reasoned about, while an unordered read can change with the provider, the EF
+version or the query plan, and nothing in the code says it may not. The test was rewritten to assert the
+sequence is the fixed one however the read hands it over.
+
+**Nine multi-lock sites still do not sort.** Measured this cycle: **16 sites that take more than one lock,
+across 13 files — 5 sorted before this task, 7 after.** The remaining nine are named in `.control/LOG.md`.
+This task's scope was the two handlers the audit named; the convention is not yet universal.
+
+### Files
+
+`Features/Inventory/Common/ConcurrencyLockOrdering.cs` (new),
+`GoodsReceipts/Commands/CreateGoodsReceipt/CreateGoodsReceiptCommandHandler.cs`,
+`GoodsReceipts/Commands/VoidGoodsReceipt/VoidGoodsReceiptCommandHandler.cs`,
+`WarehouseTransfers/Commands/CreateWarehouseTransfer/CreateWarehouseTransferCommandHandler.cs`,
+`WarehouseTransfers/Commands/VoidWarehouseTransfer/VoidWarehouseTransferCommandHandler.cs`,
+`tests/.../Features/Inventory/ConcurrencyLockOrderingTests.cs` (new, 5 tests). **No migration.**
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Lock|FullyQualifiedName~GoodsReceipt|FullyQualifiedName~WarehouseTransfer"` —
+**Failed: 0, Passed: 124, Skipped: 0.** Checked by **mutation**, as the inventory plan requires for
+anything concurrent: with the sort removed from the shared helper, **3 of the 5 new tests fail**; with it
+restored, all pass.
+
 ## HIS-161 · The refill counter is now locked on the prescription, not on the drug · 2026-09-23
 
 **Everything about the counter was already right.** `FillsUsed` is a field on the aggregate with a
