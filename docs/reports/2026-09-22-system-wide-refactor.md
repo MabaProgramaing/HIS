@@ -56,6 +56,7 @@ no change needed, which is a result.
 |---|---|---|
 | Everything | **BLOCKED** for changes | No `node` on this machine: nothing can be compiled, linted or tested, so nothing is changed |
 | Disconnected capabilities | **REVIEWED** (static) | 1722 service methods swept across all nine projects; 33 have no caller in any app or template. Listed below |
+| Subscription lifetime / leaks | **REVIEWED** (static) | No genuine leak found. 2097 `.subscribe(` sites, but the ones that matter are zero: **no component subscribes to a root-provided service's stream without teardown**. The 56 that take a subscription directly on a long-lived source are all a component's own `form.valueChanges` or its own `ActivatedRoute.paramMap`, both of which are destroyed with the component. The codebase is signal-based, which is why |
 
 ---
 
