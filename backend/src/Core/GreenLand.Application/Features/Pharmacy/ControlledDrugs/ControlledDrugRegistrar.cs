@@ -95,6 +95,83 @@ public interface IControlledDrugRegistrar
 
 public sealed class ControlledDrugRegistrar(IApplicationDbContext dbContext) : IControlledDrugRegistrar
 {
+    /// <summary>One custody entry's worth of a dispense line: which lot, how much, and the ledger row it moved.</summary>
+    private sealed record CustodyShare(decimal Quantity, Guid? StockLotId, Guid? InventoryTransactionId);
+
+    /// <summary>
+    /// Splits a dispense line into the custody entries the register owes (HIS-144).
+    ///
+    /// <para>
+    /// <b>The defect this closes.</b> The register used to read <see cref="DispenseLine.StockLotId"/>,
+    /// which HIS-106 deliberately keeps populated with the <b>primary</b> lot so that every reader
+    /// written before allocations existed still sees a real lot. For a single-lot line -- every line
+    /// in existence today -- that is exactly right. For a multi-lot line it recorded one lot and
+    /// silently omitted the others, and a controlled-drug custody chain that omits a lot is the one
+    /// record in this module whose entire purpose is to be complete.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>Why the quantity is apportioned rather than taken from the allocation.</b> A
+    /// <see cref="LotAllocation"/>'s quantity is in <b>stock</b> units -- "20 tablets of a 10-tablet
+    /// box is 2" -- while the register has always recorded the line's <b>dispensing</b> quantity and
+    /// carries no unit of its own. Posting allocation quantities would have quietly changed every
+    /// controlled entry from tablets to boxes, which is a worse defect than the one being fixed. So
+    /// the line's own quantity is divided in the allocations' proportions, and the last lot takes the
+    /// remainder so the entries sum to the line <b>exactly</b> rather than to a rounded figure.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>A line with no allocations is unchanged.</b> That is every line written before HIS-106 and
+    /// every line a path creates without calling <c>AllocateLots</c>; it yields one share identical
+    /// to what the old code posted. A single allocation likewise takes the whole quantity through the
+    /// remainder branch, so a single-lot line is byte-for-byte what it was.
+    /// </para>
+    /// </summary>
+    private static IReadOnlyList<CustodyShare> CustodyShares(DispenseLine line)
+    {
+        var allocations = line.Allocations.OrderBy(a => a.Rank).ToList();
+
+        if (allocations.Count <= 1)
+        {
+            var only = allocations.Count == 1 ? allocations[0] : null;
+
+            return
+            [
+                new CustodyShare(
+                    line.Quantity,
+                    only?.StockLotId ?? line.StockLotId,
+                    only?.InventoryTransactionId ?? line.InventoryTransactionId),
+            ];
+        }
+
+        var allocated = allocations.Sum(a => a.Quantity);
+
+        if (allocated <= 0m)
+            return [new CustodyShare(line.Quantity, line.StockLotId, line.InventoryTransactionId)];
+
+        var shares = new List<CustodyShare>(allocations.Count);
+        var assigned = 0m;
+
+        for (var i = 0; i < allocations.Count; i++)
+        {
+            var allocation = allocations[i];
+
+            // The last lot takes whatever is left, so rounding cannot lose or invent a dose.
+            var quantity = i == allocations.Count - 1
+                ? line.Quantity - assigned
+                : Math.Round(line.Quantity * allocation.Quantity / allocated, 4, MidpointRounding.AwayFromZero);
+
+            assigned += quantity;
+
+            shares.Add(new CustodyShare(
+                quantity,
+                allocation.StockLotId,
+                allocation.InventoryTransactionId ?? line.InventoryTransactionId));
+        }
+
+        return shares;
+    }
+
     public async Task<Result<int>> RecordDispenseAsync(
         Guid pharmacyLocationId,
         Guid? patientId,
@@ -116,24 +193,27 @@ public sealed class ControlledDrugRegistrar(IApplicationDbContext dbContext) : I
 
         foreach (var line in lines.Where(l => controlled.Contains(l.MedicationConceptId)))
         {
-            dbContext.ControlledDrugRegisterEntries.Add(ControlledDrugRegisterEntry.Create(
-                pharmacyLocationId,
-                line.MedicationConceptId,
-                line.MedicationProductId,
-                ControlledRegisterEntryType.IssueToPatient,
-                line.Quantity,
-                occurredAt,
-                performedByUserId,
-                line.StockLotId,
-                // An issue against a patient's order is witnessed by the dispense's independent
-                // checker when there was one; the entry type itself does not require one.
-                witnessUserId,
-                patientId,
-                pharmacyOrderId,
-                line.Id,
-                inventoryTransactionId: line.InventoryTransactionId));
+            foreach (var share in CustodyShares(line))
+            {
+                dbContext.ControlledDrugRegisterEntries.Add(ControlledDrugRegisterEntry.Create(
+                    pharmacyLocationId,
+                    line.MedicationConceptId,
+                    line.MedicationProductId,
+                    ControlledRegisterEntryType.IssueToPatient,
+                    share.Quantity,
+                    occurredAt,
+                    performedByUserId,
+                    share.StockLotId,
+                    // An issue against a patient's order is witnessed by the dispense's independent
+                    // checker when there was one; the entry type itself does not require one.
+                    witnessUserId,
+                    patientId,
+                    pharmacyOrderId,
+                    line.Id,
+                    inventoryTransactionId: share.InventoryTransactionId));
 
-            posted++;
+                posted++;
+            }
         }
 
         return Result.Success(posted);
@@ -323,35 +403,45 @@ public sealed class ControlledDrugRegistrar(IApplicationDbContext dbContext) : I
         var issueEntries = await dbContext.ControlledDrugRegisterEntries.AsNoTracking()
             .Where(e => e.DispenseLineId != null && lineIds.Contains(e.DispenseLineId.Value)
                         && e.EntryType == ControlledRegisterEntryType.IssueToPatient)
-            .Select(e => new { e.DispenseLineId, e.Id, e.PatientId, e.PharmacyOrderId })
+            .Select(e => new { e.DispenseLineId, e.Id, e.StockLotId, e.PatientId, e.PharmacyOrderId })
             .ToListAsync(cancellationToken);
 
         var posted = 0;
 
         foreach (var line in controlledLines)
         {
-            var issue = issueEntries.FirstOrDefault(e => e.DispenseLineId == line.Id);
+            var issuesForLine = issueEntries.Where(e => e.DispenseLineId == line.Id).ToList();
 
-            // The quantity comes back into custody, so the balance moves as a return would; the link
-            // to the issue entry is what says "correction" rather than "the patient handed it back".
-            dbContext.ControlledDrugRegisterEntries.Add(ControlledDrugRegisterEntry.Create(
-                pharmacyLocationId,
-                line.MedicationConceptId,
-                line.MedicationProductId,
-                ControlledRegisterEntryType.ReturnReceived,
-                line.Quantity,
-                occurredAt,
-                performedByUserId,
-                line.StockLotId,
-                witnessUserId,
-                issue?.PatientId,
-                issue?.PharmacyOrderId,
-                line.Id,
-                inventoryTransactionId: reversalTransactionsByLine.TryGetValue(line.Id, out var reversal) ? reversal : null,
-                reversesEntryId: issue?.Id,
-                notes: "Dispense reversed as a correction"));
+            foreach (var share in CustodyShares(line))
+            {
+                // Undo the issue for THIS lot. Matching on the lot is what keeps a multi-lot
+                // correction balanced per lot rather than unwinding one lot twice and another never;
+                // a single-lot line has exactly one issue and matches it either way.
+                var issue = issuesForLine.FirstOrDefault(e => e.StockLotId == share.StockLotId)
+                            ?? (issuesForLine.Count == 1 ? issuesForLine[0] : null);
 
-            posted++;
+                // The quantity comes back into custody, so the balance moves as a return would; the
+                // link to the issue entry is what says "correction" rather than "the patient handed
+                // it back".
+                dbContext.ControlledDrugRegisterEntries.Add(ControlledDrugRegisterEntry.Create(
+                    pharmacyLocationId,
+                    line.MedicationConceptId,
+                    line.MedicationProductId,
+                    ControlledRegisterEntryType.ReturnReceived,
+                    share.Quantity,
+                    occurredAt,
+                    performedByUserId,
+                    share.StockLotId,
+                    witnessUserId,
+                    issue?.PatientId,
+                    issue?.PharmacyOrderId,
+                    line.Id,
+                    inventoryTransactionId: reversalTransactionsByLine.TryGetValue(line.Id, out var reversal) ? reversal : null,
+                    reversesEntryId: issue?.Id,
+                    notes: "Dispense reversed as a correction"));
+
+                posted++;
+            }
         }
 
         return Result.Success(posted);

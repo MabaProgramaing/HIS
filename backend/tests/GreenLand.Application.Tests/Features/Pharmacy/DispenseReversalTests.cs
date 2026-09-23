@@ -332,6 +332,11 @@ public class DispenseReversalTests : IDisposable
         var line = DispenseLine.Create(
             dispense.Id, concept.Id, product.Id, item.Id, dispensedQuantity, lot.Id);
         line.StampLot("LOT-A", expiry);
+
+        // One lot, stated as one share (HIS-144): the register reads allocations now, and a line that
+        // names a lot without them is refused at the save boundary.
+        line.AllocateLots([new LotShare(lot.Id, dispensedQuantity, 1, "LOT-A", expiry)]);
+
         _fixture.DbContext.DispenseLines.Add(line);
 
         var issue = InventoryTransaction.Create(

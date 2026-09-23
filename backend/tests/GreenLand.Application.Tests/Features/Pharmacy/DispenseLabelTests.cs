@@ -262,6 +262,12 @@ public class DispenseLabelTests : IDisposable
         await db.SaveChangesAsync();
 
         var first = DispenseLine.Create(dispense.Id, concept.Id, product.Id, item.Id, 21m, lot.Id, "LOT-A1", new DateOnly(2027, 3, 31));
+
+        // The lot-tracked line states its single lot as one share (HIS-144). The second line names no
+        // lot at all -- an item that is not lot-tracked -- and is left exactly as it was, which is
+        // also what proves the guard does not fire on that path.
+        first.AllocateLots([new LotShare(lot.Id, 21m, 1, "LOT-A1", new DateOnly(2027, 3, 31))]);
+
         var second = DispenseLine.Create(dispense.Id, plainConcept.Id, plainProduct.Id, plainItem.Id, 10m);
         db.DispenseLines.AddRange(first, second);
         await db.SaveChangesAsync();

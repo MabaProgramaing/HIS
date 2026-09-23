@@ -334,6 +334,11 @@ public class ReturnPipelineTests : IDisposable
         var line = DispenseLine.Create(
             dispense.Id, concept.Id, product.Id, item.Id, dispensedQuantity, lot.Id);
         line.StampLot("LOT-A", expiry);
+
+        // One lot, stated as one share (HIS-144): a line that names a lot has to say which lots it
+        // drew on, or the guard refuses the save.
+        line.AllocateLots([new LotShare(lot.Id, dispensedQuantity, 1, "LOT-A", expiry)]);
+
         _fixture.DbContext.DispenseLines.Add(line);
 
         // A real ledger row, because the dispense line's transaction id is a foreign key -- and

@@ -16,6 +16,7 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("Connection string 'Database' is not configured.");
 
         services.AddScoped<ChildInsertGuardInterceptor>();
+        services.AddScoped<DispenseLineAllocationGuardInterceptor>();
         services.AddScoped<AuditableEntitySaveChangesInterceptor>();
         services.AddScoped<OutboxSavingChangesInterceptor>();
         services.AddScoped<DispatchDomainEventsInterceptor>();
@@ -33,9 +34,11 @@ public static class DependencyInjection
             // first (HIS-104): it only reads the tracker, and it must read it as the handler left
             // it, so a phantom row is refused before the audit interceptor stamps it and rotates a
             // token on it and before the outbox stages a message announcing a change that will not
-            // happen.
+            // happen. The dispense-line allocation guard (HIS-144) joins them for the same
+            // reason and on the same terms: it reads the tracker and writes nothing to it.
             options.AddInterceptors(
                 sp.GetRequiredService<ChildInsertGuardInterceptor>(),
+                sp.GetRequiredService<DispenseLineAllocationGuardInterceptor>(),
                 sp.GetRequiredService<AuditableEntitySaveChangesInterceptor>(),
                 sp.GetRequiredService<OutboxSavingChangesInterceptor>(),
                 sp.GetRequiredService<DispatchDomainEventsInterceptor>());

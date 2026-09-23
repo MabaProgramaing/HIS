@@ -300,6 +300,7 @@ public sealed class PostgresFixture : IAsyncDisposable, IDisposable
             .AddInterceptors(
                 QueryCounter,
                 new ChildInsertGuardInterceptor(),
+                new DispenseLineAllocationGuardInterceptor(),
                 new AuditableEntitySaveChangesInterceptor(new FakeCurrentUserService(), new FakeDateTimeProvider()),
                 new DispatchDomainEventsInterceptor(new NoOpPublisher()))
             .Options;

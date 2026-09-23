@@ -3,6 +3,76 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-144 · A custody chain that names every lot it came from · 2026-09-23
+
+HIS-106 gave a dispense line one `LotAllocation` per lot and kept `DispenseLine.StockLotId`
+populated with the **primary** lot, so every reader written before allocations existed still saw a
+real lot and nothing broke. Its own log then said which reader mattered most and should be the next
+task's first stop: **the controlled register**. A controlled drug dispensed from two lots had its
+custody chain recorded against one of them.
+
+For a single-lot line — every line in existence today — the register was exactly correct. For a
+multi-lot line it recorded one lot and omitted the others, and a controlled-drug custody chain that
+omits a lot is the one record in this module whose entire purpose is to be complete.
+
+**The load-bearing decision, and the one that would have made this worse instead of better.** A
+`LotAllocation`'s quantity is in **stock** units — the entity's own words: *"20 tablets of a
+10-tablet box is 2 here"* — while the register has always recorded the line's **dispensing**
+quantity and **carries no unit field of its own**. Posting allocation quantities per lot, which is
+the obvious implementation, would have quietly changed every controlled entry from tablets into
+boxes. So the line's quantity is **apportioned** in the allocations' proportions, and the **last lot
+takes the remainder** so the entries sum to the line exactly rather than to a rounded figure. A
+register that loses a tablet to rounding is not a register.
+
+- **One entry per lot, with that lot's share and that lot's ledger row**, in `RecordDispenseAsync`.
+- **The reversal undoes each lot's own issue.** It now matches the issue entry **by lot** rather than
+  taking the first for the line, so a multi-lot correction unwinds per lot instead of unwinding one
+  lot twice and another never. A single-lot line has exactly one issue and matches either way.
+- **Signatures are untouched.** HIS-090's attestation shape is not re-invented per lot: the same
+  performer and witness sign every entry the line produces, and who signs has not changed.
+- **A single-lot line is byte-for-byte what it was**, and so is a line with no allocations at all —
+  every line written before HIS-106, and every item that is not lot-tracked. Both have tests.
+
+**The guard HIS-106 asked for**, in the shape of HIS-104's child-insert guard rather than a new
+design. It refuses, at the save boundary, a dispense line that **names a lot but has no allocation**.
+
+The rule is deliberately "names a lot" and not "has allocations": a line for an item that is not
+lot-tracked legitimately has neither, because `DispenseFeature` allocates only when the policy
+actually chose a lot. Refusing every unallocated line would have broken the path the guard exists to
+protect, so it asks the narrower and correct question — **if this line says it came from a lot, it has
+to say which lots.**
+
+**And the guard caught the thing it was written for, after first passing for the wrong reason.** With
+it registered only in production DI the pharmacy suite ran **810/810 green** — because the test
+fixtures build their own interceptor list, so nothing exercised it. That is the same trap HIS-134
+recorded as *"the guard is somewhere that runs"*. Registered in both fixtures, it immediately refused
+**four test files** whose seed paths constructed exactly the shape HIS-106 predicted: *"a
+`DispenseLine` created directly without `AllocateLots`"* — `PharmacyScanTests`,
+`DispenseReversalTests`, `ReturnPipelineTests` and `DispenseLabelTests`, sixteen tests between them.
+Each now states its single lot as one share; the label test also keeps a line with **no** lot
+untouched, which is what proves the guard does not fire on the not-lot-tracked path.
+
+**Interceptor ordering, confirmed as scope item 4 requires.** The new guard is registered beside
+`ChildInsertGuardInterceptor`, ahead of audit → outbox → dispatch, and the order HIS-049 and HIS-104
+established still holds: both guards only **read** the change tracker and never write to it, so a
+refused row is refused before anything stamps it, rotates a concurrency token on it, or stages an
+integration message announcing a change that is not going to happen.
+
+Backend: `ControlledDrugRegistrar` gains `CustodyShares` and uses it in `RecordDispenseAsync` and
+`RecordDispenseReversalAsync`; new `DispenseLineAllocationGuardInterceptor`, registered in
+`Persistence/DependencyInjection` and in both test fixtures. **No entity, no configuration and no
+migration.**
+
+Tests: new `ControlledMultiLotCustodyTests` (7) — a single-lot line unchanged in every field, a line
+with no allocations unchanged, one entry per lot with the right share, an uneven split still summing
+to the line, the guard refusing a lot-without-allocation, the guard **not** firing on a line with no
+lot, and an allocated line saving normally. `PharmacyScanTests` and `DispenseReversalTests` state
+their single lot as one share.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Controlled|FullyQualifiedName~LotAllocation"` — **63/63** (56 before this task).
+
 ## HIS-143 · Every verified order can claim its stock again · 2026-09-23
 
 A production defect, found by HIS-125 and fixed here. `InventoryStockGateway.ReserveAsync` built the
