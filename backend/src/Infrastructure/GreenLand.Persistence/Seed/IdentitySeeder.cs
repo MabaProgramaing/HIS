@@ -56,7 +56,7 @@ public static class IdentitySeeder
         ("admin:audit:read", "Read the security audit trail.")
     ];
 
-    private static readonly (string Code, string Description)[] EmrPermissions =
+    internal static readonly (string Code, string Description)[] EmrPermissions =
     [
         ("emr:reference-data:read", "Use clinical reference lookups (autocomplete) in EMR forms."),
         ("emr:reference-data:manage", "Administer clinical catalogs and definition masters."),
@@ -98,6 +98,7 @@ public static class IdentitySeeder
         ("emr:patient-merge:review", "Approve or reject patient merge requests."),
         ("emr:patient-merge:execute", "Execute an approved patient merge."),
         ("emr:patients:read", "View patient demographics and search patients."),
+        ("emr:patients:restricted:read", "Open the chart of a patient classified Sensitive or Restricted, and see their details in patient search and the command palette -- a separate tier from the blanket emr:patients:read (HIS-149). Without it those patients still appear, redacted, rather than vanishing from search."),
         ("emr:patients:write", "Create and update patient demographics."),
         ("emr:encounters:read", "View clinical encounters."),
         ("emr:encounters:write", "Open, complete, and cancel clinical encounters."),

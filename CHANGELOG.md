@@ -3,6 +3,65 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-149 · A patient classified confidential is now read differently, not just audited differently · 2026-09-23
+
+`PatientConfidentialityLevel` has three levels and a doc comment naming the real case — *"e.g. a staff
+member registered as a patient"*. The classification was complete: an enum, a guarded
+`Patient.ClassifyConfidentiality`, a domain event, a command and a screen. **Only the enforcement was
+missing.** Classifying a patient changed the name of one audit row and **nothing a caller could see.**
+
+**Three read paths return a patient, and all three were open.**
+
+| path | what it did before |
+|---|---|
+| `GetPatientByIdQuery` | projected the whole chart — MRN, national ID, passport, phone, address, guardian — and *then* computed `isSensitive` to choose between two audit event names. **The full DTO went back either way.** |
+| `SearchPatientsQuery` | eight `.Where` clauses, **none on `ConfidentialityLevel`**, and **no audit event at all**. Returned MRN, national ID, phone, date of birth **and the patient's current ward and bed**. |
+| `PatientMedicationProfileSearchProvider` | the pharmacy command palette. Name and MRN under **`pharmacy:orders:read`** — not an EMR permission — with no check and no trail. |
+
+The third is the one a partial fix forgets, precisely because it is neither in the EMR feature folder
+nor behind an EMR permission. For the case the classification exists for, the second is the worst:
+**a colleague's ward and bed number, reachable by typing a surname, leaving no record.**
+
+**The fix** is a permission tier, `emr:patients:restricted:read`, checked in all three.
+
+**Two different remedies, deliberately.** The chart read is **refused**; the two search paths
+**redact**. A patient who cannot be found is looked up another way — a way with fewer controls on it —
+so a search hit stays visible and says what it is and which permission would open it. A chart that
+opened half-empty would invite exactly that workaround.
+
+**What a redacted search row keeps and loses.** The **name stays**: the searcher typed it, so
+withholding it protects nothing and makes the row unusable. What goes is everything they did not
+already have — the identifiers, the other name spellings, the date of birth, and above all **where the
+patient currently is**: ward, bed, and last encounter.
+
+**The threshold is `Sensitive` as well as `Restricted`**, one level lower than HR's precedent. HR
+gates only at `Restricted` because it has four levels below it; this enum has three and the middle one
+is *named* `Sensitive`. Leaving it out would have left it doing what this task exists to stop it
+doing.
+
+**The port, named as the block asked.** `GetPatientById` copies
+**`DownloadEmployeeDocumentQueryHandler`**, the one of the four in-solution precedents that enforces a
+level as *"a real access gate"* — including its rule that **the denial is audited too**, which here is
+the event an information-governance team actually goes looking for. The two search paths copy
+**`ListGrievancesQueryHandler`**: collect the confidential rows after the page materialises, redact
+them all when the tier is absent, write the audit naming the ids when it is present and they were
+therefore really seen. No audit is written when rows were redacted — an audit trail of non-disclosures
+buries the disclosures inside it — and none from the palette, which fires on every keystroke.
+
+**Files.** `Features/Emr/Patients/DTOs/PatientDto.cs` (the tier constant);
+`PatientSearchResultDto.cs` (`WithConfidentialFieldsRedacted`);
+`Queries/GetPatientById/GetPatientByIdQueryHandler.cs`;
+`Queries/SearchPatients/SearchPatientsQueryHandler.cs`; `Features/Search/PharmacySearchProviders.cs`;
+`Persistence/Seed/IdentitySeeder.cs` (catalogue entry, and `EmrPermissions` widened to `internal` so a
+test can prove the code is grantable — a gate nobody can pass is how a hospital ends up sharing one
+account); `tests/.../PatientConfidentialityAccessTests.cs` (new, 15 tests);
+`SearchPatientsQueryHandlerTests.cs` and `GlobalSearchTests.cs` (constructor arity). No migration —
+the column and the enum already existed.
+
+**Verified.** `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter "FullyQualifiedName~Patient|FullyQualifiedName~Confidential"`
+— **Failed: 0, Passed: 159, Skipped: 0**.
+
 ## HIS-148 · An endpoint that forgets to say who may call it is now refused · 2026-09-23
 
 Nothing caught a controller that forgot its `[Authorize]` attribute. Every controller in this API

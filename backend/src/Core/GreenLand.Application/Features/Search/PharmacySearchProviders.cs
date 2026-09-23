@@ -1,4 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Features.Emr.Patients.DTOs;
+using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Pharmacy;
 using Microsoft.EntityFrameworkCore;
 
@@ -90,8 +92,15 @@ public sealed class PharmacyOrderSearchProvider(IApplicationDbContext dbContext)
     }
 }
 
-public sealed class PatientMedicationProfileSearchProvider(IApplicationDbContext dbContext) : ISearchProvider
+/// <summary>
+/// The third patient read path, and the one a partial fix forgets (HIS-149): it is reached under
+/// <c>pharmacy:orders:read</c>, not an EMR permission at all, so a confidentiality check written only
+/// into the EMR feature folder would never have covered it.
+/// </summary>
+public sealed class PatientMedicationProfileSearchProvider(IApplicationDbContext dbContext, ICurrentUserService currentUser) : ISearchProvider
 {
+    private const string RedactedTitle = "[Restricted patient -- requires emr:patients:restricted:read]";
+
     public string Module => PharmacySearch.Module;
 
     public string Type => "patient";
@@ -108,12 +117,29 @@ public sealed class PatientMedicationProfileSearchProvider(IApplicationDbContext
                         || EF.Functions.Like(p.Name.LastName.ToLower(), pattern, "\\"))
             .Where(p => dbContext.PharmacyOrders.Any(o => o.PatientId == p.Id))
             .Take(limit * 3)
-            .Select(p => new { p.Id, p.Mrn, p.Name.FirstName, p.Name.LastName })
+            .Select(p => new { p.Id, p.Mrn, p.Name.FirstName, p.Name.LastName, p.ConfidentialityLevel })
             .ToListAsync(cancellationToken);
 
-        return rows.Select(p => new SearchHitDto(
-            Type, p.Id, $"{p.FirstName} {p.LastName}", p.Mrn,
-            $"/pharmacy/patients/{p.Id}/profile",
-            SearchScoring.Score(term, p.Mrn, p.LastName))).ToList();
+        var mayReadConfidential = currentUser.HasPermission(PatientDto.RestrictedPermissionCode);
+
+        return rows.Select(p =>
+        {
+            // Redacted rather than filtered out, for the same reason as the search screen: a hit that
+            // silently disappears sends the searcher somewhere with fewer controls on it. The row keeps
+            // its id and its deep link, so a caller who should have access knows what to ask for.
+            //
+            // No audit event here, unlike SearchPatientsQueryHandler. The palette fires on typing, and an
+            // audit row per keystroke would bury the chart opens that matter inside the noise -- the
+            // disclosure worth recording happens when the profile behind this link is opened.
+            var confidential = p.ConfidentialityLevel != PatientConfidentialityLevel.Normal;
+
+            return confidential && !mayReadConfidential
+                ? new SearchHitDto(Type, p.Id, RedactedTitle, null,
+                    $"/pharmacy/patients/{p.Id}/profile",
+                    SearchScoring.Score(term, p.Mrn, p.LastName))
+                : new SearchHitDto(Type, p.Id, $"{p.FirstName} {p.LastName}", p.Mrn,
+                    $"/pharmacy/patients/{p.Id}/profile",
+                    SearchScoring.Score(term, p.Mrn, p.LastName));
+        }).ToList();
     }
 }
