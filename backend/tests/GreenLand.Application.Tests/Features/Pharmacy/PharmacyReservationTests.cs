@@ -49,7 +49,8 @@ public class PharmacyReservationTests : IDisposable
             _fixture.DocumentNumberGenerator, _currentUser, _clock, new PharmacyUnitConversionService(_fixture.DbContext),
             new LotSelectionService(_fixture.DbContext, new PharmacyUnitConversionService(_fixture.DbContext), new LotSelectionPolicyResolver(_fixture.DbContext), new PharmaceuticalAcceptanceGate(_fixture.DbContext), new ColdChainGate(_fixture.DbContext), _clock),
             Reservations(),
-            PharmacyTestData.RefillGate(_fixture, _clock), PharmacyTestData.HighAlertPolicies(_fixture));
+            PharmacyTestData.RefillGate(_fixture, _clock), PharmacyTestData.HighAlertPolicies(_fixture),
+            _fixture.ConcurrencyLock);
 
     [Fact]
     public async Task Verify_ReservesTheRequestedQuantity_ForAControlledMedication_UnderTheBuiltInPolicy()

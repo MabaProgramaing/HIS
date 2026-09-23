@@ -368,7 +368,8 @@ public sealed class FinalizeDispenseCommandHandler(
     ILotSelectionService lotSelection,
     IPharmacyReservationService reservations,
     IOutpatientRefillGate refillGate,
-    IHighAlertPolicyResolver highAlertPolicies) : IRequestHandler<FinalizeDispenseCommand, Result<Guid>>
+    IHighAlertPolicyResolver highAlertPolicies,
+    IInventoryConcurrencyLock concurrencyLock) : IRequestHandler<FinalizeDispenseCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(FinalizeDispenseCommand request, CancellationToken cancellationToken)
     {
@@ -553,49 +554,78 @@ public sealed class FinalizeDispenseCommandHandler(
                 taken.Control, taken.ReasonItemId, pharmacistId, clock.UtcNow, request.HighAlertOverrideComment));
         }
 
-        // The fill is counted here rather than by a listener: how many fills a prescription has left
-        // is not advisory, and it has to move in the same transaction as the dispense that consumed
-        // it (spec §13; HIS-083).
-        if (refill.Prescription is { } prescribed)
-        {
-            var prescription = await dbContext.OutpatientPrescriptions
-                .FirstAsync(x => x.Id == prescribed.Id, cancellationToken);
+        // The fill count, the stock issue and the save are one transaction, and the prescription is
+        // LOCKED for the whole of it (HIS-161).
+        //
+        // Before this, the only lock in the path was keyed on item and warehouse -- correct for the stock
+        // balance it guards, and useless here: two fills of the SAME prescription for the same drug take
+        // that same pair lock without being serialised against each other's counter, while two fills of
+        // DIFFERENT prescriptions for that drug are serialised for no reason. The key was the item; the
+        // thing being counted is the prescription.
+        //
+        // The re-read below is deliberately inside the lock. The refill gate reads with AsNoTracking, so
+        // this is the first tracking read of the row and it therefore sees the committed truth rather
+        // than whatever the gate saw a few milliseconds earlier -- which is the whole point. Reading it
+        // before taking the lock would have produced a gate that enforces nothing.
+        return await unitOfWork.ExecuteInTransactionAsync(
+            async token =>
+            {
+                if (refill.Prescription is { } prescribed)
+                {
+                    await concurrencyLock.AcquireAsync(prescribed.Id, token);
 
-            prescription.RecordFill(clock.UtcNow);
+                    var prescription = await dbContext.OutpatientPrescriptions
+                        .FirstAsync(x => x.Id == prescribed.Id, token);
 
-            dbContext.OutpatientPrescriptionFills.Add(OutpatientPrescriptionFill.Create(
-                prescription.Id,
-                dispense.Id,
-                prescription.FillsUsed,
-                lines.Sum(l => l.Quantity),
-                clock.UtcNow,
-                pharmacistId,
-                prescription.DaysSupply,
-                refill.IsBlocked ? refill.Block : null,
-                refill.IsBlocked ? request.RefillOverrideReasonItemId : null));
-        }
+                    try
+                    {
+                        prescription.RecordFill(clock.UtcNow);
+                    }
+                    catch (InvalidOperationException ex)
+                    {
+                        // The aggregate already refuses an exhausted or closed prescription; until this
+                        // task that refusal could only be reached by a caller who had already passed the
+                        // gate, so it surfaced as an unhandled exception. A second filler who lost the
+                        // race is an ordinary refusal, not a fault.
+                        return Result.Failure<Guid>(Error.Conflict("OutpatientPrescription.NoFillsRemaining", ex.Message));
+                    }
 
-        var codes = products.ToDictionary(p => p.Key, p => p.Value.MedicationCode);
+                    dbContext.OutpatientPrescriptionFills.Add(OutpatientPrescriptionFill.Create(
+                        prescription.Id,
+                        dispense.Id,
+                        prescription.FillsUsed,
+                        lines.Sum(l => l.Quantity),
+                        clock.UtcNow,
+                        pharmacistId,
+                        prescription.DaysSupply,
+                        refill.IsBlocked ? refill.Block : null,
+                        refill.IsBlocked ? request.RefillOverrideReasonItemId : null));
+                }
 
-        try
-        {
-            await StockIssuer.IssueAsync(
-                new StockIssuer.Context(dbContext, stockGateway, controlledDrugRegistrar, reservations, clock),
-                dispense, order, location.WarehouseId, location.WarehouseLocationId, lines, heldLineIds, hold,
-                pharmacistId, request.CheckedByUserId, codes, cancellationToken);
-        }
-        catch (ControlledCustodyRefusedException ex)
-        {
-            // The custody matrix refused this person for this schedule here (spec §22; HIS-090).
-            // Nothing is saved: the stock issue and its register entry are one decision.
-            return Result.Failure<Guid>(Error.Forbidden("ControlledAuthorization.NotAuthorized", ex.Message));
-        }
+                var codes = products.ToDictionary(p => p.Key, p => p.Value.MedicationCode);
 
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+                try
+                {
+                    await StockIssuer.IssueAsync(
+                        new StockIssuer.Context(dbContext, stockGateway, controlledDrugRegistrar, reservations, clock),
+                        dispense, order, location.WarehouseId, location.WarehouseLocationId, lines, heldLineIds, hold,
+                        pharmacistId, request.CheckedByUserId, codes, token);
+                }
+                catch (ControlledCustodyRefusedException ex)
+                {
+                    // The custody matrix refused this person for this schedule here (spec §22; HIS-090).
+                    // Nothing is saved: the stock issue and its register entry are one decision.
+                    return Result.Failure<Guid>(Error.Forbidden("ControlledAuthorization.NotAuthorized", ex.Message));
+                }
 
-        // A refusal is not a failure of the command: the dispense is on record in StockIssuePending
-        // with the reason, the lines that issued stand, and "Retry issue" sends the rest (spec §24).
-        return Result.Success(dispense.Id);
+                await unitOfWork.SaveChangesAsync(token);
+
+                // A refusal is not a failure of the command: the dispense is on record in
+                // StockIssuePending with the reason, the lines that issued stand, and "Retry issue"
+                // sends the rest (spec §24).
+                return Result.Success(dispense.Id);
+            },
+            cancellationToken);
     }
 
     /// <summary>Dispensing against a discontinued order is its own permission, held by few (spec §24).</summary>

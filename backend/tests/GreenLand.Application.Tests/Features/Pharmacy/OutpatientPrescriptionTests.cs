@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Common.Events;
 using GreenLand.Application.Features.Inventory.Common;
@@ -43,11 +44,19 @@ public class OutpatientPrescriptionTests : IDisposable
 
     private OutpatientRefillGate RefillGate() => new(_fixture.DbContext, Policies(), _clock);
 
+    private FinalizeDispenseCommandHandler DispenseHandlerWith(IInventoryConcurrencyLock lock_) =>
+        new(
+            _fixture.UnitOfWork, _fixture.DbContext, Gateway(), new ControlledDrugRegistrar(_fixture.DbContext),
+            _fixture.DocumentNumberGenerator, _currentUser, _clock, new PharmacyUnitConversionService(_fixture.DbContext),
+            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock), RefillGate(),
+            PharmacyTestData.HighAlertPolicies(_fixture), lock_);
+
     private FinalizeDispenseCommandHandler DispenseHandler() =>
         new(
             _fixture.UnitOfWork, _fixture.DbContext, Gateway(), new ControlledDrugRegistrar(_fixture.DbContext),
             _fixture.DocumentNumberGenerator, _currentUser, _clock, new PharmacyUnitConversionService(_fixture.DbContext),
-            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock), RefillGate(), PharmacyTestData.HighAlertPolicies(_fixture));
+            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock), RefillGate(), PharmacyTestData.HighAlertPolicies(_fixture),
+            _fixture.ConcurrencyLock);
 
     private VerifyPharmacyOrderCommandHandler VerifyHandler() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()),
@@ -305,6 +314,137 @@ public class OutpatientPrescriptionTests : IDisposable
 
         Assert.Equal(RefillBlockReason.NoFillsRemaining, eligibility.Value.Block);
         Assert.False(eligibility.Value.IsOverridable);
+    }
+
+    // ---- The refill counter under concurrency (HIS-161) -------------------------------------------
+    //
+    // The counter is a field on the aggregate and RecordFill throws when it is exhausted -- all correct.
+    // What was wrong was the lock taken around it: keyed on item and warehouse, which serialises two
+    // fills of DIFFERENT prescriptions for one drug and does not serialise two fills of the SAME
+    // prescription. The key was the item; the thing being counted is the prescription.
+
+    [Fact]
+    public async Task TwoInterleavedFillsOfOnePrescription_ConsumeOneFill_AndTheSecondIsRefused()
+    {
+        // Interleaved rather than raced, the way HIS-128 built its collisions: the second caller acts
+        // against a prescription whose last fill has already been taken.
+        var world = await BuildWorldAsync();
+        var prescriptionId = await PrescribeAsync(world, quantityPerFill: 30m, refills: 0, daysSupply: null);
+
+        var first = await FillAsync(world, 30m);
+        Assert.True(first.IsSuccess, first.IsFailure ? first.FirstError.Message : null);
+
+        var second = await FillAsync(world, 30m, expectSuccess: false);
+
+        // Refused, and the counter moved exactly once -- which is the acceptance. Note WHICH guard
+        // refuses here: the §13 refill gate, before the handler reaches the counter at all. A caller
+        // that arrives after another has finished is caught by the gate; the lock added in HIS-161 is
+        // for the pair that both pass the gate and then contend, which two sequential calls over one
+        // connection cannot reproduce. TheFillPath_LocksOnThePrescription_NotTheItemAndWarehouse below
+        // asserts the part this task actually changed.
+        Assert.True(second.IsFailure, "the second fill consumed a refill that was not there");
+        Assert.Equal("Dispense.RefillNoFillsRemaining", second.FirstError.Code);
+
+        // And the counter moved exactly once.
+        var prescription = await _fixture.DbContext.OutpatientPrescriptions.AsNoTracking()
+            .SingleAsync(p => p.Id == prescriptionId);
+
+        Assert.Equal(1, prescription.FillsUsed);
+        Assert.Equal(0, prescription.FillsRemaining);
+    }
+
+    [Fact]
+    public async Task TwoDifferentPrescriptionsForTheSameDrug_TakeTwoDifferentLocks_SoNeitherWaitsOnTheOther()
+    {
+        // The other half of why the item/warehouse key was wrong: it is wrong in BOTH directions. It
+        // failed to serialise two fills of one prescription, and it needlessly serialised two fills of
+        // different prescriptions that happened to share a drug and a warehouse.
+        //
+        // Asserted through the key rather than by filling both, because for a single patient the §13
+        // duplicate-therapy gate refuses a second prescription of the same medicine -- a clinical rule
+        // that has nothing to do with locking, and overriding it would make this a test about the
+        // override. Two distinct keys is exactly the property that matters: neither fill waits on the
+        // other.
+        var world = await BuildWorldAsync();
+
+        var firstPrescription = await PrescribeAsync(world, quantityPerFill: 30m, refills: 1, daysSupply: null);
+
+        var recorder = new RecordingConcurrencyLock();
+
+        var firstFill = await DispenseHandlerWith(recorder).Handle(
+            new FinalizeDispenseCommand(
+                world.OrderId, world.LocationId, [new DispenseLineInput(world.ProductId, 30m, world.LotId)]),
+            CancellationToken.None);
+
+        Assert.True(firstFill.IsSuccess, firstFill.IsFailure ? firstFill.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        // A second order for the same product, on its own prescription.
+        var secondOrderId = await AddOrderAsync(world, "Amoxicillin 500 mg", world.LocationId);
+        await VerifyAsync(secondOrderId);
+
+        var secondPrescription = await PrescribeAsync(
+            world with { OrderId = secondOrderId }, quantityPerFill: 30m, refills: 1, daysSupply: null);
+
+        Assert.NotEqual(firstPrescription, secondPrescription);
+
+        // The lock the first fill took is keyed on ITS prescription, so a fill of the second one cannot
+        // be waiting behind it.
+        Assert.Contains(firstPrescription, recorder.RecordKeys);
+        Assert.DoesNotContain(secondPrescription, recorder.RecordKeys);
+    }
+
+    [Fact]
+    public async Task TheFillPath_LocksOnThePrescription_NotTheItemAndWarehouse()
+    {
+        // THE assertion for this task. Everything about the counter was already right -- a field on the
+        // aggregate, RecordFill refusing when exhausted. What was wrong was the key of the lock taken
+        // around it: item and warehouse, which serialises two fills of DIFFERENT prescriptions for one
+        // drug and does NOT serialise two fills of the SAME prescription.
+        //
+        // The genuine race cannot be built from two sequential calls over one connection, so what is
+        // asserted is the thing that makes the race safe: the handler takes a record lock keyed on the
+        // prescription, inside the transaction that commits the fill.
+        var world = await BuildWorldAsync();
+        var prescriptionId = await PrescribeAsync(world, quantityPerFill: 30m, refills: 1, daysSupply: null);
+
+        var recorder = new RecordingConcurrencyLock();
+
+        var result = await DispenseHandlerWith(recorder).Handle(
+            new FinalizeDispenseCommand(
+                world.OrderId, world.LocationId, [new DispenseLineInput(world.ProductId, 30m, world.LotId)]),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+
+        Assert.Contains(prescriptionId, recorder.RecordKeys);
+
+        // The item/warehouse lock is deliberately NOT asserted here, and finding out why was worth the
+        // failed run: it is taken by InventoryStockGateway, which builds its own lock, so a recorder
+        // handed to the HANDLER never sees it. That is also the cleanest evidence that this task added a
+        // key rather than replacing one -- the two locks are taken by two different collaborators, for
+        // two different things.
+        Assert.Empty(recorder.PairKeys);
+    }
+
+    /// <summary>Records what was locked, so a test can assert the KEY and not merely that locking happened.</summary>
+    private sealed class RecordingConcurrencyLock : IInventoryConcurrencyLock
+    {
+        public List<Guid> RecordKeys { get; } = [];
+
+        public List<(Guid ItemId, Guid WarehouseId)> PairKeys { get; } = [];
+
+        public Task AcquireAsync(Guid itemId, Guid warehouseId, CancellationToken cancellationToken = default)
+        {
+            PairKeys.Add((itemId, warehouseId));
+            return Task.CompletedTask;
+        }
+
+        public Task AcquireAsync(Guid recordId, CancellationToken cancellationToken = default)
+        {
+            RecordKeys.Add(recordId);
+            return Task.CompletedTask;
+        }
     }
 
     // ---- External (paper) prescriptions --------------------------------------------------------

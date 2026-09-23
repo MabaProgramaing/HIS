@@ -18,4 +18,20 @@ public sealed class InventoryConcurrencyLock(ApplicationDbContext dbContext) : I
         return dbContext.Database.ExecuteSqlInterpolatedAsync(
             $"SELECT pg_advisory_xact_lock({key1}, {key2})", cancellationToken);
     }
+
+    public Task AcquireAsync(Guid recordId, CancellationToken cancellationToken = default)
+    {
+        // The single-bigint advisory keyspace, which PostgreSQL keeps separate from the two-int one
+        // used above -- so a record lock is never accidentally the same lock as an item/warehouse lock.
+        //
+        // The fold is written out rather than using GetHashCode() because this key has to mean the same
+        // thing in every process that takes it: two API instances filling one prescription must contend.
+        // Guid.GetHashCode() happens to be deterministic today, but nothing promises that, and a key
+        // that silently stops matching is a lock that silently stops locking.
+        var bytes = recordId.ToByteArray();
+        var key = BitConverter.ToInt64(bytes, 0) ^ BitConverter.ToInt64(bytes, 8);
+
+        return dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock({key})", cancellationToken);
+    }
 }

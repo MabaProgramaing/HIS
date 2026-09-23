@@ -41,7 +41,8 @@ public class ControlledCustodyTests : IDisposable
             _fixture.DocumentNumberGenerator, _currentUser, _clock,
             new PharmacyUnitConversionService(_fixture.DbContext),
             LotSelection(), PharmacyTestData.Reservations(_fixture, _clock),
-            PharmacyTestData.RefillGate(_fixture, _clock), PharmacyTestData.HighAlertPolicies(_fixture));
+            PharmacyTestData.RefillGate(_fixture, _clock), PharmacyTestData.HighAlertPolicies(_fixture),
+            _fixture.ConcurrencyLock);
 
     private CollectForDestructionCommandHandler CollectHandler() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Gateway());

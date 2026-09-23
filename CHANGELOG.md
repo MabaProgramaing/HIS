@@ -3,6 +3,72 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-161 · The refill counter is now locked on the prescription, not on the drug · 2026-09-23
+
+**Everything about the counter was already right.** `FillsUsed` is a field on the aggregate with a
+private setter, `FillsAllowed => RefillsAllowed + 1`, `FillsRemaining` clamped at zero, and
+`RecordFill` throws when exhausted. What was wrong was **the key of the lock taken around it**:
+item and warehouse.
+
+That key is wrong in **both** directions. It **fails to serialise** two fills of the *same* prescription
+— they take the same pair lock and neither is held against the other's counter — and it **needlessly
+serialises** two fills of *different* prescriptions that happen to share a drug and a warehouse. The key
+was the item; the thing being counted is the prescription.
+
+### What shipped
+
+`IInventoryConcurrencyLock` gains `AcquireAsync(Guid recordId)`, and the dispense handler takes it on the
+prescription inside the transaction that commits the fill.
+
+**The two keys cannot collide.** PostgreSQL's advisory locks have two **separate** key spaces — the
+single-`bigint` form and the two-`int` form do not overlap — so a record lock is never accidentally the
+same lock as an item/warehouse lock, whatever the hashes happen to be. **This task adds a key; it does
+not replace one.**
+
+The Guid→`bigint` fold is written out rather than using `GetHashCode()`, because the key must mean the
+same thing in every process that takes it: two API instances filling one prescription have to contend.
+`Guid.GetHashCode()` happens to be deterministic today, but nothing promises that, and **a key that
+silently stops matching is a lock that silently stops locking.**
+
+**The re-read is inside the lock, deliberately.** The refill gate reads with `AsNoTracking`, so the
+handler's read is the first tracking read of the row and therefore sees committed truth rather than what
+the gate saw moments earlier. Reading it before taking the lock would have produced a gate that enforces
+nothing — HIS-154's failure mode exactly.
+
+**And the aggregate's refusal is now reachable as a refusal.** `RecordFill` throws; until this task that
+throw could only be reached by a caller who had already passed the gate, so it would have surfaced as an
+unhandled exception. A second filler who loses the race is now
+`OutpatientPrescription.NoFillsRemaining`.
+
+### Three things the tests found, all worth knowing
+
+1. **Two sequential fills are refused by the §13 refill gate, not by the new lock** —
+   `Dispense.RefillNoFillsRemaining`, before the handler reaches the counter. The test asserts that and
+   says so: a caller arriving *after* another has finished is the gate's case; the lock is for the pair
+   that both pass the gate and then contend, which two sequential calls over one connection cannot
+   reproduce. So the task's own assertion is that **the handler takes a lock keyed on the prescription**,
+   proved with a recording lock double.
+2. **The item/warehouse lock is taken by `InventoryStockGateway`, not by the handler** — a recorder
+   handed to the handler never sees it. That is the cleanest evidence that the two locks are taken by two
+   different collaborators for two different things, and the test asserts the empty collection rather
+   than pretending otherwise.
+3. **Two prescriptions for the same drug and one patient cannot both be filled** — the §13
+   duplicate-therapy gate refuses the second, a clinical rule with nothing to do with locking. So that
+   half is asserted through the **keys**: the first fill's lock is keyed on its own prescription and not
+   on the second, which is exactly the property that means neither waits on the other.
+
+**Files.** `Common/Interfaces/IInventoryConcurrencyLock.cs`;
+`Persistence/InventoryConcurrencyLock.cs`;
+`Features/Pharmacy/Dispensing/DispenseFeature.cs`;
+`tests/.../TestDoubles/NoOpInventoryConcurrencyLock.cs`;
+`tests/.../Pharmacy/OutpatientPrescriptionTests.cs` (three new tests) and **fourteen** handler
+construction sites across the pharmacy test suite. No migration.
+
+**Verified.** `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Refill|FullyQualifiedName~Prescription"` — **Failed: 0, Passed: 14, Skipped: 0**
+(11 before).
+
 ## HIS-160 · A corrected administration is now followed by a link, not inferred from a slot · 2026-09-23
 
 `LaboratoryResult` has carried `CorrectsResultId` and a `CreateCorrection` factory all along.
