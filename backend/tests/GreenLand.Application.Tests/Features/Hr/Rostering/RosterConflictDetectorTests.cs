@@ -5,6 +5,7 @@ using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace GreenLand.Application.Tests.Features.Hr.Rostering;
 
@@ -159,7 +160,7 @@ public sealed class RosterConflictDetectorTests : IDisposable
     private async Task<List<RosterConflict>> DetectAndGetConflictsOfTypeAsync(Guid periodId, RosterConflictType type)
     {
         var result = await RosterConflictDetector.DetectAsync(
-            _fixture.UnitOfWork, _fixture.DbContext, new BusinessRuleEvaluationService(_fixture.DbContext), new FakeDateTimeProvider(),
+            _fixture.UnitOfWork, _fixture.DbContext, new BusinessRuleEvaluationService(_fixture.DbContext, NullLogger<BusinessRuleEvaluationService>.Instance), new FakeDateTimeProvider(),
             periodId, CancellationToken.None);
         Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
 
