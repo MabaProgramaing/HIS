@@ -3,6 +3,54 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-145 · The drift check stops depending on somebody remembering · 2026-09-23
+
+`has-pending-model-changes` appeared **zero times across all three workflow files**. Every task's LOG
+records running it by hand — so the check was real, it was run, and it had **never once been run by a
+push**. That is precisely the state the migration line-budget guard was in before HIS-134 moved it
+into CI, and the only difference was that the worker had been diligent. **Diligence is not a gate.**
+
+The step now sits beside the standing guards, for the reason HIS-134 wrote eight lines above where
+this belonged: those are the checks that catch drift rather than describe a feature, and so are
+exactly the ones a feature-shaped filter misses.
+
+**It reports three outcomes, not two.** Clean, drifted, or *could not run* — and the third fails
+loudly rather than passing. That is the same lesson as the Postgres step above it, which fails when
+its service container never came up because otherwise its tests skip silently and the job goes green
+proving nothing. A drift check that cannot run must not read like one that found nothing.
+
+**The failure says what to do.** It names `ApplicationDbContext` and prints the exact
+`dotnet ef migrations add` command, options and all.
+
+**Proven, both halves.** A deliberate property was added to `LotAllocation`; the check reported
+*"Changes have been made to the model since the last migration"* and the step's own logic resolved to
+a failure. The property was reverted; the check reported *"No changes have been made to the model"*
+and the logic resolved to a pass. A guard nobody has watched fail is an assertion — the same standard
+HIS-143 was held to by breaking its fix.
+
+**The repository is not drifted today.** No migration is needed, so this costs nothing now. If one
+were: the folder is at **347,946 lines across 11 files, 58%** of HIS-135's 600,000 budget, and recent
+migrations have run about **51,000 lines each**, so a new one would take it to roughly **399,000
+(66%)** — still clear of the 500,000 mark where HIS-141's squash routine becomes due.
+
+**The added CI runtime, stated plainly because the neighbouring guard's justification is "seconds of
+runtime".** The check is **~33 s** locally with `--no-build` (most of it loading the startup
+project's host), plus **~10–20 s** to install the pinned `dotnet-ef`. So roughly **a minute**, not
+seconds. Worth it for a check that would otherwise run only when somebody remembers, but it is not
+free and pretending otherwise would misrepresent it.
+
+CI: `ci.yml` gains an `Install dotnet-ef` step (pinned to 10.0.11, matching the EF packages) and a
+`Migration drift (ApplicationDbContext)` step, both in the backend job after the standing guards and
+**deliberately not behind** the manual-only full-suite gate — the check needs no database, only the
+build output.
+
+**No source file changed**, so nothing this repository ships behaves differently.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet ef migrations
+has-pending-model-changes --project src/Infrastructure/GreenLand.Persistence --startup-project
+src/Presentation/GreenLand.API` — build **0 errors**; **"No changes have been made to the model since
+the last migration."**
+
 ## HIS-144 · A custody chain that names every lot it came from · 2026-09-23
 
 HIS-106 gave a dispense line one `LotAllocation` per lot and kept `DispenseLine.StockLotId`
