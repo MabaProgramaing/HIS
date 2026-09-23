@@ -3,6 +3,68 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-143 · Every verified order can claim its stock again · 2026-09-23
+
+A production defect, found by HIS-125 and fixed here. `InventoryStockGateway.ReserveAsync` built the
+reservation number as `"RSV-" + sourceKey` into a column declared `HasMaxLength(32)`. Pharmacy's key
+is `PHARM-ORD-{id:N}` — 42 characters, so the number was 46 — and PostgreSQL refused it with
+**`22001: value too long for type character varying(32)`** on **every verified inpatient order**.
+That is HIS-074's "a verified order claims its stock": the hold placed inside the verification
+transaction, failing on a real deployment every single time.
+
+**Why nobody had seen it, which is the part that generalises.** Every reservation test ran on SQLite,
+and **SQLite does not enforce varchar lengths at all**. The path had never once executed against a
+database that would refuse it. Worse, `PharmacyReservationTests` asserted
+`"RSV-PHARM-ORD-" + the full guid` — **a 46-character number that no real database could ever have
+stored**. The test did not merely miss the bug; it demanded it.
+
+**Option (3), fixing the class rather than the instance.** Three options were on the table: shorten
+pharmacy's key, widen the column, or bound the number inside `ReserveAsync`. The third was taken,
+and the measurement is why: **every source key in the codebase is 41 to 77 characters** —
+`PHARM-CU-`, `PHARM-DL-`, `-L2` and `-REV` suffixes, `CONTROLLED-DESTRUCTION:`, and
+`DESTRUCTION:{batch}:{line}` at 77. Shortening one key would have left six traps. Widening the
+column means a migration on a **uniquely indexed** column and still leaves the next long key to find
+the new limit.
+
+**The number stays readable, because people read it.** `RSV-` + the first 19 characters of the key +
+`-` + 8 hex of a SHA-256 over the *whole* key, exactly 32. A bare hash would fit equally well and
+tell whoever is looking at a hold nothing about what it holds. The hash is over the whole key, not
+the truncated part, so two orders sharing a prefix cannot collapse onto one number — which would have
+made two different orders share a hold.
+
+**Nothing already numbered changes, and that is provable rather than hoped.** A key that already fits
+is returned untouched, and **every reservation that exists today necessarily fits** — a longer one
+could never have been inserted. So no existing hold is orphaned and no replay stops finding the
+reservation it made. The new form only ever applies to keys that previously could not be stored at
+all.
+
+**The number doubles as the idempotency key**, so it must be deterministic: a replay looks up the
+active reservation by it. Tested directly, and tested through a real reserve-then-replay against
+PostgreSQL.
+
+**The regression test is `[RequiresPostgresFact]`, and the fix was proven by breaking it.** A SQLite
+test cannot observe a column-length constraint, so a green one would prove nothing and would rebuild
+the exact blindness that hid this. To confirm the test actually pins the bug, the bound was
+temporarily removed and the suite re-run: both PostgreSQL tests failed with
+`Npgsql.PostgresException : 22001: value too long for type character varying(32)` — the production
+error, reproduced — before the fix was restored.
+
+Backend: `InventoryStockGateway.ReservationNumber` (new, public and static so it is one source of
+truth for callers and tests alike); `ReserveAsync` uses it. **No entity, no configuration and no
+migration** — deliberately: option (2) would have needed one.
+
+Tests: new `ReservationNumberTests` (7) — five that need no database (a fitting key returned
+untouched, the real pharmacy key fitting and staying recognisable, every key shape in the codebase
+fitting, determinism, and two prefix-sharing keys staying distinct) and **two
+`[RequiresPostgresFact]`**: the pharmacy key no longer overflowing, and a replay finding the same
+hold rather than placing a second. `PharmacyReservationTests` no longer asserts the impossible
+number, with a comment saying what it used to demand and why SQLite let it.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Reservation|FullyQualifiedName~StockRe"` — **38/38, Skipped: 0**. The zero is the
+point: `[RequiresPostgresFact]` skips silently without a server, and a skip reads like a pass.
+
 ## HIS-132 · A table that cannot go stale again · 2026-09-23
 
 Phase 16's close-out. The controller cut the block first: "docs only" breaks owner rule R-002, the

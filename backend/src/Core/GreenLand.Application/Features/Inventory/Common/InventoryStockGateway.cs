@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Inventory.Replenishment.Queries.GetStockCover;
@@ -679,6 +681,59 @@ public sealed class InventoryStockGateway(
         return Result.Success(reversal.Id);
     }
 
+    /// <summary>
+    /// The reservation number for a source key, which is also the <b>idempotency key</b>: a replay
+    /// looks the active reservation up by it, so this has to be deterministic and collision-free.
+    ///
+    /// <para>
+    /// <b>Why this exists (HIS-143).</b> The number used to be `"RSV-" + sourceKey` with nothing
+    /// bounding it, while <c>StockReservationConfiguration</c> declares
+    /// <c>Number.HasMaxLength(32)</c>. Pharmacy's key is <c>PHARM-ORD-{id:N}</c> -- 42 characters,
+    /// so the number was 46 -- and PostgreSQL refused it with <c>22001: value too long</c> on
+    /// <b>every verified inpatient order</b>. It had never been seen because the reservation tests
+    /// run on SQLite, and <b>SQLite does not enforce varchar lengths at all</b>.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>The fix is here rather than in pharmacy's key</b> so that no caller can overflow the column
+    /// -- every source key in the codebase today is 41 to 77 characters, so shortening one would have
+    /// left the rest as traps. The number stays <b>readable</b>: a truncated prefix keeps it
+    /// recognisable to the person reading a hold, and a short hash <i>of the whole key</i> keeps it
+    /// unique. A bare hash would fit just as well and tell a human nothing.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>Nothing already numbered changes.</b> A key that already fits is returned untouched, and
+    /// every reservation that exists today necessarily fits -- a longer one could never have been
+    /// inserted. So no existing hold is orphaned and no replay stops finding the reservation it made:
+    /// the new form only ever applies to keys that previously could not be stored at all.
+    /// </para>
+    ///
+    /// <para>
+    /// The unique index on <c>Number</c> is the backstop: two different keys sharing both a 19-character
+    /// prefix and a 32-bit hash would be refused at insert rather than silently sharing a hold.
+    /// </para>
+    /// </summary>
+    public static string ReservationNumber(string sourceKey)
+    {
+        const int maxLength = 32;
+        const string prefix = "RSV-";
+        const int hashLength = 8;
+
+        var candidate = prefix + sourceKey;
+
+        if (candidate.Length <= maxLength)
+            return candidate;
+
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sourceKey)))
+            .ToLowerInvariant()[..hashLength];
+
+        // prefix + truncated key + '-' + hash == exactly maxLength.
+        var room = maxLength - prefix.Length - 1 - hashLength;
+
+        return prefix + sourceKey[..room] + "-" + hash;
+    }
+
     public async Task<Result<Guid>> ReserveAsync(StockReservationRequest request, CancellationToken cancellationToken)
     {
         if (request.Quantity <= 0)
@@ -691,7 +746,7 @@ public sealed class InventoryStockGateway(
             return Result.Failure<Guid>(Error.Validation("Reservation.ExpiryInPast", "The expiry must be in the future."));
 
         // The number doubles as the idempotency key: a replay finds the active reservation it made.
-        var number = "RSV-" + request.SourceKey;
+        var number = ReservationNumber(request.SourceKey);
         var existing = await dbContext.StockReservations.AsNoTracking()
             .Where(r => r.Number == number && r.Status == ReservationStatus.Active)
             .Select(r => (Guid?)r.Id)

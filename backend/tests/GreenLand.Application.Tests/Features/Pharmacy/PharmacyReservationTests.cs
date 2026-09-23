@@ -68,7 +68,14 @@ public class PharmacyReservationTests : IDisposable
         Assert.Equal(ReservationStatus.Active, hold!.Status);
         Assert.Equal(world.LotId, hold.StockLotId);
         Assert.Equal(_clock.UtcNow.AddHours(24), hold.ExpiresAt);
-        Assert.Equal("RSV-PHARM-ORD-" + world.OrderId.ToString("N"), hold.Number);
+        // This used to assert "RSV-PHARM-ORD-" + the full guid -- 46 characters against a
+        // varchar(32), so the number it demanded could never have been stored by a real database.
+        // SQLite accepted it happily, which is precisely how HIS-143's defect stayed invisible.
+        var expected = InventoryStockGateway.ReservationNumber($"PHARM-ORD-{world.OrderId:N}");
+
+        Assert.Equal(expected, hold.Number);
+        Assert.True(hold.Number.Length <= 32, $"'{hold.Number}' would not fit the column.");
+        Assert.StartsWith("RSV-PHARM-ORD-", hold.Number, StringComparison.Ordinal);
 
         // Three boxes moved from Available to Reserved; nothing left the building.
         Assert.Equal(2m, await Gateway().GetAvailableQuantityAsync(world.ItemId, world.WarehouseId, null, CancellationToken.None));
