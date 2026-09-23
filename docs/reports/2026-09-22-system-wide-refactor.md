@@ -48,7 +48,7 @@ no change needed, which is a result.
 | Data integrity — optimistic concurrency | **REVIEWED** | 413 of 425 auditable entities declare `RowVersion` as a concurrency token; the 12 that do not are append-only records or delete-then-insert child rows that are never updated in place |
 | Data integrity — decimal precision | **REVIEWED** | 354 of 356 decimal properties carry explicit precision. `MedicationOrder.DoseValue` maps to unconstrained `numeric`, which on PostgreSQL keeps whatever precision was entered — for a clinical dose that is the safer default, not a gap. `SupplierQuotation.NetTotal` is computed and has no column |
 | Financial code (Billing, Payroll) | PARTIALLY REVIEWED | Precision and concurrency checked above; the calculation paths still need the Postgres suite |
-| Data integrity / migrations from zero | BLOCKED | No PostgreSQL locally |
+| Migrations | **BROKEN on `main`** | A pre-baseline migration is stranded in front of the baseline; a fresh database cannot be built. Two guard tests fail and CI does not run them. See the top of this report |
 
 ### Frontend
 
@@ -156,6 +156,72 @@ above. Now 11, none of them documentation.
   Two shapes cannot be linked at all (`paramref` at type level, and the Application layer pointing at
   `GenericRepository`, which lives in Infrastructure and is deliberately not referenced) and now say
   so with `<c>`. Commit `f97e03e2`.
+
+---
+
+## Read this first: the migration history cannot build a fresh database
+
+**This is on `main`, not on this branch. Nothing here caused it and nothing here fixes it — it needs
+a database in front of someone.** The repository's own tests already say so; CI does not run them.
+
+`20260913234330_AddPurchaseInvoiceGoodsReceiptLink` is still in the migrations assembly and sorts
+**before** `20260920173243_Baseline`. EF applies pending migrations in id order, so on an empty
+database it runs first, and it does this:
+
+```csharp
+migrationBuilder.AddColumn<Guid>(
+    name: "PurchaseInvoiceReferenceId", schema: "billing", table: "PurchaseInvoices", ...);
+```
+
+against a `billing.PurchaseInvoices` that the Baseline has not created yet.
+
+The history is internally inconsistent, which is what makes it more than a stray file:
+
+| | has `PurchaseInvoiceReferenceId` |
+|---|---|
+| `20260913234330_AddPurchaseInvoiceGoodsReceiptLink` — `Up()` and Designer | **yes** |
+| `20260920173243_Baseline` — `Up()` and Designer | **no** |
+| all four post-baseline pharmacy migrations' Designers | **no** |
+| `ApplicationDbContextModelSnapshot` (current model) | **yes** |
+| `PurchaseInvoice` entity | **yes** |
+| `deploy/legacy-migration-ids.txt` (the 188) | **not listed** |
+
+That reads as: the baseline was cut from a model that did not have the billing change, the billing
+branch was merged back afterwards, and its migration was left stranded in front of the baseline
+instead of being folded into it.
+
+**Consequences.** A fresh database fails outright — the column is added to a table that does not
+exist yet. An existing database is worse to reason about: `adopt-baseline.sql` deletes every history
+row sorting at or before `20260914202859_AddUserUiPreferences`, and `20260913234330` sorts before
+that, so its row is removed whether or not the migration ever ran. EF then sees it pending and
+re-applies it; if production already has the column, that is a duplicate-column failure at boot.
+
+**Why nobody has seen it.** Two guard tests fail today, and both are invisible to CI:
+
+```text
+MigrationsAssembly_StartsAtTheBaseline_AndContainsNoLegacyId
+  Expected: "20260920173243_Baseline"
+  Actual:   "20260913234330_AddPurchaseInvoiceGoodsRec"...
+
+MigrationsFolder_StaysUnderTheLineBudget
+  ... holds 330,726 lines across 13 files; the budget is 200,000.
+```
+
+`ci.yml` runs the Application suite as `--filter "FullyQualifiedName~Inventory"`, and these live in
+`GreenLand.Application.Tests.Common.Persistence`. They only run on a manual dispatch with
+"full tests". The tests written to keep HIS-060 honest have therefore never been consulted since.
+
+**What it needs** (all of it wants a PostgreSQL session, so none of it is done here):
+
+1. Decide whether production already has `billing.PurchaseInvoices.PurchaseInvoiceReferenceId`.
+2. Fold the column into the baseline and delete the stranded migration, or re-cut the baseline from
+   the current model — then run the two `[RequiresPostgresFact]` tests in `MigrationBaselineTests`,
+   which compare a from-baseline schema against a from-legacy one and exercise the adopt script on a
+   database at, behind and past the last legacy migration. They are the check that matters.
+3. The folder is over its 200,000-line budget at 330,726 across 13 files, because every Designer is
+   a full model copy. The test's own advice is another squash, not a bigger number.
+4. Make CI run these. A guard nobody runs is not a guard. Widening the filter will turn CI red until
+   1–3 are done, which is the correct colour for the current state but is the owner's call to make.
 
 ---
 
@@ -326,12 +392,13 @@ screen promises, so it is recorded rather than acted on.
 
 ## Blockers for the owner
 
-1. **The soft-delete / unique-index defect above needs a database session.** It is the only finding
-   so far that is both proven and unfixed.
-2. **No PostgreSQL, node or docker on this machine.** The frontend half of the brief cannot be
+1. **The migration history cannot build a fresh database** (top of this report). Highest priority,
+   pre-existing on `main`, and it needs a PostgreSQL session to fix safely.
+2. **The soft-delete / unique-index defect needs the same session.**
+3. **No PostgreSQL, node or docker on this machine.** The frontend half of the brief cannot be
    started, and roughly a third of the Application suite skips rather than runs. Everything here
    needs CI to confirm.
-3. **33 built-and-unreachable capabilities**, above — each needs a screen, and screens need a
+4. **33 built-and-unreachable capabilities**, above — each needs a screen, and screens need a
    machine with `node`.
-4. **No pull request opened.** `main` auto-deploys to the production box on push, so the branch is
+5. **No pull request opened.** `main` auto-deploys to the production box on push, so the branch is
    pushed but not merged.
