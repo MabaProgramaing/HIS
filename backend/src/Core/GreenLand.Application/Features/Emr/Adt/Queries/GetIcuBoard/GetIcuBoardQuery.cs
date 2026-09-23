@@ -47,9 +47,9 @@ public sealed record IcuBoardItemDto(
     Guid ResponsibleProviderId,
     string? ResponsibleProviderName,
     IcuVitalsDto? LatestVitals,
-    /// <summary>Minutes since the last observation set -- the staleness an ICU cares about most.</summary>
+    // Minutes since the last observation set -- the staleness an ICU cares about most.
     int? MinutesSinceVitals,
-    /// <summary>Computed over the loaded early-warning bands; null when no standard is loaded or no vitals exist.</summary>
+    // Computed over the loaded early-warning bands; null when no standard is loaded or no vitals exist.
     int? EarlyWarningScore,
     decimal FluidIntakeTodayMl,
     decimal FluidOutputTodayMl,

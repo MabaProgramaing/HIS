@@ -140,5 +140,11 @@ public sealed class ItemClassification : AuditableEntity
         // VED-only: the ABC arms above already cover every case where ABC is known.
         (null, VedClass.Essential) => 60,
         (null, VedClass.Desirable) => 180,
+
+        // Every declared combination is covered above, but an enum can hold any integer, so a value
+        // outside the three -- a stored class from a schema this build does not know -- would otherwise
+        // throw out of a property getter, in the middle of whichever list projection touched it.
+        // Unrecognised is unclassified, which the contract above already answers with null.
+        _ => null,
     };
 }

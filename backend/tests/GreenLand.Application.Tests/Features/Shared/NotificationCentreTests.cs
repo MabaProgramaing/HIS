@@ -99,10 +99,10 @@ public class NotificationCentreTests : IDisposable
     public async Task Inbox_IsMine_NewestFirst_GroupedInTheBadge_AndMarkAllCanBeNarrowedToACategory()
     {
         _currentUser.UserId = _keeperId;
-        Seed(_keeperId, NotificationCategories.InventoryAlert, "Low stock", _clock.UtcNow.AddMinutes(-3));
-        Seed(_keeperId, NotificationCategories.InventoryAlert, "Expiring lot", _clock.UtcNow.AddMinutes(-2));
-        Seed(_keeperId, WorkflowNotificationCategories.TaskAssigned, "Approve PO", _clock.UtcNow.AddMinutes(-1));
-        Seed(_quietKeeperId, NotificationCategories.InventoryAlert, "Not mine", _clock.UtcNow);
+        Seed(_keeperId, NotificationCategories.InventoryAlert, "Low stock");
+        Seed(_keeperId, NotificationCategories.InventoryAlert, "Expiring lot");
+        Seed(_keeperId, WorkflowNotificationCategories.TaskAssigned, "Approve PO");
+        Seed(_quietKeeperId, NotificationCategories.InventoryAlert, "Not mine");
 
         var badge = (await new GetMyNotificationBadgeQueryHandler(_fixture.DbContext, _currentUser)
             .Handle(new GetMyNotificationBadgeQuery(), CancellationToken.None)).Value;
@@ -134,7 +134,7 @@ public class NotificationCentreTests : IDisposable
     public async Task MarkRead_OnSomeoneElsesNotification_IsNotFound()
     {
         _currentUser.UserId = _keeperId;
-        var theirs = Seed(_quietKeeperId, NotificationCategories.PharmacyAlert, "Theirs", _clock.UtcNow);
+        var theirs = Seed(_quietKeeperId, NotificationCategories.PharmacyAlert, "Theirs");
 
         var result = await new MarkNotificationReadCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock)
             .Handle(new MarkNotificationReadCommand(theirs), CancellationToken.None);
@@ -146,8 +146,19 @@ public class NotificationCentreTests : IDisposable
 
     // ---- Helpers --------------------------------------------------------------------------------
 
-    private Guid Seed(Guid recipientId, string category, string title, DateTimeOffset createdAt)
+    /// <summary>
+    /// Adds one notification and returns its id. The inbox is ordered by Guid v7 id, which encodes the
+    /// creation time to the millisecond, so seeding two rows inside one millisecond leaves their order
+    /// to the ids' random tail. This used to take a createdAt argument and ignore it -- the entity
+    /// stamps its own time -- which made the newest-first assertion a coin toss that failed about half
+    /// the time. Spacing the writes past a millisecond boundary is what actually orders them, and it is
+    /// the production mechanism rather than a stand-in for it: waiting longer under load only widens
+    /// the gap, so there is no race to lose.
+    /// </summary>
+    private Guid Seed(Guid recipientId, string category, string title)
     {
+        Thread.Sleep(2);
+
         var notification = WorkflowNotification.Create(recipientId, title, "body", category, deepLink: "/inventory/items");
         _fixture.DbContext.WorkflowNotifications.Add(notification);
         _fixture.DbContext.SaveChanges();

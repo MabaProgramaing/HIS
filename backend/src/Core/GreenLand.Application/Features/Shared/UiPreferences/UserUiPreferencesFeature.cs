@@ -20,7 +20,7 @@ public sealed record UserUiPreferencesDto(string Theme, string Density)
     public static UserUiPreferencesDto From(UserUiPreference preference) => new(preference.Theme, preference.Density);
 }
 
-public sealed record GetMyUiPreferencesQuery : IQuery<Result<UserUiPreferencesDto>>;
+public sealed record GetMyUiPreferencesQuery : IQuery<Result<UserUiPreferencesDto>>, ISelfScopedRequest;
 
 public sealed class GetMyUiPreferencesQueryHandler(IApplicationDbContext dbContext, ICurrentUserService currentUser)
     : IRequestHandler<GetMyUiPreferencesQuery, Result<UserUiPreferencesDto>>
@@ -38,7 +38,7 @@ public sealed class GetMyUiPreferencesQueryHandler(IApplicationDbContext dbConte
 }
 
 /// <summary>Both at once: the shell writes the whole pair, so a stale density cannot overwrite a fresh theme.</summary>
-public sealed record SetMyUiPreferencesCommand(string Theme, string Density) : ICommand<Result<UserUiPreferencesDto>>;
+public sealed record SetMyUiPreferencesCommand(string Theme, string Density) : ICommand<Result<UserUiPreferencesDto>>, ISelfScopedRequest;
 
 public sealed class SetMyUiPreferencesCommandValidator : AbstractValidator<SetMyUiPreferencesCommand>
 {

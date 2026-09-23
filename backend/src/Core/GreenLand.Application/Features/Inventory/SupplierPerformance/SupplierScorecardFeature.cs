@@ -38,7 +38,7 @@ public sealed record SupplierPeriodScorecardDto(
     int OrdersReceived,
     int DeliveriesOnTime,
     int DeliveriesLate,
-    /// <summary>Null when nothing was delivered in the period — not zero, which would read as "always late".</summary>
+    // Null when nothing was delivered in the period — not zero, which would read as "always late".
     decimal? OnTimeDeliveryPercent,
     decimal? AverageDelayDays,
     decimal QuantityOrdered,

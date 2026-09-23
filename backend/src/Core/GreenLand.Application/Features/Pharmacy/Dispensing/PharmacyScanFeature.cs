@@ -74,7 +74,7 @@ public sealed record PharmacyScanResolutionDto(
     RegisterLocationScanDto? RegisterLocation);
 
 /// <summary>Routes a scanned code to the resolution its shape calls for. Signed-in is the only requirement here; each resolution carries its own permission.</summary>
-public sealed record ResolvePharmacyScanQuery(string Code) : IQuery<Result<PharmacyScanResolutionDto>>;
+public sealed record ResolvePharmacyScanQuery(string Code) : IQuery<Result<PharmacyScanResolutionDto>>, ISelfScopedRequest;
 
 public sealed partial class ResolvePharmacyScanQueryHandler(ISender sender, IApplicationDbContext dbContext)
     : IRequestHandler<ResolvePharmacyScanQuery, Result<PharmacyScanResolutionDto>>

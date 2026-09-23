@@ -79,7 +79,7 @@ internal static class MedicationProductProjection
 {
     /// <summary>
     /// Everything about a product that is one row's worth; the facility preferences (a list per
-    /// product) are attached afterwards by <see cref="WithFacilityPreferencesAsync"/>. Filters go on
+    /// product) are attached afterwards by <see cref="WithFacilityPreferencesAsync(IApplicationDbContext, List{MedicationProductDto}, CancellationToken)"/>. Filters go on
     /// <paramref name="products"/>, before the projection: EF cannot see through a positional
     /// record's constructor, so a Where on the DTO after this point does not translate.
     /// </summary>

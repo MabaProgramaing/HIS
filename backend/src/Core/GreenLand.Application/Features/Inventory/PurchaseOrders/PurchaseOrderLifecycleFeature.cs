@@ -347,11 +347,11 @@ public sealed record PurchaseOrderLifecycleDto(
     Guid Id, string Number, string Status, Guid? SourceRequisitionId, Guid? SourceQuotationId,
     string? Currency, string? PaymentTerms, string? DeliveryTerms, decimal? TaxPercent, decimal? DiscountPercent,
     decimal TotalOpenQuantity,
-    /// <summary>Line value before the order's own discount and tax.</summary>
+    // Line value before the order's own discount and tax.
     decimal GrossTotal,
     decimal DiscountAmount,
     decimal TaxAmount,
-    /// <summary>What the supplier should invoice: discount first, then tax on the remainder.</summary>
+    // What the supplier should invoice: discount first, then tax on the remainder.
     decimal NetTotal,
     string? ClosureExplanation, DateTimeOffset? SentAt, DateTimeOffset? ClosedAt,
     IReadOnlyList<PurchaseOrderLineOpenQuantityDto> Lines,

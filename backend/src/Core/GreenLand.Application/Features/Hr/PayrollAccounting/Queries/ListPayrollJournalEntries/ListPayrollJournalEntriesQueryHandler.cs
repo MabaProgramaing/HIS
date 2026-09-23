@@ -25,19 +25,28 @@ public sealed class ListPayrollJournalEntriesQueryHandler(IApplicationDbContext 
             select new { e.Id, e.PayrollRunId, r.PayrollRunNumber, e.BatchNumber, e.Checksum, e.Status, e.PostedAt, e.ExportedAt })
             .ToListAsync(cancellationToken);
 
-        var result = new List<PayrollJournalEntryDto>();
+        // One read for every entry's lines, then summed per entry in memory -- the same shape
+        // ListFixedAssetsQueryHandler uses, and for the same reason: SQLite cannot aggregate a decimal,
+        // so the sum cannot go to the server. This query is unpaged, so the round trip it replaces was
+        // one per entry for as many payroll journal entries as exist.
+        var entryIds = entries.Select(e => e.Id).ToList();
 
-        foreach (var entry in entries)
+        var totalsByEntry = (await dbContext.PayrollJournalLines.AsNoTracking()
+            .Where(l => entryIds.Contains(l.PayrollJournalEntryId))
+            .Select(l => new { l.PayrollJournalEntryId, l.DebitAmount, l.CreditAmount })
+            .ToListAsync(cancellationToken))
+            .GroupBy(l => l.PayrollJournalEntryId)
+            .ToDictionary(g => g.Key, g => (Debit: g.Sum(l => l.DebitAmount), Credit: g.Sum(l => l.CreditAmount)));
+
+        var result = entries.Select(entry =>
         {
-            var totals = await dbContext.PayrollJournalLines.AsNoTracking()
-                .Where(l => l.PayrollJournalEntryId == entry.Id)
-                .Select(l => new { l.DebitAmount, l.CreditAmount })
-                .ToListAsync(cancellationToken);
+            // An entry with no lines keeps the zeros the per-entry read produced for it.
+            var totals = totalsByEntry.GetValueOrDefault(entry.Id);
 
-            result.Add(new PayrollJournalEntryDto(
+            return new PayrollJournalEntryDto(
                 entry.Id, entry.PayrollRunId, entry.PayrollRunNumber, entry.BatchNumber, entry.Checksum, entry.Status.ToString(), entry.PostedAt, entry.ExportedAt,
-                totals.Sum(t => t.DebitAmount), totals.Sum(t => t.CreditAmount)));
-        }
+                totals.Debit, totals.Credit);
+        }).ToList();
 
         return Result.Success(result);
     }

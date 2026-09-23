@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.Offboarding.Commands.AcknowledgeOffboardingCaseByManager;
 using GreenLand.Application.Features.Hr.Offboarding.Commands.AddKnowledgeTransferTask;
 using GreenLand.Application.Features.Hr.Offboarding.Commands.CalculateFinalSettlement;
@@ -62,6 +63,7 @@ public sealed class OffboardingCasesController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Create(CreateOffboardingCaseCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

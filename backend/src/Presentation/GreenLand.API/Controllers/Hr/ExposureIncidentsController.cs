@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.ExposureIncidents.Commands.AddExposureFollowUpTest;
 using GreenLand.Application.Features.Hr.ExposureIncidents.Commands.ApplyExposureWorkRestriction;
 using GreenLand.Application.Features.Hr.ExposureIncidents.Commands.ClearExposureForDuty;
@@ -52,6 +53,7 @@ public sealed class ExposureIncidentsController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Report(ReportExposureIncidentCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);
