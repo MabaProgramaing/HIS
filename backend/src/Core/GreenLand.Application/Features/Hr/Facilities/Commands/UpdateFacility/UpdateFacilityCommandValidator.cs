@@ -13,6 +13,7 @@ public sealed class UpdateFacilityCommandValidator : AbstractValidator<UpdateFac
         RuleFor(x => x.Country).MaximumLength(100);
         RuleFor(x => x.City).MaximumLength(100);
         RuleFor(x => x.Address).MaximumLength(500);
-        RuleFor(x => x.TimeZone).MaximumLength(100);
+        RuleFor(x => x.TimeZone).MaximumLength(100)
+            .Must(FacilityTimeZone.IsResolvable).WithMessage(FacilityTimeZone.Message);
     }
 }
