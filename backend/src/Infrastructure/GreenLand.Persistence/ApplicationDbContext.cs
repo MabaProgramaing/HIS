@@ -891,6 +891,8 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<VerificationRuleEvaluation> VerificationRuleEvaluations => Set<VerificationRuleEvaluation>();
 
+    public DbSet<CdsDemotionProposal> CdsDemotionProposals => Set<CdsDemotionProposal>();
+
     public DbSet<PatientParameterFreshnessPolicy> PatientParameterFreshnessPolicies => Set<PatientParameterFreshnessPolicy>();
 
     public DbSet<DoseCalculation> DoseCalculations => Set<DoseCalculation>();

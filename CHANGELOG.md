@@ -3,6 +3,77 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-123 · Which loud rules are earning it · 2026-09-23
+
+**The pre-check identified the one way this feature could do harm, and the whole design is built
+around it: a rule with no data is not a rule nobody minds.** Eight of the twelve `CdsRuleKind`
+values — Renal, Age, Pregnancy, Route, Monitoring, Formulary, Controlled, LookAlike — have no
+`ClinicalAlertType` at all. Built naively, the first thing this feature would recommend is demoting
+the renal, pregnancy, controlled and look-alike checks, on no evidence, because none can exist.
+
+- **"No data" is a distinct state from a measured 0%, everywhere.** `OverrideRate` is **null** for a
+  rule that never fired, never zero; every kind gets a row so an absent one cannot read as "fine";
+  and the explanation distinguishes "nothing fired this period" from "nothing can ever fire".
+- **A demotion proposal is impossible without evidence, and the rule lives in two places.**
+  `AlertFatigueRules.ShouldProposeDemotion` returns false for zero fires under *any* threshold, and
+  `CdsDemotionProposal.Raise` throws — so it cannot be reached around the handler. Both are tested.
+- **A high rate on too few fires is not evidence either.** Two overrides out of two is 100% and means
+  nothing; there is a minimum-volume floor beside the rate threshold.
+
+**The pre-check was half right about where the numbers come from, and the correction matters.** It
+says the raw material "is not in Pharmacy" and to read `ClinicalAlert`. For the **coded override
+reasons** that is exactly right and this reads them, with no second pharmacy-side override record.
+But **fire counts and override counts are already pharmacy-side**: HIS-087's
+`VerificationRuleEvaluation` records every rule that judged a signature, with `WasOverridden`, the
+`CdsRuleId` and `CdsRuleVersion` in force. That source is better for this purpose and is the one
+used, because it covers **all twelve kinds** rather than the four with an alert stream, and it is
+already attributed to the rule version. The alert join supplies the reason mix only, and only where
+a stream exists.
+
+- **The `CdsRuleKind` → `ClinicalAlertType` map is written down in one place**, with the eight
+  unmapped kinds named as a set rather than left to be inferred from a missing dictionary entry. A
+  test asserts every kind is *either* mapped *or* named — so a thirteenth kind nobody classified
+  fails immediately.
+- **Severity is the pharmacy's four-value `VerificationIssueSeverity`, and the DTO says so.** The
+  EMR's `ClinicalAlertSeverity` has three values graded differently; this report groups by the scale
+  the rule is actually configured in, because that is the scale a demotion changes.
+- **Evidence is frozen onto the proposal at the version it was measured against.** Counts move with
+  every verification, so a proposal pointing at a live query would change its own justification while
+  a committee read it — and a verification from last month has to stay explicable against last
+  month's rule.
+- **A demotion is a governed change, not a setting somebody turns down.** Accepting carries it out
+  through the ordinary `SaveCdsRuleCommand` path, so the rule gains a new version like any other,
+  and the proposal records which version resulted. A decision needs a reason either way, and a
+  decided proposal cannot be decided twice.
+- **A proposal must make the rule quieter or it is refused.** Raising severity is a different
+  decision with a different burden of proof, and letting it through here would launder it as
+  alert-fatigue work.
+
+- **The report is facility-scoped, and a standing guard is what said so.** `AlertFatigueReportQuery`
+  ends in `ReportQuery` and carries a `Guid? FacilityId`, so `FacilityScopeCoverageTests` failed until
+  it implemented `IPharmacyFacilityScopedQuery` with a **settable** property — `FacilityScopeBehavior`
+  corrects it in place before the handler sees it, so a caller cannot read another site by asking for
+  it. Override rates are governance evidence about how one site’s pharmacists work; cross-site
+  reading takes `pharmacy:orders:cross-facility:read`.
+
+Backend: new `Domain/Entities/Pharmacy/CdsDemotionProposal.cs`; new
+`Features/Pharmacy/Cds/AlertFatigueFeature.cs` (`CdsAlertTypeMap`, `AlertFatigueRules`,
+`AlertFatigueReportQuery`, `ProposeCdsDemotionCommand`, `DecideCdsDemotionCommand`,
+`CdsDemotionProposalsQuery`); new `Configurations/Pharmacy/CdsDemotionProposalConfiguration.cs` with
+one open proposal per kind; four endpoints on `PharmacyCdsController`. Migration
+`AddCdsDemotionProposals`.
+
+Tests: new `CdsAlertFatigueRuleTests` (6), `CdsDemotionProposalTests` (6) and
+`AlertFatigueReportTests` (3) — the null-not-zero rate, a demotion never proposed without data under
+any threshold, a high rate on too few fires, the inclusive threshold, the eight unmapped kinds named
+and every kind classified, the quieter-or-refused rule, the frozen evidence with its rule version,
+a decision needing a reason and refusing to be made twice, an acceptance naming the version it
+produced, and the rollup on an empty database reporting twelve "no data" rows and zero candidates.
+
+Verify: `cd backend && dotnet build GreenLand.slnx -c Release && dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Cds|FullyQualifiedName~AlertFatigue"` — **23/23** (8 before this task).
+
 ## HIS-122 · Turnaround at the tail, and the journey a patient actually waits · 2026-09-23
 
 **The amendment asked which of its five items were already done. Answer: none of them — only the

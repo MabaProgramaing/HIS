@@ -55,4 +55,63 @@ public sealed class PharmacyCdsController(ISender sender) : ControllerBase
         var result = await sender.Send(new AllergyClarificationsQuery(pharmacyOrderId), cancellationToken);
         return result.ToActionResult(this);
     }
+
+    // ---- Alert fatigue (spec §17; HIS-123) --------------------------------------------------------
+
+    /// <summary>
+    /// Every rule kind with its fire count, override rate and the commonest override reason.
+    /// A kind with nothing behind it reports "no data" rather than a measured zero, and cannot be
+    /// proposed for demotion.
+    /// </summary>
+    [HttpGet("alert-fatigue")]
+    public async Task<IActionResult> AlertFatigue(
+        [FromQuery] DateOnly? fromDate,
+        [FromQuery] DateOnly? toDate,
+        [FromQuery] Guid? facilityId,
+        [FromQuery] decimal? overrideRateThreshold,
+        [FromQuery] int? minimumFires,
+        CancellationToken cancellationToken)
+    {
+        // FacilityId is set rather than passed: FacilityScopeBehavior corrects it in place for a
+        // restricted caller, so a request can never read another site by asking for it.
+        var result = await sender.Send(
+            new AlertFatigueReportQuery(fromDate, toDate, overrideRateThreshold, minimumFires) { FacilityId = facilityId },
+            cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>The demotion proposals and where each one got to.</summary>
+    [HttpGet("demotions")]
+    public async Task<IActionResult> Demotions([FromQuery] bool openOnly, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new CdsDemotionProposalsQuery(openOnly), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Proposes that a rule be made quieter. The evidence is re-measured server-side rather than
+    /// taken from the form: a proposal whose numbers can be typed is not evidence.
+    /// </summary>
+    [HttpPost("demotions")]
+    public async Task<IActionResult> ProposeDemotion(
+        ProposeCdsDemotionCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Accepts or declines a proposal. Accepting cuts a new CdsRule version through the ordinary
+    /// governed path, so the change is versioned like any other.
+    /// </summary>
+    [HttpPost("demotions/{id:guid}/decide")]
+    public async Task<IActionResult> DecideDemotion(
+        Guid id, DecideDemotionRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new DecideCdsDemotionCommand(id, request.Accept, request.Notes), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    public sealed record DecideDemotionRequest(bool Accept, string Notes);
 }

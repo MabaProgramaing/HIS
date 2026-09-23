@@ -883,6 +883,8 @@ public interface IApplicationDbContext
 
     DbSet<VerificationRuleEvaluation> VerificationRuleEvaluations { get; }
 
+    DbSet<CdsDemotionProposal> CdsDemotionProposals { get; }
+
     DbSet<PatientParameterFreshnessPolicy> PatientParameterFreshnessPolicies { get; }
 
     DbSet<DoseCalculation> DoseCalculations { get; }
