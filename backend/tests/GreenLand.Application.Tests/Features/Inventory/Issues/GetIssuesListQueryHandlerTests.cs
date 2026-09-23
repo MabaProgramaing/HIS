@@ -5,9 +5,9 @@ using GreenLand.Domain.Entities.Inventory;
 
 namespace GreenLand.Application.Tests.Features.Inventory.Issues;
 
-public class GetIssuesListQueryHandlerTests : IDisposable
+public class GetIssuesListQueryHandlerTests : IAsyncLifetime
 {
-    private readonly SqliteInMemoryFixture _fixture = new();
+    private readonly PostgresFixture _fixture = new();
     private readonly Guid _categoryId;
     private readonly Guid _uomId;
     private readonly Guid _warehouseId;
@@ -43,7 +43,7 @@ public class GetIssuesListQueryHandlerTests : IDisposable
     private async Task PostTransactionAsync(
         InventoryTransactionType type, Guid itemId, Guid warehouseId, decimal quantity, Guid? destinationWarehouseId = null)
     {
-        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
 
         var result = await handler.Handle(
             new PostInventoryTransactionCommand(
@@ -53,7 +53,7 @@ public class GetIssuesListQueryHandlerTests : IDisposable
         Assert.True(result.IsSuccess);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_OnlyReturnsIssueTypeTransactions()
     {
         await PostTransactionAsync(InventoryTransactionType.Receipt, _itemId, _warehouseId, 100m);
@@ -67,7 +67,7 @@ public class GetIssuesListQueryHandlerTests : IDisposable
         Assert.Equal(10m, result.Value.Items[0].Quantity);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_FiltersByWarehouse()
     {
         await PostTransactionAsync(InventoryTransactionType.Receipt, _itemId, _warehouseId, 100m);
@@ -84,7 +84,7 @@ public class GetIssuesListQueryHandlerTests : IDisposable
         Assert.Equal(10m, result.Value.Items[0].Quantity);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_FiltersByItem()
     {
         await PostTransactionAsync(InventoryTransactionType.Receipt, _itemId, _warehouseId, 100m);
@@ -101,7 +101,7 @@ public class GetIssuesListQueryHandlerTests : IDisposable
         Assert.Equal(20m, result.Value.Items[0].Quantity);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_FiltersByDateRange()
     {
         await PostTransactionAsync(InventoryTransactionType.Receipt, _itemId, _warehouseId, 100m);
@@ -122,7 +122,7 @@ public class GetIssuesListQueryHandlerTests : IDisposable
         Assert.Empty(outOfRange.Value.Items);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_Pagination_ReturnsCursorAndRespectsPageSize()
     {
         await PostTransactionAsync(InventoryTransactionType.Receipt, _itemId, _warehouseId, 1000m);
@@ -146,7 +146,7 @@ public class GetIssuesListQueryHandlerTests : IDisposable
         Assert.DoesNotContain(secondPage.Value.Items, i => firstPage.Value.Items.Any(f => f.Id == i.Id));
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_NoIssues_ReturnsEmptyResult()
     {
         await PostTransactionAsync(InventoryTransactionType.Receipt, _itemId, _warehouseId, 100m);
@@ -158,7 +158,7 @@ public class GetIssuesListQueryHandlerTests : IDisposable
         Assert.False(result.Value.HasMore);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_FiltersByDestinationWarehouse_AndResolvesDestinationName()
     {
         await PostTransactionAsync(InventoryTransactionType.Receipt, _itemId, _warehouseId, 100m);
@@ -176,7 +176,7 @@ public class GetIssuesListQueryHandlerTests : IDisposable
         Assert.Equal("Warehouse Two", result.Value.Items[0].DestinationWarehouseName);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_HistoricalRowWithoutStructuredDestination_LeavesDestinationFieldsNull()
     {
         await PostTransactionAsync(InventoryTransactionType.Receipt, _itemId, _warehouseId, 100m);
@@ -191,7 +191,7 @@ public class GetIssuesListQueryHandlerTests : IDisposable
         Assert.Null(result.Value.Items[0].DestinationWarehouseName);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_FiltersByExecutedBy()
     {
         await PostTransactionAsync(InventoryTransactionType.Receipt, _itemId, _warehouseId, 100m);
@@ -215,5 +215,7 @@ public class GetIssuesListQueryHandlerTests : IDisposable
         Assert.Empty(noMatch.Value.Items);
     }
 
-    public void Dispose() => _fixture.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => _fixture.DisposeAsync().AsTask();
 }

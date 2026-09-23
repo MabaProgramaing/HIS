@@ -32,6 +32,8 @@ public sealed record PharmacyQueueItemDto(
     decimal? RequestedQuantity,
     decimal DispensedQuantity,
     decimal? RemainingQuantity,
+    Guid? StockReservationId,
+    decimal? ReservedStockQuantity,
     Guid? PharmacyLocationId,
     string? PharmacyLocationName,
     bool IsControlled,
@@ -108,6 +110,8 @@ internal static class PharmacyQueueProjection
             r.Order.RequestedQuantity,
             r.Order.DispensedQuantity,
             r.Order.RemainingQuantity,
+            r.Order.StockReservationId,
+            r.Order.ReservedStockQuantity,
             r.Order.PharmacyLocationId,
             r.LocationName,
             r.Concept?.IsControlled ?? false,
@@ -259,13 +263,19 @@ public sealed class ResolveOrderMedicationCommandHandler(IUnitOfWork unitOfWork,
         if (order is null)
             return Result.Failure(Error.NotFound("PharmacyOrder.NotFound", "The requested pharmacy order does not exist."));
 
-        var conceptValid = await dbContext.MedicationConcepts.AsNoTracking()
-            .AnyAsync(c => c.Id == request.MedicationConceptId && c.IsActive, cancellationToken);
+        var concept = await dbContext.MedicationConcepts.AsNoTracking()
+            .Where(c => c.Id == request.MedicationConceptId && c.IsActive)
+            .Select(c => new { c.AntimicrobialLevel })
+            .FirstOrDefaultAsync(cancellationToken);
 
-        if (!conceptValid)
+        if (concept is null)
             return Result.Failure(Error.Validation("PharmacyOrder.InvalidMedication", "The selected medication is not an active catalog entry."));
 
         order.ResolveMedication(request.MedicationConceptId);
+
+        // Mapping an unresolved order onto a restricted antimicrobial is the moment stewardship learns
+        // of it (spec §23): intake could not tell, because the order carried no concept then.
+        order.RaiseRestrictedAntimicrobialRequested(concept.AntimicrobialLevel);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();

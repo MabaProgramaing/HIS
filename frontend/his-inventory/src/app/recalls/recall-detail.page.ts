@@ -143,7 +143,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
                     <ng-template #body let-patient>
                       <tr>
                         <td>{{ patient.patientId }}</td>
-                        <td>{{ patient.lotNumber ?? '&mdash;' }}</td>
+                        <td class="inventory-identifier">{{ patient.lotNumber ?? '&mdash;' }}</td>
                         <td class="inventory-numeric">{{ patient.quantity | number: '1.0-4' }}</td>
                         <td>{{ patient.consumedAt | date: 'short' }}</td>
                       </tr>
@@ -171,7 +171,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
                     </ng-template>
                     <ng-template #body let-lot>
                       <tr>
-                        <td>{{ lot.lotNumber ?? '&mdash;' }}</td>
+                        <td class="inventory-identifier">{{ lot.lotNumber ?? '&mdash;' }}</td>
                         <td class="inventory-numeric">{{ lot.quantityBlocked | number: '1.0-4' }}</td>
                       </tr>
                     </ng-template>

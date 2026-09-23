@@ -20,7 +20,8 @@ public sealed class FacilityScopeBehavior<TRequest, TResponse>(ICurrentUserFacil
     {
         if (request is IFacilityScopedReportQuery scoped)
         {
-            var restrictedFacilityId = await facilityScopeResolver.ResolveRestrictedFacilityIdAsync(cancellationToken);
+            var restrictedFacilityId = await facilityScopeResolver.ResolveRestrictedFacilityIdAsync(
+                scoped.CrossFacilityPermissionCode, cancellationToken);
 
             if (restrictedFacilityId is not null)
                 scoped.FacilityId = restrictedFacilityId;

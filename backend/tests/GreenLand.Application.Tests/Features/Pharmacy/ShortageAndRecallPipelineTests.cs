@@ -1,10 +1,13 @@
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Inventory.Replenishment.Queries.GetStockCover;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
+using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.Recalls;
 using GreenLand.Application.Features.Pharmacy.Shortages;
 using GreenLand.Application.Features.Pharmacy.Verification;
 using GreenLand.Application.Tests.TestDoubles;
+using Microsoft.Extensions.Options;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
@@ -21,7 +24,9 @@ namespace GreenLand.Application.Tests.Features.Pharmacy;
 /// </summary>
 public class ShortageAndRecallPipelineTests : IDisposable
 {
-    private readonly SqliteInMemoryFixture _fixture = new();
+    // Postgres since HIS-052: the shortage board reads days of cover through the stock gateway, and
+    // that windows the ledger on CreatedAt -- a DateTimeOffset comparison SQLite cannot translate.
+    private readonly PostgresFixture _fixture = new();
     private readonly FakeCurrentUserService _currentUser = new() { UserId = Guid.NewGuid() };
     private readonly MutableDateTimeProvider _clock = new(new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero));
 
@@ -35,13 +40,18 @@ public class ShortageAndRecallPipelineTests : IDisposable
 
     private GetShortageBoardQueryHandler ShortageBoard() => new(_fixture.DbContext, Gateway());
 
+    private LotSelectionService LotSelection() =>
+        new(_fixture.DbContext, new PharmacyUnitConversionService(_fixture.DbContext), new LotSelectionPolicyResolver(_fixture.DbContext), _clock);
+
     private FinalizeDispenseCommandHandler DispenseHandler() =>
         new(
             _fixture.UnitOfWork, _fixture.DbContext, Gateway(), new ControlledDrugRegistrar(_fixture.DbContext),
-            _fixture.DocumentNumberGenerator, _currentUser, _clock);
+            _fixture.DocumentNumberGenerator, _currentUser, _clock,
+            new PharmacyUnitConversionService(_fixture.DbContext),
+            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock));
 
     private VerifyPharmacyOrderCommandHandler VerifyHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock);
+        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()), PharmacyTestData.Reservations(_fixture, _clock));
 
     private GenerateRecallFollowUpsCommandHandler GenerateFollowUps() =>
         new(_fixture.UnitOfWork, _fixture.DbContext);
@@ -53,7 +63,7 @@ public class ShortageAndRecallPipelineTests : IDisposable
 
     // ---- Shortages ------------------------------------------------------------------------------
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task DeclareShortage_TwiceForTheSameScope_IsRefused()
     {
         var world = await BuildWorldAsync();
@@ -73,7 +83,7 @@ public class ShortageAndRecallPipelineTests : IDisposable
         Assert.Equal("MedicationShortage.AlreadyDeclared", duplicate.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ShortageBoard_ReadsLiveStockAndTheOrdersTheShortageWillBite()
     {
         var world = await BuildWorldAsync(onHandQuantity: 40m);
@@ -96,7 +106,68 @@ public class ShortageAndRecallPipelineTests : IDisposable
         Assert.True(row.HasUsableAlternative);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
+    public async Task ShortageBoard_ShowsDaysOfCover_FromInventoryIssuesAndTheSupplierLeadTime()
+    {
+        var world = await BuildWorldAsync(onHandQuantity: 40m);
+
+        // Sixty issued over the cover window -- two a day -- and one delivery ten days after its order.
+        _fixture.DbContext.InventoryTransactions.Add(
+            InventoryTransaction.Create(InventoryTransactionType.Issue, world.ItemId, world.WarehouseId, 60m));
+
+        var supplier = Supplier.Create("SUP-PH", "Pharma Supplier");
+        _fixture.DbContext.Suppliers.Add(supplier);
+        await _fixture.DbContext.SaveChangesAsync();
+
+        var po = PurchaseOrder.Create("PO-PH-1", supplier.Id, world.WarehouseId);
+        po.AddLine(world.ItemId, 100m);
+        po.Submit();
+        po.Approve();
+        po.Send(_clock.UtcNow.AddDays(-20));
+        _fixture.DbContext.PurchaseOrders.Add(po);
+        await _fixture.DbContext.SaveChangesAsync();
+
+        var receipt = GoodsReceipt.Create(_ => "GRN-PH-1", po.Id, world.WarehouseId, _clock.UtcNow.AddDays(-10));
+        receipt.AddLine(po.Lines.First().Id, world.ItemId, 100m);
+        _fixture.DbContext.GoodsReceipts.Add(receipt);
+        await _fixture.DbContext.SaveChangesAsync();
+
+        await DeclareShortage().Handle(
+            new DeclareShortageCommand(world.ConceptId, ShortageSeverity.Limited, new DateOnly(2026, 6, 1), world.ShortageReasonId),
+            CancellationToken.None);
+
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await ShortageBoard().Handle(new GetShortageBoardQuery(), CancellationToken.None);
+
+        var row = Assert.Single(result.Value);
+
+        Assert.Equal(40m, row.OnHandQuantity);
+        Assert.Equal(20m, row.CoverDays);
+        Assert.Equal(10, row.SupplierLeadTimeDays);
+        // Twenty days of cover against a ten-day lead time: an order placed now lands with a lead time to spare.
+        Assert.Equal(StockCoverStatus.Covered, row.CoverStatus);
+    }
+
+    [RequiresPostgresFact]
+    public async Task ShortageBoard_WithNothingIssued_HasNoCoverFigureAndNoLeadTime()
+    {
+        var world = await BuildWorldAsync(onHandQuantity: 40m);
+
+        await DeclareShortage().Handle(
+            new DeclareShortageCommand(world.ConceptId, ShortageSeverity.Critical, new DateOnly(2026, 6, 1), world.ShortageReasonId),
+            CancellationToken.None);
+
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var row = Assert.Single((await ShortageBoard().Handle(new GetShortageBoardQuery(), CancellationToken.None)).Value);
+
+        Assert.Null(row.CoverDays);
+        Assert.Null(row.SupplierLeadTimeDays);
+        Assert.Equal(StockCoverStatus.Covered, row.CoverStatus);
+    }
+
+    [RequiresPostgresFact]
     public async Task ShortageBoard_WhenTheAlternativeIsAlsoShort_SaysThereIsNoUsableOne()
     {
         var world = await BuildWorldAsync();
@@ -121,7 +192,7 @@ public class ShortageAndRecallPipelineTests : IDisposable
         Assert.True(affected.Shortage.Alternatives.Single().IsAlsoShort);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ResolveShortage_DropsItOffTheBoard()
     {
         var world = await BuildWorldAsync();
@@ -145,7 +216,7 @@ public class ShortageAndRecallPipelineTests : IDisposable
 
     // ---- Substitution ---------------------------------------------------------------------------
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Dispense_AnUngovernedAlternative_IsRefused()
     {
         var world = await BuildWorldAsync(withAlternative: false);
@@ -161,7 +232,7 @@ public class ShortageAndRecallPipelineTests : IDisposable
         Assert.Equal("Dispense.SubstitutionNotGoverned", result.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Dispense_AGovernedAlternativeWithoutAReason_IsRefused()
     {
         var world = await BuildWorldAsync();
@@ -177,7 +248,7 @@ public class ShortageAndRecallPipelineTests : IDisposable
         Assert.Equal("Dispense.SubstitutionReasonRequired", result.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Dispense_AGovernedSubstitution_KeepsWhatWasOrdered()
     {
         var world = await BuildWorldAsync();
@@ -200,7 +271,7 @@ public class ShortageAndRecallPipelineTests : IDisposable
         Assert.Equal(MedicationAlternativeType.ShortageSubstitute, line.SubstitutionType);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Dispense_ASubstitutionThatNeedsThePrescriber_IsRefusedWithoutTheirAgreement()
     {
         var world = await BuildWorldAsync(alternativeRequiresApproval: true);
@@ -231,7 +302,7 @@ public class ShortageAndRecallPipelineTests : IDisposable
 
     // ---- Recall follow-up -------------------------------------------------------------------------
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task GenerateFollowUps_ReachesTheDosesThatAlreadyLeft()
     {
         var world = await BuildWorldAsync();
@@ -260,7 +331,7 @@ public class ShortageAndRecallPipelineTests : IDisposable
         Assert.NotNull(followUp.PatientId);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task GenerateFollowUps_RunTwice_DoesNotDuplicateWork()
     {
         var world = await BuildWorldAsync();
@@ -283,7 +354,7 @@ public class ShortageAndRecallPipelineTests : IDisposable
         Assert.Equal(1, await _fixture.DbContext.RecallFollowUps.AsNoTracking().CountAsync());
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Reconciliation_IsNotCompleteUntilEveryFollowUpIsClosed()
     {
         var world = await BuildWorldAsync();
@@ -321,7 +392,7 @@ public class ShortageAndRecallPipelineTests : IDisposable
         Assert.Equal(0, closed.Value.OpenFollowUps);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task GenerateFollowUps_ForARecallWithNoLots_IsRefused()
     {
         var world = await BuildWorldAsync();

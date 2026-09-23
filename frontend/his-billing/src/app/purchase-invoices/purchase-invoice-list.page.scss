@@ -82,3 +82,9 @@
     text-align: left;
   }
 }
+
+.pinv-page__goods-receipt-link {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+}

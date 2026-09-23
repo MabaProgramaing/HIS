@@ -34,7 +34,10 @@ public static class DependencyInjection
             cfg.AddOpenBehavior(typeof(AuthorizationBehavior<,>));
             cfg.AddOpenBehavior(typeof(BudgetControlBehavior<,>));
             cfg.AddOpenBehavior(typeof(ApproverIdentityBehavior<,>));
+            cfg.AddOpenBehavior(typeof(RequestedFacilityBehavior<,>));
+            cfg.AddOpenBehavior(typeof(ExportCollectBehavior<,>));
             cfg.AddOpenBehavior(typeof(FacilityScopeBehavior<,>));
+            cfg.AddOpenBehavior(typeof(WarehouseScopeBehavior<,>));
             cfg.AddOpenBehavior(typeof(TransactionBehavior<,>));
             cfg.AddOpenBehavior(typeof(AuditLoggingBehavior<,>));
             cfg.AddOpenBehavior(typeof(PerformanceBehavior<,>));
@@ -44,6 +47,30 @@ public static class DependencyInjection
 
         services.AddScoped<ICurrentEmployeeResolver, CurrentEmployeeResolver>();
         services.AddScoped<ICurrentUserFacilityScopeResolver, CurrentUserFacilityScopeResolver>();
+        // The transactional outbox seam (HIS-049 inventory, HIS-059 pharmacy): one staging store per
+        // request, one publisher, one envelope source per module.
+        services.AddScoped<Common.Integration.IOutboxStaging, Common.Integration.OutboxStaging>();
+        services.AddScoped<Common.Integration.IDomainEventOutboxPublisher, Common.Integration.DomainEventOutboxPublisher>();
+        services.AddSingleton<Common.Integration.IIntegrationEnvelopeSource,
+            GreenLand.Application.Features.Inventory.Integration.InventoryEnvelopeSource>();
+        services.AddSingleton<Common.Integration.IIntegrationEnvelopeSource,
+            GreenLand.Application.Features.Pharmacy.Integration.PharmacyEnvelopeSource>();
+        services.AddSingleton<GreenLand.Application.Features.Inventory.Dashboard.Queries.GetNavCounts.NavCountsCache>();
+        // Global search (HIS-063): one provider per searchable kind; the handler runs those of the
+        // requested module the caller may read. A new module adds providers here and nothing else.
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.ItemSearchProvider>();
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.StockLotSearchProvider>();
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.PurchaseOrderSearchProvider>();
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.GoodsReceiptSearchProvider>();
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.SupplierSearchProvider>();
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.MedicationSearchProvider>();
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.PharmacyOrderSearchProvider>();
+        services.AddScoped<Features.Search.ISearchProvider, Features.Search.PatientMedicationProfileSearchProvider>();
+
+        // CSV column maps (HIS-051/069): the API's export filter asks the registry for the row type's map.
+        foreach (var map in Features.Inventory.Exports.InventoryExportMaps.All())
+            services.AddSingleton(map);
+        services.AddSingleton<Common.Export.IExportColumnMapRegistry, Common.Export.ExportColumnMapRegistry>();
         services.AddScoped<IBusinessRuleEvaluationService, BusinessRuleEvaluationService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IPhysicianClinicalStatusProvider, PhysicianClinicalStatusProvider>();
@@ -59,6 +86,38 @@ public static class DependencyInjection
         // The controlled-drug register posts inside the dispense/return transaction, so it is a
         // scoped collaborator rather than a background projector.
         services.AddScoped<IControlledDrugRegistrar, ControlledDrugRegistrar>();
+
+        // Pharmacy quantities reach the ledger in the item's stock unit; the conversion is one scoped
+        // service so a dispense, a return and the form's preview all do the same arithmetic (HIS-071).
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.MedicationCatalog.IPharmacyUnitConversionService,
+            GreenLand.Application.Features.Pharmacy.MedicationCatalog.PharmacyUnitConversionService>();
+
+        // Pharmacy stock read models (HIS-072): the availability cache is process-wide and short-lived;
+        // the worklist evaluator runs inside the event projector's scope.
+        services.AddSingleton<
+            GreenLand.Application.Features.Pharmacy.Stock.IPharmacyAvailabilityCache,
+            GreenLand.Application.Features.Pharmacy.Stock.PharmacyAvailabilityCache>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Stock.IPharmacyStockWorklistEvaluator,
+            GreenLand.Application.Features.Pharmacy.Stock.PharmacyStockWorklistEvaluator>();
+
+        // Lot selection (HIS-073): one evaluation for the suggestion screen and the dispense.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Dispensing.ILotSelectionPolicyResolver,
+            GreenLand.Application.Features.Pharmacy.Dispensing.LotSelectionPolicyResolver>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Dispensing.ILotSelectionService,
+            GreenLand.Application.Features.Pharmacy.Dispensing.LotSelectionService>();
+
+        // Patient-specific stock reservation (HIS-074): pharmacy decides, Inventory holds.
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Dispensing.IPharmacyReservationPolicyResolver,
+            GreenLand.Application.Features.Pharmacy.Dispensing.PharmacyReservationPolicyResolver>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Dispensing.IPharmacyReservationService,
+            GreenLand.Application.Features.Pharmacy.Dispensing.PharmacyReservationService>();
+        services.AddScoped<GreenLand.Application.Features.Pharmacy.Dispensing.ReleaseExpiredPharmacyReservationsJob>();
 
         services.AddSingleton<IBankStatementParser, CsvBankStatementParser>();
 

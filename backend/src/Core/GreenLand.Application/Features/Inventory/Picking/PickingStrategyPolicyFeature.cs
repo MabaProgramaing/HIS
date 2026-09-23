@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -42,18 +43,24 @@ public sealed record SuggestPickLotsQuery(
     Guid ItemId,
     Guid WarehouseId,
     decimal Quantity,
-    int? MinimumShelfLifeDays = null) : IQuery<Result<PickLotSuggestionDto>>, IRequirePermission
+    int? MinimumShelfLifeDays = null) : IQuery<Result<PickLotSuggestionDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:picking:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
-public sealed class SuggestPickLotsQueryHandler(IPickLotSuggestionService suggestionService)
+public sealed class SuggestPickLotsQueryHandler(IApplicationDbContext dbContext, IPickLotSuggestionService suggestionService)
     : IRequestHandler<SuggestPickLotsQuery, Result<PickLotSuggestionDto>>
 {
     public async Task<Result<PickLotSuggestionDto>> Handle(SuggestPickLotsQuery request, CancellationToken cancellationToken)
     {
         if (request.Quantity <= 0)
             return Result.Failure<PickLotSuggestionDto>(Error.Validation("PickSuggestion.InvalidQuantity", "Quantity must be positive."));
+
+        if (!await FacilityScope.ContainsWarehouseAsync(dbContext, request.FacilityId, request.WarehouseId, cancellationToken))
+            return Result.Failure<PickLotSuggestionDto>(Error.NotFound("Warehouse.NotFound", $"Warehouse '{request.WarehouseId}' was not found."));
 
         var suggestion = await suggestionService.SuggestAsync(
             request.ItemId, request.WarehouseId, request.Quantity,
@@ -76,11 +83,13 @@ public sealed record CreatePickingStrategyPolicyCommand(
     Guid? FacilityId = null,
     int? MinimumShelfLifeDays = null,
     bool BlockBelowMinimumShelfLife = false,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:picking-policies:write";
 
     public string EntityName => "PickingStrategyPolicy";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
 }
 
 public sealed class CreatePickingStrategyPolicyCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -140,11 +149,15 @@ public sealed record UpdatePickingStrategyPolicyCommand(
     PickingStrategy Strategy,
     int? MinimumShelfLifeDays,
     bool BlockBelowMinimumShelfLife,
-    string? Notes) : ICommand<Result>, IRequirePermission, IAuditableAction
+    string? Notes) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:picking-policies:write";
 
     public string EntityName => "PickingStrategyPolicy";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PickingStrategyPolicy;
 }
 
 public sealed class UpdatePickingStrategyPolicyCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -174,11 +187,15 @@ public sealed class UpdatePickingStrategyPolicyCommandHandler(IUnitOfWork unitOf
 }
 
 public sealed record DeactivatePickingStrategyPolicyCommand(Guid Id)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:picking-policies:write";
 
     public string EntityName => "PickingStrategyPolicy";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PickingStrategyPolicy;
 }
 
 /// <summary>
@@ -205,7 +222,7 @@ public sealed class DeactivatePickingStrategyPolicyCommandHandler(IUnitOfWork un
 }
 
 public sealed record ListPickingStrategyPoliciesQuery(bool IncludeInactive = false)
-    : IQuery<Result<IReadOnlyList<PickingStrategyPolicyDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<PickingStrategyPolicyDto>>>, IRequirePermission, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:picking-policies:read";
 }

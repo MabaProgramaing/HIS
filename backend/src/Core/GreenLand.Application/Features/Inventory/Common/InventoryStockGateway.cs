@@ -1,5 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Replenishment.Queries.GetStockCover;
+using GreenLand.Application.Features.Inventory.Reservations;
 using GreenLand.Domain.Entities.Inventory;
 using Microsoft.EntityFrameworkCore;
 
@@ -35,7 +37,78 @@ public interface IInventoryStockGateway
 
     /// <summary>Puts previously issued quantity back, referencing the movement it reverses.</summary>
     Task<Result<Guid>> ReturnAsync(StockReturnRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Undoes an issue as a correction (HIS-056): a paired inbound row linked to the issue through
+    /// <see cref="InventoryTransaction.ReversalOfTransactionId"/>, on the same lot at the cost the
+    /// issue carried. Not a receipt and not a patient return -- the ledger reads "this never
+    /// happened", and the lot keeps its place in the FEFO order.
+    /// </summary>
+    Task<Result<Guid>> ReverseIssueAsync(StockIssueReversalRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Days of cover per item and warehouse (HIS-052): on-hand against the recent rate of issue, and the
+    /// supplier's measured lead time. The same reader the inventory replenishment page uses, so the
+    /// pharmacy shortage board shows the figure Inventory would, not a second calculation of it.
+    /// </summary>
+    Task<IReadOnlyList<StockCoverDto>> GetStockCoverAsync(
+        IReadOnlyList<Guid> itemIds, IReadOnlyList<Guid> warehouseIds, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Holds quantity for a business document (HIS-074; spec §8 table "Stock reservation --
+    /// Pharmacy: request/track business reference; Inventory: own reservation effect"). The same
+    /// hard hold the Inventory reservation command posts -- Available to Reserved under the advisory
+    /// lock -- through this port so the caller acts under its own permission. Idempotent on
+    /// <see cref="StockReservationRequest.SourceKey"/>: an active reservation for the same key is
+    /// returned rather than doubled.
+    /// </summary>
+    Task<Result<Guid>> ReserveAsync(StockReservationRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Issues held quantity straight out of the Reserved bucket to whoever it was held for, and
+    /// returns the issue transaction. Idempotent on <see cref="ReservationIssueRequest.SourceKey"/>.
+    /// </summary>
+    Task<Result<Guid>> ConvertReservationToIssueAsync(ReservationIssueRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Gives a reservation's remaining hold back to Available. A reservation that is no longer active is left alone (success).</summary>
+    Task<Result> ReleaseReservationAsync(Guid reservationId, bool expired, CancellationToken cancellationToken);
+
+    /// <summary>The reservation as the ledger knows it, or null.</summary>
+    Task<StockReservationSnapshot?> GetReservationAsync(Guid reservationId, CancellationToken cancellationToken);
 }
+
+/// <param name="SourceKey">Stable per business document; the idempotency key for the hold.</param>
+/// <param name="SourceReferenceType">What the reservation is for, e.g. "PharmacyOrder"; shown to whoever reads the reservation.</param>
+public sealed record StockReservationRequest(
+    Guid ItemId,
+    Guid WarehouseId,
+    decimal Quantity,
+    string SourceKey,
+    string SourceReferenceType,
+    Guid SourceReferenceId,
+    ReservationType Type = ReservationType.Patient,
+    Guid? StockLotId = null,
+    Guid? LocationId = null,
+    DateTimeOffset? ExpiresAt = null,
+    string? Notes = null);
+
+public sealed record ReservationIssueRequest(
+    Guid ReservationId,
+    decimal Quantity,
+    string SourceKey,
+    string? ReasonCode = null);
+
+public sealed record StockReservationSnapshot(
+    Guid Id,
+    string Number,
+    Guid ItemId,
+    Guid WarehouseId,
+    Guid? StockLotId,
+    Guid? LocationId,
+    decimal Quantity,
+    decimal RemainingQuantity,
+    ReservationStatus Status,
+    DateTimeOffset? ExpiresAt);
 
 /// <param name="SourceKey">Stable per business line; the idempotency key for the movement.</param>
 /// <param name="ReasonCode">Short business reason recorded on the ledger row.</param>
@@ -56,6 +129,13 @@ public sealed record StockReturnRequest(
     string? ReasonCode = null,
     Guid? StockLotId = null,
     Guid? LocationId = null);
+
+/// <param name="IssueTransactionId">The <see cref="InventoryTransactionType.Issue"/> row being undone.</param>
+/// <param name="SourceKey">Stable per business line; the idempotency key for the reversal.</param>
+public sealed record StockIssueReversalRequest(
+    Guid IssueTransactionId,
+    string SourceKey,
+    string? ReasonCode = null);
 
 /// <param name="AvailableQuantity">Quantity in <see cref="StockStatus.Available"/> for this lot in this warehouse.</param>
 public sealed record EligibleLot(
@@ -86,6 +166,10 @@ public sealed class InventoryStockGateway(
 
         return await query.SumAsync(b => b.QuantityOnHand, cancellationToken);
     }
+
+    public Task<IReadOnlyList<StockCoverDto>> GetStockCoverAsync(
+        IReadOnlyList<Guid> itemIds, IReadOnlyList<Guid> warehouseIds, CancellationToken cancellationToken) =>
+        StockCoverReader.ReadAsync(dbContext, warehouseIds, itemIds, StockCoverReader.DefaultWindowDays, clock.UtcNow, cancellationToken);
 
     public async Task<IReadOnlyList<EligibleLot>> GetEligibleLotsAsync(
         Guid itemId, Guid warehouseId, DateOnly asOf, CancellationToken cancellationToken)
@@ -217,6 +301,261 @@ public sealed class InventoryStockGateway(
         await InventoryCostProjector.ApplyAsync(dbContext, transaction, cancellationToken);
 
         return Result.Success(transaction.Id);
+    }
+
+    public async Task<Result<Guid>> ReverseIssueAsync(StockIssueReversalRequest request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.SourceKey))
+            return Result.Failure<Guid>(Error.Validation("Stock.MissingSourceKey", "A source key is required so the movement is replay-safe."));
+
+        var existing = await FindExistingAsync(request.SourceKey, InventoryTransactionType.PositiveAdjustment, cancellationToken);
+        if (existing is { } alreadyPosted)
+            return Result.Success(alreadyPosted);
+
+        var original = await dbContext.InventoryTransactions.AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Id == request.IssueTransactionId, cancellationToken);
+
+        if (original is null)
+            return Result.Failure<Guid>(Error.NotFound("Stock.IssueNotFound", "The issue being reversed does not exist."));
+
+        if (original.Type != InventoryTransactionType.Issue)
+            return Result.Failure<Guid>(Error.Conflict("Stock.NotAnIssue", "Only an issue can be reversed through this path."));
+
+        var alreadyReversed = await dbContext.InventoryTransactions.AsNoTracking()
+            .AnyAsync(t => t.ReversalOfTransactionId == original.Id, cancellationToken);
+
+        if (alreadyReversed)
+            return Result.Failure<Guid>(Error.Conflict("Stock.AlreadyReversed", "This issue has already been reversed."));
+
+        await concurrencyLock.AcquireAsync(original.ItemId, original.WarehouseId, cancellationToken);
+
+        // The same shape the ledger's own reversal command posts -- an adjustment of the opposite
+        // direction linked to the original -- but carrying the lot, so the quantity lands back on
+        // the balance it left and FEFO sees it again.
+        var reversal = InventoryTransaction.Create(
+            InventoryTransactionType.PositiveAdjustment,
+            original.ItemId,
+            original.WarehouseId,
+            original.Quantity,
+            original.LocationId,
+            request.SourceKey,
+            request.ReasonCode,
+            reversalOfTransactionId: original.Id,
+            lotNumber: original.LotNumber,
+            expiryDate: original.ExpiryDate,
+            stockLotId: original.StockLotId);
+
+        dbContext.InventoryTransactions.Add(reversal);
+        await StockBalanceProjector.ApplyAsync(dbContext, reversal, cancellationToken);
+
+        // Undoing an issue restores the value the issue took out, not whatever the average has
+        // drifted to since; only when the issue was never costed is there nothing better than the
+        // current average.
+        if (original.UnitCost is { } unitCost && unitCost > 0)
+        {
+            var currency = await dbContext.ItemCostStates.AsNoTracking()
+                .Where(c => c.ItemId == original.ItemId && c.WarehouseId == original.WarehouseId)
+                .Select(c => c.CurrencyCode)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            await InventoryCostProjector.AbsorbAsync(dbContext, reversal, unitCost, currency ?? "JOD", cancellationToken);
+        }
+        else
+        {
+            await InventoryCostProjector.ApplyAsync(dbContext, reversal, cancellationToken);
+        }
+
+        return Result.Success(reversal.Id);
+    }
+
+    public async Task<Result<Guid>> ReserveAsync(StockReservationRequest request, CancellationToken cancellationToken)
+    {
+        if (request.Quantity <= 0)
+            return Result.Failure<Guid>(Error.Validation("Reservation.InvalidQuantity", "Reserved quantity must be positive."));
+
+        if (string.IsNullOrWhiteSpace(request.SourceKey))
+            return Result.Failure<Guid>(Error.Validation("Stock.MissingSourceKey", "A source key is required so the hold is replay-safe."));
+
+        if (request.ExpiresAt is { } expiry && expiry <= clock.UtcNow)
+            return Result.Failure<Guid>(Error.Validation("Reservation.ExpiryInPast", "The expiry must be in the future."));
+
+        // The number doubles as the idempotency key: a replay finds the active reservation it made.
+        var number = "RSV-" + request.SourceKey;
+        var existing = await dbContext.StockReservations.AsNoTracking()
+            .Where(r => r.Number == number && r.Status == ReservationStatus.Active)
+            .Select(r => (Guid?)r.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (existing is { } alreadyHeld)
+            return Result.Success(alreadyHeld);
+
+        await concurrencyLock.AcquireAsync(request.ItemId, request.WarehouseId, cancellationToken);
+
+        var setupError = await ValidateItemAndWarehouseAsync(request.ItemId, request.WarehouseId, request.LocationId, cancellationToken);
+        if (setupError is not null)
+            return Result.Failure<Guid>(setupError);
+
+        if (request.StockLotId is { } lotId)
+        {
+            var lotError = await ValidateLotAsync(lotId, request.ItemId, cancellationToken);
+            if (lotError is not null)
+                return Result.Failure<Guid>(lotError);
+        }
+
+        var available = await ReservationAvailability.AvailableQuantityAsync(
+            dbContext, request.ItemId, request.WarehouseId, request.StockLotId, request.LocationId, cancellationToken);
+
+        if (available < request.Quantity)
+        {
+            return Result.Failure<Guid>(Error.Conflict(
+                "Reservation.InsufficientAvailableStock",
+                $"Cannot reserve {request.Quantity}; only {available} is available and unreserved."));
+        }
+
+        var reservation = StockReservation.Create(
+            _ => number, request.ItemId, request.WarehouseId, request.Quantity, request.Type, ReservationStrength.Hard,
+            request.SourceReferenceId, request.SourceReferenceType, ownerUserId: null,
+            request.StockLotId, request.LocationId, request.ExpiresAt, request.Notes);
+
+        dbContext.StockReservations.Add(reservation);
+        await PostReservationLegsAsync(reservation, request.Quantity, hold: true, cancellationToken);
+
+        return Result.Success(reservation.Id);
+    }
+
+    public async Task<Result<Guid>> ConvertReservationToIssueAsync(ReservationIssueRequest request, CancellationToken cancellationToken)
+    {
+        if (request.Quantity <= 0)
+            return Result.Failure<Guid>(Error.Validation("Stock.InvalidQuantity", "Quantity must be greater than zero."));
+
+        if (string.IsNullOrWhiteSpace(request.SourceKey))
+            return Result.Failure<Guid>(Error.Validation("Stock.MissingSourceKey", "A source key is required so the movement is replay-safe."));
+
+        var existing = await FindExistingAsync(request.SourceKey, InventoryTransactionType.Issue, cancellationToken);
+        if (existing is { } alreadyPosted)
+            return Result.Success(alreadyPosted);
+
+        var reservation = await dbContext.StockReservations.FirstOrDefaultAsync(r => r.Id == request.ReservationId, cancellationToken);
+
+        if (reservation is null)
+            return Result.Failure<Guid>(Error.NotFound("Reservation.NotFound", $"Reservation '{request.ReservationId}' was not found."));
+
+        await concurrencyLock.AcquireAsync(reservation.ItemId, reservation.WarehouseId, cancellationToken);
+
+        var held = await dbContext.StockBalances.AsNoTracking()
+            .Where(b => b.ItemId == reservation.ItemId && b.WarehouseId == reservation.WarehouseId
+                        && b.LocationId == reservation.LocationId && b.StockLotId == reservation.StockLotId
+                        && b.StockStatus == StockStatus.Reserved)
+            .SumAsync(b => b.QuantityOnHand, cancellationToken);
+
+        if (held < request.Quantity)
+        {
+            return Result.Failure<Guid>(Error.Conflict(
+                "Reservation.InsufficientStock", $"Cannot issue {request.Quantity}; only {held} is held for this reservation."));
+        }
+
+        try
+        {
+            reservation.Consume(request.Quantity, clock.UtcNow);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Result.Failure<Guid>(Error.Conflict("Reservation.CannotConsume", ex.Message));
+        }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            return Result.Failure<Guid>(Error.Validation("Reservation.InvalidQuantity", ex.Message));
+        }
+
+        var lot = reservation.StockLotId is { } id
+            ? await dbContext.StockLots.AsNoTracking().FirstOrDefaultAsync(l => l.Id == id, cancellationToken)
+            : null;
+
+        // The same shape as an ordinary issue -- the caller's source key as the reference, the
+        // reservation's bucket as the source -- so the caller's line reconciles to it like any other.
+        var issue = InventoryTransaction.Create(
+            InventoryTransactionType.Issue,
+            reservation.ItemId,
+            reservation.WarehouseId,
+            request.Quantity,
+            reservation.LocationId,
+            request.SourceKey,
+            request.ReasonCode ?? "RESERVATION_ISSUE",
+            lotNumber: lot?.LotNumber,
+            expiryDate: lot?.ExpiryDate,
+            stockLotId: reservation.StockLotId,
+            stockStatus: StockStatus.Reserved);
+
+        dbContext.InventoryTransactions.Add(issue);
+        await StockBalanceProjector.ApplyAsync(dbContext, issue, cancellationToken);
+        await InventoryCostProjector.ApplyAsync(dbContext, issue, cancellationToken);
+        issue.RaiseIssued();
+
+        return Result.Success(issue.Id);
+    }
+
+    public async Task<Result> ReleaseReservationAsync(Guid reservationId, bool expired, CancellationToken cancellationToken)
+    {
+        var reservation = await dbContext.StockReservations.FirstOrDefaultAsync(r => r.Id == reservationId, cancellationToken);
+
+        if (reservation is null)
+            return Result.Failure(Error.NotFound("Reservation.NotFound", $"Reservation '{reservationId}' was not found."));
+
+        if (reservation.Status != ReservationStatus.Active)
+            return Result.Success();
+
+        await concurrencyLock.AcquireAsync(reservation.ItemId, reservation.WarehouseId, cancellationToken);
+
+        var released = reservation.Release(clock.UtcNow, expired);
+        await PostReservationLegsAsync(reservation, released, hold: false, cancellationToken);
+
+        return Result.Success();
+    }
+
+    public async Task<StockReservationSnapshot?> GetReservationAsync(Guid reservationId, CancellationToken cancellationToken)
+    {
+        var r = await dbContext.StockReservations.AsNoTracking().FirstOrDefaultAsync(x => x.Id == reservationId, cancellationToken);
+
+        return r is null
+            ? null
+            : new StockReservationSnapshot(r.Id, r.Number, r.ItemId, r.WarehouseId, r.StockLotId, r.LocationId, r.Quantity, r.RemainingQuantity, r.Status, r.ExpiresAt);
+    }
+
+    /// <summary>
+    /// The paired status move that puts quantity into, or takes it out of, the Reserved bucket -- the
+    /// same two legs <c>ReservationLedger.PostHoldAsync</c> posts for the Inventory command, written
+    /// through the context this port already owns. Total on-hand never changes; only the bucket does.
+    /// </summary>
+    private async Task PostReservationLegsAsync(StockReservation reservation, decimal quantity, bool hold, CancellationToken cancellationToken)
+    {
+        if (quantity <= 0)
+            return;
+
+        var lotNumber = reservation.StockLotId is { } lotId
+            ? await dbContext.StockLots.AsNoTracking().Where(l => l.Id == lotId).Select(l => l.LotNumber).FirstOrDefaultAsync(cancellationToken)
+            : null;
+
+        var (outStatus, inStatus) = hold
+            ? (StockStatus.Available, StockStatus.Reserved)
+            : (StockStatus.Reserved, StockStatus.Available);
+
+        var reason = hold ? "RESERVATION_HOLD" : "RESERVATION_RELEASE";
+
+        var outLeg = InventoryTransaction.Create(
+            InventoryTransactionType.ReservationHold, reservation.ItemId, reservation.WarehouseId, quantity,
+            locationId: reservation.LocationId, referenceNumber: reservation.Number, reasonCode: reason,
+            lotNumber: lotNumber, stockLotId: reservation.StockLotId, stockStatus: outStatus);
+        var inLeg = InventoryTransaction.Create(
+            InventoryTransactionType.ReservationRelease, reservation.ItemId, reservation.WarehouseId, quantity,
+            locationId: reservation.LocationId, referenceNumber: reservation.Number, reasonCode: reason,
+            lotNumber: lotNumber, stockLotId: reservation.StockLotId, stockStatus: inStatus);
+
+        foreach (var transaction in new[] { outLeg, inLeg })
+        {
+            dbContext.InventoryTransactions.Add(transaction);
+            await StockBalanceProjector.ApplyAsync(dbContext, transaction, cancellationToken);
+            await InventoryCostProjector.ApplyAsync(dbContext, transaction, cancellationToken);
+        }
     }
 
     private async Task<Guid?> FindExistingAsync(string sourceKey, InventoryTransactionType type, CancellationToken cancellationToken)

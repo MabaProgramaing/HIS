@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -42,6 +43,7 @@ public sealed class MedicationConceptsController(ISender sender) : ControllerBas
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Create(SaveMedicationConceptCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command with { Id = null }, cancellationToken);
@@ -80,10 +82,38 @@ public sealed class MedicationProductsController(ISender sender) : ControllerBas
         [FromQuery] string? search,
         [FromQuery] bool? isActive,
         [FromQuery] int limit,
+        [FromQuery] Guid? substitutionGroupId,
         CancellationToken cancellationToken)
     {
-        var query = new ListMedicationProductsQuery(medicationConceptId, search, isActive, limit == 0 ? 100 : limit);
+        var query = new ListMedicationProductsQuery(medicationConceptId, search, isActive, limit == 0 ? 100 : limit, substitutionGroupId);
         var result = await sender.Send(query, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>The product a concept is dispensed as by default -- the facility's choice, else the enterprise default, else nothing (spec §5.2).</summary>
+    [HttpGet("preferred")]
+    public async Task<IActionResult> Preferred(
+        [FromQuery] Guid medicationConceptId, [FromQuery] Guid? facilityId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetPreferredMedicationProductQuery(medicationConceptId, facilityId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>The product's unit ladder (stock, package, dispensing, administration) with every conversion factor resolved.</summary>
+    [HttpGet("{id:guid}/units")]
+    public async Task<IActionResult> Units(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetMedicationProductUnitsQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Converts a quantity between the product's units and reports what it comes to in stock units -- the same arithmetic a dispense does.</summary>
+    [HttpGet("{id:guid}/convert")]
+    public async Task<IActionResult> Convert(
+        Guid id, [FromQuery] decimal quantity, [FromQuery] Guid? fromUnitOfMeasureId, [FromQuery] Guid? toUnitOfMeasureId,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ConvertMedicationQuantityQuery(id, quantity, fromUnitOfMeasureId, toUnitOfMeasureId), cancellationToken);
         return result.ToActionResult(this);
     }
 
@@ -122,6 +152,31 @@ public sealed class MedicationProductsController(ISender sender) : ControllerBas
     {
         var query = new SearchPharmacyInventoryItemsQuery(search, includeLinked, limit == 0 ? 20 : limit);
         var result = await sender.Send(query, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    // ---- Substitution groups -----------------------------------------------------------------
+
+    /// <summary>Reference list of substitution groups for the product form's picker (spec §5.2, §7); searched, never loaded whole.</summary>
+    [HttpGet("substitution-groups")]
+    public async Task<IActionResult> ListSubstitutionGroups(
+        [FromQuery] string? search, [FromQuery] bool includeInactive, [FromQuery] int limit, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListMedicationSubstitutionGroupsQuery(search, includeInactive, limit == 0 ? 20 : limit), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("substitution-groups")]
+    public async Task<IActionResult> CreateSubstitutionGroup(SaveMedicationSubstitutionGroupCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command with { Id = null }, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("substitution-groups/{id:guid}")]
+    public async Task<IActionResult> UpdateSubstitutionGroup(Guid id, SaveMedicationSubstitutionGroupCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command with { Id = id }, cancellationToken);
         return result.ToActionResult(this);
     }
 }

@@ -9,9 +9,9 @@ namespace GreenLand.Application.Tests.Features.Inventory.Replenishment;
 /// recommendation accounts for lead time, open orders and reservations; these tests are what makes
 /// that claim true rather than decorative.
 /// </summary>
-public class ReplenishmentPlannerTests : IDisposable
+public class ReplenishmentPlannerTests : IAsyncLifetime
 {
-    private readonly SqliteInMemoryFixture _fixture = new();
+    private readonly PostgresFixture _fixture = new();
     private readonly Guid _categoryId;
     private readonly Guid _uomId;
     private readonly Guid _warehouseId;
@@ -71,7 +71,7 @@ public class ReplenishmentPlannerTests : IDisposable
 
     // ---- §19.1 the basic rule ---------------------------------------------------------------------
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task StockAboveTheReorderPoint_ProducesNoSuggestion()
     {
         SeedParLevel();
@@ -80,7 +80,7 @@ public class ReplenishmentPlannerTests : IDisposable
         Assert.Empty(await PlanAsync());
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task StockAtTheReorderPoint_ProducesASuggestion()
     {
         // At or below, per §19.1 -- not strictly below.
@@ -90,7 +90,7 @@ public class ReplenishmentPlannerTests : IDisposable
         Assert.Single(await PlanAsync());
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task TheSuggestion_RestoresTheTargetLevel()
     {
         SeedParLevel(par: 100m);
@@ -101,7 +101,7 @@ public class ReplenishmentPlannerTests : IDisposable
         Assert.Equal(80m, suggestion.SuggestedQuantity);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task AnInactiveParLevel_IsIgnored()
     {
         var par = StockParLevel.Create(_itemId, _warehouseId, 30m, 100m);
@@ -115,7 +115,7 @@ public class ReplenishmentPlannerTests : IDisposable
 
     // ---- §19.2 the planning inputs ----------------------------------------------------------------
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ReservedStock_CountsAgainstAvailabilityRatherThanTowardsIt()
     {
         // 50 on hand looks comfortable against a reorder point of 30, but 30 of it is spoken for.
@@ -129,7 +129,7 @@ public class ReplenishmentPlannerTests : IDisposable
         Assert.Equal(80m, suggestion.SuggestedQuantity);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task QuantityAlreadyOnOrder_IsDeductedSoTheSameNeedIsNotOrderedTwice()
     {
         SeedParLevel(par: 100m);
@@ -148,7 +148,7 @@ public class ReplenishmentPlannerTests : IDisposable
         Assert.Equal(30m, suggestion.SuggestedQuantity);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task EnoughAlreadyOnOrder_SuppressesTheSuggestionEntirely()
     {
         SeedParLevel(par: 100m);
@@ -164,7 +164,7 @@ public class ReplenishmentPlannerTests : IDisposable
         Assert.Empty(await PlanAsync());
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ADraftPurchaseOrder_DoesNotCountAsOnOrder()
     {
         // Nothing is on its way until the order is approved; treating a draft as supply would leave
@@ -182,7 +182,7 @@ public class ReplenishmentPlannerTests : IDisposable
         Assert.Equal(0m, suggestion.OnOrderQuantity);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task LeadTimeDemand_IncreasesTheQuantityByWhatWillBeUsedWhileWaiting()
     {
         SeedParLevel(par: 100m);
@@ -202,7 +202,7 @@ public class ReplenishmentPlannerTests : IDisposable
         Assert.Equal(90m, suggestion.SuggestedQuantity);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task WithNoRecordedLeadTime_TheSuggestionSaysSoRatherThanGuessing()
     {
         SeedParLevel(par: 100m);
@@ -214,7 +214,7 @@ public class ReplenishmentPlannerTests : IDisposable
         Assert.Equal(0m, suggestion.LeadTimeDemand);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ATransferOut_IsNotCountedAsConsumption()
     {
         // Moving stock to another store is not the hospital using it, and counting it would inflate
@@ -232,7 +232,7 @@ public class ReplenishmentPlannerTests : IDisposable
         Assert.Equal(0m, suggestion.AverageDailyConsumption);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task TheSuggestion_CarriesEveryInputItUsed()
     {
         SeedParLevel(reorderPoint: 30m, par: 100m, safetyStock: 25m);
@@ -249,5 +249,7 @@ public class ReplenishmentPlannerTests : IDisposable
         Assert.Equal(7, suggestion.LeadTimeDays);
     }
 
-    public void Dispose() => _fixture.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => _fixture.DisposeAsync().AsTask();
 }

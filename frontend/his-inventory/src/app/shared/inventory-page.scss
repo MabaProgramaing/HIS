@@ -168,6 +168,13 @@
     font-size: var(--gl-font-size-sm);
     max-width: 28rem;
   }
+
+  // Most empty states say only what is missing; a few offer the way out of it.
+  .inventory-empty__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--gl-space-3);
+  }
 }
 
 // Standalone element classes used directly from templates (.inventory-kpi-grid,

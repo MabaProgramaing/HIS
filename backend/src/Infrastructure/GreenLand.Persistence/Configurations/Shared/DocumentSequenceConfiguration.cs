@@ -10,7 +10,7 @@ public sealed class DocumentSequenceConfiguration : IEntityTypeConfiguration<Doc
     {
         builder.ToTable("DocumentSequences", "shared");
 
-        builder.HasKey(s => new { s.DocumentTypeKey, s.Year });
+        builder.HasKey(s => new { s.DocumentTypeKey, s.Year, s.FacilityId });
 
         builder.Property(s => s.DocumentTypeKey).HasMaxLength(32);
     }

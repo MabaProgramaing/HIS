@@ -60,7 +60,7 @@
   display: flex;
   align-items: center;
   gap: var(--gl-space-3);
-  padding-block: 0.375rem;
+  padding-block: var(--gl-space-2);
 }
 
 .inventory-empty {

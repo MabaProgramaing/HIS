@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.Ledger.DTOs;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +14,7 @@ public sealed class ListInventoryTransactionsQueryHandler(IApplicationDbContext 
         ListInventoryTransactionsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.InventoryTransactions.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, t => t.WarehouseId);
 
         if (request.ItemId is not null)
             query = query.Where(t => t.ItemId == request.ItemId);

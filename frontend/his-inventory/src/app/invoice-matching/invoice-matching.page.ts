@@ -8,11 +8,11 @@ import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DatePickerModule } from 'primeng/datepicker';
-import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InvoiceMatchStatus, MatchingWorklistItem, ThreeWayMatch } from './invoice-matching.models';
 import { InvoiceMatchingService } from './invoice-matching.service';
@@ -35,12 +35,12 @@ const MATCH_SEVERITY: Record<InvoiceMatchStatus, TagSeverity> = {
     ReactiveFormsModule,
     RouterLink,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     DecimalPipe,
     ButtonModule,
     CardModule,
     CheckboxModule,
     DatePickerModule,
-    DialogModule,
     InputTextModule,
     MessageModule,
     TableModule,
@@ -123,11 +123,11 @@ const MATCH_SEVERITY: Record<InvoiceMatchStatus, TagSeverity> = {
         </div>
       </his-inventory-page>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="!!match()"
         (visibleChange)="onMatchDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '60rem' }"
+        size="wide"
+        [readonly]="true"
         [header]="'invoiceMatching.matchDialogTitle' | translate"
       >
         @if (match(); as match) {
@@ -209,17 +209,20 @@ const MATCH_SEVERITY: Record<InvoiceMatchStatus, TagSeverity> = {
             }
           </div>
         }
-      </p-dialog>
+      </his-inventory-form-dialog>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="!!capturing()"
         (visibleChange)="onCaptureDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '34rem' }"
         [header]="'invoiceMatching.captureDialogTitle' | translate"
+        [saving]="submitting()"
+        [submitDisabled]="captureForm.invalid"
+        [submitLabel]="'invoiceMatching.captureInvoice' | translate"
+        (submitted)="submitCapture()"
+        (cancelled)="closeCaptureDialog()"
       >
         @if (capturing(); as row) {
-          <form [formGroup]="captureForm" (ngSubmit)="submitCapture(row)" class="invoice-matching__form">
+          <div [formGroup]="captureForm" class="invoice-matching__form">
             <p class="invoice-matching__capture-target">{{ row.purchaseOrderNumber }}</p>
 
             <label class="inventory-field" for="invoice-number">
@@ -267,25 +270,9 @@ const MATCH_SEVERITY: Record<InvoiceMatchStatus, TagSeverity> = {
                 formControlName="priceTolerance"
               />
             </label>
-
-            <div class="inventory-dialog-actions">
-              <p-button
-                type="button"
-                severity="secondary"
-                [text]="true"
-                [label]="'common.cancel' | translate"
-                (onClick)="closeCaptureDialog()"
-              />
-              <p-button
-                type="submit"
-                [loading]="submitting()"
-                [disabled]="captureForm.invalid"
-                [label]="'invoiceMatching.captureInvoice' | translate"
-              />
-            </div>
-          </form>
+          </div>
         }
-      </p-dialog>
+      </his-inventory-form-dialog>
       `,
   styleUrl: './invoice-matching.page.scss',
 })
@@ -371,8 +358,11 @@ export class InvoiceMatchingPage {
     }
   }
 
-  protected submitCapture(row: MatchingWorklistItem): void {
-    if (this.captureForm.invalid) {
+  protected submitCapture(): void {
+    // The frame's submit sits outside the @if that names the row, so the row is read here.
+    const row = this.capturing();
+
+    if (!row || this.captureForm.invalid) {
       return;
     }
 

@@ -31,31 +31,11 @@
 }
 
 .contract-list__table-wrap {
-  overflow-x: auto;
+  @include layout.table-wrap;
 }
 
 .contract-list__table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--gl-font-size-sm);
-
-  th,
-  td {
-    text-align: left;
-    padding: var(--gl-space-3);
-    border-bottom: 1px solid var(--gl-color-border);
-    vertical-align: middle;
-  }
-
-  th {
-    color: var(--gl-color-text-muted);
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  tbody tr:hover {
-    background: var(--gl-color-surface);
-  }
+  @include layout.table;
 }
 
 .contract-list__row {
@@ -64,42 +44,6 @@
 
 .contract-list__code {
   @include layout.code-cell;
-}
-
-.contract-list__status {
-  display: inline-block;
-  padding: 0.2em 0.6em;
-  border-radius: 999px;
-  font-size: var(--gl-font-size-sm);
-  font-weight: 600;
-
-  &[data-status='Draft'] {
-    background: color-mix(in srgb, var(--gl-color-text-muted) 15%, transparent);
-    color: var(--gl-color-text-muted);
-  }
-
-  &[data-status='Published'],
-  &[data-status='Approved'] {
-    background: color-mix(in srgb, var(--gl-color-success, green) 15%, transparent);
-    color: var(--gl-color-success, green);
-  }
-
-  &[data-status='PendingApproval'],
-  &[data-status='OnHold'] {
-    background: color-mix(in srgb, var(--gl-color-warning) 15%, transparent);
-    color: var(--gl-color-warning);
-  }
-
-  &[data-status='Rejected'],
-  &[data-status='Cancelled'] {
-    background: color-mix(in srgb, var(--gl-color-danger) 15%, transparent);
-    color: var(--gl-color-danger);
-  }
-
-  &[data-status='Closed'] {
-    background: color-mix(in srgb, var(--gl-color-info) 15%, transparent);
-    color: var(--gl-color-info);
-  }
 }
 
 .contract-list__loading {

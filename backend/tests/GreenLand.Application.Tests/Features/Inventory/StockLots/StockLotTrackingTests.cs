@@ -27,7 +27,7 @@ public class StockLotTrackingTests : IDisposable
     }
 
     private PostInventoryTransactionCommandHandler PostHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
 
     [Fact]
     public async Task PostingALottedReceipt_CreatesTheStockLotAndLinksTheTransaction()

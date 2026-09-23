@@ -374,6 +374,9 @@ public static class IdentitySeeder
         ("inventory:purchase-orders:write", "Create, submit, approve, and cancel purchase orders."),
         ("inventory:purchase-orders:update", "Edit a Draft purchase order's header and lines."),
         ("inventory:purchase-orders:amend", "Record a post-approval amendment to a purchase order (versioned, never a silent overwrite)."),
+        ("inventory:asn:read", "View advance shipping notices."),
+        ("inventory:asn:write", "Create, edit, announce and cancel advance shipping notices."),
+        ("inventory:asn:receive", "Raise a goods receipt from an announced shipment."),
         ("inventory:purchase-orders:confirm", "Record a supplier's confirmation of quantities and delivery dates."),
         ("inventory:purchase-orders:close", "Close a purchase order, including closing one with an explained open quantity."),
         ("inventory:goods-receipts:read", "View goods receipts."),
@@ -384,6 +387,7 @@ public static class IdentitySeeder
         ("inventory:transfers:write", "Create warehouse-to-warehouse transfers."),
         ("inventory:reports:read", "View inventory reports (stock overview, movement analysis, shortages)."),
         ("inventory:cost:view", "View inventory cost and stock valuation. Distinct from reports because unit cost is commercially sensitive: seeing what stock is worth is not the same right as seeing how much of it there is."),
+        ("inventory:reports:cross-facility:read", "Read inventory reports across every facility rather than only your own. Without it a report is silently narrowed to the caller's facility, which is the safe default; with it a group-level buyer or auditor sees the whole estate."),
         ("inventory:contracts:read", "View supplier contracts, contract prices, and flagged purchase-order price variances."),
         ("inventory:contracts:write", "Draft supplier contracts, price items, and reprice them with effective dating."),
         ("inventory:contracts:approve", "Activate and terminate supplier contracts -- distinct from drafting them, per segregation of duties."),
@@ -431,6 +435,9 @@ public static class IdentitySeeder
         ("inventory:classification:run", "Run the ABC consumption-value analysis."),
         ("inventory:barcodes:read", "Resolve scanned barcodes and view registered codes."),
         ("inventory:barcodes:write", "Register and retire item barcodes."),
+        ("inventory:rfid:read", "Resolve EPCs and view registered RFID tags and reads."),
+        ("inventory:rfid:write", "Register, bind and retire RFID tags."),
+        ("inventory:rfid:ingest", "Submit batches of RFID reads from a reader."),
         ("inventory:labels:read", "View label templates."),
         ("inventory:labels:write", "Create and configure label templates."),
         ("inventory:coldchain:read", "View temperature readings, excursions, and cold-chain status."),
@@ -438,6 +445,9 @@ public static class IdentitySeeder
         ("inventory:coldchain:review", "Assess whether stock survived a temperature excursion."),
         ("inventory:suppliers:scorecard", "View measured supplier delivery and quality performance."),
         ("inventory:analytics:read", "View inventory KPIs, write-off concentration, and slow-moving stock."),
+        ("inventory:ledger:issue-expired", "Issue stock from an expired lot with a written reason (granted to no role by default)."),
+        ("inventory:alert-rules:read", "View which roles are notified about inventory alerts."),
+        ("inventory:alert-rules:manage", "Create, switch off and delete inventory alert rules."),
         ("inventory:patient-consumption:read", "View patient-level consumption and trace chains (clinical authorization required)."),
         ("inventory:integration:consume", "Accept inbound consumption messages from clinical systems (service-to-service)."),
         ("inventory:procedure-templates:read", "View procedure templates, kits, and material demand."),
@@ -550,7 +560,7 @@ public static class IdentitySeeder
     /// separate from reading the catalog, so segregation of duties can be expressed by role rather
     /// than assumed.
     /// </summary>
-    private static readonly (string Code, string Description)[] PharmacyPermissions =
+    internal static readonly (string Code, string Description)[] PharmacyPermissions =
     [
         ("pharmacy:reference-data:read", "Use pharmacy reference lookups (dose form, storage condition, controlled category) in pharmacy forms."),
         ("pharmacy:locations:read", "View pharmacy service locations and their Inventory warehouse links."),
@@ -565,11 +575,16 @@ public static class IdentitySeeder
         ("pharmacy:alternatives:write", "Maintain therapeutic and generic substitution relationships."),
         ("pharmacy:orders:read", "View the pharmacy order queue and order detail."),
         ("pharmacy:orders:manage", "Map an order to a catalog medication, route it to a pharmacy location, and re-grade its priority."),
+        ("pharmacy:orders:progress", "Move an order along the queue board (HIS-062): start its review, mark it prepared, mark it ready for pickup. Verifying and dispensing stay their own grants -- the board refuses those moves."),
+        ("pharmacy:orders:cross-facility:read", "See the pharmacy queue board across every facility rather than only the orders at your own site's locations. Without it the board is narrowed to the caller's facility, which is the safe default."),
         ("pharmacy:verification:read", "View the pharmacist verification context, history, and prescriber clarifications."),
         ("pharmacy:verification:perform", "Record a pharmacist verification, override findings, and raise or answer prescriber clarifications."),
+        ("pharmacy:verify:override-stale-parameters", "Verify an order although a required patient parameter (weight, renal or hepatic function) is missing or older than the configured limit -- with a reason, per person, never by job title."),
         ("pharmacy:dispensing:read", "View dispenses and dispensable stock lots."),
         ("pharmacy:dispensing:dispense", "Finalize a dispense -- issues stock from Inventory, so it is a distinct grant from reading dispenses."),
         ("pharmacy:dispensing:deliver", "Record the ward hand-off of a dispense."),
+        ("pharmacy:dispense:label", "Render dispense labels (one per line, GS1 DataMatrix) and resolve a scanned label to its dispense line."),
+        ("pharmacy:dispense:reverse", "Reverse a finalized dispense as a correction inside the reversal window: stock restored, charge credited, controlled register entry witnessed."),
         ("pharmacy:returns:read", "View medication returns, waste, and what is still returnable against a dispense."),
         ("pharmacy:returns:record", "Record a medication return -- restocks or destroys stock, so it is a distinct grant from reading returns."),
         ("pharmacy:interventions:read", "View clinical pharmacy interventions and their acceptance statistics."),
@@ -582,11 +597,13 @@ public static class IdentitySeeder
         ("pharmacy:compounding:publish", "Publish or retire a compounding formula version -- only a published version may be produced from, so this is a governance grant."),
         ("pharmacy:compounding:prepare", "Request a compounding order and record the preparation, consuming ingredient stock."),
         ("pharmacy:compounding:release", "Perform the independent final check and release or reject a preparation -- separate from preparing, because a self-check is not a check."),
+        ("pharmacy:stock:read", "View real-time medication availability by pharmacy location (available, reserved, quarantined, damaged, expired, in transit), eligible lots, alternative locations and the low-stock, near-expiry and stock-out worklists -- read only; on-hand quantities are Inventory's to edit."),
         ("pharmacy:shortages:read", "View the medication shortage board and its alternatives."),
         ("pharmacy:shortages:manage", "Declare, revise and resolve a medication shortage -- a governance decision, not a stock reading."),
         ("pharmacy:recalls:read", "View which dispensed doses and compounded batches a recall reached."),
         ("pharmacy:recalls:manage", "Trace a recall to the patients who received it and record retrieval, destruction or contact."),
-        ("pharmacy:analytics:read", "View the pharmacy dashboards, turnaround, consumption and workload analytics.")
+        ("pharmacy:analytics:read", "View the pharmacy dashboards, turnaround, consumption and workload analytics."),
+        ("pharmacy:alerts:read", "See which roles an alertable pharmacy event (recall follow-up, restricted antimicrobial, shortage, controlled-drug discrepancy) is routed to.")
     ];
 
     private const string AdministratorRoleName = "Administrator";
@@ -701,6 +718,7 @@ public static class IdentitySeeder
              "inventory:warehouses:read", "inventory:warehouse-locations:read",
              "inventory:ledger:read", "inventory:issues:read", "inventory:reports:read",
              "inventory:goods-receipts:read", "inventory:goods-receipts:write",
+             "inventory:asn:read", "inventory:asn:receive",
              "inventory:transfers:read", "inventory:transfers:write", "inventory:transfers:receive",
              "inventory:department-requisitions:read",
              "inventory:picking:read", "inventory:picking:write", "inventory:picking:issue",
@@ -708,7 +726,8 @@ public static class IdentitySeeder
              "inventory:adjustments:read", "inventory:adjustments:write",
              "inventory:disposals:read", "inventory:disposals:write",
              "inventory:returns:read", "inventory:returns:write",
-             "inventory:barcodes:read", "inventory:labels:read", "inventory:kanban:signal"]),
+             "inventory:barcodes:read", "inventory:labels:read", "inventory:kanban:signal",
+             "inventory:rfid:read", "inventory:rfid:write"]),
 
         // Raises demand and places orders. Deliberately cannot approve a requisition, award a quotation,
         // approve a contract, or amend/confirm/close a PO -- a buyer who can also approve their own
@@ -722,6 +741,7 @@ public static class IdentitySeeder
              "inventory:rfqs:read", "inventory:rfqs:write",
              "inventory:quotations:read", "inventory:quotations:write",
              "inventory:purchase-orders:read", "inventory:purchase-orders:write", "inventory:purchase-orders:update",
+             "inventory:asn:read", "inventory:asn:write",
              "inventory:contracts:read", "inventory:contracts:write",
              "inventory:invoice-matching:read", "inventory:invoice-matching:write"]),
 
@@ -745,6 +765,7 @@ public static class IdentitySeeder
             ["module:inventory", "inventory:dashboard:read",
              "inventory:items:read", "inventory:warehouses:read", "inventory:stock-lots:read", "inventory:reports:read",
              "inventory:goods-receipts:read", "inventory:goods-receipts:write",
+             "inventory:asn:read", "inventory:asn:receive",
              "inventory:inspect:read", "inventory:inspect:write", "inventory:quarantine:release",
              "inventory:supplier-returns:read", "inventory:supplier-returns:write",
              "inventory:coldchain:read", "inventory:coldchain:record", "inventory:coldchain:review",
@@ -774,7 +795,112 @@ public static class IdentitySeeder
              "inventory:picking-policies:read", "inventory:picking-policies:write",
              "inventory:consignment:read", "inventory:consignment:write",
              "inventory:consignment:consume", "inventory:consignment:settle",
-             "inventory:returns:read", "inventory:returns:post"])
+             "inventory:returns:read", "inventory:returns:post",
+             "inventory:alert-rules:read", "inventory:alert-rules:manage"]),
+
+        // ---- Pharmacy (HIS-058; the first two roles began as HIS-057's alert recipients) ----------
+        //
+        // Four roles, cut along the plan's separation of duties: a technician prepares, a pharmacist
+        // verifies and finalizes, a manager governs the catalogue and the registers, infection
+        // control watches stewardship. PharmacyRoleModelTests holds the line: every pharmacy:* code
+        // is on a role below or listed in IntentionallyUnassignedPharmacyPermissions, and no role may
+        // both perform and check the same act (compounding prepare/release, controlled-drug
+        // count/investigation) -- "nobody checks their own work".
+
+        // Verifies orders, finalizes dispenses, records returns and interventions, does the
+        // controlled-drug counts, and is the independent final check on a compounded preparation.
+        // Does not prepare compounds (that would make the check a self-check) and does not
+        // investigate count variances (the counter cannot close their own variance).
+        ("Pharmacist", "Verifies orders, finalizes dispenses, records returns and interventions, counts controlled drugs and releases compounded preparations.",
+            ["module:pharmacy", "pharmacy:reference-data:read", "pharmacy:locations:read",
+             "pharmacy:medications:read", "pharmacy:products:read", "pharmacy:formulary:read",
+             "pharmacy:alternatives:read",
+             "pharmacy:orders:read", "pharmacy:orders:manage", "pharmacy:orders:progress",
+             "pharmacy:verification:read", "pharmacy:verification:perform",
+             "pharmacy:dispensing:read", "pharmacy:dispensing:dispense", "pharmacy:dispensing:deliver",
+             "pharmacy:dispense:label",
+             "pharmacy:returns:read", "pharmacy:returns:record",
+             "pharmacy:interventions:read", "pharmacy:interventions:record",
+             "pharmacy:controlled:read", "pharmacy:controlled:reconcile",
+             "pharmacy:compounding:read", "pharmacy:compounding:release",
+             "pharmacy:stock:read",
+             "pharmacy:shortages:read", "pharmacy:recalls:read", "pharmacy:analytics:read",
+             "pharmacy:alerts:read"]),
+
+        // Prepares: fills under a pharmacist's verification, hands dispenses to the ward, prints
+        // labels, does the shift counts, compounds what a formula says. Never verifies, never
+        // finalizes a dispense, never releases a preparation -- those are the pharmacist's checks on
+        // the technician's work.
+        ("Pharmacy Technician", "Prepares and delivers dispenses, prints labels, counts controlled drugs and compounds preparations under a pharmacist's check.",
+            ["module:pharmacy", "pharmacy:reference-data:read", "pharmacy:locations:read",
+             "pharmacy:medications:read", "pharmacy:products:read",
+             "pharmacy:orders:read", "pharmacy:orders:progress",
+             "pharmacy:dispensing:read", "pharmacy:dispensing:deliver",
+             "pharmacy:dispense:label",
+             "pharmacy:returns:read",
+             "pharmacy:controlled:read", "pharmacy:controlled:reconcile",
+             "pharmacy:compounding:read", "pharmacy:compounding:prepare",
+             "pharmacy:stock:read",
+             "pharmacy:shortages:read", "pharmacy:recalls:read"]),
+
+        // Governs: the medication catalogue, products, locations, formulary and substitution rules,
+        // formula authoring and publication, shortages, recalls, controlled-drug investigations and
+        // who is alerted about what. Reads the operational screens; does not count (would collide
+        // with investigating) and does not verify or dispense. The alert rules live on the inventory
+        // settings page, hence the module:inventory entry.
+        ("Pharmacy Manager", "Governs the medication catalogue, formulary, compounding formulas, shortages, recalls, controlled-drug investigations and alert routing.",
+            ["module:pharmacy", "pharmacy:reference-data:read",
+             "pharmacy:locations:read", "pharmacy:locations:write",
+             "pharmacy:medications:read", "pharmacy:medications:write",
+             "pharmacy:products:read", "pharmacy:products:write",
+             "pharmacy:formulary:read", "pharmacy:formulary:govern",
+             "pharmacy:alternatives:read", "pharmacy:alternatives:write",
+             "pharmacy:orders:read", "pharmacy:orders:cross-facility:read", "pharmacy:verification:read",
+             "pharmacy:dispensing:read", "pharmacy:returns:read", "pharmacy:interventions:read",
+             "pharmacy:controlled:read", "pharmacy:controlled:investigate",
+             "pharmacy:compounding:read", "pharmacy:compounding:author", "pharmacy:compounding:publish",
+             "pharmacy:analytics:read", "pharmacy:stock:read",
+             "pharmacy:shortages:read", "pharmacy:shortages:manage",
+             "pharmacy:recalls:read", "pharmacy:recalls:manage",
+             "pharmacy:alerts:read",
+             "module:inventory", "inventory:dashboard:read",
+             "inventory:alert-rules:read", "inventory:alert-rules:manage"]),
+
+        // Antimicrobial stewardship and outbreak follow-up: sees the queue and the recall trace, acts
+        // on neither directly -- the authorization is recorded by the verifying pharmacist.
+        ("Infection Control", "Antimicrobial stewardship and recall follow-up oversight.",
+            ["module:pharmacy", "pharmacy:reference-data:read", "pharmacy:medications:read",
+             "pharmacy:orders:read", "pharmacy:verification:read",
+             "pharmacy:recalls:read", "pharmacy:shortages:read", "pharmacy:analytics:read",
+             "pharmacy:alerts:read"])
+    ];
+
+    /// <summary>
+    /// Pharmacy codes deliberately held by no baseline role (HIS-058). Each is an authorized
+    /// exception granted per person and audited, never bundled into a job title.
+    /// PharmacyRoleModelTests asserts every pharmacy code is either reachable from a baseline role
+    /// or listed here.
+    /// </summary>
+    internal static readonly string[] IntentionallyUnassignedPharmacyPermissions =
+    [
+        // Verifying an order although a required patient parameter is stale (HIS-055): a documented
+        // clinical override per verification, not something a job title carries.
+        "pharmacy:verify:override-stale-parameters",
+        // Reversing a finalized dispense as a correction (HIS-056): undoes stock, charge and register
+        // in one act, so it is granted per person to a named senior pharmacist.
+        "pharmacy:dispense:reverse",
+    ];
+
+    /// <summary>
+    /// Non-pharmacy codes a pharmacy role may carry, with the reason. PharmacyRoleModelTests refuses
+    /// anything else, so a copy-paste from an inventory role cannot quietly give a pharmacist stock
+    /// authority.
+    /// </summary>
+    internal static readonly string[] PharmacyRoleCrossModuleAllowance =
+    [
+        // The shared alert rules (HIS-041/057) are managed on the inventory settings page.
+        "module:inventory", "inventory:dashboard:read",
+        "inventory:alert-rules:read", "inventory:alert-rules:manage",
     ];
 
     /// <summary>
@@ -791,10 +917,19 @@ public static class IdentitySeeder
         // Overrides. Each exists to break a rule the role model otherwise enforces, so it is granted
         // per person and audited, never bundled into a job title.
         "inventory:quotations:award-expired",
+        // Issuing an expired lot from the manual ledger page (HIS-046): a clinical decision written
+        // down per posting, never something a job title carries.
+        "inventory:ledger:issue-expired",
+        // Deliberately unassigned: every seeded role belongs to one facility, so granting this by
+        // job title would quietly undo the scoping it exists to lift. A group buyer or an auditor
+        // gets it per person.
+        "inventory:reports:cross-facility:read",
         "inventory:picking:override",
 
         // Machine-to-machine: the integration inbox consumer is a service account, not a person.
         "inventory:integration:consume",
+        // Reader estates post their own sightings; a person never submits a batch of RFID reads.
+        "inventory:rfid:ingest",
 
         // Clinical data reached through an inventory door. It belongs to whoever owns patient-record
         // access, so no supply-chain role grants it.

@@ -61,6 +61,10 @@ public static class AuditEventTypes
     /// on-screen report reads which stay out of scope for this log by design (see <c>IAuditableAction</c>'s
     /// own doc comment).</summary>
     public const string HrReportExported = "hr.report.exported";
+
+    /// <summary>An inventory list exported as a file (<c>?format=csv</c>): the filtered, facility-scoped rows leaving the
+    /// system in portable form, with the endpoint, the query string and the row count in the metadata.</summary>
+    public const string InventoryExport = "inventory.export";
 }
 
 public static class AuditResults

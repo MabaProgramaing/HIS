@@ -130,15 +130,24 @@ public sealed class CreateGoodsReceiptCommandHandler(
             request.ColdChainIntact,
             request.Notes);
 
+        // How much over the ordered quantity this delivery may run. Absent a policy the ceiling stays
+        // exactly what it always was -- ordered plus bonus -- so nothing changes for anyone who has
+        // not asked for a tolerance.
+        var tolerance = await ReceiptToleranceResolver.ResolveAsync(
+            dbContext, purchaseOrder.SupplierId, purchaseOrder.WarehouseId, cancellationToken);
+
         // The over-receipt check is per PO line, not per batch: several lots against one ordered
         // line together consume that line's remaining quantity.
         foreach (var group in request.Lines.Select((input, index) => (input, index)).GroupBy(x => x.input.PurchaseOrderLineId))
         {
             var groupQuantity = group.Sum(x => effectiveQuantities[x.index]);
 
+            var orderedQuantity = purchaseOrder.Lines.First(l => l.Id == group.Key).MaxReceivableQuantity;
+            var ceiling = tolerance?.CeilingFor(orderedQuantity);
+
             try
             {
-                purchaseOrder.RecordReceipt(group.Key, groupQuantity);
+                purchaseOrder.RecordReceipt(group.Key, groupQuantity, ceiling);
             }
             catch (InvalidOperationException ex)
             {

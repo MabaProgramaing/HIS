@@ -1,11 +1,10 @@
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
@@ -14,8 +13,10 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
+import { ListExportRequest } from '../shared/list-export.service';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
@@ -28,6 +29,7 @@ import {
   RecallClassification,
   RecallImpact,
   RecallSource,
+  RecallSummary,
 } from './recall.models';
 import { RecallService } from './recall.service';
 
@@ -54,11 +56,11 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     InventoryListPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
-    DialogModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
@@ -85,7 +87,15 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
               <span class="inventory-kpi-card__icon"><i class="pi pi-megaphone" aria-hidden="true"></i></span>
               {{ 'recalls.kpiActive' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">{{ activeCount() ?? '—' }}</span>
+            <span class="inventory-kpi-card__value">{{ summary()?.openRecalls ?? '—' }}</span>
+          </div>
+
+          <div class="inventory-kpi-card">
+            <span class="inventory-kpi-card__label">
+              <span class="inventory-kpi-card__icon"><i class="pi pi-list" aria-hidden="true"></i></span>
+              {{ 'recalls.kpiTotal' | translate }}
+            </span>
+            <span class="inventory-kpi-card__value">{{ summary()?.totalRecalls ?? '—' }}</span>
           </div>
 
           <div class="inventory-kpi-card">
@@ -93,7 +103,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
               <span class="inventory-kpi-card__icon"><i class="pi pi-ban" aria-hidden="true"></i></span>
               {{ 'recalls.kpiBlocked' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">{{ kpis().blocked }}</span>
+            <span class="inventory-kpi-card__value">{{ summary()?.quantityBlocked ?? '—' }}</span>
           </div>
 
           <div class="inventory-kpi-card">
@@ -101,7 +111,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
               <span class="inventory-kpi-card__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
               {{ 'recalls.kpiLots' | translate }}
             </span>
-            <span class="inventory-kpi-card__value">{{ kpis().lots }}</span>
+            <span class="inventory-kpi-card__value">{{ summary()?.batchesAffected ?? '—' }}</span>
           </div>
         </div>
 
@@ -112,6 +122,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
         [hasMore]="hasMore()"
         [error]="loadError()"
         [filterSummary]="filterSummary()"
+        [exportRequest]="exportRequest()"
         (loadMore)="loadMore()"
         (retry)="reload()"
         (clearFilters)="clearFilters()"
@@ -218,14 +229,17 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
 
       </his-inventory-page>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="creating()"
         (visibleChange)="onCreateDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '34rem' }"
         [header]="'recalls.createDialogTitle' | translate"
+        [saving]="submitting()"
+        [submitDisabled]="createForm.invalid"
+        [submitLabel]="'recalls.create' | translate"
+        (submitted)="submitCreate()"
+        (cancelled)="closeCreateDialog()"
       >
-        <form [formGroup]="createForm" (ngSubmit)="submitCreate()" class="recall-list__form">
+        <div [formGroup]="createForm" class="recall-list__form">
           <label class="inventory-field" for="recall-item">
             {{ 'common.item' | translate }}
             <p-select
@@ -279,30 +293,14 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
           <p-message severity="info" [closable]="false">
             {{ 'recalls.createHint' | translate }}
           </p-message>
+        </div>
+      </his-inventory-form-dialog>
 
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeCreateDialog()"
-            />
-            <p-button
-              type="submit"
-              [loading]="submitting()"
-              [disabled]="createForm.invalid"
-              [label]="'recalls.create' | translate"
-            />
-          </div>
-        </form>
-      </p-dialog>
-
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="impact() !== null"
         (visibleChange)="onImpactDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '46rem' }"
+        size="wide"
+        [readonly]="true"
         [header]="'recalls.impactDialogTitle' | translate"
       >
         @if (impact(); as report) {
@@ -321,7 +319,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
               </ng-template>
               <ng-template #body let-lot>
                 <tr>
-                  <td>{{ lot.lotNumber ?? '—' }}</td>
+                  <td class="inventory-identifier">{{ lot.lotNumber ?? '—' }}</td>
                   <td>{{ lot.quantityBlocked | number: '1.0-4' }}</td>
                 </tr>
               </ng-template>
@@ -347,7 +345,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
                 <ng-template #body let-patient>
                   <tr>
                     <td>{{ patient.patientId }}</td>
-                    <td>{{ patient.lotNumber ?? '—' }}</td>
+                    <td class="inventory-identifier">{{ patient.lotNumber ?? '—' }}</td>
                     <td>{{ patient.quantity | number: '1.0-4' }}</td>
                     <td>{{ patient.consumedAt | date: 'short' }}</td>
                   </tr>
@@ -356,7 +354,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
             }
           </div>
         }
-      </p-dialog>
+      </his-inventory-form-dialog>
       `,
   styleUrl: './recall-list.page.scss',
 })
@@ -441,28 +439,29 @@ export class RecallListPage {
     this.items().map((item) => ({ value: item.id, label: `${item.code} — ${item.name}` })),
   );
 
-  /** An active recall is the urgent case; blocked quantity says how much stock it caught. */
-  /** How many recalls are Active in total, from the API rather than from the rows on screen. */
-  protected readonly activeCount = signal<number | undefined>(undefined);
-
   /**
-   * Blocked quantity and affected batches stay counted over the loaded rows, and stay labelled that
-   * way, because they are sums rather than counts: the API can say how many recalls match a filter,
-   * not how much stock they blocked between them. Answering that properly needs a summary endpoint
-   * of its own -- until then, a number honestly labelled beats a total that is quietly partial.
+   * The header figures, counted by the API over every recall the current filters match rather than
+   * over the rows loaded so far: an open count, and the blocked quantity and batches those recalls
+   * add up to between them.
    */
-  protected readonly kpis = computed(() => {
-    const rows = this.recalls();
-    return {
-      blocked: rows.reduce((sum, r) => sum + r.totalQuantityBlocked, 0),
-      lots: rows.reduce((sum, r) => sum + r.affectedLotCount, 0),
-    };
-  });
+  protected readonly summary = signal<RecallSummary | undefined>(undefined);
 
   private nextCursor: string | null = null;
   private searchDebounce: number | undefined;
 
+  /** The same list and filters the page loads, for the frame's Export CSV. */
+  protected readonly exportRequest = computed<ListExportRequest>(() => ({
+    path: '/inventory/recalls',
+    name: 'recalls',
+    params: { search: this.search() || undefined, status: this.statusFilter() ?? undefined, classification: this.classificationFilter() ?? undefined },
+  }));
+
   constructor() {
+    // A dashboard tile (HIS-061) arrives with the filter it promised in the URL.
+    const status = inject(ActivatedRoute).snapshot.queryParamMap.get('status') as ProductRecallStatus | null;
+    if (status && RECALL_STATUSES.includes(status)) {
+      this.statusFilter.set(status);
+    }
     this.load(true);
     this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
   }
@@ -626,17 +625,17 @@ export class RecallListPage {
     });
   }
 
-  /**
-   * Asks how many recalls are Active in total, ignoring whatever the person is currently filtering
-   * by. That is the point of the tile: "is anything live right now" is a question about the
-   * facility, not about the current view.
-   */
-  private loadActiveCount(): void {
-    this.recallService.list(null, null, { status: 'Active' }).subscribe({
-      next: (page) => this.activeCount.set(page.totalCount),
-      // The list itself reports any real failure; a blank tile is enough here.
-      error: () => undefined,
-    });
+  private loadSummary(): void {
+    this.recallService
+      .summary(this.search() || null, {
+        status: this.statusFilter(),
+        classification: this.classificationFilter(),
+      })
+      .subscribe({
+        next: (summary) => this.summary.set(summary),
+        // The list itself reports any real failure; blank tiles are enough here.
+        error: () => undefined,
+      });
   }
 
   protected clearFilters(): void {
@@ -660,7 +659,7 @@ export class RecallListPage {
     this.loading.set(true);
 
     if (reset) {
-      this.loadActiveCount();
+      this.loadSummary();
     }
 
     this.recallService

@@ -1,5 +1,5 @@
-using GreenLand.Application.Common.Integration;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.PatientConsumption.Commands.RecordClinicalConsumption;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -31,72 +31,25 @@ public sealed record ClinicalConsumptionMessage(
     string? CorrelationId = null);
 
 /// <summary>
-/// Translates an inbound clinical message into the inventory command that applies it (spec §12.2,
-/// Appendix B).
+/// Hands an inbound clinical message to the pipeline (spec §12.2, Appendix B).
 ///
 /// This is the whole inventory-side integration surface: EMR, Pharmacy, OR, and Lab call it, and
-/// nothing in this module reaches back into them. Today it is invoked directly by the API endpoint;
-/// when a real async transport arrives, the transport's consumer calls this same adapter, so the
-/// contract does not change. The <see cref="NoOpClinicalConsumptionAdapter"/> below proves the shape
-/// without touching stock, which is what lets the contract be exercised before any sender exists.
+/// nothing in this module reaches back into them. The API endpoint sends the command itself; when a
+/// real async transport arrives, the transport's consumer calls this adapter, which sends the same
+/// command, so the contract does not change and the transport gets the same validation, permission
+/// check, transaction and audit row the endpoint gets. The <see cref="NoOpClinicalConsumptionAdapter"/>
+/// below proves the shape without touching stock, which is what lets the contract be exercised before
+/// any sender exists.
 /// </summary>
 public interface IClinicalConsumptionAdapter
 {
     Task<Result<Guid>> HandleAsync(ClinicalConsumptionMessage message, CancellationToken cancellationToken = default);
 }
 
-public sealed class ClinicalConsumptionAdapter(ISender sender, ILogger<ClinicalConsumptionAdapter> logger)
-    : IClinicalConsumptionAdapter
+public sealed class ClinicalConsumptionAdapter(ISender sender) : IClinicalConsumptionAdapter
 {
-    public async Task<Result<Guid>> HandleAsync(
-        ClinicalConsumptionMessage message, CancellationToken cancellationToken = default)
-    {
-        var input = new RecordConsumptionInput(
-            message.ItemId,
-            message.Quantity,
-            message.SourceWarehouseId,
-            message.ConsumedAt,
-            message.StockLotId,
-            message.StockSerialId,
-            message.ConfirmedByActorId,
-            message.PatientId,
-            message.EncounterId,
-            message.AdmissionId,
-            message.ProcedureId,
-            message.DepartmentId,
-            message.OrderingProviderId,
-            message.CostCenterReference,
-            message.ReferenceNumber,
-            message.CorrelationId ?? message.MessageId);
-
-        // Pharmacy dispenses take the stricter path: the batch is checked against recall and expiry
-        // before anything is deducted (spec §13.2).
-        var isPharmacy = string.Equals(message.SourceSystem, "pharmacy", StringComparison.OrdinalIgnoreCase);
-
-        var result = isPharmacy
-            ? await sender.Send(new RecordPharmacyDispenseConsumptionCommand(message.MessageId, input), cancellationToken)
-            : await sender.Send(
-                new RecordPatientConsumptionCommand(message.MessageId, input, ResolveSource(message.SourceSystem)),
-                cancellationToken);
-
-        if (result.IsFailure)
-        {
-            logger.LogWarning(
-                "Clinical consumption message {MessageId} from {SourceSystem} was rejected: {Error}",
-                message.MessageId, message.SourceSystem, result.FirstError.Message);
-        }
-
-        return result;
-    }
-
-    private static Domain.Entities.Inventory.ConsumptionSource ResolveSource(string sourceSystem) =>
-        sourceSystem?.ToLowerInvariant() switch
-        {
-            "or" or "theatre" or "operatingroom" => Domain.Entities.Inventory.ConsumptionSource.OperatingRoom,
-            "lab" or "laboratory" => Domain.Entities.Inventory.ConsumptionSource.Laboratory,
-            "pharmacy" => Domain.Entities.Inventory.ConsumptionSource.Pharmacy,
-            _ => Domain.Entities.Inventory.ConsumptionSource.Emr,
-        };
+    public Task<Result<Guid>> HandleAsync(ClinicalConsumptionMessage message, CancellationToken cancellationToken = default) =>
+        sender.Send(new RecordClinicalConsumptionCommand(message), cancellationToken);
 }
 
 /// <summary>

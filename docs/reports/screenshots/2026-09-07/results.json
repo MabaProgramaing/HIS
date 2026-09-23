@@ -1,0 +1,75 @@
+{
+  "results": [
+    {
+      "name": "03-dashboard",
+      "route": "/dashboard",
+      "problems": []
+    },
+    {
+      "name": "04-items",
+      "route": "/items",
+      "problems": []
+    },
+    {
+      "name": "05-requisitions",
+      "route": "/requisitions",
+      "problems": []
+    },
+    {
+      "name": "06-purchase-orders",
+      "route": "/purchase-orders",
+      "problems": []
+    },
+    {
+      "name": "07-quality-inspections",
+      "route": "/quality-inspections",
+      "problems": []
+    },
+    {
+      "name": "08-replenishment",
+      "route": "/replenishment",
+      "problems": []
+    },
+    {
+      "name": "09-procedure-templates",
+      "route": "/procedure-templates",
+      "problems": []
+    },
+    {
+      "name": "10-picking-policies",
+      "route": "/picking-policies",
+      "problems": []
+    },
+    {
+      "name": "11-warehouses",
+      "route": "/warehouses",
+      "problems": []
+    },
+    {
+      "name": "12-returns",
+      "route": "/returns",
+      "problems": []
+    },
+    {
+      "name": "13-analytics",
+      "route": "/analytics",
+      "problems": []
+    },
+    {
+      "name": "14-classification",
+      "route": "/classification",
+      "problems": []
+    },
+    {
+      "name": "15-supplier-scorecards",
+      "route": "/supplier-scorecards",
+      "problems": []
+    },
+    {
+      "name": "16-not-found",
+      "route": "/this-route-does-not-exist",
+      "problems": []
+    }
+  ],
+  "problems": []
+}

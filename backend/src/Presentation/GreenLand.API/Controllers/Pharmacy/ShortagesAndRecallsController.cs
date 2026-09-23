@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Pharmacy.Recalls;
 using GreenLand.Application.Features.Pharmacy.Shortages;
 using GreenLand.Domain.Entities.Pharmacy;
@@ -43,6 +44,7 @@ public sealed class MedicationShortagesController(ISender sender) : ControllerBa
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Declare(DeclareShortageCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

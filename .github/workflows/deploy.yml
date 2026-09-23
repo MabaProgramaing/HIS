@@ -22,14 +22,22 @@ env:
   PUBLIC_HOST: greenland.mabahosting.com
 
 jobs:
-  # Images are built ON THE RUNNER and shipped to the server as a tarball. The server used to
-  # build them itself, but the grown codebase made csc exceed the box's RAM — the OOM killer
-  # ended csc with exit 137 on three consecutive deploys (2026-08-30/31), and even a sequential
-  # build swap-thrashed the Persistence compile to ~33 minutes. The runner builds both images in
-  # a few minutes; the server only loads and runs them.
-  deploy:
-    name: Deploy to maba-prod
-    runs-on: ubuntu-latest
+  # Where the images get built is a repository variable, not a code change (HIS-060):
+  #
+  #   BUILD_ON_HOSTED unset/false  -> `build` runs on the self-hosted runner (the production box).
+  #                                   The Dockerfile's memory-frugal publish (single MSBuild node,
+  #                                   in-process compiler, GC hard-capped at 60% of RAM) is what
+  #                                   keeps csc from being OOM-killed there, as it was on
+  #                                   2026-08-30/31 and again on 2026-09-14 (exit 255 with no
+  #                                   compiler error, mid-way through GreenLand.Persistence).
+  #   BUILD_ON_HOSTED == 'true'    -> `build` runs on ubuntu-latest and ships both images to the
+  #                                   box as a tarball artifact; the box never compiles at all.
+  #
+  # Either way `deploy` runs on the box and only loads/starts containers.
+  build:
+    name: Build images
+    runs-on: ${{ vars.BUILD_ON_HOSTED == 'true' && 'ubuntu-latest' || 'self-hosted' }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -37,14 +45,51 @@ jobs:
         working-directory: frontend
         run: grep -rl 'his.greenland.com' --include=environment.ts . | xargs -r sed -i "s#his.greenland.com#${{ env.PUBLIC_HOST }}#g"
 
+      # A self-hosted runner keeps its build cache between deploys; dangling layers from every
+      # previous compile are disk the box does not have to spare, and BuildKit's cache metadata is
+      # memory it does not have to spare either.
+      - name: Reclaim build cache on the box
+        if: vars.BUILD_ON_HOSTED != 'true'
+        run: docker builder prune -f
+
       # Tags must match what `docker compose up` in APP_DIR (project name greenland-his)
-      # resolves for services api/frontend, so up -d finds the loaded images without building.
-      - name: Build images on the runner
+      # resolves for services api/frontend, so up -d finds the images without building.
+      # The publish step prints its peak resident set ("Maximum resident set size") - that figure
+      # is the box's real headroom; see README "Deploying".
+      - name: Build images
         run: |
           docker build -t greenland-his-api:latest -f backend/src/Presentation/GreenLand.API/Dockerfile backend
           docker build -t greenland-his-frontend:latest frontend
+
+      - name: Package images for the box
+        if: vars.BUILD_ON_HOSTED == 'true'
+        run: |
           docker save greenland-his-api:latest greenland-his-frontend:latest | gzip > images.tar.gz
           ls -lh images.tar.gz
+
+      - name: Upload image tarball
+        if: vars.BUILD_ON_HOSTED == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: greenland-his-images
+          path: images.tar.gz
+          retention-days: 1
+          if-no-files-found: error
+
+  deploy:
+    name: Deploy to maba-prod
+    needs: build
+    runs-on: self-hosted
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download image tarball
+        if: vars.BUILD_ON_HOSTED == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: greenland-his-images
+          path: .
 
       - name: Prepare server directory
         uses: appleboy/ssh-action@v1.0.3
@@ -56,17 +101,49 @@ jobs:
           script: |
             set -e
             mkdir -p "${{ env.APP_DIR }}"
-            # Source no longer travels to the server; drop any old copies and stale bundles.
-            rm -rf "${{ env.APP_DIR }}/backend" "${{ env.APP_DIR }}/frontend" "${{ env.APP_DIR }}/docker-compose.yml" "${{ env.APP_DIR }}/images.tar.gz"
+            # Source no longer travels to the server; drop any old copies and stale bundles. Only the
+            # compose file and the two migration scripts under deploy/ are uploaded fresh each run.
+            rm -rf "${{ env.APP_DIR }}/backend" "${{ env.APP_DIR }}/frontend" "${{ env.APP_DIR }}/docker-compose.yml" "${{ env.APP_DIR }}/images.tar.gz" "${{ env.APP_DIR }}/deploy"
 
-      - name: Upload compose file and images
+      - name: Upload compose file
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.SERVER_PORT || 22 }}
-          source: "docker-compose.yml,images.tar.gz"
+          source: "docker-compose.yml"
+          target: "${{ env.APP_DIR }}"
+          rm: false
+          overwrite: true
+
+      # The migration history was squashed to one baseline (HIS-060, docs/backend/Shared/migrations.md).
+      # A database that predates the squash is carried over by these two scripts, run with psql
+      # before the API starts; on a database that is already current both are no-ops.
+      - name: Upload migration scripts
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SERVER_PORT || 22 }}
+          source: "backend/deploy/migrate-legacy-idempotent.sql,backend/deploy/adopt-baseline.sql"
+          strip_components: 2
+          target: "${{ env.APP_DIR }}/deploy"
+          rm: false
+          overwrite: true
+
+      # Only when the images were built elsewhere. When the box built them itself they are already
+      # in its daemon under the compose tags, and there is nothing to ship.
+      - name: Upload images
+        if: vars.BUILD_ON_HOSTED == 'true'
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SERVER_PORT || 22 }}
+          source: "images.tar.gz"
           target: "${{ env.APP_DIR }}"
           rm: false
           overwrite: true
@@ -93,9 +170,30 @@ jobs:
               echo "JWT_SECRET=$JWT_SECRET"
               echo "ADMIN_PASSWORD=$ADMIN_PASSWORD"
             } > .env
-            docker load < images.tar.gz
+            if [ -f images.tar.gz ]; then
+              docker load < images.tar.gz
+              rm -f images.tar.gz
+            else
+              echo "Images were built on this box; using greenland-his-api:latest and greenland-his-frontend:latest from the local daemon."
+              docker image inspect greenland-his-api:latest greenland-his-frontend:latest >/dev/null
+            fi
+            # Postgres first, so a pre-baseline database is brought onto the baseline before the
+            # API's boot-time Migrate() looks at the history table (order matters: legacy catch-up,
+            # then adopt-baseline, then the API applies anything newer than the baseline).
+            docker compose up -d --no-build postgres
+            i=0
+            until docker compose exec -T postgres pg_isready -U greenland -d greenland_his >/dev/null 2>&1; do
+              i=$((i+1))
+              if [ "$i" -ge 30 ]; then
+                echo "FAILED: Postgres did not become ready for the migration scripts"
+                docker compose logs --no-color --tail 100 postgres
+                exit 1
+              fi
+              sleep 5
+            done
+            docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -q -U greenland -d greenland_his < deploy/migrate-legacy-idempotent.sql
+            docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U greenland -d greenland_his < deploy/adopt-baseline.sql
             docker compose up -d --no-build
-            rm -f images.tar.gz
             docker image prune -f
             df -h / | tail -1
 

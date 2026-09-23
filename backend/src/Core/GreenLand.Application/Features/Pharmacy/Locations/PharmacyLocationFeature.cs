@@ -31,7 +31,8 @@ public sealed record PharmacyLocationDto(
     bool AllowsHazardous,
     bool AllowsCompounding,
     int FulfillmentPriority,
-    bool IsActive);
+    bool IsActive,
+    bool ReservesAllVerifiedOrders);
 
 // ---- Queries ---------------------------------------------------------------------------------
 
@@ -83,7 +84,8 @@ internal static class PharmacyLocationProjection
             location.AllowsHazardous,
             location.AllowsCompounding,
             location.FulfillmentPriority,
-            location.IsActive);
+            location.IsActive,
+            location.ReservesAllVerifiedOrders);
 }
 
 public sealed class ListPharmacyLocationsQueryHandler(IApplicationDbContext dbContext)
@@ -192,7 +194,8 @@ public sealed record SavePharmacyLocationCommand(
     bool AllowsControlledDrugs,
     bool AllowsHazardous,
     bool AllowsCompounding,
-    int FulfillmentPriority) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    int FulfillmentPriority,
+    bool ReservesAllVerifiedOrders = false) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "pharmacy:locations:write";
 
@@ -271,6 +274,7 @@ public sealed class SavePharmacyLocationCommandHandler(IUnitOfWork unitOfWork, I
                     request.OperatesAroundTheClock, request.OpensAt, request.ClosesAt,
                     request.AllowsControlledDrugs, request.AllowsHazardous, request.AllowsCompounding,
                     request.FulfillmentPriority);
+                existing.SetReservesAllVerifiedOrders(request.ReservesAllVerifiedOrders);
 
                 await unitOfWork.SaveChangesAsync(cancellationToken);
                 return Result.Success(existing.Id);
@@ -282,6 +286,7 @@ public sealed class SavePharmacyLocationCommandHandler(IUnitOfWork unitOfWork, I
                 request.OperatesAroundTheClock, request.OpensAt, request.ClosesAt,
                 request.AllowsControlledDrugs, request.AllowsHazardous, request.AllowsCompounding,
                 request.FulfillmentPriority);
+            location.SetReservesAllVerifiedOrders(request.ReservesAllVerifiedOrders);
 
             await unitOfWork.Repository<PharmacyLocation>().AddAsync(location, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);

@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, ToastService } from '@greenland/his-shared';
-import { SelectModule } from 'primeng/select';
+import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -21,10 +20,10 @@ const PAGE_SIZE = 20;
     AppShellLayoutComponent,
     ButtonComponent,
     InputComponent,
+    SelectComponent,
     FormDialogComponent,
     FormsModule,
     ReactiveFormsModule,
-    SelectModule,
     TableModule,
     TagModule,
     HrNavComponent,
@@ -50,20 +49,16 @@ const PAGE_SIZE = 20;
             (ngModelChange)="onSearchChange($event)"
           />
 
-          <label class="facility-list__field" for="facility-org-filter">
-            {{ 'facilities.list.organization' | translate }}
-            <p-select
-              inputId="facility-org-filter"
-              [options]="organizationOptions()"
-              optionLabel="label"
-              optionValue="value"
-              [ngModel]="organizationId()"
-              (ngModelChange)="onOrganizationChange($event)"
-              [placeholder]="'facilities.list.allOrganizations' | translate"
-              [showClear]="true"
-              fluid
-            />
-          </label>
+          <gl-select
+            [label]="'facilities.list.organization' | translate"
+            [options]="organizationOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [ngModel]="organizationId()"
+            (ngModelChange)="onOrganizationChange($event)"
+            [placeholder]="'facilities.list.allOrganizations' | translate"
+            [showClear]="true"
+          />
         </div>
 
         <p-table [value]="facilities()" [loading]="loading()" [rowHover]="true">
@@ -119,27 +114,28 @@ const PAGE_SIZE = 20;
       >
         <form [formGroup]="form" class="facility-list__dialog-form">
           <div class="facility-list__dialog-row">
-            <label class="facility-list__field" for="facility-dialog-organization">
-              {{ 'facilities.form.organization' | translate }} <span class="facility-list__required" aria-hidden="true">*</span>
-              <p-select
-                inputId="facility-dialog-organization"
-                formControlName="organizationId"
-                [options]="organizations()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'facilities.form.selectOrganization' | translate"
-                fluid
-              />
-            </label>
+            <gl-select
+              [label]="'facilities.form.organization' | translate"
+              formControlName="organizationId"
+              [required]="true"
+              [options]="organizations()"
+              optionLabel="name"
+              optionValue="id"
+              [placeholder]="'facilities.form.selectOrganization' | translate"
+            />
             <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" placeholder="e.g. GLH-MAIN" />
           </div>
 
           <div class="facility-list__dialog-row">
             <gl-input [label]="'common.nameEnglish' | translate" formControlName="name" [required]="true" placeholder="GreenLand Main Hospital" />
-            <label class="facility-list__field" for="facility-dialog-type">
-              {{ 'common.type' | translate }} <span class="facility-list__required" aria-hidden="true">*</span>
-              <p-select inputId="facility-dialog-type" formControlName="type" [options]="facilityTypes()" optionLabel="label" optionValue="value" fluid />
-            </label>
+            <gl-select
+              [label]="'common.type' | translate"
+              formControlName="type"
+              [required]="true"
+              [options]="facilityTypes()"
+              optionLabel="label"
+              optionValue="value"
+            />
           </div>
 
           <div class="facility-list__dialog-row">

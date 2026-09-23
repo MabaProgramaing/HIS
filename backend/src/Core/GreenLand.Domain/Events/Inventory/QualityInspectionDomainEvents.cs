@@ -31,6 +31,35 @@ public sealed class QualityInspectionCompletedDomainEvent(
 }
 
 /// <summary>
+/// Raised when a completed inspection is undone because its goods receipt was voided. The
+/// quantities are what the decision had released and rejected, now taken back — the mirror of
+/// <see cref="QualityAcceptedDomainEvent"/> and <see cref="QualityRejectedDomainEvent"/> for
+/// whoever acted on those (invoice matching, a supplier return raised for the rejects).
+/// </summary>
+public sealed class QualityInspectionReversedDomainEvent(
+    Guid qualityInspectionId,
+    string number,
+    Guid goodsReceiptId,
+    string goodsReceiptNumber,
+    decimal acceptedQuantityReversed,
+    decimal rejectedQuantityReversed) : IDomainEvent
+{
+    public Guid QualityInspectionId { get; } = qualityInspectionId;
+
+    public string Number { get; } = number;
+
+    public Guid GoodsReceiptId { get; } = goodsReceiptId;
+
+    public string GoodsReceiptNumber { get; } = goodsReceiptNumber;
+
+    public decimal AcceptedQuantityReversed { get; } = acceptedQuantityReversed;
+
+    public decimal RejectedQuantityReversed { get; } = rejectedQuantityReversed;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
 /// Raised when inspection releases quantity into usable stock (spec §6.8). Distinct from the
 /// completion event: this is the one that means stock became available.
 /// </summary>

@@ -7,13 +7,13 @@ import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DatePickerModule } from 'primeng/datepicker';
-import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Supplier } from '../suppliers/supplier.models';
@@ -35,6 +35,7 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
   imports: [
     ClickableRowDirective,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     FormsModule,
     ReactiveFormsModule,
     DatePipe,
@@ -42,7 +43,6 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
     ButtonModule,
     CheckboxModule,
     DatePickerModule,
-    DialogModule,
     InputTextModule,
     MessageModule,
     SelectModule,
@@ -234,14 +234,15 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
         </p-tabs>
       </his-inventory-page>
     
-    <p-dialog
+    <his-inventory-form-dialog
       [visible]="createVisible()"
       (visibleChange)="createVisible.set($event)"
-      [modal]="true"
-      [style]="{ width: '34rem' }"
       [header]="'supplierContracts.create' | translate"
+      [submitDisabled]="form.invalid || saving()"
+      (submitted)="submit()"
+      (cancelled)="createVisible.set(false)"
     >
-      <form class="contracts__form" [formGroup]="form" (ngSubmit)="submit()">
+      <div [formGroup]="form" class="contracts__form">
         <div class="inventory-field">
           <label for="new-number">{{ 'supplierContracts.number' | translate }}</label>
           <input id="new-number" pInputText formControlName="contractNumber" />
@@ -279,18 +280,8 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
           <label for="new-payment">{{ 'supplierContracts.paymentTerms' | translate }}</label>
           <input id="new-payment" pInputText formControlName="paymentTerms" />
         </div>
-
-        <div class="inventory-dialog-actions">
-          <p-button
-            type="button"
-            severity="secondary"
-            [label]="'common.cancel' | translate"
-            (onClick)="createVisible.set(false)"
-          />
-          <p-button type="submit" [label]="'common.save' | translate" [disabled]="form.invalid || saving()" />
-        </div>
-      </form>
-    </p-dialog>
+      </div>
+    </his-inventory-form-dialog>
   `,
   styleUrl: './supplier-contract-list.page.scss',
 })

@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Events.Pharmacy;
 
 namespace GreenLand.Domain.Entities.Pharmacy;
 
@@ -56,6 +57,7 @@ public sealed class RecallFollowUp : AuditableEntity
 
         var followUp = Create(productRecallId, stockLotId, quantity, patientId);
         followUp.DispenseLineId = dispenseLineId;
+        followUp.RaiseCreated();
 
         return followUp;
     }
@@ -68,9 +70,15 @@ public sealed class RecallFollowUp : AuditableEntity
 
         var followUp = Create(productRecallId, stockLotId, quantity, patientId);
         followUp.CompoundedPreparationId = compoundedPreparationId;
+        followUp.RaiseCreated();
 
         return followUp;
     }
+
+    // Raised once the row knows what it traces (line or preparation), so the alert can deep-link
+    // to the recall and name the patient (HIS-057).
+    private void RaiseCreated() => AddDomainEvent(new RecallFollowUpCreatedDomainEvent(
+        Id, ProductRecallId, StockLotId, PatientId, DispenseLineId, CompoundedPreparationId, Quantity));
 
     private static RecallFollowUp Create(Guid productRecallId, Guid stockLotId, decimal quantity, Guid? patientId)
     {

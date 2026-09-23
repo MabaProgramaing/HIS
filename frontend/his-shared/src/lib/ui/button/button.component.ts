@@ -16,17 +16,11 @@ const VARIANT_SEVERITY: Record<ButtonVariant, 'primary' | 'secondary' | 'danger'
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ButtonModule],
   template: `
-    <p-button
-      type="button"
-      [severity]="severity()"
-      [text]="variant() === 'ghost'"
-      [disabled]="disabled() || loading()"
-      [loading]="loading()"
-      (onClick)="pressed.emit()"
-    >
+    <p-button type="button" [severity]="severity()" [text]="variant() === 'ghost'" [disabled]="disabled() || loading()" [loading]="loading()" (onClick)="pressed.emit()">
       <ng-content />
     </p-button>
   `,
+  styleUrl: './button.component.scss',
 })
 export class ButtonComponent {
   readonly variant = input<ButtonVariant>('primary');

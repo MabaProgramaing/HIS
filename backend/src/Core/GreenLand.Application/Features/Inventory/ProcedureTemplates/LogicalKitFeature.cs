@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -153,7 +154,7 @@ public sealed class RemoveKitComponentCommandHandler(IUnitOfWork unitOfWork, IAp
 // ---- Queries ---------------------------------------------------------------------------------------
 
 public sealed record ListLogicalKitsQuery(bool IncludeInactive = false)
-    : IQuery<Result<IReadOnlyList<LogicalKitDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<LogicalKitDto>>>, IRequirePermission, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:procedure-templates:read";
 }

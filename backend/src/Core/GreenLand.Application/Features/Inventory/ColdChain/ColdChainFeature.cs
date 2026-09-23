@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -74,11 +75,13 @@ public sealed record RecordTemperatureReadingCommand(
     TemperatureReadingSource Source = TemperatureReadingSource.Manual,
     decimal? HumidityPercent = null,
     string? DeviceReference = null,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:coldchain:record";
 
     public string EntityName => "TemperatureReading";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
 }
 
 /// <summary>
@@ -188,11 +191,15 @@ public sealed class RecordTemperatureReadingCommandHandler(
 // ---- Review an excursion ---------------------------------------------------------------------
 
 public sealed record ReviewTemperatureExcursionCommand(Guid Id, bool StockIsUsable, string ReviewNotes)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:coldchain:review";
 
     public string EntityName => "TemperatureExcursion";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.TemperatureExcursion;
 }
 
 /// <summary>
@@ -249,9 +256,12 @@ public sealed record ListTemperatureReadingsQuery(
     Guid? WarehouseId = null,
     Guid? LocationId = null,
     bool ExcursionsOnly = false,
-    int Limit = 100) : IQuery<Result<IReadOnlyList<TemperatureReadingDto>>>, IRequirePermission
+    int Limit = 100) : IQuery<Result<IReadOnlyList<TemperatureReadingDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:coldchain:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListTemperatureReadingsQueryHandler(IApplicationDbContext dbContext)
@@ -261,6 +271,7 @@ public sealed class ListTemperatureReadingsQueryHandler(IApplicationDbContext db
         ListTemperatureReadingsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.TemperatureReadings.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, r => r.WarehouseId);
 
         if (request.WarehouseId is { } warehouseId)
             query = query.Where(r => r.WarehouseId == warehouseId);
@@ -298,9 +309,12 @@ public sealed class ListTemperatureReadingsQueryHandler(IApplicationDbContext db
 public sealed record ListTemperatureExcursionsQuery(
     Guid? WarehouseId = null,
     ExcursionStatus? Status = null,
-    bool UnreviewedOnly = false) : IQuery<Result<IReadOnlyList<TemperatureExcursionDto>>>, IRequirePermission
+    bool UnreviewedOnly = false) : IQuery<Result<IReadOnlyList<TemperatureExcursionDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:coldchain:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListTemperatureExcursionsQueryHandler(IApplicationDbContext dbContext)
@@ -310,6 +324,7 @@ public sealed class ListTemperatureExcursionsQueryHandler(IApplicationDbContext 
         ListTemperatureExcursionsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.TemperatureExcursions.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, e => e.WarehouseId);
 
         if (request.WarehouseId is { } warehouseId)
             query = query.Where(e => e.WarehouseId == warehouseId);
@@ -346,9 +361,12 @@ public sealed class ListTemperatureExcursionsQueryHandler(IApplicationDbContext 
 }
 
 public sealed record GetColdChainStatusQuery(Guid? WarehouseId = null)
-    : IQuery<Result<IReadOnlyList<ColdChainStatusDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<ColdChainStatusDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:coldchain:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 /// <summary>
@@ -366,6 +384,7 @@ public sealed class GetColdChainStatusQueryHandler(IApplicationDbContext dbConte
     {
         var locationsQuery = dbContext.WarehouseLocations.AsNoTracking()
             .Where(l => l.IsActive && (l.MinTemperatureCelsius != null || l.MaxTemperatureCelsius != null));
+        locationsQuery = locationsQuery.InFacility(dbContext, request.FacilityId, l => l.WarehouseId);
 
         if (request.WarehouseId is { } warehouseId)
             locationsQuery = locationsQuery.Where(l => l.WarehouseId == warehouseId);
@@ -385,23 +404,38 @@ public sealed class GetColdChainStatusQueryHandler(IApplicationDbContext dbConte
 
         var locationIds = locations.Select(l => l.Id).ToList();
 
-        var readings = await dbContext.TemperatureReadings.AsNoTracking()
-            .Where(r => r.LocationId != null && locationIds.Contains(r.LocationId.Value))
+        // The latest reading per location is a correlated subquery, so one row per location comes
+        // back. This used to load every reading the locations ever logged -- sensor data, the one
+        // table in the module that grows by the minute -- to pick one row each from it here. Latest
+        // means the reading's own timestamp; the id only breaks a tie (two readings in one
+        // millisecond share a v7 GUID prefix and the rest is random, which CI proved is no order).
+        var readings = dbContext.TemperatureReadings.AsNoTracking().Where(r => r.LocationId != null);
+
+        var latestByLocation = await readings
+            .Where(r => locationIds.Contains(r.LocationId!.Value))
+            .Where(r => r.Id == readings
+                .Where(x => x.LocationId == r.LocationId)
+                .OrderByDescending(x => x.ReadingAt)
+                .ThenByDescending(x => x.Id)
+                .Select(x => x.Id)
+                .First())
             .Select(r => new { LocationId = r.LocationId!.Value, r.TemperatureCelsius, r.ReadingAt, r.IsExcursion })
-            .ToListAsync(cancellationToken);
+            .ToDictionaryAsync(r => r.LocationId, cancellationToken);
 
-        var latestByLocation = readings
-            .GroupBy(r => r.LocationId)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.ReadingAt).First());
+        // One open excursion per location at most is the rule the opener enforces; the earliest is
+        // the one to show should that ever be broken.
+        var openExcursions = dbContext.TemperatureExcursions.AsNoTracking()
+            .Where(e => e.Status == ExcursionStatus.Open && e.LocationId != null);
 
-        var ongoing = await dbContext.TemperatureExcursions.AsNoTracking()
-            .Where(e => e.Status == ExcursionStatus.Open && e.LocationId != null && locationIds.Contains(e.LocationId.Value))
+        var ongoingByLocation = await openExcursions
+            .Where(e => locationIds.Contains(e.LocationId!.Value))
+            .Where(e => e.Id == openExcursions
+                .Where(x => x.LocationId == e.LocationId)
+                .OrderBy(x => x.Id)
+                .Select(x => x.Id)
+                .First())
             .Select(e => new { LocationId = e.LocationId!.Value, e.Id })
-            .ToListAsync(cancellationToken);
-
-        var ongoingByLocation = ongoing
-            .GroupBy(e => e.LocationId)
-            .ToDictionary(g => g.Key, g => g.First().Id);
+            .ToDictionaryAsync(e => e.LocationId, e => e.Id, cancellationToken);
 
         var result = locations
             .Select(l =>

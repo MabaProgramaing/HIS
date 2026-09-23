@@ -1,0 +1,41 @@
+{
+  "steps": [
+    {
+      "name": "01-rfid-nav",
+      "problems": []
+    },
+    {
+      "name": "02-resolve-sgtin",
+      "problems": []
+    },
+    {
+      "name": "03-resolve-sscc",
+      "problems": []
+    },
+    {
+      "name": "04-register-tag",
+      "problems": []
+    },
+    {
+      "name": "05-tag-listed",
+      "problems": []
+    },
+    {
+      "name": "06-reads-tab",
+      "problems": []
+    },
+    {
+      "name": "07-item-gtin-invalid",
+      "problems": []
+    },
+    {
+      "name": "08-item-gtin-normalised",
+      "problems": []
+    },
+    {
+      "name": "09-retire-tag",
+      "problems": []
+    }
+  ],
+  "problems": []
+}

@@ -70,7 +70,10 @@ public sealed class ItemCostState : AuditableEntity
     /// Note what this deliberately does not do: it never revalues movements already posted. Stock
     /// bought yesterday at one price stays worth that price after today's purchase at another.
     /// </summary>
-    public decimal ReceiveAt(decimal quantity, decimal unitCost)
+    public decimal ReceiveAt(decimal quantity, decimal unitCost) =>
+        BringIn(quantity, unitCost, InventoryCostDirection.Received);
+
+    private decimal BringIn(decimal quantity, decimal unitCost, InventoryCostDirection direction)
     {
         if (quantity <= 0)
             throw new ArgumentOutOfRangeException(nameof(quantity), "Received quantity must be positive.");
@@ -87,7 +90,7 @@ public sealed class ItemCostState : AuditableEntity
         AverageUnitCost = newQuantity > 0 ? Math.Round(TotalValue / newQuantity, 6) : unitCost;
 
         LastCostedAt = DateTimeOffset.UtcNow;
-        RaiseCostPosted(quantity, unitCost);
+        RaiseCostPosted(quantity, unitCost, direction);
         return AverageUnitCost;
     }
 
@@ -96,16 +99,28 @@ public sealed class ItemCostState : AuditableEntity
     /// the state. The average itself does not move -- that is what makes it a weighted average of
     /// purchases rather than of everything that ever happened.
     /// </summary>
-    public decimal IssueAt(decimal quantity)
+    public decimal IssueAt(decimal quantity) => IssueAt(quantity, AverageUnitCost);
+
+    /// <summary>
+    /// Values an outbound movement at a cost decided elsewhere, and relieves that value.
+    ///
+    /// Exists for FIFO, where the price comes from the oldest remaining cost layer rather than from
+    /// the running average. The average itself is deliberately left where it is: it remains a
+    /// weighted average of purchases, and moving it to follow a FIFO issue would make it a weighted
+    /// average of nothing in particular.
+    /// </summary>
+    public decimal IssueAt(decimal quantity, decimal unitCost)
     {
         if (quantity <= 0)
             throw new ArgumentOutOfRangeException(nameof(quantity), "Issued quantity must be positive.");
 
-        var unitCost = AverageUnitCost;
+        if (unitCost < 0)
+            throw new ArgumentOutOfRangeException(nameof(unitCost), "Unit cost cannot be negative.");
+
         QuantityOnHand -= quantity;
         TotalValue = Math.Round(Math.Max(0m, TotalValue - (quantity * unitCost)), 4);
         LastCostedAt = DateTimeOffset.UtcNow;
-        RaiseCostPosted(quantity, unitCost);
+        RaiseCostPosted(quantity, unitCost, InventoryCostDirection.Issued);
         return unitCost;
     }
 
@@ -115,9 +130,10 @@ public sealed class ItemCostState : AuditableEntity
     /// new purchase cost. Arithmetically identical to a receipt, kept separate so a caller cannot
     /// pass a purchase price down this path by accident.
     /// </summary>
-    public decimal AbsorbAt(decimal quantity, decimal unitCost) => ReceiveAt(quantity, unitCost);
+    public decimal AbsorbAt(decimal quantity, decimal unitCost) =>
+        BringIn(quantity, unitCost, InventoryCostDirection.Absorbed);
 
-    private void RaiseCostPosted(decimal quantity, decimal unitCost) =>
+    private void RaiseCostPosted(decimal quantity, decimal unitCost, InventoryCostDirection direction) =>
         AddDomainEvent(new InventoryCostPostedDomainEvent(
-            ItemId, WarehouseId, quantity, unitCost, AverageUnitCost, CurrencyCode));
+            ItemId, WarehouseId, quantity, unitCost, AverageUnitCost, CurrencyCode, direction));
 }

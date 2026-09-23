@@ -2,6 +2,7 @@ using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -34,9 +35,19 @@ public sealed record PurchaseOrderLineOpenQuantityDto(
 
 public sealed record SetPurchaseOrderTermsCommand(
     Guid Id, string? Currency, string? PaymentTerms, string? DeliveryTerms, decimal? TaxPercent, decimal? DiscountPercent,
-    Guid? SourceRequisitionId, Guid? SourceQuotationId) : ICommand<Result>, IRequirePermission
+    Guid? SourceRequisitionId, Guid? SourceQuotationId) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand, IAuditableAction
 {
     public string PermissionCode => "inventory:purchase-orders:write";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PurchaseOrder;
+
+    public string EntityName => "PurchaseOrder";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Terms set on purchase order {Id}";
 }
 
 public sealed class SetPurchaseOrderTermsCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -55,9 +66,19 @@ public sealed class SetPurchaseOrderTermsCommandHandler(IUnitOfWork unitOfWork, 
 
 public sealed record AddPurchaseOrderDeliveryScheduleCommand(
     Guid Id, Guid LineId, decimal Quantity, DateOnly RequestedDate, string? Note)
-    : ICommand<Result>, IRequirePermission
+    : ICommand<Result>, IRequirePermission, IDocumentScopedCommand, IAuditableAction
 {
     public string PermissionCode => "inventory:purchase-orders:write";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PurchaseOrder;
+
+    public string EntityName => "PurchaseOrder";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Delivery schedule added to purchase order {Id}";
 }
 
 public sealed class AddPurchaseOrderDeliveryScheduleCommandValidator : AbstractValidator<AddPurchaseOrderDeliveryScheduleCommand>
@@ -82,9 +103,19 @@ public sealed class AddPurchaseOrderDeliveryScheduleCommandHandler(IUnitOfWork u
 
 // ---- Send ------------------------------------------------------------------------------
 
-public sealed record SendPurchaseOrderCommand(Guid Id) : ICommand<Result>, IRequirePermission
+public sealed record SendPurchaseOrderCommand(Guid Id) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand, IAuditableAction
 {
     public string PermissionCode => "inventory:purchase-orders:write";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PurchaseOrder;
+
+    public string EntityName => "PurchaseOrder";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Purchase order {Id} sent to the supplier";
 }
 
 public sealed class SendPurchaseOrderCommandHandler(
@@ -100,9 +131,19 @@ public sealed class SendPurchaseOrderCommandHandler(
 
 public sealed record AmendPurchaseOrderCommand(
     Guid Id, string ChangeSummary, string? Reason, string? Currency, string? PaymentTerms, string? DeliveryTerms,
-    decimal? TaxPercent, decimal? DiscountPercent) : ICommand<Result>, IRequirePermission
+    decimal? TaxPercent, decimal? DiscountPercent) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand, IAuditableAction
 {
     public string PermissionCode => "inventory:purchase-orders:amend";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PurchaseOrder;
+
+    public string EntityName => "PurchaseOrder";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Purchase order {Id} amended";
 }
 
 public sealed class AmendPurchaseOrderCommandValidator : AbstractValidator<AmendPurchaseOrderCommand>
@@ -135,9 +176,19 @@ public sealed record SupplierConfirmationLineInput(
 
 public sealed record RecordSupplierConfirmationCommand(
     Guid PurchaseOrderId, DateOnly ConfirmationDate, string? SupplierReference, string? Note,
-    IReadOnlyList<SupplierConfirmationLineInput> Lines) : ICommand<Result<Guid>>, IRequirePermission
+    IReadOnlyList<SupplierConfirmationLineInput> Lines) : ICommand<Result<Guid>>, IRequirePermission, IDocumentScopedCommand, IAuditableAction
 {
     public string PermissionCode => "inventory:purchase-orders:confirm";
+
+    public Guid DocumentId => PurchaseOrderId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PurchaseOrder;
+
+    public string EntityName => "PurchaseOrder";
+
+    public string? EntityId => PurchaseOrderId.ToString();
+
+    public string? Summary => $"Supplier confirmation recorded on purchase order {PurchaseOrderId}";
 }
 
 public sealed class RecordSupplierConfirmationCommandValidator : AbstractValidator<RecordSupplierConfirmationCommand>
@@ -201,9 +252,19 @@ public sealed class RecordSupplierConfirmationCommandHandler(IUnitOfWork unitOfW
 
 // ---- Close -----------------------------------------------------------------------------
 
-public sealed record ClosePurchaseOrderCommand(Guid Id, string? Explanation) : ICommand<Result>, IRequirePermission
+public sealed record ClosePurchaseOrderCommand(Guid Id, string? Explanation) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand, IAuditableAction
 {
     public string PermissionCode => "inventory:purchase-orders:close";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PurchaseOrder;
+
+    public string EntityName => "PurchaseOrder";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Purchase order {Id} closed";
 }
 
 public sealed class ClosePurchaseOrderCommandHandler(
@@ -274,15 +335,25 @@ internal static class PurchaseOrderMutation
 // ---- Queries ---------------------------------------------------------------------------
 
 public sealed record GetPurchaseOrderLifecycleQuery(Guid Id)
-    : IQuery<Result<PurchaseOrderLifecycleDto>>, IRequirePermission
+    : IQuery<Result<PurchaseOrderLifecycleDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:purchase-orders:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed record PurchaseOrderLifecycleDto(
     Guid Id, string Number, string Status, Guid? SourceRequisitionId, Guid? SourceQuotationId,
     string? Currency, string? PaymentTerms, string? DeliveryTerms, decimal? TaxPercent, decimal? DiscountPercent,
-    decimal TotalOpenQuantity, string? ClosureExplanation, DateTimeOffset? SentAt, DateTimeOffset? ClosedAt,
+    decimal TotalOpenQuantity,
+    // Line value before the order's own discount and tax.
+    decimal GrossTotal,
+    decimal DiscountAmount,
+    decimal TaxAmount,
+    // What the supplier should invoice: discount first, then tax on the remainder.
+    decimal NetTotal,
+    string? ClosureExplanation, DateTimeOffset? SentAt, DateTimeOffset? ClosedAt,
     IReadOnlyList<PurchaseOrderLineOpenQuantityDto> Lines,
     IReadOnlyList<PurchaseOrderDeliveryScheduleDto> DeliverySchedules,
     IReadOnlyList<PurchaseOrderAmendmentDto> Amendments,
@@ -294,6 +365,7 @@ public sealed class GetPurchaseOrderLifecycleQueryHandler(IApplicationDbContext 
     public async Task<Result<PurchaseOrderLifecycleDto>> Handle(GetPurchaseOrderLifecycleQuery request, CancellationToken cancellationToken)
     {
         var order = await dbContext.PurchaseOrders.AsNoTracking()
+            .InFacility(dbContext, request.FacilityId, p => p.WarehouseId)
             .Include(p => p.Lines)
             .Include(p => p.DeliverySchedules)
             .Include(p => p.Amendments)
@@ -315,7 +387,9 @@ public sealed class GetPurchaseOrderLifecycleQueryHandler(IApplicationDbContext 
         return Result.Success(new PurchaseOrderLifecycleDto(
             order.Id, order.Number, order.Status.ToString(), order.SourceRequisitionId, order.SourceQuotationId,
             order.Currency, order.PaymentTerms, order.DeliveryTerms, order.TaxPercent, order.DiscountPercent,
-            order.TotalOpenQuantity, order.ClosureExplanation, order.SentAt, order.ClosedAt,
+            order.TotalOpenQuantity,
+            order.GrossTotal, order.DiscountAmount, order.TaxAmount, order.NetTotal,
+            order.ClosureExplanation, order.SentAt, order.ClosedAt,
             order.Lines.Select(l => new PurchaseOrderLineOpenQuantityDto(
                 l.Id, l.ItemId, itemCodes.GetValueOrDefault(l.ItemId, string.Empty), l.OrderedQuantity,
                 l.ReceivedQuantity, l.RejectedQuantity, l.ReturnedQuantity, l.OpenQuantity)).ToList(),

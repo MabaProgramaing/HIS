@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.Goals.Commands.ActivateGoal;
 using GreenLand.Application.Features.Hr.Goals.Commands.CancelGoal;
 using GreenLand.Application.Features.Hr.Goals.Commands.CompleteGoal;
@@ -43,6 +44,7 @@ public sealed class GoalsController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Create(CreateGoalCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

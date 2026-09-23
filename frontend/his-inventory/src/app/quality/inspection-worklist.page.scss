@@ -1,3 +1,4 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../shared/inventory-page' as page;
 
 .inspection-worklist {
@@ -13,7 +14,7 @@
 }
 
 .inspection-worklist__history-link {
-  font-size: 0.875rem;
+  font-size: var(--gl-font-size-sm);
 }
 
 .inspection-worklist__card {
@@ -22,16 +23,14 @@
 }
 
 .inspection-worklist__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-4);
+  @include layout.form-stack;
 }
 
 .inspection-worklist__line {
   display: flex;
   flex-direction: column;
   gap: var(--gl-space-3);
-  padding: 0.75rem 0;
+  padding: var(--gl-space-3) 0;
   border-block-start: 1px solid var(--gl-color-border);
 }
 
@@ -40,7 +39,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--gl-space-4);
-  font-size: 0.875rem;
+  font-size: var(--gl-font-size-sm);
 }
 
 .inspection-worklist__line-fields,
@@ -57,8 +56,9 @@
 }
 
 .inspection-worklist__error {
+  @include page.field-hint;
+  font-size: var(--gl-font-size-sm);
   color: var(--gl-color-danger-fg);
-  font-size: 0.8125rem;
 }
 
 .inventory-empty {
@@ -66,7 +66,6 @@
 }
 
 .inspection-worklist__load-more {
-  display: flex;
-  justify-content: center;
-  padding: var(--gl-space-3) 0;
+  @include layout.pager;
+  padding-block: var(--gl-space-3);
 }

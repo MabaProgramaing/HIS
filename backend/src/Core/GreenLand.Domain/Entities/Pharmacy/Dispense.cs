@@ -54,6 +54,19 @@ public sealed class Dispense : AuditableEntity
 
     public string? DeliveryNotes { get; private set; }
 
+    /// <summary>
+    /// A correction reversal (HIS-056): the whole dispense taken back as if it had not happened,
+    /// with the stock restored and the charge credited. The original row stays; these fields are
+    /// the record of who undid it, why, and -- for controlled medication -- who watched.
+    /// </summary>
+    public DateTimeOffset? ReversedAt { get; private set; }
+
+    public Guid? ReversedByUserId { get; private set; }
+
+    public Guid? ReversalWitnessUserId { get; private set; }
+
+    public string? ReversalReason { get; private set; }
+
     private readonly List<DispenseLine> _lines = [];
 
     /// <summary>Read-side navigation; lines are written by the application layer against their own set.</summary>
@@ -183,16 +196,49 @@ public sealed class Dispense : AuditableEntity
     }
 
     /// <summary>
-    /// Marks a finalized dispense as reversed. The original is never deleted or edited -- the
-    /// reversing dispense and the returned stock are the record of what happened (spec §28).
+    /// Marks a finalized dispense as reversed as a correction (spec §28, HIS-056). The original is
+    /// never deleted or edited -- the paired Inventory reversals and these fields are the record of
+    /// what happened. The reason is mandatory because a reversal with no reason is indistinguishable
+    /// from a cover-up in the audit trail.
     /// </summary>
-    public void MarkReversed()
+    public void MarkReversed(Guid reversedByUserId, string reason, DateTimeOffset reversedAt, Guid? witnessUserId = null)
     {
         if (Status is not (DispenseStatus.Finalized or DispenseStatus.PartiallyFinalized))
             throw new InvalidOperationException($"A dispense in status '{Status}' cannot be reversed.");
 
+        if (reversedByUserId == Guid.Empty)
+            throw new ArgumentException("The reversing user is required.", nameof(reversedByUserId));
+
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new ArgumentException("A reversal reason is required.", nameof(reason));
+
+        if (witnessUserId == reversedByUserId)
+            throw new ArgumentException("The witness must be a different person from the pharmacist reversing.", nameof(witnessUserId));
+
         Status = DispenseStatus.Reversed;
+        ReversedAt = reversedAt;
+        ReversedByUserId = reversedByUserId;
+        ReversalWitnessUserId = witnessUserId;
+        ReversalReason = reason.Trim();
+
+        AddDomainEvent(new DispenseReversedDomainEvent(
+            Id, Number, PharmacyOrderId, PatientId, EncounterId, PharmacyLocationId, reversedByUserId, witnessUserId, ReversalReason));
     }
+
+    /// <summary>
+    /// Raises the credit for one reversed line (HIS-056): Billing credits the charge it raised for the
+    /// same line id, so the correlation is by identity, not by guessing which invoice line matched.
+    /// </summary>
+    public void RaiseLineChargeReversed(
+        Guid dispenseLineId,
+        Guid medicationConceptId,
+        Guid medicationProductId,
+        Guid inventoryItemId,
+        decimal quantity,
+        Guid? reversalInventoryTransactionId) =>
+        AddDomainEvent(new DispenseLineChargeReversedDomainEvent(
+            Id, dispenseLineId, PatientId, EncounterId, medicationConceptId, medicationProductId,
+            inventoryItemId, quantity, reversalInventoryTransactionId));
 
     public bool IsFinal => Status is DispenseStatus.Finalized or DispenseStatus.PartiallyFinalized;
 

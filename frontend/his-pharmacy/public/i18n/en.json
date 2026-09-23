@@ -19,7 +19,15 @@
     "no": "No",
     "english": "English",
     "arabic": "Arabic",
-    "readOnlyNotice": "You have read-only access to this screen."
+    "readOnlyNotice": "You have read-only access to this screen.",
+    "retry": "Retry",
+    "switchTheme": "Switch theme",
+    "switchToLightMode": "Following the system — switch to light mode",
+    "switchToDarkMode": "Switch to dark mode",
+    "switchToSystemTheme": "Follow the system theme",
+    "switchDensity": "Switch density",
+    "switchToCompact": "Switch to compact spacing",
+    "switchToComfortable": "Switch to comfortable spacing"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -39,7 +47,14 @@
     "shortages": "Shortage board",
     "recalls": "Recalls",
     "analytics": "Analytics",
-    "patientMedications": "Patient medications"
+    "patientMedications": "Patient medications",
+    "cycleFill": "Cycle fill",
+    "reportsHub": "Reports",
+    "handheld": "Handheld",
+    "lowStock": "Low stock",
+    "nearExpiry": "Near expiry",
+    "stockOut": "Stock-outs",
+    "dispensingPolicies": "Dispensing policies"
   },
   "navGroup": {
     "overview": "Overview",
@@ -152,6 +167,13 @@
       "Monitored": "Monitored",
       "Restricted": "Restricted",
       "ApprovalRequired": "Approval required"
+    },
+    "lotSelectionRule": "Lot selection rule",
+    "lotSelectionRuleHint": "FEFO unless this medication needs another rule (spec §10).",
+    "lotSelectionRules": {
+      "Fefo": "FEFO — first expiry, first out (default)",
+      "Fifo": "FIFO — first in, first out",
+      "SpecificLotRequired": "Specific lot required — the pharmacist names the lot, nothing is suggested"
     }
   },
   "products": {
@@ -183,7 +205,29 @@
     "statusUpdatedToast": "Product status updated.",
     "statusUpdateError": "Could not update the product status.",
     "deactivateConfirmTitle": "Deactivate product",
-    "deactivateConfirmMessage": "Deactivate"
+    "deactivateConfirmMessage": "Deactivate",
+    "units": "Units",
+    "unitsHint": "Stock is counted in the Inventory item's unit; the pack, dispensing and dose units convert to it exactly.",
+    "stockUnit": "Stock unit (Inventory)",
+    "packageUnit": "Package unit",
+    "dispensingUnit": "Dispensing unit",
+    "administrationUnit": "Administration unit",
+    "administrationUnitsPerDispensingUnit": "Administration units per dispensing unit",
+    "administrationUnitsHint": "e.g. 500 when one tablet is 500 mg; leave both empty when doses are counted in dispensing units.",
+    "unitsPerPackageFromInventory": "Taken from the Inventory item's unit conversion; edit it there.",
+    "conversionPreview": "{{quantity}} {{unit}} = {{stock}} {{stockUnit}}",
+    "substitutionGroupHint": "Products in one group are interchangeable without a therapeutic decision.",
+    "substitutionGroupPlaceholder": "Search groups by code or name",
+    "newSubstitutionGroup": "New group",
+    "substitutionGroupCode": "Group code",
+    "substitutionGroupNameEn": "Group name (English)",
+    "substitutionGroupNameAr": "Group name (Arabic)",
+    "substitutionGroupCreatedToast": "Substitution group created.",
+    "substitutionGroupSaveError": "Could not create the substitution group.",
+    "preferredFacilities": "Preferred at these facilities",
+    "preferredFacilitiesHint": "Where listed, this product is the one dispensed for the medication by default, ahead of the enterprise default.",
+    "preferredFacilitiesPlaceholder": "Add a facility",
+    "preferredAtCount": "Preferred at {{count}} facilities"
   },
   "formulary": {
     "title": "Formulary",
@@ -333,7 +377,11 @@
       "Rejected": "Rejected",
       "OnHold": "On hold",
       "Cancelled": "Cancelled"
-    }
+    },
+    "view": "Queue view",
+    "viewBoard": "Board",
+    "viewTable": "Table",
+    "reserved": "Stock held"
   },
   "review": {
     "title": "Order review",
@@ -435,7 +483,29 @@
     "substitutionApprover": "Prescriber who agreed",
     "substitutionApprovalHint": "This alternative crosses to a different medication, so the prescriber has to agree before it can be dispensed.",
     "substitutionReasonRequired": "A substitution requires a coded reason.",
-    "substitutionApprovalRequired": "This substitution requires the prescriber's agreement."
+    "substitutionApprovalRequired": "This substitution requires the prescriber's agreement.",
+    "manufacturer": "Manufacturer",
+    "suggested": "Suggested",
+    "chooseInstead": "Choose instead",
+    "daysLeft": "{{days}} d left",
+    "lotRule": {
+      "Fefo": "Lots are suggested first-expiry-first-out (FEFO)",
+      "Fifo": "Lots are suggested first-in-first-out (FIFO) for this medication",
+      "SpecificLotRequired": "This medication requires the pharmacist to name the lot; nothing is suggested"
+    },
+    "lotShelfLife": "a lot must keep {{required}} days of shelf life ({{margin}} days margin)",
+    "lotTreatment": "treatment {{days}} days",
+    "lotBlocked": {
+      "RemainingShelfLifeTooShort": "Only {{days}} d shelf life"
+    },
+    "lotRequired": "Choose the lot to dispense from; this medication is not dispensed from an implicit lot.",
+    "lotOverrideTitle": "Dispense from a lot other than the suggested one",
+    "lotOverrideHint": "Lot {{lot}} is eligible but not the policy's suggestion. Record why you are choosing it; the reason stays on the dispense line and in the audit.",
+    "lotOverrideShortHint": "Lot {{lot}} keeps only {{days}} days of shelf life, short of what this order needs. Policy lets a pharmacist override that with a reason; record it.",
+    "lotOverrideReason": "Reason",
+    "lotOverrideComment": "Comment (optional)",
+    "confirmLotOverride": "Use this lot",
+    "reserved": "Stock held: {{quantity}}"
   },
   "fulfilment": {
     "title": "Fulfilment",
@@ -454,6 +524,27 @@
     "receivedBy": "Received by",
     "deliveredToast": "Ward hand-off recorded.",
     "deliverError": "Could not record the hand-off."
+  },
+  "reversal": {
+    "action": "Reverse",
+    "statusTag": "Reversed (correction)",
+    "statusLine": "Reversed (correction) by {{by}} · reason: {{reason}}",
+    "witnessedBy": "witnessed by {{witness}}",
+    "title": "Reverse dispense as a correction",
+    "hint": "The whole dispense is undone: stock goes back to the issuing pharmacy on the same lot, the charge is credited and the order reopens. Only within the reversal window and only when nothing was administered. To take back part of it, record a return instead.",
+    "reason": "Reason",
+    "witness": "Witness",
+    "witnessHint": "Controlled medication needs a second person to witness the reversal.",
+    "confirm": "Reverse dispense",
+    "done": "Dispense reversed; {{quantity}} restored to stock.",
+    "error": "The dispense could not be reversed."
+  },
+  "notify": {
+    "label": "Notifies:",
+    "nobody": "Nobody notified",
+    "nobodyHint": "No active alert rule routes this event to a role with members. A pharmacy manager sets one on the Alert rules page.",
+    "groupRule": "Routed by the group-wide alert rule.",
+    "facilityRule": "Routed by this facility’s own alert rule, which replaces the group-wide one."
   },
   "returns": {
     "record": "Record return",
@@ -825,6 +916,18 @@
       "Limited": "Limited",
       "Critical": "Critical",
       "Unavailable": "Unavailable"
+    },
+    "cover": "Cover",
+    "coverDays": "{{days}} d",
+    "coverNoUse": "Nothing issued in the last 30 days — the shelf is not running out",
+    "leadTime": "Lead time",
+    "leadTimeDays": "{{days}} d",
+    "noLeadTime": "Not measured",
+    "coverStatus": {
+      "Covered": "Covered",
+      "Tight": "Tight — order now",
+      "Short": "Runs out before a delivery",
+      "Unknown": "No lead time known"
     }
   },
   "recalls": {
@@ -932,6 +1035,424 @@
     "substituted": "Substituted",
     "noOrders": "No requests for this patient.",
     "noDispenses": "Nothing has been dispensed to this patient yet.",
-    "loadError": "The patient medication list could not be loaded."
+    "loadError": "The patient medication list could not be loaded.",
+    "openProfile": "Open full profile"
+  },
+  "labels": {
+    "title": "Dispense labels",
+    "subtitle": "One label per dispense line, with a GS1 DataMatrix the ward can scan.",
+    "print": "Print labels",
+    "backToReview": "Back to the order",
+    "dispense": "Dispense",
+    "template": "Label template",
+    "qty": "Qty",
+    "lot": "Lot",
+    "exp": "Exp",
+    "bud": "Use by",
+    "highAlert": "High alert",
+    "lasa": "LASA",
+    "controlled": "Controlled",
+    "refrigerate": "Refrigerate",
+    "substitution": "Substituted",
+    "noDispense": "This order has no dispense to print labels for.",
+    "noTemplate": "No dispense label template is configured. Create one under Inventory › Barcodes & labels.",
+    "loadError": "The labels could not be loaded.",
+    "nextOrder": "Next order",
+    "pickByScan": "Pick by scan"
+  },
+  "parameters": {
+    "title": "Patient parameters",
+    "age": "{{years}} years",
+    "paediatric": "Paediatric",
+    "bsa": "BSA",
+    "crcl": "Est. CrCl",
+    "crclEstimate": "Cockcroft–Gault estimate, not a dose",
+    "kind": {
+      "Weight": "Weight",
+      "Height": "Height",
+      "Creatinine": "Renal function",
+      "HepaticFunction": "Hepatic function"
+    },
+    "notOnChart": "Not on the chart",
+    "missing": "Missing",
+    "ageFresh": "{{days}} d old",
+    "ageStale": "{{days}} d old — too old",
+    "requiredWithin": "Needed within {{days}} d for this order",
+    "abnormal": "Abnormal",
+    "blocked": "Verification is blocked: a parameter this order needs is missing or too old.",
+    "override": "Override with a reason",
+    "overrideHint": "Verification will proceed against the stale or missing values. The reason is recorded on the verification as an overridden finding under your name.",
+    "overrideReason": "Reason (10–500 characters)",
+    "overrideArmed": "Override armed — will be recorded on verification",
+    "noOverridePermission": "Update the chart before verifying; you do not hold the override permission."
+  },
+  "cycleFill": {
+    "title": "Unit-dose cycle fill",
+    "subtitle": "What a ward needs in the next hours from the eMAR schedule, less what it already holds, filled as one batch under one delivery manifest.",
+    "ward": "Ward",
+    "pickWard": "Pick a ward",
+    "location": "Pharmacy",
+    "pickLocation": "Pick a pharmacy",
+    "window": "Window",
+    "propose": "Propose",
+    "summary": "{{fillable}} line(s) to fill · {{excluded}} excluded",
+    "bed": "Bed",
+    "patient": "Patient",
+    "dosesDue": "Doses due",
+    "onWard": "On ward",
+    "send": "Send",
+    "firstDue": "first",
+    "available": "available",
+    "nothingDue": "Nothing is due on this ward in the window.",
+    "receivedBy": "Received by (ward)",
+    "receivedByHint": "Pick the nurse taking the batch to mark every fill delivered; leave empty to deliver later.",
+    "fill": "Fill cycle ({{count}})",
+    "manifestTitle": "Delivery manifest",
+    "replayed": "Already filled",
+    "delivered": "Delivered to ward",
+    "newProposal": "New proposal",
+    "quantity": "Quantity",
+    "filledToast": "{{count}} fill(s) created.",
+    "replayedToast": "This cycle was already filled; showing its {{count}} fill(s).",
+    "loadError": "The cycle fill could not be loaded.",
+    "fillError": "The cycle fill was not applied."
+  },
+  "board": {
+    "title": "Dispensing board",
+    "subtitle": "The pipeline as columns: drag a card to move it, select cards to act on several at once. Refreshes every 30 seconds.",
+    "updatedAt": "updated",
+    "searchPlaceholder": "Search medication, MRN or surname",
+    "inStage": "in this stage",
+    "emptyColumn": "Nothing here",
+    "minutesShort": "min",
+    "hoursShort": "h",
+    "select": "Select",
+    "loadError": "The board could not be loaded.",
+    "moveError": "The move could not be sent.",
+    "verifyError": "The verification could not be sent.",
+    "moved": "moved",
+    "verified": "verified",
+    "refused": "Refused by the state machine.",
+    "refusedCount": "refused",
+    "legend": {
+      "late": "Late",
+      "onTime": "Within SLA"
+    },
+    "stages": {
+      "New": "New",
+      "Verifying": "Verifying",
+      "Preparing": "Preparing",
+      "Ready": "Ready",
+      "Delivered": "Delivered"
+    },
+    "actions": {
+      "startReview": "Start review",
+      "markPrepared": "Prepared",
+      "readyForPickup": "Ready for pickup"
+    },
+    "bulk": {
+      "title": "Selection actions",
+      "selected": "selected",
+      "verify": "Verify",
+      "markReady": "Mark ready",
+      "printLabels": "Print labels",
+      "clear": "Clear"
+    }
+  },
+  "palette": {
+    "title": "Search and commands",
+    "placeholder": "Search items, lots, orders, patients… or type a command",
+    "results": "Results",
+    "commands": "Commands",
+    "recent": "Recent",
+    "noResults": "Nothing found",
+    "hint": "Type to search, or pick a command",
+    "navigate": "navigate",
+    "open": "open",
+    "toggle": "toggle",
+    "openAria": "Search and commands (Ctrl+K)",
+    "openTooltip": "Search (Ctrl+K)",
+    "types": {
+      "item": "Items",
+      "lot": "Lots",
+      "purchase-order": "Purchase orders",
+      "goods-receipt": "Goods receipts",
+      "supplier": "Suppliers",
+      "medication": "Medications",
+      "pharmacy-order": "Pharmacy orders",
+      "patient": "Patients"
+    },
+    "cmd": {
+      "goBoard": "Dispensing board",
+      "goQueue": "Queue (table)",
+      "goCycleFill": "Cycle fill",
+      "goPatientMedications": "Patient medications",
+      "goControlled": "Controlled-drug register",
+      "goInterventions": "Interventions",
+      "goCompounding": "Compounding",
+      "goShortages": "Shortages",
+      "goRecalls": "Recalls",
+      "newMedication": "New medication",
+      "goFormulary": "Formulary",
+      "goAnalytics": "Analytics",
+      "goHandheld": "Go to handheld"
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "unread": "unread",
+    "markAllRead": "Mark all read",
+    "markGroupRead": "Mark read",
+    "settings": "Notification settings",
+    "settingsTitle": "Notification settings",
+    "settingsSubtitle": "Which kinds of notification reach your inbox and your e-mail.",
+    "preferencesIntro": "Choose which kinds of notification reach you. Escalations always do.",
+    "category": "Category",
+    "inApp": "In app",
+    "email": "E-mail",
+    "locked": "always on",
+    "loading": "Loading…",
+    "loadError": "Notifications could not be loaded.",
+    "empty": "Nothing for you right now.",
+    "saved": "Notification preferences saved.",
+    "saveError": "The preferences could not be saved.",
+    "categories": {
+      "inventory-alert": "Inventory alerts",
+      "pharmacy-alert": "Pharmacy alerts",
+      "task-assigned": "Tasks",
+      "workflow-outcome": "Workflow outcomes",
+      "workflow-step": "Workflow steps",
+      "sla-reminder": "SLA reminders",
+      "escalation": "Escalations",
+      "system": "System"
+    }
+  },
+  "profile": {
+    "loadError": "The patient profile could not be loaded.",
+    "dob": "born",
+    "flags": {
+      "title": "Before you touch anything",
+      "allergies": "Allergies",
+      "alerts": "Decision-support alerts",
+      "medications": "Medications to watch",
+      "restricted": "Restricted antimicrobial",
+      "none": "None on file",
+      "cdsUnavailable": "Decision support is unavailable: the knowledge base holds no active rules, so no interaction, allergy or dose check has run."
+    },
+    "pending": {
+      "title": "In the pipeline",
+      "openInQueue": "Open in queue",
+      "empty": "Nothing pending for this patient."
+    },
+    "timeline": {
+      "title": "Timeline",
+      "filters": "Timeline filters",
+      "from": "From",
+      "to": "To",
+      "empty": "Nothing recorded for this patient in this window.",
+      "loadMore": "Load more"
+    },
+    "kinds": {
+      "order": "Order",
+      "verification": "Verification",
+      "clarification": "Clarification",
+      "dispense": "Dispense",
+      "delivery": "Delivery",
+      "reversal": "Reversal",
+      "return": "Return",
+      "intervention": "Intervention"
+    }
+  },
+  "reports": {
+    "title": "Reports",
+    "subtitle": "Every report in one place: run it, keep your filters, export it in either language, or print it.",
+    "loading": "Loading…",
+    "loadError": "The report catalogue could not be loaded.",
+    "empty": "No reports are available to you.",
+    "savedFilters": "Saved filters",
+    "run": "Run",
+    "print": "Print",
+    "toolbar": "Report actions",
+    "saveFilters": "Save filters",
+    "saveFiltersHint": "The filters currently in the address bar are kept under this name.",
+    "filterName": "Name",
+    "filtersSaved": "Filters saved.",
+    "saveFailed": "The filters could not be saved.",
+    "deleteFilter": "Delete saved filter",
+    "deleteFailed": "The saved filter could not be deleted.",
+    "exportReady": "The export is ready.",
+    "exportFailed": "The export could not be produced.",
+    "areas": {
+      "stock": "Stock",
+      "master-data": "Master data",
+      "procurement": "Procurement",
+      "control": "Control",
+      "analytics": "Analytics",
+      "clinical": "Clinical"
+    }
+  },
+  "handheld": {
+    "title": "Handheld",
+    "hubSubtitle": "Scan to begin",
+    "hubPrompt": "Scan a dispense label, a manifest or a register location",
+    "scanPrompt": "Scan",
+    "scanPlaceholder": "Waiting for a scan…",
+    "back": "Back",
+    "progress": "Progress",
+    "nextExpected": "Next",
+    "allDone": "All done",
+    "done": "Done",
+    "unknownCode": "That code is not a dispense label, a manifest or a register location.",
+    "modeToggle": "Scanner mode",
+    "modeOn": "On",
+    "modeOff": "Off",
+    "terminator": {
+      "label": "Wedge ends a code with",
+      "enter": "Enter",
+      "tab": "Tab",
+      "both": "Enter or Tab",
+      "timeout": "Silence (no suffix)"
+    },
+    "pick": {
+      "title": "Pick a dispense",
+      "hubHint": "Scan any label of the dispense, or open it from the queue",
+      "prompt": "Scan each line's label",
+      "noLines": "This dispense has no lines.",
+      "otherDispense": "That label belongs to dispense {{number}}.",
+      "labels": "Labels"
+    },
+    "delivery": {
+      "title": "Ward delivery",
+      "hubHint": "Scan the manifest, then each dispense on the ward",
+      "promptManifest": "Scan the manifest",
+      "promptLine": "Scan each dispense label",
+      "empty": "Scan a manifest to begin.",
+      "delivered": "{{count}} of {{total}} delivered",
+      "opened": "Manifest opened: {{count}} dispense(s)",
+      "manifestFirst": "Scan the manifest first.",
+      "notInManifest": "That dispense is not on this manifest.",
+      "alreadyDelivered": "Already delivered",
+      "receivedBy": "Received by (nurse)",
+      "confirm": "Confirm delivery ({{count}})",
+      "confirmed": "{{count}} dispense(s) marked delivered.",
+      "failed": "Delivery could not be confirmed. The manifest was re-read.",
+      "note": "Handheld delivery {{key}}"
+    },
+    "count": {
+      "title": "Controlled-drug count",
+      "hubHint": "Scan the register location on the cupboard",
+      "prompt": "Scan the register location",
+      "empty": "Scan a register location to begin.",
+      "notALocation": "That code is not a register location.",
+      "notControlled": "This location is not set up for controlled drugs.",
+      "noProducts": "The register holds nothing at this location.",
+      "expected": "Expected {{balance}}",
+      "counted": "Counted",
+      "countedAs": "counted {{counted}} ({{variance}})",
+      "witness": "Witness",
+      "variance": "Variance {{value}}",
+      "save": "Record count",
+      "balanced": "Count recorded: balanced.",
+      "discrepant": "Count recorded with a variance of {{value}}; a discrepancy has been opened.",
+      "failed": "The count could not be recorded.",
+      "note": "Handheld count at {{code}}",
+      "register": "Register"
+    }
+  },
+  "medicationPicker": {
+    "placeholder": "Search by code, name, brand, synonym or class",
+    "controlled": "Controlled",
+    "highAlert": "High alert",
+    "hazardous": "Hazardous",
+    "lasa": "LASA",
+    "nonFormulary": "Non-formulary"
+  },
+  "stock": {
+    "loadError": "Could not load stock availability.",
+    "noProduct": "No dispensable product is linked to this medication.",
+    "allLocations": "All pharmacy locations",
+    "includeResolved": "Include resolved lines",
+    "showAvailability": "Show availability",
+    "reorderPoint": "Reorder point",
+    "openDemand": "Open orders · quantity",
+    "since": "Since",
+    "open": "Open",
+    "resolved": "Resolved",
+    "daysLeft": "{{days}} d",
+    "availabilityTitle": "Stock at this location",
+    "availabilityHint": "Read straight from Inventory; nothing here changes a quantity.",
+    "panel": {
+      "available": "Available",
+      "reserved": "Reserved",
+      "quarantined": "Quarantined",
+      "damaged": "Damaged",
+      "expired": "Expired",
+      "inTransit": "In transit",
+      "lots": "Eligible lots (FEFO)",
+      "lot": "Lot",
+      "expiry": "Expiry",
+      "manufacturer": "Manufacturer",
+      "quantity": "Available",
+      "fefo": "FEFO",
+      "nearExpiry": "Near expiry",
+      "noLots": "No eligible lot at this location.",
+      "alternatives": "Also held at",
+      "noAlternatives": "No other pharmacy location holds eligible stock.",
+      "asOf": "As of",
+      "reservedFor": "Held for",
+      "holdUntil": "until {{time}}"
+    },
+    "worklists": {
+      "LowStock": {
+        "title": "Low stock",
+        "short": "Low stock",
+        "subtitle": "Medications at or below their Inventory reorder point at a pharmacy location, kept current by Inventory's stock events.",
+        "empty": "Nothing is below its reorder point."
+      },
+      "NearExpiry": {
+        "title": "Near expiry",
+        "short": "Near expiry",
+        "subtitle": "Available lots whose expiry falls inside the policy window, one line per lot.",
+        "empty": "No lot is approaching expiry."
+      },
+      "StockOut": {
+        "title": "Stock-outs with open demand",
+        "short": "Stock-outs",
+        "subtitle": "Medications with nothing available while orders for them are waiting at the location.",
+        "empty": "No open order is waiting on empty stock."
+      }
+    }
+  },
+  "dispensingPolicies": {
+    "title": "Dispensing policies",
+    "subtitle": "How lots are chosen and which verified orders hold their stock — per facility, or the enterprise default.",
+    "facility": "Facility",
+    "facilityHint": "Leave empty to edit the enterprise default that every facility without its own row follows.",
+    "enterpriseDefault": "Enterprise default",
+    "source": {
+      "Facility": "This facility's own policy",
+      "Enterprise": "Enterprise default",
+      "BuiltIn": "Built-in defaults (nothing saved yet)"
+    },
+    "lots": {
+      "title": "Lot selection",
+      "hint": "A lot must keep the treatment duration plus this margin of shelf life; what a pharmacist may override, with a reason.",
+      "margin": "Shelf-life margin beyond the treatment",
+      "allowOverride": "A pharmacist may dispense an eligible lot other than the suggested one (with a reason)",
+      "allowShortOverride": "A pharmacist may dispense a lot the shelf-life rule blocks (with a reason)"
+    },
+    "reservations": {
+      "title": "Stock reservation at verification",
+      "hint": "A verified order claims its stock in Inventory for these classes; a location can also hold every order (on the location).",
+      "controlled": "Controlled medications",
+      "highAlert": "High-alert medications",
+      "highCost": "High-cost products",
+      "highCostThreshold": "High-cost unit-cost threshold (average unit cost at or above)",
+      "all": "Every verified order",
+      "ttl": "Release a hold nobody dispensed against after"
+    },
+    "savedToast": "Policy saved.",
+    "saveError": "Could not save the policy.",
+    "loadError": "Could not load the policies."
   }
 }

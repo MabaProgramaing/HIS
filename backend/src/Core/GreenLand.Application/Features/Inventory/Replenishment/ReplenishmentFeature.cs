@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -58,11 +59,13 @@ public sealed record CreateStockParLevelCommand(
     ReplenishmentMethod Method = ReplenishmentMethod.ParLevel,
     Guid? LocationId = null,
     decimal? SafetyStock = null,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:parlevels:write";
 
     public string EntityName => "StockParLevel";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
 }
 
 /// <summary>
@@ -117,11 +120,15 @@ public sealed record UpdateStockParLevelCommand(
     decimal ReorderPoint,
     decimal ParQuantity,
     decimal? SafetyStock = null,
-    string? Notes = null) : ICommand<Result>, IRequirePermission, IAuditableAction
+    string? Notes = null) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:parlevels:write";
 
     public string EntityName => "StockParLevel";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockParLevel;
 }
 
 public sealed class UpdateStockParLevelCommandHandler(
@@ -152,11 +159,15 @@ public sealed class UpdateStockParLevelCommandHandler(
     }
 }
 
-public sealed record DeactivateStockParLevelCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record DeactivateStockParLevelCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:parlevels:write";
 
     public string EntityName => "StockParLevel";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockParLevel;
 }
 
 public sealed class DeactivateStockParLevelCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -181,9 +192,12 @@ public sealed record ListStockParLevelsQuery(
     Guid? ItemId = null,
     ReplenishmentMethod? Method = null,
     bool BreachedOnly = false,
-    bool IncludeInactive = false) : IQuery<Result<IReadOnlyList<StockParLevelDto>>>, IRequirePermission
+    bool IncludeInactive = false) : IQuery<Result<IReadOnlyList<StockParLevelDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:parlevels:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 /// <summary>
@@ -197,6 +211,7 @@ public sealed class ListStockParLevelsQueryHandler(IApplicationDbContext dbConte
         ListStockParLevelsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.StockParLevels.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, p => p.WarehouseId);
 
         if (!request.IncludeInactive)
             query = query.Where(p => p.IsActive);
@@ -251,11 +266,15 @@ public sealed class ListStockParLevelsQueryHandler(IApplicationDbContext dbConte
 public sealed record CreateKanbanBinCommand(
     Guid StockParLevelId,
     string BinCode,
-    decimal BinQuantity) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    decimal BinQuantity) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:parlevels:write";
 
     public string EntityName => "KanbanBin";
+
+    public Guid DocumentId => StockParLevelId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockParLevel;
 }
 
 /// <summary>
@@ -306,11 +325,15 @@ public sealed class CreateKanbanBinCommandHandler(IUnitOfWork unitOfWork, IAppli
     }
 }
 
-public sealed record EmptyKanbanBinCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record EmptyKanbanBinCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:kanban:signal";
 
     public string EntityName => "KanbanBin";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.KanbanBin;
 }
 
 /// <summary>
@@ -350,11 +373,15 @@ public sealed class EmptyKanbanBinCommandHandler(
 }
 
 public sealed record MarkKanbanBinReplenishingCommand(Guid Id, Guid? RequisitionId)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:kanban:signal";
 
     public string EntityName => "KanbanBin";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.KanbanBin;
 }
 
 public sealed class MarkKanbanBinReplenishingCommandHandler(
@@ -382,11 +409,15 @@ public sealed class MarkKanbanBinReplenishingCommandHandler(
     }
 }
 
-public sealed record RefillKanbanBinCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record RefillKanbanBinCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:kanban:signal";
 
     public string EntityName => "KanbanBin";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.KanbanBin;
 }
 
 public sealed class RefillKanbanBinCommandHandler(
@@ -417,9 +448,12 @@ public sealed class RefillKanbanBinCommandHandler(
 public sealed record ListKanbanBinsQuery(
     Guid? WarehouseId = null,
     Guid? ItemId = null,
-    KanbanBinState? State = null) : IQuery<Result<IReadOnlyList<KanbanBinDto>>>, IRequirePermission
+    KanbanBinState? State = null) : IQuery<Result<IReadOnlyList<KanbanBinDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:parlevels:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListKanbanBinsQueryHandler(IApplicationDbContext dbContext)
@@ -429,6 +463,7 @@ public sealed class ListKanbanBinsQueryHandler(IApplicationDbContext dbContext)
         ListKanbanBinsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.KanbanBins.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, b => b.WarehouseId);
 
         if (request.WarehouseId is { } warehouseId)
             query = query.Where(b => b.WarehouseId == warehouseId);
@@ -476,13 +511,10 @@ internal static class OnHandLookup
         if (itemIds.Count == 0)
             return [];
 
-        var rows = await dbContext.StockBalances.AsNoTracking()
+        return await dbContext.StockBalances.AsNoTracking()
             .Where(b => itemIds.Contains(b.ItemId) && b.StockStatus == StockStatus.Available)
-            .Select(b => new { b.ItemId, b.WarehouseId, b.QuantityOnHand })
-            .ToListAsync(cancellationToken);
-
-        return rows
-            .GroupBy(r => (r.ItemId, r.WarehouseId))
-            .ToDictionary(g => g.Key, g => g.Sum(r => r.QuantityOnHand));
+            .GroupBy(b => new { b.ItemId, b.WarehouseId })
+            .Select(g => new { g.Key.ItemId, g.Key.WarehouseId, Quantity = g.Sum(b => b.QuantityOnHand) })
+            .ToDictionaryAsync(b => (b.ItemId, b.WarehouseId), b => b.Quantity, cancellationToken);
     }
 }

@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.Ledger.DTOs;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
@@ -18,31 +19,28 @@ public sealed class GetStockOverviewQueryHandler(IApplicationDbContext dbContext
     public async Task<Result<IReadOnlyList<StockOverviewLineDto>>> Handle(
         GetStockOverviewQuery request, CancellationToken cancellationToken)
     {
-        var transactionsQuery = dbContext.InventoryTransactions.AsNoTracking();
+        var transactionsQuery = dbContext.InventoryTransactions.AsNoTracking()
+            .InFacility(dbContext, request.FacilityId, t => t.WarehouseId);
 
         if (request.WarehouseId is not null)
             transactionsQuery = transactionsQuery.Where(t => t.WarehouseId == request.WarehouseId);
 
-        // Materialize before grouping/summing: the conditional IsInbound(...) ? Quantity : -Quantity
-        // expression is a static method call that Npgsql cannot translate inside a GroupBy/Sum
-        // aggregate (it only surfaces at runtime as a 500, since EF happily builds the query but the
-        // provider rejects it) -- the same pattern GetWarehouseShortagesQueryHandler already uses.
-        var rawTransactions = await transactionsQuery
-            .Select(t => new { t.ItemId, t.WarehouseId, t.Type, t.Quantity })
-            .ToListAsync(cancellationToken);
-
-        var balances = rawTransactions
+        // Grouped in the database: one row per (item, warehouse) with a conditional SUM, rather than
+        // the whole ledger loaded and folded here. `InboundTypes.Contains` translates to an IN (...)
+        // inside the CASE; a call to IsInbound(...) would not, which is why this once materialised.
+        var balancesQuery = transactionsQuery
             .GroupBy(t => new { t.ItemId, t.WarehouseId })
             .Select(g => new
             {
                 g.Key.ItemId,
                 g.Key.WarehouseId,
-                QuantityOnHand = g.Sum(t => InventoryTransaction.IsInbound(t.Type) ? t.Quantity : -t.Quantity)
-            })
-            .ToList();
+                QuantityOnHand = g.Sum(t => InventoryTransaction.InboundTypes.Contains(t.Type) ? t.Quantity : -t.Quantity)
+            });
 
         if (request.ExcludeZeroBalance)
-            balances = balances.Where(b => b.QuantityOnHand != 0).ToList();
+            balancesQuery = balancesQuery.Where(b => b.QuantityOnHand != 0);
+
+        var balances = await balancesQuery.ToListAsync(cancellationToken);
 
         var itemIds = balances.Select(b => b.ItemId).Distinct().ToList();
         var warehouseIds = balances.Select(b => b.WarehouseId).Distinct().ToList();

@@ -5,11 +5,11 @@ import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { QuarantinedStock } from './quality.models';
 import { QuarantineService } from './quality.service';
@@ -21,10 +21,10 @@ import { QuarantineService } from './quality.service';
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     DecimalPipe,
     ButtonModule,
     CheckboxModule,
-    DialogModule,
     InputTextModule,
     MessageModule,
     TableModule,
@@ -66,7 +66,7 @@ import { QuarantineService } from './quality.service';
               <tr>
                 <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
                 <td>{{ row.warehouseName | localizedName: row.warehouseArabicName }}</td>
-                <td>{{ row.lotNumber || '—' }}</td>
+                <td class="inventory-identifier">{{ row.lotNumber || '—' }}</td>
                 <td>{{ row.expiryDate || '—' }}</td>
                 <td>
                   <p-tag
@@ -101,15 +101,18 @@ import { QuarantineService } from './quality.service';
         </div>
       </his-inventory-page>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="!!releasing()"
         (visibleChange)="onDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '30rem' }"
         [header]="'quality.quarantine.releaseDialogTitle' | translate"
+        [saving]="submitting()"
+        [submitDisabled]="releaseForm.invalid"
+        [submitLabel]="'quality.quarantine.release' | translate"
+        (submitted)="submitRelease()"
+        (cancelled)="closeDialog()"
       >
         @if (releasing(); as row) {
-          <form [formGroup]="releaseForm" (ngSubmit)="submitRelease(row)" class="quarantine__form">
+          <div [formGroup]="releaseForm" class="quarantine__form">
             <p-message severity="warn" [closable]="false">
               {{ 'quality.quarantine.releaseWarning' | translate }}
             </p-message>
@@ -129,24 +132,9 @@ import { QuarantineService } from './quality.service';
               <input id="quarantine-reason" pInputText formControlName="reason" />
             </label>
 
-            <div class="inventory-dialog-actions">
-              <p-button
-                type="button"
-                severity="secondary"
-                [text]="true"
-                [label]="'common.cancel' | translate"
-                (onClick)="closeDialog()"
-              />
-              <p-button
-                type="submit"
-                [loading]="submitting()"
-                [disabled]="releaseForm.invalid"
-                [label]="'quality.quarantine.release' | translate"
-              />
-            </div>
-          </form>
+          </div>
         }
-      </p-dialog>
+      </his-inventory-form-dialog>
       `,
   styleUrl: './quarantine.page.scss',
 })
@@ -192,8 +180,11 @@ export class QuarantinePage {
     }
   }
 
-  protected submitRelease(row: QuarantinedStock): void {
-    if (this.releaseForm.invalid) {
+  protected submitRelease(): void {
+    // The frame's submit sits outside the @if that names the row, so the row is read here.
+    const row = this.releasing();
+
+    if (!row || this.releaseForm.invalid) {
       return;
     }
 

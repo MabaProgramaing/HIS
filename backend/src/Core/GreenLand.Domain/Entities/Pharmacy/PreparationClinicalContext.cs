@@ -108,6 +108,9 @@ public sealed class PreparationClinicalContext : AuditableEntity
     /// Whether the parameters are recent enough to dose against. Staleness is a policy number, so the
     /// caller supplies it rather than the entity assuming one.
     /// </summary>
-    public bool IsFreshAt(DateTimeOffset asOf, TimeSpan maximumAge) =>
-        MeasuredAt is { } measured && asOf - measured <= maximumAge;
+    public bool IsFreshAt(DateTimeOffset asOf, TimeSpan maximumAge) => IsFresh(MeasuredAt, asOf, maximumAge);
+
+    /// <summary>The same rule for a parameter that is not on a preparation yet -- the chart's own weight or lab (HIS-055).</summary>
+    public static bool IsFresh(DateTimeOffset? measuredAt, DateTimeOffset asOf, TimeSpan maximumAge) =>
+        measuredAt is { } measured && asOf - measured <= maximumAge;
 }

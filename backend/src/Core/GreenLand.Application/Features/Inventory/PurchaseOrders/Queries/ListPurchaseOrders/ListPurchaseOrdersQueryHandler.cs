@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.PurchaseOrders.DTOs;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +14,7 @@ public sealed class ListPurchaseOrdersQueryHandler(IApplicationDbContext dbConte
         ListPurchaseOrdersQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.PurchaseOrders.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, p => p.WarehouseId);
 
         if (request.Status is not null)
             query = query.Where(p => p.Status == request.Status);

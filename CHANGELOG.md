@@ -1,0 +1,1047 @@
+# Changelog
+
+One entry per task, newest first. Each names what a user can now do, the files that changed, any
+migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
+
+## HIS-074 · Patient-specific stock reservation: hold at verification, convert at dispense, release on cancel/expiry, reserved-for-whom on the panel · 2026-09-20
+
+- **A verified order claims its stock.** `PharmacyReservationService` decides *whether* from the
+  `PharmacyReservationPolicy` in force (controlled / high-alert / high-cost above a unit-cost
+  threshold / everything; per facility with an enterprise default and built-in fallback: controlled +
+  high-alert, 24 h) or the location's own default (`PharmacyLocation.ReservesAllVerifiedOrders`),
+  *what* (the preferred product's Inventory item, the FEFO-suggested lot, the requested quantity
+  in stock units) and *for whom* (the order is the business reference:
+  `SourceReferenceType = "PharmacyOrder"`, patient and encounter in the notes, number
+  `RSV-PHARM-ORD-<order>`). Inventory owns the hold: `IInventoryStockGateway` gained
+  `ReserveAsync` / `ConvertReservationToIssueAsync` / `ReleaseReservationAsync` /
+  `GetReservationAsync` — the same Available→Reserved legs the Inventory reservation command posts,
+  under the same advisory lock, through the port the pharmacy already dispenses through, so the
+  pharmacist acts under a pharmacy permission. Verification never fails for want of stock: a hold
+  that cannot be placed is logged and skipped. `PharmacyOrder.StockReservationId` /
+  `ReservedStockQuantity` keep the reference.
+- **Dispense converts the hold**: a line on the held item draws straight out of the Reserved bucket
+  (lot = the hold's lot, no lot-override), idempotent on the line's source key — a retried finalize
+  reconciles to the issue already posted; the order releases any remainder when it closes.
+  **Cancel/discontinue** (clinical intake) releases; the hourly
+  `ReleaseExpiredPharmacyReservationsJob` releases holds past the policy TTL (marked Expired) and
+  holds of orders that closed without a dispense.
+- **Reserved-for-whom** on the availability panel: `ReservedForOrders` per product (order link,
+  remaining quantity, lot, expiry; the patient's name only to a caller with `pharmacy:orders:read`),
+  rendered by `gl-availability-panel`'s new `reservations` input with a link to the order. "Stock
+  held" tags on the queue board card and the order review's dispense section.
+- **Settings → Dispensing policies** (`/settings/dispensing`, nav under Configuration): one page,
+  per facility or enterprise default, for the lot-selection policy (HIS-073) and the reservation
+  policy, each labelled with where its values come from. Endpoints
+  `GET|PUT /pharmacy/dispenses/reservation-policy`; `SavePharmacyLocationCommand.ReservesAllVerifiedOrders`.
+- Migration `20260920204102_AddPharmacyReservationPolicy`. Tests: `PharmacyReservationTests` (7): reserve at
+  verification under the built-in policy (lot, TTL, number, Available→Reserved); policy says no /
+  short stock does not fail verification / location default holds; convert at finalize + duplicate
+  convert is a no-op; discontinue releases; the sweep releases past TTL and leaves live holds; the
+  panel names the patient only with the orders permission; facility policy overrides built-in.
+- Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; has-pending-model-changes none;
+  `~Reservation|~VerifyPharmacyOrder` 23/23; whole `~Pharmacy` set 245/245; board/queue/role
+  24/24; his-pharmacy 54/54, his-inventory 101/101, his-shared 107/107, lint clean, 645.54 kB /
+  664.82 kB.
+
+## HIS-073 · FEFO lot selection with policy: suggestion, shelf-life block by treatment duration, per-medication rule, pharmacist override with a coded reason · 2026-09-20
+
+- **The lot is a policy decision, enforced where the stock moves.** `LotSelectionService` evaluates
+  the candidate lots for a product at a location (only available, un-recalled, un-expired stock is a
+  candidate — quarantined, damaged and expired lots are not offered at all), orders them by the
+  medication's `LotSelectionRule` (FEFO default; FIFO; SpecificLotRequired = nothing suggested),
+  names one suggestion, and blocks any lot whose remaining shelf life is under the order's
+  treatment duration + the facility's margin. `GET /pharmacy/dispenses/lots/suggest` shows exactly
+  that; `FinalizeDispenseCommand` runs the same evaluation and refuses what the screen would not
+  offer.
+- **Finalize rules**: no lot named → the suggestion is issued *lot-explicitly* (or
+  `Dispense.LotRequired` under SpecificLotRequired, `Dispense.NoEligibleLot` when nothing fits);
+  a non-candidate lot → `Dispense.LotNotEligible` (the two pipeline tests that used to rely on
+  Inventory's `Stock.LotExpired`/`Stock.LotRecallBlocked` now see the pharmacy's earlier
+  refusal); a shelf-life-blocked lot → `Dispense.LotShelfLifeTooShort` unless the policy allows
+  the short-shelf-life override; a non-suggested eligible lot → `Dispense.LotOverrideNotAllowed`
+  unless the policy allows lot overrides; every override needs a coded reason
+  (`Dispense.LotOverrideNeedsReason`, `reason-lot-override` catalogue, seeded with seven reasons)
+  and is recorded on the `DispenseLine` (`IsLotOverride`, `LotOverrideReasonItemId`, new
+  `LotOverrideComment`) under the command's audit.
+- **`LotSelectionPolicy`** per facility with an enterprise default row and built-in fallback
+  (7-day margin, lot override allowed, short-shelf-life override not): `GET|PUT
+  /pharmacy/dispenses/lot-selection-policy` (`pharmacy:locations:write` to change).
+  `MedicationConcept.LotSelectionRule` on the medication form (select; existing concepts backfilled
+  to FEFO by the migration `20260920200845_AddLotSelectionPolicy`).
+- Frontend: the order review's lot table is now the suggestion — rank, suggested tag, blocked tag
+  with the days left, manufacturer, quantity in both units, the rule and shelf-life requirement in
+  words; choosing a non-suggested or blocked lot opens the override dialog (coded reason + comment)
+  and the reason travels with the dispense line; a lot picked on the availability panel goes
+  through the same gate. The handheld pick line shows the lot's expiry beside its number.
+- Tests: `LotSelectionTests` (8): FEFO ordering and exclusion of recalled/expired stock; the
+  shelf-life block; FIFO and specific-lot rules; facility policy over enterprise default; implicit
+  lot issued explicitly; short lot refused then recorded with the override; non-suggested lot needs
+  policy + reason and a recalled lot is never accepted; specific-lot naming is not an override.
+- Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; has-pending-model-changes none;
+  `~LotSelection|~SuggestLots|~FinalizeDispense` 8/8; whole `~Pharmacy` set 238/238 after the two
+  assertion updates; his-pharmacy lint clean, 54/54, 645.43 kB.
+
+## HIS-072 · Pharmacy stock availability by location, straight from Inventory, and the three stock worklists · 2026-09-20
+
+- **Availability panel** (`GET /pharmacy/locations/{id}/availability?conceptId=|productId=`): for
+  each product of a medication at a pharmacy location, the six figures spec §8.1/§9 name —
+  available, reserved, quarantined, damaged, expired, in transit — read from Inventory's balance,
+  lot and transfer read models (a recall-blocked lot counts as quarantined, a lot past its date as
+  expired, a dispatched-not-received transfer inbound as in transit); the eligible lots in FEFO
+  order with expiry, manufacturer and a near-expiry mark; and the other pharmacy locations holding
+  eligible stock, limited to the caller's facility when the scope behaviour restricts them. A
+  30-second read-through cache (`IPharmacyAvailabilityCache`) that every Inventory stock event
+  invalidates. `GET /pharmacy/stock/items/{itemId}/availability` gives Item 360 the same per
+  location. Nothing here writes a quantity (§9).
+- **Worklists as an event-fed projection** (`PharmacyStockWorklistItem`): `PharmacyStockWorklistProjector`
+  subscribes to the Inventory integration events (issue, return, transfer, receipt, adjustment,
+  quarantine, reservation, expiry, recall, count…) and re-evaluates the item/warehouse each names —
+  low stock (available ≤ Inventory reorder point, > 0), near expiry (one line per available lot
+  inside `Pharmacy:NearExpiryWorklistDays`, default 90), stock-out with open demand (nothing
+  usable while pharmacy orders for the medication wait at the location). Lines open, re-measure and
+  resolve — never delete — so the list also says how long a shortage lasted. Re-evaluation recomputes
+  state, so a redelivered event is harmless. `GET /pharmacy/stock/worklists/{low-stock|near-expiry|stock-out}`
+  and `GET /pharmacy/stock/worklists` (counts).
+- New permission `pharmacy:stock:read` (Pharmacist, Technician, Manager); `PharmacyOptions.NearExpiryWorklistDays`;
+  migration `20260920192711_AddPharmacyStockWorklistItems`.
+- Frontend: `gl-availability-panel` in his-shared (presentational, read-only: six figures, FEFO
+  lot table with an optional pick, alternatives, skeletons while loading, compact form); pharmacy
+  `his-pharmacy-availability` (fetch + product switch) on the **order review** (picking a lot there
+  selects it for the dispense; re-reads after a dispense), a compact line on every **queue board
+  card**, and three **worklist pages** (`/worklists/low-stock`, `/near-expiry`, `/stock-out`) with
+  location filter, resolved history and an expandable panel per line; **Item 360** in his-inventory
+  shows the pharmacy panel per location for drug items when the user holds `pharmacy:stock:read`.
+- Tests: `PharmacyAvailabilityTests` (six figures split; quarantined/recalled lot excluded; in-transit
+  counted; other locations respect the facility scope; cache serves for 30 s until a stock event)
+  and `PharmacyWorklistTests` (low stock opens/resolves on events and ignores a redelivery; stock-out
+  needs and counts open demand; near expiry is per lot and resolves when the lot is gone; facility
+  and location filters; an unrelated event touches nothing); shared panel spec (4), pharmacy
+  availability component spec (3), Item 360 spec extended.
+- Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; has-pending-model-changes none;
+  `~PharmacyAvailability|~PharmacyWorklist` 9/9; `~PharmacyRoleModel|~Permission` 70/70;
+  his-pharmacy 54/54, his-inventory 101/101, his-shared 107/107, lint clean, production builds
+  645.43 kB / 664.82 kB.
+
+## HIS-071 · Dispensing unit conversions, preferred product per facility, substitution groups as reference data, one medication picker · 2026-09-20
+
+- A product now declares its whole unit ladder: package unit, dispensing unit and **administration
+  unit** with exact factors (`UnitsPerPackage`, `AdministrationUnitsPerDispensingUnit`), on top of
+  the Inventory item's stock-keeping unit. `PharmacyUnitConversionService` converts between any two
+  of them, reusing the item's own `ItemUnitConversions` where the item defines a pair (saving a
+  product adopts that factor rather than carrying a second number); the arithmetic keeps numerator
+  and denominator apart so 24 tablets of a 12-pack is exactly 2.
+- **A dispense reaches the ledger in stock units**: 20 tablets against a box of 10 issues 2 boxes.
+  `DispenseLine` stores the quantity *with its unit id* and the `StockQuantity` that moved;
+  `DispenseLineInput.UnitOfMeasureId` lets a quantity be entered in boxes and still be kept in
+  dispensing units on the line and the order balance. Returns restock through the same conversion;
+  the eligible-lot list shows availability in dispensing units next to the stock figure.
+- **Preferred product per facility**: `MedicationProductFacilityPreference` (unique per concept and
+  facility) with `GET /pharmacy/products/preferred?medicationConceptId=&facilityId=` — the
+  facility's choice, else the enterprise default (`IsPreferred`), else nothing. The product form
+  lists the facilities where the product is preferred; saving takes the slot from the incumbent.
+- **Substitution groups are reference data** (`MedicationSubstitutionGroup`: code, en/ar name,
+  retirable) instead of a code typed on each product; the migration turns every distinct legacy code
+  into a group and points the products at it. Picker + inline "new group" on the product form.
+- **One medication picker everywhere** (`his-pharmacy-medication-picker` on `gl-autocomplete`,
+  20 rows, server-side): products, formulary decisions, alternatives (subject and alternative),
+  shortage declarations and compounding formula ingredients — the last of these was a `p-select`
+  loading fifty concepts. Rows carry controlled / high-alert / hazardous / LASA / non-formulary
+  marks and `data-lasa-group` for HIS-086. The search now matches brand names and the therapeutic
+  class too, ranks an exact code and a name that starts with the term first, and pg_trgm GIN indexes
+  on `lower(name)` (concepts, synonyms, brands) keep the substring match indexed.
+- Endpoints: `GET /pharmacy/products/{id}/units`, `GET /pharmacy/products/{id}/convert`,
+  `GET|POST|PUT /pharmacy/products/substitution-groups`, `GET /pharmacy/reference/facilities`;
+  `ListMedicationProductsQuery` gained `substitutionGroupId`. No new permission: all under
+  `pharmacy:products:*`.
+- Migration `20260920184623_AddMedicationProductUnitsAndPreferences` (Migrations folder 159,591
+  lines, under the 200 k guard). Fixes a latent bug: filtering the product projection after its
+  constructor (`Get`/`Preferred`) never translated on EF; filters now go on the entity first.
+- Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; has-pending-model-changes none;
+  `~MedicationProduct|~UnitConversion|~SearchMedications` 30/30 and the whole `~Pharmacy` set
+  221/221; Domain `FormularyEntryTests` 9/9; his-pharmacy lint/test/production build green.
+
+## HIS-060 · Squash the migration history to one baseline, with a safe adoption path for existing databases · 2026-09-20
+
+- `backend/src/Infrastructure/GreenLand.Persistence/Migrations/` now holds **one** migration,
+  `20260920173243_Baseline` (plus its Designer and the snapshot): 116,574 lines where the 188
+  legacy migrations were 4,062,926. `GreenLand.Persistence` compiles in 1.09 GB of working set
+  instead of the > 3 GB that OOM-killed `csc` on every deploy. A guard test fails the suite if the
+  folder grows past 200 k lines again.
+- A brand-new database gets its schema from the baseline alone; the application's boot-time
+  `Migrate()` is unchanged. `dotnet ef migrations has-pending-model-changes` reports none.
+- An existing database is carried over without re-running a single legacy migration:
+  `backend/deploy/migrate-legacy-idempotent.sql` (the idempotent script generated over the 188
+  before they were deleted; one hand edit adds the semicolon a raw `UPDATE` in
+  `AddPharmacyOrderStatusChangedAt` lacked, which psql needs inside a `DO` block) catches up any
+  database that is behind, then `backend/deploy/adopt-baseline.sql` swaps the 188 history rows for
+  the one baseline row — only when the last legacy id is present, never on a half-migrated
+  database, and as a no-op when the table is missing or the baseline is already there.
+  `backend/deploy/legacy-migration-ids.txt` is the ordered record of what was retired.
+- `.github/workflows/deploy.yml` uploads the two scripts, starts only Postgres, runs them with
+  `psql -v ON_ERROR_STOP=1` in that order, and only then starts the API. README "Deploying" and the
+  new `docs/backend/Shared/migrations.md` explain the three kinds of database, the order, how to
+  add a migration from now on, and why the Designer files must never be re-bloated.
+- The stashed deploy work from the first HIS-060 attempt is in: build/deploy job split with the
+  optional `BUILD_ON_HOSTED` fallback, `backend/.dockerignore` and `frontend/.dockerignore`, and
+  the frugal API Dockerfile — `-p:TieredPGO=false` dropped, `DOTNET_GCConserveMemory=9` added
+  because `GreenLand.Application` (the largest project, 1.37 GB unconstrained) only fits a 1 GB
+  heap cap with it.
+- Tests (`MigrationBaselineTests`, 9): a fresh database from the baseline has the same schema as
+  one built by the legacy script (`information_schema`/`pg_catalog` dumps compared as sets;
+  column order and the constant backfill DEFAULT an `AddColumn` leaves behind are the documented
+  exceptions); adopt-baseline on a database at the last legacy id leaves one history row and
+  nothing pending, does nothing on one two migrations behind until the legacy script catches it
+  up, and does nothing on an empty one; the id list, the script's inserts and the adopt script's
+  constants agree with the assembly. Postgres-backed facts skip without a server.
+- Verified: `dotnet build GreenLand.slnx -c Release` clean; has-pending-model-changes none;
+  9/9 tests green against PostgreSQL 18; `dotnet publish` with the HIS-060 flags under
+  `DOTNET_GCHeapHardLimit=0x40000000` + `DOTNET_GCConserveMemory=9`: peak compiler working set
+  1,173 MB (GC heap capped at 1 GB), 265 s; the workflow parses.
+
+## HIS-067 · Handheld pharmacy: pick, ward delivery and controlled-drug count by scan · 2026-09-14
+
+- A pharmacy technician on a ≤ 480 px device now works one-handed from **/handheld**: a hub whose
+  one scan field goes wherever the code points — a dispense label opens that dispense's **pick**
+  with the line already confirmed, a cycle-fill manifest key opens the **ward delivery** for it,
+  a register location code opens the **controlled-drug count** there — plus three thumb-sized
+  targets for the same. Every page is the shared `his-pharmacy-scan-frame`: one scan field that
+  keeps focus and takes the device's terminator (HIS-050), the last scan echoed green or red with a
+  tone and a buzz, and what to reach for next.
+- **Pick** (`/handheld/pick/:dispenseId`): each line's HIS-053 label confirms that line; a label
+  from another dispense, or one whose lot or expiry does not match, is refused with a beep; a row
+  can be tapped when a label will not read. **Ward delivery** (`/handheld/delivery`): the manifest
+  key opens the batch, each dispense label scanned on the ward ticks its line (already delivered is
+  acknowledged, not refused), the nurse taking the batch is named, and confirming marks the ticked
+  dispenses delivered to them. **Count** (`/handheld/count`): the register location opens what the
+  register holds there with the balance it expects; one tap picks a product, a number pad takes
+  the count, the witness is named, and a reconciliation is recorded for the period since that
+  product's last count at the location (or since the start of today), with the variance shown at
+  once.
+- The sidebar gains the **scanner-mode** toggle (the HIS-038 one, for pharmacy) with the wedge
+  terminator row under it; the nav and the palette gain "Handheld"; the labels page offers "Pick by
+  scan". `ScanFeedbackService` (the inventory tones) moves to his-shared.
+- Backend: `POST api/v1/pharmacy/scan` now returns `{ kind, dispenseLine, manifest,
+  registerLocation }` — `ResolvePharmacyScanQuery` routes by the code's shape to
+  `ResolveManifestScanQuery` (`pharmacy:dispensing:read`; fills by the cycle-fill note, ward from
+  the key, delivery state per line), `ResolveRegisterLocationScanQuery` (`pharmacy:controlled:read`;
+  register balances per product and lot, last count), or the existing dispense-label resolution.
+  No migration.
+- Files: backend `Features/Pharmacy/Dispensing/PharmacyScanFeature.cs` (new),
+  `PharmacyDispensingController.cs` (scan endpoint), tests `PharmacyScanTests` (3); his-shared
+  `ui/scan-input/scan-feedback.service.ts` (new, exported); his-pharmacy `handheld/{handheld.models,
+  handheld.service,scanner-mode.service,scan-frame.component(+scss),scan-line.scss,handheld-hub.page(+scss),
+  dispense-pick.page,ward-delivery.page(+scss),controlled-count.page(+scss),handheld.spec}.ts` (new;
+  spec 5), routes, `shared/pharmacy-nav.component.{ts,scss}`, `shared/pharmacy-commands.ts`,
+  `queue/queue.service.ts` (`dispense(id)`), `queue/dispense-labels.page.ts`, i18n en/ar
+  `handheld.*`, `nav.handheld`, `palette.cmd.goHandheld`, `labels.pickByScan`.
+- Verified: `npx nx run-many -t lint test build -p his-shared his-pharmacy --configuration=production`;
+  `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter "~PharmacyScan|~DispenseLabel"`
+  (figures in LOG).
+
+## HIS-050 · Scanner mode takes Tab-terminated wedges and keeps focus across dialogs · 2026-09-14
+
+- A wedge that ends a code with **Tab** (the Zebra DataWedge / Honeywell default) now submits the
+  scan instead of moving focus and leaving the code sitting in the field. `glScanInput` has a
+  `terminator` input — `enter | tab | both | timeout`, default `both` — and Enter always ends a
+  code whatever the setting (a person typing one by hand has nothing else to press). An empty Tab
+  still moves focus, so a keyboard user can leave the field. `timeout` is for a wedge with no
+  suffix at all: the code is taken `terminatorTimeoutMs` (50 ms) after the last key.
+- When a PrimeNG dialog or confirm opens over a scanner page, the scan field no longer fights it
+  for focus: `ScanFocusService` watches the document for `[role=dialog]` / `[role=alertdialog]`
+  panels, pauses refocus while one is open, and gives the field focus back when it closes. A
+  hardware scan fired while the dialog is open is recognised by its speed (four or more keys under
+  35 ms apart): it is routed to a scan field inside the dialog if there is one, otherwise struck
+  out of whatever input it landed in and answered with a beep — never left in an unrelated field.
+- his-inventory: the receiving, picking and counting frame passes the device's terminator; under
+  the sidebar's scanner-mode toggle a **"Wedge ends a code with"** row (Enter / Tab / either /
+  silence) keeps the choice beside the flag, for the session, on the device. Also carried here:
+  the HIS-070 follow-up that replaces his-inventory's own density service with the shared one.
+- Files: his-shared `ui/scan-input/scan-focus.service.ts` (new, exported),
+  `scan-input.directive.ts` (terminator, timeout, accept(), focus registration),
+  `scan-input.directive.spec.ts` (+4: Tab / enter-only, timeout, dialog pause and restore, burst
+  strike / route / beep); his-inventory `scanner/scanner-mode.service.ts` (terminator),
+  `scanner-mode.spec.ts` (+1), `scan-frame.component.ts`, `shared/inventory-page.component.{ts,scss}`
+  (settings row), i18n en/ar `scanner.terminator.*`.
+- Verified: `npx nx run-many -t lint test -p his-shared his-inventory && npx nx build
+  his-inventory --configuration=production` (figures in LOG).
+
+## HIS-070 · Dark mode, density and per-user screen preferences · 2026-09-14
+
+- The shell's theme control now walks **system → light → dark**: `system` follows
+  `prefers-color-scheme` and changes with it, and the resolved theme is written as `data-theme` (the
+  attribute the tokens and PrimeNG's `darkModeSelector` key on) and as `color-scheme`, so native
+  scrollbars and form controls follow too. Beside it, a **density** control switches comfortable /
+  compact (`data-density`): tables, cards, page stacks and controls tighten through tokens; type
+  size does not change. Both controls are on in every module app (`showThemeToggle` defaults on).
+- **Per user:** `GET/PUT api/v1/users/me/preferences` (`{ theme, density }`) — one row per user
+  in `shared.UserUiPreferences`, defaults when none. localStorage still gives the first paint; once
+  signed in, the server copy wins and every later change is written back, debounced to one write.
+- **Tokens:** dark mode gets its own primary (`#2dd4bf`, hover/active steps, near-black text on it)
+  instead of the light teal on near-black at 3.1:1; `--gl-color-text-subtle` (3.08:1 on white) and
+  `--gl-color-success-fg` (4.45:1 on its chip) are corrected; density tokens
+  `--gl-card-padding` / `--gl-control-padding-y` / `--gl-stack-gap` join the table pair; print
+  tokens `--gl-print-ink` / `--gl-print-ink-muted` / `--gl-print-paper` name the only black and
+  white a print stylesheet may use. The PrimeNG preset's light and dark surface scales are the token
+  palette, and its table, input and button paddings read the density tokens.
+- **Guards:** `tokens.spec.ts` measures 36 text/background pairs in both themes at ≥ 4.5:1 from
+  tokens.scss itself; `design-tokens.spec.ts` in each app fails on any hex / rgb() / hsl() literal
+  outside `index.html`'s `theme-color`. The sweep took his-pharmacy's 14 badge colours and 8
+  print-label colours and his-inventory's 4 chart fallbacks (now re-read on theme change) to zero;
+  his-inventory's own dark-primary override moved into the shared tokens.
+- Follow-up (same task): his-inventory had its own `DensityService` (key `gl-inventory-density`)
+  writing the same `data-density` attribute as the shared one — two writers, two keys. The local
+  service and its spec are removed; the page-header toggle drives the shared service, which reads
+  the old key once so nobody's choice is lost.
+- Files: backend `Domain/Entities/Shared/UserUiPreference.cs`, its configuration, DbSets,
+  `Features/Shared/UiPreferences/UserUiPreferencesFeature.cs`, `Controllers/Shared/UserPreferencesController.cs`,
+  migration `AddUserUiPreferences`, tests `UserUiPreferencesTests` (2); his-shared
+  `services/theme/{theme,density,user-preferences}.service.ts` (+specs 7), `tokens.scss`,
+  `layout.scss`, `greenland-preset.ts`, `app-shell-layout.component.ts`, `tokens.spec.ts`;
+  his-inventory `styles.scss`, `dashboard.page.ts`, `design-tokens.spec.ts`; his-pharmacy
+  `pharmacy-page.scss`, `dispense-labels.page.scss`, `design-tokens.spec.ts`; i18n en/ar
+  `common.*` in both apps.
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "~UserUiPreferences|~NotificationCentre|~ReportsHub"`; `npx nx run-many -t lint test -p
+  his-shared his-inventory his-pharmacy`; production builds of both apps (figures in LOG).
+
+## HIS-068 · Procurement wizard: lines → suppliers → RFQ → quote comparison → award → purchase orders · 2026-09-14
+
+- `/procurement/wizard` is one guided flow for a buyer. **Lines** come from a requisition
+  (`?requisitionId=`), an item (`?itemId=&warehouseId=&quantity=` — Item 360's new "Source via
+  RFQ" button, the dashboard's "Start procurement" link, the palette) or by hand. **Suppliers** are
+  chosen with their six-month scorecard (on-time, fill rate, grade) and what their catalogue lists
+  for these items (lead time, last price, MOQ, preferred) beside each name; preferred suppliers
+  start ticked. **Send** creates and sends the RFQ — the RFQ id in the URL is the draft, and
+  reopening it lands on the step its status implies. **Compare** is a matrix (`gl-compare-table`)
+  with one column per quotation carrying lead time and scorecard badges, one row per line, the
+  best price starred and pre-picked, last price and change under each cell, and expired, stale,
+  unavailable or below-MOQ offers written as warnings; picking a cell awards elsewhere, and
+  **Award** sends one call per winning quotation for the lines not yet awarded. **Order** creates
+  one purchase order per winning supplier priced from the award, its terms pointing back at the
+  quotation and the requisition, submits it, and approves and sends it where the caller may —
+  each order's state is reported.
+- Backend: `GetQuoteComparisonQuery` (`GET inventory/rfqs/{id}/quote-comparison`) folds the
+  spec §6.4 grid, the supplier catalogue and the scorecard into columns and cells with the best
+  price and a per-row recommendation on price alone (available, unexpired, current version); the
+  scorecard is optional — a caller who may not read it gets null hints, not zeros.
+  `GetProcurementSupplierHintsQuery` (`GET inventory/rfqs/supplier-hints?itemIds=`) is the
+  supplier step's read. No new tables.
+- Files: `Features/Inventory/Procurement/ProcurementWizardFeature.cs` (new), `RfqsController`
+  (+2 endpoints), tests `QuoteComparisonTests` (3); his-shared
+  `ui/compare-table/compare-table.component.{ts,scss,spec.ts}` (new, exported); his-inventory
+  `procurement/{procurement.models,procurement.service,procurement-wizard.page(+scss,spec)}.ts`
+  (new), route, `item-360.page.ts` (Source via RFQ), `dashboard.page.{ts,scss}` (Start
+  procurement), `inventory-commands.ts` (palette), nav entry, `purchase-order.models.ts`
+  (`unitCost` on a create line), i18n en/ar `procurement.*` and the entry-point labels.
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "FullyQualifiedName~Rfq|FullyQualifiedName~Quotation|FullyQualifiedName~PurchaseOrder"` 83/83;
+  `npx nx run-many -t lint test build -p his-inventory --configuration=production` lint clean, 102/102,
+  664.04 kB; his-shared lint clean, 87/87.
+
+## HIS-069 · Reports hub with saved filters, localised CSV (closes HIS-051) and print · 2026-09-14
+
+- `/reports` in inventory and pharmacy (shared `gl-reports-hub`) lists every report the caller may
+  open — 18 inventory reports and the pharmacy analytics, controlled-drug register, interventions,
+  shortages and recall traces beside them — grouped by area with a description in the UI language,
+  the caller's saved filter sets under each, and **Run**, **CSV · EN / CSV · AR** (where a list
+  stands behind the report) and **Print**. A report page shows a toolbar in the shell header
+  (`gl-report-toolbar`) with **Save filters** (the page's current query string under a name),
+  the same CSV buttons with the page's filters, and Print; the hub's Print opens the report with
+  `?print=1` and the shell prints it once it has loaded.
+- CSV exports now carry headers and enum cells in the requested language (HIS-051): every list
+  the UI exports (19 of them) has a column map reflected from its DTO with every header labelled
+  in `ExportLabels` (ar/en), enum values by label, dates `dd/MM/yyyy` for Arabic and ISO for
+  English, yes/no localised, RFC 4180 quoting, UTF-8 BOM. `Accept-Language` decides, sent by every
+  request from the new `languageInterceptor` (the UI's language) or explicitly by the hub's two
+  buttons. Pharmacy lists answer `?format=csv` too. A list without a map still exports as before.
+- Backend: `Common/Export/{ExportColumnMap,ExportLabels}.cs` (map, values, writer, registry),
+  `Features/Inventory/Exports/InventoryExportMaps.cs` (19 maps + the exported-endpoint list),
+  `Features/Reports/ReportsHub.cs` (`ReportCatalog`, `ListReportsQuery` permission-filtered,
+  saved filters list/save/delete — per user, a name saved again replaces), `SavedReportFilter`
+  entity + migration `AddSavedReportFilters` (`shared.SavedReportFilters`), `ReportsController`
+  (`GET api/v1/reports?module=`, `GET/POST/DELETE …/saved-filters`), `CsvExportResultFilter`
+  (registry + language). Tests: `ExportColumnMapGuardTests` (4: every exported list mapped with
+  every scalar column, every header in Arabic, every exporting report mapped, writer/quoting/
+  languages), `ReportsHubTests` (3), `CsvExportResultFilterTests` (+2).
+- Frontend: his-shared `ui/reports/{reports.service,reports-hub.component(+scss,spec),report-toolbar.component}.ts`,
+  `http/language.interceptor.ts` (registered in `provideGreenLandShared`), shell layout toolbar +
+  `?print=1`; his-inventory / his-pharmacy `reports/reports-hub.page.ts` + `/reports` routes + nav
+  entries; i18n en/ar `reports.*`, `nav.reportsHub`.
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "FullyQualifiedName~Export|FullyQualifiedName~Report"` 243/243; API `~CsvExport` 7/7; `npx nx run-many -t
+  lint test -p his-shared his-inventory his-pharmacy` 85 / 97 / 42, lint clean; production builds
+  his-inventory 663.59 kB, his-pharmacy 643.50 kB.
+
+## HIS-065 · Patient medication profile v2: flags, parameters card, pending orders and a timeline · 2026-09-14
+
+- `/patients/:id/profile` in pharmacy is one page per patient. Pinned at the top, before anything
+  else: active allergies from the EMR record, active decision-support alerts, and the high-alert,
+  controlled and restricted-antimicrobial medications among the open orders — with an explicit
+  notice when decision support has no active rules at all. Then the HIS-055 parameters card (the
+  review page's own reading, with the renal/hepatic needs of every open order applied), the
+  orders still in the pipeline each with "Open in queue", and a timeline of everything pharmacy
+  did for the patient — orders, verifications, clarifications, dispenses, deliveries, reversals,
+  returns, interventions — newest first, filtered by kind chips and a date window, paged with
+  "load more", each entry a link into the order review. Reached from the patient-medications page
+  ("Open full profile") and from palette patient hits.
+- The timeline is the new shared `gl-timeline` (tokens only, RTL through logical properties, a
+  link only where there is somewhere to go); Item 360's movements now use it too.
+- Backend: `GetPatientMedicationProfileQuery` (`GET pharmacy/patients/{id}/profile?kinds=&fromDate=
+  &toDate=&pageNumber=&pageSize=`; `pharmacy:orders:read`) unions the existing read models —
+  each bounded to the latest 200 — and filters, sorts and pages in memory; flags and alerts are
+  read, never re-derived (spec §17/§19). No new tables.
+- Files: `Features/Pharmacy/PatientProfile/PatientMedicationProfileFeature.cs` (new),
+  `Controllers/Pharmacy/PatientMedicationProfileController.cs` (new), `PharmacySearchProviders`
+  (patient hit → profile), tests `PatientMedicationProfileTests` (3: union + flags + pending,
+  filters + paging, not-found) + GlobalSearchTests route; his-shared
+  `ui/timeline/timeline.component.{ts,scss,spec.ts}` (new, exported); his-pharmacy
+  `patient-profile/{patient-profile.models,patient-profile.service,patient-profile.page(+scss,spec)}.ts`
+  (new), `app.routes.ts`, `patient-medications.page.ts` (profile button), i18n en/ar
+  `profile.*`, `patientMeds.openProfile`; his-inventory `item-360.page.{ts,scss}` (movements on
+  `gl-timeline`).
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "FullyQualifiedName~PatientMedication|FullyQualifiedName~Pharmacy"` 208/208; `npx nx run-many -t lint test
+  -p his-shared his-pharmacy` 80 / 42 (+ his-inventory 97 for the timeline reuse), lint clean; production
+  builds his-pharmacy 642.03 kB, his-inventory 661.94 kB.
+
+## HIS-064 · Item 360: one page per item with balances, lots, movements, suppliers, cover, documents and recalls · 2026-09-14
+
+- `/items/:id/360` shows everything about an item on one page: a sticky header with the identity,
+  the key figures (on hand, available, quarantined, lots expiring within 90 days, open documents,
+  open recalls) and the actions that pre-fill the forms behind them — **Order** (purchase order
+  with the item, its warehouse and, from a supplier row, that supplier), **Adjust**, **Transfer**,
+  **Print label** (the barcodes page on its labels tab with the item chosen) — plus a link to the
+  master-data form; then tabs: Overview (stock by warehouse / location / status, days of cover
+  against reorder point, par and lead time per warehouse, recalls), Lots (expiry, days left,
+  stock, blocked/expired/expiring-soon), Movements (a timeline of the last 50, in/out), Suppliers
+  (catalogue price, last receipt cost, lead time, preferred), Documents (open purchase-order lines
+  and announced shipments with outstanding quantities). Item list rows now open the 360 (editing
+  is its own button), and palette hits for items and lots land here (`?lot=` opens the lots tab
+  with the row marked).
+- Backend: `GetItem360Query` (`GET inventory/items/{id}/360`; `inventory:items:read`,
+  facility-scoped through the warehouse — recalls stay estate-wide) reads grouped sub-queries:
+  balances as one GROUP BY, lots with a correlated SUM and warehouse COUNT, the last receipts per
+  supplier from a bounded read, StockCoverReader per warehouse with par levels, open PO lines and
+  announced ASN lines as joins. The response carries a weak ETag over the parts that change; the
+  controller answers 304 to a matching If-None-Match. No new tables.
+- Files: `Features/Inventory/Items/Queries/GetItem360/GetItem360Query.cs` (new; DTOs, handler,
+  `Item360Reader`), `ItemsController` (`/360` with ETag), `InventorySearchProviders` (item and lot
+  routes → 360), tests `Features/Inventory/Items/Item360Tests` (5, Postgres: shape, figures,
+  facility narrowing, ETag stability, not-found) + GlobalSearchTests route; his-inventory
+  `items/item-360.page.{ts,scss,spec.ts}` (new), `item.models.ts`, `item.service.ts`
+  (`get360`), `routes/items.routes.ts`, `item-list.page.ts` (row → 360, Edit button),
+  `adjustment-form` / `warehouse-transfer-form` (`?itemId=&warehouseId=` prefill),
+  `barcode.page.ts` (`?tab=&itemId=`), i18n en/ar `item360.*`, `items.list.edit`.
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "FullyQualifiedName~Item360|FullyQualifiedName~Items"` 74/74 (with ~GlobalSearch); `npx nx run-many -t lint test build -p
+  his-inventory --configuration=production` lint clean, 97/97, 661.94 kB.
+
+## HIS-066 · Notification centre in the shell: bell, grouped inbox, mark-read, deep links, per-category preferences · 2026-09-14
+
+- Every app shell now has a bell (`gl-notification-bell`) with the unread count, polled every 60 s
+  while the tab is visible (the API has no push hub, so polling is the wire). Its panel is the
+  caller's inbox grouped by category — inventory alerts, pharmacy alerts, tasks, workflow outcomes
+  and steps, SLA reminders, escalations, system — newest first, with per-group and whole-inbox
+  "mark read"; opening a row marks it read and follows its deep link, as a router link inside the
+  app or a plain navigation into the other module (marked external).
+- Settings → Notifications (`/notification-settings` in inventory and pharmacy, hosting the shared
+  `gl-notification-preferences`) is a per-category matrix of in-app and e-mail switches saved as
+  one write. The in-app switch is what the HIS-041/057 alert handler now honours: a person who
+  switched a category off is not written to, everyone else who holds the role still is. Escalation
+  is locked on (spec §35) and the server refuses to mute it.
+- Backend: `Features/Notifications/NotificationCentre.cs` (new) — `NotificationCategories`
+  (the engine's five + `inventory-alert`, `pharmacy-alert`, `system`), `ListMyNotificationsQuery`
+  (paged, category/unread filters), `GetMyNotificationBadgeQuery` (grouped unread counts),
+  `MarkNotificationReadCommand` (someone else's is not-found), `MarkAllNotificationsReadCommand`
+  (optionally one category), `GetMyNotificationPreferencesQuery`, `SetMyNotificationPreferencesCommand`,
+  `NotificationPreferencePolicy.FilterRecipientsAsync`; all authenticated-only, since it is one's
+  own inbox. `WorkflowNotificationPreference.InAppEnabled` (migration
+  `20260914171739_AddNotificationPreferenceInAppEnabled`, default true).
+  `Controllers/NotificationsController.cs`: `GET api/v1/notifications`, `GET …/badge`,
+  `POST …/{id}/read`, `POST …/read-all?category=`, `GET/PUT …/preferences`.
+  `AlertEventToNotificationHandler` filters recipients through the policy.
+- Files: the above, tests `Features/Shared/NotificationCentreTests` (4: preferences honoured by the
+  alert handler — the acceptance test — defaults + locked escalation, inbox/badge/mark-all by
+  category, mark-read ownership); his-shared `ui/notifications/{notification.models,
+  notification.service,notification-bell.component(+scss),notification-preferences.component}.ts`
+  + bell spec (6), shell layout bell + `notificationSettingsRoute` input, `index.ts`;
+  his-inventory / his-pharmacy `notification-settings/notification-settings.page.ts` + routes; i18n
+  en/ar `notifications.*` in both apps.
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "FullyQualifiedName~Notification|FullyQualifiedName~Alert"` 69/69; `npx nx run-many -t lint test -p
+  his-shared his-inventory his-pharmacy` 78 / 92 / 38, lint clean; production builds his-inventory
+  661.94 kB, his-pharmacy 642.16 kB.
+
+## HIS-063 · Global search and a command palette in the shell · 2026-09-14
+
+- `Ctrl/⌘+K` anywhere in the inventory or pharmacy shell (or the search button in the header)
+  opens one box that finds records across the module and runs commands. Typed text searches
+  items (code, name, barcode, GTIN), lots, purchase orders, goods receipts and suppliers in
+  inventory; medications, open pharmacy orders and patients by MRN in pharmacy — ranked exact
+  code first, then prefix, then contains, top 8 per kind. Enter opens the record: a router link
+  inside the app, a plain navigation into the other module (marked with an external-link icon).
+  Recent hits are remembered per module in the browser. One tab stop, `aria-activedescendant`
+  drives the list, arrows/Home/End move, Escape closes; RTL through logical properties.
+- Commands per app ("New purchase order", "Post an issue", "Start a cycle count", "Scan a
+  barcode", "Dispensing board", "Controlled-drug register", …) match on label, id or keyword and
+  are hidden from anyone lacking the permission to act on them.
+- Backend: `GET /api/v1/search?q=&module=&perType=` (`GlobalSearchQuery`) runs every
+  `ISearchProvider` of the module the caller may read — a kind the caller cannot list is never
+  queried, so nothing leaks through a search box. Providers are an escaped LIKE on lower-cased
+  columns (translates on Postgres and on the SQLite the tests use); facility scoping reaches
+  through a document's warehouse or an order's pharmacy location via the module's own
+  cross-facility permission. A new module adds providers in DI and nothing else.
+- Files: `Features/Search/{GlobalSearch,InventorySearchProviders,PharmacySearchProviders}.cs`
+  (new), `Controllers/SearchController.cs` (new), `DependencyInjection.cs` (8 providers), tests
+  `Features/Shared/GlobalSearchTests` (5: permission filter, ranking + routes, case/escape/lot,
+  facility narrowing, pharmacy MRN). Frontend: his-shared
+  `ui/command-palette/{command-palette.models,command-palette.service,command-palette.component}.ts`
+  + scss + spec (5), `provideCommandPalette()`, shell layout search button + palette;
+  his-inventory `shared/inventory-commands.ts` + `app.config.ts`; his-pharmacy
+  `shared/pharmacy-commands.ts` + `app.config.ts`, `patient-medications.page.ts` reads
+  `?patientId=`; i18n en/ar `palette.*` in both apps. No migration.
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "FullyQualifiedName~Search"` 24/24; `npx nx run-many -t lint test -p his-shared his-inventory
+  his-pharmacy` (72 / 92 / 38 specs, lint clean); production builds his-inventory 661.75 kB, his-pharmacy 641.81 kB.
+
+## HIS-062 · Pharmacy queue board: the dispensing pipeline as columns with SLA timers, drag and bulk actions · 2026-09-14
+
+- Pharmacists can run the day from a board (`/queue/board`, toggled from the queue table and
+  remembered per browser): one column per stage — New → Verifying → Preparing → Ready →
+  Delivered — read off the order status, not a second state machine. A card shows patient,
+  medication, priority, how long it has sat in its stage and the stage SLA for its priority; it
+  turns red when the SLA is breached, the column header counts the late ones, and the board
+  refreshes every 30 s while the tab is visible.
+- Drag is the corresponding domain transition (`MoveQueueOrdersCommand`): New → Verifying starts
+  the review, Preparing → Ready marks it prepared, a second drop on Ready marks it for pickup. A
+  column that needs a decision the board cannot make is refused per order with the state
+  machine's own words in a toast — Preparing needs a pharmacist's verification of the current
+  order version, Delivered a finalized dispense, and nothing returns to New but an amendment. The
+  same moves are buttons on each card, so the board is keyboard-operable without dragging.
+- Multi-select → **Verify** (`BulkVerifyQueueOrdersCommand`: signs only orders with nothing in
+  their safety context to read — mapped medication, no decision-support finding, no allergy on
+  file, not controlled / high-alert / hazardous, no formulary approval or antimicrobial
+  restriction, no open clarification, no LASA sibling, no stale parameter, and decision support
+  available — everything else is refused to the review screen), **Mark ready**, and **Print
+  labels** (the labels page walks the selected delivered orders with `?next=`).
+- The stage clock is a new `PharmacyOrder.StatusChangedAt`, written in the one place a status
+  changes and untouched by a priority re-grade or routing; every transition now takes its
+  timestamp explicitly. Stage SLAs per priority live in `Pharmacy:QueueSla` (defaults: STAT
+  5/10/15/15 min, urgent 15/30/45/60, routine 60/120/240/480; null = never late). The board is
+  facility-scoped through the location's warehouse (unrouted orders stay visible everywhere;
+  `pharmacy:orders:cross-facility:read` lifts it, seeded to Pharmacy Manager); moving cards is
+  `pharmacy:orders:progress` (Pharmacist, Pharmacy Technician).
+- Files: `Domain/Entities/Pharmacy/PharmacyOrder.cs` (StatusChangedAt, `at` on every transition),
+  migration `20260914161131_AddPharmacyOrderStatusChangedAt` (backfilled from UpdatedAt/ReceivedAt),
+  `Features/Pharmacy/Orders/PharmacyQueueBoardFeature.cs` (new: QueueStage/QueueStages,
+  GetQueueBoardQuery, MoveQueueOrdersCommand, BulkVerifyQueueOrdersCommand, IPharmacyFacilityScopedQuery),
+  `PatientParameterPolicy.cs` (QueueSlaOptions), `PharmacyDispensingController`
+  (`GET pharmacy/orders/board`, `POST …/board/move`, `POST …/board/verify`), `IdentitySeeder`,
+  callers in Dispense/Reversal/Return/Intake/Verification features; tests
+  `PharmacyQueueBoardReadTests` (4, Postgres incl. the GROUP BY shape), `PharmacyQueueBoardTests` (4:
+  drag refusal, transitions + stage clock, verified-then-preparing, bulk verify), Domain
+  `PharmacyOrderTests` (+1); `docs/backend/Pharmacy/roles.md`. Frontend his-pharmacy:
+  `queue/queue-board.page.{ts,scss,spec.ts}` (new; cdk drag-drop), `queue-view.{ts,spec.ts}` (new),
+  `queue.page.ts` (view toggle + remembered redirect), `dispense-labels.page.ts` (`?next=` queue,
+  route-reuse safe), `queue.models.ts`, `queue.service.ts`, `app.routes.ts`, i18n en/ar `board.*`,
+  `queue.view*`, `labels.nextOrder`, `common.retry`.
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "FullyQualifiedName~Queue|FullyQualifiedName~Dispens"` 70/70; Domain
+  `~PharmacyOrder` 21/21; `npx nx run-many -t lint test build -p his-pharmacy
+  --configuration=production` — 38/38 specs, lint clean, 639.07 kB initial.
+
+## HIS-061 · Inventory dashboard v2: tiles that drill down, a days-of-cover heatmap and the alert feed · 2026-09-14
+
+- The inventory dashboard now answers "what needs me today". Seven tiles — stock-outs, below
+  minimum, expiring within 30 days, quarantined, open recalls, overdue purchase orders, pending
+  receipts — each open the filtered list behind their number (`/warehouse-shortages`,
+  `/expiring-stock?days=30`, `/quarantine`, `/recalls?status=Active`,
+  `/purchase-orders?status=Approved&overdue=true`, `/asns?status=Announced`), and the recalls,
+  ASN, purchase-order and expiring-stock lists honour those query parameters on arrival. A tile
+  shows a skeleton until its count is known; at all-zero the page says so instead of drawing a row
+  of zeros.
+- A warehouse × category heatmap of days of cover (the HIS-052 figure grouped) sits beside the
+  caller's last 20 inventory alerts (HIS-041), each with its deep link; a cell opens replenishment
+  for that warehouse. Both respect facility context (HIS-031) because the queries are facility-scoped.
+- Backend: `GetDashboardOverviewQuery` (`GET inventory/dashboard/overview`; three grouped reads —
+  balances by item and status, expiring lots as one `DISTINCT`, overdue orders as one `EXISTS` —
+  and the user's unread inventory alerts) and `GetCoverHeatmapQuery`
+  (`GET inventory/dashboard/cover-heatmap`; `StockCoverReader` folded by warehouse × category, status
+  judged against the longest lead time in the group). Shape test asserts the SQL groups rather than
+  streams. The old five list-based counts (one page each, undercounting past a page) are gone.
+- his-shared gains `gl-stat-tile` (label, count-or-skeleton, tone, route + queryParams, alert
+  border only when a warning/danger tile has something in it) and `gl-heatmap` (CSS grid and
+  tokens only, one tab stop, arrows/Home/End walk it, Enter/Space or click selects, "no data" hatched
+  rather than zero, colour never the only signal). No chart library on this path.
+- Files: `Features/Inventory/Dashboard/Queries/{GetDashboardOverview,GetCoverHeatmap}/*.cs`,
+  `InventoryDashboardController.cs`, tests `StockCoverTests` (+2) and `ReportQueryShapeTests` (+1);
+  `his-shared/src/lib/ui/{stat-tile,heatmap}/*` (+ index export),
+  `his-inventory/src/app/dashboard/{dashboard.page.ts,dashboard.page.scss,dashboard-overview.ts (new),dashboard.models.ts,dashboard.service.ts}`
+  + specs `dashboard.page.spec.ts`, `dashboard-overview.spec.ts`; `recall-list`, `asn-list`,
+  `purchase-order-list`, `expiring-stock` pages read their tile query params; i18n en/ar
+  `dashboard.tiles.*`, `dashboard.heatmap.*`, `dashboard.alerts.*`. No migration.
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "FullyQualifiedName~Dashboard|FullyQualifiedName~StockCover|FullyQualifiedName~ReportQueryShape"`
+  45/45; `npx nx run-many -t lint test -p his-shared his-inventory`; `npx nx build his-inventory
+  --configuration=production` (see LOG for the bundle figure).
+
+## HIS-059 · Pharmacy integration events enveloped into the outbox inside the transaction · 2026-09-14
+
+- Every `Pharmacy.*` integration event — the dispense charge Billing invoices, the HIS-056
+  reversal credit, the HIS-057 alerts and the rest — now has its `OutboxMessage` row written in the
+  **same `SaveChanges` as the aggregate** that raised it, the guarantee inventory has had since
+  HIS-049. A crash between commit and handler can no longer lose it; a rollback leaves no row.
+- The HIS-049 seam became module-agnostic: `InventoryOutboxSavingChangesInterceptor` →
+  `OutboxSavingChangesInterceptor`, driven by `IIntegrationEnvelopeSource` registrations
+  (`InventoryEnvelopeSource`, `PharmacyEnvelopeSource`); `IInventoryOutboxStaging` /
+  `IInventoryIntegrationPublisher` → `IOutboxStaging` / `IDomainEventOutboxPublisher` in
+  `Application/Common/Integration/OutboxStaging.cs`. All 60 `*ToOutboxHandler`s (46 inventory,
+  14 pharmacy) are one-liners; the pharmacy envelope shapes moved to
+  `PharmacyIntegrationEnvelopes` so the interceptor and the fallback path cannot drift.
+- The four alertable pharmacy events resolve their facility (location → warehouse) **after** the
+  commit via a `FacilityResolver` on the staged envelope; the publisher writes it onto the row
+  (`OutboxMessage.AssignFacility`) and into the in-process notification, so facility-specific
+  alert rules keep working. A row that never reaches its handler is delivered group-wide by the
+  dispatcher rather than lost.
+- Files: `Common/Integration/OutboxStaging.cs` (new), `Persistence/Interceptors/OutboxSavingChangesInterceptor.cs`
+  (renamed), `Domain/Entities/Integration/OutboxMessage.cs` (`AssignFacility`),
+  `Features/Inventory/Integration/{InventoryIntegrationEnvelopes,InventoryDomainEventToOutboxHandlers}.cs`
+  (`InventoryIntegrationPublisher.cs` removed), `Features/Pharmacy/Integration/{PharmacyIntegrationEnvelopes (new),PharmacyIntegrationEvents,PharmacyAlertIntegrationEvents}.cs`,
+  both `DependencyInjection.cs`, tests `PharmacyOutboxInSameTransactionTests` (5) + the HIS-049/056/057
+  tests repointed, `docs/backend/Pharmacy/OUTBOX-IN-TRANSACTION.md`. No migration. Billing/EMR/HR
+  stay on the post-commit path (out of scope).
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test tests/GreenLand.Application.Tests
+  -c Release --no-build --filter "FullyQualifiedName~Integration|FullyQualifiedName~Outbox|FullyQualifiedName~Pharmacy"`
+  271/271.
+
+## HIS-058 · A pharmacy role model, an orphaned-permission guard and GTIN check-digit validation · 2026-09-14
+
+- A fresh install now seeds four pharmacy roles cut along the plan's separation of duties:
+  **Pharmacy Technician** (prepares, delivers, prints labels, counts controlled drugs, compounds),
+  **Pharmacist** (verifies, finalizes dispenses, records returns and interventions, counts, and is
+  the independent release check on a preparation), **Pharmacy Manager** (catalogue, products,
+  locations, formulary, substitution rules, formula authoring/publication, shortages, recalls,
+  controlled-drug investigations, alert routing) and **Infection Control** (reads only). The full
+  matrix is in `docs/backend/Pharmacy/roles.md`.
+- Every `pharmacy:*` permission is now on a role or explicitly listed in
+  `IdentitySeeder.IntentionallyUnassignedPharmacyPermissions` with its reason — the HIS-055
+  stale-parameter override and the HIS-056 dispense reversal stay per-person grants. A guard,
+  `PharmacyRoleModelTests`, mirrors the inventory one: orphaned codes fail the build; no role
+  holds both halves of prepare/release, count/investigate or author/release; only the Pharmacist
+  verifies and finalizes; pharmacy roles carry nothing outside the module except the shared
+  alert-rules page; seeding twice is idempotent and leaves a site-defined role alone.
+- `SaveMedicationProductCommand` refuses a GTIN whose GS1 check digit is wrong (8/12/13/14
+  digits via `Gs1CheckDigit.NormaliseGtin`); an invalid one used to be stored and made the
+  dispense label drop AI (01) silently.
+- Files: `Persistence/Seed/IdentitySeeder.cs` (roles, unassigned list, cross-module allowance;
+  `PharmacyPermissions` made internal for the guard), `Features/Pharmacy/MedicationCatalog/MedicationProductFeature.cs`
+  (validator rule), tests `Features/Pharmacy/PharmacyRoleModelTests.cs` (10 cases) and
+  `MedicationConceptHandlerTests.cs` (+10 GTIN cases), `docs/backend/Pharmacy/roles.md`. No
+  migration; no frontend change (the permission gates already exist).
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test tests/GreenLand.Application.Tests
+  -c Release --no-build --filter "FullyQualifiedName~RoleModel|FullyQualifiedName~Seeder|FullyQualifiedName~MedicationProduct"`
+  47/47.
+
+## HIS-057 · Pharmacy alerts reach the responsible people through the shared alert rules · 2026-09-13
+
+- When a **recall follow-up** is created, a **restricted or approval-required antimicrobial** enters
+  the queue (on intake, or when a pharmacist maps an unresolved order onto one), a **shortage is
+  declared** or a **controlled-drug discrepancy opens**, the role the alert rules name at that
+  facility receives a Workflow notification with a deep link — the same routing inventory alerts
+  got in HIS-041, now one catalogue and one handler for both modules.
+- `InventoryAlertCatalog` became the shared `Features/Alerting/AlertCatalog` (events tagged
+  `Inventory` or `Pharmacy`, titles, deep links) and `InventoryEventToNotificationHandler` became
+  `AlertEventToNotificationHandler` (catalogue-driven; inventory keeps its inbox source and
+  `inventory-alert` category, pharmacy gets `pharmacy-alert`). Rules stay `InventoryAlertRule`
+  rows keyed by event type + facility + role; a facility rule replaces the group-wide one. Pharmacy
+  envelopes now carry `FacilityId`, resolved from the pharmacy location's warehouse, so the
+  override is real for pharmacy.
+- Four new domain events raised by the aggregates and enveloped to the outbox:
+  `Pharmacy.Recall.FollowUpCreated.v1`, `Pharmacy.Order.RestrictedAntimicrobialRequested.v1`,
+  `Pharmacy.Shortage.Declared.v1`, `Pharmacy.ControlledDrug.DiscrepancyOpened.v1`.
+- Defaults: two new baseline roles, **Pharmacy Manager** (pharmacy governance reads/manage, plus the
+  shared alert-rules page) and **Infection Control** (stewardship oversight); the rule seeder gives
+  every pharmacy event a group-wide rule for the manager and adds Infection Control for the recall
+  and antimicrobial ones. New permission `pharmacy:alerts:read`.
+- Frontend: the his-inventory **Alert rules** page offers both catalogues grouped by module (create
+  picker and filter) and shows a module column; his-pharmacy gets a **Notify** indicator
+  (`his-pharmacy-notify-indicator`) on the recall follow-ups section and beside a restricted
+  antimicrobial on the order review page, reading `GET pharmacy/alerts/recipients` — the roles the
+  rules route to and how many active people that reaches, or "Nobody notified". i18n en/ar.
+- Files: `Features/Alerting/{AlertCatalog,AlertEventToNotificationHandler}.cs`,
+  `Features/Inventory/Alerting/AlertRuleFeature.cs` (module on DTOs),
+  `Features/Pharmacy/Integration/PharmacyAlertIntegrationEvents.cs` (+ types in
+  `PharmacyIntegrationEvents.cs`), `Features/Pharmacy/Alerting/PharmacyAlertRecipientsFeature.cs`,
+  `Domain/Events/Pharmacy/PharmacyDomainEvents.cs`, `RecallFollowUp`, `MedicationShortage`,
+  `ControlledDrugDiscrepancy`, `PharmacyOrder.RaiseRestrictedAntimicrobialRequested`,
+  `PharmacyOrderIntake`, `ResolveOrderMedicationCommandHandler`, `IdentitySeeder`,
+  `InventoryAlertRuleSeeder`, `PharmacyAlertsController`; frontend `his-inventory/alert-rules/*`,
+  `his-pharmacy/shared/{pharmacy-alerts.service,notify-indicator.component}.ts`, recalls and
+  order-review pages. No migration.
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter
+  "FullyQualifiedName~Alert|FullyQualifiedName~Recall|FullyQualifiedName~Antimicrobial"` 96/96
+  (7 new in `PharmacyAlertRoutingTests`: rule match → notification with the recall deep link, no
+  rule → silence, facility override, the four aggregates raise, envelope carries the facility, seeder
+  defaults, recipients query mirrors the handler); role-model guards 32/32;
+  `npx nx run-many -t lint test -p his-inventory his-pharmacy` (83 + 30 specs).
+
+## HIS-056 · Reverse a dispense as a correction · 2026-09-13
+
+- A pharmacist with `pharmacy:dispense:reverse` can **reverse a finalized dispense** from the
+  order review page inside a configurable window (`Pharmacy:DispenseReversalWindowHours`, default
+  24 h) when nothing was administered: a reason is mandatory, controlled medication needs a witness,
+  and the dispense then reads "Reversed (correction) by … reason …" in its history.
+- The whole dispense is undone, never part of it (that is a return): stock goes back to the issuing
+  pharmacy through a **paired Inventory reversal on the same lot** — a positive adjustment linked to
+  the issue by `ReversalOfTransactionId`, valued at the cost the issue carried, so FEFO and the
+  valuation both read "this never left"; the order reopens for the reversed quantity; Billing gets
+  `Pharmacy.DispenseLine.ChargeReversed.v1` per line keyed by the same line id as the charge, plus
+  the header `Pharmacy.Dispense.Reversed.v1`; the controlled-drug register gets a witnessed
+  `ReturnReceived` entry linked to the issue entry it undoes.
+- Refused with a specific code when: the window has passed (`Dispense.ReversalWindowExpired`), a
+  dose was given from it (`Dispense.Administered`), the order was compounded
+  (`Dispense.CompoundedNotReversible`), part of it was already returned, a controlled line has no
+  witness or the pharmacist names themselves (`Dispense.WitnessRequired`), or it was reversed
+  already (`Dispense.AlreadyReversed` — and the ledger side is replay-safe by source key).
+- Files: `Domain/Entities/Pharmacy/Dispense.cs` (`ReversedAt/ReversedByUserId/ReversalWitnessUserId/ReversalReason`,
+  `MarkReversed(by, reason, at, witness)`, `RaiseLineChargeReversed`), `Domain/Events/Pharmacy/PharmacyDomainEvents.cs`
+  (two events), `Features/Pharmacy/Dispensing/DispenseReversalFeature.cs` (command, validator,
+  handler, DTOs), `Features/Pharmacy/Integration/PharmacyIntegrationEvents.cs` (types + outbox
+  handlers), `Features/Inventory/Common/InventoryStockGateway.cs` (`ReverseIssueAsync`),
+  `Features/Pharmacy/ControlledDrugs/ControlledDrugRegistrar.cs` (`RecordDispenseReversalAsync`),
+  `PharmacyOptions.DispenseReversalWindowHours`, `DispenseDto` reversal fields, `IdentitySeeder`
+  permission, `PharmacyDispensesController` `POST pharmacy/dispenses/{id}/reverse`; frontend
+  `his-pharmacy` `order-review.page.ts` (Reverse action, status line, reason + witness dialog),
+  `dispense-reversal.ts`, `queue.models.ts`, `queue.service.ts`, i18n en/ar `reversal.*`.
+- Migration: `20260913114535_AddDispenseReversalCorrection` (four nullable columns on
+  `pharmacy.Dispenses`, two FKs to `shared.AppUsers`).
+- Verified: `dotnet build GreenLand.slnx -c Release`; `dotnet test tests/GreenLand.Application.Tests
+  --filter "FullyQualifiedName~Dispens|FullyQualifiedName~ControlledDrug"` 63/63 (7 new in
+  `DispenseReversalTests`: happy path restores stock on the lot and reopens the order, events keyed
+  like the charge, idempotent second call, administered refused, window expired + configurable,
+  controlled without witness refused / with witness posts the register entry, compounded refused);
+  `GreenLand.Domain.Tests` DispenseTests 12/12; `npx nx run-many -t lint test -p his-pharmacy`
+  (27 specs, 4 new in `order-review-reversal.spec.ts`).
+
+## HIS-054 · Unit-dose cycle fill: the doses a ward needs in the next N hours, filled as one batch · 2026-09-13
+
+- A new **Cycle fill** page in pharmacy: pick a ward, a pharmacy and a window (default 24 h) and the
+  proposal lists every dispensable inpatient order on the ward with the doses scheduled in the window
+  on the eMAR, what the ward already holds (delivered fills less doses given less returns) and the
+  difference to send, with the FEFO lot and the available stock. Controlled and high-alert
+  medications are listed with the reason they are not filled by the cycle (they keep the
+  double-check path), as are orders with no product or no stock.
+- One **Fill cycle** action creates a partial fill per accepted line through the existing
+  `FinalizeDispense` path (stock issue, lot rules, controlled register and the order's dispensed
+  quantity unchanged) inside one transaction — a refused line fails the batch — under one manifest
+  named by ward and window start (`CF-<ward>-<yyyyMMddHHmm>`), and, when a receiving nurse is picked,
+  marks every fill delivered. The manifest (§12) comes back and prints. Executing the same proposal
+  again returns the fills it already made and issues nothing more; the endpoint is also `[Idempotent]`.
+- API: `GET /api/pharmacy/cycle-fill/proposal?wardId&pharmacyLocationId&windowHours`,
+  `POST /api/pharmacy/cycle-fill`. Permissions: the existing `pharmacy:dispensing:read` / `:dispense`.
+- Tests (6): planner maths (on-ward, proposed, manifest key), proposal with a dose already delivered,
+  controlled exclusion, execution creates N fills + one delivery and the next proposal sees the ward
+  supplied, idempotent replay, controlled line refused before any fill; page spec (4).
+- Files: `Features/Pharmacy/Dispensing/CycleFillFeature.cs` (new), `Controllers/Pharmacy/PharmacyDispensingController.cs`
+  (`CycleFillController`), `tests/Pharmacy/CycleFillTests.cs`; frontend `queue/cycle-fill.page.{ts,scss,spec.ts}`,
+  `queue.{models,service}.ts`, `app.routes.ts`, `pharmacy-nav.component.ts`, i18n en/ar. No migration.
+- Verify: `dotnet build` OK; `dotnet test … --filter ~CycleFill|~Dispensing` 32/32;
+  `nx run-many -t lint test -p his-pharmacy` 23/23; production build OK.
+
+## HIS-055 · Verification sees the patient: weight, renal and hepatic function with a staleness policy · 2026-09-13
+
+- The order-review screen has a **Patient parameters** card: age (paediatric flagged), sex, weight,
+  height, BSA, serum creatinine or reported clearance, an estimated creatinine clearance
+  (Cockcroft–Gault, labelled as an estimate — the system still calculates no dose), and the latest
+  hepatic results (ALT, AST, bilirubin, ALP, GGT) with abnormal flags — each with its age and a
+  green / amber / red badge, and the ones this order needs outlined.
+- A configured **staleness policy** (`Pharmacy:ParameterMaxAge` — weight 7 d adult / 1 d paediatric,
+  creatinine 3 d, hepatic 30 d, paediatric under 18; defaults on `PharmacyOptions`, exposed to the
+  UI) decides what verification may lean on: a medication flagged `RequiresRenalAdjustment` needs a
+  fresh weight and creatinine, `RequiresHepaticAdjustment` a fresh liver result, and any child a
+  weight from the last day. A missing or older value blocks a Verified outcome with
+  `PharmacyVerification.ParametersStale` (clarifications, holds and rejections are not gated).
+- The documented override: `pharmacy:verify:override-stale-parameters` (catalogued, granted to no
+  role) plus a reason of 10–500 characters; the override is recorded as an overridden
+  `MonitoringRequired` finding on the verification (what was stale, who accepted it, why) and in the
+  audit summary. The UI shows the block banner with the reasons and, for a holder of the permission,
+  the override dialog that arms the reason for the next verification.
+- `PreparationClinicalContext.IsFreshAt` now delegates to a static `IsFresh` so the chart's own
+  values are judged by the same rule; the chart is read the way the compounding reader reads it.
+- Tests: policy (6: unflagged adult, renal fresh + CrCl, stale/missing block, paediatric day-old
+  weight, hepatic, hospital's own limits); gate (4: fresh verifies and the context shows the card,
+  stale blocks but not a clarification, override needs permission + reason and records both, the
+  validator); page spec (4) with the helper module.
+- Files: `Features/Pharmacy/Verification/PatientParameterPolicy.cs` (new), `VerificationFeature.cs`
+  (context + command + handler), `Domain/.../PreparationClinicalContext.cs`, `Program.cs` (options
+  binding), `IdentitySeeder.cs`, `GreenLand.Application.csproj` (Microsoft.Extensions.Options);
+  frontend `queue/order-review.page.{ts,scss}`, `patient-parameters.ts`, `queue.models.ts`,
+  `order-review-parameters.spec.ts`, i18n en/ar. No migration.
+- Verify: `dotnet build` OK; `dotnet test … --filter ~Verif|~ChartParameters|~PharmacyQueue` (+ the
+  pipelines that verify orders) 62/62; `nx run-many -t lint test -p his-pharmacy` 19/19; production
+  build OK.
+
+## HIS-053 · Dispense labels with a GS1 DataMatrix the ward can scan · 2026-09-13
+
+- From the pharmacy queue (dispensed orders) and the order review's dispense history, **Print labels**
+  opens a print view with one label per dispense line: patient name + MRN, generic name (en/ar),
+  strength, dose form, brand, dose / frequency / route, the prescriber's instruction, quantity, lot,
+  expiry, beyond-use date for a compounded preparation, and the HIGH ALERT / LASA / CONTROLLED /
+  refrigerate / substituted markers — at the template's size (62 × 29 mm default, 100 × 50 mm),
+  RTL-aware, browser print with `@media print` keeping only the labels.
+- The label's GS1 DataMatrix encodes `(01)GTIN (17)expiry (10)lot (21)serial`. The serial is
+  `DISP-2026-000123/02` — dispense number + line ordinal — because AI 21 allows 20 characters and a
+  GUID does not fit; a product or item without a valid GTIN gets `(91)serial` alone (GS1 lets 10/17/21
+  exist only beside 01, and the encoder enforces it). `POST /api/pharmacy/scan` resolves the payload,
+  the element string or the bare serial to the dispense line and warns when the scanned lot or expiry
+  disagrees with the record or the lot has expired.
+- `GET /api/pharmacy/dispenses/{id}/labels?lines=&templateId=` returns render-ready JSON; permission
+  `pharmacy:dispense:label` (catalogued, granted to no baseline role like the rest of pharmacy).
+  `LabelTemplate` needed no new column: the dispense kind is the existing `PatientLabel` purpose,
+  seeded on every boot with the two sizes when none exists (`PharmacyLabelTemplateSeeder`).
+- `Gs1Parser` learned AI 91 (`InternalReference`); `bwip-js` added to the frontend for the encoder.
+- Tests: GS1 compose ⇄ parse round-trip, no-GTIN case, label JSON for a fixture dispense (every field),
+  line/template narrowing, scan resolution (payload, element string, serial, `]d2` prefix), mismatch
+  warnings, seeder idempotence (7 backend); print page spec (5: default lines, template switch, queue
+  entry picks the latest live dispense, no-template message, DataMatrix SVG).
+- Files: `Features/Pharmacy/Dispensing/DispenseLabelFeature.cs` (new), `Domain/.../ItemBarcode.cs`
+  (AI 91), `Persistence/Seed/PharmacyLabelTemplateSeeder.cs` (new), `IdentitySeeder.cs`, `Program.cs`,
+  `Controllers/Pharmacy/PharmacyDispensingController.cs`; frontend `queue/dispense-labels.page.{ts,scss,spec.ts}`,
+  `dispense-label-code.ts`, `queue.{models,service}.ts`, `queue.page.ts`, `order-review.page.ts`,
+  `app.routes.ts`, i18n en/ar, `package.json`. No migration.
+- Verify: `dotnet build` OK; `dotnet test … --filter ~Label|~Gs1|~Dispens` 55/55 (+ Domain GS1 41/41);
+  `nx run-many -t lint test build -p his-pharmacy --configuration=production` 15/15, build OK.
+
+## HIS-052 · Days of cover on the shortage board and the replenishment page · 2026-09-13
+
+- Every medication on the pharmacy shortage board and every par level / suggestion on the inventory
+  replenishment page now shows **days of cover** (available stock over the last 30 days' daily
+  issues) and the supplier's **measured lead time** (median order-to-receipt days over 180 days),
+  with a traffic light: red when the shelf empties before an order placed today could arrive, amber
+  when it arrives with less than one more lead time to spare, green otherwise; a dash when nothing was
+  issued (stock that is not moving is not running out).
+- One reader, `StockCoverReader`, behind both: three grouped SQL queries (balances, windowed issues,
+  order-to-receipt days with the date arithmetic in the database) and the arithmetic in
+  `StockCoverMath`. `GET /inventory/replenishment/stock-cover?warehouseId&itemIds&windowDays`
+  (`GetStockCoverQuery`, facility-scoped, `inventory:parlevels:read`); the pharmacy board reads it
+  through `IInventoryStockGateway.GetStockCoverAsync` and sums over the medication's products and
+  locations — no second calculation.
+- Patient consumption (HIS-034) is already an `Issue` ledger row, so it is counted once; returns and
+  transfers out are not consumption and are excluded.
+- Shortage board: "Cover" and "Lead time" columns, sortable, rows without a figure last either way.
+  Replenishment page: the same two columns on par levels, cover on suggestions. i18n en/ar in both apps.
+- Tests: `StockCoverMathTests` (cover, thresholds, median), `StockCoverQueryTests` (Postgres: window,
+  returns/transfers excluded, median lead time, status, gateway parity), a `ReportQueryShapeTests`
+  case printing the grouped SQL, two shortage-board cases (with issues + a receipt; with nothing
+  issued), a board page spec (sorting) and a helper spec. `ShortageAndRecallPipelineTests` moved to
+  Postgres (the cover window is a DateTimeOffset comparison SQLite cannot translate).
+- Files: `Features/Inventory/Replenishment/Queries/GetStockCover/GetStockCoverQuery.cs` (new),
+  `Inventory/Common/InventoryStockGateway.cs`, `Pharmacy/Shortages/MedicationShortageFeature.cs`,
+  `Controllers/Inventory/ReplenishmentController.cs`; frontend `replenishment.{models,service,page}.ts`
+  + `stock-cover.ts`, `shortages/shortage-board.page.ts` + `shortage.models.ts` + `stock-cover.ts`.
+  No migration.
+- Verify: `dotnet build` OK; `dotnet test … --filter ~StockCover|~Shortage|~ReportQueryShape` 51/51;
+  `nx run-many -t lint test -p his-inventory his-pharmacy` 82/82 + 10/10; both production builds OK.
+
+## HIS-049 · Inventory outbox rows are written with the aggregate · 2026-09-12
+
+- A committed inventory write can no longer lose its integration event. `InventoryOutboxSavingChangesInterceptor`
+  (registered before the domain-event dispatch interceptor) adds the `OutboxMessage` row to the
+  change tracker in `SavingChanges`, so it goes to the database in the same statement batch as the
+  aggregate and commits or rolls back with it.
+- What was actually wrong: the old post-commit handlers *added* the row but nothing saved it —
+  `UnitOfWork` commits without a final `SaveChanges`. Audited commands got the row saved by the
+  audit behaviour's own save, by accident; the system-dispatched sweeps and RFID ingestion lost
+  every event they raised, no crash required.
+- The 46 envelope shapes moved into `InventoryIntegrationEnvelopes` (one function per event, one
+  table); the handlers are one line each and hand the event to `IInventoryIntegrationPublisher`,
+  which delivers in-process and marks the staged row — or, when nothing was staged, builds the
+  envelope and takes the old path (the fallback for events raised outside a tracked aggregate).
+- Tests (`InventoryOutboxInSameTransactionTests`, production wiring on SQLite): same-SaveChanges
+  proof via a counting interceptor; rolled-back transaction leaves no row; no second row on a later
+  save; the fallback still stages a row; handler set ⇔ envelope table.
+- Files: `Features/Inventory/Integration/{InventoryIntegrationEnvelopes,InventoryIntegrationPublisher}.cs`
+  (new), `InventoryDomainEventToOutboxHandlers.cs` (rewritten), `Persistence/Interceptors/InventoryOutboxSavingChangesInterceptor.cs`
+  (new), both `DependencyInjection.cs`, `docs/backend/Inventory/OUTBOX-IN-TRANSACTION.md`. No
+  migration.
+- Not covered, for the owner: Billing, EMR, HR and Pharmacy keep the post-commit path and share the
+  exposure.
+- Verify: `dotnet build GreenLand.slnx -c Release`; `dotnet test … --filter ~Integration|~Outbox|~Alerting`
+  — result in `.control/LOG.md`.
+
+## HIS-048 · CI builds the deploy's two images on every push · 2026-09-12
+
+- A third `ci.yml` job, `images`, runs after the backend and frontend jobs are green and builds both
+  images exactly as `deploy.yml` does — `greenland-his-api` from `backend/src/Presentation/GreenLand.API/Dockerfile`
+  with context `backend`, `greenland-his-frontend` from `frontend/` — including the deploy's
+  domain substitution in every `environment.ts` (with a throwaway host). A Dockerfile, base-image
+  or packaging error on a feature branch now fails the push's check instead of the merge's deploy.
+- Buildx with a GitHub Actions layer cache per image; nothing is pushed, saved or tagged for the
+  server.
+- Smoke: the API image is started once with `ASPNETCORE_ENVIRONMENT=Production` and no connection
+  string and must stop within 60 s logging the startup fatal — proof that configuration validation
+  runs inside the image and that a misconfigured container does not sit there serving nothing.
+  `Program.cs` logs the fatal and exits 0, so the log line is the check (a non-zero exit would be a
+  small app change for a later task).
+- Files: `.github/workflows/ci.yml`, `README.md`. No app code; `deploy.yml` untouched.
+- Verify: `dotnet build GreenLand.slnx -c Release` OK locally (no code change); the run on this push
+  is the proof — URL in `.control/LOG.md`. GitHub Actions for the account is out of budget at the
+  time of writing, so the first run may show the billing failure rather than the job.
+
+## HIS-047 · Postgres test fixture without the CREATE DATABASE timeouts · 2026-09-12
+
+- The `Npgsql TimeoutException` on `CREATE DATABASE … TEMPLATE` that every long `~Inventory` run
+  reported (17 in HIS-001, 4 in HIS-036, 1–2 in most tasks since) is gone, and the run is faster:
+  **907/907 in 17 m 47 s** with no timeouts and no leftover databases, against 29.5 min with 4
+  timeouts before.
+- How: test databases are cloned ahead of time by a warm pool (min(cores, 4) ready, at most two
+  clones in flight, refilled the moment one is taken) with `STRATEGY FILE_COPY`, so each clone syncs
+  its own files on the pool's thread and leaves nothing for a later checkpoint; used databases are
+  dropped one at a time in the background straight after their test. The server log of the five
+  measured runs is in `docs/backend/Inventory/TESTING-WITH-POSTGRES.md` — the WAL_LOG default plus
+  drops in batches produced a 385 s checkpoint and 780,000 file syncs; the final shape synced
+  9,735.
+- Timeouts that fit the disk: 180 s command timeout on the maintenance and test connections, 60 s
+  connection-open timeout on the test connections.
+- Leftovers cannot pile up: names carry their creation time, a startup sweep drops only databases older
+  than an hour (a concurrent run's pool is unconnected by design and must survive), drops use
+  `WITH (FORCE)` with a retry, and the queued drops, the pool and the template are dropped at the end
+  of the assembly's run by `PostgresAwareTestFramework` — `AppDomain.ProcessExit` and framework
+  disposal were both measured too late (cut off within 2 s). `ReportQueryShapeTests` never disposed
+  its fixture (five leaked databases per run, hidden by the old sweep) — fixed.
+- Files: `tests/GreenLand.Application.Tests/TestDoubles/PostgresFixture.cs`, new
+  `TestDoubles/PostgresAwareTestFramework.cs`, `Features/Inventory/Reports/ReportQueryShapeTests.cs`
+  (Dispose), `docs/backend/Inventory/TESTING-WITH-POSTGRES.md`, new `docs/backend/testing.md`. No
+  production code, no migration, no assertion changed; CI unchanged.
+- Verify: three consecutive detached `dotnet test … --filter ~Inventory` runs on the final code —
+  timings and counts in `.control/LOG.md`.
+
+## HIS-046 · Manual ledger postings obey the lot rules · 2026-09-12
+
+- An outbound posting on the ledger page (issue, consumption, transfer out) that names a lot is now
+  refused when the lot does not exist for the item (`InventoryTransaction.LotNotFound` — no phantom lot
+  is created any more), when the lot's stock at that warehouse/location is not Available or the lot is
+  recall-blocked (`LotNotAvailable`, with what is held where), when the lot alone does not cover the
+  quantity (`InsufficientStock`, per lot), or when the lot has expired (`LotExpired`).
+- Issuing from an expired lot is possible only with the new permission `inventory:ledger:issue-expired`
+  (granted to no role) **and** a written reason of at least 10 characters; the audit row's summary
+  says "EXPIRED LOT OVERRIDE: <reason>". The permission is on the seeder's intentionally-unassigned list
+  (`IdentitySeeder.IntentionallyUnassignedInventoryPermissions`), which the role-model guard checks — CI
+  caught the omission on the first green-frontend run.
+- Clinical consumption (EMR / theatre / lab) now applies the same lot rules pharmacy already did:
+  unknown, recalled or expired batches are refused before anything is deducted.
+- The ledger page words the three refusals for the person posting (en/ar), keyed by the API error code.
+- Files: `PostInventoryTransactionCommand{,Handler,Validator}.cs`, `PatientConsumptionFeature.cs`,
+  `IdentitySeeder.cs`, `ManualPostingLotRulesTests.cs` (7), `PatientConsumptionTests.cs` (+1),
+  `his-inventory` `ledger.page.ts`, `public/i18n/{en,ar}.json`.
+- No migration.
+- Verify: `dotnet build GreenLand.slnx -c Release` OK; `dotnet test … --filter ~PostInventoryTransaction|~Ledger|~Consumption` 115/115; `npx nx lint/test his-inventory` OK, 79/79.
+
+## HIS-045 · Audit trail for procurement, adjustments and master data · 2026-09-12
+
+- Every inventory command now writes an activity-log row: the 62 that did not — the whole purchase
+  order, requisition, RFQ and quotation lifecycle, the adjustment chain, cycle-count start/record/
+  cancel, and every item / category / tag / unit / conversion / manufacturer / supplier / supplier-item
+  / warehouse-location create, update and activate — carry `IAuditableAction` with a summary that says
+  what happened ("Purchase order … submitted for approval", "Item tag … deactivated").
+- Three rows carry the figure an auditor wants: approving a purchase order logs the net total,
+  currency, supplier and line count; posting an adjustment logs lines, net quantity and value impact;
+  awarding quotation lines logs the lines awarded and their value (`IAuditSummaryProvider`, read after
+  the handler ran). `IAuditableAction.Summary` lets any command state its own line.
+- A guard (`InventoryAuditCoverageTests`) admits only three documented exemptions: the two
+  scheduler-dispatched sweeps and RFID read ingestion (device traffic).
+- The activity log page shows the new action codes as words (`auditLog.actions.*`, en/ar), the raw
+  code in the tooltip and as the fallback.
+- Files: `Common/Messaging/IAuditableAction.cs`, `Common/Behaviors/AuditLoggingBehavior.cs`, 62 command
+  records under `Features/Inventory/**`, `tests/.../InventoryAuditCoverageTests.cs`,
+  `InventoryAuditSummaryTests.cs`, `docs/backend/Inventory/audit-coverage.md`,
+  `his-inventory` `audit-log.page.ts`, `public/i18n/{en,ar}.json`.
+- No migration.
+- Verify: `dotnet build GreenLand.slnx -c Release` OK; `dotnet test … --filter ~Audit|~PurchaseOrder|~Adjustment` 130/130 (two PostgresFixture timeouts re-run green); `npx nx test his-inventory` 79/79.
+
+## HIS-044 · CI for every branch · 2026-09-12
+
+- Every push touching `backend/**` or `frontend/**` now gets a GitHub check (`.github/workflows/ci.yml`):
+  backend Release build, Domain + API tests and the `~Inventory` Application tests against a
+  `postgres:18` service container (the fixture's `GREENLAND_TEST_POSTGRES`), TRX results uploaded as an
+  artifact; frontend `his-shared` + `his-inventory` lint, unit tests and production build. One run per
+  branch at a time; a newer push cancels the older.
+- Manual runs (`workflow_dispatch`, "full tests" on by default) also run the whole Application suite.
+- New root `README.md` with the CI badge; `deploy.yml` untouched.
+- Files: `.github/workflows/ci.yml`, `README.md`.
+- No migration; no code change.
+- Verify: `dotnet build GreenLand.slnx -c Release` OK locally (unchanged code); the run on this push is the proof — URL in `.control/LOG.md`.
+- What the first runs found, all fixed under this task: the frontend job needs Node 24 / npm 11 (npm 10 read
+  the lock as out of sync); the cold-chain "latest reading" query picked by v7 GUID id, which is random
+  inside one millisecond — now by `ReadingAt`; and the HIS-046 permission was missing from the seeder's
+  intentionally-unassigned list. Green run: https://github.com/MabaProgramaing/HIS/actions/runs/34708357671
+  (backend 29 min: 20 min build, Domain 1699 + API 22 + `~Inventory` 902 in 7 m 15 s, zero fixture timeouts).
+
+## HIS-042 · Facility scoping on writes · 2026-09-12
+
+- A facility-bound user can no longer post, receive, transfer, order, count, reserve, return, adjust,
+  dispose, pick or configure against another facility's warehouse — or drive another facility's
+  document (approve its order, void its receipt, complete its count …) — by naming an id the nav
+  never showed them. The write is refused with the same `Warehouse.NotFound` / `<Kind>.NotFound` the
+  reads give; users with the cross-facility permission are untouched.
+- `WarehouseScopeBehavior` after authorization, two markers (`IWarehouseScopedCommand`,
+  `IDocumentScopedCommand` + `ScopedDocumentKind`), one `DocumentPlacementResolver` for 27 document
+  kinds; 120 inventory commands marked; a guard test with no exemption set.
+- Files: `Common/Behaviors/WarehouseScopeBehavior.cs`, `Features/Inventory/Common/WarehouseScope.cs`,
+  `DependencyInjection.cs`, 120 command records under `Features/Inventory/**`,
+  `tests/.../Reports/InventoryWriteFacilityScopeTests.cs`, `docs/backend/Inventory/FACILITY-SCOPING.md`.
+- No migration.
+- Verify: `dotnet build GreenLand.slnx -c Release` OK; `dotnet test … --filter ~FacilityScope|~WarehouseScope` 54/54.
+
+## HIS-043 · Supplier scorecard: the per-supplier fold runs in SQL · 2026-09-12
+
+- The supplier scorecard no longer loads every order line, schedule, receipt, receipt line,
+  discrepancy, inspection and inspection line of the period into memory to fold per supplier. Each
+  measure is one grouped query returning a row per supplier; on-time / late / average delay compare the
+  receipt's UTC calendar day with the latest due date of its order and take the difference in days —
+  all in the database (`CAST(… AT TIME ZONE 'UTC' AS date)`, `max(COALESCE(ConfirmedDate, RequestedDate))`,
+  `count(*) FILTER (WHERE …)`, date subtraction). The figures are unchanged.
+- Files: `Features/Inventory/SupplierPerformance/SupplierScorecardFeature.cs` (handler body),
+  `ReportQueryShapeTests.cs` (+1: prints and checks the fold's SQL), new `ScorecardFoldParityTests.cs`
+  (seeds on-time/late/unscheduled/voided/out-of-period orders, discrepancies, a cold-chain failure,
+  open and completed returns for two suppliers and asserts record-equality with the previous
+  in-memory fold, ported into the test).
+- No migration; formula and the Draft-inspection counting rule untouched.
+- Verify: `dotnet build GreenLand.slnx -c Release` OK; `dotnet test … --filter ~Scorecard|~ReportQueryShape` 24/24 (18 existing scorecard tests unchanged and green).
+
+## HIS-041 · Inventory alert rules: commands, endpoint, seed and the "Alert rules" page · 2026-09-12
+
+- An inventory administrator can now decide who is told about each of the seven alertable events —
+  low stock, expiring stock, temperature excursion, recall, minimum shelf life, receipt discrepancy,
+  kanban bin empty — per role, group-wide or per facility; switch a rule off; delete it. Until now no
+  rule could be created, so every inventory alert was silent by construction.
+- A fresh install alerts somebody: on startup, each alertable event without any rule gets one
+  group-wide rule for the **Inventory Controller** role (idempotent; a decision already made — even a
+  switched-off or deleted rule — is left alone).
+- New permissions `inventory:alert-rules:read` / `:manage`, granted to Inventory Controller.
+- API: `GET/POST /api/v1/inventory/alert-rules`, `GET …/catalog` (events, roles, facilities),
+  `POST …/{id}/active`, `DELETE …/{id}`; a duplicate (event, facility, role) is 409.
+- Files: `Features/Inventory/Alerting/AlertRuleFeature.cs`, `InventoryAlertCatalog.cs` (`EventTypes`),
+  `Persistence/Seed/InventoryAlertRuleSeeder.cs`, `IdentitySeeder.cs`, `Program.cs`,
+  `Controllers/Inventory/InventoryAlertRulesController.cs`, `AlertRuleTests.cs`;
+  `his-inventory/src/app/alert-rules/*` (page, service, models, specs), `routes/alert-rules.routes.ts`,
+  nav group "Settings", i18n `alertRules.*` en/ar.
+- No migration (`InventoryAlertRules` table already existed).
+- Verify: backend `~AlertRule|~Alerting` 19/19; his-inventory lint OK, 79/79, production build OK (659.00 kB).
+
+## HIS-040 · Close the last facility-scope and permission holes · 2026-09-12
+
+- A facility-bound user can no longer read another site's stock balances, availability, overview,
+  issues, expiry, shortages, aging, turnover, KPIs, consumption, reservation coverage, pick
+  suggestions, procedure demand, bin lists or putaway suggestions by naming a warehouse id: sixteen
+  warehouse-bearing queries are facility-scoped; a required warehouse outside the caller's facility
+  answers the same `Warehouse.NotFound` an unknown id gets.
+- The expiring-stock report requires `inventory:reports:read` (it carried no permission at all).
+- Two guards with no exemption set: every inventory query with a warehouse property is scoped, and
+  every inventory request carries a permission — or `ISystemDispatchedRequest` for the two commands
+  the hosted services send with no caller.
+- Files: `Features/Inventory/Common/FacilityScope.cs` (`ContainsWarehouseAsync`), the sixteen query/handler
+  files, `Common/Messaging/ISystemDispatchedRequest.cs`, `InventoryListFacilityScopeTests.cs`,
+  `GetTopConsumedItemsQueryHandlerTests.cs`, `docs/backend/Inventory/FACILITY-SCOPING.md`.
+- No migration.
+- Verify: `dotnet build GreenLand.slnx -c Release` OK; `dotnet test … --filter ~FacilityScope|~Authorization|~ExpiringStock|~StockBalance` 76/76.

@@ -7,6 +7,8 @@ import {
   CycleCountStatus,
   CycleCountSummary,
   RecordCycleCountLineInput,
+  RfidSeedResult,
+  SeedCycleCountFromRfidReadsRequest,
 } from './cycle-count.models';
 
 @Injectable({ providedIn: 'root' })
@@ -49,5 +51,9 @@ export class CycleCountService {
 
   cancel(id: string): Observable<void> {
     return this.apiClient.post<void>(`/inventory/cycle-counts/${id}/cancel`, {});
+  }
+
+  seedFromRfidReads(id: string, request: SeedCycleCountFromRfidReadsRequest): Observable<RfidSeedResult> {
+    return this.apiClient.post<RfidSeedResult>(`/inventory/cycle-counts/${id}/seed-from-rfid`, request);
   }
 }

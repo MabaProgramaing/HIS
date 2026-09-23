@@ -14,7 +14,7 @@ public class PharmacyOrderTests
     private static PharmacyOrder Verified(decimal? requestedQuantity = null)
     {
         var order = Create(requestedQuantity);
-        order.MarkReadyForPreparation();
+        order.MarkReadyForPreparation(DateTimeOffset.UtcNow);
         return order;
     }
 
@@ -43,6 +43,7 @@ public class PharmacyOrderTests
         var order = Verified();
 
         order.ApplyAmendment(
+            DateTimeOffset.UtcNow,
             "Amoxicillin 250 mg", MedicationRoute.Oral, new DateOnly(2026, 6, 1),
             null, "250 mg", 250m, null, "TDS", null, OrderPriority.Routine, null);
 
@@ -54,9 +55,10 @@ public class PharmacyOrderTests
     public void ApplyAmendment_AfterPartialDispense_KeepsPartiallyDispensed()
     {
         var order = Verified(requestedQuantity: 30m);
-        order.RecordDispensed(10m);
+        order.RecordDispensed(10m, DateTimeOffset.UtcNow);
 
         order.ApplyAmendment(
+            DateTimeOffset.UtcNow,
             "Amoxicillin 250 mg", MedicationRoute.Oral, new DateOnly(2026, 6, 1),
             null, "250 mg", 250m, null, "TDS", null, OrderPriority.Routine, null);
 
@@ -68,9 +70,10 @@ public class PharmacyOrderTests
     public void ApplyAmendment_OnAClosedOrder_Throws()
     {
         var order = Verified(requestedQuantity: 10m);
-        order.RecordDispensed(10m);
+        order.RecordDispensed(10m, DateTimeOffset.UtcNow);
 
         Assert.Throws<InvalidOperationException>(() => order.ApplyAmendment(
+            DateTimeOffset.UtcNow,
             "Amoxicillin 250 mg", MedicationRoute.Oral, new DateOnly(2026, 6, 1),
             null, "250 mg", 250m, null, "TDS", null, OrderPriority.Routine, null));
     }
@@ -80,7 +83,7 @@ public class PharmacyOrderTests
     {
         var order = Verified(requestedQuantity: 20m);
 
-        order.RecordDispensed(20m);
+        order.RecordDispensed(20m, DateTimeOffset.UtcNow);
 
         Assert.Equal(PharmacyOrderStatus.Dispensed, order.Status);
         Assert.Equal(0m, order.RemainingQuantity);
@@ -91,7 +94,7 @@ public class PharmacyOrderTests
     {
         var order = Verified(requestedQuantity: 20m);
 
-        order.RecordDispensed(8m);
+        order.RecordDispensed(8m, DateTimeOffset.UtcNow);
 
         Assert.Equal(PharmacyOrderStatus.PartiallyDispensed, order.Status);
         Assert.Equal(12m, order.RemainingQuantity);
@@ -103,7 +106,7 @@ public class PharmacyOrderTests
         // A continuing inpatient order has no total, so nothing can say the supply is finished.
         var order = Verified();
 
-        order.RecordDispensed(5m);
+        order.RecordDispensed(5m, DateTimeOffset.UtcNow);
 
         Assert.Equal(PharmacyOrderStatus.PartiallyDispensed, order.Status);
         Assert.Null(order.RemainingQuantity);
@@ -113,18 +116,18 @@ public class PharmacyOrderTests
     public void ReverseDispensed_MoreThanDispensed_Throws()
     {
         var order = Verified(requestedQuantity: 20m);
-        order.RecordDispensed(5m);
+        order.RecordDispensed(5m, DateTimeOffset.UtcNow);
 
-        Assert.Throws<InvalidOperationException>(() => order.ReverseDispensed(6m));
+        Assert.Throws<InvalidOperationException>(() => order.ReverseDispensed(6m, DateTimeOffset.UtcNow));
     }
 
     [Fact]
     public void ReverseDispensed_BackToZero_ReturnsTheOrderToPreparation()
     {
         var order = Verified(requestedQuantity: 20m);
-        order.RecordDispensed(5m);
+        order.RecordDispensed(5m, DateTimeOffset.UtcNow);
 
-        order.ReverseDispensed(5m);
+        order.ReverseDispensed(5m, DateTimeOffset.UtcNow);
 
         Assert.Equal(0m, order.DispensedQuantity);
         Assert.Equal(PharmacyOrderStatus.ReadyForPreparation, order.Status);
@@ -135,9 +138,9 @@ public class PharmacyOrderTests
     {
         // Cancelling the clinical order stops future supply; it does not un-happen the doses given.
         var order = Verified(requestedQuantity: 20m);
-        order.RecordDispensed(5m);
+        order.RecordDispensed(5m, DateTimeOffset.UtcNow);
 
-        order.Cancel();
+        order.Cancel(DateTimeOffset.UtcNow);
 
         Assert.Equal(PharmacyOrderStatus.PartiallyDispensed, order.Status);
         Assert.Equal(5m, order.DispensedQuantity);
@@ -148,7 +151,7 @@ public class PharmacyOrderTests
     {
         var order = Create();
 
-        order.Cancel();
+        order.Cancel(DateTimeOffset.UtcNow);
 
         Assert.Equal(PharmacyOrderStatus.Cancelled, order.Status);
     }
@@ -158,7 +161,7 @@ public class PharmacyOrderTests
     {
         var order = Create();
 
-        Assert.Throws<InvalidOperationException>(order.MarkPrepared);
+        Assert.Throws<InvalidOperationException>(() => order.MarkPrepared(DateTimeOffset.UtcNow));
     }
 
     [Theory]
@@ -175,24 +178,54 @@ public class PharmacyOrderTests
         switch (status)
         {
             case PharmacyOrderStatus.UnderReview:
-                order.MarkUnderReview();
+                order.MarkUnderReview(DateTimeOffset.UtcNow);
                 break;
             case PharmacyOrderStatus.WaitingForClarification:
-                order.MarkAwaitingClarification();
+                order.MarkAwaitingClarification(DateTimeOffset.UtcNow);
                 break;
             case PharmacyOrderStatus.ReadyForPreparation:
-                order.MarkReadyForPreparation();
+                order.MarkReadyForPreparation(DateTimeOffset.UtcNow);
                 break;
             case PharmacyOrderStatus.Prepared:
-                order.MarkReadyForPreparation();
-                order.MarkPrepared();
+                order.MarkReadyForPreparation(DateTimeOffset.UtcNow);
+                order.MarkPrepared(DateTimeOffset.UtcNow);
                 break;
             case PharmacyOrderStatus.PartiallyDispensed:
-                order.MarkReadyForPreparation();
-                order.RecordDispensed(1m);
+                order.MarkReadyForPreparation(DateTimeOffset.UtcNow);
+                order.RecordDispensed(1m, DateTimeOffset.UtcNow);
                 break;
         }
 
         Assert.Equal(expected, order.AllowsDispensing);
+    }
+    [Fact]
+    public void StatusChangedAt_StartsAtArrival_MovesWithEveryStatusChange_AndStaysPutOnANoOp()
+    {
+        var arrived = new DateTimeOffset(2026, 6, 1, 8, 0, 0, TimeSpan.Zero);
+        var order = PharmacyOrder.Create(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Amoxicillin 500 mg",
+            MedicationRoute.Oral, new DateOnly(2026, 6, 1), arrived, requestedQuantity: 10m);
+        Assert.Equal(arrived, order.StatusChangedAt);
+
+        order.MarkUnderReview(arrived.AddMinutes(5));
+        Assert.Equal(arrived.AddMinutes(5), order.StatusChangedAt);
+
+        // Same status again: the stage clock is not reset by a repeated call.
+        order.MarkUnderReview(arrived.AddMinutes(9));
+        Assert.Equal(arrived.AddMinutes(5), order.StatusChangedAt);
+
+        // A priority re-grade or a routing change is not a status change.
+        order.SetPriority(OrderPriority.Stat);
+        order.AssignToLocation(Guid.NewGuid());
+        Assert.Equal(arrived.AddMinutes(5), order.StatusChangedAt);
+
+        order.MarkReadyForPreparation(arrived.AddMinutes(20));
+        order.RecordDispensed(10m, arrived.AddMinutes(45));
+        Assert.Equal(PharmacyOrderStatus.Dispensed, order.Status);
+        Assert.Equal(arrived.AddMinutes(45), order.StatusChangedAt);
+
+        order.ReverseDispensed(10m, arrived.AddMinutes(50));
+        Assert.Equal(PharmacyOrderStatus.ReadyForPreparation, order.Status);
+        Assert.Equal(arrived.AddMinutes(50), order.StatusChangedAt);
     }
 }

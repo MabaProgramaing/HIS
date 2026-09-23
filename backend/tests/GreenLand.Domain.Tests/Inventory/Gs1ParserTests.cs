@@ -174,4 +174,52 @@ public class Gs1ParserTests
 
         Assert.Equal(new DateOnly(2027, 3, 31), result.ExpiryDate);
     }
+
+    // ---- SSCC (AI 00) --------------------------------------------------------------------------
+
+    /// <summary>
+    /// AI 00 was decoded and then thrown away into UnrecognisedSegments, which made every pallet
+    /// label look like a partly-unreadable code. It is the identifier a whole shipment travels
+    /// under, and without it an advance-ship notice cannot be matched to what arrived on the dock.
+    /// </summary>
+    [Fact]
+    public void Parses_an_sscc_from_a_pallet_label()
+    {
+        var result = Gs1Parser.Parse("00340123451111111111");
+
+        Assert.Equal("340123451111111111", result.Sscc);
+        Assert.Empty(result.UnrecognisedSegments);
+    }
+
+    /// <summary>
+    /// An SSCC with no GTIN is the logistics wrapper, not a product. Resolving it as a failed item
+    /// lookup is the wrong answer to the right scan.
+    /// </summary>
+    [Fact]
+    public void An_sscc_without_a_gtin_is_a_logistics_unit()
+    {
+        var result = Gs1Parser.Parse("00340123451111111111");
+
+        Assert.True(result.IsLogisticsUnit);
+        Assert.True(result.HasAnything);
+    }
+
+    [Fact]
+    public void A_mixed_label_carrying_both_is_not_a_logistics_unit()
+    {
+        var result = Gs1Parser.Parse("00340123451111111111" + "0107612345678901");
+
+        Assert.Equal("340123451111111111", result.Sscc);
+        Assert.Equal("07612345678901", result.Gtin);
+        Assert.False(result.IsLogisticsUnit);
+    }
+
+    [Fact]
+    public void A_label_with_no_sscc_reports_none()
+    {
+        var result = Gs1Parser.Parse("0107612345678901");
+
+        Assert.Null(result.Sscc);
+        Assert.False(result.IsLogisticsUnit);
+    }
 }

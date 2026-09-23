@@ -7,7 +7,6 @@ import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { MenuItem } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
@@ -28,9 +27,11 @@ import {
   REPLENISHMENT_METHODS,
   ReplenishmentMethod,
   ReplenishmentSuggestion,
+  StockCover,
   StockParLevel,
 } from './replenishment.models';
 import { ReplenishmentService } from './replenishment.service';
+import { coverKey, coverTone, indexCover } from './stock-cover';
 
 type TagSeverity = 'success' | 'info' | 'warn' | 'danger' | 'secondary';
 
@@ -53,7 +54,6 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
     DecimalPipe,
     ButtonModule,
     CheckboxModule,
-    DialogModule,
     InputTextModule,
     MessageModule,
     SelectModule,
@@ -142,6 +142,8 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
                       <th>{{ 'consignment.reorderPoint' | translate }}</th>
                       <th>{{ 'replenishment.par' | translate }}</th>
                       <th>{{ 'consignment.suggested' | translate }}</th>
+                      <th>{{ 'replenishment.cover' | translate }}</th>
+                      <th>{{ 'replenishment.measuredLeadTime' | translate }}</th>
                       <th></th>
                     </tr>
                   </ng-template>
@@ -159,6 +161,29 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
                       <td>{{ row.reorderPoint | number: '1.0-4' }}</td>
                       <td>{{ row.parQuantity | number: '1.0-4' }}</td>
                       <td><strong>{{ row.suggestedQuantity | number: '1.0-4' }}</strong></td>
+                      <td>
+                        @let cover = coverFor(row.itemId, row.warehouseId);
+                        @if (cover) {
+                          @if (cover.coverDays !== null) {
+                            <p-tag
+                              [severity]="coverTone(cover.status)"
+                              [value]="('replenishment.coverDays' | translate: { days: cover.coverDays | number: '1.0-1' })"
+                            />
+                          } @else {
+                            <span class="replenishment__muted" [title]="'replenishment.coverNoUse' | translate">—</span>
+                          }
+                        } @else {
+                          <span class="replenishment__muted">—</span>
+                        }
+                      </td>
+                      <td>
+                        @let leadCover = coverFor(row.itemId, row.warehouseId);
+                        @if (leadCover?.supplierLeadTimeDays !== null && leadCover?.supplierLeadTimeDays !== undefined) {
+                          {{ leadCover.supplierLeadTimeDays }} {{ 'replenishment.days' | translate }}
+                        } @else {
+                          <span class="replenishment__muted">{{ 'replenishment.noLeadTime' | translate }}</span>
+                        }
+                      </td>
                       <td class="replenishment__row-actions">
                         @if (permissionService.hasPermission('inventory:parlevels:write')) {
                           <p-button [text]="true" [label]="'common.edit' | translate" (onClick)="openEditPar(row)" />
@@ -299,6 +324,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
                       <th class="inventory-numeric">{{ 'consignment.reorderPoint' | translate }}</th>
                       <th class="inventory-numeric">{{ 'replenishment.onOrder' | translate }}</th>
                       <th class="inventory-numeric">{{ 'replenishment.dailyUse' | translate }}</th>
+                      <th>{{ 'replenishment.cover' | translate }}</th>
                       <th class="inventory-numeric">{{ 'replenishment.leadTime' | translate }}</th>
                       <th class="inventory-numeric">{{ 'replenishment.suggestedQuantity' | translate }}</th>
                       <th></th>
@@ -315,6 +341,17 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
                       <td class="inventory-numeric">{{ row.reorderPoint | number }}</td>
                       <td class="inventory-numeric">{{ row.onOrderQuantity | number }}</td>
                       <td class="inventory-numeric">{{ row.averageDailyConsumption | number: '1.0-2' }}</td>
+                      <td>
+                        @let suggestionCover = coverFor(row.itemId, row.warehouseId);
+                        @if (suggestionCover && suggestionCover.coverDays !== null) {
+                          <p-tag
+                            [severity]="coverTone(suggestionCover.status)"
+                            [value]="('replenishment.coverDays' | translate: { days: suggestionCover.coverDays | number: '1.0-1' })"
+                          />
+                        } @else {
+                          <span class="replenishment__muted">—</span>
+                        }
+                      </td>
                       <td class="inventory-numeric">
                         @if (row.leadTimeDays !== null) {
                           {{ row.leadTimeDays }} {{ 'replenishment.days' | translate }}
@@ -367,14 +404,15 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
         </p-tabs>
       </his-inventory-page>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="parDialogOpen()"
         (visibleChange)="onParDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '32rem' }"
         [header]="(editing() ? 'replenishment.editParLevel' : 'replenishment.createParLevel') | translate"
+        [submitDisabled]="parForm.invalid"
+        (submitted)="submitPar()"
+        (cancelled)="closeParDialog()"
       >
-        <form [formGroup]="parForm" (ngSubmit)="submitPar()" class="replenishment__form">
+        <div [formGroup]="parForm" class="replenishment__form">
           @if (!editing()) {
             <label class="inventory-field" for="par-item">
               {{ 'common.item' | translate }}
@@ -435,28 +473,18 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
           <p-message severity="info" [closable]="false">
             {{ 'replenishment.parAboveReorderHint' | translate }}
           </p-message>
+        </div>
+      </his-inventory-form-dialog>
 
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeParDialog()"
-            />
-            <p-button type="submit" [disabled]="parForm.invalid" [label]="'common.save' | translate" />
-          </div>
-        </form>
-      </p-dialog>
-
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="binFor() !== null"
         (visibleChange)="onBinDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '26rem' }"
         [header]="'replenishment.addBin' | translate"
+        [submitDisabled]="binForm.invalid"
+        (submitted)="submitBin()"
+        (cancelled)="closeBinDialog()"
       >
-        <form [formGroup]="binForm" (ngSubmit)="submitBin()" class="replenishment__form">
+        <div [formGroup]="binForm" class="replenishment__form">
           <label class="inventory-field" for="bin-code">
             {{ 'replenishment.binCode' | translate }}
             <input id="bin-code" pInputText formControlName="binCode" />
@@ -470,19 +498,8 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
           <p-message severity="info" [closable]="false">
             {{ 'replenishment.binCodeHint' | translate }}
           </p-message>
-
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeBinDialog()"
-            />
-            <p-button type="submit" [disabled]="binForm.invalid" [label]="'common.save' | translate" />
-          </div>
-        </form>
-      </p-dialog>
+        </div>
+      </his-inventory-form-dialog>
 
       <!-- Accepting is what the suggestions run exists for: it turns a recommendation into a draft
            requisition. The quantity stays editable because the arithmetic cannot know about a ward
@@ -553,6 +570,8 @@ export class ReplenishmentPage {
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly parLevels = signal<StockParLevel[]>([]);
+  /** Days of cover per item and warehouse, keyed by both, for the rows on screen (HIS-052). */
+  protected readonly coverIndex = signal<Map<string, StockCover>>(new Map());
   protected readonly bins = signal<KanbanBin[]>([]);
   protected readonly items = signal<Item[]>([]);
   protected readonly warehouses = signal<Warehouse[]>([]);
@@ -796,6 +815,7 @@ export class ReplenishmentPage {
       next: (suggestions) => {
         this.suggestions.set(suggestions);
         this.loadingSuggestions.set(false);
+        this.loadCover(suggestions);
       },
       error: () => {
         this.toastService.error(this.translate.instant('replenishment.loadError'));
@@ -988,6 +1008,29 @@ export class ReplenishmentPage {
     });
   }
 
+  protected coverFor(itemId: string, warehouseId: string): StockCover | undefined {
+    return this.coverIndex().get(coverKey(itemId, warehouseId));
+  }
+
+  protected readonly coverTone = coverTone;
+
+  /**
+   * The cover figure arrives after the rows it belongs to: a second, narrower call for the items on
+   * screen, so a slow ledger window never holds the par levels themselves back.
+   */
+  private loadCover(rows: readonly { itemId: string; warehouseId: string }[]): void {
+    const itemIds = [...new Set(rows.map((row) => row.itemId))];
+    if (itemIds.length === 0) {
+      this.coverIndex.set(new Map());
+      return;
+    }
+
+    this.replenishmentService.stockCover(this.warehouseFilter(), itemIds).subscribe({
+      next: (cover) => this.coverIndex.set(indexCover(cover)),
+      error: () => this.coverIndex.set(new Map()),
+    });
+  }
+
   private loadParLevels(): void {
     this.loading.set(true);
 
@@ -997,6 +1040,7 @@ export class ReplenishmentPage {
         next: (rows) => {
           this.parLevels.set([...rows]);
           this.loading.set(false);
+          this.loadCover(rows);
         },
         error: () => {
           this.toastService.error(this.translate.instant('replenishment.loadError'));

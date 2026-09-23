@@ -5,9 +5,9 @@ using GreenLand.Domain.Entities.Inventory;
 
 namespace GreenLand.Application.Tests.Features.Inventory.Dashboard;
 
-public class GetConsumptionTrendQueryHandlerTests : IDisposable
+public class GetConsumptionTrendQueryHandlerTests : IAsyncLifetime
 {
-    private readonly SqliteInMemoryFixture _fixture = new();
+    private readonly PostgresFixture _fixture = new();
     private readonly Guid _categoryId;
     private readonly Guid _uomId;
     private readonly Guid _warehouseId;
@@ -36,7 +36,7 @@ public class GetConsumptionTrendQueryHandlerTests : IDisposable
 
     private async Task PostAsync(InventoryTransactionType type, decimal quantity, DateTimeOffset? backdateTo = null)
     {
-        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
 
         var result = await handler.Handle(
             new PostInventoryTransactionCommand(type, _itemId, _warehouseId, quantity, null, null, null),
@@ -52,7 +52,7 @@ public class GetConsumptionTrendQueryHandlerTests : IDisposable
         }
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_NoTransactions_ReturnsZeroForEveryMonth()
     {
         var result = await CreateHandler().Handle(new GetConsumptionTrendQuery(3, null, null), CancellationToken.None);
@@ -62,7 +62,7 @@ public class GetConsumptionTrendQueryHandlerTests : IDisposable
         Assert.All(result.Value.MonthlyTrend, m => Assert.Equal(0m, m.TotalIssuedQuantity));
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_BucketsIssuedQuantityIntoCurrentMonth()
     {
         await PostAsync(InventoryTransactionType.Receipt, 100m);
@@ -78,7 +78,7 @@ public class GetConsumptionTrendQueryHandlerTests : IDisposable
         Assert.Equal(15m, currentMonth.TotalIssuedQuantity);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_BucketsAcrossYearBoundaryCorrectly()
     {
         await PostAsync(InventoryTransactionType.Receipt, 100m);
@@ -100,14 +100,14 @@ public class GetConsumptionTrendQueryHandlerTests : IDisposable
         Assert.Equal(7m, oldestBucket.TotalIssuedQuantity);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_FilterByItemId_ExcludesOtherItems()
     {
         var otherItem = Item.Create("ITEM2", "Item Two", _categoryId, _uomId);
         _fixture.DbContext.Items.Add(otherItem);
         _fixture.DbContext.SaveChanges();
 
-        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
         await handler.Handle(new PostInventoryTransactionCommand(InventoryTransactionType.Receipt, otherItem.Id, _warehouseId, 50m, null, null, null), CancellationToken.None);
         await handler.Handle(new PostInventoryTransactionCommand(InventoryTransactionType.Issue, otherItem.Id, _warehouseId, 30m, null, null, null), CancellationToken.None);
 
@@ -120,5 +120,7 @@ public class GetConsumptionTrendQueryHandlerTests : IDisposable
         Assert.Equal(5m, result.Value.MonthlyTrend.Last().TotalIssuedQuantity);
     }
 
-    public void Dispose() => _fixture.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => _fixture.DisposeAsync().AsTask();
 }

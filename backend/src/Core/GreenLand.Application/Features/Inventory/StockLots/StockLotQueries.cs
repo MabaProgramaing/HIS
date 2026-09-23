@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -32,9 +33,12 @@ public sealed record StockSerialDto(
 // ---- List lots for an item -------------------------------------------------------------------
 
 public sealed record ListItemStockLotsQuery(Guid ItemId, bool IncludeEmpty = false)
-    : IQuery<Result<IReadOnlyList<StockLotDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<StockLotDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:stock-lots:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListItemStockLotsQueryHandler(IApplicationDbContext dbContext)
@@ -62,15 +66,19 @@ public sealed class ListItemStockLotsQueryHandler(IApplicationDbContext dbContex
 
         var lotIds = lots.Select(l => l.Id).ToList();
 
-        // Balance per lot — materialize before summing (SQLite/Npgsql gap).
-        var movements = await dbContext.InventoryTransactions.AsNoTracking()
+        // Balance per lot as one grouped SUM(CASE ...) in the database: a lot that has moved ten
+        // thousand times is one row back, not ten thousand. The membership test against
+        // InboundTypes is what makes the sign translatable; a call to IsInbound would not be.
+        var balanceByLot = await dbContext.InventoryTransactions.AsNoTracking()
             .Where(t => t.StockLotId != null && lotIds.Contains(t.StockLotId.Value))
-            .Select(t => new { t.StockLotId, t.Type, t.Quantity })
-            .ToListAsync(cancellationToken);
-
-        var balanceByLot = movements
-            .GroupBy(m => m.StockLotId!.Value)
-            .ToDictionary(g => g.Key, g => g.Sum(m => InventoryTransaction.IsInbound(m.Type) ? m.Quantity : -m.Quantity));
+            .InFacility(dbContext, request.FacilityId, t => t.WarehouseId)
+            .GroupBy(t => t.StockLotId!.Value)
+            .Select(g => new
+            {
+                StockLotId = g.Key,
+                QuantityOnHand = g.Sum(t => InventoryTransaction.InboundTypes.Contains(t.Type) ? t.Quantity : -t.Quantity),
+            })
+            .ToDictionaryAsync(g => g.StockLotId, g => g.QuantityOnHand, cancellationToken);
 
         var dtos = lots
             .Select(l => new StockLotDto(
@@ -88,9 +96,12 @@ public sealed class ListItemStockLotsQueryHandler(IApplicationDbContext dbContex
 // ---- List serials for an item ---------------------------------------------------------------
 
 public sealed record ListItemStockSerialsQuery(Guid ItemId)
-    : IQuery<Result<IReadOnlyList<StockSerialDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<StockSerialDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:stock-lots:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListItemStockSerialsQueryHandler(IApplicationDbContext dbContext)
@@ -100,6 +111,7 @@ public sealed class ListItemStockSerialsQueryHandler(IApplicationDbContext dbCon
     {
         var serials = await dbContext.StockSerials.AsNoTracking()
             .Where(s => s.ItemId == request.ItemId)
+            .InFacility(dbContext, request.FacilityId, s => s.CurrentWarehouseId)
             .OrderBy(s => s.SerialNumber)
             .Select(s => new StockSerialDto(
                 s.Id, s.ItemId, s.SerialNumber, s.StockLotId, s.Status.ToString(), s.CurrentWarehouseId, s.CurrentLocationId))

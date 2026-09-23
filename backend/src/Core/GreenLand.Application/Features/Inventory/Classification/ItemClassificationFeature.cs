@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -89,17 +90,15 @@ public sealed class RunAbcAnalysisCommandHandler(
         var from = new DateTimeOffset(request.PeriodStart.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
         var to = new DateTimeOffset(request.PeriodEnd.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
 
-        // Materialised before filtering on the timestamp: SQLite, used by the test fixture, cannot
-        // compare DateTimeOffset columns in a WHERE clause.
-        var issues = await dbContext.InventoryTransactions.AsNoTracking()
-            .Where(t => t.Type == InventoryTransactionType.Issue)
-            .Select(t => new { t.ItemId, t.Quantity, t.CreatedAt })
-            .ToListAsync(cancellationToken);
-
-        var consumedByItem = issues
-            .Where(t => t.CreatedAt >= from && t.CreatedAt <= to)
+        // Filtered and totalled in the database. This used to read every Issue transaction ever
+        // recorded and then keep the period, because SQLite -- which only the test fixture uses --
+        // cannot compare DateTimeOffset in a WHERE clause. ABC analysis is run over a period by
+        // definition, so the whole history was never the question.
+        var consumedByItem = await dbContext.InventoryTransactions.AsNoTracking()
+            .Where(t => t.Type == InventoryTransactionType.Issue && t.CreatedAt >= from && t.CreatedAt <= to)
             .GroupBy(t => t.ItemId)
-            .ToDictionary(g => g.Key, g => g.Sum(t => t.Quantity));
+            .Select(g => new { ItemId = g.Key, Quantity = g.Sum(t => t.Quantity) })
+            .ToDictionaryAsync(g => g.ItemId, g => g.Quantity, cancellationToken);
 
         if (consumedByItem.Count == 0)
         {
@@ -109,16 +108,21 @@ public sealed class RunAbcAnalysisCommandHandler(
 
         var itemIds = consumedByItem.Keys.ToList();
 
-        var costRows = await dbContext.GoodsReceiptLines.AsNoTracking()
-            .Where(l => itemIds.Contains(l.ItemId) && l.UnitCost != null)
-            .Select(l => new { l.ItemId, UnitCost = l.UnitCost!.Value, l.Id })
-            .ToListAsync(cancellationToken);
-
         // Most recent recorded cost per item. Receipt lines are not auditable entities and carry no
-        // CreatedAt, but their ids are time-ordered GUIDs, so ordering by id is ordering by time.
-        var costByItem = costRows
-            .GroupBy(r => r.ItemId)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.Id).First().UnitCost);
+        // CreatedAt, but their ids are time-ordered GUIDs, so ordering by id is ordering by time. The
+        // "latest per item" is a correlated subquery, so one row per item comes back rather than every
+        // priced receipt line the items ever had.
+        var pricedLines = dbContext.GoodsReceiptLines.AsNoTracking().Where(l => l.UnitCost != null);
+
+        var costByItem = await pricedLines
+            .Where(l => itemIds.Contains(l.ItemId))
+            .Where(l => l.Id == pricedLines
+                .Where(x => x.ItemId == l.ItemId)
+                .OrderByDescending(x => x.Id)
+                .Select(x => x.Id)
+                .First())
+            .Select(l => new { l.ItemId, UnitCost = l.UnitCost!.Value })
+            .ToDictionaryAsync(l => l.ItemId, l => l.UnitCost, cancellationToken);
 
         var ranked = consumedByItem
             .Select(kv => new
@@ -235,7 +239,7 @@ public sealed record ListItemClassificationsQuery(
     AbcClass? Abc = null,
     VedClass? Ved = null,
     Guid? ItemId = null,
-    bool UnclassifiedOnly = false) : IQuery<Result<IReadOnlyList<ItemClassificationDto>>>, IRequirePermission
+    bool UnclassifiedOnly = false) : IQuery<Result<IReadOnlyList<ItemClassificationDto>>>, IRequirePermission, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:classification:read";
 }
@@ -300,22 +304,21 @@ public sealed class GetUnclassifiedItemsQueryHandler(IApplicationDbContext dbCon
     public async Task<Result<IReadOnlyList<ItemClassificationDto>>> Handle(
         GetUnclassifiedItemsQuery request, CancellationToken cancellationToken)
     {
-        var classifiedItemIds = await dbContext.ItemClassifications.AsNoTracking()
-            .Where(c => c.Ved != null)
-            .Select(c => c.ItemId)
-            .ToListAsync(cancellationToken);
-
         var limit = request.Limit <= 0 ? 100 : request.Limit;
 
+        // "Not yet VED-classified" is a NOT EXISTS against the classifications, not a list of every
+        // classified item id shipped over and matched here.
         var items = await dbContext.Items.AsNoTracking()
-            .Where(i => i.IsActive && !classifiedItemIds.Contains(i.Id))
+            .Where(i => i.IsActive && !dbContext.ItemClassifications.Any(c => c.ItemId == i.Id && c.Ved != null))
             .OrderBy(i => i.Code)
             .Take(limit)
             .Select(i => new { i.Id, i.Code, i.Name, i.ArabicName })
             .ToListAsync(cancellationToken);
 
+        var pageItemIds = items.Select(i => i.Id).ToList();
+
         var abcByItem = await dbContext.ItemClassifications.AsNoTracking()
-            .Where(c => c.Ved == null)
+            .Where(c => c.Ved == null && pageItemIds.Contains(c.ItemId))
             .ToDictionaryAsync(c => c.ItemId, cancellationToken);
 
         var result = items

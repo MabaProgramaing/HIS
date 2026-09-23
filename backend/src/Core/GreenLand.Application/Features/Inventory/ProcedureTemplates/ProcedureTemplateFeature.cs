@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -66,11 +67,13 @@ public sealed record CreateProcedureTemplateCommand(
     string? ArabicName = null,
     Guid? DepartmentWarehouseId = null,
     Guid? FacilityId = null,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:procedure-templates:write";
 
     public string EntityName => "ProcedureTemplate";
+
+    public IEnumerable<Guid?> WarehouseIds => [DepartmentWarehouseId];
 }
 
 public sealed class CreateProcedureTemplateCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -401,7 +404,7 @@ public sealed class GetProcedureTemplateByIdQueryHandler(IApplicationDbContext d
 }
 
 public sealed record ListProcedureTemplatesQuery(string? Search = null, bool IncludeInactive = false)
-    : IQuery<Result<IReadOnlyList<ProcedureTemplateSummaryDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<ProcedureTemplateSummaryDto>>>, IRequirePermission, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:procedure-templates:read";
 }

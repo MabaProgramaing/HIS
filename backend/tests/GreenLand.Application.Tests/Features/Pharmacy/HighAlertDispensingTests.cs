@@ -1,9 +1,11 @@
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Pharmacy.ClinicalPharmacy;
+using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.Verification;
 using GreenLand.Application.Tests.TestDoubles;
+using Microsoft.Extensions.Options;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
@@ -23,12 +25,17 @@ public class HighAlertDispensingTests : IDisposable
     private readonly FakeCurrentUserService _currentUser = new() { UserId = Guid.NewGuid() };
     private readonly MutableDateTimeProvider _clock = new(new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero));
 
+    private LotSelectionService LotSelection() =>
+        new(_fixture.DbContext, new PharmacyUnitConversionService(_fixture.DbContext), new LotSelectionPolicyResolver(_fixture.DbContext), _clock);
+
     private FinalizeDispenseCommandHandler DispenseHandler() =>
         new(
             _fixture.UnitOfWork, _fixture.DbContext,
             new InventoryStockGateway(_fixture.DbContext, _fixture.ConcurrencyLock, _clock),
             new ControlledDrugRegistrar(_fixture.DbContext),
-            _fixture.DocumentNumberGenerator, _currentUser, _clock);
+            _fixture.DocumentNumberGenerator, _currentUser, _clock,
+            new PharmacyUnitConversionService(_fixture.DbContext),
+            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock));
 
     [Fact]
     public async Task HighAlertMedication_WithoutAnIndependentCheck_IsRefused()
@@ -95,7 +102,7 @@ public class HighAlertDispensingTests : IDisposable
         // A LASA warning that does not say what it could be confused with is just an icon (spec §21).
         var world = await BuildAsync(isHighAlert: false, lasaGroup: true);
 
-        var handler = new GetVerificationContextQueryHandler(_fixture.DbContext, _clock);
+        var handler = new GetVerificationContextQueryHandler(_fixture.DbContext, _clock, Options.Create(new PharmacyOptions()));
         var result = await handler.Handle(new GetVerificationContextQuery(world.OrderId), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -108,7 +115,7 @@ public class HighAlertDispensingTests : IDisposable
         // "No findings" and "nothing could be checked" are different answers (spec §17).
         var world = await BuildAsync(isHighAlert: false);
 
-        var handler = new GetVerificationContextQueryHandler(_fixture.DbContext, _clock);
+        var handler = new GetVerificationContextQueryHandler(_fixture.DbContext, _clock, Options.Create(new PharmacyOptions()));
         var result = await handler.Handle(new GetVerificationContextQuery(world.OrderId), CancellationToken.None);
 
         Assert.True(result.Value.DecisionSupportUnavailable);
@@ -131,7 +138,7 @@ public class HighAlertDispensingTests : IDisposable
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var handler = new GetVerificationContextQueryHandler(_fixture.DbContext, _clock);
+        var handler = new GetVerificationContextQueryHandler(_fixture.DbContext, _clock, Options.Create(new PharmacyOptions()));
         var result = await handler.Handle(new GetVerificationContextQuery(world.OrderId), CancellationToken.None);
 
         var finding = Assert.Single(result.Value.DecisionSupportFindings);
@@ -307,7 +314,7 @@ public class HighAlertDispensingTests : IDisposable
             medicationOrder.Id, patient.Id, encounter.Id, "Amoxicillin 500 mg", MedicationRoute.Oral,
             new DateOnly(2026, 6, 1), _clock.UtcNow, concept.Id);
         order.AssignToLocation(location.Id);
-        order.MarkReadyForPreparation();
+        order.MarkReadyForPreparation(DateTimeOffset.UtcNow);
         _fixture.DbContext.PharmacyOrders.Add(order);
 
         _fixture.DbContext.PharmacyVerifications.Add(PharmacyVerification.Create(

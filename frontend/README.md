@@ -38,6 +38,11 @@ app will be on its own origin and SSO against a session started elsewhere won't 
 - **One sidebar menu.** Every module's nav renders through `gl-module-nav` from `his-shared`
   (items = label + PrimeIcons name + routerLink, optional `group` headings). Don't hand-roll nav
   markup.
+- **Reference-data pickers are `gl-autocomplete`.** A searchable picker over master data (lots,
+  serials, items, suppliers...) uses `gl-autocomplete` from `his-shared`, not a raw `p-autocomplete`:
+  it carries the same label/hint/error chrome as `gl-input`/`gl-select`, forces selection by default,
+  and only ever hands the form a selected object or `null` -- never the typed text, which is what the
+  structured-data policy requires. The page answers `(queryChange)` by setting `[suggestions]`.
 - **Page layout comes from the shared grid system.** `his-shared/src/lib/ui/styles/layout.scss`
   holds the layout mixins every page is built from (`page`, `page-header`, `sidebar-grid`,
   `form-row`, `form-stack`, `card-header`, `empty-state`, table-cell helpers...), and

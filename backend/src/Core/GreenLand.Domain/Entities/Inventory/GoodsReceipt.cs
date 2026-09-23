@@ -31,6 +31,12 @@ public sealed class GoodsReceipt : AuditableEntity
     /// <summary>Supplier's invoice reference, when the invoice travels with the goods (feeds the 3-way match in P56).</summary>
     public string? InvoiceReference { get; private set; }
 
+    /// <summary>
+    /// The advance shipping notice this receipt was raised from, when there was one. Optional: a
+    /// delivery that turns up unannounced is received straight against the order, as it always was.
+    /// </summary>
+    public Guid? AdvanceShippingNoticeId { get; private set; }
+
     /// <summary>Warehouse the shipment was received into. Denormalized from the PO so the receipt stands alone.</summary>
     public Guid WarehouseId { get; private set; }
 
@@ -197,6 +203,18 @@ public sealed class GoodsReceipt : AuditableEntity
             AddDomainEvent(new PartialReceiptRecordedDomainEvent(Id, Number, PurchaseOrderId, orderOpenQuantity));
     }
 
+    /// <summary>Records which announced shipment this receipt is for. Set once, at creation from the ASN.</summary>
+    public void LinkAdvanceShippingNotice(Guid advanceShippingNoticeId)
+    {
+        if (advanceShippingNoticeId == Guid.Empty)
+            throw new ArgumentException("Advance shipping notice is required.", nameof(advanceShippingNoticeId));
+
+        if (AdvanceShippingNoticeId is not null)
+            throw new InvalidOperationException("This receipt is already linked to a shipping notice.");
+
+        AdvanceShippingNoticeId = advanceShippingNoticeId;
+    }
+
     /// <summary>
     /// Records the outcome of quality inspection (P55). Partial inspection is normal — a receipt with
     /// several batches may be cleared one batch at a time — so the caller states whether every line
@@ -215,14 +233,19 @@ public sealed class GoodsReceipt : AuditableEntity
 
     /// <summary>
     /// Transitions to Voided. Voiding never edits or deletes this record or its lines -- the command
-    /// handler posts a reversing Issue InventoryTransaction per line separately; this method only
-    /// flips the header's status so the receipt can no longer be voided a second time. A fully
-    /// inspected receipt is past the point of a clean reversal: its stock has been released into
-    /// circulation, so it is corrected by adjustment or supplier return, not by voiding.
+    /// handler posts the reversing ledger legs separately; this method only flips the header's status
+    /// so the receipt can no longer be voided a second time.
+    ///
+    /// An inspected receipt may be voided too. It used to be refused outright on the grounds that
+    /// its stock was "in circulation" -- but whether it is in circulation is a fact about the ledger,
+    /// not about the status: a receipt inspected an hour ago with every unit still on the shelf is
+    /// as cleanly reversible as one awaiting inspection. So the guard that matters -- every unit the
+    /// inspection released must still be on hand in the status it went into -- lives in the handler
+    /// where the balances are, and what this refuses is only the receipt that is already void.
     /// </summary>
     public void Void()
     {
-        if (Status is GoodsReceiptStatus.Voided or GoodsReceiptStatus.Inspected)
+        if (Status is GoodsReceiptStatus.Voided)
             throw new InvalidOperationException($"Cannot void a goods receipt in {Status} status.");
 
         Status = GoodsReceiptStatus.Voided;

@@ -7,6 +7,7 @@ import {
   ProductRecallStatus,
   RecallClassification,
   RecallImpact,
+  RecallSummary,
 } from './recall.models';
 
 export interface RecallListFilters {
@@ -27,6 +28,16 @@ export class RecallService {
     return this.apiClient.get<PaginatedResponse<ProductRecall>>('/inventory/recalls', {
       search: search ?? undefined,
       afterId: afterId ?? undefined,
+      status: filters.status ?? undefined,
+      classification: filters.classification ?? undefined,
+      itemId: filters.itemId ?? undefined,
+    });
+  }
+
+  /** The header figures for the same filters as the list, counted over every page. */
+  summary(search: string | null, filters: RecallListFilters = {}): Observable<RecallSummary> {
+    return this.apiClient.get<RecallSummary>('/inventory/recalls/summary', {
+      search: search ?? undefined,
       status: filters.status ?? undefined,
       classification: filters.classification ?? undefined,
       itemId: filters.itemId ?? undefined,

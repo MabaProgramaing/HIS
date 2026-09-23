@@ -32,7 +32,7 @@ public class GetStockOverviewQueryHandlerTests : IDisposable
 
     private async Task PostAsync(InventoryTransactionType type, decimal quantity, Guid? warehouseId = null)
     {
-        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
 
         var result = await handler.Handle(
             new PostInventoryTransactionCommand(type, _itemId, warehouseId ?? _warehouseId, quantity, null, null, null),
@@ -159,7 +159,7 @@ public class GetStockOverviewQueryHandlerTests : IDisposable
         _fixture.DbContext.Warehouses.Add(warehouse);
         _fixture.DbContext.SaveChanges();
 
-        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
         Assert.True((await handler.Handle(
             new PostInventoryTransactionCommand(InventoryTransactionType.Receipt, item.Id, warehouse.Id, 3m, null, null, null),
             CancellationToken.None)).IsSuccess);

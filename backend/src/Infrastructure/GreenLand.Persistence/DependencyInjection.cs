@@ -16,6 +16,7 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("Connection string 'Database' is not configured.");
 
         services.AddScoped<AuditableEntitySaveChangesInterceptor>();
+        services.AddScoped<OutboxSavingChangesInterceptor>();
         services.AddScoped<DispatchDomainEventsInterceptor>();
 
         services.AddDbContext<ApplicationDbContext>((sp, options) =>
@@ -26,8 +27,11 @@ public static class DependencyInjection
                 npgsql.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName);
             });
 
+            // Order matters: the outbox interceptor stages rows in SavingChanges from the events the
+            // dispatch interceptor clears in SavedChanges (HIS-049).
             options.AddInterceptors(
                 sp.GetRequiredService<AuditableEntitySaveChangesInterceptor>(),
+                sp.GetRequiredService<OutboxSavingChangesInterceptor>(),
                 sp.GetRequiredService<DispatchDomainEventsInterceptor>());
         });
 

@@ -86,11 +86,15 @@ public sealed record RecordInspectionLineInput(
 public sealed record RecordQualityInspectionCommand(
     Guid GoodsReceiptId,
     IReadOnlyList<RecordInspectionLineInput> Lines,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:inspect:write";
 
     public string EntityName => "QualityInspection";
+
+    public Guid DocumentId => GoodsReceiptId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.GoodsReceipt;
 }
 
 /// <summary>
@@ -277,11 +281,15 @@ public sealed class RecordQualityInspectionCommandHandler(
 public sealed record SetRejectedDispositionCommand(
     Guid QualityInspectionId,
     Guid LineId,
-    RejectedMaterialDisposition Disposition) : ICommand<Result>, IRequirePermission, IAuditableAction
+    RejectedMaterialDisposition Disposition) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:inspect:write";
 
     public string EntityName => "QualityInspectionLine";
+
+    public Guid DocumentId => QualityInspectionId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.QualityInspection;
 }
 
 /// <summary>
@@ -329,9 +337,12 @@ public sealed class SetRejectedDispositionCommandHandler(
 
 // ---- Queries -----------------------------------------------------------------------------------
 
-public sealed record GetQualityInspectionByIdQuery(Guid Id) : IQuery<Result<QualityInspectionDto>>, IRequirePermission
+public sealed record GetQualityInspectionByIdQuery(Guid Id) : IQuery<Result<QualityInspectionDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:inspect:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class GetQualityInspectionByIdQueryHandler(IApplicationDbContext dbContext)
@@ -341,6 +352,7 @@ public sealed class GetQualityInspectionByIdQueryHandler(IApplicationDbContext d
     {
         var inspection = await dbContext.QualityInspections.AsNoTracking()
             .Where(q => q.Id == request.Id)
+            .Where(q => request.FacilityId == null || dbContext.GoodsReceipts.Any(g => g.Id == q.GoodsReceiptId && FacilityScope.WarehouseIds(dbContext, request.FacilityId.Value).Contains(g.WarehouseId)))
             .Select(q => new
             {
                 q.Id,
@@ -413,9 +425,14 @@ public sealed class GetQualityInspectionByIdQueryHandler(IApplicationDbContext d
 }
 
 public sealed record ListQualityInspectionsQuery(string? Search, Guid? AfterId, int PageSize = 20, Guid? GoodsReceiptId = null)
-    : IQuery<Result<CursorPagedResult<QualityInspectionSummaryDto>>>, IRequirePermission
+    : IQuery<Result<CursorPagedResult<QualityInspectionSummaryDto>>>, IRequirePermission, IKeysetPagedQuery, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:inspect:read";
+
+    public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListQualityInspectionsQueryHandler(IApplicationDbContext dbContext)
@@ -425,6 +442,12 @@ public sealed class ListQualityInspectionsQueryHandler(IApplicationDbContext dbC
         ListQualityInspectionsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.QualityInspections.AsNoTracking();
+        // An inspection sits under its receipt, and the receipt names the warehouse.
+        if (request.FacilityId is { } facilityId)
+        {
+            var facilityWarehouseIds = FacilityScope.WarehouseIds(dbContext, facilityId);
+            query = query.Where(q => dbContext.GoodsReceipts.Any(g => g.Id == q.GoodsReceiptId && facilityWarehouseIds.Contains(g.WarehouseId)));
+        }
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
@@ -463,9 +486,12 @@ public sealed class ListQualityInspectionsQueryHandler(IApplicationDbContext dbC
 
 /// <summary>The inspector worklist: receipts with batches still awaiting a decision (spec §6.8).</summary>
 public sealed record ListPendingInspectionsQuery(Guid? WarehouseId = null)
-    : IQuery<Result<IReadOnlyList<PendingInspectionDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<PendingInspectionDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:inspect:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListPendingInspectionsQueryHandler(IApplicationDbContext dbContext)
@@ -476,6 +502,7 @@ public sealed class ListPendingInspectionsQueryHandler(IApplicationDbContext dbC
     {
         var query = dbContext.GoodsReceipts.AsNoTracking()
             .Where(g => g.Status == GoodsReceiptStatus.PendingInspection || g.Status == GoodsReceiptStatus.PartiallyInspected);
+        query = query.InFacility(dbContext, request.FacilityId, g => g.WarehouseId);
 
         if (request.WarehouseId is { } warehouseId)
             query = query.Where(g => g.WarehouseId == warehouseId);

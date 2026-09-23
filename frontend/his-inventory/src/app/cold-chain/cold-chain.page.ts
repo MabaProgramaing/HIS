@@ -5,7 +5,6 @@ import {PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
@@ -13,6 +12,7 @@ import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
@@ -43,11 +43,11 @@ const EXCURSION_SEVERITY: Record<ExcursionStatus, TagSeverity> = {
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
     CheckboxModule,
-    DialogModule,
     InputTextModule,
     MessageModule,
     SelectModule,
@@ -287,14 +287,15 @@ const EXCURSION_SEVERITY: Record<ExcursionStatus, TagSeverity> = {
         </p-tabs>
       </his-inventory-page>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="recordOpen()"
         (visibleChange)="onRecordVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '30rem' }"
         [header]="'coldChain.recordReading' | translate"
+        [submitDisabled]="readingForm.invalid"
+        (submitted)="submitReading()"
+        (cancelled)="closeRecord()"
       >
-        <form [formGroup]="readingForm" (ngSubmit)="submitReading()" class="cold-chain__form">
+        <div [formGroup]="readingForm" class="cold-chain__form">
           <label class="inventory-field" for="cc-warehouse">
             {{ 'common.warehouse' | translate }}
             <p-select
@@ -342,29 +343,20 @@ const EXCURSION_SEVERITY: Record<ExcursionStatus, TagSeverity> = {
           <p-message severity="info" [closable]="false">
             {{ 'coldChain.recordHint' | translate }}
           </p-message>
+        </div>
+      </his-inventory-form-dialog>
 
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeRecord()"
-            />
-            <p-button type="submit" [disabled]="readingForm.invalid" [label]="'common.save' | translate" />
-          </div>
-        </form>
-      </p-dialog>
-
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="reviewFor() !== null"
         (visibleChange)="onReviewVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '34rem' }"
         [header]="'coldChain.reviewDialogTitle' | translate"
+        [submitDisabled]="reviewForm.invalid"
+        [submitLabel]="'coldChain.recordAssessment' | translate"
+        (submitted)="submitReview()"
+        (cancelled)="closeReview()"
       >
         @if (reviewFor(); as excursion) {
-          <form [formGroup]="reviewForm" (ngSubmit)="submitReview()" class="cold-chain__form">
+          <div [formGroup]="reviewForm" class="cold-chain__form">
             <p-message severity="warn" [closable]="false">
               {{
                 'coldChain.reviewHint'
@@ -381,20 +373,9 @@ const EXCURSION_SEVERITY: Record<ExcursionStatus, TagSeverity> = {
               {{ 'coldChain.reviewNotes' | translate }}
               <textarea id="cc-review-notes" pTextarea rows="4" formControlName="reviewNotes"></textarea>
             </label>
-
-            <div class="inventory-dialog-actions">
-              <p-button
-                type="button"
-                severity="secondary"
-                [text]="true"
-                [label]="'common.cancel' | translate"
-                (onClick)="closeReview()"
-              />
-              <p-button type="submit" [disabled]="reviewForm.invalid" [label]="'coldChain.recordAssessment' | translate" />
-            </div>
-          </form>
+          </div>
         }
-      </p-dialog>
+      </his-inventory-form-dialog>
       `,
   styleUrl: './cold-chain.page.scss',
 })

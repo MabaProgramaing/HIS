@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { TableModule } from 'primeng/table';
@@ -25,7 +25,7 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
 @Component({
   selector: 'his-hr-payroll-run-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, FormsModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -89,75 +89,110 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
             </div>
           </div>
 
-          @if (r.status === 'PendingApproval') {
-            <section class="contract-form__card">
-              <div class="contract-form__section-title">
-                {{ translate.instant('payrollRuns.detail.decisionTitle', { stage: stageLabel(r.currentApprovalStage) }) }}
-              </div>
-              <p>{{ 'payrollRuns.detail.approvingAs' | translate }} <strong>{{ myEmployeeName() ?? '—' }}</strong></p>
-              @if (!myEmployeeId()) {
-                <p>{{ 'payrollRuns.detail.approverNotLinked' | translate }}</p>
-              }
-              <div class="contract-form__row">
-                <gl-input
-                  [label]="'payrollRuns.detail.commentsLabel' | translate"
-                  [(ngModel)]="commentsInput"
-                  [ngModelOptions]="{ standalone: true }"
-                />
-              </div>
-              <div class="contract-form__status-actions">
-                <gl-button [disabled]="!myEmployeeId()" [loading]="actionLoading()" (pressed)="approve()">{{ 'payrollRuns.detail.approve' | translate }}</gl-button>
-                <gl-button variant="danger" [disabled]="!myEmployeeId() || !commentsInput" [loading]="actionLoading()" (pressed)="reject()">
-                  {{ 'payrollRuns.detail.reject' | translate }}
-                </gl-button>
-              </div>
-            </section>
-          }
+          <div class="contract-form__tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              class="contract-form__tab"
+              [class.contract-form__tab--active]="activeTab() === 'overview'"
+              (click)="activeTab.set('overview')"
+            >
+              <i class="pi pi-info-circle" aria-hidden="true"></i>
+              {{ 'payrollRuns.detail.tabs.overview' | translate }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="contract-form__tab"
+              [class.contract-form__tab--active]="activeTab() === 'history'"
+              (click)="activeTab.set('history')"
+            >
+              <i class="pi pi-history" aria-hidden="true"></i>
+              {{ 'payrollRuns.detail.tabs.history' | translate }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="contract-form__tab"
+              [class.contract-form__tab--active]="activeTab() === 'payslips'"
+              (click)="activeTab.set('payslips')"
+            >
+              <i class="pi pi-money-bill" aria-hidden="true"></i>
+              {{ 'payrollRuns.detail.tabs.payslips' | translate }}
+            </button>
+          </div>
 
-          @if (isCancellable(r.status)) {
-            <section class="contract-form__card">
-              <div class="contract-form__section-title">{{ 'payrollRuns.detail.cancelReasonTitle' | translate }}</div>
-              <gl-input
-                [label]="'payrollRuns.detail.reasonLabel' | translate"
-                [required]="true"
-                [(ngModel)]="cancelReasonInput"
-                [ngModelOptions]="{ standalone: true }"
-              />
-            </section>
-          }
+          @if (activeTab() === 'overview') {
+            @if (r.status === 'PendingApproval') {
+              <section class="contract-form__card">
+                <div class="contract-form__section-title">
+                  {{ translate.instant('payrollRuns.detail.decisionTitle', { stage: stageLabel(r.currentApprovalStage) }) }}
+                </div>
+                <p>{{ 'payrollRuns.detail.approvingAs' | translate }} <strong>{{ myEmployeeName() ?? '—' }}</strong></p>
+                @if (!myEmployeeId()) {
+                  <p>{{ 'payrollRuns.detail.approverNotLinked' | translate }}</p>
+                }
+                <div class="contract-form__row">
+                  <gl-input
+                    [label]="'payrollRuns.detail.commentsLabel' | translate"
+                    [(ngModel)]="commentsInput"
+                    [ngModelOptions]="{ standalone: true }"
+                  />
+                </div>
+                <div class="contract-form__status-actions">
+                  <gl-button [disabled]="!myEmployeeId()" [loading]="actionLoading()" (pressed)="approve()">{{ 'payrollRuns.detail.approve' | translate }}</gl-button>
+                  <gl-button variant="danger" [disabled]="!myEmployeeId() || !commentsInput" [loading]="actionLoading()" (pressed)="reject()">
+                    {{ 'payrollRuns.detail.reject' | translate }}
+                  </gl-button>
+                </div>
+              </section>
+            }
 
-          @if (isReversible(r.status)) {
-            <section class="contract-form__card">
-              <div class="contract-form__section-title">{{ 'payrollRuns.detail.reverseTitle' | translate }}</div>
-              <div class="contract-form__row">
-                <gl-input
-                  [label]="'payrollRuns.detail.reversalRunNumber' | translate"
-                  [required]="true"
-                  [(ngModel)]="reversalRunNumberInput"
-                  [ngModelOptions]="{ standalone: true }"
-                />
+            @if (isCancellable(r.status)) {
+              <section class="contract-form__card">
+                <div class="contract-form__section-title">{{ 'payrollRuns.detail.cancelReasonTitle' | translate }}</div>
                 <gl-input
                   [label]="'payrollRuns.detail.reasonLabel' | translate"
                   [required]="true"
-                  [(ngModel)]="reverseReasonInput"
+                  [(ngModel)]="cancelReasonInput"
                   [ngModelOptions]="{ standalone: true }"
                 />
-              </div>
+              </section>
+            }
+
+            @if (isReversible(r.status)) {
+              <section class="contract-form__card">
+                <div class="contract-form__section-title">{{ 'payrollRuns.detail.reverseTitle' | translate }}</div>
+                <div class="contract-form__row">
+                  <gl-input
+                    [label]="'payrollRuns.detail.reversalRunNumber' | translate"
+                    [required]="true"
+                    [(ngModel)]="reversalRunNumberInput"
+                    [ngModelOptions]="{ standalone: true }"
+                  />
+                  <gl-input
+                    [label]="'payrollRuns.detail.reasonLabel' | translate"
+                    [required]="true"
+                    [(ngModel)]="reverseReasonInput"
+                    [ngModelOptions]="{ standalone: true }"
+                  />
+                </div>
+              </section>
+            }
+
+            <section class="contract-form__card">
+              <div class="contract-form__section-title">{{ 'payrollRuns.detail.detailsTitle' | translate }}</div>
+              <p>{{ 'payrollRuns.detail.facilityLabel' | translate }} {{ r.facilityName ?? ('payrollRuns.allFacilities' | translate) }}</p>
+              <p>{{ 'payrollRuns.detail.typeLabel' | translate }} {{ runTypeLabel(r.runType) }}</p>
+              <p>{{ 'payrollRuns.detail.payPeriodLabel' | translate }} {{ r.payPeriodStart }} – {{ r.payPeriodEnd }}</p>
+              @if (r.exceptionSummary) { <p>{{ 'payrollRuns.detail.exceptionsLabel' | translate }} {{ r.exceptionSummary }}</p> }
+              @if (r.rejectionReason) { <p>{{ 'payrollRuns.detail.rejectionReasonLabel' | translate }} {{ r.rejectionReason }}</p> }
+              @if (r.cancellationReason) { <p>{{ 'payrollRuns.detail.cancellationReasonLabel' | translate }} {{ r.cancellationReason }}</p> }
+              @if (r.reversalReason) { <p>{{ 'payrollRuns.detail.reversalReasonLabel' | translate }} {{ r.reversalReason }}</p> }
             </section>
           }
 
-          <section class="contract-form__card">
-            <div class="contract-form__section-title">{{ 'payrollRuns.detail.detailsTitle' | translate }}</div>
-            <p>{{ 'payrollRuns.detail.facilityLabel' | translate }} {{ r.facilityName ?? ('payrollRuns.allFacilities' | translate) }}</p>
-            <p>{{ 'payrollRuns.detail.typeLabel' | translate }} {{ runTypeLabel(r.runType) }}</p>
-            <p>{{ 'payrollRuns.detail.payPeriodLabel' | translate }} {{ r.payPeriodStart }} – {{ r.payPeriodEnd }}</p>
-            @if (r.exceptionSummary) { <p>{{ 'payrollRuns.detail.exceptionsLabel' | translate }} {{ r.exceptionSummary }}</p> }
-            @if (r.rejectionReason) { <p>{{ 'payrollRuns.detail.rejectionReasonLabel' | translate }} {{ r.rejectionReason }}</p> }
-            @if (r.cancellationReason) { <p>{{ 'payrollRuns.detail.cancellationReasonLabel' | translate }} {{ r.cancellationReason }}</p> }
-            @if (r.reversalReason) { <p>{{ 'payrollRuns.detail.reversalReasonLabel' | translate }} {{ r.reversalReason }}</p> }
-          </section>
-
-          @if (approvals().length > 0) {
+          @if (activeTab() === 'history' && approvals().length > 0) {
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ 'payrollRuns.detail.approvalHistoryTitle' | translate }}</div>
               <div class="privilege-detail__list">
@@ -175,32 +210,47 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
             </section>
           }
 
-          <section class="contract-form__card">
-            <div class="contract-form__section-title">{{ 'payrollRuns.detail.payslipsTitle' | translate }}</div>
-            <p-table [value]="payslips()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'payrollRuns.detail.columnEmployee' | translate }}</th>
-                  <th>{{ 'payrollRuns.detail.columnGrossEarnings' | translate }}</th>
-                  <th>{{ 'payrollRuns.detail.columnDeductions' | translate }}</th>
-                  <th>{{ 'payrollRuns.detail.columnNetPay' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-p>
-                <tr (click)="openPayslip(p)" class="master-data-page__row">
-                  <td>{{ p.employeeName }}</td>
-                  <td>{{ p.grossEarnings }}</td>
-                  <td>{{ p.totalDeductions }}</td>
-                  <td>{{ p.netPay }}</td>
-                  <td>{{ p.status }}</td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="5" class="privilege-detail__empty">{{ 'payrollRuns.detail.noPayslips' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
-          </section>
+          @if (activeTab() === 'payslips') {
+            <section class="contract-form__card">
+              <div class="contract-form__section-title">{{ 'payrollRuns.detail.payslipsTitle' | translate }}</div>
+              <p-table [value]="payslips()" [rowHover]="true">
+                <ng-template #header>
+                  <tr>
+                    <th>{{ 'payrollRuns.detail.columnEmployee' | translate }}</th>
+                    <th>{{ 'payrollRuns.detail.columnGrossEarnings' | translate }}</th>
+                    <th>{{ 'payrollRuns.detail.columnDeductions' | translate }}</th>
+                    <th>{{ 'payrollRuns.detail.columnNetPay' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-p>
+                  <tr (click)="openPayslip(p)" class="master-data-page__row">
+                    <td>{{ p.employeeName }}</td>
+                    <td>{{ p.grossEarnings }}</td>
+                    <td>{{ p.totalDeductions }}</td>
+                    <td>{{ p.netPay }}</td>
+                    <td>{{ p.status }}</td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr><td colspan="5" class="privilege-detail__empty">{{ 'payrollRuns.detail.noPayslips' | translate }}</td></tr>
+                </ng-template>
+              </p-table>
+            </section>
+          }
+        </div>
+      } @else {
+        <div class="contract-form">
+          <div class="contract-form__card">
+            <gl-skeleton height="1.75rem" width="14rem" />
+            <gl-skeleton height="1rem" width="20rem" />
+          </div>
+          <div class="contract-form__card">
+            <gl-skeleton height="1.25rem" width="10rem" />
+            <gl-skeleton height="1rem" />
+            <gl-skeleton height="1rem" />
+            <gl-skeleton height="1rem" width="60%" />
+          </div>
         </div>
       }
     </gl-app-shell-layout>
@@ -216,6 +266,7 @@ export class PayrollRunDetailPage {
   private readonly router = inject(Router);
   protected readonly translate = inject(TranslateService);
 
+  protected readonly activeTab = signal<'overview' | 'history' | 'payslips'>('overview');
   protected readonly run = signal<PayrollRun | null>(null);
   protected readonly approvals = signal<PayrollRunApproval[]>([]);
   protected readonly payslips = signal<Payslip[]>([]);

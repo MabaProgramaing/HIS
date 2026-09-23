@@ -120,6 +120,11 @@
 }
 
 // The heading is the control: the whole row is the hit target, not just the chevron.
+//
+// Its colour is the muted text colour at full strength, not faded: the 0.8 opacity it used to carry
+// took the light-theme title to 3.49:1 on the module sidebar (3.60:1 on white), under the 4.5:1 that
+// small uppercase text needs. Measured after the change: light 5.28:1 (surface) / 5.53:1 (bg), dark
+// 7.06:1, shell chrome 6.66:1. Hover brightens the colour instead of the opacity.
 .gl-module-nav__group-title {
   display: flex;
   align-items: center;
@@ -135,14 +140,13 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--gl-module-nav-text, var(--gl-color-text-muted));
-  opacity: 0.8;
+  color: var(--gl-module-nav-title, var(--gl-module-nav-text, var(--gl-color-text-muted)));
   padding: var(--gl-space-4) var(--gl-space-3) var(--gl-space-1);
   border-radius: var(--gl-radius);
-  transition: opacity 0.15s ease;
+  transition: color 0.15s ease;
 
   &:hover {
-    opacity: 1;
+    color: var(--gl-module-nav-hover-text, var(--gl-color-text));
   }
 
   &:focus-visible {
@@ -156,7 +160,7 @@
   padding-inline-start: var(--gl-space-3);
 
   &:hover {
-    opacity: 0.8;
+    color: var(--gl-module-nav-title, var(--gl-module-nav-text, var(--gl-color-text-muted)));
   }
 }
 

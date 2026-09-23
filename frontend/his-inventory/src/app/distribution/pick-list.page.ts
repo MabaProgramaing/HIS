@@ -6,11 +6,11 @@ import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
-import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { PickLine, PickLineStatus, PickList, PickListSummary } from './distribution.models';
@@ -33,10 +33,10 @@ const LINE_SEVERITY: Record<PickLineStatus, TagSeverity> = {
     ReactiveFormsModule,
     RouterLink,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     DecimalPipe,
     ButtonModule,
     CardModule,
-    DialogModule,
     InputTextModule,
     MessageModule,
     TableModule,
@@ -62,6 +62,17 @@ const LINE_SEVERITY: Record<PickLineStatus, TagSeverity> = {
 
             <div class="pick-list__header-actions">
               <p-tag [severity]="listSeverity(pickList)" [value]="'picking.statusValue.' + pickList.status | translate" />
+
+              @if (pickList.status !== 'Completed' && pickList.status !== 'Cancelled'
+                    && permissionService.hasPermission('inventory:picking:write')) {
+                <p-button
+                  severity="secondary"
+                  [outlined]="true"
+                  icon="pi pi-barcode"
+                  [label]="'scanner.openPick' | translate"
+                  [routerLink]="['/pick-lists', pickList.id, 'scan']"
+                />
+              }
 
               @if (pickList.status !== 'Completed' && pickList.status !== 'Cancelled'
                     && permissionService.hasPermission('inventory:picking:issue')) {
@@ -196,15 +207,18 @@ const LINE_SEVERITY: Record<PickLineStatus, TagSeverity> = {
         }
       </div>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="!!confirming()"
         (visibleChange)="onConfirmDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '32rem' }"
         [header]="'picking.confirmDialogTitle' | translate"
+        [saving]="acting()"
+        [submitDisabled]="confirmForm.invalid"
+        [submitLabel]="'picking.confirm' | translate"
+        (submitted)="submitConfirm()"
+        (cancelled)="closeConfirmDialog()"
       >
         @if (confirming(); as line) {
-          <form [formGroup]="confirmForm" (ngSubmit)="submitConfirm(line)" class="pick-list__form">
+          <div [formGroup]="confirmForm" class="pick-list__form">
             <p class="pick-list__target">
               {{ line.itemCode }} ({{ 'picking.requested' | translate }}: {{ line.requestedQuantity | number: '1.0-4' }})
             </p>
@@ -240,60 +254,31 @@ const LINE_SEVERITY: Record<PickLineStatus, TagSeverity> = {
             <p-message severity="warn" [closable]="false">
               {{ 'picking.overrideHint' | translate }}
             </p-message>
-
-            <div class="inventory-dialog-actions">
-              <p-button
-                type="button"
-                severity="secondary"
-                [text]="true"
-                [label]="'common.cancel' | translate"
-                (onClick)="closeConfirmDialog()"
-              />
-              <p-button
-                type="submit"
-                [loading]="acting()"
-                [disabled]="confirmForm.invalid"
-                [label]="'picking.confirm' | translate"
-              />
-            </div>
-          </form>
+          </div>
         }
-      </p-dialog>
+      </his-inventory-form-dialog>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="!!markingUnavailable()"
         (visibleChange)="onUnavailableDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '28rem' }"
         [header]="'picking.unavailableDialogTitle' | translate"
+        [saving]="acting()"
+        [submitDisabled]="unavailableForm.invalid"
+        [submitLabel]="'picking.unavailable' | translate"
+        (submitted)="submitUnavailable()"
+        (cancelled)="closeUnavailableDialog()"
       >
         @if (markingUnavailable(); as line) {
-          <form [formGroup]="unavailableForm" (ngSubmit)="submitUnavailable(line)" class="pick-list__form">
+          <div [formGroup]="unavailableForm" class="pick-list__form">
             <p class="pick-list__target">{{ line.itemCode }}</p>
 
             <label class="inventory-field" for="unavailable-reason">
               {{ 'requisitions58.reason' | translate }}
               <input id="unavailable-reason" pInputText formControlName="reason" />
             </label>
-
-            <div class="inventory-dialog-actions">
-              <p-button
-                type="button"
-                severity="secondary"
-                [text]="true"
-                [label]="'common.cancel' | translate"
-                (onClick)="closeUnavailableDialog()"
-              />
-              <p-button
-                type="submit"
-                [loading]="acting()"
-                [disabled]="unavailableForm.invalid"
-                [label]="'picking.unavailable' | translate"
-              />
-            </div>
-          </form>
+          </div>
         }
-      </p-dialog>
+      </his-inventory-form-dialog>
     </his-inventory-page>
   `,
   styleUrl: './pick-list.page.scss',
@@ -378,10 +363,12 @@ export class PickListPage {
     }
   }
 
-  protected submitConfirm(line: PickLine): void {
+  protected submitConfirm(): void {
+    // The frame's submit sits outside the @if that names the line, so it is read from the signal.
+    const line = this.confirming();
     const pickList = this.pickList();
 
-    if (!pickList || this.confirmForm.invalid) {
+    if (!line || !pickList || this.confirmForm.invalid) {
       return;
     }
 
@@ -435,10 +422,11 @@ export class PickListPage {
     }
   }
 
-  protected submitUnavailable(line: PickLine): void {
+  protected submitUnavailable(): void {
+    const line = this.markingUnavailable();
     const pickList = this.pickList();
 
-    if (!pickList || this.unavailableForm.invalid) {
+    if (!line || !pickList || this.unavailableForm.invalid) {
       return;
     }
 

@@ -5,11 +5,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Tests.Features.Inventory;
 
-public class InventorySeederTests : IDisposable
+public class InventorySeederTests : IAsyncLifetime
 {
-    private readonly SqliteInMemoryFixture _fixture = new();
+    private readonly PostgresFixture _fixture = new();
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task SeedAsync_PopulatesCatalogWithArabicNames()
     {
         await InventorySeeder.SeedAsync(_fixture.DbContext);
@@ -28,7 +28,7 @@ public class InventorySeederTests : IDisposable
         Assert.All(await _fixture.DbContext.Suppliers.ToListAsync(), s => Assert.False(string.IsNullOrWhiteSpace(s.ArabicName)));
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task SeedAsync_PostsOneOpeningBalancePerItemInMainStore()
     {
         await InventorySeeder.SeedAsync(_fixture.DbContext);
@@ -43,7 +43,7 @@ public class InventorySeederTests : IDisposable
         Assert.All(openingRows, r => Assert.True(r.Quantity > 0));
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task SeedAsync_IsIdempotent()
     {
         await InventorySeeder.SeedAsync(_fixture.DbContext);
@@ -56,7 +56,7 @@ public class InventorySeederTests : IDisposable
         Assert.Equal(txAfterFirst, await _fixture.DbContext.InventoryTransactions.CountAsync());
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task SeedAsync_CreatesFullyReceivedPurchaseOrdersWithCostedReceiptLines()
     {
         await InventorySeeder.SeedAsync(_fixture.DbContext);
@@ -76,7 +76,7 @@ public class InventorySeederTests : IDisposable
         Assert.Equal(receiptLines.Count, receiptTxCount);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task SeedAsync_LeavesSomeItemsBelowReorderPointForTheShortageReport()
     {
         await InventorySeeder.SeedAsync(_fixture.DbContext);
@@ -104,7 +104,7 @@ public class InventorySeederTests : IDisposable
     /// earlier seeders left on the shelf, and each one changes what the next one sees. This asserts
     /// they all still find something rather than silently no-opping past each other.
     /// </summary>
-    [Fact]
+    [RequiresPostgresFact]
     public async Task SeedAsync_ProducesTheControlDocumentsThatDependOnSeededStock()
     {
         await InventorySeeder.SeedAsync(_fixture.DbContext);
@@ -124,5 +124,7 @@ public class InventorySeederTests : IDisposable
         Assert.All(consignedLots, l => Assert.False(l.IsRecallBlocked));
     }
 
-    public void Dispose() => _fixture.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => _fixture.DisposeAsync().AsTask();
 }

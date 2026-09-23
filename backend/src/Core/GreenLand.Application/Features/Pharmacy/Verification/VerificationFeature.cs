@@ -2,8 +2,10 @@ using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
+using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Pharmacy.Verification;
@@ -92,7 +94,10 @@ public sealed record VerificationContextDto(
     // forbids implying that checks succeeded when they could not run (§17).
     bool DecisionSupportUnavailable,
     PharmacyVerificationDto? LatestVerification,
-    IReadOnlyList<PrescriberClarificationDto> OpenClarifications);
+    IReadOnlyList<PrescriberClarificationDto> OpenClarifications,
+    // The patient's weight, renal and hepatic function with their ages, and whether any the order
+    // needs is missing or too old to verify against (spec §20, §35; HIS-055).
+    PatientParametersDto PatientParameters);
 
 /// <summary>One alert the EMR's decision-support engine raised for this order, mapped to pharmacy's finding vocabulary.</summary>
 public sealed record DecisionSupportFindingDto(
@@ -111,7 +116,7 @@ public sealed record GetVerificationContextQuery(Guid PharmacyOrderId)
     public string PermissionCode => "pharmacy:verification:read";
 }
 
-public sealed class GetVerificationContextQueryHandler(IApplicationDbContext dbContext, IDateTimeProvider clock)
+public sealed class GetVerificationContextQueryHandler(IApplicationDbContext dbContext, IDateTimeProvider clock, IOptions<PharmacyOptions> options)
     : IRequestHandler<GetVerificationContextQuery, Result<VerificationContextDto>>
 {
     public async Task<Result<VerificationContextDto>> Handle(
@@ -196,6 +201,10 @@ public sealed class GetVerificationContextQueryHandler(IApplicationDbContext dbC
         var clarifications = await VerificationReader.ClarificationsAsync(
             dbContext, order.Id, openOnly: true, cancellationToken);
 
+        var parameters = await PatientParametersReader.ReadAsync(
+            dbContext, order.PatientId, concept?.RequiresRenalAdjustment ?? false, concept?.RequiresHepaticAdjustment ?? false,
+            clock.UtcNow, options.Value.ParameterMaxAge, cancellationToken);
+
         return Result.Success(new VerificationContextDto(
             order.Id,
             order.OrderVersion,
@@ -220,7 +229,8 @@ public sealed class GetVerificationContextQueryHandler(IApplicationDbContext dbC
             findings,
             knowledgeBaseEmpty,
             latest is null ? null : latest with { AppliesToCurrentOrderVersion = latest.OrderVersion == order.OrderVersion },
-            clarifications));
+            clarifications,
+            parameters));
     }
 }
 
@@ -431,19 +441,29 @@ public sealed record VerificationIssueInput(
 /// the pharmacist was reviewing, the command is refused rather than attaching a verification of text
 /// nobody read (spec §53.5 "stale order modification cannot overwrite a newer verified order").
 /// </summary>
+/// <param name="OverrideStaleParameters">Verify although a required patient parameter is missing or stale (spec §35). Needs <see cref="OverrideStaleParametersPermissionCode"/> and a reason; the override is recorded as an overridden finding.</param>
 public sealed record VerifyPharmacyOrderCommand(
     Guid PharmacyOrderId,
     int OrderVersion,
     VerificationOutcome Outcome,
     string? Notes,
     bool DecisionSupportDegraded,
-    IReadOnlyList<VerificationIssueInput>? Issues) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    IReadOnlyList<VerificationIssueInput>? Issues,
+    bool OverrideStaleParameters = false,
+    string? StaleParameterOverrideReason = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
+    /// <summary>Seeded to no role: an override of the staleness policy is granted per person and audited, never bundled into a job title.</summary>
+    public const string OverrideStaleParametersPermissionCode = "pharmacy:verify:override-stale-parameters";
+
     public string PermissionCode => "pharmacy:verification:perform";
 
     public string EntityName => "PharmacyVerification";
 
     public string? EntityId => PharmacyOrderId.ToString();
+
+    public string? Summary => OverrideStaleParameters
+        ? $"Pharmacy order {PharmacyOrderId} verified as {Outcome}; STALE PARAMETER OVERRIDE: {StaleParameterOverrideReason}"
+        : $"Pharmacy order {PharmacyOrderId} verified as {Outcome}";
 }
 
 public sealed class VerifyPharmacyOrderCommandValidator : AbstractValidator<VerifyPharmacyOrderCommand>
@@ -456,6 +476,9 @@ public sealed class VerifyPharmacyOrderCommandValidator : AbstractValidator<Veri
         RuleFor(x => x.Notes).MaximumLength(4000);
         RuleFor(x => x.Notes).NotEmpty().When(x => x.Outcome is VerificationOutcome.NotVerified)
             .WithMessage("A rejected verification requires a reason.");
+        RuleFor(x => x.StaleParameterOverrideReason).NotEmpty().MinimumLength(10).MaximumLength(500)
+            .When(x => x.OverrideStaleParameters)
+            .WithMessage("Overriding a missing or stale patient parameter needs a reason of 10 to 500 characters.");
         RuleForEach(x => x.Issues).ChildRules(issue =>
         {
             issue.RuleFor(i => i.IssueType).IsInEnum();
@@ -467,7 +490,8 @@ public sealed class VerifyPharmacyOrderCommandValidator : AbstractValidator<Veri
 }
 
 public sealed class VerifyPharmacyOrderCommandHandler(
-    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ICurrentUserService currentUser, IDateTimeProvider clock)
+    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ICurrentUserService currentUser, IDateTimeProvider clock, IOptions<PharmacyOptions> options,
+    IPharmacyReservationService reservations)
     : IRequestHandler<VerifyPharmacyOrderCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(VerifyPharmacyOrderCommand request, CancellationToken cancellationToken)
@@ -500,6 +524,42 @@ public sealed class VerifyPharmacyOrderCommandHandler(
         }
 
         var now = clock.UtcNow;
+
+        // The staleness policy (spec §35): a renal- or hepatic-flagged medication, or a child, is not
+        // verified against a weight or a lab that is missing or older than the configured limit. A
+        // clarification, a hold or a rejection is not a signature and is not gated.
+        var staleOverride = new List<string>();
+
+        if (request.Outcome is VerificationOutcome.Verified or VerificationOutcome.VerifiedWithIntervention)
+        {
+            var concept = await dbContext.MedicationConcepts.AsNoTracking()
+                .Where(c => c.Id == order.MedicationConceptId)
+                .Select(c => new { c.RequiresRenalAdjustment, c.RequiresHepaticAdjustment })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            var parameters = await PatientParametersReader.ReadAsync(
+                dbContext, order.PatientId, concept?.RequiresRenalAdjustment ?? false, concept?.RequiresHepaticAdjustment ?? false,
+                now, options.Value.ParameterMaxAge, cancellationToken);
+
+            if (parameters.VerificationBlocked)
+            {
+                var allowed = request.OverrideStaleParameters
+                    && currentUser.HasPermission(VerifyPharmacyOrderCommand.OverrideStaleParametersPermissionCode)
+                    && !string.IsNullOrWhiteSpace(request.StaleParameterOverrideReason);
+
+                if (!allowed)
+                {
+                    return Result.Failure<Guid>(Error.Conflict(
+                        "PharmacyVerification.ParametersStale",
+                        "The patient parameters this medication needs are missing or too old to verify against: "
+                        + string.Join(" ", parameters.BlockingReasons)
+                        + " Update the chart, or override with the stale-parameter permission and a reason."));
+                }
+
+                staleOverride.AddRange(parameters.BlockingReasons);
+            }
+        }
+
         PharmacyVerification verification;
 
         try
@@ -517,11 +577,32 @@ public sealed class VerifyPharmacyOrderCommandHandler(
         if (issueResult.IsFailure)
             return Result.Failure<Guid>(issueResult.FirstError);
 
-        await unitOfWork.Repository<PharmacyVerification>().AddAsync(verification, cancellationToken);
-        dbContext.VerificationIssues.AddRange(issueResult.Value);
+        var issues = issueResult.Value;
 
-        ApplyOutcomeToOrder(order, request.Outcome);
+        // The override is a finding on the record, overridden by the pharmacist with their reason,
+        // so the verification history shows what was missing and who accepted that.
+        if (staleOverride.Count > 0)
+        {
+            var overridden = VerificationIssue.Create(
+                verification.Id, VerificationIssueType.MonitoringRequired, VerificationIssueSeverity.Monitor,
+                "Verified with missing or stale patient parameters: " + string.Join(" ", staleOverride));
+            overridden.Override(pharmacistId, now, null, request.StaleParameterOverrideReason);
+            issues.Add(overridden);
+        }
+
+        await unitOfWork.Repository<PharmacyVerification>().AddAsync(verification, cancellationToken);
+        dbContext.VerificationIssues.AddRange(issues);
+
+        ApplyOutcomeToOrder(order, request.Outcome, now);
         verification.RaiseVerified(order.PatientId);
+
+        // A verified order claims its stock when policy says so (spec §8.1; HIS-074), inside the
+        // same transaction as the signature; a rejection gives any earlier hold back. Neither can
+        // fail the verification: a hold that cannot be placed is simply not placed.
+        if (request.Outcome is VerificationOutcome.Verified or VerificationOutcome.VerifiedWithIntervention)
+            await reservations.ReserveForVerifiedOrderAsync(order, cancellationToken);
+        else if (request.Outcome is VerificationOutcome.NotVerified)
+            await reservations.ReleaseForOrderAsync(order, expired: false, cancellationToken);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -532,22 +613,22 @@ public sealed class VerifyPharmacyOrderCommandHandler(
     /// Moves the fulfilment queue in step with the clinical decision. The decision itself lives on the
     /// verification record; this is only where the order goes next (spec §16, §24).
     /// </summary>
-    private static void ApplyOutcomeToOrder(PharmacyOrder order, VerificationOutcome outcome)
+    private static void ApplyOutcomeToOrder(PharmacyOrder order, VerificationOutcome outcome, DateTimeOffset at)
     {
         switch (outcome)
         {
             case VerificationOutcome.Verified:
             case VerificationOutcome.VerifiedWithIntervention:
-                order.MarkReadyForPreparation();
+                order.MarkReadyForPreparation(at);
                 break;
             case VerificationOutcome.ClarificationRequired:
-                order.MarkAwaitingClarification();
+                order.MarkAwaitingClarification(at);
                 break;
             case VerificationOutcome.NotVerified:
-                order.MarkRejected();
+                order.MarkRejected(at);
                 break;
             case VerificationOutcome.OnHold:
-                order.MarkOnHold();
+                order.MarkOnHold(at);
                 break;
         }
     }
@@ -650,7 +731,7 @@ public sealed class RaiseClarificationCommandHandler(
         clarification.RaiseRaised(order.PatientId);
 
         // An order waiting on the prescriber is not dispensable, and the queue has to say so.
-        order.MarkAwaitingClarification();
+        order.MarkAwaitingClarification(clock.UtcNow);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -715,7 +796,7 @@ public sealed class AnswerClarificationCommandHandler(
             clarification.RaiseResolved(order.PatientId);
 
         if (!stillOpen && order is { Status: PharmacyOrderStatus.WaitingForClarification })
-            order.MarkUnderReview();
+            order.MarkUnderReview(clock.UtcNow);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

@@ -8,12 +8,13 @@ import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DatePickerModule } from 'primeng/datepicker';
-import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ListExportService } from '../shared/list-export.service';
 import { ItemService } from '../items/item.service';
 import { Item } from '../items/item.models';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -72,11 +73,11 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     DatePipe,
     ButtonModule,
     CardModule,
     DatePickerModule,
-    DialogModule,
     InputTextModule,
     SelectModule,
     TableModule,
@@ -185,6 +186,7 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
               [outlined]="true"
               icon="pi pi-download"
               [label]="'ledger.exportLedger' | translate"
+              [loading]="exportService.exporting()"
               [disabled]="transactionRows().length === 0"
               (onClick)="exportLedgerCsv()"
             />
@@ -267,17 +269,17 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
             </p-table>
           </div>
 
-          <p-dialog
-            [header]="'ledger.correctReference' | translate"
+          <his-inventory-form-dialog
             [(visible)]="correctReferenceDialogVisible"
-            [modal]="true"
-            [style]="{ width: '24rem' }"
-            [closable]="!correctingReference()"
+            [header]="'ledger.correctReference' | translate"
+            [saving]="correctingReference()"
+            [submitLabel]="'suppliers.list.saveChanges' | translate"
+            (submitted)="saveCorrectedReference()"
           >
             <p class="ledger-page__hint">
               {{ 'ledger.correctReferenceHint' | translate }}
             </p>
-            <form [formGroup]="correctReferenceForm" (ngSubmit)="saveCorrectedReference()" class="ledger-page__post-form">
+            <div [formGroup]="correctReferenceForm" class="ledger-page__post-form">
               <label class="inventory-field">
                 {{ 'warehouseTransfers.form.referenceNumber' | translate }}
                 <input pInputText formControlName="referenceNumber" />
@@ -286,31 +288,21 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
                 {{ 'ledger.reasonCode' | translate }}
                 <input pInputText formControlName="reasonCode" />
               </label>
-              <div class="inventory-dialog-actions">
-                <p-button
-                  type="button"
-                  severity="secondary"
-                  [text]="true"
-                  [label]="'common.cancel' | translate"
-                  [disabled]="correctingReference()"
-                  (onClick)="correctReferenceDialogVisible.set(false)"
-                />
-                <p-button type="submit" [loading]="correctingReference()" [label]="'suppliers.list.saveChanges' | translate" />
-              </div>
-            </form>
-          </p-dialog>
+            </div>
+          </his-inventory-form-dialog>
 
-          <p-dialog
-            [header]="'stockOverview.postReverseTransaction' | translate"
+          <his-inventory-form-dialog
             [(visible)]="postDialogVisible"
-            [modal]="true"
-            [style]="{ width: '32rem' }"
-            [closable]="!posting()"
+            [header]="'stockOverview.postReverseTransaction' | translate"
+            [saving]="posting()"
+            [submitDisabled]="postForm.invalid"
+            [submitLabel]="'stockOverview.postReverseTransaction' | translate"
+            (submitted)="postTransaction()"
           >
             <p class="ledger-page__hint">
               {{ 'ledger.postTransactionHint' | translate }}
             </p>
-            <form [formGroup]="postForm" (ngSubmit)="postTransaction()" class="ledger-page__post-form">
+            <div [formGroup]="postForm" class="ledger-page__post-form">
               <label class="inventory-field" for="ledger-post-type">
                 {{ 'ledger.type' | translate }} <span class="ledger-page__required" aria-hidden="true">*</span>
                 <p-select inputId="ledger-post-type" formControlName="type" [options]="transactionTypes" />
@@ -355,19 +347,8 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
                 </label>
               }
 
-              <div class="inventory-dialog-actions">
-                <p-button
-                  type="button"
-                  severity="secondary"
-                  [text]="true"
-                  [label]="'common.cancel' | translate"
-                  [disabled]="posting()"
-                  (onClick)="postDialogVisible.set(false)"
-                />
-                <p-button type="submit" [loading]="posting()" [disabled]="postForm.invalid" [label]="'stockOverview.postReverseTransaction' | translate" />
-              </div>
-            </form>
-          </p-dialog>
+            </div>
+          </his-inventory-form-dialog>
         } @else {
           <div class="ledger-page__empty-card">
             <div class="ledger-page__empty">
@@ -393,6 +374,7 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
   styleUrl: './ledger.page.scss',
 })
 export class LedgerPage {
+  protected readonly exportService = inject(ListExportService);
   private readonly itemService = inject(ItemService);
   private readonly warehouseService = inject(WarehouseService);
   private readonly ledgerService = inject(LedgerService);
@@ -400,6 +382,16 @@ export class LedgerPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly translate = inject(TranslateService);
+
+  /**
+   * The lot refusals (HIS-046) are worded for the person at the ledger page, keyed by the API's
+   * error code (ProblemDetails.title); anything else shows the API's own detail, then the generic line.
+   */
+  private postErrorMessage(problem?: { title?: string; detail?: string }): string {
+    const key = `ledger.errors.${problem?.title ?? ''}`;
+    const worded = problem?.title ? this.translate.instant(key) : key;
+    return worded !== key ? worded : (problem?.detail ?? this.translate.instant('ledger.postError'));
+  }
   private readonly languageService = inject(LanguageService);
 
   private localizedName(entity: { name: string; arabicName?: string | null }): string {
@@ -600,8 +592,8 @@ export class LedgerPage {
           this.postDialogVisible.set(false);
           this.refresh(itemId, warehouseId);
         },
-        error: (error: { error?: { detail?: string } }) => {
-          this.toastService.error(error.error?.detail ?? this.translate.instant('ledger.postError'));
+        error: (error: { error?: { title?: string; detail?: string } }) => {
+          this.toastService.error(this.postErrorMessage(error.error));
           this.posting.set(false);
         },
       });
@@ -615,50 +607,16 @@ export class LedgerPage {
     return TRANSACTION_BADGE[type];
   }
 
-  // Client-side only: no backend export endpoint exists, so this builds a CSV from the rows
-  // already loaded in the table rather than claiming a server-side export feature that isn't there.
+  /** Every movement for the selected item and warehouse, from the server -- not only the rows on screen. */
   protected exportLedgerCsv(): void {
-    const rows = this.transactionRows();
-    if (rows.length === 0) {
+    const itemId = this.itemControl.value;
+    const warehouseId = this.warehouseControl.value;
+
+    if (!itemId || !warehouseId) {
       return;
     }
 
-    const header = [
-      this.translate.instant('auditLog.dateAndTime'),
-      this.translate.instant('ledger.transactionType'),
-      this.translate.instant('ledger.referenceHash'),
-      this.translate.instant('common.quantity'),
-      this.translate.instant('ledger.balanceAfter'),
-      this.translate.instant('issuesList.executedBy'),
-    ];
-    const csvRows = rows.map((row) => {
-      const signedQuantity = this.direction(row.transaction.type) === 'Outbound' ? -row.transaction.quantity : row.transaction.quantity;
-      return [
-        new Date(row.transaction.createdAt).toISOString(),
-        this.typeLabel(row.transaction.type),
-        row.transaction.referenceNumber || row.transaction.reasonCode || '',
-        signedQuantity,
-        row.balanceAfter,
-        row.transaction.createdBy || '',
-      ];
-    });
-
-    const escapeCell = (cell: unknown): string => {
-      const value = String(cell);
-      return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
-    };
-
-    const csv = [header, ...csvRows].map((row) => row.map(escapeCell).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    const item = this.selectedItem();
-    const warehouseCode = this.warehouses().find((w) => w.id === this.warehouseControl.value)?.code ?? 'warehouse';
-
-    link.href = url;
-    link.download = `ledger-${item?.code ?? 'item'}-${warehouseCode}-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    this.exportService.download({ path: '/inventory/ledger/transactions', name: 'ledger', params: { itemId, warehouseId } });
   }
 
   protected startCorrectReference(transaction: InventoryTransaction): void {

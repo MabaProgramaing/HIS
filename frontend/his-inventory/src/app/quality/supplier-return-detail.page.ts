@@ -131,7 +131,7 @@ const STATUS_SEVERITY: Record<SupplierReturnStatus, TagSeverity> = {
                       </td>
                       <td class="inventory-numeric">{{ line.quantity | number: '1.0-4' }}</td>
                       <td>{{ 'stockStatus.' + line.fromStatus | translate }}</td>
-                      <td>{{ line.lotNumber || '&mdash;' }}</td>
+                      <td class="inventory-identifier">{{ line.lotNumber || '&mdash;' }}</td>
                       <td class="inventory-numeric">{{ line.unitCost !== null ? (line.unitCost | number: '1.2-2') : '&mdash;' }}</td>
                       <td>{{ line.conditionNote || '&mdash;' }}</td>
                     </tr>

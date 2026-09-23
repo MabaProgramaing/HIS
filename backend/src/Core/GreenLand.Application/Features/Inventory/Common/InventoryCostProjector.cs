@@ -30,6 +30,12 @@ public static class InventoryCostProjector
     {
         var state = await GetOrCreateAsync(dbContext, tx.ItemId, tx.WarehouseId, currencyCode, cancellationToken);
         state.ReceiveAt(tx.Quantity, unitCost);
+
+        // A layer is written on every receipt regardless of the method in force. Recording it costs
+        // one row; not recording it means a hospital that switches to FIFO next year has no history
+        // to switch to, and the first months would price against nothing.
+        InventoryFifoCosting.AddLayer(dbContext, tx, unitCost, currencyCode, tx.CreatedAt);
+
         tx.ApplyCost(unitCost, CostMethod.ReceiptCost);
     }
 
@@ -58,11 +64,29 @@ public static class InventoryCostProjector
         // An internal transfer moves the cost with the stock rather than creating any (spec §25.2):
         // the outbound leg relieves the source warehouse at its average, and the inbound leg absorbs
         // that same figure into the destination. No purchase cost is created on either side.
-        var unitCost = InventoryTransaction.IsInbound(tx.Type)
-            ? state.AbsorbAt(tx.Quantity, state.AverageUnitCost)
+        if (InventoryTransaction.IsInbound(tx.Type))
+        {
+            tx.ApplyCost(state.AbsorbAt(tx.Quantity, state.AverageUnitCost), CostMethod.WeightedAverage);
+            return;
+        }
+
+        // Outbound: the method decides the price. FIFO takes it from the oldest remaining layers;
+        // anything else, including FIFO with too little layer history to cover the movement, falls
+        // back to the average. Falling back is deliberate -- inventing a price would be the hardest
+        // kind of costing error to notice later.
+        var method = await InventoryFifoCosting.ResolveMethodAsync(
+            dbContext, tx.ItemId, tx.WarehouseId, cancellationToken);
+
+        decimal? fifoCost = method == CostMethod.Fifo
+            ? await InventoryFifoCosting.ConsumeAsync(
+                dbContext, tx.ItemId, tx.WarehouseId, tx.Quantity, cancellationToken)
+            : null;
+
+        var unitCost = fifoCost is { } fifo
+            ? state.IssueAt(tx.Quantity, fifo)
             : state.IssueAt(tx.Quantity);
 
-        tx.ApplyCost(unitCost, CostMethod.WeightedAverage);
+        tx.ApplyCost(unitCost, fifoCost is null ? CostMethod.WeightedAverage : CostMethod.Fifo);
     }
 
     /// <summary>

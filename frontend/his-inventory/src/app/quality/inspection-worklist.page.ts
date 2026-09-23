@@ -7,13 +7,13 @@ import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { GoodsReceipt, GoodsReceiptLine } from '../purchase-orders/goods-receipt.models';
 import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
@@ -32,12 +32,12 @@ import { QualityInspectionService } from './quality.service';
     ReactiveFormsModule,
     RouterLink,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
     CardModule,
     CheckboxModule,
-    DialogModule,
     InputTextModule,
     MessageModule,
     SelectModule,
@@ -191,15 +191,19 @@ import { QualityInspectionService } from './quality.service';
         }
       </his-inventory-page>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="!!inspecting()"
         (visibleChange)="onDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '56rem' }"
         [header]="'quality.form.title' | translate"
+        size="wide"
+        [saving]="submitting()"
+        [submitDisabled]="inspectionForm.invalid || !allSplitsAddUp()"
+        [submitLabel]="'quality.form.submit' | translate"
+        (submitted)="submit()"
+        (cancelled)="closeDialog()"
       >
         @if (inspecting(); as receipt) {
-          <form [formGroup]="inspectionForm" (ngSubmit)="submit(receipt)" class="inspection-worklist__form">
+          <div [formGroup]="inspectionForm" class="inspection-worklist__form">
             <p-message severity="info" [closable]="false">
               {{ 'quality.form.splitHint' | translate }}
             </p-message>
@@ -284,25 +288,9 @@ import { QualityInspectionService } from './quality.service';
               {{ 'quality.form.inspectionNotes' | translate }}
               <input id="qi-notes" pInputText formControlName="notes" />
             </label>
-
-            <div class="inventory-dialog-actions">
-              <p-button
-                type="button"
-                severity="secondary"
-                [text]="true"
-                [label]="'common.cancel' | translate"
-                (onClick)="closeDialog()"
-              />
-              <p-button
-                type="submit"
-                [loading]="submitting()"
-                [disabled]="inspectionForm.invalid || !allSplitsAddUp()"
-                [label]="'quality.form.submit' | translate"
-              />
-            </div>
-          </form>
+          </div>
         }
-      </p-dialog>
+      </his-inventory-form-dialog>
       `,
   styleUrl: './inspection-worklist.page.scss',
 })
@@ -399,8 +387,10 @@ export class InspectionWorklistPage {
     return this.inspectionLines.controls.every((_, index) => this.splitAddsUp(index));
   }
 
-  protected submit(receipt: GoodsReceipt): void {
-    if (this.inspectionForm.invalid || !this.allSplitsAddUp()) {
+  protected submit(): void {
+    const receipt = this.inspecting();
+
+    if (!receipt || this.inspectionForm.invalid || !this.allSplitsAddUp()) {
       return;
     }
 

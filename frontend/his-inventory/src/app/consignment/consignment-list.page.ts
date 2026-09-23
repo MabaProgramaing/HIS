@@ -5,7 +5,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
+import { DatePickerModule } from 'primeng/datepicker';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
@@ -14,6 +14,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Item } from '../items/item.models';
@@ -60,10 +61,11 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
-    DialogModule,
+    DatePickerModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
@@ -251,7 +253,7 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
                     <ng-template #body let-row>
                       <tr>
                         <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
-                        <td>{{ row.lotNumber ?? '—' }}</td>
+                        <td class="inventory-identifier">{{ row.lotNumber ?? '—' }}</td>
                         <td>{{ row.quantity | number: '1.0-4' }}</td>
                         <td>{{ row.totalValue | number: '1.2-2' }} {{ row.currencyCode }}</td>
                         <td>{{ row.consumedAt | date: 'short' }}</td>
@@ -342,14 +344,17 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
         </p-tabs>
       </his-inventory-page>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="creating()"
         (visibleChange)="onCreateDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '34rem' }"
         [header]="'consignment.createDialogTitle' | translate"
+        [saving]="submitting()"
+        [submitDisabled]="createForm.invalid"
+        [submitLabel]="'consignment.create' | translate"
+        (submitted)="submitCreate()"
+        (cancelled)="closeCreateDialog()"
       >
-        <form [formGroup]="createForm" (ngSubmit)="submitCreate()" class="consignment__form">
+        <div [formGroup]="createForm" class="consignment__form">
           <label class="inventory-field" for="csg-supplier">
             {{ 'common.supplier' | translate }}
             <p-select
@@ -387,12 +392,12 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
 
           <label class="inventory-field" for="csg-from">
             {{ 'consignment.effectiveFrom' | translate }}
-            <input id="csg-from" pInputText type="date" formControlName="effectiveFrom" />
+            <p-datepicker inputId="csg-from" formControlName="effectiveFrom" dateFormat="yy-mm-dd" [showIcon]="true" />
           </label>
 
           <label class="inventory-field" for="csg-to">
             {{ 'consignment.effectiveTo' | translate }}
-            <input id="csg-to" pInputText type="date" formControlName="effectiveTo" />
+            <p-datepicker inputId="csg-to" formControlName="effectiveTo" dateFormat="yy-mm-dd" [showIcon]="true" [showClear]="true" />
           </label>
 
           <label class="inventory-field" for="csg-settlement">
@@ -408,60 +413,37 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
           <p-message severity="info" [closable]="false">
             {{ 'consignment.createHint' | translate }}
           </p-message>
-
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeCreateDialog()"
-            />
-            <p-button
-              type="submit"
-              [loading]="submitting()"
-              [disabled]="createForm.invalid"
-              [label]="'consignment.create' | translate"
-            />
-          </div>
-        </form>
-      </p-dialog>
+        </div>
+      </his-inventory-form-dialog>
 
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="invoicing() !== null"
         (visibleChange)="onInvoiceDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '26rem' }"
         [header]="'consignment.invoiceDialogTitle' | translate"
+        [submitDisabled]="invoiceForm.invalid"
+        [submitLabel]="'consignment.invoice' | translate"
+        (submitted)="submitInvoice()"
+        (cancelled)="closeInvoiceDialog()"
       >
-        <form [formGroup]="invoiceForm" (ngSubmit)="submitInvoice()" class="consignment__form">
+        <div [formGroup]="invoiceForm" class="consignment__form">
           <label class="inventory-field" for="csg-invoice-ref">
             {{ 'consignment.invoiceReference' | translate }}
             <input id="csg-invoice-ref" pInputText formControlName="supplierInvoiceReference" />
           </label>
+        </div>
+      </his-inventory-form-dialog>
 
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeInvoiceDialog()"
-            />
-            <p-button type="submit" [disabled]="invoiceForm.invalid" [label]="'consignment.invoice' | translate" />
-          </div>
-        </form>
-      </p-dialog>
-
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="disputing() !== null"
         (visibleChange)="onDisputeDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '26rem' }"
         [header]="'consignment.disputeDialogTitle' | translate"
+        [submitDisabled]="disputeForm.invalid"
+        [submitLabel]="'consignment.dispute' | translate"
+        (submitted)="submitDispute()"
+        (cancelled)="closeDisputeDialog()"
       >
-        <form [formGroup]="disputeForm" (ngSubmit)="submitDispute()" class="consignment__form">
+        <div [formGroup]="disputeForm" class="consignment__form">
           <p-message severity="warn" [closable]="false">
             {{ 'consignment.disputeHint' | translate }}
           </p-message>
@@ -470,24 +452,8 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
             {{ 'requisitions58.reason' | translate }}
             <input id="csg-dispute-reason" pInputText formControlName="reason" />
           </label>
-
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeDisputeDialog()"
-            />
-            <p-button
-              type="submit"
-              severity="danger"
-              [disabled]="disputeForm.invalid"
-              [label]="'consignment.dispute' | translate"
-            />
-          </div>
-        </form>
-      </p-dialog>
+        </div>
+      </his-inventory-form-dialog>
       `,
   styleUrl: './consignment-list.page.scss',
 })
@@ -537,8 +503,8 @@ export class ConsignmentListPage {
     supplierId: ['', [Validators.required]],
     warehouseId: ['', [Validators.required]],
     model: ['Consignment' as ConsignmentModel, [Validators.required]],
-    effectiveFrom: ['', [Validators.required]],
-    effectiveTo: [''],
+    effectiveFrom: [new Date(), [Validators.required]],
+    effectiveTo: [null as Date | null],
     settlementDays: [30 as number | null],
     externalReference: [''],
   });
@@ -644,8 +610,8 @@ export class ConsignmentListPage {
       supplierId: '',
       warehouseId: '',
       model: 'Consignment',
-      effectiveFrom: new Date().toISOString().slice(0, 10),
-      effectiveTo: '',
+      effectiveFrom: new Date(),
+      effectiveTo: null,
       settlementDays: 30,
       externalReference: '',
     });
@@ -676,8 +642,8 @@ export class ConsignmentListPage {
           supplierId: value.supplierId,
           warehouseId: value.warehouseId,
           model: value.model,
-          effectiveFrom: value.effectiveFrom,
-          effectiveTo: value.effectiveTo || null,
+          effectiveFrom: this.toDateOnly(value.effectiveFrom),
+          effectiveTo: value.effectiveTo ? this.toDateOnly(value.effectiveTo) : null,
           externalReference: value.externalReference || null,
           settlementDays: value.settlementDays,
           notes: null,
@@ -859,6 +825,18 @@ export class ConsignmentListPage {
       next: (rows) => this.replenishment.set([...rows]),
       error: () => this.replenishmentError.set(this.translate.instant('consignment.loadError')),
     });
+  }
+
+  /**
+   * Calendar date in the local zone, as the API takes it. toISOString() would shift a late-evening
+   * pick to the next day in UTC.
+   */
+  private toDateOnly(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+
+    return `${year}-${month}-${day}`;
   }
 
   private loadAgreements(reset: boolean): void {

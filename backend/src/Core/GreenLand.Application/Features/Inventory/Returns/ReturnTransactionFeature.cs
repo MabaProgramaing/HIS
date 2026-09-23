@@ -55,11 +55,13 @@ public sealed record CreateReturnCommand(
     Guid? SourceLocationId = null,
     Guid? DestinationLocationId = null,
     string? EvidenceNote = null,
-    bool PostImmediately = false) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    bool PostImmediately = false) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:returns:write";
 
     public string EntityName => "ReturnTransaction";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
 }
 
 /// <summary>
@@ -167,11 +169,15 @@ internal static class ReturnPosting
 
 // ---- Post ------------------------------------------------------------------------------------
 
-public sealed record PostReturnCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record PostReturnCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:returns:post";
 
     public string EntityName => "ReturnTransaction";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ReturnTransaction;
 }
 
 /// <summary>
@@ -209,11 +215,15 @@ public sealed class PostReturnCommandHandler(
 
 // ---- Cancel ------------------------------------------------------------------------------------
 
-public sealed record CancelReturnCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record CancelReturnCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:returns:write";
 
     public string EntityName => "ReturnTransaction";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ReturnTransaction;
 }
 
 public sealed class CancelReturnCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -245,9 +255,12 @@ public sealed class CancelReturnCommandHandler(IUnitOfWork unitOfWork, IApplicat
 
 // ---- Queries ---------------------------------------------------------------------------------
 
-public sealed record GetReturnByIdQuery(Guid Id) : IQuery<Result<ReturnTransactionDto>>, IRequirePermission
+public sealed record GetReturnByIdQuery(Guid Id) : IQuery<Result<ReturnTransactionDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:returns:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class GetReturnByIdQueryHandler(IApplicationDbContext dbContext)
@@ -255,8 +268,9 @@ public sealed class GetReturnByIdQueryHandler(IApplicationDbContext dbContext)
 {
     public async Task<Result<ReturnTransactionDto>> Handle(GetReturnByIdQuery request, CancellationToken cancellationToken)
     {
-        var dto = await ReturnProjection.Query(dbContext)
-            .Where(r => r.Id == request.Id)
+        var dto = await ReturnProjection.Query(dbContext, dbContext.ReturnTransactions.AsNoTracking()
+                .Where(r => r.Id == request.Id)
+                .InFacility(dbContext, request.FacilityId, r => r.WarehouseId))
             .FirstOrDefaultAsync(cancellationToken);
 
         return dto is null
@@ -271,9 +285,14 @@ public sealed record ListReturnsQuery(
     int PageSize = 20,
     ReturnType? ReturnType = null,
     ReturnTransactionStatus? Status = null,
-    Guid? ItemId = null) : IQuery<Result<CursorPagedResult<ReturnTransactionDto>>>, IRequirePermission
+    Guid? ItemId = null) : IQuery<Result<CursorPagedResult<ReturnTransactionDto>>>, IRequirePermission, IKeysetPagedQuery, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:returns:read";
+
+    public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListReturnsQueryHandler(IApplicationDbContext dbContext)
@@ -288,6 +307,7 @@ public sealed class ListReturnsQueryHandler(IApplicationDbContext dbContext)
         // translate into a subquery over a non-comparable projection, and Npgsql cannot: it
         // returned 500 on every returns request in production while the SQLite tests stayed green.
         var filtered = dbContext.ReturnTransactions.AsNoTracking();
+        filtered = filtered.InFacility(dbContext, request.FacilityId, r => r.WarehouseId);
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {

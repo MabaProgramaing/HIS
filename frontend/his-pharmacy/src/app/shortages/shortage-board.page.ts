@@ -1,23 +1,24 @@
+import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
+import { SortIcon, TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { MedicationConceptLookup } from '../medications/medication.models';
-import { MedicationService } from '../medications/medication.service';
 import { PharmacyLookupComponent } from '../shared/pharmacy-lookup.component';
 import { PharmacyLookupItem } from '../shared/pharmacy-reference.service';
+import { MedicationPickerComponent } from '../shared/medication-picker.component';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import { SHORTAGE_SEVERITIES, ShortageBoardRow, ShortageSeverity } from './shortage.models';
+import { coverSortValue, coverTone } from './stock-cover';
 import { ShortageService } from './shortage.service';
 
 /**
@@ -33,16 +34,18 @@ import { ShortageService } from './shortage.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DecimalPipe,
     FormsModule,
+    MedicationPickerComponent,
     PharmacyNavComponent,
     PharmacyLookupComponent,
-    AutoCompleteModule,
     ButtonModule,
     DatePickerModule,
     DialogModule,
     InputTextModule,
     MessageModule,
     SelectModule,
+    SortIcon,
     TableModule,
     TagModule,
     TextareaModule,
@@ -68,12 +71,28 @@ import { ShortageService } from './shortage.service';
           </div>
         </header>
 
-        <p-table [value]="rows()" dataKey="shortage.id" [rowHover]="true" [loading]="loading()" styleClass="pharmacy-table">
+        <p-table
+          [value]="rows()"
+          dataKey="shortage.id"
+          [rowHover]="true"
+          [loading]="loading()"
+          [customSort]="true"
+          (sortFunction)="sortRows($event)"
+          styleClass="pharmacy-table"
+        >
           <ng-template #header>
             <tr>
               <th>{{ 'products.medication' | translate }}</th>
               <th>{{ 'shortages.severity' | translate }}</th>
               <th>{{ 'shortages.onHand' | translate }}</th>
+              <th pSortableColumn="coverDays">
+                {{ 'shortages.cover' | translate }}
+                <p-sort-icon field="coverDays" />
+              </th>
+              <th pSortableColumn="supplierLeadTimeDays">
+                {{ 'shortages.leadTime' | translate }}
+                <p-sort-icon field="supplierLeadTimeDays" />
+              </th>
               <th>{{ 'shortages.openOrders' | translate }}</th>
               <th>{{ 'shortages.alternatives' | translate }}</th>
               <th>{{ 'shortages.reason' | translate }}</th>
@@ -101,6 +120,24 @@ import { ShortageService } from './shortage.service';
                 />
               </td>
               <td>{{ row.onHandQuantity }}</td>
+              <td>
+                @if (row.coverDays !== null) {
+                  <p-tag
+                    [severity]="coverTone(row.coverStatus)"
+                    [value]="'shortages.coverDays' | translate: { days: row.coverDays | number: '1.0-1' }"
+                  />
+                  <div class="shortages__meta">{{ 'shortages.coverStatus.' + row.coverStatus | translate }}</div>
+                } @else {
+                  <span [title]="'shortages.coverNoUse' | translate">—</span>
+                }
+              </td>
+              <td>
+                @if (row.supplierLeadTimeDays !== null) {
+                  {{ 'shortages.leadTimeDays' | translate: { days: row.supplierLeadTimeDays } }}
+                } @else {
+                  <span class="shortages__meta">{{ 'shortages.noLeadTime' | translate }}</span>
+                }
+              </td>
               <td>
                 {{ row.openOrderCount }}
                 <div class="shortages__meta">
@@ -138,7 +175,7 @@ import { ShortageService } from './shortage.service';
           </ng-template>
           <ng-template #emptymessage>
             <tr>
-              <td colspan="7" class="shortages__empty">{{ 'shortages.empty' | translate }}</td>
+              <td colspan="9" class="shortages__empty">{{ 'shortages.empty' | translate }}</td>
             </tr>
           </ng-template>
         </p-table>
@@ -150,21 +187,12 @@ import { ShortageService } from './shortage.service';
           [header]="'shortages.declare' | translate"
         >
           <div class="shortages__form">
-            <label class="shortages__field" for="shortage-medication">
-              {{ 'products.medication' | translate }} <span aria-hidden="true">*</span>
-              <p-autocomplete
-                inputId="shortage-medication"
-                [ngModel]="medication()"
-                (ngModelChange)="onMedicationChange($event)"
-                [suggestions]="medicationSuggestions()"
-                (completeMethod)="searchMedications($event)"
-                [forceSelection]="true"
-                [delay]="250"
-                [showClear]="true"
-                optionLabel="genericNameEn"
-                fluid
-              />
-            </label>
+            <his-pharmacy-medication-picker
+              [label]="'products.medication' | translate"
+              [required]="true"
+              [ngModel]="medication()"
+              (ngModelChange)="medication.set($event)"
+            />
 
             <div class="shortages__grid">
               <label class="shortages__field" for="shortage-severity">
@@ -251,7 +279,6 @@ import { ShortageService } from './shortage.service';
 })
 export class ShortageBoardPage {
   private readonly shortageService = inject(ShortageService);
-  private readonly medicationService = inject(MedicationService);
   private readonly permissionService = inject(PermissionService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
@@ -262,7 +289,6 @@ export class ShortageBoardPage {
 
   protected readonly declareVisible = signal(false);
   protected readonly medication = signal<MedicationConceptLookup | null>(null);
-  protected readonly medicationSuggestions = signal<MedicationConceptLookup[]>([]);
   protected readonly severity = signal<ShortageSeverity>('Critical');
   protected readonly startDate = signal<Date | null>(null);
   protected readonly expectedResolution = signal<Date | null>(null);
@@ -288,6 +314,35 @@ export class ShortageBoardPage {
     this.load();
   }
 
+  protected readonly coverTone = coverTone;
+
+  /**
+   * Cover and lead time sort on their numbers, with the rows that have no figure last -- a shelf
+   * nobody draws from, or a supplier never measured, is not what the board is for.
+   */
+  protected sortRows(event: { field?: string; order?: number; data?: ShortageBoardRow[] }): void {
+    const rows = event.data;
+    if (!rows || !event.field) {
+      return;
+    }
+
+    const direction = event.order ?? 1;
+    const value = (row: ShortageBoardRow): number =>
+      event.field === 'coverDays'
+        ? coverSortValue(row.coverDays)
+        : (row.supplierLeadTimeDays ?? Number.MAX_SAFE_INTEGER);
+
+    rows.sort((a, b) => {
+      const av = value(a);
+      const bv = value(b);
+      // A missing figure stays last whichever way the column is sorted.
+      if (av === Number.MAX_SAFE_INTEGER || bv === Number.MAX_SAFE_INTEGER) {
+        return av === bv ? 0 : av === Number.MAX_SAFE_INTEGER ? 1 : -1;
+      }
+      return (av - bv) * direction;
+    });
+  }
+
   protected severityTone(severity: ShortageSeverity): 'danger' | 'warn' | 'info' {
     switch (severity) {
       case 'Unavailable':
@@ -297,17 +352,6 @@ export class ShortageBoardPage {
       default:
         return 'info';
     }
-  }
-
-  protected searchMedications(event: AutoCompleteCompleteEvent): void {
-    this.medicationService.search(event.query, { limit: 20 }).subscribe({
-      next: (rows) => this.medicationSuggestions.set(rows),
-      error: () => this.medicationSuggestions.set([]),
-    });
-  }
-
-  protected onMedicationChange(value: MedicationConceptLookup | string | null): void {
-    this.medication.set(typeof value === 'string' ? null : value);
   }
 
   protected openDeclare(): void {

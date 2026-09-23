@@ -17,13 +17,33 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./queue/queue.page').then((m) => m.QueuePage),
       },
       {
+        path: 'queue/board',
+        loadComponent: () => import('./queue/queue-board.page').then((m) => m.QueueBoardPage),
+      },
+      {
         path: 'queue/:id',
         loadComponent: () => import('./queue/order-review.page').then((m) => m.OrderReviewPage),
+      },
+      {
+        path: 'cycle-fill',
+        loadComponent: () => import('./queue/cycle-fill.page').then((m) => m.CycleFillPage),
+      },
+      {
+        path: 'queue/:orderId/labels',
+        loadComponent: () => import('./queue/dispense-labels.page').then((m) => m.DispenseLabelsPage),
+      },
+      {
+        path: 'dispenses/:id/labels',
+        loadComponent: () => import('./queue/dispense-labels.page').then((m) => m.DispenseLabelsPage),
       },
       {
         path: 'patient-medications',
         loadComponent: () =>
           import('./patient-medications/patient-medications.page').then((m) => m.PatientMedicationsPage),
+      },
+      {
+        path: 'patients/:id/profile',
+        loadComponent: () => import('./patient-profile/patient-profile.page').then((m) => m.PatientProfilePage),
       },
       {
         path: 'controlled',
@@ -58,6 +78,21 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./shortages/shortage-board.page').then((m) => m.ShortageBoardPage),
       },
       {
+        path: 'worklists/low-stock',
+        data: { kind: 'LowStock' },
+        loadComponent: () => import('./stock/worklist.page').then((m) => m.PharmacyWorklistPage),
+      },
+      {
+        path: 'worklists/near-expiry',
+        data: { kind: 'NearExpiry' },
+        loadComponent: () => import('./stock/worklist.page').then((m) => m.PharmacyWorklistPage),
+      },
+      {
+        path: 'worklists/stock-out',
+        data: { kind: 'StockOut' },
+        loadComponent: () => import('./stock/worklist.page').then((m) => m.PharmacyWorklistPage),
+      },
+      {
         path: 'recalls',
         loadComponent: () => import('./recalls/recalls.page').then((m) => m.RecallsPage),
       },
@@ -86,8 +121,38 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./formulary/alternatives.page').then((m) => m.AlternativesPage),
       },
       {
+        path: 'reports',
+        loadComponent: () => import('./reports/reports-hub.page').then((m) => m.ReportsHubPage),
+      },
+      {
+        path: 'settings/dispensing',
+        loadComponent: () => import('./settings/dispensing-policies.page').then((m) => m.DispensingPoliciesPage),
+      },
+      {
+        path: 'notification-settings',
+        loadComponent: () =>
+          import('./notification-settings/notification-settings.page').then((m) => m.NotificationSettingsPage),
+      },
+      {
         path: 'locations',
         loadComponent: () => import('./locations/location-list.page').then((m) => m.LocationListPage),
+      },
+      // The handheld (HIS-067): a hub that goes wherever a scan points, and the three scanner pages.
+      {
+        path: 'handheld',
+        loadComponent: () => import('./handheld/handheld-hub.page').then((m) => m.HandheldHubPage),
+      },
+      {
+        path: 'handheld/pick/:dispenseId',
+        loadComponent: () => import('./handheld/dispense-pick.page').then((m) => m.DispensePickPage),
+      },
+      {
+        path: 'handheld/delivery',
+        loadComponent: () => import('./handheld/ward-delivery.page').then((m) => m.WardDeliveryPage),
+      },
+      {
+        path: 'handheld/count',
+        loadComponent: () => import('./handheld/controlled-count.page').then((m) => m.ControlledCountPage),
       },
       { path: '**', redirectTo: 'dashboard' },
     ],

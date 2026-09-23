@@ -25,6 +25,14 @@ public enum QualityInspectionStatus
 {
     Draft = 1,
     Completed = 2,
+
+    /// <summary>
+    /// The receipt this inspection decided was voided, so the decision was undone: the stock it
+    /// released was taken back out of every status it went into. The record is kept — what was
+    /// inspected, by whom, with what outcome — because the decision was made; it just no longer
+    /// applies to anything on the shelf.
+    /// </summary>
+    Reversed = 3,
 }
 
 /// <summary>
@@ -171,6 +179,27 @@ public sealed class QualityInspection : AuditableEntity
             AddDomainEvent(new GoodsReceiptReadyForMatchingDomainEvent(
                 GoodsReceiptId, Number, purchaseOrderId, TotalAcceptedQuantity));
         }
+    }
+
+    /// <summary>
+    /// Undoes the decision because the receipt it was made on has been voided. Like
+    /// <see cref="Complete"/>, this does not move stock — the void handler posts the reversing
+    /// ledger legs, having first proved every unit is still on hand — it records that the outcome no
+    /// longer applies and announces it, so anything downstream that acted on the acceptance (invoice
+    /// matching, a supplier-return raised for the rejects) hears in the same transaction.
+    /// </summary>
+    public void Reverse(string voidedReceiptNumber)
+    {
+        if (Status == QualityInspectionStatus.Reversed)
+            throw new InvalidOperationException("This inspection has already been reversed.");
+
+        if (Status != QualityInspectionStatus.Completed)
+            throw new InvalidOperationException("Only a completed inspection can be reversed.");
+
+        Status = QualityInspectionStatus.Reversed;
+
+        AddDomainEvent(new QualityInspectionReversedDomainEvent(
+            Id, Number, GoodsReceiptId, voidedReceiptNumber, TotalAcceptedQuantity, TotalRejectedQuantity));
     }
 }
 

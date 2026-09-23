@@ -95,11 +95,13 @@ public sealed record CreateStockReservationCommand(
     Guid? StockLotId = null,
     Guid? LocationId = null,
     DateTimeOffset? ExpiresAt = null,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:reservations:write";
 
     public string EntityName => "StockReservation";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
 }
 
 /// <summary>
@@ -228,11 +230,15 @@ internal static class ReservationLedger
 
 // ---- Release -------------------------------------------------------------------------------------
 
-public sealed record ReleaseStockReservationCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record ReleaseStockReservationCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:reservations:write";
 
     public string EntityName => "StockReservation";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockReservation;
 }
 
 public sealed class ReleaseStockReservationCommandHandler(
@@ -278,11 +284,17 @@ public sealed record ConvertReservationToIssueCommand(
     Guid Id,
     decimal Quantity,
     Guid? DestinationWarehouseId = null,
-    string? ReferenceNumber = null) : ICommand<Result>, IRequirePermission, IAuditableAction
+    string? ReferenceNumber = null) : ICommand<Result>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:reservations:write";
 
     public string EntityName => "StockReservation";
+
+    public IEnumerable<Guid?> WarehouseIds => [DestinationWarehouseId];
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockReservation;
 }
 
 /// <summary>
@@ -380,7 +392,7 @@ public sealed class ConvertReservationToIssueCommandHandler(
 /// arriving over HTTP go through <see cref="RequestReservationExpirySweepCommand"/>, which carries
 /// the permission.
 /// </summary>
-public sealed record ExpireStaleReservationsCommand : ICommand<Result<int>>;
+public sealed record ExpireStaleReservationsCommand : ICommand<Result<int>>, ISystemDispatchedRequest;
 
 /// <summary>The permission-gated entry point for the same sweep, used by the on-demand endpoint.</summary>
 public sealed record RequestReservationExpirySweepCommand : ICommand<Result<int>>, IRequirePermission, IAuditableAction
@@ -390,11 +402,19 @@ public sealed record RequestReservationExpirySweepCommand : ICommand<Result<int>
     public string EntityName => "StockReservation";
 }
 
-public sealed class RequestReservationExpirySweepCommandHandler(ISender sender)
+/// <remarks>
+/// Invokes the sweep handler directly rather than dispatching <see cref="ExpireStaleReservationsCommand"/>
+/// through <c>ISender</c>: this command is already inside the transaction the pipeline opened for it,
+/// and a nested <c>Send</c> would run the pipeline again and begin a second transaction on the same
+/// connection, which EF refuses. Permission and audit are carried by this command; the inner one has
+/// nothing of its own to skip. Same shape as <c>AcceptReplenishmentSuggestionCommandHandler</c>.
+/// </remarks>
+public sealed class RequestReservationExpirySweepCommandHandler(
+    IRequestHandler<ExpireStaleReservationsCommand, Result<int>> expireStaleReservations)
     : IRequestHandler<RequestReservationExpirySweepCommand, Result<int>>
 {
     public Task<Result<int>> Handle(RequestReservationExpirySweepCommand request, CancellationToken cancellationToken) =>
-        sender.Send(new ExpireStaleReservationsCommand(), cancellationToken);
+        expireStaleReservations.Handle(new ExpireStaleReservationsCommand(), cancellationToken);
 }
 
 /// <summary>
@@ -419,7 +439,16 @@ public sealed class ExpireStaleReservationsCommandHandler(
             .Where(r => r.Status == ReservationStatus.Active && r.ExpiresAt != null)
             .ToListAsync(cancellationToken);
 
-        var stale = expiringReservations.Where(r => r.IsExpired(now)).ToList();
+        // Ordered by the lock key, which is what stops two concurrent sweeps deadlocking. Each
+        // advisory lock is transaction-scoped and so is held until the whole sweep commits; taking
+        // them in an order that depends on how Postgres happened to return the rows means one sweep
+        // can hold (A) wanting (B) while the other holds (B) wanting (A). A single global order
+        // makes that impossible. Invisible on SQLite, where the lock is a no-op.
+        var stale = expiringReservations
+            .Where(r => r.IsExpired(now))
+            .OrderBy(r => r.ItemId)
+            .ThenBy(r => r.WarehouseId)
+            .ToList();
 
         foreach (var reservation in stale)
         {
@@ -448,9 +477,14 @@ public sealed record ListStockReservationsQuery(
     ReservationStatus? Status = null,
     ReservationType? Type = null,
     Guid? ItemId = null,
-    Guid? WarehouseId = null) : IQuery<Result<CursorPagedResult<StockReservationDto>>>, IRequirePermission
+    Guid? WarehouseId = null) : IQuery<Result<CursorPagedResult<StockReservationDto>>>, IRequirePermission, IKeysetPagedQuery, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:reservations:read";
+
+    public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListStockReservationsQueryHandler(IApplicationDbContext dbContext)
@@ -460,6 +494,7 @@ public sealed class ListStockReservationsQueryHandler(IApplicationDbContext dbCo
         ListStockReservationsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.StockReservations.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, r => r.WarehouseId);
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
@@ -563,9 +598,12 @@ public sealed class ListStockReservationsQueryHandler(IApplicationDbContext dbCo
 }
 
 public sealed record GetReservationCoverageQuery(Guid? WarehouseId = null)
-    : IQuery<Result<IReadOnlyList<ReservationCoverageDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<ReservationCoverageDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:reservations:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 /// <summary>
@@ -580,7 +618,8 @@ public sealed class GetReservationCoverageQueryHandler(IApplicationDbContext dbC
         GetReservationCoverageQuery request, CancellationToken cancellationToken)
     {
         var reservationQuery = dbContext.StockReservations.AsNoTracking()
-            .Where(r => r.Status == ReservationStatus.Active);
+            .Where(r => r.Status == ReservationStatus.Active)
+            .InFacility(dbContext, request.FacilityId, r => r.WarehouseId);
 
         if (request.WarehouseId is { } filterWarehouseId)
             reservationQuery = reservationQuery.Where(r => r.WarehouseId == filterWarehouseId);

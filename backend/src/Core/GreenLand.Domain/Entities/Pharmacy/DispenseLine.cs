@@ -24,6 +24,19 @@ public sealed class DispenseLine : AuditableEntity
     /// <summary>Quantity in dispensing units.</summary>
     public decimal Quantity { get; private set; }
 
+    /// <summary>
+    /// The unit <see cref="Quantity"/> is expressed in -- the product's dispensing unit at the time
+    /// of the dispense (HIS-071: every pharmacy quantity carries its unit id). Null only on lines
+    /// written before units were recorded.
+    /// </summary>
+    public Guid? QuantityUnitOfMeasureId { get; private set; }
+
+    /// <summary>
+    /// The same quantity in the Inventory item's stock-keeping unit -- what the ledger row moved.
+    /// 20 tablets of a 10-tablet box is 2 here. Null until the stock movement is computed.
+    /// </summary>
+    public decimal? StockQuantity { get; private set; }
+
     public Guid? StockLotId { get; private set; }
 
     public string? LotNumber { get; private set; }
@@ -46,6 +59,9 @@ public sealed class DispenseLine : AuditableEntity
     public bool IsLotOverride { get; private set; }
 
     public Guid? LotOverrideReasonItemId { get; private set; }
+
+    /// <summary>The pharmacist's own words on why the suggested lot was not used -- narrative, beside the coded reason (spec §10).</summary>
+    public string? LotOverrideComment { get; private set; }
 
     /// <summary>
     /// The medication that was actually ordered, when this line dispensed a different one (spec §40:
@@ -81,7 +97,8 @@ public sealed class DispenseLine : AuditableEntity
         Guid? substitutedForMedicationConceptId = null,
         MedicationAlternativeType? substitutionType = null,
         Guid? substitutionReasonItemId = null,
-        Guid? substitutionApprovedByUserId = null)
+        Guid? substitutionApprovedByUserId = null,
+        string? lotOverrideComment = null)
     {
         if (dispenseId == Guid.Empty)
             throw new ArgumentException("A dispense is required.", nameof(dispenseId));
@@ -104,6 +121,10 @@ public sealed class DispenseLine : AuditableEntity
                 "A substitution must record its type and a coded reason.", nameof(substitutionType));
         }
 
+        // Departing from the suggested lot is a decision, and a decision has a coded reason (spec §10).
+        if (isLotOverride && lotOverrideReasonItemId is null)
+            throw new ArgumentException("A lot override must record a coded reason.", nameof(lotOverrideReasonItemId));
+
         if (substitutedForMedicationConceptId == medicationConceptId)
         {
             throw new ArgumentException(
@@ -123,6 +144,7 @@ public sealed class DispenseLine : AuditableEntity
             ExpiryDate = expiryDate,
             IsLotOverride = isLotOverride,
             LotOverrideReasonItemId = lotOverrideReasonItemId,
+            LotOverrideComment = string.IsNullOrWhiteSpace(lotOverrideComment) ? null : lotOverrideComment.Trim(),
             SubstitutedForMedicationConceptId = substitutedForMedicationConceptId,
             SubstitutionType = substitutionType,
             SubstitutionReasonItemId = substitutionReasonItemId,
@@ -159,6 +181,23 @@ public sealed class DispenseLine : AuditableEntity
             throw new InvalidOperationException("This dispense line is already reconciled to a different Inventory transaction.");
 
         InventoryTransactionId = inventoryTransactionId;
+    }
+
+    /// <summary>
+    /// Fixes the unit the quantity was counted in and what that comes to in stock units, before the
+    /// Inventory issue is posted with the latter. Rewriting it after the stock moved would let the
+    /// line and the ledger disagree, so it is set once.
+    /// </summary>
+    public void SetUnits(Guid? quantityUnitOfMeasureId, decimal stockQuantity)
+    {
+        if (stockQuantity <= 0)
+            throw new ArgumentException("Stock quantity must be greater than zero.", nameof(stockQuantity));
+
+        if (InventoryTransactionId is not null)
+            throw new InvalidOperationException("The units of a line cannot change after its stock movement was posted.");
+
+        QuantityUnitOfMeasureId = quantityUnitOfMeasureId;
+        StockQuantity = stockQuantity;
     }
 
     /// <summary>True when this line dispensed something other than what was ordered.</summary>

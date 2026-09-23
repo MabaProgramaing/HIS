@@ -1,4 +1,5 @@
 using GreenLand.Domain.Entities.Pharmacy;
+using GreenLand.Domain.Events.Pharmacy;
 
 namespace GreenLand.Domain.Tests.Entities.Pharmacy;
 
@@ -106,19 +107,41 @@ public class DispenseTests
     [Fact]
     public void MarkReversed_OnADraft_Throws()
     {
-        Assert.Throws<InvalidOperationException>(Create().MarkReversed);
+        Assert.Throws<InvalidOperationException>(
+            () => Create().MarkReversed(Guid.NewGuid(), "wrong patient", DateTimeOffset.UtcNow));
     }
 
     [Fact]
-    public void MarkReversed_OnAFinalizedDispense_Succeeds()
+    public void MarkReversed_OnAFinalizedDispense_RecordsWhoWhyAndTheWitness()
     {
         var dispense = Create();
         dispense.BeginStockCommit();
         dispense.CompleteStockCommit(DateTimeOffset.UtcNow, isComplete: true);
+        var pharmacist = Guid.NewGuid();
+        var witness = Guid.NewGuid();
+        var at = DateTimeOffset.UtcNow;
 
-        dispense.MarkReversed();
+        dispense.MarkReversed(pharmacist, "  wrong patient ", at, witness);
 
         Assert.Equal(DispenseStatus.Reversed, dispense.Status);
+        Assert.Equal(pharmacist, dispense.ReversedByUserId);
+        Assert.Equal(witness, dispense.ReversalWitnessUserId);
+        Assert.Equal(at, dispense.ReversedAt);
+        Assert.Equal("wrong patient", dispense.ReversalReason);
+        Assert.Contains(dispense.DomainEvents, e => e is DispenseReversedDomainEvent);
+    }
+
+    [Fact]
+    public void MarkReversed_WithoutAReason_OrWithThePharmacistAsWitness_Throws()
+    {
+        var dispense = Create();
+        dispense.BeginStockCommit();
+        dispense.CompleteStockCommit(DateTimeOffset.UtcNow, isComplete: true);
+        var pharmacist = Guid.NewGuid();
+
+        Assert.Throws<ArgumentException>(() => dispense.MarkReversed(pharmacist, " ", DateTimeOffset.UtcNow));
+        Assert.Throws<ArgumentException>(() => dispense.MarkReversed(pharmacist, "reason", DateTimeOffset.UtcNow, pharmacist));
+        Assert.NotEqual(DispenseStatus.Reversed, dispense.Status);
     }
 }
 

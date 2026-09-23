@@ -270,5 +270,89 @@ public class ThreeWayMatchTests : IDisposable
         Assert.Equal("InvoiceReference.ReceiptNotOnOrder", result.FirstError.Code);
     }
 
+    /// <summary>
+    /// The defect this pair exists to prevent. A supplier invoices with tax; the order's accepted
+    /// value was summed as bare quantity x unit cost. Comparing those two reported a variance equal
+    /// to the tax on every taxed order, so the matching worklist flagged all of them and told nobody
+    /// anything. Both of these passed while that bug was live, had they only asserted "a variance
+    /// exists" -- so they assert the number.
+    /// </summary>
+    [Fact]
+    public async Task Match_TaxedOrderInvoicedWithTax_ReportsNoVariance()
+    {
+        await SetTermsAsync(taxPercent: 16m, discountPercent: null);
+        var receiptId = await ReceiveAsync(10m);
+        await InspectAsync(receiptId, accepted: 10m, rejected: 0m);
+
+        // 10 x 10.00 = 100.00 accepted, plus 16% tax = 116.00 invoiced.
+        await CaptureHandler().Handle(
+            new CaptureInvoiceReferenceCommand(_purchaseOrderId, "INV-1", new DateOnly(2026, 8, 1), 10m, 116m),
+            CancellationToken.None);
+
+        var match = await MatchAsync();
+
+        Assert.True(match.IsSuccess);
+        Assert.Equal(100m, match.Value.TotalAcceptedAmount);
+        Assert.Equal(16m, match.Value.TaxAmount);
+        Assert.Equal(116m, match.Value.TotalAcceptedAmountWithTax);
+        Assert.Equal(0m, match.Value.AmountVariance);
+    }
+
+    [Fact]
+    public async Task Match_OrderWithDiscountAndTax_AppliesDiscountBeforeTax()
+    {
+        await SetTermsAsync(taxPercent: 16m, discountPercent: 10m);
+        var receiptId = await ReceiveAsync(10m);
+        await InspectAsync(receiptId, accepted: 10m, rejected: 0m);
+
+        // 100.00 less 10% = 90.00, plus 16% = 104.40. Discount before tax, as SupplierQuotation does.
+        await CaptureHandler().Handle(
+            new CaptureInvoiceReferenceCommand(_purchaseOrderId, "INV-1", new DateOnly(2026, 8, 1), 10m, 104.40m),
+            CancellationToken.None);
+
+        var match = await MatchAsync();
+
+        Assert.True(match.IsSuccess);
+        Assert.Equal(10m, match.Value.DiscountAmount);
+        Assert.Equal(14.40m, match.Value.TaxAmount);
+        Assert.Equal(104.40m, match.Value.TotalAcceptedAmountWithTax);
+        Assert.Equal(0m, match.Value.AmountVariance);
+    }
+
+    /// <summary>A short delivery on a taxed order still has to show the shortfall, tax and all.</summary>
+    [Fact]
+    public async Task Match_TaxedOrderShortDelivered_ReportsOnlyTheRealShortfall()
+    {
+        await SetTermsAsync(taxPercent: 16m, discountPercent: null);
+        var receiptId = await ReceiveAsync(8m);
+        await InspectAsync(receiptId, accepted: 8m, rejected: 0m);
+
+        // 8 x 10.00 = 80.00, plus tax = 92.80. The supplier invoices for all ten anyway.
+        await CaptureHandler().Handle(
+            new CaptureInvoiceReferenceCommand(_purchaseOrderId, "INV-1", new DateOnly(2026, 8, 1), 10m, 116m),
+            CancellationToken.None);
+
+        var match = await MatchAsync();
+
+        Assert.True(match.IsSuccess);
+        Assert.Equal(92.80m, match.Value.TotalAcceptedAmountWithTax);
+        Assert.Equal(23.20m, match.Value.AmountVariance);
+    }
+
+    private async Task SetTermsAsync(decimal? taxPercent, decimal? discountPercent)
+    {
+        // Set the two columns directly rather than through Amend. Amend is the real post-approval
+        // path, but it also appends an amendment child and rotates the row's concurrency token, and
+        // this test is about how the match arithmetic reads the terms -- not about the amendment
+        // lifecycle, which PurchaseOrderLifecycleTests already covers.
+        await _fixture.DbContext.PurchaseOrders
+            .Where(p => p.Id == _purchaseOrderId)
+            .ExecuteUpdateAsync(
+                p => p.SetProperty(x => x.TaxPercent, taxPercent)
+                      .SetProperty(x => x.DiscountPercent, discountPercent));
+
+        _fixture.DbContext.ChangeTracker.Clear();
+    }
+
     public void Dispose() => _fixture.Dispose();
 }

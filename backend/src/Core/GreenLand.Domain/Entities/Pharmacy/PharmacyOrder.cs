@@ -1,5 +1,6 @@
 using GreenLand.Domain.Common;
 using GreenLand.Domain.Entities.Emr;
+using GreenLand.Domain.Events.Pharmacy;
 
 namespace GreenLand.Domain.Entities.Pharmacy;
 
@@ -58,6 +59,12 @@ public sealed class PharmacyOrder : AuditableEntity
     public int OrderVersion { get; private set; }
 
     public DateTimeOffset ReceivedAt { get; private set; }
+
+    /// <summary>
+    /// When <see cref="Status"/> last changed (HIS-062). The queue board's stage timer and SLA judgement
+    /// run from this, not from <c>UpdatedAt</c>, which a priority re-grade or a routing change also moves.
+    /// </summary>
+    public DateTimeOffset StatusChangedAt { get; private set; }
 
     /// <summary>Quantity requested in dispensing units, when the order expresses one.</summary>
     public decimal? RequestedQuantity { get; private set; }
@@ -119,6 +126,7 @@ public sealed class PharmacyOrder : AuditableEntity
             Status = PharmacyOrderStatus.Received,
             OrderVersion = 1,
             ReceivedAt = receivedAt,
+            StatusChangedAt = receivedAt,
             RequestedQuantity = requestedQuantity,
             Instructions = Trimmed(instructions),
         };
@@ -130,6 +138,7 @@ public sealed class PharmacyOrder : AuditableEntity
     /// changed order is re-reviewed instead of inheriting the previous verification (spec §15).
     /// </summary>
     public void ApplyAmendment(
+        DateTimeOffset at,
         string medicationDisplay,
         MedicationRoute route,
         DateOnly startDate,
@@ -162,7 +171,7 @@ public sealed class PharmacyOrder : AuditableEntity
         OrderVersion++;
 
         // Anything already dispensed stays dispensed; the remainder goes back into the queue.
-        Status = DispensedQuantity > 0 ? PharmacyOrderStatus.PartiallyDispensed : PharmacyOrderStatus.Received;
+        SetStatus(DispensedQuantity > 0 ? PharmacyOrderStatus.PartiallyDispensed : PharmacyOrderStatus.Received, at);
     }
 
     /// <summary>Links the pharmacy concept a pharmacist mapped an unresolved order to (spec §15).</summary>
@@ -177,38 +186,84 @@ public sealed class PharmacyOrder : AuditableEntity
     public void AssignToLocation(Guid pharmacyLocationId) => PharmacyLocationId = pharmacyLocationId;
 
     /// <summary>
+    /// The Inventory reservation holding this order's stock between verification and dispense
+    /// (spec §8.1; HIS-074). Pharmacy keeps only the business reference; the hold itself is
+    /// Inventory's. Null when the policy did not call for one, or once it was consumed or released.
+    /// </summary>
+    public Guid? StockReservationId { get; private set; }
+
+    /// <summary>What was held, in the Inventory item's stock unit, for the record on the order.</summary>
+    public decimal? ReservedStockQuantity { get; private set; }
+
+    public void AttachReservation(Guid stockReservationId, decimal reservedStockQuantity)
+    {
+        if (stockReservationId == Guid.Empty)
+            throw new ArgumentException("A reservation id is required.", nameof(stockReservationId));
+
+        if (reservedStockQuantity <= 0)
+            throw new ArgumentException("The reserved quantity must be positive.", nameof(reservedStockQuantity));
+
+        StockReservationId = stockReservationId;
+        ReservedStockQuantity = reservedStockQuantity;
+    }
+
+    /// <summary>The hold was consumed by a dispense or given back; the order no longer points at it.</summary>
+    public void ClearReservation()
+    {
+        StockReservationId = null;
+        ReservedStockQuantity = null;
+    }
+
+    /// <summary>
+    /// Says that this order needs stewardship authorization (spec §23, HIS-057). Called by the
+    /// application layer, which knows the concept's restriction tier; the order holds only the
+    /// concept id, and a tier below Restricted raises nothing.
+    /// </summary>
+    public void RaiseRestrictedAntimicrobialRequested(AntimicrobialRestrictionLevel level)
+    {
+        if (MedicationConceptId is not { } concept)
+            throw new InvalidOperationException("An unresolved order cannot be a restricted antimicrobial.");
+
+        if (level is not (AntimicrobialRestrictionLevel.Restricted or AntimicrobialRestrictionLevel.ApprovalRequired))
+            return;
+
+        AddDomainEvent(new RestrictedAntimicrobialRequestedDomainEvent(
+            Id, PatientId, EncounterId, concept, level.ToString(), PharmacyLocationId));
+    }
+
+    /// <summary>
     /// Re-grades urgency. Needed because the clinical medication order carries no priority of its
     /// own, so an order arrives Routine and the pharmacy escalates it when the ward says STAT
     /// (spec §12 queues, §14 priority routing).
     /// </summary>
     public void SetPriority(OrderPriority priority) => Priority = priority;
 
-    public void MarkUnderReview() => TransitionTo(
-        PharmacyOrderStatus.UnderReview,
+    public void MarkUnderReview(DateTimeOffset at) => TransitionTo(
+        PharmacyOrderStatus.UnderReview, at,
         PharmacyOrderStatus.Received, PharmacyOrderStatus.WaitingForClarification,
         PharmacyOrderStatus.OnHold, PharmacyOrderStatus.PartiallyDispensed);
 
-    public void MarkAwaitingClarification() => TransitionTo(
-        PharmacyOrderStatus.WaitingForClarification,
+    public void MarkAwaitingClarification(DateTimeOffset at) => TransitionTo(
+        PharmacyOrderStatus.WaitingForClarification, at,
         PharmacyOrderStatus.Received, PharmacyOrderStatus.UnderReview);
 
-    public void MarkReadyForPreparation() => TransitionTo(
-        PharmacyOrderStatus.ReadyForPreparation,
+    public void MarkReadyForPreparation(DateTimeOffset at) => TransitionTo(
+        PharmacyOrderStatus.ReadyForPreparation, at,
         PharmacyOrderStatus.Received, PharmacyOrderStatus.UnderReview,
         PharmacyOrderStatus.WaitingForClarification, PharmacyOrderStatus.PartiallyDispensed);
 
-    public void MarkPrepared() => TransitionTo(
-        PharmacyOrderStatus.Prepared, PharmacyOrderStatus.ReadyForPreparation);
+    public void MarkPrepared(DateTimeOffset at) => TransitionTo(
+        PharmacyOrderStatus.Prepared, at, PharmacyOrderStatus.ReadyForPreparation);
 
-    public void MarkReadyForPickup() => TransitionTo(
-        PharmacyOrderStatus.ReadyForPickup, PharmacyOrderStatus.Prepared, PharmacyOrderStatus.ReadyForPreparation);
+    public void MarkReadyForPickup(DateTimeOffset at) => TransitionTo(
+        PharmacyOrderStatus.ReadyForPickup, at, PharmacyOrderStatus.Prepared, PharmacyOrderStatus.ReadyForPreparation);
 
-    public void MarkRejected() => TransitionTo(
-        PharmacyOrderStatus.Rejected, PharmacyOrderStatus.Received, PharmacyOrderStatus.UnderReview,
+    public void MarkRejected(DateTimeOffset at) => TransitionTo(
+        PharmacyOrderStatus.Rejected, at, PharmacyOrderStatus.Received, PharmacyOrderStatus.UnderReview,
         PharmacyOrderStatus.WaitingForClarification);
 
-    public void MarkOnHold() => TransitionTo(
-        PharmacyOrderStatus.OnHold, PharmacyOrderStatus.Received, PharmacyOrderStatus.UnderReview,
+    public void MarkOnHold(DateTimeOffset at) => TransitionTo(
+        PharmacyOrderStatus.OnHold, at, PharmacyOrderStatus.Received, PharmacyOrderStatus.UnderReview,
         PharmacyOrderStatus.WaitingForClarification, PharmacyOrderStatus.ReadyForPreparation);
 
     /// <summary>
@@ -216,12 +271,12 @@ public sealed class PharmacyOrder : AuditableEntity
     /// partially dispensed order stays partially dispensed rather than being rewritten to Cancelled,
     /// because the doses that left the shelf still happened.
     /// </summary>
-    public void Cancel()
+    public void Cancel(DateTimeOffset at)
     {
         if (Status is PharmacyOrderStatus.Dispensed)
             return;
 
-        Status = DispensedQuantity > 0 ? PharmacyOrderStatus.PartiallyDispensed : PharmacyOrderStatus.Cancelled;
+        SetStatus(DispensedQuantity > 0 ? PharmacyOrderStatus.PartiallyDispensed : PharmacyOrderStatus.Cancelled, at);
     }
 
     /// <summary>
@@ -229,20 +284,22 @@ public sealed class PharmacyOrder : AuditableEntity
     /// carries no requested quantity (a continuing inpatient order), any dispense counts as partial:
     /// there is nothing to say the supply is complete.
     /// </summary>
-    public void RecordDispensed(decimal quantity)
+    public void RecordDispensed(decimal quantity, DateTimeOffset at)
     {
         if (quantity <= 0)
             throw new ArgumentException("Dispensed quantity must be greater than zero.", nameof(quantity));
 
         DispensedQuantity += quantity;
 
-        Status = RequestedQuantity is { } requested && DispensedQuantity >= requested
-            ? PharmacyOrderStatus.Dispensed
-            : PharmacyOrderStatus.PartiallyDispensed;
+        SetStatus(
+            RequestedQuantity is { } requested && DispensedQuantity >= requested
+                ? PharmacyOrderStatus.Dispensed
+                : PharmacyOrderStatus.PartiallyDispensed,
+            at);
     }
 
     /// <summary>Rolls back a reversed dispense so the remainder is dispensable again (spec §28).</summary>
-    public void ReverseDispensed(decimal quantity)
+    public void ReverseDispensed(decimal quantity, DateTimeOffset at)
     {
         if (quantity <= 0)
             throw new ArgumentException("Reversed quantity must be greater than zero.", nameof(quantity));
@@ -252,7 +309,7 @@ public sealed class PharmacyOrder : AuditableEntity
 
         DispensedQuantity -= quantity;
 
-        Status = DispensedQuantity > 0 ? PharmacyOrderStatus.PartiallyDispensed : PharmacyOrderStatus.ReadyForPreparation;
+        SetStatus(DispensedQuantity > 0 ? PharmacyOrderStatus.PartiallyDispensed : PharmacyOrderStatus.ReadyForPreparation, at);
     }
 
     public decimal? RemainingQuantity => RequestedQuantity is { } requested
@@ -267,13 +324,22 @@ public sealed class PharmacyOrder : AuditableEntity
         or PharmacyOrderStatus.ReadyForPickup
         or PharmacyOrderStatus.PartiallyDispensed;
 
-    private void TransitionTo(PharmacyOrderStatus target, params PharmacyOrderStatus[] allowedFrom)
+    private void TransitionTo(PharmacyOrderStatus target, DateTimeOffset at, params PharmacyOrderStatus[] allowedFrom)
     {
         if (Status == target)
             return;
 
         if (!allowedFrom.Contains(Status))
             throw new InvalidOperationException($"Cannot move a pharmacy order from status '{Status}' to '{target}'.");
+
+        SetStatus(target, at);
+    }
+
+    /// <summary>The one place a status is written, so the stage clock can never be left behind.</summary>
+    private void SetStatus(PharmacyOrderStatus target, DateTimeOffset at)
+    {
+        if (Status != target)
+            StatusChangedAt = at;
 
         Status = target;
     }

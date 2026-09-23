@@ -2,8 +2,17 @@ import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
 import {
+  CycleFillManifest,
+  CycleFillProposal,
   Dispense,
+  DispenseLabelSheet,
+  DispenseReversal,
+  ExecuteCycleFillRequest,
+  WardSummary,
   DispensableLot,
+  LotSelectionPolicy,
+  LotSuggestions,
+  ReservationPolicy,
   FinalizeDispenseRequest,
   Intervention,
   InterventionOutcome,
@@ -12,11 +21,15 @@ import {
   OrderFulfilmentReconciliation,
   PharmacyReturn,
   PharmacyStaffMember,
+  ReverseDispenseRequest,
   RecordReturnRequest,
   ReturnableLine,
   OrderPriority,
   PharmacyOrderStatus,
   PharmacyQueueItem,
+  QueueBoard,
+  QueueBoardActionResult,
+  QueueStage,
   PharmacyVerification,
   PrescriberClarification,
   VerificationContext,
@@ -50,6 +63,25 @@ export class QueueService {
       search: options.search ?? undefined,
       limit: options.limit ?? 200,
     });
+  }
+
+  /** The dispensing pipeline as five columns with true counts and SLA state (HIS-062). */
+  board(options: { pharmacyLocationId?: string | null; search?: string | null; cardsPerStage?: number } = {}): Observable<QueueBoard> {
+    return this.apiClient.get<QueueBoard>('/pharmacy/orders/board', {
+      pharmacyLocationId: options.pharmacyLocationId ?? undefined,
+      search: options.search || undefined,
+      cardsPerStage: options.cardsPerStage ?? 50,
+    });
+  }
+
+  /** A card (or a selection) dropped in another column; refused per order where the state machine or a decision says no. */
+  moveOrders(pharmacyOrderIds: string[], targetStage: QueueStage): Observable<QueueBoardActionResult> {
+    return this.apiClient.post<QueueBoardActionResult>('/pharmacy/orders/board/move', { pharmacyOrderIds, targetStage });
+  }
+
+  /** Verify a selection: only what has nothing in its safety context to read; the rest go to the review screen. */
+  bulkVerify(pharmacyOrderIds: string[]): Observable<QueueBoardActionResult> {
+    return this.apiClient.post<QueueBoardActionResult>('/pharmacy/orders/board/verify', { pharmacyOrderIds });
   }
 
   get(id: string): Observable<PharmacyQueueItem> {
@@ -107,12 +139,64 @@ export class QueueService {
     return this.apiClient.get<DispensableLot[]>('/pharmacy/dispenses/lots', { medicationProductId, pharmacyLocationId });
   }
 
+  /** The candidate lots with the policy applied -- the same evaluation the dispense enforces (spec §10). */
+  suggestLots(medicationProductId: string, pharmacyLocationId: string, pharmacyOrderId: string | null = null): Observable<LotSuggestions> {
+    return this.apiClient.get<LotSuggestions>('/pharmacy/dispenses/lots/suggest', {
+      medicationProductId,
+      pharmacyLocationId,
+      pharmacyOrderId: pharmacyOrderId ?? undefined,
+    });
+  }
+
+  lotSelectionPolicy(facilityId: string | null = null): Observable<LotSelectionPolicy> {
+    return this.apiClient.get<LotSelectionPolicy>('/pharmacy/dispenses/lot-selection-policy', { facilityId: facilityId ?? undefined });
+  }
+
+  saveLotSelectionPolicy(policy: Omit<LotSelectionPolicy, 'id' | 'source'>): Observable<{ id: string }> {
+    return this.apiClient.put<{ id: string }>('/pharmacy/dispenses/lot-selection-policy', policy);
+  }
+
+  reservationPolicy(facilityId: string | null = null): Observable<ReservationPolicy> {
+    return this.apiClient.get<ReservationPolicy>('/pharmacy/dispenses/reservation-policy', { facilityId: facilityId ?? undefined });
+  }
+
+  saveReservationPolicy(policy: Omit<ReservationPolicy, 'id' | 'source'>): Observable<{ id: string }> {
+    return this.apiClient.put<{ id: string }>('/pharmacy/dispenses/reservation-policy', policy);
+  }
+
   dispenses(options: { pharmacyOrderId?: string; patientId?: string; limit?: number } = {}): Observable<Dispense[]> {
     return this.apiClient.get<Dispense[]>('/pharmacy/dispenses', {
       pharmacyOrderId: options.pharmacyOrderId ?? undefined,
       patientId: options.patientId ?? undefined,
       limit: options.limit ?? 100,
     });
+  }
+
+  dispense(id: string): Observable<Dispense> {
+    return this.apiClient.get<Dispense>(`/pharmacy/dispenses/${id}`);
+  }
+
+  /** Render-ready labels for a dispense (HIS-053): every line, or only `lineIds`; the default template, or `templateId`. */
+  dispenseLabels(dispenseId: string, lineIds: readonly string[] = [], templateId: string | null = null): Observable<DispenseLabelSheet> {
+    return this.apiClient.get<DispenseLabelSheet>(`/pharmacy/dispenses/${dispenseId}/labels`, {
+      lines: lineIds.length > 0 ? [...lineIds] : undefined,
+      templateId: templateId ?? undefined,
+    });
+  }
+
+  /** The wards a cycle fill can be proposed for (the ADT ward list). */
+  wards(): Observable<WardSummary[]> {
+    return this.apiClient.get<WardSummary[]>('/emr/adt/wards', { includeInactive: false });
+  }
+
+  /** Doses due on a ward in the window, less what the ward holds (HIS-054). */
+  cycleFillProposal(wardId: string, pharmacyLocationId: string, windowHours: number): Observable<CycleFillProposal> {
+    return this.apiClient.get<CycleFillProposal>('/pharmacy/cycle-fill/proposal', { wardId, pharmacyLocationId, windowHours });
+  }
+
+  /** Fills the accepted lines as one batch; the same proposal executed again returns its existing fills. */
+  executeCycleFill(request: ExecuteCycleFillRequest, idempotencyKey: string): Observable<CycleFillManifest> {
+    return this.apiClient.post<CycleFillManifest>('/pharmacy/cycle-fill', request, idempotencyKey);
   }
 
   finalizeDispense(request: FinalizeDispenseRequest, idempotencyKey: string): Observable<{ id: string }> {
@@ -124,6 +208,11 @@ export class QueueService {
       receivedByUserId,
       notes,
     });
+  }
+
+  /** Reverse a finalized dispense as a correction (HIS-056): stock back on the same lot, charge credited, register entry witnessed. */
+  reverseDispense(dispenseId: string, request: ReverseDispenseRequest): Observable<DispenseReversal> {
+    return this.apiClient.post<DispenseReversal>(`/pharmacy/dispenses/${dispenseId}/reverse`, request);
   }
 
   returnableLines(dispenseId: string): Observable<ReturnableLine[]> {

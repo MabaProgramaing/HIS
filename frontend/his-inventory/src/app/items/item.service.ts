@@ -10,6 +10,9 @@ import {
   ItemUnitConversion,
   UnitOfMeasure,
   UpdateItemRequest,
+  StockLot,
+  StockSerial,
+  Item360,
 } from './item.models';
 
 @Injectable({ providedIn: 'root' })
@@ -28,6 +31,11 @@ export class ItemService {
       pageSize,
       tagIds: tagIds && tagIds.length > 0 ? tagIds : undefined,
     });
+  }
+
+  /** Everything about one item on one read (HIS-064). */
+  get360(id: string, movementLimit = 50, expiringWithinDays = 90): Observable<Item360> {
+    return this.apiClient.get<Item360>(`/inventory/items/${id}/360`, { movementLimit, expiringWithinDays });
   }
 
   getById(id: string): Observable<Item> {
@@ -118,6 +126,15 @@ export class ItemService {
 
   removeItemTag(itemId: string, tagId: string): Observable<void> {
     return this.apiClient.delete<void>(`/inventory/items/${itemId}/tags/${tagId}`);
+  }
+
+  /** The item's lots on hand; includeEmpty adds exhausted ones, which a tag can still legitimately be on. */
+  listStockLots(itemId: string, includeEmpty = false): Observable<StockLot[]> {
+    return this.apiClient.get<StockLot[]>(`/inventory/items/${itemId}/stock-lots`, { includeEmpty });
+  }
+
+  listStockSerials(itemId: string): Observable<StockSerial[]> {
+    return this.apiClient.get<StockSerial[]>(`/inventory/items/${itemId}/stock-serials`);
   }
 
   listUnitConversions(itemId: string, includeInactive = false): Observable<ItemUnitConversion[]> {

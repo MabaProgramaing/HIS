@@ -72,6 +72,8 @@ export interface CreatePurchaseOrderLineInput {
   orderedQuantity: number | null;
   orderedQuantityInCartons: number | null;
   bonusQuantity: number | null;
+  /** The awarded quotation price (HIS-068); the server accepts it as the line's unit cost. */
+  unitCost?: number | null;
 }
 
 export interface CreatePurchaseOrderRequest {
@@ -177,6 +179,14 @@ export interface PurchaseOrderLifecycle {
   taxPercent: number | null;
   discountPercent: number | null;
   totalOpenQuantity: number;
+
+  /** Line value before the order's own discount and tax. */
+  grossTotal: number;
+  discountAmount: number;
+  taxAmount: number;
+
+  /** What the supplier should invoice: discount first, then tax on the remainder. */
+  netTotal: number;
   closureExplanation: string | null;
   sentAt: string | null;
   closedAt: string | null;

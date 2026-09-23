@@ -7,12 +7,12 @@ import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TabsModule } from 'primeng/tabs';
-import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
 import {
@@ -46,13 +46,13 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
     ReactiveFormsModule,
     RouterLink,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     InventoryDetailPageComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
     SkeletonModule,
     TabsModule,
-    DialogModule,
     InputTextModule,
     MessageModule,
     SelectModule,
@@ -185,7 +185,7 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
                       <td class="inventory-numeric">{{ line.quantity | number: '1.0-4' }}</td>
                       <td class="inventory-numeric">{{ line.bonusQuantity !== null ? (line.bonusQuantity | number: '1.0-4') : '&mdash;' }}</td>
                       <td class="inventory-numeric">{{ line.unitCost !== null ? (line.unitCost | number: '1.2-2') : '&mdash;' }}</td>
-                      <td>{{ line.lotNumber || '&mdash;' }}</td>
+                      <td class="inventory-identifier">{{ line.lotNumber || '&mdash;' }}</td>
                       <td>{{ line.expiryDate || '&mdash;' }}</td>
                       <td>{{ 'stockStatus.' + line.receivedIntoStatus | translate }}</td>
                     </tr>
@@ -299,14 +299,16 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
         </div>
       }
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="!!resolvingDiscrepancy()"
         (visibleChange)="onResolveDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '32rem' }"
         [header]="'goodsReceipts.detail.resolveDialogTitle' | translate"
+        [saving]="resolving()"
+        [submitLabel]="'goodsReceipts.detail.resolve' | translate"
+        (submitted)="submitResolution()"
+        (cancelled)="closeResolveDialog()"
       >
-        <form [formGroup]="resolveForm" (ngSubmit)="submitResolution()" class="goods-receipt-detail__resolve-form">
+        <div [formGroup]="resolveForm" class="goods-receipt-detail__resolve-form">
           <label class="inventory-field" for="grn-resolution">
             {{ 'goodsReceipts.detail.resolution' | translate }}
             <p-select
@@ -322,19 +324,8 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
             {{ 'goodsReceipts.detail.resolutionNote' | translate }}
             <input id="grn-resolution-note" pInputText formControlName="resolutionNote" />
           </label>
-
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeResolveDialog()"
-            />
-            <p-button type="submit" [loading]="resolving()" [label]="'goodsReceipts.detail.resolve' | translate" />
-          </div>
-        </form>
-      </p-dialog>
+        </div>
+      </his-inventory-form-dialog>
     </his-inventory-page>
   `,
   styleUrl: './goods-receipt-detail.page.scss',
@@ -380,9 +371,13 @@ export class GoodsReceiptDetailPage {
     return STATUS_SEVERITY[status];
   }
 
-  /** Inspected stock is already in circulation, so it is corrected by adjustment, not by voiding. */
+  /**
+   * An inspected receipt can be voided too: the backend checks that every unit the inspection
+   * released is still on hand and refuses with the item and shortfall if not. That is a ledger
+   * question, so the gate here is only "not already void".
+   */
   protected canVoid(receipt: GoodsReceipt): boolean {
-    return receipt.status !== 'Voided' && receipt.status !== 'Inspected';
+    return receipt.status !== 'Voided';
   }
 
   protected openResolveDialog(discrepancy: ReceiptDiscrepancy): void {
@@ -435,7 +430,11 @@ export class GoodsReceiptDetailPage {
   protected async voidReceipt(receipt: GoodsReceipt): Promise<void> {
     const confirmed = await this.confirmDialogService.confirm({
       title: this.translate.instant('goodsReceipts.list.voidConfirmTitle'),
-      message: this.translate.instant('goodsReceipts.list.voidConfirmMessage'),
+      message: this.translate.instant(
+        receipt.status === 'Inspected' || receipt.status === 'PartiallyInspected'
+          ? 'goodsReceipts.list.voidInspectedConfirmMessage'
+          : 'goodsReceipts.list.voidConfirmMessage',
+      ),
       confirmLabel: this.translate.instant('goodsReceipts.list.voidConfirmLabel'),
       variant: 'danger',
     });

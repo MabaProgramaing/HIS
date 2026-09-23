@@ -65,10 +65,16 @@ public sealed class PatientMergeExecutor(ApplicationDbContext dbContext) : IPati
                 ? $"{Quote(schema)}.{Quote(tableName)}"
                 : Quote(tableName);
 
+            // EF1002 flags the interpolation, but the two patient ids travel as {0}/{1} placeholders and
+            // reach the server as DbParameters; the only interpolated text is the table and column name,
+            // read from the EF model above and never from a request. The identifiers cannot be
+            // parameterised -- no provider accepts a parameter where a table name goes.
+#pragma warning disable EF1002 // Risk of vulnerability to SQL injection.
             var count = await dbContext.Database.ExecuteSqlRawAsync(
                 $"UPDATE {qualifiedTable} SET {Quote(columnName)} = {{0}} WHERE {Quote(columnName)} = {{1}}",
                 [targetPatientId, sourcePatientId],
                 cancellationToken);
+#pragma warning restore EF1002
 
             if (count > 0)
                 moved[entityType.ClrType.Name] = count;
@@ -77,5 +83,10 @@ public sealed class PatientMergeExecutor(ApplicationDbContext dbContext) : IPati
         return moved;
     }
 
-    private static string Quote(string identifier) => $"\"{identifier}\"";
+    /// <summary>
+    /// Double-quotes an identifier, doubling any embedded quote as SQL requires. Model identifiers are
+    /// ours rather than a caller's, so this closes the escape rather than catching a live attack -- but
+    /// it costs nothing and makes the string above safe to read at face value.
+    /// </summary>
+    private static string Quote(string identifier) => $"\"{identifier.Replace("\"", "\"\"")}\"";
 }

@@ -6,13 +6,13 @@ import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ItemCategory, ItemTag, UnitOfMeasure } from '../items/item.models';
 import { ItemService } from '../items/item.service';
@@ -26,10 +26,10 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     ButtonModule,
     CardModule,
     CheckboxModule,
-    DialogModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
@@ -58,17 +58,19 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                 }
               </div>
 
-              <p-dialog
+              <his-inventory-form-dialog
                 [(visible)]="categoryDialogVisible"
-                (onHide)="cancelEditCategory()"
-                [modal]="true"
-                [style]="{ width: '28rem' }"
                 [header]="(editingCategoryId() ? 'itemMasterData.editCategory' : 'itemMasterData.newCategory') | translate"
+                [saving]="creatingCategory()"
+                [submitDisabled]="categoryForm.invalid"
+                [submitLabel]="(editingCategoryId() ? 'suppliers.list.saveChanges' : 'itemMasterData.addCategory') | translate"
+                (submitted)="saveCategory()"
+                (cancelled)="cancelEditCategory()"
               >
                 <p class="master-data-page__hint">
                   {{ 'itemMasterData.categoryDialogHint' | translate }}
                 </p>
-                <form [formGroup]="categoryForm" (ngSubmit)="saveCategory()" class="master-data-page__form">
+                <div [formGroup]="categoryForm" class="master-data-page__form">
                   @if (!editingCategoryId()) {
                     <label class="inventory-field">
                       {{ 'common.code' | translate }} <span class="master-data-page__required" aria-hidden="true">*</span>
@@ -83,20 +85,8 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                     {{ 'items.form.nameArLabel' | translate }}
                     <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="مستلزمات جراحية" />
                   </label>
-
-                  <div class="inventory-dialog-actions">
-                    @if (editingCategoryId()) {
-                      <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="categoryDialogVisible.set(false)" />
-                    }
-                    <p-button
-                      type="submit"
-                      [loading]="creatingCategory()"
-                      [disabled]="categoryForm.invalid"
-                      [label]="(editingCategoryId() ? 'suppliers.list.saveChanges' : 'itemMasterData.addCategory') | translate"
-                    />
-                  </div>
-                </form>
-              </p-dialog>
+                </div>
+              </his-inventory-form-dialog>
 
               <p-card>
                 <ng-template #header>
@@ -181,17 +171,19 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                 }
               </div>
 
-              <p-dialog
+              <his-inventory-form-dialog
                 [(visible)]="uomDialogVisible"
-                (onHide)="cancelEditUom()"
-                [modal]="true"
-                [style]="{ width: '28rem' }"
                 [header]="(editingUomId() ? 'itemMasterData.editUom' : 'itemMasterData.newUom') | translate"
+                [saving]="creatingUom()"
+                [submitDisabled]="uomForm.invalid"
+                [submitLabel]="(editingUomId() ? 'suppliers.list.saveChanges' : 'itemMasterData.addUom') | translate"
+                (submitted)="saveUom()"
+                (cancelled)="cancelEditUom()"
               >
                 <p class="master-data-page__hint">
                   {{ 'itemMasterData.uomDialogHint' | translate }}
                 </p>
-                <form [formGroup]="uomForm" (ngSubmit)="saveUom()" class="master-data-page__form">
+                <div [formGroup]="uomForm" class="master-data-page__form">
                   @if (!editingUomId()) {
                     <label class="inventory-field">
                       {{ 'common.code' | translate }} <span class="master-data-page__required" aria-hidden="true">*</span>
@@ -206,20 +198,8 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                     {{ 'items.form.nameArLabel' | translate }}
                     <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="صندوق" />
                   </label>
-
-                  <div class="inventory-dialog-actions">
-                    @if (editingUomId()) {
-                      <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="uomDialogVisible.set(false)" />
-                    }
-                    <p-button
-                      type="submit"
-                      [loading]="creatingUom()"
-                      [disabled]="uomForm.invalid"
-                      [label]="(editingUomId() ? 'suppliers.list.saveChanges' : 'itemMasterData.addUom') | translate"
-                    />
-                  </div>
-                </form>
-              </p-dialog>
+                </div>
+              </his-inventory-form-dialog>
 
               <p-card>
                 <ng-template #header>
@@ -304,17 +284,19 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                 }
               </div>
 
-              <p-dialog
+              <his-inventory-form-dialog
                 [(visible)]="tagDialogVisible"
-                (onHide)="cancelEditTag()"
-                [modal]="true"
-                [style]="{ width: '28rem' }"
                 [header]="(editingTagId() ? 'itemMasterData.editTag' : 'itemMasterData.newTag') | translate"
+                [saving]="creatingTag()"
+                [submitDisabled]="tagForm.invalid"
+                [submitLabel]="(editingTagId() ? 'suppliers.list.saveChanges' : 'itemMasterData.addTag') | translate"
+                (submitted)="saveTag()"
+                (cancelled)="cancelEditTag()"
               >
                 <p class="master-data-page__hint">
                   {{ 'itemMasterData.tagDialogHint' | translate }}
                 </p>
-                <form [formGroup]="tagForm" (ngSubmit)="saveTag()" class="master-data-page__form">
+                <div [formGroup]="tagForm" class="master-data-page__form">
                   <label class="inventory-field">
                     {{ 'common.name' | translate }} <span class="master-data-page__required" aria-hidden="true">*</span>
                     <input pInputText formControlName="name" [placeholder]="'itemMasterData.tagNamePlaceholder' | translate" />
@@ -324,20 +306,8 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                     {{ 'common.arabicName' | translate }}
                     <input pInputText formControlName="arabicName" class="gl-rtl-field" placeholder="مستلزمات جراحية" />
                   </label>
-
-                  <div class="inventory-dialog-actions">
-                    @if (editingTagId()) {
-                      <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="tagDialogVisible.set(false)" />
-                    }
-                    <p-button
-                      type="submit"
-                      [loading]="creatingTag()"
-                      [disabled]="tagForm.invalid"
-                      [label]="(editingTagId() ? 'suppliers.list.saveChanges' : 'itemMasterData.addTag') | translate"
-                    />
-                  </div>
-                </form>
-              </p-dialog>
+                </div>
+              </his-inventory-form-dialog>
 
               <p-card>
                 <ng-template #header>

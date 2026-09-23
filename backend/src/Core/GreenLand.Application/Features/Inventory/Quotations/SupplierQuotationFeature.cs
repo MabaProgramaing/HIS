@@ -2,6 +2,7 @@ using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -43,9 +44,13 @@ public sealed record CaptureSupplierQuotationCommand(
     Guid RequestForQuotationId, Guid SupplierId, string Currency, DateOnly? ValidFrom, DateOnly? ValidUntil,
     int? LeadTimeDays, string? PaymentTerms, string? DeliveryTerms, decimal? TaxPercent, decimal? DiscountPercent,
     string? SupplierReference, IReadOnlyList<CaptureQuotationLineInput> Lines)
-    : ICommand<Result<Guid>>, IRequirePermission
+    : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:quotations:write";
+
+    public string EntityName => "SupplierQuotation";
+
+    public string? Summary => $"Quotation captured from supplier {SupplierId} for RFQ {RequestForQuotationId}";
 }
 
 public sealed class CaptureSupplierQuotationCommandValidator : AbstractValidator<CaptureSupplierQuotationCommand>
@@ -129,9 +134,34 @@ public sealed record AwardQuotationLineInput(Guid QuotationLineId, string? Ratio
 /// </summary>
 public sealed record AwardQuotationLinesCommand(
     Guid QuotationId, IReadOnlyList<AwardQuotationLineInput> Lines, string? NotAwardedReason, bool AllowExpired = false)
-    : ICommand<Result>, IRequirePermission
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IAuditSummaryProvider
 {
     public string PermissionCode => "inventory:quotations:award";
+
+    public string EntityName => "SupplierQuotation";
+
+    public string? EntityId => QuotationId.ToString();
+
+    public string? Summary => $"{Lines.Count} line(s) awarded on quotation {QuotationId}";
+
+    /// <summary>The award as it stands after this command: the lines now awarded and what they are worth.</summary>
+    public async Task<string?> SummarizeAsync(IApplicationDbContext dbContext, CancellationToken cancellationToken)
+    {
+        var quotation = await dbContext.SupplierQuotations.AsNoTracking()
+            .Where(q => q.Id == QuotationId)
+            .Select(q => new
+            {
+                q.Number,
+                q.Currency,
+                Awarded = q.Lines.Where(l => l.AwardState == QuotationLineAwardState.Awarded).Select(l => new { l.Quantity, l.UnitPrice }).ToList(),
+                SupplierName = dbContext.Suppliers.Where(s => s.Id == q.SupplierId).Select(s => s.Name).FirstOrDefault(),
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return quotation is null
+            ? null
+            : $"Quotation {quotation.Number} from {quotation.SupplierName ?? "unknown supplier"}: {Lines.Count} line(s) awarded now, {quotation.Awarded.Count} awarded in total worth {quotation.Awarded.Sum(l => l.Quantity * l.UnitPrice):0.00} {quotation.Currency}".TrimEnd();
+    }
 }
 
 public sealed class AwardQuotationLinesCommandHandler(
@@ -259,7 +289,7 @@ public sealed class GetSupplierQuotationByIdQueryHandler(IApplicationDbContext d
 }
 
 public sealed record ListRfqQuotationsQuery(Guid RequestForQuotationId)
-    : IQuery<Result<IReadOnlyList<SupplierQuotationDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<SupplierQuotationDto>>>, IRequirePermission, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:quotations:read";
 }
@@ -389,13 +419,14 @@ public sealed class GetQuotationComparisonQueryHandler(IApplicationDbContext dbC
     private static async Task<Dictionary<Guid, (decimal? OnTimeRate, int ReceiptCount)>> BuildDeliveryHistoryAsync(
         IApplicationDbContext dbContext, IReadOnlyList<Guid> supplierIds, CancellationToken cancellationToken)
     {
-        var receipts = await dbContext.GoodsReceipts.AsNoTracking()
+        // A COUNT per supplier, not a row per receipt.
+        var receiptsBySupplier = await dbContext.GoodsReceipts.AsNoTracking()
             .Join(dbContext.PurchaseOrders.AsNoTracking(), g => g.PurchaseOrderId, p => p.Id, (g, p) => p.SupplierId)
             .Where(supplierId => supplierIds.Contains(supplierId))
+            .GroupBy(supplierId => supplierId)
+            .Select(g => new { SupplierId = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
 
-        return receipts
-            .GroupBy(supplierId => supplierId)
-            .ToDictionary(g => g.Key, g => ((decimal?)null, g.Count()));
+        return receiptsBySupplier.ToDictionary(r => r.SupplierId, r => ((decimal?)null, r.Count));
     }
 }

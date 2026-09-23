@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Events;
 using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Pharmacy;
 using GreenLand.Domain.Events;
@@ -25,7 +26,8 @@ internal static class PharmacyOrderIntake
         IApplicationDbContext dbContext,
         Guid medicationOrderId,
         DateTimeOffset receivedAt,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IPharmacyReservationService? reservations = null)
     {
         var order = await dbContext.MedicationOrders.AsNoTracking()
             .FirstOrDefaultAsync(o => o.Id == medicationOrderId, cancellationToken);
@@ -33,12 +35,13 @@ internal static class PharmacyOrderIntake
         if (order is null)
             return;
 
-        var conceptId = order.MedicationDefinitionId is { } definitionId
+        var concept = order.MedicationDefinitionId is { } definitionId
             ? await dbContext.MedicationConcepts.AsNoTracking()
                 .Where(c => c.MedicationDefinitionId == definitionId && c.IsActive)
-                .Select(c => (Guid?)c.Id)
+                .Select(c => new { c.Id, c.AntimicrobialLevel })
                 .FirstOrDefaultAsync(cancellationToken)
             : null;
+        var conceptId = concept?.Id;
 
         var display = BuildDisplay(order);
 
@@ -47,7 +50,7 @@ internal static class PharmacyOrderIntake
 
         if (existing is null)
         {
-            dbContext.PharmacyOrders.Add(PharmacyOrder.Create(
+            var created = PharmacyOrder.Create(
                 order.Id,
                 order.PatientId,
                 order.EncounterId,
@@ -61,7 +64,13 @@ internal static class PharmacyOrderIntake
                 order.DoseUnitItemId,
                 order.Frequency,
                 order.EndDate,
-                instructions: order.Instructions));
+                instructions: order.Instructions);
+
+            // Stewardship hears about a restricted antimicrobial the moment it enters the queue (spec §23).
+            if (concept is not null)
+                created.RaiseRestrictedAntimicrobialRequested(concept.AntimicrobialLevel);
+
+            dbContext.PharmacyOrders.Add(created);
 
             return;
         }
@@ -70,7 +79,12 @@ internal static class PharmacyOrderIntake
         // has already been dispensed intact (spec §15).
         if (order.Status is MedicationOrderStatus.Discontinued or MedicationOrderStatus.Cancelled)
         {
-            existing.Cancel();
+            existing.Cancel(receivedAt);
+
+            // Stock held for an order nobody will dispense goes back to the shelf (spec §8.1; HIS-074).
+            if (reservations is not null)
+                await reservations.ReleaseForOrderAsync(existing, expired: false, cancellationToken);
+
             return;
         }
 
@@ -81,6 +95,7 @@ internal static class PharmacyOrderIntake
             return;
 
         existing.ApplyAmendment(
+            receivedAt,
             display,
             order.Route,
             order.StartDate,
@@ -136,14 +151,14 @@ public sealed class MedicationOrderPrescribedPharmacyIntakeHandler(
 /// (spec §15). Amendments to dose/route/frequency reach pharmacy through the same path.
 /// </summary>
 public sealed class MedicationOrderStatusChangedPharmacyIntakeHandler(
-    IApplicationDbContext dbContext, IDateTimeProvider clock)
+    IApplicationDbContext dbContext, IDateTimeProvider clock, IPharmacyReservationService reservations)
     : INotificationHandler<DomainEventNotification<MedicationOrderStatusChangedDomainEvent>>
 {
     public async Task Handle(
         DomainEventNotification<MedicationOrderStatusChangedDomainEvent> notification, CancellationToken cancellationToken)
     {
         await PharmacyOrderIntake.SyncAsync(
-            dbContext, notification.DomainEvent.MedicationOrderId, clock.UtcNow, cancellationToken);
+            dbContext, notification.DomainEvent.MedicationOrderId, clock.UtcNow, cancellationToken, reservations);
 
         await dbContext.SaveChangesAsync(cancellationToken);
     }

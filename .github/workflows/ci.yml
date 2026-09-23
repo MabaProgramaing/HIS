@@ -1,0 +1,194 @@
+# Build and test on every push, so a commit on any branch carries a green (or red) check instead
+# of only a LOG line from a 30–50 minute local run. Three jobs: the backend against a real Postgres
+# service container (PostgresFixture creates one database per test from a template), the two
+# inventory-facing frontend projects, and -- once both are green -- the two images the deploy ships,
+# built as deploy.yml builds them and thrown away. `deploy.yml` (push to main) is untouched by this file.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - '.github/workflows/ci.yml'
+  workflow_dispatch:
+    inputs:
+      full_tests:
+        description: 'Also run the whole Application suite (every module, ~40 min)'
+        type: boolean
+        default: true
+
+# One run per branch at a time; a newer push cancels the older run's queue.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+
+jobs:
+  backend:
+    name: Backend · Release build, Domain + Inventory tests
+    runs-on: self-hosted
+    timeout-minutes: 60
+    services:
+      postgres:
+        # The same major the stack runs (docker-compose.yml: postgres:18); the fixture applies all
+        # migrations to a template database and copies it per test.
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # What PostgresFixture reads (TestDoubles/PostgresFixture.cs); [RequiresPostgresFact] tests
+      # skip instead of failing when this server is unreachable, so a red job here is a real failure.
+      GREENLAND_TEST_POSTGRES: 'Host=localhost;Port=5432;Username=postgres;Password=postgres;Include Error Detail=true'
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('backend/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Restore
+        run: dotnet restore GreenLand.slnx
+
+      - name: Build (Release)
+        run: dotnet build GreenLand.slnx -c Release --no-restore
+
+      - name: Domain tests
+        run: dotnet test tests/GreenLand.Domain.Tests -c Release --no-build --logger "trx;LogFileName=domain.trx" --results-directory TestResults
+
+      - name: API tests
+        run: dotnet test tests/GreenLand.API.Tests -c Release --no-build --logger "trx;LogFileName=api.trx" --results-directory TestResults
+
+      - name: Application tests (Inventory)
+        run: >-
+          dotnet test tests/GreenLand.Application.Tests -c Release --no-build
+          --filter "FullyQualifiedName~Inventory"
+          --logger "trx;LogFileName=application-inventory.trx" --results-directory TestResults
+
+      - name: Application tests (whole suite, manual runs only)
+        if: github.event_name == 'workflow_dispatch' && inputs.full_tests
+        run: >-
+          dotnet test tests/GreenLand.Application.Tests -c Release --no-build
+          --logger "trx;LogFileName=application-full.trx" --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-results
+          path: backend/TestResults/*.trx
+          if-no-files-found: ignore
+
+  frontend:
+    name: Frontend · his-shared + his-inventory lint, test, build
+    runs-on: self-hosted
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      # Node 24 / npm 11: the version the lock file is maintained with locally. npm 10 (Node 22) read
+      # the same lock as out of sync ("Missing: yaml@2.9.1") and refused npm ci.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint and unit tests
+        run: npx nx run-many -t lint test -p his-shared his-inventory
+
+      - name: Production build
+        run: npx nx build his-inventory --configuration=production
+
+  # The two images deploy.yml ships, built the same way (same -f, same context, same domain
+  # substitution) but never pushed or saved. Before this (HIS-048) a Dockerfile, base-image or
+  # packaging error on a feature branch first surfaced at the eventual merge to main, in the deploy.
+  images:
+    name: Images · api + frontend build as the deploy does
+    runs-on: self-hosted
+    needs: [backend, frontend]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      # deploy.yml rewrites the baked-in domain before building; the same step with a throwaway
+      # host keeps the build path identical without pretending to be the staging box.
+      - name: Substitute a throwaway public host in frontend source (as the deploy does)
+        working-directory: frontend
+        run: grep -rl 'his.greenland.com' --include=environment.ts . | xargs -r sed -i "s#his.greenland.com#ci.example.invalid#g"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build the API image
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          file: backend/src/Presentation/GreenLand.API/Dockerfile
+          tags: greenland-his-api:ci
+          push: false
+          load: true
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+
+      - name: Build the frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          tags: greenland-his-frontend:ci
+          push: false
+          load: false
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,scope=frontend,mode=max
+
+      # Startup validation must run inside the image: with no connection string the API has to
+      # stop on its own with the configuration error, not hang, and not serve. (Program.cs logs the
+      # fatal and returns normally, so the exit code is 0 either way; the log line is the check.)
+      - name: Smoke · the API image refuses to start without configuration
+        run: |
+          docker run -d --name api-smoke -e ASPNETCORE_ENVIRONMENT=Production greenland-his-api:ci
+          for i in $(seq 1 30); do
+            [ "$(docker inspect -f '{{.State.Running}}' api-smoke)" = "false" ] && break
+            sleep 2
+          done
+          echo "--- container log ---"
+          docker logs api-smoke 2>&1 | tail -40
+          if [ "$(docker inspect -f '{{.State.Running}}' api-smoke)" != "false" ]; then
+            echo "::error::the API kept running for 60 s with no connection string"
+            docker rm -f api-smoke
+            exit 1
+          fi
+          if ! docker logs api-smoke 2>&1 | grep -q "failed to start"; then
+            echo "::error::the API stopped, but not with the startup-validation fatal"
+            exit 1
+          fi
+          docker rm -f api-smoke

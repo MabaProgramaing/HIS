@@ -1,10 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, SelectComponent, SkeletonComponent, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
-import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -15,7 +14,7 @@ import { SuccessionPlanService } from './succession-plans.service';
 @Component({
   selector: 'his-hr-succession-plan-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, SelectComponent, SkeletonComponent, ReactiveFormsModule, FormsModule, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -40,13 +39,35 @@ import { SuccessionPlanService } from './succession-plans.service';
             </div>
           </div>
 
-          <section class="contract-form__card">
-            <div class="contract-form__section-title">{{ 'successionPlans.fields.currentHolder' | translate }}</div>
-            <div class="contract-form__row">
-              <label class="master-data-page__field" for="succession-current-holder-input">
-                {{ 'successionPlans.fields.currentHolder' | translate }}
-                <p-select
-                  inputId="succession-current-holder-input"
+          <div class="contract-form__tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              class="contract-form__tab"
+              [class.contract-form__tab--active]="activeTab() === 'overview'"
+              (click)="activeTab.set('overview')"
+            >
+              <i class="pi pi-eye" aria-hidden="true"></i>
+              {{ 'successionPlans.detail.tabs.overview' | translate }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="contract-form__tab"
+              [class.contract-form__tab--active]="activeTab() === 'candidates'"
+              (click)="activeTab.set('candidates')"
+            >
+              <i class="pi pi-users" aria-hidden="true"></i>
+              {{ 'successionPlans.detail.tabs.candidates' | translate }}
+            </button>
+          </div>
+
+          @if (activeTab() === 'overview') {
+            <section class="contract-form__card">
+              <div class="contract-form__section-title">{{ 'successionPlans.fields.currentHolder' | translate }}</div>
+              <div class="contract-form__row">
+                <gl-select
+                  [label]="'successionPlans.fields.currentHolder' | translate"
                   [(ngModel)]="currentHolderInput"
                   [ngModelOptions]="{ standalone: true }"
                   [options]="employees()"
@@ -55,167 +76,150 @@ import { SuccessionPlanService } from './succession-plans.service';
                   [placeholder]="'successionPlans.fields.vacantPlaceholder' | translate"
                   [showClear]="true"
                   [filter]="true"
-                  fluid
                 />
-              </label>
-              <gl-button [loading]="savingHolder()" (pressed)="saveCurrentHolder()">{{ 'successionPlans.detail.saveCurrentHolderButton' | translate }}</gl-button>
-            </div>
-          </section>
+                <gl-button [loading]="savingHolder()" (pressed)="saveCurrentHolder()">{{ 'successionPlans.detail.saveCurrentHolderButton' | translate }}</gl-button>
+              </div>
+            </section>
 
-          <section class="contract-form__card">
-            <div class="contract-form__section-title">{{ 'successionPlans.fields.riskOfVacancy' | translate }}</div>
-            <div class="contract-form__row">
-              <label class="master-data-page__field" for="succession-risk-input">
-                {{ 'successionPlans.detail.riskLevel' | translate }}
-                <p-select
-                  inputId="succession-risk-input"
+            <section class="contract-form__card">
+              <div class="contract-form__section-title">{{ 'successionPlans.fields.riskOfVacancy' | translate }}</div>
+              <div class="contract-form__row">
+                <gl-select
+                  [label]="'successionPlans.detail.riskLevel' | translate"
                   [(ngModel)]="riskInput"
                   [ngModelOptions]="{ standalone: true }"
                   [options]="riskLevels()"
                   optionLabel="label"
                   optionValue="value"
-                  fluid
                 />
-              </label>
-              <gl-input [label]="'successionPlans.fields.notes' | translate" [(ngModel)]="riskNotesInput" [ngModelOptions]="{ standalone: true }" [placeholder]="'successionPlans.fields.optionalPlaceholder' | translate" />
-            </div>
-            <div class="master-data-page__form-actions">
-              <gl-button [loading]="savingRisk()" (pressed)="saveRisk()">{{ 'successionPlans.detail.saveRiskButton' | translate }}</gl-button>
-            </div>
-          </section>
+                <gl-input [label]="'successionPlans.fields.notes' | translate" [(ngModel)]="riskNotesInput" [ngModelOptions]="{ standalone: true }" [placeholder]="'successionPlans.fields.optionalPlaceholder' | translate" />
+              </div>
+              <div class="master-data-page__form-actions">
+                <gl-button [loading]="savingRisk()" (pressed)="saveRisk()">{{ 'successionPlans.detail.saveRiskButton' | translate }}</gl-button>
+              </div>
+            </section>
+          }
 
-          <section class="contract-form__card">
-            <div class="contract-form__section-title">{{ 'successionPlans.detail.addCandidateTitle' | translate }}</div>
-            <form [formGroup]="candidateForm" (ngSubmit)="addCandidate(p)" class="master-data-page__form">
-              <label class="master-data-page__field" for="succession-employee-id">
-                {{ 'successionPlans.fields.employee' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="succession-employee-id"
+          @if (activeTab() === 'candidates') {
+            <section class="contract-form__card">
+              <div class="contract-form__section-title">{{ 'successionPlans.detail.addCandidateTitle' | translate }}</div>
+              <form [formGroup]="candidateForm" (ngSubmit)="addCandidate(p)" class="master-data-page__form">
+                <gl-select
+                  [label]="'successionPlans.fields.employee' | translate"
                   formControlName="employeeId"
+                  [required]="true"
                   [options]="employees()"
                   optionLabel="fullName"
                   optionValue="id"
                   [placeholder]="'successionPlans.detail.selectEmployeePlaceholder' | translate"
                   [filter]="true"
-                  fluid
                 />
-              </label>
-              <div class="contract-form__row">
-                <label class="master-data-page__field" for="succession-readiness-level">
-                  {{ 'successionPlans.fields.readiness' | translate }}
-                  <p-select
-                    inputId="succession-readiness-level"
+                <div class="contract-form__row">
+                  <gl-select
+                    [label]="'successionPlans.fields.readiness' | translate"
                     formControlName="readinessLevel"
                     [options]="readinessLevels()"
                     optionLabel="label"
                     optionValue="value"
-                    fluid
                   />
-                </label>
-                <label class="master-data-page__field" for="succession-potential-rating">
-                  {{ 'successionPlans.fields.potential' | translate }}
-                  <p-select
-                    inputId="succession-potential-rating"
+                  <gl-select
+                    [label]="'successionPlans.fields.potential' | translate"
                     formControlName="potentialRating"
                     [options]="potentialRatings()"
                     optionLabel="label"
                     optionValue="value"
-                    fluid
                   />
-                </label>
-              </div>
-              <label class="master-data-page__field" for="succession-retention-risk">
-                {{ 'successionPlans.fields.retentionRisk' | translate }}
-                <p-select
-                  inputId="succession-retention-risk"
+                </div>
+                <gl-select
+                  [label]="'successionPlans.fields.retentionRisk' | translate"
                   formControlName="retentionRisk"
                   [options]="riskLevels()"
                   optionLabel="label"
                   optionValue="value"
-                  fluid
                 />
-              </label>
-              <gl-input [label]="'successionPlans.fields.developmentNeeds' | translate" formControlName="developmentNeeds" [placeholder]="'successionPlans.fields.optionalPlaceholder' | translate" />
-              <div class="master-data-page__form-actions">
-                <gl-button [loading]="addingCandidate()" [disabled]="candidateForm.invalid" (pressed)="addCandidate(p)">{{ 'successionPlans.detail.addCandidateTitle' | translate }}</gl-button>
-              </div>
-            </form>
-          </section>
+                <gl-input [label]="'successionPlans.fields.developmentNeeds' | translate" formControlName="developmentNeeds" [placeholder]="'successionPlans.fields.optionalPlaceholder' | translate" />
+                <div class="master-data-page__form-actions">
+                  <gl-button [loading]="addingCandidate()" [disabled]="candidateForm.invalid" (pressed)="addCandidate(p)">{{ 'successionPlans.detail.addCandidateTitle' | translate }}</gl-button>
+                </div>
+              </form>
+            </section>
 
-          <section class="contract-form__card">
-            <div class="contract-form__section-title">{{ 'successionPlans.detail.candidatesTitle' | translate }}</div>
-            <p-table [value]="p.candidates" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'successionPlans.fields.employee' | translate }}</th>
-                  <th>{{ 'successionPlans.fields.readiness' | translate }}</th>
-                  <th>{{ 'successionPlans.fields.potential' | translate }}</th>
-                  <th>{{ 'successionPlans.fields.retentionRisk' | translate }}</th>
-                  <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-c>
-                <tr>
-                  <td>{{ c.employeeName }}</td>
-                  <td>{{ readinessLevelLabel(c.readinessLevel) }}</td>
-                  <td>{{ potentialRatingLabel(c.potentialRating) }}</td>
-                  <td>{{ riskLevelLabel(c.retentionRisk) }}</td>
-                  <td class="master-data-page__actions-col">
-                    <gl-button variant="ghost" (pressed)="editCandidate(c)">{{ 'successionPlans.detail.editButton' | translate }}</gl-button>
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="5" class="privilege-detail__empty">{{ 'successionPlans.detail.noCandidates' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            <section class="contract-form__card">
+              <div class="contract-form__section-title">{{ 'successionPlans.detail.candidatesTitle' | translate }}</div>
+              <p-table [value]="p.candidates" [rowHover]="true">
+                <ng-template #header>
+                  <tr>
+                    <th>{{ 'successionPlans.fields.employee' | translate }}</th>
+                    <th>{{ 'successionPlans.fields.readiness' | translate }}</th>
+                    <th>{{ 'successionPlans.fields.potential' | translate }}</th>
+                    <th>{{ 'successionPlans.fields.retentionRisk' | translate }}</th>
+                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-c>
+                  <tr>
+                    <td>{{ c.employeeName }}</td>
+                    <td>{{ readinessLevelLabel(c.readinessLevel) }}</td>
+                    <td>{{ potentialRatingLabel(c.potentialRating) }}</td>
+                    <td>{{ riskLevelLabel(c.retentionRisk) }}</td>
+                    <td class="master-data-page__actions-col">
+                      <gl-button variant="ghost" (pressed)="editCandidate(c)">{{ 'successionPlans.detail.editButton' | translate }}</gl-button>
+                    </td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr><td colspan="5" class="privilege-detail__empty">{{ 'successionPlans.detail.noCandidates' | translate }}</td></tr>
+                </ng-template>
+              </p-table>
 
-            @if (editingCandidate(); as ec) {
-              <h3 class="master-data-page__card-title">{{ 'successionPlans.detail.editAssessmentTitle' | translate }} — {{ ec.employeeName }}</h3>
-              <form [formGroup]="editForm" (ngSubmit)="saveCandidateAssessment(ec)" class="master-data-page__form">
-                <div class="contract-form__row">
-                  <label class="master-data-page__field" for="succession-readiness-level-2">
-                    {{ 'successionPlans.fields.readiness' | translate }}
-                    <p-select
-                      inputId="succession-readiness-level-2"
+              @if (editingCandidate(); as ec) {
+                <h3 class="master-data-page__card-title">{{ 'successionPlans.detail.editAssessmentTitle' | translate }} — {{ ec.employeeName }}</h3>
+                <form [formGroup]="editForm" (ngSubmit)="saveCandidateAssessment(ec)" class="master-data-page__form">
+                  <div class="contract-form__row">
+                    <gl-select
+                      [label]="'successionPlans.fields.readiness' | translate"
                       formControlName="readinessLevel"
                       [options]="readinessLevels()"
                       optionLabel="label"
                       optionValue="value"
-                      fluid
                     />
-                  </label>
-                  <label class="master-data-page__field" for="succession-potential-rating-2">
-                    {{ 'successionPlans.fields.potential' | translate }}
-                    <p-select
-                      inputId="succession-potential-rating-2"
+                    <gl-select
+                      [label]="'successionPlans.fields.potential' | translate"
                       formControlName="potentialRating"
                       [options]="potentialRatings()"
                       optionLabel="label"
                       optionValue="value"
-                      fluid
                     />
-                  </label>
-                </div>
-                <label class="master-data-page__field" for="succession-retention-risk-2">
-                  {{ 'successionPlans.fields.retentionRisk' | translate }}
-                  <p-select
-                    inputId="succession-retention-risk-2"
+                  </div>
+                  <gl-select
+                    [label]="'successionPlans.fields.retentionRisk' | translate"
                     formControlName="retentionRisk"
                     [options]="riskLevels()"
                     optionLabel="label"
                     optionValue="value"
-                    fluid
                   />
-                </label>
-                <gl-input [label]="'successionPlans.fields.developmentNeeds' | translate" formControlName="developmentNeeds" [placeholder]="'successionPlans.fields.optionalPlaceholder' | translate" />
-                <div class="master-data-page__form-actions">
-                  <gl-button variant="secondary" (pressed)="cancelEditCandidate()">{{ 'common.cancel' | translate }}</gl-button>
-                  <gl-button [loading]="savingCandidateAssessment()" (pressed)="saveCandidateAssessment(ec)">{{ 'successionPlans.detail.saveAssessmentButton' | translate }}</gl-button>
-                </div>
-              </form>
-            }
-          </section>
+                  <gl-input [label]="'successionPlans.fields.developmentNeeds' | translate" formControlName="developmentNeeds" [placeholder]="'successionPlans.fields.optionalPlaceholder' | translate" />
+                  <div class="master-data-page__form-actions">
+                    <gl-button variant="secondary" (pressed)="cancelEditCandidate()">{{ 'common.cancel' | translate }}</gl-button>
+                    <gl-button [loading]="savingCandidateAssessment()" (pressed)="saveCandidateAssessment(ec)">{{ 'successionPlans.detail.saveAssessmentButton' | translate }}</gl-button>
+                  </div>
+                </form>
+              }
+            </section>
+          }
+        </div>
+      } @else {
+        <div class="contract-form">
+          <div class="contract-form__card">
+            <gl-skeleton height="1.75rem" width="14rem" />
+            <gl-skeleton height="1rem" width="20rem" />
+          </div>
+          <div class="contract-form__card">
+            <gl-skeleton height="1.25rem" width="10rem" />
+            <gl-skeleton height="1rem" />
+            <gl-skeleton height="1rem" />
+            <gl-skeleton height="1rem" width="60%" />
+          </div>
         </div>
       }
     </gl-app-shell-layout>
@@ -243,6 +247,7 @@ export class SuccessionPlanDetailPage {
     return POTENTIAL_RATINGS.map((r) => ({ value: r.value, label: this.translate.instant(`successionPlans.potentialRatings.${r.translationKey}`) }));
   });
 
+  protected readonly activeTab = signal<'overview' | 'candidates'>('overview');
   protected readonly plan = signal<SuccessionPlan | null>(null);
   protected readonly employees = signal<Employee[]>([]);
   protected readonly actionLoading = signal(false);

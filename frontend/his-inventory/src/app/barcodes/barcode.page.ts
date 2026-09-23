@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild, ElementRef } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
@@ -14,6 +14,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
@@ -37,10 +38,10 @@ import { BarcodeService } from './barcode.service';
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     DecimalPipe,
     ButtonModule,
     CheckboxModule,
-    DialogModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
@@ -283,14 +284,15 @@ import { BarcodeService } from './barcode.service';
         </p-tabs>
       </his-inventory-page>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="addCodeOpen()"
         (visibleChange)="onAddCodeVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '30rem' }"
         [header]="'barcodes.addCode' | translate"
+        [submitDisabled]="codeForm.invalid"
+        (submitted)="submitCode()"
+        (cancelled)="closeAddCode()"
       >
-        <form [formGroup]="codeForm" (ngSubmit)="submitCode()" class="barcodes__form">
+        <div [formGroup]="codeForm" class="barcodes__form">
           <label class="inventory-field" for="bc-item">
             {{ 'common.item' | translate }}
             <p-select
@@ -333,28 +335,18 @@ import { BarcodeService } from './barcode.service';
             <p-checkbox inputId="bc-primary" formControlName="isPrimary" [binary]="true" />
             {{ 'barcodes.isPrimary' | translate }}
           </label>
+        </div>
+      </his-inventory-form-dialog>
 
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeAddCode()"
-            />
-            <p-button type="submit" [disabled]="codeForm.invalid" [label]="'common.save' | translate" />
-          </div>
-        </form>
-      </p-dialog>
-
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="addTemplateOpen()"
         (visibleChange)="onAddTemplateVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '32rem' }"
         [header]="'barcodes.addTemplate' | translate"
+        [submitDisabled]="templateForm.invalid"
+        (submitted)="submitTemplate()"
+        (cancelled)="closeAddTemplate()"
       >
-        <form [formGroup]="templateForm" (ngSubmit)="submitTemplate()" class="barcodes__form">
+        <div [formGroup]="templateForm" class="barcodes__form">
           <label class="inventory-field" for="lt-code">
             {{ 'barcodes.code' | translate }}
             <input id="lt-code" pInputText formControlName="code" />
@@ -417,19 +409,8 @@ import { BarcodeService } from './barcode.service';
           <p-message severity="info" [closable]="false">
             {{ 'barcodes.gs1Hint' | translate }}
           </p-message>
-
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeAddTemplate()"
-            />
-            <p-button type="submit" [disabled]="templateForm.invalid" [label]="'common.save' | translate" />
-          </div>
-        </form>
-      </p-dialog>
+        </div>
+      </his-inventory-form-dialog>
       `,
   styleUrl: './barcode.page.scss',
 })
@@ -440,6 +421,7 @@ export class BarcodePage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly route = inject(ActivatedRoute);
   protected readonly permissionService = inject(PermissionService);
 
   private readonly scanInput = viewChild<ElementRef<HTMLInputElement>>('scanInput');
@@ -498,6 +480,18 @@ export class BarcodePage {
 
   constructor() {
     this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
+
+    // Item 360's "Print label" (HIS-064): the tab and the item come in the URL.
+    const params = this.route.snapshot.queryParamMap;
+    const itemId = params.get('itemId');
+    if (itemId) {
+      this.itemFilter.set(itemId);
+      this.codeForm.patchValue({ itemId });
+    }
+    const tab = params.get('tab');
+    if (tab) {
+      this.onTabChange(tab);
+    }
   }
 
   protected onTabChange(value: string | number | undefined): void {

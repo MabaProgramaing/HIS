@@ -100,7 +100,9 @@ import { AuditLogService } from './audit-log.service';
               <tr>
                 <td>{{ entry.occurredAtUtc | date: 'medium' }}</td>
                 <td>{{ entry.userName || '—' }}</td>
-                <td><span class="audit-log__action">{{ entry.action }}</span></td>
+                <td>
+                  <span class="audit-log__action" [title]="entry.action">{{ actionLabel(entry.action) }}</span>
+                </td>
                 <td>
                   @if (entry.entityName) {
                     <span class="audit-log__code">{{ entry.entityName }}</span>
@@ -158,6 +160,13 @@ export class AuditLogPage {
   private readonly auditLogService = inject(AuditLogService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+
+  /** The action code as words where the catalogue has them (HIS-045); the raw code otherwise, and always in the tooltip. */
+  protected actionLabel(action: string): string {
+    const key = `auditLog.actions.${action}`;
+    const label = this.translate.instant(key);
+    return label === key ? action : label;
+  }
 
   protected readonly entries = signal<AuditLogEntry[]>([]);
   protected readonly loading = signal(false);

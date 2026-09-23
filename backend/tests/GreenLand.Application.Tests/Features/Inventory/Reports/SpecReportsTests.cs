@@ -9,9 +9,9 @@ namespace GreenLand.Application.Tests.Features.Inventory.Reports;
 /// The four §38 reports that had no implementation: Stock Aging, Inventory Turnover, Purchase
 /// Analysis and Open Commitments.
 /// </summary>
-public class SpecReportsTests : IDisposable
+public class SpecReportsTests : IAsyncLifetime
 {
-    private readonly SqliteInMemoryFixture _fixture = new();
+    private readonly PostgresFixture _fixture = new();
     private readonly Guid _categoryId;
     private readonly Guid _uomId;
     private readonly Guid _warehouseId;
@@ -78,7 +78,7 @@ public class SpecReportsTests : IDisposable
 
     // ---- Stock Aging ------------------------------------------------------------------------------
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task StockAging_ValuesStockAtTheMaintainedAverage()
     {
         SeedBalance(100m);
@@ -97,7 +97,7 @@ public class SpecReportsTests : IDisposable
         Assert.Equal(200m, line.TotalValue);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task StockAging_PutsFreshStockInTheYoungestBucket()
     {
         SeedBalance(50m);
@@ -112,7 +112,7 @@ public class SpecReportsTests : IDisposable
         Assert.Equal(50m, line.Buckets.Single(b => b.Label == "0-30").Quantity);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task StockAging_AgesQuantityNoReceiptExplainsIntoTheOldestBucket()
     {
         // An opening balance loaded before the ledger, or a positive adjustment. Dropping it would
@@ -126,7 +126,7 @@ public class SpecReportsTests : IDisposable
         Assert.Equal(80m, line.Buckets.Single(b => b.Label == "365+").Quantity);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task StockAging_ReportsUnknownValueRatherThanZeroForUncostedStock()
     {
         SeedBalance(80m);
@@ -148,7 +148,7 @@ public class SpecReportsTests : IDisposable
         return (today.AddDays(-30), today.AddDays(1));
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Turnover_IsConsumptionOverAverageStockHeld()
     {
         SeedBalance(50m);
@@ -163,7 +163,7 @@ public class SpecReportsTests : IDisposable
         Assert.Equal(2m, line.TurnoverRatio);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Turnover_IsNullRatherThanZeroWhenNothingWasStocked()
     {
         // "Not stocked" and "stocked but never moved" are different findings; reporting both as zero
@@ -178,7 +178,7 @@ public class SpecReportsTests : IDisposable
         Assert.Null(line.TurnoverRatio);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Turnover_ReportsZeroForStockThatNeverMoved()
     {
         SeedBalance(50m);
@@ -192,7 +192,7 @@ public class SpecReportsTests : IDisposable
         Assert.Null(line.DaysOfStockRemaining);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Turnover_RejectsAPeriodThatEndsBeforeItStarts()
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -205,7 +205,7 @@ public class SpecReportsTests : IDisposable
 
     // ---- Purchase Analysis ------------------------------------------------------------------------
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task PurchaseAnalysis_TotalsValueBySupplier()
     {
         SeedApprovedOrder(100m, 2.5m);
@@ -220,7 +220,7 @@ public class SpecReportsTests : IDisposable
         Assert.Equal(1, line.OrderCount);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task PurchaseAnalysis_WeightsTheAveragePriceByQuantity()
     {
         // A single large line should move the average more than a small one; a plain mean of the
@@ -236,7 +236,7 @@ public class SpecReportsTests : IDisposable
         Assert.Equal(2m, line.AverageUnitPrice);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task PurchaseAnalysis_ReportsNoAveragePriceWhenNoLineWasPriced()
     {
         SeedApprovedOrder(100m, null);
@@ -252,7 +252,7 @@ public class SpecReportsTests : IDisposable
 
     // ---- Open Commitments -------------------------------------------------------------------------
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task OpenCommitments_ReportsWhatHasNotArrived()
     {
         SeedApprovedOrder(100m, 2m, received: 30m);
@@ -266,7 +266,7 @@ public class SpecReportsTests : IDisposable
         Assert.Equal(1, result.Value.OpenPurchaseOrderCount);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task OpenCommitments_ExcludesAFullyReceivedLine()
     {
         SeedApprovedOrder(100m, 2m, received: 100m);
@@ -277,7 +277,7 @@ public class SpecReportsTests : IDisposable
         Assert.Empty(result.Value.Lines);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task OpenCommitments_ExcludesADraftOrder()
     {
         // Nothing is committed until the order is approved.
@@ -292,5 +292,7 @@ public class SpecReportsTests : IDisposable
         Assert.Empty(result.Value.Lines);
     }
 
-    public void Dispose() => _fixture.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => _fixture.DisposeAsync().AsTask();
 }

@@ -20,8 +20,16 @@ public static class PharmacyEventTypes
     public const string DispenseFinalized = "Pharmacy.Dispense.Finalized.v1";
     public const string DispenseLineCharged = "Pharmacy.DispenseLine.Charged.v1";
     public const string DispenseDelivered = "Pharmacy.Dispense.Delivered.v1";
+    public const string DispenseReversed = "Pharmacy.Dispense.Reversed.v1";
+    public const string DispenseLineChargeReversed = "Pharmacy.DispenseLine.ChargeReversed.v1";
     public const string MedicationReturned = "Pharmacy.Medication.Returned.v1";
     public const string MedicationWasted = "Pharmacy.Medication.Wasted.v1";
+
+    // Alertable events (HIS-057): routed to people through the shared alert rules, not to systems.
+    public const string RecallFollowUpCreated = "Pharmacy.Recall.FollowUpCreated.v1";
+    public const string RestrictedAntimicrobialRequested = "Pharmacy.Order.RestrictedAntimicrobialRequested.v1";
+    public const string ShortageDeclared = "Pharmacy.Shortage.Declared.v1";
+    public const string ControlledDrugDiscrepancyOpened = "Pharmacy.ControlledDrug.DiscrepancyOpened.v1";
 
     public const int SchemaVersion = 1;
 }
@@ -30,10 +38,12 @@ public static class PharmacyEventTypes
 /// Bridges pharmacy domain events onto the integration boundary through the transactional outbox
 /// (spec §49.3): the outbox row commits in the same transaction as the business change, so a charge
 /// can never be lost because Billing was down (§24 "committed dispense remains valid and the charge
-/// event is retained in Outbox for retry").
+/// event is retained in Outbox for retry"). Since HIS-059 that is literally one SaveChanges: the
+/// shared <c>OutboxSavingChangesInterceptor</c> stages the row with the aggregate, and the
+/// <c>*ToOutboxHandler</c>s below only deliver in-process and mark it.
 ///
 /// Payloads carry identifiers and quantities only -- no clinical narrative, no patient chart, no
-/// pharmacist notes (spec §49.3).
+/// pharmacist notes (spec §49.3). The shapes live in <see cref="PharmacyIntegrationEnvelopes"/>.
 /// </summary>
 internal static class PharmacyEnvelope
 {
@@ -44,7 +54,8 @@ internal static class PharmacyEnvelope
         DateTimeOffset occurredAt,
         IReadOnlyDictionary<string, string> payload,
         ICorrelationContext correlation,
-        ICurrentUserService currentUser) =>
+        ICurrentUserService currentUser,
+        Guid? facilityId = null) =>
         new(
             EventId: Guid.CreateVersion7(),
             EventType: eventType,
@@ -54,196 +65,84 @@ internal static class PharmacyEnvelope
             AggregateId: aggregateId,
             CorrelationId: correlation.CorrelationId,
             Payload: payload,
+            FacilityId: facilityId,
             CausationId: correlation.CausationId,
             ActorId: currentUser.UserId);
 
     internal static string Number(decimal value) => value.ToString(CultureInfo.InvariantCulture);
 }
 
-public sealed class PharmacyOrderVerifiedToOutboxHandler(
-    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+// The post-commit path for each Pharmacy domain event: one handler per event, each handing the
+// event to IDomainEventOutboxPublisher, which delivers the row the interceptor staged -- or, for an
+// event raised outside a tracked aggregate, builds the envelope from the same table and stages it
+// the old way.
+
+public sealed class PharmacyOrderVerifiedToOutboxHandler(IDomainEventOutboxPublisher publisher)
     : INotificationHandler<DomainEventNotification<PharmacyOrderVerifiedDomainEvent>>
 {
-    public Task Handle(DomainEventNotification<PharmacyOrderVerifiedDomainEvent> notification, CancellationToken cancellationToken)
-    {
-        var e = notification.DomainEvent;
-        return publisher.PublishAsync(
-            PharmacyEnvelope.Build(PharmacyEventTypes.OrderVerified, "PharmacyVerification", e.PharmacyVerificationId, e.OccurredOn,
-                new Dictionary<string, string>
-                {
-                    ["pharmacyOrderId"] = e.PharmacyOrderId.ToString(),
-                    ["patientId"] = e.PatientId.ToString(),
-                    ["orderVersion"] = e.OrderVersion.ToString(CultureInfo.InvariantCulture),
-                    ["outcome"] = e.Outcome,
-                    ["clearsForDispensing"] = e.ClearsForDispensing.ToString(),
-                },
-                correlation, currentUser),
-            cancellationToken);
-    }
+    public Task Handle(DomainEventNotification<PharmacyOrderVerifiedDomainEvent> notification, CancellationToken cancellationToken) =>
+        publisher.PublishAsync(notification.DomainEvent, cancellationToken);
 }
 
-public sealed class ClarificationRequestedToOutboxHandler(
-    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+public sealed class ClarificationRequestedToOutboxHandler(IDomainEventOutboxPublisher publisher)
     : INotificationHandler<DomainEventNotification<ClarificationRequestedDomainEvent>>
 {
-    public Task Handle(DomainEventNotification<ClarificationRequestedDomainEvent> notification, CancellationToken cancellationToken)
-    {
-        var e = notification.DomainEvent;
-        return publisher.PublishAsync(
-            PharmacyEnvelope.Build(PharmacyEventTypes.ClarificationRequested, "PrescriberClarification", e.ClarificationId, e.OccurredOn,
-                new Dictionary<string, string>
-                {
-                    ["pharmacyOrderId"] = e.PharmacyOrderId.ToString(),
-                    ["patientId"] = e.PatientId.ToString(),
-                    // The prescriber to route the task to; the shared platform owns the routing itself.
-                    ["prescriberUserId"] = e.PrescriberUserId?.ToString() ?? string.Empty,
-                    ["issueType"] = e.IssueType,
-                },
-                correlation, currentUser),
-            cancellationToken);
-    }
+    public Task Handle(DomainEventNotification<ClarificationRequestedDomainEvent> notification, CancellationToken cancellationToken) =>
+        publisher.PublishAsync(notification.DomainEvent, cancellationToken);
 }
 
-public sealed class ClarificationResolvedToOutboxHandler(
-    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+public sealed class ClarificationResolvedToOutboxHandler(IDomainEventOutboxPublisher publisher)
     : INotificationHandler<DomainEventNotification<ClarificationResolvedDomainEvent>>
 {
-    public Task Handle(DomainEventNotification<ClarificationResolvedDomainEvent> notification, CancellationToken cancellationToken)
-    {
-        var e = notification.DomainEvent;
-        return publisher.PublishAsync(
-            PharmacyEnvelope.Build(PharmacyEventTypes.ClarificationResolved, "PrescriberClarification", e.ClarificationId, e.OccurredOn,
-                new Dictionary<string, string>
-                {
-                    ["pharmacyOrderId"] = e.PharmacyOrderId.ToString(),
-                    ["patientId"] = e.PatientId.ToString(),
-                },
-                correlation, currentUser),
-            cancellationToken);
-    }
+    public Task Handle(DomainEventNotification<ClarificationResolvedDomainEvent> notification, CancellationToken cancellationToken) =>
+        publisher.PublishAsync(notification.DomainEvent, cancellationToken);
 }
 
-public sealed class DispenseFinalizedToOutboxHandler(
-    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+public sealed class DispenseFinalizedToOutboxHandler(IDomainEventOutboxPublisher publisher)
     : INotificationHandler<DomainEventNotification<DispenseFinalizedDomainEvent>>
 {
-    public Task Handle(DomainEventNotification<DispenseFinalizedDomainEvent> notification, CancellationToken cancellationToken)
-    {
-        var e = notification.DomainEvent;
-        return publisher.PublishAsync(
-            PharmacyEnvelope.Build(PharmacyEventTypes.DispenseFinalized, "Dispense", e.DispenseId, e.OccurredOn,
-                new Dictionary<string, string>
-                {
-                    ["number"] = e.Number,
-                    ["pharmacyOrderId"] = e.PharmacyOrderId.ToString(),
-                    ["patientId"] = e.PatientId.ToString(),
-                    ["encounterId"] = e.EncounterId.ToString(),
-                    ["pharmacyLocationId"] = e.PharmacyLocationId.ToString(),
-                    ["isComplete"] = e.IsComplete.ToString(),
-                },
-                correlation, currentUser),
-            cancellationToken);
-    }
+    public Task Handle(DomainEventNotification<DispenseFinalizedDomainEvent> notification, CancellationToken cancellationToken) =>
+        publisher.PublishAsync(notification.DomainEvent, cancellationToken);
 }
 
-/// <summary>
-/// The charge event Billing consumes (spec §41). One per dispensed line, keyed by the line id, so
-/// Billing can prevent duplicate charging on source-transaction identity rather than guesswork.
-/// </summary>
-public sealed class DispenseLineChargedToOutboxHandler(
-    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+public sealed class DispenseLineChargedToOutboxHandler(IDomainEventOutboxPublisher publisher)
     : INotificationHandler<DomainEventNotification<DispenseLineChargedDomainEvent>>
 {
-    public Task Handle(DomainEventNotification<DispenseLineChargedDomainEvent> notification, CancellationToken cancellationToken)
-    {
-        var e = notification.DomainEvent;
-        return publisher.PublishAsync(
-            PharmacyEnvelope.Build(PharmacyEventTypes.DispenseLineCharged, "DispenseLine", e.DispenseLineId, e.OccurredOn,
-                new Dictionary<string, string>
-                {
-                    ["dispenseId"] = e.DispenseId.ToString(),
-                    ["patientId"] = e.PatientId.ToString(),
-                    ["encounterId"] = e.EncounterId.ToString(),
-                    ["medicationConceptId"] = e.MedicationConceptId.ToString(),
-                    ["medicationCode"] = e.MedicationCode,
-                    ["medicationProductId"] = e.MedicationProductId.ToString(),
-                    ["inventoryItemId"] = e.InventoryItemId.ToString(),
-                    ["quantity"] = PharmacyEnvelope.Number(e.Quantity),
-                    ["inventoryTransactionId"] = e.InventoryTransactionId?.ToString() ?? string.Empty,
-                },
-                correlation, currentUser),
-            cancellationToken);
-    }
+    public Task Handle(DomainEventNotification<DispenseLineChargedDomainEvent> notification, CancellationToken cancellationToken) =>
+        publisher.PublishAsync(notification.DomainEvent, cancellationToken);
 }
 
-public sealed class DispenseDeliveredToOutboxHandler(
-    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+public sealed class DispenseDeliveredToOutboxHandler(IDomainEventOutboxPublisher publisher)
     : INotificationHandler<DomainEventNotification<DispenseDeliveredDomainEvent>>
 {
-    public Task Handle(DomainEventNotification<DispenseDeliveredDomainEvent> notification, CancellationToken cancellationToken)
-    {
-        var e = notification.DomainEvent;
-        return publisher.PublishAsync(
-            PharmacyEnvelope.Build(PharmacyEventTypes.DispenseDelivered, "Dispense", e.DispenseId, e.OccurredOn,
-                new Dictionary<string, string>
-                {
-                    ["number"] = e.Number,
-                    ["pharmacyOrderId"] = e.PharmacyOrderId.ToString(),
-                    ["patientId"] = e.PatientId.ToString(),
-                    ["receivedByUserId"] = e.ReceivedByUserId.ToString(),
-                },
-                correlation, currentUser),
-            cancellationToken);
-    }
+    public Task Handle(DomainEventNotification<DispenseDeliveredDomainEvent> notification, CancellationToken cancellationToken) =>
+        publisher.PublishAsync(notification.DomainEvent, cancellationToken);
 }
 
-/// <summary>
-/// The credit event Billing consumes (spec §28, §41). References the original dispense line, so a
-/// credit matches the charge it reverses -- Pharmacy never edits an invoice.
-/// </summary>
-public sealed class MedicationReturnedToOutboxHandler(
-    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+public sealed class MedicationReturnedToOutboxHandler(IDomainEventOutboxPublisher publisher)
     : INotificationHandler<DomainEventNotification<MedicationReturnedDomainEvent>>
 {
-    public Task Handle(DomainEventNotification<MedicationReturnedDomainEvent> notification, CancellationToken cancellationToken)
-    {
-        var e = notification.DomainEvent;
-        return publisher.PublishAsync(
-            PharmacyEnvelope.Build(PharmacyEventTypes.MedicationReturned, "PharmacyReturn", e.PharmacyReturnId, e.OccurredOn,
-                new Dictionary<string, string>
-                {
-                    ["number"] = e.Number,
-                    ["dispenseId"] = e.DispenseId.ToString(),
-                    ["dispenseLineId"] = e.DispenseLineId.ToString(),
-                    ["patientId"] = e.PatientId.ToString(),
-                    ["encounterId"] = e.EncounterId.ToString(),
-                    ["medicationConceptId"] = e.MedicationConceptId.ToString(),
-                    ["quantity"] = PharmacyEnvelope.Number(e.Quantity),
-                    ["restocked"] = e.Restocked.ToString(),
-                },
-                correlation, currentUser),
-            cancellationToken);
-    }
+    public Task Handle(DomainEventNotification<MedicationReturnedDomainEvent> notification, CancellationToken cancellationToken) =>
+        publisher.PublishAsync(notification.DomainEvent, cancellationToken);
 }
 
-public sealed class MedicationWastedToOutboxHandler(
-    IIntegrationEventPublisher publisher, ICorrelationContext correlation, ICurrentUserService currentUser)
+public sealed class MedicationWastedToOutboxHandler(IDomainEventOutboxPublisher publisher)
     : INotificationHandler<DomainEventNotification<MedicationWastedDomainEvent>>
 {
-    public Task Handle(DomainEventNotification<MedicationWastedDomainEvent> notification, CancellationToken cancellationToken)
-    {
-        var e = notification.DomainEvent;
-        return publisher.PublishAsync(
-            PharmacyEnvelope.Build(PharmacyEventTypes.MedicationWasted, "PharmacyReturn", e.PharmacyReturnId, e.OccurredOn,
-                new Dictionary<string, string>
-                {
-                    ["dispenseLineId"] = e.DispenseLineId.ToString(),
-                    ["medicationConceptId"] = e.MedicationConceptId.ToString(),
-                    ["quantity"] = PharmacyEnvelope.Number(e.Quantity),
-                    ["isControlled"] = e.IsControlled.ToString(),
-                    ["witnessUserId"] = e.WitnessUserId?.ToString() ?? string.Empty,
-                },
-                correlation, currentUser),
-            cancellationToken);
-    }
+    public Task Handle(DomainEventNotification<MedicationWastedDomainEvent> notification, CancellationToken cancellationToken) =>
+        publisher.PublishAsync(notification.DomainEvent, cancellationToken);
+}
+
+public sealed class DispenseReversedToOutboxHandler(IDomainEventOutboxPublisher publisher)
+    : INotificationHandler<DomainEventNotification<DispenseReversedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<DispenseReversedDomainEvent> notification, CancellationToken cancellationToken) =>
+        publisher.PublishAsync(notification.DomainEvent, cancellationToken);
+}
+
+public sealed class DispenseLineChargeReversedToOutboxHandler(IDomainEventOutboxPublisher publisher)
+    : INotificationHandler<DomainEventNotification<DispenseLineChargeReversedDomainEvent>>
+{
+    public Task Handle(DomainEventNotification<DispenseLineChargeReversedDomainEvent> notification, CancellationToken cancellationToken) =>
+        publisher.PublishAsync(notification.DomainEvent, cancellationToken);
 }

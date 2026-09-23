@@ -67,11 +67,19 @@ try
     });
 
     builder.Services.AddApplication();
+    // Pharmacy policy numbers (spec §35): how old a weight or a lab may be before verification refuses
+    // to lean on it. Defaults live on the options class; a hospital overrides them under "Pharmacy".
+    builder.Services.Configure<GreenLand.Application.Features.Pharmacy.Verification.PharmacyOptions>(
+        builder.Configuration.GetSection(GreenLand.Application.Features.Pharmacy.Verification.PharmacyOptions.SectionName));
     builder.Services.AddPersistence(builder.Configuration);
     builder.Services.AddInfrastructure(builder.Configuration);
     builder.Services.AddIdentity(builder.Configuration);
 
-    builder.Services.AddControllers()
+    builder.Services.AddControllers(options =>
+        {
+            // Any inventory list answers as a CSV file when asked with ?format=csv -- see CsvExportResultFilter.
+            options.Filters.Add<GreenLand.API.Middleware.CsvExportResultFilter>();
+        })
         .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddSwaggerGen(options =>
@@ -123,6 +131,12 @@ try
     builder.Services.AddRateLimiter(options =>
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        options.OnRejected = GreenLand.API.Middleware.CredentialRateLimiting.OnRejected;
+
+        // Credential endpoints (login, MFA verify, forgot/reset password, passkey login): 10/min per IP
+        // here, and 5/min per identifier chained into the global limiter below -- see CredentialRateLimiting.
+        options.AddPolicy(GreenLand.API.Middleware.CredentialRateLimiting.PolicyName,
+            GreenLand.API.Middleware.CredentialRateLimiting.PerIpPartition);
 
         options.AddPolicy("per-user", httpContext => RateLimitPartition.GetFixedWindowLimiter(
             partitionKey: httpContext.User.Identity?.Name ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
@@ -132,7 +146,7 @@ try
                 Window = TimeSpan.FromMinutes(1)
             }));
 
-        options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+        var perIp = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
             RateLimitPartition.GetFixedWindowLimiter(
                 partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
                 factory: _ => new FixedWindowRateLimiterOptions
@@ -140,6 +154,9 @@ try
                     PermitLimit = 300,
                     Window = TimeSpan.FromMinutes(1)
                 }));
+
+        options.GlobalLimiter = PartitionedRateLimiter.CreateChained(
+            perIp, GreenLand.API.Middleware.CredentialRateLimiting.PerIdentifierLimiter());
     });
 
     builder.Services.AddHangfire(config => config
@@ -210,6 +227,13 @@ try
 
         await HrRequestTypeSeeder.SeedAsync(dbContext);
 
+        // Who is told about low stock, expiry, excursions and the rest: one group-wide rule per alertable
+        // event unless the hospital has already decided otherwise (HIS-041).
+        await InventoryAlertRuleSeeder.SeedAsync(dbContext);
+
+        // Two dispense label sizes so the first print on a fresh install has a template (HIS-053).
+        await PharmacyLabelTemplateSeeder.SeedAsync(dbContext);
+
         // Demo data, not reference data -- Development only, so a real deployment starts with an
         // empty inventory the hospital populates itself.
         if (app.Environment.IsDevelopment())
@@ -231,6 +255,11 @@ try
             "hr-probation-ending-notifications", job => job.RunAsync(CancellationToken.None), Cron.Daily());
         recurringJobManager.AddOrUpdate<WorkAuthorizationExpiryNotificationJob>(
             "hr-work-authorization-expiry-notifications", job => job.RunAsync(CancellationToken.None), Cron.Daily());
+
+        // Pharmacy (spec §8.1; HIS-074) -- holds nobody dispensed against within the policy TTL, and holds
+        // of orders that closed without a dispense, go back to the shelf every hour.
+        recurringJobManager.AddOrUpdate<GreenLand.Application.Features.Pharmacy.Dispensing.ReleaseExpiredPharmacyReservationsJob>(
+            "pharmacy-release-expired-reservations", job => job.RunAsync(CancellationToken.None), Cron.Hourly());
 
         // Compliance Exceptions (spec §209) -- daily automatic expiry of exceptions past their ExpirationDate.
         recurringJobManager.AddOrUpdate<ComplianceExceptionExpiryJob>(
@@ -261,6 +290,8 @@ try
 
     app.UseResponseCompression();
     app.UseCors();
+    // Before the limiter: it reads the identifier the per-identifier bucket is keyed on.
+    app.UseMiddleware<GreenLand.API.Middleware.CredentialIdentifierMiddleware>();
     app.UseRateLimiter();
 
     app.UseAuthentication();

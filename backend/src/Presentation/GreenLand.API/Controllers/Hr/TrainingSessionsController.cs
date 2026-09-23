@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.Training.Enrollments.Commands.CancelEnrollment;
 using GreenLand.Application.Features.Hr.Training.Enrollments.Commands.EnrollEmployee;
 using GreenLand.Application.Features.Hr.Training.Enrollments.Commands.MarkEnrollmentCompleted;
@@ -47,6 +48,7 @@ public sealed class TrainingSessionsController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Create(CreateSessionCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

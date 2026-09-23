@@ -30,20 +30,8 @@
   --gl-control-height: 2rem;
 }
 
-// The dark palette redefines 28 tokens but leaves the brand teal alone, and #0f766e was chosen to
-// sit on white. Measured against the dark surfaces it reaches 3.14 on a card and 2.85 on a raised
-// panel -- fine for a filled button's edge, well under the 4.5 a teal link or an active nav item
-// needs. Lifting it to teal-400 clears every dark surface at 8.38.
-//
-// The foreground flips with it: white on #2dd4bf is 1.86, so a filled button in dark mode takes the
-// near-black canvas colour as its label instead. Both values are dark-only; light mode keeps the
-// brand teal and white exactly as they are.
-[data-theme='dark'] {
-  --gl-color-primary: #2dd4bf;
-  --gl-color-primary-hover: #5eead4;
-  --gl-color-primary-active: #99f6e4;
-  --gl-color-text-on-primary: #0a1614;
-}
+// The dark-mode primary lift this file used to carry moved into his-shared tokens.scss (HIS-070),
+// where the contrast spec guards it for every app.
 
 html, body {
   margin: 0;
@@ -178,6 +166,13 @@ gl-app-shell-layout .gl-shell__main {
 // stylesheet. They used to live in the per-page inventory-page partial, which meant a page that
 // did not import it -- or had no stylesheet at all, as requisitions and RFQs did not -- rendered
 // them as unstyled markup.
+
+// An identifier cell: lot numbers, serials, GRN/ASN codes. Monospace with lined-up digits, so two
+// batches that differ in one character look different at a glance.
+.inventory-identifier {
+  font-family: var(--gl-font-family-mono);
+  font-variant-numeric: tabular-nums;
+}
 
 .inventory-empty {
   @include inventorypage.empty-state;
@@ -457,10 +452,30 @@ gl-app-shell-layout .gl-shell__main {
 // A form field: its label sits directly above its control, close enough to read as one unit.
 // Declared on 43 pages before this, which is why label spacing varied between screens.
 .inventory-field {
+  // A wrapping row rather than a column, so that a required marker stays beside the text it marks.
+  //
+  // The markup is `<label class="inventory-field">Text <span aria-hidden>*</span><control/></label>`
+  // -- 342 of them. As a flex column the text and the asterisk are two separate flex items, so the
+  // asterisk landed on a line of its own under the label, on every required field in the module.
+  // Wrapping instead, with the control forced onto a full row of its own, puts the text and the
+  // marker on one line and leaves the control below exactly where it was.
   display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.25rem;
+  row-gap: 0.375rem;
 
+  > * {
+    flex-basis: 100%;
+  }
+
+  // The marker is the one thing allowed to share the label's row.
+  > span[aria-hidden='true'] {
+    flex-basis: auto;
+  }
+
+  // The other shape this class is used in: a <div> wrapper with a real <label> element inside,
+  // which is what the list filters and the adjust-stock drawer use. It keeps its own row.
   > label {
     font-size: var(--gl-font-size-sm);
     font-weight: 600;

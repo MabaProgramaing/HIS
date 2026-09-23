@@ -6,12 +6,12 @@ import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryDrawerComponent } from '../shared/inventory-drawer.component';
 import { Item, ItemCategory } from '../items/item.models';
@@ -33,10 +33,10 @@ import { PickingPolicyService } from './picking-policy.service';
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     InventoryDrawerComponent,
     ButtonModule,
     CheckboxModule,
-    DialogModule,
     InputTextModule,
     MessageModule,
     SelectModule,
@@ -152,14 +152,16 @@ import { PickingPolicyService } from './picking-policy.service';
         </div>
       </his-inventory-page>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="editing() !== null || creating()"
         (visibleChange)="onDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '32rem' }"
         [header]="(editing() ? 'pickingPolicies.editDialogTitle' : 'pickingPolicies.createDialogTitle') | translate"
+        [saving]="submitting()"
+        [submitDisabled]="policyForm.invalid"
+        (submitted)="submit()"
+        (cancelled)="closeDialog()"
       >
-        <form [formGroup]="policyForm" (ngSubmit)="submit()" class="picking-policy__form">
+        <div [formGroup]="policyForm" class="picking-policy__form">
           @if (!editing()) {
             <label class="inventory-field" for="policy-category">
               {{ 'pickingPolicies.category' | translate }}
@@ -218,18 +220,8 @@ import { PickingPolicyService } from './picking-policy.service';
             <input id="policy-notes" pInputText formControlName="notes" />
           </label>
 
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeDialog()"
-            />
-            <p-button type="submit" [loading]="submitting()" [disabled]="policyForm.invalid" [label]="'common.save' | translate" />
-          </div>
-        </form>
-      </p-dialog>
+        </div>
+      </his-inventory-form-dialog>
 
       <!-- A policy is a rule about batches nobody can see the effect of until stock is picked.
            This asks the same endpoint the picker uses and shows the answer: which batches, in what
@@ -312,7 +304,7 @@ import { PickingPolicyService } from './picking-policy.service';
               <ng-template #body let-lot>
                 <tr>
                   <td>{{ lot.rank }}</td>
-                  <td>{{ lot.lotNumber || '&mdash;' }}</td>
+                  <td class="inventory-identifier">{{ lot.lotNumber || '&mdash;' }}</td>
                   <td>{{ lot.expiryDate ? (lot.expiryDate | date: 'yyyy-MM-dd') : '&mdash;' }}</td>
                   <td class="inventory-numeric">{{ lot.availableQuantity | number: '1.0-4' }}</td>
                   <td class="inventory-numeric">
@@ -354,7 +346,7 @@ import { PickingPolicyService } from './picking-policy.service';
                 </ng-template>
                 <ng-template #body let-lot>
                   <tr>
-                    <td>{{ lot.lotNumber || '&mdash;' }}</td>
+                    <td class="inventory-identifier">{{ lot.lotNumber || '&mdash;' }}</td>
                     <td>{{ lot.expiryDate ? (lot.expiryDate | date: 'yyyy-MM-dd') : '&mdash;' }}</td>
                     <td class="inventory-numeric">{{ lot.availableQuantity | number: '1.0-4' }}</td>
                     <td>{{ 'pickingPolicies.ineligibleReason.' + lot.reason | translate }}</td>

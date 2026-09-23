@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +13,9 @@ public sealed class GetPutawaySuggestionQueryHandler(IApplicationDbContext dbCon
     public async Task<Result<IReadOnlyList<PutawaySuggestionDto>>> Handle(
         GetPutawaySuggestionQuery request, CancellationToken cancellationToken)
     {
+        if (!await FacilityScope.ContainsWarehouseAsync(dbContext, request.FacilityId, request.WarehouseId, cancellationToken))
+            return Result.Failure<IReadOnlyList<PutawaySuggestionDto>>(Error.NotFound("Warehouse.NotFound", $"Warehouse '{request.WarehouseId}' was not found."));
+
         var item = await dbContext.Items.AsNoTracking()
             .Where(i => i.Id == request.ItemId)
             .Select(i => new { i.Id, i.CategoryId })
@@ -36,15 +40,18 @@ public sealed class GetPutawaySuggestionQueryHandler(IApplicationDbContext dbCon
 
         var locationIds = locations.Select(l => l.Id).ToList();
 
-        // Current quantity per location for this item — materialize before summing (SQLite/Npgsql gap).
-        var movements = await dbContext.InventoryTransactions.AsNoTracking()
+        // Current quantity per location for this item, as one grouped SUM(CASE ...) in the database
+        // rather than every movement at every candidate location pulled into memory. The
+        // membership test against InboundTypes is what makes the sign translatable.
+        var currentByLocation = await dbContext.InventoryTransactions.AsNoTracking()
             .Where(t => t.ItemId == request.ItemId && t.LocationId != null && locationIds.Contains(t.LocationId.Value))
-            .Select(t => new { t.LocationId, t.Type, t.Quantity })
-            .ToListAsync(cancellationToken);
-
-        var currentByLocation = movements
-            .GroupBy(m => m.LocationId!.Value)
-            .ToDictionary(g => g.Key, g => g.Sum(m => InventoryTransaction.IsInbound(m.Type) ? m.Quantity : -m.Quantity));
+            .GroupBy(t => t.LocationId!.Value)
+            .Select(g => new
+            {
+                LocationId = g.Key,
+                Current = g.Sum(t => InventoryTransaction.InboundTypes.Contains(t.Type) ? t.Quantity : -t.Quantity),
+            })
+            .ToDictionaryAsync(g => g.LocationId, g => g.Current, cancellationToken);
 
         var suggestions = locations
             .Select(l =>

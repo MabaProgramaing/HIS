@@ -13,7 +13,6 @@ using GreenLand.Application.Features.Inventory.Reports.Queries.GetExpiringStock;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetItemMovementAnalysis;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetStockValuation;
 using GreenLand.Application.Features.Inventory.Reports.Queries.GetWarehouseShortages;
-using GreenLand.Application.Features.Inventory.Suppliers.Queries.ListSupplierScorecards;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -193,10 +192,14 @@ public sealed class InventoryLedgerController(ISender sender) : ControllerBase
     }
 
     /// <summary>
-    /// Reports an approximate stock valuation per item/warehouse: last known unit cost (from the most
-    /// recent goods receipt) times current on-hand quantity. Not true FIFO or weighted-average costing --
-    /// see the response's ApproximationNote. Items with no recorded receipt cost are flagged with
-    /// HasKnownCost=false rather than valued at zero.
+    /// Reports stock valuation per item/warehouse from the maintained weighted-average cost
+    /// (<c>ItemCostState</c>), falling back to the last known receipt price only for lines that have
+    /// no costed movement yet. The response says which case each line is in: <c>IsApproximate</c> is
+    /// true exactly when at least one line is on that fallback. Items with no recorded cost at all
+    /// are flagged <c>HasKnownCost=false</c> rather than valued at zero.
+    ///
+    /// FIFO is not implemented -- <c>CostMethod.Fifo</c> exists in the enum but is never assigned,
+    /// and <c>StockLot</c> carries no cost layer.
     /// </summary>
     /// <param name="warehouseId">Optional warehouse filter.</param>
     /// <param name="search">Case-insensitive substring match against item code or name.</param>
@@ -223,19 +226,17 @@ public sealed class InventoryLedgerController(ISender sender) : ControllerBase
     }
 
     /// <summary>
-    /// Ranks suppliers by their data-derived scorecard (delivery timeliness, order fulfillment
-    /// completeness, price consistency), sorted by overall score descending. Suppliers with no
-    /// completed order/receipt history sort last with a null overall score, not a fabricated zero.
+    /// Retired. The all-time ranking this answered was the second of two supplier calculations; the
+    /// one that remains is <c>GET /inventory/supplier-scorecards</c> over a period, already ordered
+    /// best first. Answers 410 for one release so a stale client learns where to go.
     /// </summary>
-    /// <param name="includeInactive">When true, includes deactivated suppliers in the ranking.</param>
     [HttpGet("supplier-scorecards")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetSupplierScorecards([FromQuery] bool includeInactive, CancellationToken cancellationToken)
-    {
-        var query = new ListSupplierScorecardsQuery(includeInactive);
-        var result = await sender.Send(query, cancellationToken);
-        return result.ToActionResult(this);
-    }
+    [ProducesResponseType(StatusCodes.Status410Gone, Type = typeof(ProblemDetails))]
+    public IActionResult GetSupplierScorecards() =>
+        Problem(
+            statusCode: StatusCodes.Status410Gone,
+            title: "Endpoint retired",
+            detail: "Use GET /api/v1/inventory/supplier-scorecards?periodStart=...&periodEnd=... (one scorecard, one calculation).");
 }
 
 public sealed record ReverseTransactionRequest(string ReasonCode);

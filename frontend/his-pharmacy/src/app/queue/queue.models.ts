@@ -50,6 +50,9 @@ export interface PharmacyQueueItem {
   requestedQuantity: number | null;
   dispensedQuantity: number;
   remainingQuantity: number | null;
+  /** The Inventory hold placed at verification (HIS-074), while it lives. */
+  stockReservationId: string | null;
+  reservedStockQuantity: number | null;
   pharmacyLocationId: string | null;
   pharmacyLocationName: string | null;
   isControlled: boolean;
@@ -184,6 +187,54 @@ export interface VerificationContext {
   decisionSupportUnavailable: boolean;
   latestVerification: PharmacyVerification | null;
   openClarifications: PrescriberClarification[];
+  /** Weight, renal and hepatic function with their ages, and whether any the order needs is missing or stale (HIS-055). */
+  patientParameters: PatientParameters;
+}
+
+export type ParameterKind = 'Weight' | 'Height' | 'Creatinine' | 'HepaticFunction';
+
+export type ParameterFreshness = 'Fresh' | 'Stale' | 'Missing';
+
+export interface PatientParameter {
+  kind: ParameterKind;
+  value: number | null;
+  unit: string | null;
+  source: string | null;
+  measuredAt: string | null;
+  maxAgeDays: number;
+  freshness: ParameterFreshness;
+  required: boolean;
+}
+
+export interface HepaticFlag {
+  testName: string;
+  value: number | null;
+  unit: string | null;
+  resultedAt: string | null;
+  isAbnormal: boolean;
+}
+
+export interface ParameterMaxAgePolicy {
+  weightAdultDays: number;
+  weightPaediatricDays: number;
+  creatinineDays: number;
+  hepaticDays: number;
+  paediatricUnderYears: number;
+}
+
+export interface PatientParameters {
+  ageYears: number | null;
+  isPaediatric: boolean;
+  biologicalSex: string | null;
+  weightKg: number | null;
+  heightCm: number | null;
+  bodySurfaceAreaM2: number | null;
+  estimatedCreatinineClearanceMlMin: number | null;
+  parameters: PatientParameter[];
+  hepaticFlags: HepaticFlag[];
+  verificationBlocked: boolean;
+  blockingReasons: string[];
+  policy: ParameterMaxAgePolicy;
 }
 
 export interface VerificationIssueInput {
@@ -203,6 +254,9 @@ export interface VerifyOrderRequest {
   notes: string | null;
   decisionSupportDegraded: boolean;
   issues: VerificationIssueInput[];
+  /** Verify although a required patient parameter is missing or stale: needs the override permission and a reason. */
+  overrideStaleParameters?: boolean;
+  staleParameterOverrideReason?: string | null;
 }
 
 export type DispenseStatus =
@@ -220,6 +274,62 @@ export interface DispensableLot {
   expiryDate: string | null;
   availableQuantity: number;
   isFefoSuggestion: boolean;
+}
+
+export type LotSelectionRule = 'Fefo' | 'Fifo' | 'SpecificLotRequired';
+
+export type LotBlockReason = 'None' | 'RemainingShelfLifeTooShort';
+
+/** One candidate lot with the policy applied (spec §10; HIS-073). */
+export interface LotSuggestion {
+  stockLotId: string;
+  lotNumber: string;
+  expiryDate: string | null;
+  receivedAt: string;
+  manufacturerId: string | null;
+  manufacturerName: string | null;
+  availableQuantity: number;
+  availableDispensingUnits: number;
+  rank: number;
+  isSuggested: boolean;
+  isEligible: boolean;
+  blockReason: LotBlockReason;
+  remainingShelfLifeDays: number | null;
+}
+
+export interface LotSuggestions {
+  medicationProductId: string;
+  pharmacyLocationId: string;
+  rule: LotSelectionRule;
+  treatmentDurationDays: number | null;
+  shelfLifeMarginDays: number;
+  requiredShelfLifeDays: number;
+  allowLotOverride: boolean;
+  allowShortShelfLifeOverride: boolean;
+  suggestedStockLotId: string | null;
+  lots: LotSuggestion[];
+}
+
+/** When a verified order holds its stock (spec §8.1; HIS-074). */
+export interface ReservationPolicy {
+  id: string | null;
+  facilityId: string | null;
+  reserveControlled: boolean;
+  reserveHighAlert: boolean;
+  reserveHighCost: boolean;
+  highCostUnitThreshold: number | null;
+  reserveAllByDefault: boolean;
+  reservationTtlHours: number;
+  source: 'Facility' | 'Enterprise' | 'BuiltIn';
+}
+
+export interface LotSelectionPolicy {
+  id: string | null;
+  facilityId: string | null;
+  shelfLifeMarginDays: number;
+  allowLotOverride: boolean;
+  allowShortShelfLifeOverride: boolean;
+  source: 'Facility' | 'Enterprise' | 'BuiltIn';
 }
 
 export interface DispenseLine {
@@ -260,7 +370,40 @@ export interface Dispense {
   notes: string | null;
   stockCommitError: string | null;
   reversalOfDispenseId: string | null;
+  reversedAt: string | null;
+  reversedByUserId: string | null;
+  reversedByName: string | null;
+  reversalWitnessUserId: string | null;
+  reversalWitnessName: string | null;
+  reversalReason: string | null;
   lines: DispenseLine[];
+}
+
+/** Reverse a finalized dispense as a correction (HIS-056): a reason always, a witness when any line is controlled. */
+export interface ReverseDispenseRequest {
+  reason: string;
+  witnessUserId: string | null;
+}
+
+export interface DispenseReversalLine {
+  dispenseLineId: string;
+  inventoryItemId: string;
+  quantity: number;
+  stockLotId: string | null;
+  issueInventoryTransactionId: string | null;
+  reversalInventoryTransactionId: string;
+}
+
+export interface DispenseReversal {
+  dispenseId: string;
+  number: string;
+  reversedAt: string;
+  reversedByUserId: string;
+  witnessUserId: string | null;
+  reason: string;
+  restoredQuantity: number;
+  controlledEntriesPosted: number;
+  lines: DispenseReversalLine[];
 }
 
 export type InterventionType =
@@ -349,6 +492,7 @@ export interface FinalizeDispenseRequest {
     quantity: number;
     stockLotId: string | null;
     lotOverrideReasonItemId: string | null;
+    lotOverrideComment?: string | null;
     substitutionReasonItemId?: string | null;
     substitutionApprovedByUserId?: string | null;
   }[];
@@ -476,4 +620,217 @@ export interface PharmacyStaffMember {
   id: string;
   name: string;
   username: string;
+}
+
+// ---- Dispense labels (spec §26, HIS-053) -------------------------------------------------------
+
+export type LabelSymbology = 'Ean13' | 'Code128' | 'Gs1DataMatrix' | 'QrCode';
+
+export interface DispenseLabelTemplate {
+  id: string;
+  code: string;
+  name: string;
+  arabicName: string | null;
+  widthMm: number;
+  heightMm: number;
+  symbology: LabelSymbology;
+  isDefault: boolean;
+}
+
+/** One render-ready label: the fields, plus the GS1 element string the DataMatrix encodes. */
+export interface DispenseLabel {
+  dispenseId: string;
+  dispenseNumber: string;
+  dispenseLineId: string;
+  lineOrdinal: number;
+  labelSerial: string;
+  patientId: string;
+  patientName: string;
+  patientMrn: string | null;
+  medicationGenericName: string;
+  medicationGenericNameAr: string | null;
+  strengthDisplay: string | null;
+  doseFormName: string | null;
+  doseFormNameAr: string | null;
+  brandName: string;
+  brandNameAr: string | null;
+  doseInstruction: string | null;
+  frequencyInstruction: string | null;
+  routeDisplay: string | null;
+  instructions: string | null;
+  quantity: number;
+  lotNumber: string | null;
+  expiryDate: string | null;
+  beyondUseDate: string | null;
+  isHighAlert: boolean;
+  isLookAlikeSoundAlike: boolean;
+  isControlled: boolean;
+  requiresRefrigeration: boolean;
+  isSubstitution: boolean;
+  pharmacyLocationName: string;
+  dispensedAt: string | null;
+  gtin: string | null;
+  gs1ElementString: string;
+  gs1Payload: string;
+}
+
+export interface DispenseLabelSheet {
+  template: DispenseLabelTemplate;
+  templates: DispenseLabelTemplate[];
+  labels: DispenseLabel[];
+}
+
+// ---- Unit-dose cycle fill (spec §25, §12; HIS-054) ----------------------------------------------
+
+export interface CycleFillLine {
+  pharmacyOrderId: string;
+  patientId: string;
+  patientName: string;
+  patientMrn: string | null;
+  bedCode: string | null;
+  medicationDisplay: string;
+  medicationConceptId: string;
+  medicationProductId: string | null;
+  productName: string | null;
+  stockLotId: string | null;
+  lotNumber: string | null;
+  availableQuantity: number | null;
+  dosesDue: number;
+  firstDueAt: string | null;
+  onWard: number;
+  proposedQuantity: number;
+  isExcluded: boolean;
+  exclusionReason: string | null;
+}
+
+export interface CycleFillProposal {
+  wardId: string;
+  wardName: string;
+  pharmacyLocationId: string;
+  windowStart: string;
+  windowEnd: string;
+  manifestKey: string;
+  lines: CycleFillLine[];
+}
+
+export interface CycleFillLineInput {
+  pharmacyOrderId: string;
+  medicationProductId: string;
+  quantity: number;
+  stockLotId: string | null;
+}
+
+export interface ExecuteCycleFillRequest {
+  wardId: string;
+  pharmacyLocationId: string;
+  windowStart: string;
+  windowHours: number;
+  lines: CycleFillLineInput[];
+  receivedByUserId: string | null;
+  checkedByUserId: string | null;
+}
+
+export interface CycleFillManifestLine {
+  dispenseId: string;
+  dispenseNumber: string;
+  pharmacyOrderId: string;
+  patientId: string;
+  patientName: string;
+  patientMrn: string | null;
+  bedCode: string | null;
+  medicationDisplay: string;
+  productName: string;
+  quantity: number;
+  lotNumber: string | null;
+}
+
+export interface CycleFillManifest {
+  manifestKey: string;
+  wardId: string;
+  wardName: string;
+  pharmacyLocationId: string;
+  windowStart: string;
+  windowEnd: string;
+  filledAt: string;
+  filledByUserId: string;
+  delivered: boolean;
+  replayed: boolean;
+  lines: CycleFillManifestLine[];
+}
+
+export interface WardSummary {
+  id: string;
+  code: string;
+  nameEn: string;
+  nameAr: string | null;
+  isActive: boolean;
+}
+
+// ---- Queue board (HIS-062) ------------------------------------------------------------------
+
+/** The five columns of the board: a reading of the order status, not a second state machine. */
+export type QueueStage = 'New' | 'Verifying' | 'Preparing' | 'Ready' | 'Delivered';
+
+export const QUEUE_STAGES: readonly QueueStage[] = ['New', 'Verifying', 'Preparing', 'Ready', 'Delivered'];
+
+export interface QueueBoardCard {
+  id: string;
+  patientId: string;
+  patientName: string;
+  patientMrn: string | null;
+  medicationDisplay: string;
+  doseDisplay: string | null;
+  frequencyDisplay: string | null;
+  priority: OrderPriority;
+  status: PharmacyOrderStatus;
+  stage: QueueStage;
+  orderVersion: number;
+  receivedAt: string;
+  statusChangedAt: string;
+  ageMinutes: number;
+  stageMinutes: number;
+  slaMinutes: number | null;
+  isSlaBreached: boolean;
+  pharmacyLocationId: string | null;
+  pharmacyLocationName: string | null;
+  medicationConceptId: string | null;
+  isControlled: boolean;
+  isHighAlert: boolean;
+  isVerifiedForCurrentVersion: boolean;
+  openClarificationCount: number;
+  remainingQuantity: number | null;
+  /** The Inventory hold placed at verification (HIS-074), while it lives. */
+  stockReservationId: string | null;
+}
+
+export interface QueueBoardStage {
+  stage: QueueStage;
+  count: number;
+  breachedCount: number;
+  cards: QueueBoardCard[];
+}
+
+export interface QueueBoardSla {
+  priority: OrderPriority;
+  stage: QueueStage;
+  minutes: number | null;
+}
+
+export interface QueueBoard {
+  stages: QueueBoardStage[];
+  sla: QueueBoardSla[];
+  generatedAt: string;
+}
+
+export interface QueueBoardActionOutcome {
+  pharmacyOrderId: string;
+  succeeded: boolean;
+  code: string | null;
+  message: string | null;
+}
+
+export interface QueueBoardActionResult {
+  outcomes: QueueBoardActionOutcome[];
+  succeededCount: number;
+  refusedCount: number;
 }

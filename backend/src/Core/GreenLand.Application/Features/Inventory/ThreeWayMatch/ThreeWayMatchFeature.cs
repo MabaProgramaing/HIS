@@ -54,6 +54,11 @@ public sealed record ThreeWayMatchDto(
     decimal TotalOrderedAmount,
     decimal TotalAcceptedAmount,
     decimal TotalInvoicedAmount,
+    // The order's discount and tax in money, so the comparison below can be read.
+    decimal DiscountAmount,
+    decimal TaxAmount,
+    // Accepted value with the order's discount and tax applied — what the supplier should invoice.
+    decimal TotalAcceptedAmountWithTax,
     decimal QuantityVariance,
     decimal AmountVariance,
     bool HasVariance,
@@ -179,6 +184,31 @@ internal static class ThreeWayMatchCalculator
             lines.Sum(l => l.AcceptedQuantity * (l.UnitCost ?? 0m)));
     }
 
+    /// <summary>
+    /// The same totals for many orders at once, grouped in the database: inspection lines joined to
+    /// their receipt lines and non-voided receipts, summed per purchase order. An order none of whose
+    /// receipts was inspected has no row, which is the same "nothing claimable yet" as zero.
+    /// </summary>
+    internal static async Task<Dictionary<Guid, AcceptedTotals>> AcceptedTotalsByOrderAsync(
+        IApplicationDbContext dbContext, IReadOnlyCollection<Guid> purchaseOrderIds, CancellationToken cancellationToken)
+    {
+        return await dbContext.QualityInspectionLines.AsNoTracking()
+            .Join(dbContext.GoodsReceiptLines.AsNoTracking(), i => i.GoodsReceiptLineId, l => l.Id,
+                (i, l) => new { l.GoodsReceiptId, i.AcceptedQuantity, l.UnitCost })
+            .Join(dbContext.GoodsReceipts.AsNoTracking()
+                    .Where(g => purchaseOrderIds.Contains(g.PurchaseOrderId) && g.Status != GoodsReceiptStatus.Voided),
+                x => x.GoodsReceiptId, g => g.Id,
+                (x, g) => new { g.PurchaseOrderId, x.AcceptedQuantity, x.UnitCost })
+            .GroupBy(x => x.PurchaseOrderId)
+            .Select(g => new
+            {
+                PurchaseOrderId = g.Key,
+                Quantity = g.Sum(x => x.AcceptedQuantity),
+                Value = g.Sum(x => x.AcceptedQuantity * (x.UnitCost ?? 0m)),
+            })
+            .ToDictionaryAsync(x => x.PurchaseOrderId, x => new AcceptedTotals(x.Quantity, x.Value), cancellationToken);
+    }
+
     internal sealed record AcceptedLine(Guid ItemId, decimal ReceivedQuantity, decimal AcceptedQuantity, decimal? UnitCost);
 
     internal static async Task<List<AcceptedLine>> AcceptedLinesAsync(
@@ -236,6 +266,8 @@ public sealed class GetThreeWayMatchQueryHandler(IApplicationDbContext dbContext
                 p.Number,
                 p.SupplierId,
                 p.Currency,
+                p.TaxPercent,
+                p.DiscountPercent,
                 Lines = p.Lines.Select(l => new { l.ItemId, l.OrderedQuantity, l.UnitCost }).ToList(),
             })
             .FirstOrDefaultAsync(cancellationToken);
@@ -328,6 +360,18 @@ public sealed class GetThreeWayMatchQueryHandler(IApplicationDbContext dbContext
 
         var totalAcceptedQuantity = lineDtos.Sum(l => l.AcceptedQuantity);
         var totalAcceptedAmount = lineDtos.Sum(l => l.AcceptedAmount);
+
+        // The supplier invoices with the order's discount and tax applied; the accepted value above
+        // is the bare sum of quantity x unit cost. Comparing those two directly reported a variance
+        // exactly equal to the tax on every taxed order, so invoice matching flagged all of them and
+        // the exception list meant nothing. Scale the accepted value the same way the order itself
+        // does -- discount first, then tax -- and compare like with like.
+        var discountPercent = purchaseOrder.DiscountPercent ?? 0m;
+        var taxPercent = purchaseOrder.TaxPercent ?? 0m;
+        var discountOnAccepted = Math.Round(totalAcceptedAmount * discountPercent / 100m, 4);
+        var taxOnAccepted = Math.Round((totalAcceptedAmount - discountOnAccepted) * taxPercent / 100m, 4);
+        var totalAcceptedAmountWithTax =
+            Math.Round(totalAcceptedAmount - discountOnAccepted + taxOnAccepted, 4);
         var totalInvoicedQuantity = invoiceDtos.Sum(i => i.InvoicedQuantity);
         var totalInvoicedAmount = invoiceDtos.Sum(i => i.InvoicedAmount);
 
@@ -344,8 +388,11 @@ public sealed class GetThreeWayMatchQueryHandler(IApplicationDbContext dbContext
             lineDtos.Sum(l => l.OrderedAmount),
             totalAcceptedAmount,
             totalInvoicedAmount,
+            discountOnAccepted,
+            taxOnAccepted,
+            totalAcceptedAmountWithTax,
             totalInvoicedQuantity - totalAcceptedQuantity,
-            totalInvoicedAmount - totalAcceptedAmount,
+            totalInvoicedAmount - totalAcceptedAmountWithTax,
             invoiceDtos.Any(i => i.MatchStatus is not (InvoiceMatchStatus.Matched or InvoiceMatchStatus.Unmatched)),
             lineDtos,
             invoiceDtos));
@@ -370,56 +417,65 @@ public sealed class GetMatchingWorklistQueryHandler(IApplicationDbContext dbCont
     public async Task<Result<IReadOnlyList<MatchingWorklistItemDto>>> Handle(
         GetMatchingWorklistQuery request, CancellationToken cancellationToken)
     {
-        var readyReceipts = await dbContext.GoodsReceipts.AsNoTracking()
+        // One row per order with something inspected: the receipt count is grouped in the database,
+        // and so are the invoice figures and the accepted totals -- three grouped queries instead of
+        // every ready receipt and every invoice loaded, plus one accepted-total query per order.
+        var readyByOrder = await dbContext.GoodsReceipts.AsNoTracking()
             .Where(g => g.Status == GoodsReceiptStatus.Inspected)
-            .Select(g => new { g.Id, g.PurchaseOrderId })
+            .GroupBy(g => g.PurchaseOrderId)
+            .Select(g => new { PurchaseOrderId = g.Key, ReadyReceipts = g.Count() })
             .ToListAsync(cancellationToken);
 
-        if (readyReceipts.Count == 0)
+        if (readyByOrder.Count == 0)
             return Result.Success<IReadOnlyList<MatchingWorklistItemDto>>([]);
 
-        var purchaseOrderIds = readyReceipts.Select(r => r.PurchaseOrderId).Distinct().ToList();
+        var purchaseOrderIds = readyByOrder.Select(r => r.PurchaseOrderId).ToList();
 
         var purchaseOrders = await dbContext.PurchaseOrders.AsNoTracking()
             .Where(p => purchaseOrderIds.Contains(p.Id))
-            .Select(p => new { p.Id, p.Number, p.SupplierId })
+            .Select(p => new
+            {
+                p.Id,
+                p.Number,
+                SupplierName = dbContext.Suppliers.Where(s => s.Id == p.SupplierId).Select(s => s.Name).First(),
+                SupplierArabicName = dbContext.Suppliers.Where(s => s.Id == p.SupplierId).Select(s => s.ArabicName).First(),
+            })
             .ToDictionaryAsync(p => p.Id, cancellationToken);
 
-        var supplierIds = purchaseOrders.Values.Select(p => p.SupplierId).Distinct().ToList();
-
-        var suppliers = await dbContext.Suppliers.AsNoTracking()
-            .Where(s => supplierIds.Contains(s.Id))
-            .Select(s => new { s.Id, s.Name, s.ArabicName })
-            .ToDictionaryAsync(s => s.Id, cancellationToken);
-
-        var invoices = await dbContext.PurchaseInvoiceReferences.AsNoTracking()
+        var invoicesByOrder = await dbContext.PurchaseInvoiceReferences.AsNoTracking()
             .Where(r => purchaseOrderIds.Contains(r.PurchaseOrderId))
-            .Select(r => new { r.PurchaseOrderId, r.InvoicedQuantity, r.MatchStatus })
-            .ToListAsync(cancellationToken);
+            .GroupBy(r => r.PurchaseOrderId)
+            .Select(g => new
+            {
+                PurchaseOrderId = g.Key,
+                InvoicedQuantity = g.Sum(r => r.InvoicedQuantity),
+                Count = g.Count(),
+                WithVariance = g.Count(r => r.MatchStatus != InvoiceMatchStatus.Matched && r.MatchStatus != InvoiceMatchStatus.Unmatched),
+            })
+            .ToDictionaryAsync(x => x.PurchaseOrderId, cancellationToken);
+
+        var acceptedByOrder = await ThreeWayMatchCalculator.AcceptedTotalsByOrderAsync(dbContext, purchaseOrderIds, cancellationToken);
 
         var results = new List<MatchingWorklistItemDto>();
 
-        foreach (var purchaseOrderId in purchaseOrderIds)
+        foreach (var ready in readyByOrder)
         {
-            var accepted = await ThreeWayMatchCalculator.AcceptedTotalsAsync(dbContext, purchaseOrderId, null, cancellationToken);
-            var orderInvoices = invoices.Where(i => i.PurchaseOrderId == purchaseOrderId).ToList();
-            var purchaseOrder = purchaseOrders[purchaseOrderId];
-            var supplier = suppliers[purchaseOrder.SupplierId];
-
-            var hasVariance = orderInvoices.Any(i => i.MatchStatus is not (InvoiceMatchStatus.Matched or InvoiceMatchStatus.Unmatched));
+            var purchaseOrder = purchaseOrders[ready.PurchaseOrderId];
+            var orderInvoices = invoicesByOrder.GetValueOrDefault(ready.PurchaseOrderId);
+            var hasVariance = orderInvoices?.WithVariance > 0;
 
             if (request.VarianceOnly && !hasVariance)
                 continue;
 
             results.Add(new MatchingWorklistItemDto(
-                purchaseOrderId,
+                ready.PurchaseOrderId,
                 purchaseOrder.Number,
-                supplier.Name,
-                supplier.ArabicName,
-                readyReceipts.Count(r => r.PurchaseOrderId == purchaseOrderId),
-                accepted.Quantity,
-                orderInvoices.Sum(i => i.InvoicedQuantity),
-                orderInvoices.Count,
+                purchaseOrder.SupplierName,
+                purchaseOrder.SupplierArabicName,
+                ready.ReadyReceipts,
+                acceptedByOrder.GetValueOrDefault(ready.PurchaseOrderId)?.Quantity ?? 0m,
+                orderInvoices?.InvoicedQuantity ?? 0m,
+                orderInvoices?.Count ?? 0,
                 hasVariance));
         }
 

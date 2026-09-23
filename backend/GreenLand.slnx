@@ -13,6 +13,7 @@
     <Project Path="src/Presentation/GreenLand.API/GreenLand.API.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/GreenLand.API.Tests/GreenLand.API.Tests.csproj" />
     <Project Path="tests/GreenLand.Application.Tests/GreenLand.Application.Tests.csproj" />
     <Project Path="tests/GreenLand.Domain.Tests/GreenLand.Domain.Tests.csproj" />
   </Folder>

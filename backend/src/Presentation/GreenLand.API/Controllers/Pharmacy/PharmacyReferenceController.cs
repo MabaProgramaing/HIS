@@ -40,6 +40,15 @@ public sealed class PharmacyReferenceController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>Active facilities, for "preferred product at this facility" on the product form (spec §5.2).</summary>
+    [HttpGet("facilities")]
+    public async Task<IActionResult> Facilities(
+        [FromQuery] string? search, [FromQuery] int limit, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SearchPharmacyFacilitiesQuery(search, limit == 0 ? 20 : limit), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     /// <summary>Inventory units of measure, for the quantities a compounding formula is written in.</summary>
     [HttpGet("units-of-measure")]
     public async Task<IActionResult> UnitsOfMeasure(

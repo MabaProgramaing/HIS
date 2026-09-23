@@ -61,11 +61,15 @@ public sealed record PickListSummaryDto(
 // ---- Generate pick list ---------------------------------------------------------------------------
 
 public sealed record GeneratePickListCommand(Guid DepartmentRequisitionId, Guid? AssignedPickerUserId = null)
-    : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:picking:write";
 
     public string EntityName => "PickList";
+
+    public Guid DocumentId => DepartmentRequisitionId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DepartmentRequisition;
 }
 
 /// <summary>
@@ -137,11 +141,15 @@ public sealed record ConfirmPickCommand(
     string? PickedLotNumber = null,
     DateOnly? PickedExpiryDate = null,
     Guid? PickedLocationId = null,
-    string? OverrideReason = null) : ICommand<Result>, IRequirePermission, IAuditableAction
+    string? OverrideReason = null) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:picking:write";
 
     public string EntityName => "PickLine";
+
+    public Guid DocumentId => PickListId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PickList;
 }
 
 /// <summary>
@@ -234,11 +242,15 @@ public sealed class ConfirmPickCommandHandler(
 }
 
 public sealed record MarkPickLineUnavailableCommand(Guid PickListId, Guid LineId, string Reason)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:picking:write";
 
     public string EntityName => "PickLine";
+
+    public Guid DocumentId => PickListId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PickList;
 }
 
 public sealed class MarkPickLineUnavailableCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -276,11 +288,15 @@ public sealed class MarkPickLineUnavailableCommandHandler(IUnitOfWork unitOfWork
 // ---- Complete pick and issue ---------------------------------------------------------------------
 
 public sealed record CompletePickAndIssueCommand(Guid PickListId)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:picking:issue";
 
     public string EntityName => "PickList";
+
+    public Guid DocumentId => PickListId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PickList;
 }
 
 /// <summary>
@@ -411,11 +427,15 @@ public sealed class CompletePickAndIssueCommandHandler(
 // ---- Confirm receipt at the department -------------------------------------------------------------
 
 public sealed record ConfirmRequisitionReceiptCommand(Guid DepartmentRequisitionId)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:transfers:receive";
 
     public string EntityName => "DepartmentRequisition";
+
+    public Guid DocumentId => DepartmentRequisitionId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DepartmentRequisition;
 }
 
 /// <summary>
@@ -523,9 +543,12 @@ public sealed class ConfirmRequisitionReceiptCommandHandler(
 
 // ---- Queries -----------------------------------------------------------------------------------------
 
-public sealed record GetPickListByIdQuery(Guid Id) : IQuery<Result<PickListDto>>, IRequirePermission
+public sealed record GetPickListByIdQuery(Guid Id) : IQuery<Result<PickListDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:picking:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class GetPickListByIdQueryHandler(IApplicationDbContext dbContext)
@@ -535,6 +558,7 @@ public sealed class GetPickListByIdQueryHandler(IApplicationDbContext dbContext)
     {
         var pickList = await dbContext.PickLists.AsNoTracking()
             .Where(p => p.Id == request.Id)
+            .InFacility(dbContext, request.FacilityId, p => p.SupplyingWarehouseId)
             .Select(p => new
             {
                 p.Id,
@@ -611,9 +635,12 @@ public sealed class GetPickListByIdQueryHandler(IApplicationDbContext dbContext)
 
 /// <summary>The picking worklist: lists still needing work, oldest first.</summary>
 public sealed record ListPickListsQuery(PickListStatus? Status = null, Guid? SupplyingWarehouseId = null)
-    : IQuery<Result<IReadOnlyList<PickListSummaryDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<PickListSummaryDto>>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:picking:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListPickListsQueryHandler(IApplicationDbContext dbContext)
@@ -623,6 +650,7 @@ public sealed class ListPickListsQueryHandler(IApplicationDbContext dbContext)
         ListPickListsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.PickLists.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, p => p.SupplyingWarehouseId);
 
         if (request.Status is { } status)
             query = query.Where(p => p.Status == status);

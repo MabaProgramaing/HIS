@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
@@ -100,6 +100,9 @@ interface PatientOption {
         } @else if (selected() === null) {
           <p-message severity="info" [closable]="false">{{ 'patientMeds.pickToBegin' | translate }}</p-message>
         } @else {
+          <!-- The full profile (HIS-065): flags, parameters, the timeline. -->
+          <p-button icon="pi pi-user" [label]="'patientMeds.openProfile' | translate" [routerLink]="['/patients', selected()!.patientId, 'profile']" />
+
           <div class="pharmacy-kpi-grid">
             <article class="pharmacy-kpi-card pharmacy-kpi-card--warning">
               <div class="pharmacy-kpi-card__label">{{ 'patientMeds.openOrders' | translate }}</div>
@@ -231,6 +234,7 @@ interface PatientOption {
 })
 export class PatientMedicationsPage {
   private readonly queueService = inject(QueueService);
+  private readonly route = inject(ActivatedRoute);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
 
@@ -272,6 +276,19 @@ export class PatientMedicationsPage {
 
   constructor() {
     this.load();
+  }
+
+  /** A `?patientId=` in the URL (the palette's patient hit, HIS-063) selects that patient once the list is in. */
+  private selectFromUrl(): void {
+    const patientId = this.route.snapshot.queryParamMap?.get('patientId');
+    if (!patientId || this.selected()) {
+      return;
+    }
+    const patient = this.patients().find((p) => p.patientId === patientId);
+    if (patient) {
+      this.selected.set(patient);
+      this.loadPatient(patient.patientId);
+    }
   }
 
   protected statusTone(status: PharmacyOrderStatus): 'success' | 'danger' | 'warn' | 'info' | 'secondary' {
@@ -335,6 +352,8 @@ export class PatientMedicationsPage {
         const current = this.selected();
         if (current) {
           this.loadPatient(current.patientId);
+        } else {
+          this.selectFromUrl();
         }
       },
       error: () => {

@@ -14,6 +14,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
+import { ListExportRequest } from '../shared/list-export.service';
 import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { GoodsReceipt, GoodsReceiptStatus, GoodsReceiptSummary } from '../purchase-orders/goods-receipt.models';
 import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
@@ -75,6 +76,7 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
         [hasMore]="hasMore()"
         [error]="loadError()"
         [filterSummary]="filterSummary()"
+        [exportRequest]="exportRequest()"
         (loadMore)="loadMore()"
         (retry)="reload()"
         (clearFilters)="clearFilters()"
@@ -129,7 +131,7 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
             </ng-template>
             <ng-template #body let-receipt>
               <tr (click)="open(receipt)" hisInventoryClickableRow (rowActivate)="open(receipt)" class="goods-receipt-list__row">
-                <td>{{ receipt.number }}</td>
+                <td class="inventory-identifier">{{ receipt.number }}</td>
                 <td>{{ receipt.purchaseOrderNumber }}</td>
                 <td>{{ receipt.supplierName | localizedName: receipt.supplierArabicName }}</td>
                 <td>{{ receipt.warehouseName | localizedName: receipt.warehouseArabicName }}</td>
@@ -218,7 +220,7 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
                     <td>{{ line.quantity }}</td>
                     <td>{{ line.bonusQuantity ?? '—' }}</td>
                     <td>{{ line.unitCost !== null ? (line.unitCost | number: '1.2-2') : '—' }}</td>
-                    <td>{{ line.lotNumber || '—' }}</td>
+                    <td class="inventory-identifier">{{ line.lotNumber || '—' }}</td>
                     <td>{{ line.expiryDate || '—' }}</td>
                   </tr>
                 }
@@ -285,6 +287,13 @@ export class GoodsReceiptListPage {
   private nextCursor: string | null = null;
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
 
+  /** The same list and filters the page loads, for the frame's Export CSV. */
+  protected readonly exportRequest = computed<ListExportRequest>(() => ({
+    path: '/inventory/goods-receipts',
+    name: 'goods-receipts',
+    params: { search: this.search() || undefined, status: this.statusFilter() ?? undefined, withOpenDiscrepanciesOnly: this.openDiscrepanciesOnly() || undefined },
+  }));
+
   constructor() {
     this.load(true);
   }
@@ -307,9 +316,13 @@ export class GoodsReceiptListPage {
     return STATUS_SEVERITY[status];
   }
 
-  /** Inspected stock is already in circulation, so it is corrected by adjustment, not by voiding. */
+  /**
+   * An inspected receipt can be voided too: the backend checks that every unit the inspection
+   * released is still on hand and refuses with the item and shortfall if not. That is a ledger
+   * question, so the gate here is only "not already void".
+   */
   protected canVoid(receipt: GoodsReceiptSummary): boolean {
-    return receipt.status !== 'Voided' && receipt.status !== 'Inspected';
+    return receipt.status !== 'Voided';
   }
 
   protected onStatusFilterChange(status: GoodsReceiptStatus | null): void {
@@ -346,7 +359,11 @@ export class GoodsReceiptListPage {
   protected async voidReceipt(receipt: GoodsReceiptSummary): Promise<void> {
     const confirmed = await this.confirmDialogService.confirm({
       title: this.translate.instant('goodsReceipts.list.voidConfirmTitle'),
-      message: this.translate.instant('goodsReceipts.list.voidConfirmMessage'),
+      message: this.translate.instant(
+        receipt.status === 'Inspected' || receipt.status === 'PartiallyInspected'
+          ? 'goodsReceipts.list.voidInspectedConfirmMessage'
+          : 'goodsReceipts.list.voidConfirmMessage',
+      ),
       confirmLabel: this.translate.instant('goodsReceipts.list.voidConfirmLabel'),
       variant: 'danger',
     });

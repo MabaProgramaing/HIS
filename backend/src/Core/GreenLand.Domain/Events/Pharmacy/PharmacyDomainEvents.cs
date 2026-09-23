@@ -221,3 +221,192 @@ public sealed class DispenseDeliveredDomainEvent(
 
     public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
 }
+
+/// <summary>
+/// Raised when a finalized dispense is reversed as a correction (spec §28, §49.2
+/// <c>Pharmacy.Dispense.Reversed</c>, HIS-056). Header-level; the credit Billing needs rides on
+/// <see cref="DispenseLineChargeReversedDomainEvent"/>, one per line, mirroring the charge.
+/// </summary>
+public sealed class DispenseReversedDomainEvent(
+    Guid dispenseId,
+    string number,
+    Guid pharmacyOrderId,
+    Guid patientId,
+    Guid encounterId,
+    Guid pharmacyLocationId,
+    Guid reversedByUserId,
+    Guid? witnessUserId,
+    string reason) : IDomainEvent
+{
+    public Guid DispenseId { get; } = dispenseId;
+
+    public string Number { get; } = number;
+
+    public Guid PharmacyOrderId { get; } = pharmacyOrderId;
+
+    public Guid PatientId { get; } = patientId;
+
+    public Guid EncounterId { get; } = encounterId;
+
+    public Guid PharmacyLocationId { get; } = pharmacyLocationId;
+
+    public Guid ReversedByUserId { get; } = reversedByUserId;
+
+    /// <summary>Present when the dispense held controlled medication; the register entry names the same person.</summary>
+    public Guid? WitnessUserId { get; } = witnessUserId;
+
+    public string Reason { get; } = reason;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// The credit event Billing consumes (spec §41, HIS-056): one per reversed line, keyed by the same
+/// line id the charge carried, so Billing reverses exactly the charge it raised and nothing else.
+/// </summary>
+public sealed class DispenseLineChargeReversedDomainEvent(
+    Guid dispenseId,
+    Guid dispenseLineId,
+    Guid patientId,
+    Guid encounterId,
+    Guid medicationConceptId,
+    Guid medicationProductId,
+    Guid inventoryItemId,
+    decimal quantity,
+    Guid? reversalInventoryTransactionId) : IDomainEvent
+{
+    public Guid DispenseId { get; } = dispenseId;
+
+    public Guid DispenseLineId { get; } = dispenseLineId;
+
+    public Guid PatientId { get; } = patientId;
+
+    public Guid EncounterId { get; } = encounterId;
+
+    public Guid MedicationConceptId { get; } = medicationConceptId;
+
+    public Guid MedicationProductId { get; } = medicationProductId;
+
+    public Guid InventoryItemId { get; } = inventoryItemId;
+
+    public decimal Quantity { get; } = quantity;
+
+    /// <summary>The Inventory reversal that put the quantity back, paired with the issue it undoes.</summary>
+    public Guid? ReversalInventoryTransactionId { get; } = reversalInventoryTransactionId;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}
+
+// ---- Alertable pharmacy events (spec §23, §39, HIS-057) ------------------------------------------
+//
+// These four exist so a person can be told, through the shared alert rules, rather than to carry a
+// fact to another system. Each is raised by the aggregate at the moment the thing a person must act
+// on comes into being.
+
+/// <summary>A recall reached a patient: a follow-up row now waits for retrieval, destruction or contact (spec §39).</summary>
+public sealed class RecallFollowUpCreatedDomainEvent(
+    Guid recallFollowUpId,
+    Guid productRecallId,
+    Guid stockLotId,
+    Guid? patientId,
+    Guid? dispenseLineId,
+    Guid? compoundedPreparationId,
+    decimal quantity) : IDomainEvent
+{
+    public Guid RecallFollowUpId { get; } = recallFollowUpId;
+
+    public Guid ProductRecallId { get; } = productRecallId;
+
+    public Guid StockLotId { get; } = stockLotId;
+
+    public Guid? PatientId { get; } = patientId;
+
+    public Guid? DispenseLineId { get; } = dispenseLineId;
+
+    public Guid? CompoundedPreparationId { get; } = compoundedPreparationId;
+
+    public decimal Quantity { get; } = quantity;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// An order for a restricted or approval-required antimicrobial entered the pharmacy queue
+/// (spec §23): stewardship has to authorize it before it is verified.
+/// </summary>
+public sealed class RestrictedAntimicrobialRequestedDomainEvent(
+    Guid pharmacyOrderId,
+    Guid patientId,
+    Guid encounterId,
+    Guid medicationConceptId,
+    string restrictionLevel,
+    Guid? pharmacyLocationId) : IDomainEvent
+{
+    public Guid PharmacyOrderId { get; } = pharmacyOrderId;
+
+    public Guid PatientId { get; } = patientId;
+
+    public Guid EncounterId { get; } = encounterId;
+
+    public Guid MedicationConceptId { get; } = medicationConceptId;
+
+    public string RestrictionLevel { get; } = restrictionLevel;
+
+    public Guid? PharmacyLocationId { get; } = pharmacyLocationId;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>A medication shortage was declared (spec §33): wards and prescribers need the guidance now.</summary>
+public sealed class MedicationShortageDeclaredDomainEvent(
+    Guid medicationShortageId,
+    Guid medicationConceptId,
+    Guid? medicationProductId,
+    Guid? pharmacyLocationId,
+    string severity,
+    DateOnly startDate,
+    DateOnly? expectedResolutionDate) : IDomainEvent
+{
+    public Guid MedicationShortageId { get; } = medicationShortageId;
+
+    public Guid MedicationConceptId { get; } = medicationConceptId;
+
+    public Guid? MedicationProductId { get; } = medicationProductId;
+
+    public Guid? PharmacyLocationId { get; } = pharmacyLocationId;
+
+    public string Severity { get; } = severity;
+
+    public DateOnly StartDate { get; } = startDate;
+
+    public DateOnly? ExpectedResolutionDate { get; } = expectedResolutionDate;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>A controlled-drug count did not balance and a discrepancy is open (spec §22): someone has to own it.</summary>
+public sealed class ControlledDrugDiscrepancyOpenedDomainEvent(
+    Guid discrepancyId,
+    string number,
+    Guid controlledDrugReconciliationId,
+    Guid pharmacyLocationId,
+    Guid medicationConceptId,
+    decimal variance,
+    Guid raisedByUserId) : IDomainEvent
+{
+    public Guid DiscrepancyId { get; } = discrepancyId;
+
+    public string Number { get; } = number;
+
+    public Guid ControlledDrugReconciliationId { get; } = controlledDrugReconciliationId;
+
+    public Guid PharmacyLocationId { get; } = pharmacyLocationId;
+
+    public Guid MedicationConceptId { get; } = medicationConceptId;
+
+    public decimal Variance { get; } = variance;
+
+    public Guid RaisedByUserId { get; } = raisedByUserId;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}

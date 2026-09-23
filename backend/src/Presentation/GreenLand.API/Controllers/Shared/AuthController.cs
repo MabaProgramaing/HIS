@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Features.Shared.Auth.Commands.ChangePassword;
 using GreenLand.Application.Features.Shared.Auth.Commands.DisableMfa;
@@ -27,6 +28,7 @@ using GreenLand.Application.Features.Shared.WebAuthn.Queries.ListMyPasskeys;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace GreenLand.API.Controllers.Shared;
 
@@ -68,6 +70,7 @@ public sealed class AuthController(
         return result.ToActionResult(this);
     }
 
+    [EnableRateLimiting(CredentialRateLimiting.PolicyName)]
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellationToken)
     {
@@ -84,6 +87,7 @@ public sealed class AuthController(
         return CompleteLogin(result.Value.Tokens!);
     }
 
+    [EnableRateLimiting(CredentialRateLimiting.PolicyName)]
     [HttpPost("mfa/verify")]
     public async Task<IActionResult> VerifyMfa(VerifyMfaRequest request, CancellationToken cancellationToken)
     {
@@ -118,6 +122,7 @@ public sealed class AuthController(
         return result.ToActionResult(this);
     }
 
+    [EnableRateLimiting(CredentialRateLimiting.PolicyName)]
     [HttpPost("forgot-password")]
     public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest request, CancellationToken cancellationToken)
     {
@@ -125,6 +130,7 @@ public sealed class AuthController(
         return result.ToActionResult(this);
     }
 
+    [EnableRateLimiting(CredentialRateLimiting.PolicyName)]
     [HttpPost("reset-password")]
     public async Task<IActionResult> ResetPassword(ResetPasswordRequest request, CancellationToken cancellationToken)
     {
@@ -166,6 +172,7 @@ public sealed class AuthController(
         return result.ToActionResult(this);
     }
 
+    [EnableRateLimiting(CredentialRateLimiting.PolicyName)]
     [HttpPost("passkeys/login/begin")]
     public async Task<IActionResult> BeginPasskeyLogin(BeginPasskeyLoginRequest request, CancellationToken cancellationToken)
     {
@@ -173,6 +180,7 @@ public sealed class AuthController(
         return result.ToActionResult(this);
     }
 
+    [EnableRateLimiting(CredentialRateLimiting.PolicyName)]
     [HttpPost("passkeys/login/complete")]
     public async Task<IActionResult> CompletePasskeyLogin(CompletePasskeyLoginRequest request, CancellationToken cancellationToken)
     {

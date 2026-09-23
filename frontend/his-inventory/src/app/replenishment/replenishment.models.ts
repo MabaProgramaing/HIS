@@ -109,3 +109,21 @@ export interface ReplenishmentSuggestion {
   resultingRequisitionId: string | null;
   calculatedAt: string;
 }
+
+/** How the days of cover compare with how long a delivery takes (HIS-052). */
+export type StockCoverStatus = 'Unknown' | 'Covered' | 'Tight' | 'Short';
+
+/**
+ * Days of cover for one item at one warehouse: on-hand over the recent daily rate of issue, and the
+ * supplier's measured lead time. `coverDays` is null when nothing was issued in the window — stock that
+ * is not moving is not running out, and the page shows a dash rather than infinity.
+ */
+export interface StockCover {
+  itemId: string;
+  warehouseId: string;
+  onHand: number;
+  averageDailyConsumption: number;
+  coverDays: number | null;
+  supplierLeadTimeDays: number | null;
+  status: StockCoverStatus;
+}

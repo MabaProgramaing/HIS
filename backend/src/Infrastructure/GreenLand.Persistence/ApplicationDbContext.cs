@@ -171,6 +171,26 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<ItemCostState> ItemCostStates => Set<ItemCostState>();
 
+    public DbSet<InventoryPostingAccountMap> InventoryPostingAccountMaps => Set<InventoryPostingAccountMap>();
+
+    public DbSet<DocumentNumberPolicy> DocumentNumberPolicies => Set<DocumentNumberPolicy>();
+
+    public DbSet<InventoryAlertRule> InventoryAlertRules => Set<InventoryAlertRule>();
+
+    public DbSet<InventoryCostLayer> InventoryCostLayers => Set<InventoryCostLayer>();
+
+    public DbSet<InventoryCostingPolicy> InventoryCostingPolicies => Set<InventoryCostingPolicy>();
+
+    public DbSet<ReceiptTolerancePolicy> ReceiptTolerancePolicies => Set<ReceiptTolerancePolicy>();
+
+    public DbSet<RfidTag> RfidTags => Set<RfidTag>();
+
+    public DbSet<RfidRead> RfidReads => Set<RfidRead>();
+
+    public DbSet<AdvanceShippingNotice> AdvanceShippingNotices => Set<AdvanceShippingNotice>();
+
+    public DbSet<AdvanceShippingNoticeLine> AdvanceShippingNoticeLines => Set<AdvanceShippingNoticeLine>();
+
     public DbSet<SupplierContract> SupplierContracts => Set<SupplierContract>();
 
     public DbSet<SupplierContractLine> SupplierContractLines => Set<SupplierContractLine>();
@@ -710,6 +730,9 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<WorkflowNotificationPreference> WorkflowNotificationPreferences => Set<WorkflowNotificationPreference>();
 
+    public DbSet<SavedReportFilter> SavedReportFilters => Set<SavedReportFilter>();
+    public DbSet<UserUiPreference> UserUiPreferences => Set<UserUiPreference>();
+
     public DbSet<WorkflowEntityType> WorkflowEntityTypes => Set<WorkflowEntityType>();
 
     public DbSet<ClinicalCatalog> ClinicalCatalogs => Set<ClinicalCatalog>();
@@ -809,6 +832,16 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<MedicationSynonym> MedicationSynonyms => Set<MedicationSynonym>();
 
     public DbSet<MedicationProduct> MedicationProducts => Set<MedicationProduct>();
+    public DbSet<MedicationSubstitutionGroup> MedicationSubstitutionGroups => Set<MedicationSubstitutionGroup>();
+
+    public DbSet<MedicationProductFacilityPreference> MedicationProductFacilityPreferences => Set<MedicationProductFacilityPreference>();
+
+    public DbSet<PharmacyStockWorklistItem> PharmacyStockWorklistItems => Set<PharmacyStockWorklistItem>();
+
+    public DbSet<LotSelectionPolicy> LotSelectionPolicies => Set<LotSelectionPolicy>();
+
+    public DbSet<PharmacyReservationPolicy> PharmacyReservationPolicies => Set<PharmacyReservationPolicy>();
+
 
     public DbSet<FormularyEntry> FormularyEntries => Set<FormularyEntry>();
 
@@ -867,6 +900,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
+
+        // Trigram matching for the medication pickers (HIS-071): the ILIKE searches over generic and
+        // brand names use GIN gin_trgm_ops indexes, which need this extension on the database.
+        modelBuilder.HasPostgresExtension("pg_trgm");
 
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {

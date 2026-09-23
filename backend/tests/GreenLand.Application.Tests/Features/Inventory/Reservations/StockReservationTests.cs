@@ -254,6 +254,36 @@ public class StockReservationTests : IDisposable
     }
 
     [Fact]
+    public async Task RequestSweep_RunsTheSweepInsideTheTransactionItWasGiven()
+    {
+        await StockOnHandAsync(10m);
+
+        var expiring = await CreateHandler().Handle(
+            new CreateStockReservationCommand(_itemId, _warehouseId, 3m, ReservationType.Patient,
+                ExpiresAt: _clock.UtcNow.AddHours(1)),
+            CancellationToken.None);
+        Assert.True(expiring.IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        _clock.UtcNow = _clock.UtcNow.AddHours(2);
+
+        // The on-demand endpoint's command is run the way the pipeline runs it -- inside a transaction
+        // the behaviour already opened. It used to dispatch the sweep through ISender, which re-entered
+        // the pipeline and tried to begin a second transaction on the same connection.
+        var handler = new RequestReservationExpirySweepCommandHandler(
+            new ExpireStaleReservationsCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _clock, _fixture.ConcurrencyLock));
+
+        var result = await _fixture.UnitOfWork.ExecuteInTransactionAsync(
+            ct => handler.Handle(new RequestReservationExpirySweepCommand(), ct), CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Code : string.Empty);
+        Assert.Equal(1, result.Value);
+        Assert.Equal(0m, await BalanceAsync(StockStatus.Reserved));
+        Assert.Equal(10m, await BalanceAsync(StockStatus.Available));
+    }
+
+    [Fact]
     public async Task Coverage_ReportsHoldsAndAvailableToPromise()
     {
         await StockOnHandAsync(10m);

@@ -1,5 +1,4 @@
 @use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
-@use '../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
 
 .facility-list {
   @include layout.page;
@@ -11,10 +10,6 @@
 
 .facility-list__filters {
   @include layout.filters-row;
-}
-
-.facility-list__field {
-  @include forms.field-label;
 }
 
 .facility-list__row {
@@ -36,11 +31,6 @@
 .facility-list__pager-label {
   color: var(--gl-color-text-muted);
   font-size: var(--gl-font-size-sm);
-}
-
-.facility-list__required {
-  color: var(--gl-color-danger);
-  margin-inline-start: 0.15em;
 }
 
 .facility-list__dialog-form {

@@ -115,7 +115,7 @@
 
 .kpis__tile {
   @include page.card;
-  padding: 1rem;
+  padding: var(--gl-space-4);
   display: flex;
   flex-direction: column;
   gap: var(--gl-space-1);

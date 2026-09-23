@@ -118,7 +118,7 @@
 
   input {
     width: 100%;
-    font-family: monospace;
+    font-family: var(--gl-font-family-mono);
     font-size: 1.05rem;
   }
 }
@@ -131,7 +131,7 @@
 
 .barcodes__result-card {
   @include page.card;
-  padding: 1rem;
+  padding: var(--gl-space-4);
 }
 
 .barcodes__facts {
@@ -146,7 +146,7 @@
   }
 
   dd {
-    margin: 0.15rem 0 0;
+    margin: var(--gl-space-1) 0 0;
     font-weight: 600;
     display: flex;
     align-items: center;

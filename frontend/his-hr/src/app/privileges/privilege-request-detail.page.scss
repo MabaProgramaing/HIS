@@ -37,6 +37,46 @@
   @include layout.card;
 }
 
+.contract-form__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--gl-color-border);
+}
+
+.contract-form__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  appearance: none;
+  background: none;
+  border: none;
+  border-bottom: 2.5px solid transparent;
+  margin-bottom: -1px;
+  padding: 0.85rem 1.25rem;
+  font-family: inherit;
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color var(--gl-transition-fast),
+    border-color var(--gl-transition-fast);
+
+  &:hover {
+    color: var(--gl-color-text);
+  }
+}
+
+.contract-form__tab--active {
+  color: var(--gl-color-primary);
+  border-bottom-color: var(--gl-color-primary);
+
+  &:hover {
+    color: var(--gl-color-primary);
+  }
+}
+
 .contract-form__section-title {
   font-size: var(--gl-font-size-sm);
   font-weight: 700;
@@ -120,31 +160,11 @@
 }
 
 .master-data-page__table-wrap {
-  overflow-x: auto;
+  @include layout.table-wrap;
 }
 
 .master-data-page__table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--gl-font-size-sm);
-
-  th,
-  td {
-    text-align: left;
-    padding: var(--gl-space-3);
-    border-bottom: 1px solid var(--gl-color-border);
-    vertical-align: middle;
-  }
-
-  th {
-    color: var(--gl-color-text-muted);
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  tbody tr:hover {
-    background: var(--gl-color-surface);
-  }
+  @include layout.table;
 }
 
 .master-data-page__form-actions {

@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -88,11 +89,13 @@ public sealed record CreateDepartmentRequisitionCommand(
     string? CostCenterReference = null,
     Guid? DestinationLocationId = null,
     string? Notes = null,
-    bool SubmitImmediately = true) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    bool SubmitImmediately = true) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:department-requisitions:write";
 
     public string EntityName => "DepartmentRequisition";
+
+    public IEnumerable<Guid?> WarehouseIds => [RequestingWarehouseId, SupplyingWarehouseId];
 }
 
 public sealed class CreateDepartmentRequisitionCommandHandler(
@@ -160,11 +163,15 @@ public sealed class CreateDepartmentRequisitionCommandHandler(
 
 // ---- Lifecycle transitions ---------------------------------------------------------------------
 
-public sealed record SubmitDepartmentRequisitionCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record SubmitDepartmentRequisitionCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:department-requisitions:write";
 
     public string EntityName => "DepartmentRequisition";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DepartmentRequisition;
 }
 
 public sealed class SubmitDepartmentRequisitionCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -196,11 +203,15 @@ public sealed class SubmitDepartmentRequisitionCommandHandler(IUnitOfWork unitOf
 }
 
 public sealed record ApproveDepartmentRequisitionCommand(Guid Id, bool Approved)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:department-requisitions:approve";
 
     public string EntityName => "DepartmentRequisition";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DepartmentRequisition;
 }
 
 public sealed class ApproveDepartmentRequisitionCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -230,11 +241,15 @@ public sealed class ApproveDepartmentRequisitionCommandHandler(IUnitOfWork unitO
 }
 
 public sealed record RecordUnfulfilledQuantityCommand(Guid Id, Guid LineId, decimal Quantity, string Reason)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:department-requisitions:write";
 
     public string EntityName => "DepartmentRequisition";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DepartmentRequisition;
 }
 
 /// <summary>
@@ -275,11 +290,15 @@ public sealed class RecordUnfulfilledQuantityCommandHandler(IUnitOfWork unitOfWo
 }
 
 public sealed record CloseDepartmentRequisitionCommand(Guid Id, string? Explanation)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:department-requisitions:write";
 
     public string EntityName => "DepartmentRequisition";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DepartmentRequisition;
 }
 
 public sealed class CloseDepartmentRequisitionCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -310,11 +329,15 @@ public sealed class CloseDepartmentRequisitionCommandHandler(IUnitOfWork unitOfW
     }
 }
 
-public sealed record CancelDepartmentRequisitionCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record CancelDepartmentRequisitionCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:department-requisitions:write";
 
     public string EntityName => "DepartmentRequisition";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DepartmentRequisition;
 }
 
 public sealed class CancelDepartmentRequisitionCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -346,9 +369,12 @@ public sealed class CancelDepartmentRequisitionCommandHandler(IUnitOfWork unitOf
 // ---- Queries ---------------------------------------------------------------------------------
 
 public sealed record GetDepartmentRequisitionByIdQuery(Guid Id)
-    : IQuery<Result<DepartmentRequisitionDto>>, IRequirePermission
+    : IQuery<Result<DepartmentRequisitionDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:department-requisitions:read";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class GetDepartmentRequisitionByIdQueryHandler(IApplicationDbContext dbContext)
@@ -359,6 +385,7 @@ public sealed class GetDepartmentRequisitionByIdQueryHandler(IApplicationDbConte
     {
         var requisition = await dbContext.DepartmentRequisitions.AsNoTracking()
             .Where(r => r.Id == request.Id)
+            .InFacility(dbContext, request.FacilityId, r => r.RequestingWarehouseId, r => r.SupplyingWarehouseId)
             .Select(r => new
             {
                 r.Id,
@@ -464,9 +491,14 @@ public sealed record ListDepartmentRequisitionsQuery(
     DepartmentRequisitionStatus? Status = null,
     Guid? SupplyingWarehouseId = null,
     Guid? RequestingWarehouseId = null,
-    bool? BackorderedOnly = null) : IQuery<Result<CursorPagedResult<DepartmentRequisitionSummaryDto>>>, IRequirePermission
+    bool? BackorderedOnly = null) : IQuery<Result<CursorPagedResult<DepartmentRequisitionSummaryDto>>>, IRequirePermission, IKeysetPagedQuery, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:department-requisitions:read";
+
+    public object WithPage(Guid? afterId, int pageSize) => this with { AfterId = afterId, PageSize = pageSize };
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 public sealed class ListDepartmentRequisitionsQueryHandler(IApplicationDbContext dbContext)
@@ -476,6 +508,7 @@ public sealed class ListDepartmentRequisitionsQueryHandler(IApplicationDbContext
         ListDepartmentRequisitionsQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.DepartmentRequisitions.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, r => r.RequestingWarehouseId, r => r.SupplyingWarehouseId);
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {

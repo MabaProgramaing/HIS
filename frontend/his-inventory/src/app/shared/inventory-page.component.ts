@@ -1,12 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { TranslateService, TranslatePipe } from '@ngx-translate/core';
-import { MenuItem } from 'primeng/api';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
-import { MenuModule } from 'primeng/menu';
-import { AppShellLayoutComponent } from '@greenland/his-shared';
+import { AppShellLayoutComponent, DensityService, FacilityContextComponent, SCAN_TERMINATORS, isScanTerminator } from '@greenland/his-shared';
 import { InventoryNavComponent } from './inventory-nav.component';
-import { DensityService } from './density.service';
-import { ThemeService } from './theme.service';
+import { FacilityContextReloadService } from './facility-context-reload.service';
+import { ScannerModeService } from '../scanner/scanner-mode.service';
 
 /**
  * The page frame every Inventory screen sits in: app shell, sidebar nav, the page wrapper, and a
@@ -32,13 +30,53 @@ import { ThemeService } from './theme.service';
 @Component({
   selector: 'his-inventory-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, InventoryNavComponent, ButtonModule, MenuModule, TranslatePipe],
+  imports: [AppShellLayoutComponent, FacilityContextComponent, InventoryNavComponent, ButtonModule, TranslatePipe],
   template: `
-    <gl-app-shell-layout>
+    <!-- The shell's own theme toggle, opted into per app. Inventory carried its own until the
+         shared ThemeService arrived from main: both wrote data-theme and both used the
+         'gl-theme' key, so they fought over one preference. One service, one control. -->
+    <gl-app-shell-layout [showThemeToggle]="true">
       <!-- no-print: the sidebar is navigation, and a printed page has nowhere to navigate to.
            Several pages print (receipts, count sheets, purchase orders) and each had set this
            itself; putting it here means a new printable page gets it without having to know. -->
       <div gl-sidebar-nav class="no-print">
+        <!-- Above the nav, once per module: the site a cross-facility user is working in, or the
+             one a restricted user is scoped to. Every list, report and badge below follows it. -->
+        <gl-facility-context
+          [label]="'facilityContext.label' | translate"
+          [allLabel]="'facilityContext.all' | translate"
+          [scopedLabel]="'facilityContext.scoped' | translate"
+        />
+        <!-- Beside the facility context, once per module: whether this device is a handheld. When
+             on, opening a purchase order, pick list or cycle count lands on its scanner page. -->
+        <button
+          type="button"
+          class="inventory-scanner-toggle"
+          [class.inventory-scanner-toggle--on]="scannerMode.enabled()"
+          [attr.aria-pressed]="scannerMode.enabled()"
+          (click)="scannerMode.toggle()"
+        >
+          <i class="pi pi-barcode" aria-hidden="true"></i>
+          <span>{{ 'scanner.modeToggle' | translate }}</span>
+          <span class="inventory-scanner-toggle__state">{{ (scannerMode.enabled() ? 'scanner.modeOn' : 'scanner.modeOff') | translate }}</span>
+        </button>
+        <!-- Under the toggle while it is on: how this device's wedge ends a code (HIS-050). A Zebra
+             or Honeywell default profile sends Tab; "either" takes Enter and Tab; "silence" is for a
+             wedge with no suffix at all. The device's setting, kept beside the flag. -->
+        @if (scannerMode.enabled()) {
+          <label class="inventory-scanner-terminator">
+            <span>{{ 'scanner.terminator.label' | translate }}</span>
+            <select
+              class="inventory-scanner-terminator__select"
+              [value]="scannerMode.terminator()"
+              (change)="onTerminatorChange($event)"
+            >
+              @for (option of terminators; track option) {
+                <option [value]="option" [selected]="option === scannerMode.terminator()">{{ 'scanner.terminator.' + option | translate }}</option>
+              }
+            </select>
+          </label>
+        }
         <his-inventory-nav />
       </div>
 
@@ -77,29 +115,6 @@ import { ThemeService } from './theme.service';
                 (onClick)="density.toggle()"
               />
 
-              <!-- The dark palette existed in tokens.scss with nothing able to reach it. Sits beside
-                   density because both are the same kind of thing: a viewing preference that belongs
-                   to the person, not to the page.
-
-                   Three options rather than a two-state toggle. "System" is the default and the
-                   honest one -- someone whose OS goes dark at 6pm has already said so -- but a
-                   toggle could only ever pin light or dark, so the first click left the default
-                   permanently unreachable. -->
-              <p-button
-                type="button"
-                severity="secondary"
-                [text]="true"
-                size="small"
-                [icon]="theme.resolved() === 'dark' ? 'pi pi-sun' : 'pi pi-moon'"
-                [ariaLabel]="
-                  ('common.theme' | translate) +
-                  ': ' +
-                  (themeLabelKey() | translate)
-                "
-                (onClick)="themeMenu.toggle($event)"
-              />
-
-              <p-menu #themeMenu [model]="themeOptions()" [popup]="true" appendTo="body" />
             </div>
           </header>
         }
@@ -111,44 +126,26 @@ import { ThemeService } from './theme.service';
   styleUrl: './inventory-page.component.scss',
 })
 export class InventoryPageComponent {
-  /** Exposed to the template so the header can offer the row-density toggle. */
+  /** Exposed to the template so the header can offer the row-density toggle -- the shared service (HIS-070), the same one the shell's control drives. */
   protected readonly density = inject(DensityService);
 
-  /** Exposed to the template so the header can offer the light/dark control. */
-  protected readonly theme = inject(ThemeService);
+  /** Exposed so the sidebar can offer the handheld toggle. */
+  protected readonly scannerMode = inject(ScannerModeService);
+  protected readonly terminators = SCAN_TERMINATORS;
 
-  private readonly translate = inject(TranslateService);
+  protected onTerminatorChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    if (isScanTerminator(value)) {
+      this.scannerMode.setTerminator(value);
+    }
+  }
 
-  /**
-   * The chosen preference rather than the resolved one, so the checked item says what was asked
-   * for -- "System" stays checked on a dark evening instead of silently reading as "Dark".
-   */
-  protected readonly themeOptions = computed<MenuItem[]>(() => {
-    const current = this.theme.preference();
+  // Injected for its side effect: a facility change re-enters the current route.
+  private readonly facilityReload = inject(FacilityContextReloadService);
 
-    return (['system', 'light', 'dark'] as const).map((preference) => ({
-      label: this.translate.instant(
-        preference === 'system'
-          ? 'common.themeSystem'
-          : preference === 'light'
-            ? 'common.themeLight'
-            : 'common.themeDark',
-      ),
-      icon: preference === current ? 'pi pi-check' : 'pi pi-fw',
-      command: () => this.theme.setPreference(preference),
-    }));
-  });
-
-  /** The trigger's accessible name says which of the three is in force, not which is showing. */
-  protected readonly themeLabelKey = computed(() => {
-    const preference = this.theme.preference();
-
-    return preference === 'system'
-      ? 'common.themeSystem'
-      : preference === 'light'
-        ? 'common.themeLight'
-        : 'common.themeDark';
-  });
+  constructor() {
+    this.facilityReload.ensureWatching();
+  }
 
   /** Not required: a `bare` page supplies its own heading from data that has yet to load. */
   readonly title = input<string>('');

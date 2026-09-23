@@ -1,0 +1,201 @@
+// Dispense labels (spec §26, HIS-053). On screen the sheet is a preview; on paper only the labels
+// remain, at their template size, one per page so a roll printer cuts between them.
+
+.labels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+  padding: var(--gl-space-5);
+
+  &__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--gl-space-4);
+    flex-wrap: wrap;
+
+    h1 {
+      margin: 0;
+      font-size: var(--gl-font-size-xl);
+    }
+  }
+
+  &__subtitle {
+    margin: var(--gl-space-1) 0 0;
+    color: var(--gl-color-text-muted);
+  }
+
+  &__actions,
+  &__controls {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--gl-space-3);
+    flex-wrap: wrap;
+  }
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gl-space-1);
+    min-width: 16rem;
+  }
+
+  &__size {
+    color: var(--gl-color-text-muted);
+    padding-bottom: var(--gl-space-2);
+  }
+
+  &__lines {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gl-space-2);
+  }
+
+  &__line {
+    display: flex;
+    align-items: center;
+    gap: var(--gl-space-2);
+  }
+
+  &__sheet {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gl-space-3);
+  }
+}
+
+.label {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 1.5mm;
+  border: 1px dashed var(--gl-color-border);
+  background: var(--gl-print-paper);
+  color: var(--gl-print-ink);
+  font-family: var(--gl-font-family-base, sans-serif);
+  font-size: 7pt;
+  line-height: 1.2;
+  overflow: hidden;
+  break-inside: avoid;
+
+  &--large {
+    font-size: 9pt;
+    padding: 3mm;
+  }
+
+  &__patient {
+    display: flex;
+    justify-content: space-between;
+    gap: 2mm;
+    border-bottom: 0.3mm solid var(--gl-print-ink);
+    padding-bottom: 0.5mm;
+    margin-bottom: 0.5mm;
+  }
+
+  &__body {
+    display: flex;
+    gap: 1.5mm;
+    flex: 1;
+    min-height: 0;
+  }
+
+  &__text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4mm;
+  }
+
+  &__medication {
+    font-size: 1.15em;
+  }
+
+  &__muted {
+    color: var(--gl-print-ink-muted);
+  }
+
+  &__instruction {
+    font-weight: 600;
+  }
+
+  &__facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 2mm;
+  }
+
+  &__bud {
+    font-weight: 700;
+  }
+
+  &__markers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1mm;
+    margin-top: auto;
+  }
+
+  &__marker {
+    border: 0.3mm solid var(--gl-print-ink);
+    padding: 0 1mm;
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 0.9em;
+
+    &--alert {
+      background: var(--gl-print-ink);
+      color: var(--gl-print-paper);
+    }
+  }
+
+  &__code {
+    flex: 0 0 auto;
+    width: 18mm;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    :is(svg) {
+      width: 100%;
+      height: auto;
+    }
+  }
+
+  &--large &__code {
+    width: 30mm;
+  }
+
+  &__footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 2mm;
+    border-top: 0.3mm solid var(--gl-print-ink);
+    padding-top: 0.5mm;
+    margin-top: 0.5mm;
+    font-size: 0.9em;
+  }
+}
+
+@media print {
+  // Only the labels: the shell, navigation, header and controls are the screen's business.
+  :host ::ng-deep [gl-sidebar-nav],
+  .labels__chrome {
+    display: none !important;
+  }
+
+  .labels {
+    padding: 0;
+    gap: 0;
+  }
+
+  .labels__sheet {
+    display: block;
+  }
+
+  .label {
+    border: none;
+    page-break-after: always;
+    break-after: page;
+  }
+}

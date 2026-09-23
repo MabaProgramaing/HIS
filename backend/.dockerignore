@@ -1,0 +1,15 @@
+# Build context for src/Presentation/GreenLand.API/Dockerfile is this directory. Only source and
+# project files belong in it: a checkout that has been built locally carries hundreds of MB of
+# bin/, obj/ and TestResults/ that the image never uses, and every byte of it is sent to the
+# daemon before the first layer runs (HIS-060: the context was 168 MB on the production box).
+**/bin/
+**/obj/
+**/TestResults/
+**/*.trx
+**/.vs/
+**/his-runs/
+**/*.user
+.git
+.gitignore
+Dockerfile
+*.md

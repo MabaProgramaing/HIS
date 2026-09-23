@@ -12,11 +12,16 @@ namespace GreenLand.Application.Features.Inventory.Reports.Queries.GetItemMoveme
 /// no new tables or stored aggregates. This domain has Receipt/Issue/Adjustment transaction
 /// types (a hospital supply chain, not retail), so "demand" here means Issue quantity (stock
 /// leaving to wards/departments), not sales.
+///
+/// Three grouped queries answer everything: one row per warehouse (on hand over the whole
+/// history, received and issued in the period), one row per calendar month back to the start of
+/// the comparison period, and the balance carried into the period. The item's entire ledger used
+/// to be loaded and folded here; a fast-moving item has years of rows.
 /// </summary>
 public sealed class GetItemMovementAnalysisQueryHandler(IApplicationDbContext dbContext)
     : IRequestHandler<GetItemMovementAnalysisQuery, Result<ItemMovementAnalysisDto>>
 {
-    private sealed record RawTransaction(Guid WarehouseId, InventoryTransactionType Type, decimal Quantity, DateTimeOffset CreatedAt);
+    private sealed record MonthTotals(int Year, int Month, decimal Received, decimal Issued, decimal Adjusted);
 
     public async Task<Result<ItemMovementAnalysisDto>> Handle(
         GetItemMovementAnalysisQuery request, CancellationToken cancellationToken)
@@ -32,32 +37,47 @@ public sealed class GetItemMovementAnalysisQueryHandler(IApplicationDbContext db
         var monthsBack = request.MonthsBack is < 1 or > 36 ? 12 : request.MonthsBack;
         var now = DateTimeOffset.UtcNow;
         var periodStart = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(-(monthsBack - 1));
+        var previousPeriodStart = periodStart.AddMonths(-monthsBack);
 
-        // Pull every transaction for this item, not just the period window, so the "current
-        // balance" and "end-of-month balance" figures below are computed from the item's whole
-        // history, matching how GetStockBalanceQueryHandler derives balance -- never storing it.
-        var allTransactions = await dbContext.InventoryTransactions.AsNoTracking()
-            .Where(t => t.ItemId == request.ItemId)
-            .Select(t => new RawTransaction(t.WarehouseId, t.Type, t.Quantity, t.CreatedAt))
+        var ledger = dbContext.InventoryTransactions.AsNoTracking().Where(t => t.ItemId == request.ItemId);
+
+        // Per warehouse: the balance is the whole history, the period figures only the window --
+        // both conditional sums over the same grouped rows.
+        var warehouseTotals = await ledger
+            .GroupBy(t => t.WarehouseId)
+            .Select(g => new
+            {
+                WarehouseId = g.Key,
+                QuantityOnHand = g.Sum(t => InventoryTransaction.InboundTypes.Contains(t.Type) ? t.Quantity : -t.Quantity),
+                PeriodReceived = g.Sum(t => t.CreatedAt >= periodStart && InventoryTransaction.InboundTypes.Contains(t.Type) ? t.Quantity : 0m),
+                PeriodIssued = g.Sum(t => t.CreatedAt >= periodStart && t.Type == InventoryTransactionType.Issue ? t.Quantity : 0m),
+            })
             .ToListAsync(cancellationToken);
 
-        var currentStockOnHand = allTransactions.Sum(t => InventoryTransaction.IsInbound(t.Type) ? t.Quantity : -t.Quantity);
+        var currentStockOnHand = warehouseTotals.Sum(w => w.QuantityOnHand);
 
-        var warehouseIds = allTransactions.Select(t => t.WarehouseId).Distinct().ToList();
+        // Per calendar month, back to the start of the comparison period so the trend has its
+        // previous period without a second query.
+        var monthTotals = await ledger
+            .Where(t => t.CreatedAt >= previousPeriodStart)
+            .GroupBy(t => new { t.CreatedAt.Year, t.CreatedAt.Month })
+            .Select(g => new MonthTotals(
+                g.Key.Year,
+                g.Key.Month,
+                g.Sum(t => t.Type == InventoryTransactionType.Receipt || t.Type == InventoryTransactionType.OpeningBalance ? t.Quantity : 0m),
+                g.Sum(t => t.Type == InventoryTransactionType.Issue ? t.Quantity : 0m),
+                g.Sum(t => t.Type == InventoryTransactionType.PositiveAdjustment ? t.Quantity
+                    : t.Type == InventoryTransactionType.NegativeAdjustment ? -t.Quantity : 0m)))
+            .ToListAsync(cancellationToken);
 
-        var warehouses = await dbContext.Warehouses.AsNoTracking()
-            .Where(w => warehouseIds.Contains(w.Id))
-            .Select(w => new { w.Id, w.Code, w.Name, w.ArabicName })
-            .ToDictionaryAsync(w => w.Id, cancellationToken);
+        var balanceBeforePeriod = await ledger
+            .Where(t => t.CreatedAt < periodStart)
+            .SumAsync(t => InventoryTransaction.InboundTypes.Contains(t.Type) ? t.Quantity : -t.Quantity, cancellationToken);
 
-        var periodTransactions = allTransactions.Where(t => t.CreatedAt >= periodStart).ToList();
+        var monthlyBreakdown = BuildMonthlyBreakdown(monthTotals, balanceBeforePeriod, periodStart, monthsBack);
 
-        var monthlyBreakdown = BuildMonthlyBreakdown(allTransactions, periodStart, monthsBack);
-
-        var totalIssuedInPeriod = periodTransactions.Where(t => t.Type == InventoryTransactionType.Issue).Sum(t => t.Quantity);
-        var totalReceivedInPeriod = periodTransactions
-            .Where(t => t.Type is InventoryTransactionType.Receipt or InventoryTransactionType.OpeningBalance)
-            .Sum(t => t.Quantity);
+        var totalIssuedInPeriod = monthlyBreakdown.Sum(m => m.IssuedQuantity);
+        var totalReceivedInPeriod = monthlyBreakdown.Sum(m => m.ReceivedQuantity);
 
         var periodDays = Math.Max(1, (now - periodStart).Days);
         var averageDailyIssueQuantity = totalIssuedInPeriod / periodDays;
@@ -75,10 +95,9 @@ public sealed class GetItemMovementAnalysisQueryHandler(IApplicationDbContext db
 
         var turnoverRate = averageMonthlyBalance > 0 ? totalIssuedInPeriod / averageMonthlyBalance : 0m;
 
-        var previousPeriodStart = periodStart.AddMonths(-monthsBack);
-        var previousPeriodIssued = allTransactions
-            .Where(t => t.Type == InventoryTransactionType.Issue && t.CreatedAt >= previousPeriodStart && t.CreatedAt < periodStart)
-            .Sum(t => t.Quantity);
+        var previousPeriodIssued = monthTotals
+            .Where(m => new DateTimeOffset(m.Year, m.Month, 1, 0, 0, 0, TimeSpan.Zero) < periodStart)
+            .Sum(m => m.Issued);
 
         var trendPercent = previousPeriodIssued > 0
             ? (totalIssuedInPeriod - previousPeriodIssued) / previousPeriodIssued * 100m
@@ -86,18 +105,22 @@ public sealed class GetItemMovementAnalysisQueryHandler(IApplicationDbContext db
 
         var peakMonth = monthlyBreakdown.OrderByDescending(m => m.IssuedQuantity).FirstOrDefault();
 
-        var warehouseBreakdown = allTransactions
+        var warehouseIds = warehouseTotals.Select(t => t.WarehouseId).ToList();
+
+        var warehouses = await dbContext.Warehouses.AsNoTracking()
+            .Where(w => warehouseIds.Contains(w.Id))
+            .Select(w => new { w.Id, w.Code, w.Name, w.ArabicName })
+            .ToDictionaryAsync(w => w.Id, cancellationToken);
+
+        var warehouseBreakdown = warehouseTotals
             .Where(t => warehouses.ContainsKey(t.WarehouseId))
-            .GroupBy(t => t.WarehouseId)
-            .Select(g =>
+            .Select(t =>
             {
-                var warehouse = warehouses[g.Key];
-                var quantityOnHand = g.Sum(t => InventoryTransaction.IsInbound(t.Type) ? t.Quantity : -t.Quantity);
-                var periodReceived = g.Where(t => t.CreatedAt >= periodStart && InventoryTransaction.IsInbound(t.Type)).Sum(t => t.Quantity);
-                var periodIssued = g.Where(t => t.CreatedAt >= periodStart && t.Type == InventoryTransactionType.Issue).Sum(t => t.Quantity);
+                var warehouse = warehouses[t.WarehouseId];
 
                 return new WarehouseMovementBreakdownDto(
-                    warehouse.Id, warehouse.Code, warehouse.Name, warehouse.ArabicName, quantityOnHand, periodReceived, periodIssued);
+                    warehouse.Id, warehouse.Code, warehouse.Name, warehouse.ArabicName,
+                    t.QuantityOnHand, t.PeriodReceived, t.PeriodIssued);
             })
             .OrderByDescending(w => w.QuantityOnHand)
             .ToList();
@@ -124,39 +147,22 @@ public sealed class GetItemMovementAnalysisQueryHandler(IApplicationDbContext db
         return Result.Success(dto);
     }
 
+    /// <summary>Every month of the window, in order, with a running balance -- a month with no movement still appears.</summary>
     private static List<MonthlyMovementDto> BuildMonthlyBreakdown(
-        IReadOnlyList<RawTransaction> allTransactions, DateTimeOffset periodStart, int monthsBack)
+        IReadOnlyList<MonthTotals> monthTotals, decimal balanceBeforePeriod, DateTimeOffset periodStart, int monthsBack)
     {
-        var months = Enumerable.Range(0, monthsBack)
-            .Select(offset => periodStart.AddMonths(offset))
-            .ToList();
-
-        var balanceBeforePeriod = allTransactions
-            .Where(t => t.CreatedAt < periodStart)
-            .Sum(t => InventoryTransaction.IsInbound(t.Type) ? t.Quantity : -t.Quantity);
-
+        var byMonth = monthTotals.ToDictionary(m => (m.Year, m.Month));
         var runningBalance = balanceBeforePeriod;
         var result = new List<MonthlyMovementDto>();
 
-        foreach (var monthStart in months)
+        foreach (var offset in Enumerable.Range(0, monthsBack))
         {
-            var monthEnd = monthStart.AddMonths(1);
+            var monthStart = periodStart.AddMonths(offset);
+            var totals = byMonth.GetValueOrDefault((monthStart.Year, monthStart.Month));
 
-            var monthTransactions = allTransactions
-                .Where(t => t.CreatedAt >= monthStart && t.CreatedAt < monthEnd)
-                .ToList();
-
-            var received = monthTransactions
-                .Where(t => t.Type is InventoryTransactionType.Receipt or InventoryTransactionType.OpeningBalance)
-                .Sum(t => t.Quantity);
-
-            var issued = monthTransactions
-                .Where(t => t.Type == InventoryTransactionType.Issue)
-                .Sum(t => t.Quantity);
-
-            var adjusted = monthTransactions
-                .Where(t => t.Type is InventoryTransactionType.PositiveAdjustment or InventoryTransactionType.NegativeAdjustment)
-                .Sum(t => t.Type == InventoryTransactionType.PositiveAdjustment ? t.Quantity : -t.Quantity);
+            var received = totals?.Received ?? 0m;
+            var issued = totals?.Issued ?? 0m;
+            var adjusted = totals?.Adjusted ?? 0m;
 
             runningBalance += received - issued + adjusted;
 

@@ -6,13 +6,13 @@ import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
-import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
 import { RecordActionsComponent } from '../shared/record-actions.component';
@@ -49,6 +49,7 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
     ReactiveFormsModule,
     RouterLink,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     InventoryDetailPageComponent,
     RecordActionsComponent,
     SkeletonModule,
@@ -56,7 +57,6 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
     DecimalPipe,
     ButtonModule,
     CardModule,
-    DialogModule,
     InputTextModule,
     MessageModule,
     SelectModule,
@@ -196,15 +196,18 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
         </div>
       }
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="movementMode() !== null"
         (visibleChange)="onMovementDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '34rem' }"
         [header]="(movementMode() === 'dispatch' ? 'transfers58.dispatchDialogTitle' : 'transfers58.receiveDialogTitle') | translate"
+        [saving]="acting()"
+        [submitDisabled]="movementForm.invalid"
+        [submitLabel]="(movementMode() === 'dispatch' ? 'transfers58.dispatch' : 'transfers58.receive') | translate"
+        (submitted)="submitMovement()"
+        (cancelled)="closeMovementDialog()"
       >
         @if (transfer(); as transfer) {
-          <form [formGroup]="movementForm" (ngSubmit)="submitMovement(transfer)" class="transfer-detail__form">
+          <div [formGroup]="movementForm" class="transfer-detail__form">
             @if (movementMode() === 'receive') {
               <p-message severity="info" [closable]="false">
                 {{ 'transfers58.receiveHint' | translate }}
@@ -222,35 +225,21 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
                 </div>
               }
             </div>
-
-            <div class="inventory-dialog-actions">
-              <p-button
-                type="button"
-                severity="secondary"
-                [text]="true"
-                [label]="'common.cancel' | translate"
-                (onClick)="closeMovementDialog()"
-              />
-              <p-button
-                type="submit"
-                [loading]="acting()"
-                [disabled]="movementForm.invalid"
-                [label]="(movementMode() === 'dispatch' ? 'transfers58.dispatch' : 'transfers58.receive') | translate"
-              />
-            </div>
-          </form>
+          </div>
         }
-      </p-dialog>
+      </his-inventory-form-dialog>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="!!resolving()"
         (visibleChange)="onResolveDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '30rem' }"
         [header]="'transfers58.resolveDialogTitle' | translate"
+        [saving]="acting()"
+        [submitLabel]="'transfers58.resolve' | translate"
+        (submitted)="submitResolve()"
+        (cancelled)="closeResolveDialog()"
       >
         @if (resolving(); as line) {
-          <form [formGroup]="resolveForm" (ngSubmit)="submitResolve(line)" class="transfer-detail__form">
+          <div [formGroup]="resolveForm" class="transfer-detail__form">
             <p class="transfer-detail__target">
               {{ line.itemCode }} ({{ 'transfers58.variance' | translate }}: {{ line.varianceQuantity | number: '1.0-4' }})
             </p>
@@ -270,20 +259,9 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
               {{ 'common.notes' | translate }}
               <input id="resolve-note" pInputText formControlName="note" />
             </label>
-
-            <div class="inventory-dialog-actions">
-              <p-button
-                type="button"
-                severity="secondary"
-                [text]="true"
-                [label]="'common.cancel' | translate"
-                (onClick)="closeResolveDialog()"
-              />
-              <p-button type="submit" [loading]="acting()" [label]="'transfers58.resolve' | translate" />
-            </div>
-          </form>
+          </div>
         }
-      </p-dialog>
+      </his-inventory-form-dialog>
     </his-inventory-page>
   `,
   styleUrl: './transfer-detail.page.scss',
@@ -444,8 +422,10 @@ export class TransferDetailPage {
     }
   }
 
-  protected submitMovement(transfer: StockTransfer): void {
-    if (this.movementForm.invalid) {
+  protected submitMovement(): void {
+    const transfer = this.transfer();
+
+    if (!transfer || this.movementForm.invalid) {
       return;
     }
 
@@ -503,10 +483,12 @@ export class TransferDetailPage {
     }
   }
 
-  protected submitResolve(line: StockTransferLine): void {
+  protected submitResolve(): void {
+    // The frame's submit sits outside the @if that names the line, so it is read from the signal.
+    const line = this.resolving();
     const transfer = this.transfer();
 
-    if (!transfer || this.resolveForm.invalid) {
+    if (!line || !transfer || this.resolveForm.invalid) {
       return;
     }
 

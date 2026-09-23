@@ -1,0 +1,96 @@
+@use '../shared/inventory-page' as page;
+
+.rfid__filters {
+  @include page.filter-bar;
+}
+
+.rfid__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.rfid__row-actions {
+  display: flex;
+  gap: var(--gl-space-1);
+}
+
+.rfid__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.rfid__resolve-box {
+  display: flex;
+  gap: var(--gl-space-2);
+  align-items: center;
+}
+
+.rfid__resolve-input {
+  flex: 1;
+
+  input {
+    width: 100%;
+    // EPCs are compared character by character by eye more often than anyone expects.
+    font-family: var(--gl-font-family-mono);
+    font-size: 1.05rem;
+    letter-spacing: 0.04em;
+  }
+}
+
+.rfid__result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+.rfid__result-card {
+  @include page.card;
+  padding: var(--gl-space-4);
+}
+
+.rfid__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--gl-space-4);
+  margin: 0;
+
+  dt {
+    font-size: 0.8rem;
+    opacity: 0.7;
+  }
+
+  dd {
+    margin: var(--gl-space-1) 0 0;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: var(--gl-space-2);
+  }
+}
+
+.rfid__epc {
+  font-family: var(--gl-font-family-mono);
+  letter-spacing: 0.04em;
+}
+
+.rfid__hint {
+  @include page.field-hint;
+}
+
+// A second line inside a table cell -- the scheme under an EPC, the warehouse under a timestamp.
+// Needs to be its own block: an inline <small> next to a <strong> runs the two strings together with
+// no separator, which on an EPC is unreadable.
+.rfid__cell-note {
+  display: block;
+  margin-top: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+  font-weight: 400;
+}
+
+// The markup uses .inventory-empty; the class is only a mixin in the shared stylesheet, so without
+// this include the empty state renders as unstyled left-aligned text with no icon circle.
+.inventory-empty {
+  @include page.empty-state;
+}

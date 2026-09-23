@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -16,8 +17,19 @@ namespace GreenLand.Application.Features.Inventory.SupplierPerformance;
 /// inspections — and nothing here is stored. A scorecard that keeps its own copy of the numbers
 /// drifts away from the ledger, and then two screens disagree about the same supplier with no way to
 /// tell which is right.
+///
+/// Voided receipts and reversed inspections are left out entirely. Voiding a receipt takes its stock
+/// back out and restores the order's received quantity; the inspection that judged that stock is
+/// reversed with it. Neither document describes a delivery the supplier still gets credit or blame
+/// for, so they contribute nothing to on-time, fill-rate, quality or discrepancy counts.
+///
+/// Deliberately no longer called <c>SupplierScorecardDto</c>: that name also belongs to
+/// <c>Features.Inventory.Suppliers.DTOs</c>, the all-time view behind
+/// <c>SupplierScorecardCalculator</c>, which answers a different question — lifetime behaviour
+/// rather than behaviour this quarter. Two records of the same name in two namespaces is a trap:
+/// importing the wrong one still compiles, and simply means something else.
 /// </summary>
-public sealed record SupplierScorecardDto(
+public sealed record SupplierPeriodScorecardDto(
     Guid SupplierId,
     string SupplierCode,
     string SupplierName,
@@ -26,7 +38,7 @@ public sealed record SupplierScorecardDto(
     int OrdersReceived,
     int DeliveriesOnTime,
     int DeliveriesLate,
-    /// <summary>Null when nothing was delivered in the period — not zero, which would read as "always late".</summary>
+    // Null when nothing was delivered in the period — not zero, which would read as "always late".
     decimal? OnTimeDeliveryPercent,
     decimal? AverageDelayDays,
     decimal QuantityOrdered,
@@ -46,7 +58,7 @@ public sealed record SupplierScorecardReportDto(
     DateOnly PeriodEnd,
     int SuppliersRated,
     int SuppliersUnrated,
-    IReadOnlyList<SupplierScorecardDto> Scorecards);
+    IReadOnlyList<SupplierPeriodScorecardDto> Scorecards);
 
 // ---- Query -----------------------------------------------------------------------------------
 
@@ -56,9 +68,12 @@ public sealed record GetSupplierScorecardsQuery(
     Guid? SupplierId = null,
     decimal OnTimeWeight = 0.4m,
     decimal QualityWeight = 0.4m,
-    decimal FillRateWeight = 0.2m) : IQuery<Result<SupplierScorecardReportDto>>, IRequirePermission
+    decimal FillRateWeight = 0.2m) : IQuery<Result<SupplierScorecardReportDto>>, IRequirePermission, IInventoryFacilityScopedQuery
 {
     public string PermissionCode => "inventory:suppliers:scorecard";
+
+    /// <summary>Forced to the caller's facility by FacilityScopeBehavior where a restriction applies.</summary>
+    public Guid? FacilityId { get; set; }
 }
 
 /// <summary>
@@ -126,121 +141,109 @@ public sealed class GetSupplierScorecardsQueryHandler(IApplicationDbContext dbCo
 
         var supplierIds = suppliers.Select(s => s.Id).ToList();
 
-        // Materialised before the date filter: SQLite, used by the test fixture, cannot compare
-        // DateTimeOffset columns in a WHERE clause.
-        var orders = await dbContext.PurchaseOrders.AsNoTracking()
-            .Where(p => supplierIds.Contains(p.SupplierId))
-            .Select(p => new { p.Id, p.SupplierId, p.CreatedAt })
-            .ToListAsync(cancellationToken);
+        // Everything below is keyed off the orders of the period, filtered in the database. A
+        // facility-bound reader scores suppliers on the orders their own site placed.
+        var ordersInPeriod = dbContext.PurchaseOrders.AsNoTracking()
+            .InFacility(dbContext, request.FacilityId, p => p.WarehouseId)
+            .Where(p => supplierIds.Contains(p.SupplierId) && p.CreatedAt >= from && p.CreatedAt <= to);
 
-        var ordersInPeriod = orders.Where(p => p.CreatedAt >= from && p.CreatedAt <= to).ToList();
-        var orderIds = ordersInPeriod.Select(p => p.Id).ToList();
-        var supplierByOrder = ordersInPeriod.ToDictionary(p => p.Id, p => p.SupplierId);
+        // Non-voided receipts of those orders: voiding takes the stock back out and restores the
+        // order's received quantity, so a voided receipt contributes to nothing below.
+        var receiptsInPeriod = dbContext.GoodsReceipts.AsNoTracking()
+            .Where(r => r.Status != GoodsReceiptStatus.Voided)
+            .Join(ordersInPeriod, r => r.PurchaseOrderId, p => p.Id, (r, p) => new { Receipt = r, p.SupplierId });
 
-        var orderLines = await dbContext.PurchaseOrderLines.AsNoTracking()
-            .Where(l => orderIds.Contains(l.PurchaseOrderId))
-            .Select(l => new { l.Id, l.PurchaseOrderId, l.OrderedQuantity })
-            .ToListAsync(cancellationToken);
+        // ---- One grouped row per supplier, per measure; nothing else leaves the database ----
 
-        var schedules = await dbContext.PurchaseOrderDeliverySchedules.AsNoTracking()
-            .Where(s => orderLines.Select(l => l.Id).Contains(s.PurchaseOrderLineId))
-            .Select(s => new { s.PurchaseOrderLineId, s.RequestedDate, s.ConfirmedDate })
-            .ToListAsync(cancellationToken);
+        var ordersBySupplier = await ordersInPeriod
+            .GroupBy(p => p.SupplierId)
+            .Select(g => new { SupplierId = g.Key, Orders = g.Count() })
+            .ToDictionaryAsync(x => x.SupplierId, x => x.Orders, cancellationToken);
 
-        var receipts = await dbContext.GoodsReceipts.AsNoTracking()
-            .Where(r => orderIds.Contains(r.PurchaseOrderId))
-            .Select(r => new { r.Id, r.PurchaseOrderId, r.ReceivedAt, r.ColdChainIntact })
-            .ToListAsync(cancellationToken);
+        var orderedBySupplier = await dbContext.PurchaseOrderLines.AsNoTracking()
+            .Join(ordersInPeriod, l => l.PurchaseOrderId, p => p.Id, (l, p) => new { p.SupplierId, l.OrderedQuantity })
+            .GroupBy(x => x.SupplierId)
+            .Select(g => new { SupplierId = g.Key, Quantity = g.Sum(x => x.OrderedQuantity) })
+            .ToDictionaryAsync(x => x.SupplierId, x => x.Quantity, cancellationToken);
 
-        var receiptIds = receipts.Select(r => r.Id).ToList();
+        // On-time: each receipt is judged against the latest date still outstanding for its order
+        // (the confirmed date where there is one, the requested date otherwise). Comparing against
+        // every schedule would count one late line as many. The date arithmetic is the database's:
+        // the receipt's UTC calendar day against the due date, and their difference in days.
+        var deliveriesBySupplier = await receiptsInPeriod
+            .Select(x => new
+            {
+                x.SupplierId,
+                x.Receipt.Id,
+                ReceivedOn = DateOnly.FromDateTime(x.Receipt.ReceivedAt.UtcDateTime),
+                Due = dbContext.PurchaseOrderDeliverySchedules
+                    .Where(s => dbContext.PurchaseOrderLines
+                        .Where(l => l.PurchaseOrderId == x.Receipt.PurchaseOrderId)
+                        .Select(l => l.Id)
+                        .Contains(s.PurchaseOrderLineId))
+                    .Max(s => (DateOnly?)(s.ConfirmedDate ?? s.RequestedDate)),
+                x.Receipt.ColdChainIntact,
+                Quantity = dbContext.GoodsReceiptLines.Where(l => l.GoodsReceiptId == x.Receipt.Id).Sum(l => l.Quantity),
+            })
+            .GroupBy(x => x.SupplierId)
+            .Select(g => new
+            {
+                SupplierId = g.Key,
+                Receipts = g.Count(),
+                OnTime = g.Count(x => x.Due != null && x.ReceivedOn <= x.Due),
+                Late = g.Count(x => x.Due != null && x.ReceivedOn > x.Due),
+                DelayDays = g.Sum(x => x.Due != null && x.ReceivedOn > x.Due ? x.ReceivedOn.DayNumber - x.Due.Value.DayNumber : 0),
+                ColdChainFailures = g.Count(x => x.ColdChainIntact == false),
+                QuantityReceived = g.Sum(x => x.Quantity),
+            })
+            .ToDictionaryAsync(x => x.SupplierId, cancellationToken);
 
-        var receiptLines = await dbContext.GoodsReceiptLines.AsNoTracking()
-            .Where(l => receiptIds.Contains(l.GoodsReceiptId))
-            .Select(l => new { l.GoodsReceiptId, l.Quantity })
-            .ToListAsync(cancellationToken);
+        var discrepanciesBySupplier = await dbContext.ReceiptDiscrepancies.AsNoTracking()
+            .Join(receiptsInPeriod, d => d.GoodsReceiptId, x => x.Receipt.Id, (d, x) => x.SupplierId)
+            .GroupBy(s => s)
+            .Select(g => new { SupplierId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.SupplierId, x => x.Count, cancellationToken);
 
-        var discrepancies = await dbContext.ReceiptDiscrepancies.AsNoTracking()
-            .Where(d => receiptIds.Contains(d.GoodsReceiptId))
-            .Select(d => new { d.GoodsReceiptId })
-            .ToListAsync(cancellationToken);
+        // Reversed inspections belong to receipts that were voided after inspection; the receipt
+        // filter above already drops them, and this keeps the rule explicit should that ever change.
+        var inspectionsBySupplier = await dbContext.QualityInspectionLines.AsNoTracking()
+            .Join(dbContext.QualityInspections.AsNoTracking().Where(i => i.Status != QualityInspectionStatus.Reversed),
+                l => l.QualityInspectionId, i => i.Id, (l, i) => new { i.GoodsReceiptId, l.AcceptedQuantity, l.RejectedQuantity })
+            .Join(receiptsInPeriod, l => l.GoodsReceiptId, x => x.Receipt.Id, (l, x) => new { x.SupplierId, l.AcceptedQuantity, l.RejectedQuantity })
+            .GroupBy(x => x.SupplierId)
+            .Select(g => new
+            {
+                SupplierId = g.Key,
+                Accepted = g.Sum(x => x.AcceptedQuantity),
+                Rejected = g.Sum(x => x.RejectedQuantity),
+            })
+            .ToDictionaryAsync(x => x.SupplierId, cancellationToken);
 
-        var inspections = await dbContext.QualityInspections.AsNoTracking()
-            .Where(i => receiptIds.Contains(i.GoodsReceiptId))
-            .Select(i => new { i.Id, i.GoodsReceiptId })
-            .ToListAsync(cancellationToken);
+        var openReturnsBySupplier = await dbContext.SupplierReturns.AsNoTracking()
+            .Where(r => supplierIds.Contains(r.SupplierId) && r.Status != SupplierReturnStatus.Completed)
+            .GroupBy(r => r.SupplierId)
+            .Select(g => new { SupplierId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.SupplierId, x => x.Count, cancellationToken);
 
-        var inspectionLines = await dbContext.QualityInspectionLines.AsNoTracking()
-            .Where(l => inspections.Select(i => i.Id).Contains(l.QualityInspectionId))
-            .Select(l => new { l.QualityInspectionId, l.AcceptedQuantity, l.RejectedQuantity })
-            .ToListAsync(cancellationToken);
+        // ---- One DTO per supplier from the per-supplier rows ----
 
-        var supplierReturns = await dbContext.SupplierReturns.AsNoTracking()
-            .Where(r => supplierIds.Contains(r.SupplierId))
-            .Select(r => new { r.SupplierId, r.Status })
-            .ToListAsync(cancellationToken);
-
-        // ---- Fold everything down to one row per supplier ----
-
-        var scorecards = new List<SupplierScorecardDto>();
+        var scorecards = new List<SupplierPeriodScorecardDto>();
         var unrated = 0;
-
-        var receiptQuantityById = receiptLines
-            .GroupBy(l => l.GoodsReceiptId)
-            .ToDictionary(g => g.Key, g => g.Sum(l => l.Quantity));
-
-        var inspectionByReceipt = inspections.ToDictionary(i => i.Id, i => i.GoodsReceiptId);
 
         foreach (var supplier in suppliers)
         {
-            var theirOrders = ordersInPeriod.Where(o => o.SupplierId == supplier.Id).Select(o => o.Id).ToHashSet();
-            var theirLines = orderLines.Where(l => theirOrders.Contains(l.PurchaseOrderId)).ToList();
-            var theirLineIds = theirLines.Select(l => l.Id).ToHashSet();
-            var theirReceipts = receipts.Where(r => theirOrders.Contains(r.PurchaseOrderId)).ToList();
+            var deliveries = deliveriesBySupplier.GetValueOrDefault(supplier.Id);
+            var inspections = inspectionsBySupplier.GetValueOrDefault(supplier.Id);
 
-            // On-time: each receipt is judged against the earliest date still outstanding for its
-            // order. Comparing against every schedule would count one late line as many.
-            var dueByOrder = theirLines
-                .Join(schedules.Where(s => theirLineIds.Contains(s.PurchaseOrderLineId)),
-                    l => l.Id, s => s.PurchaseOrderLineId, (l, s) => new { l.PurchaseOrderId, Due = s.ConfirmedDate ?? s.RequestedDate })
-                .GroupBy(x => x.PurchaseOrderId)
-                .ToDictionary(g => g.Key, g => g.Max(x => x.Due));
-
-            var onTime = 0;
-            var late = 0;
-            var delayDays = new List<int>();
-
-            foreach (var receipt in theirReceipts)
-            {
-                if (!dueByOrder.TryGetValue(receipt.PurchaseOrderId, out var due))
-                    continue;
-
-                var receivedOn = DateOnly.FromDateTime(receipt.ReceivedAt.UtcDateTime);
-
-                if (receivedOn <= due)
-                {
-                    onTime++;
-                }
-                else
-                {
-                    late++;
-                    delayDays.Add(receivedOn.DayNumber - due.DayNumber);
-                }
-            }
-
+            var onTime = deliveries?.OnTime ?? 0;
+            var late = deliveries?.Late ?? 0;
             var deliveriesJudged = onTime + late;
 
-            var quantityOrdered = theirLines.Sum(l => l.OrderedQuantity);
-            var quantityReceived = theirReceipts.Sum(r => receiptQuantityById.GetValueOrDefault(r.Id));
+            var quantityOrdered = orderedBySupplier.GetValueOrDefault(supplier.Id);
+            var quantityReceived = deliveries?.QuantityReceived ?? 0m;
 
-            var theirReceiptIds = theirReceipts.Select(r => r.Id).ToHashSet();
-
-            var theirInspectionLines = inspectionLines
-                .Where(l => inspectionByReceipt.TryGetValue(l.QualityInspectionId, out var receiptId)
-                            && theirReceiptIds.Contains(receiptId))
-                .ToList();
-
-            var accepted = theirInspectionLines.Sum(l => l.AcceptedQuantity);
-            var rejected = theirInspectionLines.Sum(l => l.RejectedQuantity);
+            var accepted = inspections?.Accepted ?? 0m;
+            var rejected = inspections?.Rejected ?? 0m;
             var inspected = accepted + rejected;
 
             var onTimePercent = deliveriesJudged > 0 ? onTime * 100m / deliveriesJudged : (decimal?)null;
@@ -259,16 +262,16 @@ public sealed class GetSupplierScorecardsQueryHandler(IApplicationDbContext dbCo
             if (score is null)
                 unrated++;
 
-            scorecards.Add(new SupplierScorecardDto(
+            scorecards.Add(new SupplierPeriodScorecardDto(
                 supplier.Id, supplier.Code, supplier.Name, supplier.ArabicName,
-                theirOrders.Count, theirReceipts.Count, onTime, late,
+                ordersBySupplier.GetValueOrDefault(supplier.Id), deliveries?.Receipts ?? 0, onTime, late,
                 onTimePercent,
-                delayDays.Count > 0 ? (decimal)delayDays.Average() : null,
+                late > 0 ? (decimal)(deliveries!.DelayDays) / late : null,
                 quantityOrdered, quantityReceived, fillRatePercent,
                 inspected, rejected, qualityPercent,
-                discrepancies.Count(d => theirReceiptIds.Contains(d.GoodsReceiptId)),
-                theirReceipts.Count(r => r.ColdChainIntact == false),
-                supplierReturns.Count(r => r.SupplierId == supplier.Id && r.Status != SupplierReturnStatus.Completed),
+                discrepanciesBySupplier.GetValueOrDefault(supplier.Id),
+                deliveries?.ColdChainFailures ?? 0,
+                openReturnsBySupplier.GetValueOrDefault(supplier.Id),
                 score, grade));
         }
 

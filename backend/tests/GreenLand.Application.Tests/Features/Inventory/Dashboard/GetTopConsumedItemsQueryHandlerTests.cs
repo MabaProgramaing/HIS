@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.Behaviors;
 using GreenLand.Application.Features.Inventory.Dashboard.Queries.GetTopConsumedItems;
 using GreenLand.Application.Features.Inventory.Ledger.Commands.PostInventoryTransaction;
 using GreenLand.Application.Tests.TestDoubles;
@@ -5,9 +6,9 @@ using GreenLand.Domain.Entities.Inventory;
 
 namespace GreenLand.Application.Tests.Features.Inventory.Dashboard;
 
-public class GetTopConsumedItemsQueryHandlerTests : IDisposable
+public class GetTopConsumedItemsQueryHandlerTests : IAsyncLifetime
 {
-    private readonly SqliteInMemoryFixture _fixture = new();
+    private readonly PostgresFixture _fixture = new();
     private readonly Guid _categoryId;
     private readonly Guid _uomId;
     private readonly Guid _warehouseId;
@@ -32,7 +33,7 @@ public class GetTopConsumedItemsQueryHandlerTests : IDisposable
 
     private async Task PostAsync(InventoryTransactionType type, Guid itemId, Guid warehouseId, decimal quantity)
     {
-        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
 
         var result = await handler.Handle(
             new PostInventoryTransactionCommand(type, itemId, warehouseId, quantity, null, null, null),
@@ -49,7 +50,7 @@ public class GetTopConsumedItemsQueryHandlerTests : IDisposable
         return item;
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_NoIssues_ReturnsEmptyList()
     {
         CreateItem("ITEM1", "Item One");
@@ -60,7 +61,7 @@ public class GetTopConsumedItemsQueryHandlerTests : IDisposable
         Assert.Empty(result.Value.Items);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_RanksItemsByTotalQuantityIssuedDescending()
     {
         var itemA = CreateItem("A1", "Item A");
@@ -83,7 +84,7 @@ public class GetTopConsumedItemsQueryHandlerTests : IDisposable
         Assert.Equal(2, result.Value.Items[1].Rank);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_RespectsTopLimit()
     {
         var itemA = CreateItem("A1", "Item A");
@@ -102,7 +103,7 @@ public class GetTopConsumedItemsQueryHandlerTests : IDisposable
         Assert.Equal(2, result.Value.Items.Count);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_FilterByWarehouseId_OnlyCountsThatWarehouse()
     {
         var otherWarehouse = Warehouse.Create("WH2", "Warehouse Two");
@@ -124,5 +125,42 @@ public class GetTopConsumedItemsQueryHandlerTests : IDisposable
         Assert.Equal(10m, result.Value.Items[0].TotalQuantityIssued);
     }
 
-    public void Dispose() => _fixture.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => _fixture.DisposeAsync().AsTask();
+    /// <summary>
+    /// HIS-040: the dashboard tile named a warehouse without any facility scope, so a facility-bound
+    /// user could ask for another site's consumption by id. Through the behaviour, as in production.
+    /// </summary>
+    [RequiresPostgresFact]
+    public async Task RestrictedCaller_CountsOnlyTheirOwnFacilitysIssues()
+    {
+        var alpha = Guid.NewGuid();
+        var beta = Guid.NewGuid();
+        var alphaStore = Warehouse.Create("WH-A", "Alpha store", facilityId: alpha);
+        var betaStore = Warehouse.Create("WH-B", "Beta store", facilityId: beta);
+        _fixture.DbContext.Warehouses.AddRange(alphaStore, betaStore);
+        _fixture.DbContext.SaveChanges();
+
+        var item = CreateItem("ITEM-X", "Item X");
+        await PostAsync(InventoryTransactionType.Receipt, item.Id, alphaStore.Id, 10m);
+        await PostAsync(InventoryTransactionType.Receipt, item.Id, betaStore.Id, 10m);
+        await PostAsync(InventoryTransactionType.Issue, item.Id, alphaStore.Id, 2m);
+        await PostAsync(InventoryTransactionType.Issue, item.Id, betaStore.Id, 5m);
+
+        var scope = new FakeCurrentUserFacilityScopeResolver { RestrictedFacilityId = alpha };
+        var behavior = new FacilityScopeBehavior<GetTopConsumedItemsQuery, Application.Common.Models.Result<Application.Features.Inventory.Dashboard.DTOs.TopConsumedItemsReportDto>>(scope);
+        // The caller even asks for the other site's warehouse by id; the behaviour's facility wins.
+        var query = new GetTopConsumedItemsQuery(5, 1, betaStore.Id);
+
+        var result = await behavior.Handle(query, ct => CreateHandler().Handle(query, ct), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(result.Value.Items);
+
+        var own = new GetTopConsumedItemsQuery(5, 1, null);
+        var mine = await behavior.Handle(own, ct => CreateHandler().Handle(own, ct), CancellationToken.None);
+        var top = Assert.Single(mine.Value.Items);
+        Assert.Equal(2m, top.TotalQuantityIssued);
+    }
 }

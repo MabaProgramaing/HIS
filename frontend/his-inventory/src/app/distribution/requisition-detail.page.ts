@@ -6,13 +6,13 @@ import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
-import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
 import { RecordActionsComponent } from '../shared/record-actions.component';
@@ -47,6 +47,7 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
     ReactiveFormsModule,
     RouterLink,
     InventoryPageComponent,
+    InventoryFormDialogComponent,
     InventoryDetailPageComponent,
     RecordActionsComponent,
     SkeletonModule,
@@ -55,7 +56,6 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
     DecimalPipe,
     ButtonModule,
     CardModule,
-    DialogModule,
     InputTextModule,
     MessageModule,
     TableModule,
@@ -234,15 +234,18 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
         </div>
       }
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="!!writingOff()"
         (visibleChange)="onWriteOffDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '30rem' }"
         [header]="'requisitions58.writeOffDialogTitle' | translate"
+        [saving]="acting()"
+        [submitDisabled]="writeOffForm.invalid"
+        [submitLabel]="'requisitions58.writeOff' | translate"
+        (submitted)="submitWriteOff()"
+        (cancelled)="closeWriteOffDialog()"
       >
         @if (writingOff(); as line) {
-          <form [formGroup]="writeOffForm" (ngSubmit)="submitWriteOff(line)" class="requisition-detail__form">
+          <div [formGroup]="writeOffForm" class="requisition-detail__form">
             <p-message severity="info" [closable]="false">
               {{ 'requisitions58.writeOffHint' | translate }}
             </p-message>
@@ -268,34 +271,20 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
               {{ 'requisitions58.reason' | translate }}
               <input id="write-off-reason" pInputText formControlName="reason" />
             </label>
-
-            <div class="inventory-dialog-actions">
-              <p-button
-                type="button"
-                severity="secondary"
-                [text]="true"
-                [label]="'common.cancel' | translate"
-                (onClick)="closeWriteOffDialog()"
-              />
-              <p-button
-                type="submit"
-                [loading]="acting()"
-                [disabled]="writeOffForm.invalid"
-                [label]="'requisitions58.writeOff' | translate"
-              />
-            </div>
-          </form>
+          </div>
         }
-      </p-dialog>
+      </his-inventory-form-dialog>
 
-      <p-dialog
+      <his-inventory-form-dialog
         [visible]="closing()"
         (visibleChange)="onCloseDialogVisibleChange($event)"
-        [modal]="true"
-        [style]="{ width: '30rem' }"
         [header]="'requisitions58.closeDialogTitle' | translate"
+        [saving]="acting()"
+        [submitLabel]="'requisitions58.close' | translate"
+        (submitted)="submitClose()"
+        (cancelled)="closeCloseDialog()"
       >
-        <form [formGroup]="closeForm" (ngSubmit)="submitClose()" class="requisition-detail__form">
+        <div [formGroup]="closeForm" class="requisition-detail__form">
           @if (requisition()?.hasBackorder) {
             <p-message severity="warn" [closable]="false">
               {{ 'requisitions58.closeExplanationRequired' | translate }}
@@ -306,19 +295,8 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
             {{ 'requisitions58.closureExplanation' | translate }}
             <input id="close-explanation" pInputText formControlName="explanation" />
           </label>
-
-          <div class="inventory-dialog-actions">
-            <p-button
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [label]="'common.cancel' | translate"
-              (onClick)="closeCloseDialog()"
-            />
-            <p-button type="submit" [loading]="acting()" [label]="'requisitions58.close' | translate" />
-          </div>
-        </form>
-      </p-dialog>
+        </div>
+      </his-inventory-form-dialog>
     </his-inventory-page>
   `,
   styleUrl: './requisition-detail.page.scss',
@@ -497,10 +475,12 @@ export class RequisitionDetailPage {
     }
   }
 
-  protected submitWriteOff(line: DepartmentRequisitionLine): void {
+  protected submitWriteOff(): void {
+    // The frame's submit sits outside the @if that names the line, so it is read from the signal.
+    const line = this.writingOff();
     const requisition = this.requisition();
 
-    if (!requisition || this.writeOffForm.invalid) {
+    if (!line || !requisition || this.writeOffForm.invalid) {
       return;
     }
 

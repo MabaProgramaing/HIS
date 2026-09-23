@@ -13,7 +13,7 @@
 @mixin page {
   display: flex;
   flex-direction: column;
-  gap: var(--gl-space-6);
+  gap: var(--gl-stack-gap);
   font-family: var(--gl-font-family);
   color: var(--gl-color-text);
 }
@@ -32,6 +32,10 @@
     font-size: var(--gl-font-size-xl);
     font-weight: 700;
     letter-spacing: -0.01em;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
@@ -46,7 +50,7 @@
   background: var(--gl-color-bg);
   border: 1px solid var(--gl-color-border);
   border-radius: var(--gl-radius-lg);
-  padding: var(--gl-space-6);
+  padding: var(--gl-card-padding);
   box-shadow: var(--gl-shadow-sm);
   transition: box-shadow var(--gl-transition), border-color var(--gl-transition);
 }
@@ -238,6 +242,102 @@
   font-size: var(--gl-font-size-xs);
   font-weight: 700;
   white-space: nowrap;
+}
+
+// Data table shell -- the same hand-rolled <table> shape was independently copy-pasted across
+// several page stylesheets (with small drifts: single vs double-axis cell padding, header fill
+// present in some, row hover in others). One definition here so every list page's table reads as
+// the same component and any future refinement (e.g. sticky header) only needs to happen once.
+//   .my-page__table-wrap { @include layout.table-wrap; }
+//   .my-page__table { @include layout.table; }
+@mixin table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+}
+
+@mixin table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--gl-font-size-sm);
+
+  th,
+  td {
+    text-align: left;
+    padding: var(--gl-table-cell-padding-y) var(--gl-space-4);
+    border-bottom: 1px solid var(--gl-color-border);
+    vertical-align: middle;
+  }
+
+  th {
+    color: var(--gl-color-text-muted);
+    font-weight: 600;
+    white-space: nowrap;
+    background: var(--gl-color-surface);
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  tbody tr:hover {
+    background: var(--gl-color-surface-hover);
+  }
+}
+
+// Small stat-card grid used by dashboard/report pages (headcount, turnover %, open reqs, etc.).
+//   .my-page__kpi-grid { @include layout.kpi-grid; }
+//   .my-page__kpi-card { @include layout.kpi-card; }
+//   .my-page__kpi-label { @include layout.kpi-label; }
+//   .my-page__kpi-value { @include layout.kpi-value; }
+@mixin kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: var(--gl-space-4);
+}
+
+@mixin kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  padding: var(--gl-space-4);
+  box-shadow: var(--gl-shadow-xs);
+  transition: box-shadow var(--gl-transition-fast);
+
+  &:hover {
+    box-shadow: var(--gl-shadow-sm);
+  }
+}
+
+@mixin kpi-label {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+  font-weight: 600;
+}
+
+@mixin kpi-value {
+  font-size: var(--gl-font-size-xl);
+  font-weight: 700;
+}
+
+// Muted, accent-bordered note box (AI summary, explanatory callout). Uses the logical
+// `border-inline-start` (not `border-left`) so the accent bar sits on the correct side once the
+// app flips to RTL for Arabic, instead of staying pinned to the physical left.
+//   .my-page__note { @include layout.callout; }
+@mixin callout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  background: var(--gl-color-surface);
+  border: 1px solid var(--gl-color-border);
+  border-inline-start: 4px solid var(--gl-color-text-muted);
+  border-radius: var(--gl-radius);
+  padding: var(--gl-space-4);
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
 }
 
 @mixin badge-tone($tone: 'neutral') {
