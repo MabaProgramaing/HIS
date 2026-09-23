@@ -8,6 +8,7 @@ using GreenLand.Application.Features.Emr.Interoperability.Queries.GetEncounterFh
 using GreenLand.Application.Features.Emr.Interoperability.Queries.GetMedicationRequestFhir;
 using GreenLand.Application.Features.Emr.Interoperability.Queries.GetPatientFhir;
 using GreenLand.Domain.Entities.Emr;
+using GreenLand.Domain.ValueObjects;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -80,6 +81,70 @@ internal static class FhirExportMappers
 
     private static FhirCodeableConcept Text(string? text) => new(null, text);
 
+    /// <summary>
+    /// Builds a coded concept from a catalog entry's own terminology mapping. Without this the
+    /// exporters emitted a bare display string for labs, vaccines and procedures — throwing away
+    /// the LOINC and CVX codes their definitions already carry, and leaving a receiving system
+    /// nothing to match on. Falls back to text-only when the definition has no standard code,
+    /// which is honest: a display name is all the record actually knows.
+    /// </summary>
+    public static FhirCodeableConcept Coded(string? standardCode, string? codingSystem, string display) =>
+        string.IsNullOrWhiteSpace(standardCode)
+            ? Text(display)
+            : new([new FhirCoding(CodingSystems.Canonical(codingSystem), standardCode.Trim(), display)], display);
+
+    /// <summary>Definition-id → coded concept for a batch of lab results, resolved in one query.</summary>
+    public static async Task<Dictionary<Guid, FhirCodeableConcept>> LabCodesAsync(
+        IApplicationDbContext dbContext, IEnumerable<LaboratoryResult> labs, CancellationToken cancellationToken)
+    {
+        var ids = labs.Where(l => l.LabTestDefinitionId is not null).Select(l => l.LabTestDefinitionId!.Value).Distinct().ToList();
+
+        if (ids.Count == 0)
+            return [];
+
+        return (await dbContext.LabTestDefinitions.AsNoTracking()
+                .Where(d => ids.Contains(d.Id))
+                .Select(d => new { d.Id, d.StandardCode, d.CodingSystem, d.NameEn })
+                .ToListAsync(cancellationToken))
+            .ToDictionary(d => d.Id, d => Coded(d.StandardCode, d.CodingSystem, d.NameEn));
+    }
+
+    /// <summary>Catalog-item id → coded concept (CVX) for a batch of immunizations, resolved in one query.</summary>
+    public static async Task<Dictionary<Guid, FhirCodeableConcept>> VaccineCodesAsync(
+        IApplicationDbContext dbContext, IEnumerable<Immunization> immunizations, CancellationToken cancellationToken)
+    {
+        var ids = immunizations.Where(i => i.VaccineItemId is not null).Select(i => i.VaccineItemId!.Value).Distinct().ToList();
+
+        if (ids.Count == 0)
+            return [];
+
+        return (await dbContext.ClinicalCatalogItems.AsNoTracking()
+                .Where(i => ids.Contains(i.Id))
+                .Select(i => new { i.Id, i.StandardCode, i.CodingSystem, i.NameEn })
+                .ToListAsync(cancellationToken))
+            .ToDictionary(i => i.Id, i => Coded(i.StandardCode, i.CodingSystem, i.NameEn));
+    }
+
+    /// <summary>Definition-id → coded concept for a batch of procedure records, resolved in one query.</summary>
+    public static async Task<Dictionary<Guid, FhirCodeableConcept>> ProcedureCodesAsync(
+        IApplicationDbContext dbContext, IEnumerable<ProcedureRecord> procedures, CancellationToken cancellationToken)
+    {
+        var ids = procedures.Where(p => p.ProcedureDefinitionId is not null).Select(p => p.ProcedureDefinitionId!.Value).Distinct().ToList();
+
+        if (ids.Count == 0)
+            return [];
+
+        return (await dbContext.ProcedureDefinitions.AsNoTracking()
+                .Where(d => ids.Contains(d.Id))
+                .Select(d => new { d.Id, d.StandardCode, d.CodingSystem, d.NameEn })
+                .ToListAsync(cancellationToken))
+            .ToDictionary(d => d.Id, d => Coded(d.StandardCode, d.CodingSystem, d.NameEn));
+    }
+
+    /// <summary>Picks this record's concept out of a batch lookup; null when the record names no definition.</summary>
+    public static FhirCodeableConcept? For(Dictionary<Guid, FhirCodeableConcept> codes, Guid? definitionId) =>
+        definitionId is { } id && codes.TryGetValue(id, out var concept) ? concept : null;
+
     public static FhirObservation MapVitals(VitalSigns vitals)
     {
         var components = new List<FhirObservationComponent>();
@@ -116,7 +181,7 @@ internal static class FhirExportMappers
             components);
     }
 
-    public static FhirObservation MapLab(LaboratoryResult lab)
+    public static FhirObservation MapLab(LaboratoryResult lab, FhirCodeableConcept? code = null)
     {
         var status = lab.Status switch
         {
@@ -135,7 +200,7 @@ internal static class FhirExportMappers
             lab.Id.ToString(),
             status,
             [Category("laboratory")],
-            Text(lab.TestName),
+            code ?? Text(lab.TestName),
             new FhirReference($"Patient/{lab.PatientId}"),
             (lab.ResultedAt ?? lab.CollectedAt)?.ToString("O"),
             lab.NumericResult.HasValue ? new FhirQuantity(lab.NumericResult, lab.Unit) : null,
@@ -145,12 +210,12 @@ internal static class FhirExportMappers
             null);
     }
 
-    public static FhirImmunization MapImmunization(Immunization immunization) =>
+    public static FhirImmunization MapImmunization(Immunization immunization, FhirCodeableConcept? code = null) =>
         new(
             "Immunization",
             immunization.Id.ToString(),
             "completed",
-            Text(immunization.VaccineName),
+            code ?? Text(immunization.VaccineName),
             new FhirReference($"Patient/{immunization.PatientId}"),
             immunization.AdministeredAt.ToString("O"),
             immunization.BatchNumber,
@@ -158,12 +223,12 @@ internal static class FhirExportMappers
             immunization.Site is null ? null : Text(immunization.Site),
             immunization.DoseNumber.HasValue ? [new FhirImmunizationProtocol(immunization.DoseNumber)] : null);
 
-    public static FhirProcedure MapProcedure(ProcedureRecord procedure) =>
+    public static FhirProcedure MapProcedure(ProcedureRecord procedure, FhirCodeableConcept? code = null) =>
         new(
             "Procedure",
             procedure.Id.ToString(),
             procedure.Outcome == ProcedureOutcome.Aborted ? "stopped" : "completed",
-            Text(procedure.ProcedureName),
+            code ?? Text(procedure.ProcedureName),
             new FhirReference($"Patient/{procedure.PatientId}"),
             procedure.EncounterId is { } encounterId ? new FhirReference($"Encounter/{encounterId}") : null,
             procedure.PerformedAt.ToString("O"),
@@ -265,9 +330,12 @@ public sealed class GetLabObservationFhirQueryHandler(IApplicationDbContext dbCo
     {
         var lab = await dbContext.LaboratoryResults.AsNoTracking().FirstOrDefaultAsync(l => l.Id == request.Id, cancellationToken);
 
-        return lab is null
-            ? Result.Failure<FhirObservation>(Error.NotFound("LaboratoryResult.NotFound", $"Laboratory result '{request.Id}' was not found."))
-            : Result.Success(FhirExportMappers.MapLab(lab));
+        if (lab is null)
+            return Result.Failure<FhirObservation>(Error.NotFound("LaboratoryResult.NotFound", $"Laboratory result '{request.Id}' was not found."));
+
+        var codes = await FhirExportMappers.LabCodesAsync(dbContext, [lab], cancellationToken);
+
+        return Result.Success(FhirExportMappers.MapLab(lab, FhirExportMappers.For(codes, lab.LabTestDefinitionId)));
     }
 }
 
@@ -278,9 +346,12 @@ public sealed class GetImmunizationFhirQueryHandler(IApplicationDbContext dbCont
     {
         var immunization = await dbContext.Immunizations.AsNoTracking().FirstOrDefaultAsync(i => i.Id == request.Id, cancellationToken);
 
-        return immunization is null
-            ? Result.Failure<FhirImmunization>(Error.NotFound("Immunization.NotFound", $"Immunization '{request.Id}' was not found."))
-            : Result.Success(FhirExportMappers.MapImmunization(immunization));
+        if (immunization is null)
+            return Result.Failure<FhirImmunization>(Error.NotFound("Immunization.NotFound", $"Immunization '{request.Id}' was not found."));
+
+        var codes = await FhirExportMappers.VaccineCodesAsync(dbContext, [immunization], cancellationToken);
+
+        return Result.Success(FhirExportMappers.MapImmunization(immunization, FhirExportMappers.For(codes, immunization.VaccineItemId)));
     }
 }
 
@@ -291,9 +362,12 @@ public sealed class GetProcedureFhirQueryHandler(IApplicationDbContext dbContext
     {
         var procedure = await dbContext.ProcedureRecords.AsNoTracking().FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken);
 
-        return procedure is null
-            ? Result.Failure<FhirProcedure>(Error.NotFound("Procedure.NotFound", $"Procedure record '{request.Id}' was not found."))
-            : Result.Success(FhirExportMappers.MapProcedure(procedure));
+        if (procedure is null)
+            return Result.Failure<FhirProcedure>(Error.NotFound("Procedure.NotFound", $"Procedure record '{request.Id}' was not found."));
+
+        var codes = await FhirExportMappers.ProcedureCodesAsync(dbContext, [procedure], cancellationToken);
+
+        return Result.Success(FhirExportMappers.MapProcedure(procedure, FhirExportMappers.For(codes, procedure.ProcedureDefinitionId)));
     }
 }
 
@@ -432,12 +506,16 @@ public sealed class GetPatientSummaryBundleQueryHandler(IApplicationDbContext db
         var immunizations = await dbContext.Immunizations.AsNoTracking()
             .Where(i => i.PatientId == request.PatientId)
             .ToListAsync(cancellationToken);
-        entries.AddRange(immunizations.Select(i => Entry("Immunization", i.Id, FhirExportMappers.MapImmunization(i))));
+        var vaccineCodes = await FhirExportMappers.VaccineCodesAsync(dbContext, immunizations, cancellationToken);
+        entries.AddRange(immunizations.Select(i => Entry(
+            "Immunization", i.Id, FhirExportMappers.MapImmunization(i, FhirExportMappers.For(vaccineCodes, i.VaccineItemId)))));
 
         var procedures = await dbContext.ProcedureRecords.AsNoTracking()
             .Where(p => p.PatientId == request.PatientId)
             .ToListAsync(cancellationToken);
-        entries.AddRange(procedures.Select(p => Entry("Procedure", p.Id, FhirExportMappers.MapProcedure(p))));
+        var procedureCodes = await FhirExportMappers.ProcedureCodesAsync(dbContext, procedures, cancellationToken);
+        entries.AddRange(procedures.Select(p => Entry(
+            "Procedure", p.Id, FhirExportMappers.MapProcedure(p, FhirExportMappers.For(procedureCodes, p.ProcedureDefinitionId)))));
 
         var vitals = (await dbContext.VitalSigns.AsNoTracking()
                 .Where(v => v.PatientId == request.PatientId)
@@ -450,8 +528,11 @@ public sealed class GetPatientSummaryBundleQueryHandler(IApplicationDbContext db
                 .Where(l => l.PatientId == request.PatientId && l.Status != LaboratoryResultStatus.EnteredInError)
                 .ToListAsync(cancellationToken))
             .OrderByDescending(l => l.ResultedAt ?? l.CollectedAt)
-            .Take(20);
-        entries.AddRange(labs.Select(l => Entry("Observation", l.Id, FhirExportMappers.MapLab(l))));
+            .Take(20)
+            .ToList();
+        var labCodes = await FhirExportMappers.LabCodesAsync(dbContext, labs, cancellationToken);
+        entries.AddRange(labs.Select(l => Entry(
+            "Observation", l.Id, FhirExportMappers.MapLab(l, FhirExportMappers.For(labCodes, l.LabTestDefinitionId)))));
 
         return Result.Success(new FhirBundle("Bundle", request.PatientId.ToString(), "collection", entries.Count, entries));
     }

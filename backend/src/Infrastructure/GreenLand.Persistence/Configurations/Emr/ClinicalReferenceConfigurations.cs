@@ -42,7 +42,7 @@ public sealed class ClinicalCatalogItemConfiguration : IEntityTypeConfiguration<
         builder.Property(i => i.DescriptionAr).HasMaxLength(1000);
         builder.Property(i => i.SynonymsCsv).HasMaxLength(1000);
         builder.Property(i => i.StandardCode).HasMaxLength(100);
-        builder.Property(i => i.CodingSystem).HasMaxLength(50);
+        builder.Property(i => i.CodingSystem).HasMaxLength(200);
 
         builder.Property(i => i.CreatedAt).IsRequired();
         builder.Property(i => i.RowVersion).IsConcurrencyToken();
@@ -71,7 +71,7 @@ public sealed class DiagnosisDefinitionConfiguration : IEntityTypeConfiguration<
         builder.Property(d => d.Chapter).HasMaxLength(200);
         builder.Property(d => d.SynonymsCsv).HasMaxLength(1000);
         builder.Property(d => d.StandardCode).HasMaxLength(50);
-        builder.Property(d => d.CodingSystem).HasMaxLength(50);
+        builder.Property(d => d.CodingSystem).HasMaxLength(200);
         builder.Property(d => d.CodingSystemVersion).HasMaxLength(20);
 
         builder.Property(d => d.CreatedAt).IsRequired();
@@ -79,6 +79,9 @@ public sealed class DiagnosisDefinitionConfiguration : IEntityTypeConfiguration<
 
         builder.HasIndex(d => d.Code).IsUnique();
         builder.HasIndex(d => d.IsActive);
+        // Billing filters to billable leaves; the picker does not. Both read this table hard once
+        // it holds a full ICD release.
+        builder.HasIndex(d => new { d.IsActive, d.IsBillable });
         builder.HasIndex(d => d.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }
 }
@@ -101,7 +104,7 @@ public sealed class MedicationDefinitionConfiguration : IEntityTypeConfiguration
         builder.Property(m => m.DefaultDoseUnitCode).HasMaxLength(100);
         builder.Property(m => m.SynonymsCsv).HasMaxLength(1000);
         builder.Property(m => m.StandardCode).HasMaxLength(100);
-        builder.Property(m => m.CodingSystem).HasMaxLength(50);
+        builder.Property(m => m.CodingSystem).HasMaxLength(200);
 
         builder.Property(m => m.CreatedAt).IsRequired();
         builder.Property(m => m.RowVersion).IsConcurrencyToken();
@@ -126,7 +129,7 @@ public sealed class ProcedureDefinitionConfiguration : IEntityTypeConfiguration<
         builder.Property(p => p.Specialty).HasMaxLength(200);
         builder.Property(p => p.SynonymsCsv).HasMaxLength(1000);
         builder.Property(p => p.StandardCode).HasMaxLength(100);
-        builder.Property(p => p.CodingSystem).HasMaxLength(50);
+        builder.Property(p => p.CodingSystem).HasMaxLength(200);
 
         builder.Property(p => p.CreatedAt).IsRequired();
         builder.Property(p => p.RowVersion).IsConcurrencyToken();
@@ -154,7 +157,7 @@ public sealed class LabTestDefinitionConfiguration : IEntityTypeConfiguration<La
         builder.Property(l => l.ReferenceRangeHigh).HasMaxLength(50);
         builder.Property(l => l.SynonymsCsv).HasMaxLength(1000);
         builder.Property(l => l.StandardCode).HasMaxLength(100);
-        builder.Property(l => l.CodingSystem).HasMaxLength(50);
+        builder.Property(l => l.CodingSystem).HasMaxLength(200);
 
         builder.Property(l => l.CreatedAt).IsRequired();
         builder.Property(l => l.RowVersion).IsConcurrencyToken();
@@ -179,7 +182,7 @@ public sealed class RadiologyStudyDefinitionConfiguration : IEntityTypeConfigura
         builder.Property(r => r.BodyRegion).HasMaxLength(200);
         builder.Property(r => r.SynonymsCsv).HasMaxLength(1000);
         builder.Property(r => r.StandardCode).HasMaxLength(100);
-        builder.Property(r => r.CodingSystem).HasMaxLength(50);
+        builder.Property(r => r.CodingSystem).HasMaxLength(200);
 
         builder.Property(r => r.CreatedAt).IsRequired();
         builder.Property(r => r.RowVersion).IsConcurrencyToken();

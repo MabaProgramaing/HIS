@@ -10,6 +10,13 @@ public enum EarlyWarningParameter
     HeartRate = 4,
     TemperatureCelsius = 5,
     Consciousness = 6,
+
+    /// <summary>
+    /// Whether the patient is on supplemental oxygen. NEWS2 scores this as a parameter in its own
+    /// right (2 points), and it is the component most often left out of a partial implementation —
+    /// which then reports a reassuring total for exactly the patients least entitled to one.
+    /// </summary>
+    SupplementalOxygen = 7,
 }
 
 /// <summary>
@@ -48,13 +55,13 @@ public sealed class EarlyWarningBand : AuditableEntity
         if (points is < 0 or > 5)
             throw new ArgumentException("Band points must be between 0 and 5.", nameof(points));
 
-        if (parameter == EarlyWarningParameter.Consciousness)
+        if (IsCategorical(parameter))
         {
             if (string.IsNullOrWhiteSpace(textValue))
-                throw new ArgumentException("A consciousness band matches on the recorded level text.", nameof(textValue));
+                throw new ArgumentException($"A {parameter} band matches on the recorded value's text.", nameof(textValue));
 
             if (minValue.HasValue || maxValue.HasValue)
-                throw new ArgumentException("A consciousness band cannot carry a numeric range.");
+                throw new ArgumentException($"A {parameter} band cannot carry a numeric range.");
         }
         else
         {
@@ -79,6 +86,13 @@ public sealed class EarlyWarningBand : AuditableEntity
             IsActive = true,
         };
     }
+
+    /// <summary>
+    /// Parameters whose bands match on a recorded label rather than a number. Everything else bands
+    /// on an inclusive numeric range.
+    /// </summary>
+    public static bool IsCategorical(EarlyWarningParameter parameter) =>
+        parameter is EarlyWarningParameter.Consciousness or EarlyWarningParameter.SupplementalOxygen;
 
     public void Deactivate() => IsActive = false;
 }

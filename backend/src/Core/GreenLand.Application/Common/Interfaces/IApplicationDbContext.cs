@@ -824,6 +824,9 @@ public interface IApplicationDbContext
 
     DbSet<EarlyWarningBand> EarlyWarningBands { get; }
 
+    /// <summary>Which bundled reference datasets are loaded, at which version, and from where.</summary>
+    DbSet<ReferenceDatasetLoad> ReferenceDatasetLoads { get; }
+
     DbSet<PharmacyLocation> PharmacyLocations { get; }
 
     DbSet<MedicationConcept> MedicationConcepts { get; }

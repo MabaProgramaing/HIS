@@ -177,6 +177,7 @@ public static class PrescribingCheckEvaluator
         await EvaluateDuplicateTherapeuticClass(findings, dbContext, proposal, otherActiveOrders, cancellationToken);
         await EvaluateInteractions(findings, dbContext, proposal, otherActiveOrders, cancellationToken);
         await EvaluateDoseRange(findings, dbContext, proposal, cancellationToken);
+        await EvaluateHighAlert(findings, dbContext, proposal, cancellationToken);
 
         return findings;
     }
@@ -389,6 +390,36 @@ public static class PrescribingCheckEvaluator
                 $"'{proposal.MedicationName}' at {doseValue:0.##} {rule.DoseUnitLabel} is {breach}.",
                 $"Check the dose before prescribing. Rule source: {rule.Source}."));
         }
+    }
+
+    /// <summary>
+    /// The one check that reads <see cref="MedicationDefinition.IsHighAlert"/> -- previously a
+    /// write-only field (set on the admin screen, shown in a table column, read by nothing).
+    /// Structural: it names no interaction or dose limit, so it works even with the knowledge base
+    /// empty (assessment finding 05).
+    /// </summary>
+    private static async Task EvaluateHighAlert(
+        List<PreflightFindingDto> findings,
+        IApplicationDbContext dbContext,
+        PrescriptionProposal proposal,
+        CancellationToken cancellationToken)
+    {
+        if (proposal.MedicationDefinitionId is not { } definitionId)
+            return;
+
+        var isHighAlert = await dbContext.MedicationDefinitions.AsNoTracking()
+            .Where(definition => definition.Id == definitionId)
+            .Select(definition => definition.IsHighAlert)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (!isHighAlert)
+            return;
+
+        findings.Add(new PreflightFindingDto(
+            nameof(ClinicalAlertType.HighAlertMedication),
+            nameof(ClinicalAlertSeverity.Warning),
+            $"'{proposal.MedicationName}' is a high-alert medication -- an error carries a higher risk of serious patient harm.",
+            "Follow the hospital's high-alert medication protocol (independent double-check, standard concentration, clear labeling) before administration."));
     }
 
     private static async Task<Guid?> TherapeuticClassOf(

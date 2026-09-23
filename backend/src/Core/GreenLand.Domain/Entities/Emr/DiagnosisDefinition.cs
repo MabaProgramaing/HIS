@@ -27,6 +27,17 @@ public sealed class DiagnosisDefinition : AuditableEntity
 
     public bool IsActive { get; private set; }
 
+    /// <summary>
+    /// True when this code is specific enough to stand on a claim on its own. ICD-10 is a tree:
+    /// "E11" (type 2 diabetes) is a category heading that groups its children, while "E11.9" (type 2
+    /// diabetes without complications) is what a coder actually submits. Both belong in the picker —
+    /// a clinician often means the category — but billing must be able to tell them apart, and a
+    /// rejected claim is an expensive way to discover the difference.
+    ///
+    /// Codes entered by hand default to billable: a hospital adding one row means it to be usable.
+    /// </summary>
+    public bool IsBillable { get; private set; }
+
     public int DisplayOrder { get; private set; }
 
     private DiagnosisDefinition()
@@ -41,7 +52,8 @@ public sealed class DiagnosisDefinition : AuditableEntity
         string? synonymsCsv = null,
         string? standardCode = null,
         string? codingSystem = null,
-        string? codingSystemVersion = null)
+        string? codingSystemVersion = null,
+        bool isBillable = true)
     {
         if (string.IsNullOrWhiteSpace(code))
             throw new ArgumentException("Code is required.", nameof(code));
@@ -59,6 +71,7 @@ public sealed class DiagnosisDefinition : AuditableEntity
             StandardCode = Trimmed(standardCode),
             CodingSystem = Trimmed(codingSystem),
             CodingSystemVersion = Trimmed(codingSystemVersion),
+            IsBillable = isBillable,
             IsActive = true,
         };
     }

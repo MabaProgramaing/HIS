@@ -174,6 +174,8 @@ try
 
     builder.Services.AddHostedService<GreenLand.API.Services.StockExpiryHostedService>();
 
+    builder.Services.AddHostedService<GreenLand.API.Services.ReferenceDataBootstrapper>();
+
     builder.Services.AddOpenTelemetry()
         .ConfigureResource(resource => resource.AddService("GreenLand.API"))
         .WithTracing(tracing => tracing
@@ -224,6 +226,12 @@ try
         await ClinicalReferenceSeeder.SeedAsync(dbContext);
 
         await PharmacyReferenceSeeder.SeedAsync(dbContext);
+
+        // Only NEWS2 -- the one piece of decision-support knowledge that is a single published
+        // table with no editorial content. Drug interactions, allergy cross-reactivity and dose
+        // ceilings stay empty until a hospital licenses a source or loads its own through the
+        // decision-support import endpoint; see ClinicalKnowledgeSeeder's doc comment.
+        await ClinicalKnowledgeSeeder.SeedAsync(dbContext);
 
         await HrRequestTypeSeeder.SeedAsync(dbContext);
 

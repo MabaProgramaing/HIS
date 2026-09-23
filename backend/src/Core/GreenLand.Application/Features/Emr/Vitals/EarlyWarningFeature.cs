@@ -55,6 +55,18 @@ public sealed class ImportEarlyWarningBandsCommandValidator : AbstractValidator<
     }
 }
 
+/// <summary>
+/// The two labels a supplemental-oxygen band matches on. Fixed rather than catalog-driven: unlike
+/// consciousness, which a hospital may score on AVPU, ACVPU or GCS, this parameter has exactly two
+/// states in every early-warning system that scores it, and a band file that spelled one of them
+/// differently would silently stop matching.
+/// </summary>
+public static class SupplementalOxygenLabels
+{
+    public const string Air = "Air";
+    public const string Oxygen = "Oxygen";
+}
+
 /// <summary>Pure scoring over active bands. Shared by the chart trend, the ICU board and anything else that shows a score.</summary>
 public static class EarlyWarningCalculator
 {
@@ -105,6 +117,14 @@ public static class EarlyWarningCalculator
         EarlyWarningParameter.HeartRate => (vitals.HeartRate, null),
         EarlyWarningParameter.TemperatureCelsius => (vitals.TemperatureCelsius, null),
         EarlyWarningParameter.Consciousness => (null, vitals.ConsciousnessScore),
+        // Null stays null so the score reports "not recorded" rather than quietly scoring the
+        // patient as breathing air — see VitalSigns.IsOnSupplementalOxygen.
+        EarlyWarningParameter.SupplementalOxygen => (null, vitals.IsOnSupplementalOxygen switch
+        {
+            true => SupplementalOxygenLabels.Oxygen,
+            false => SupplementalOxygenLabels.Air,
+            null => null,
+        }),
         _ => (null, null),
     };
 }

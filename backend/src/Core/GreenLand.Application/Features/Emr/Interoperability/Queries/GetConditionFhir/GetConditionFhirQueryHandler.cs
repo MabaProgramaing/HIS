@@ -2,6 +2,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Emr.Interoperability.FhirR4;
 using GreenLand.Domain.Entities.Emr;
+using GreenLand.Domain.ValueObjects;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -46,7 +47,7 @@ public sealed class GetConditionFhirQueryHandler(IApplicationDbContext dbContext
             "Condition",
             diagnosis.Id.ToString(),
             new FhirCodeableConcept([new FhirCoding(ConditionClinicalSystem, ToFhirClinicalStatus(diagnosis.Status), diagnosis.Status.ToString())], null),
-            new FhirCodeableConcept([new FhirCoding(diagnosis.CodeSystem, diagnosis.CodeValue, diagnosis.CodeDisplay, diagnosis.CodeVersion)], diagnosis.ClinicalText),
+            new FhirCodeableConcept([new FhirCoding(CodingSystems.Canonical(diagnosis.CodeSystem), diagnosis.CodeValue, diagnosis.CodeDisplay, diagnosis.CodeVersion)], diagnosis.ClinicalText),
             [new FhirCodeableConcept([new FhirCoding(ConditionCategorySystem, "encounter-diagnosis", "Encounter Diagnosis")], null)],
             new FhirReference($"Patient/{diagnosis.PatientId}"),
             new FhirReference($"Encounter/{diagnosis.EncounterId}"),
