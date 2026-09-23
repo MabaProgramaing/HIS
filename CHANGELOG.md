@@ -3,6 +3,78 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-148 · An endpoint that forgets to say who may call it is now refused · 2026-09-23
+
+Nothing caught a controller that forgot its `[Authorize]` attribute. Every controller in this API
+carries one today, but that is **297 separate decisions**, and ASP.NET's default is the opposite of
+what this system wants: a controller with no attribute is **anonymous**. The 298th controller was one
+forgotten line away from being public, and the build, the tests and CI would all have stayed green.
+
+**The fix** is a fallback authorization policy in `AddIdentity`. It applies *only* where nothing else
+is declared, so all 297 existing attributes keep their own policies and behave exactly as before;
+what changes is that silence now means **refused** instead of **open**, and anything that must stay
+reachable has to say so out loud.
+
+**What that flushed out, which is the more valuable half of this task.** The premise — "297 of 297
+controllers carry `[Authorize]` and `AllowAnonymous` appears nowhere" — was measured by grepping
+file *contents*, and file contents include method-level attributes. **`AuthController` matched the
+grep while its class is unattributed.** It decides per action, and **eight** of its actions must
+answer before the caller has a token:
+
+| Action | Why it cannot require a token |
+|---|---|
+| `login`, `mfa/verify` | this is where a token comes from |
+| `forgot-password`, `reset-password` | reached by someone who cannot sign in; the reset token in the body is the authorization |
+| `passkeys/login/begin`, `passkeys/login/complete` | the pre-authentication halves of passkey sign-in |
+| `refresh` | silent renewal runs **precisely when the access token has expired**; requiring one would deadlock every session at the access-token lifetime. The refresh cookie plus the CSRF header check are its own authorization |
+| `logout` | works off the refresh cookie; an expired session must still be able to end itself rather than leave its cookies behind |
+
+Shipped without noticing, the fallback would have made **signing in itself require a sign-in**.
+
+**And it was fixed the narrow way on purpose.** One `[AllowAnonymous]` on the class would have been
+the obvious edit and a serious hole: in ASP.NET a class-level `[AllowAnonymous]` **beats** a
+method-level `[Authorize]`, so it would have opened `/auth/me`, the MFA setup pair, and every
+passkey and session-management endpoint on the same controller. Each of the eight says so for itself,
+and a test asserts that the class has no `[AllowAnonymous]` and that the open set is exactly those
+eight by name.
+
+**What the other two endpoint groups do now:**
+
+- **Health probes** — `/health/live` and `/health/ready` are now explicitly `AllowAnonymous`. This is
+  **required, not a convenience**: `deploy.yml:242` waits on `curl -sf http://localhost:8080/health/ready`
+  with no token, so without it every rollout's readiness gate would 401 and never complete. They
+  expose almost nothing by design — `/health/live` runs no checks at all (`Predicate = _ => false`),
+  `/health/ready` only those tagged `ready`, and both answer with a status word.
+- **OpenAPI** — `MapOpenApi()` is `AllowAnonymous` so the Swagger UI can read its own schema, which
+  the browser fetches without a bearer token. This opens nothing deployed: the whole block is inside
+  `if (app.Environment.IsDevelopment())` and the endpoint is not mapped anywhere else.
+
+Those three are the **entire** endpoint surface — `Program.cs` maps controllers, the two health
+checks and OpenAPI, and nothing else. No minimal-API endpoint, hub or fallback exists to be caught.
+
+**The test asks the question per action, not per controller**, because the controller is not the unit
+that carries the decision — `AuthController` is the proof, and the first version of this test, which
+looked only at class level, reported it as undeclared when in fact all of its actions are decided.
+
+**Files.** `Infrastructure/GreenLand.Identity/DependencyInjection.cs` (fallback policy);
+`Presentation/GreenLand.API/Program.cs` (health probes and OpenAPI);
+`Presentation/GreenLand.API/Controllers/Shared/AuthController.cs` (eight method-level
+`[AllowAnonymous]`); `tests/GreenLand.API.Tests/Middleware/AuthorizationFallbackTests.cs` (new, 7
+tests); `tests/GreenLand.API.Tests/GreenLand.API.Tests.csproj` (`Microsoft.AspNetCore.TestHost`).
+No migration.
+
+**Why the tests are shaped as they are.** A `WebApplicationFactory` over the real application would
+pull the whole DI graph including the `DbContext`, which would make this project's Verify need a
+database and break owner rule R-002. So the halves are proven separately: two tests read the
+`AuthorizationOptions` **our own registration** produces (the fallback exists and denies anonymous;
+the *default* policy is untouched, so no existing attribute is silently re-interpreted), and two run
+a **minimal TestServer pipeline** carrying the same policy, showing an unattributed endpoint is
+refused **before its handler runs** — a 401 after the work has happened would still have leaked it —
+and that an `AllowAnonymous` one still answers, which is the health probes' guarantee.
+
+**Verified.** `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test tests/GreenLand.API.Tests
+-c Release --no-build` — **Failed: 0, Passed: 36, Skipped: 0**.
+
 ## HIS-147 · "Newest first" now means newest first · 2026-09-23
 
 The notification inbox ordered by `Id`. Ids are `Guid.CreateVersion7()`, which is time-ordered **to

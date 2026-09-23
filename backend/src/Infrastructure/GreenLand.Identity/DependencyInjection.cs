@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using System.Text;
 using Fido2NetLib;
 using GreenLand.Application.Common.Interfaces;
@@ -59,7 +60,21 @@ public static class DependencyInjection
                 };
             });
 
-        services.AddAuthorization();
+        // The backstop (HIS-148). Every endpoint in this API is decided today, but that is kept by
+        // 297 separate decisions, and ASP.NET's default is that a controller with no [Authorize] is
+        // ANONYMOUS. The 298th controller is one forgotten attribute away from being open, and
+        // nothing in the build, the tests or CI would have said so.
+        //
+        // A fallback policy inverts that default: an endpoint that declares no authorization of its
+        // own now requires an authenticated user. It applies ONLY where nothing else is declared, so
+        // every existing [Authorize] keeps its own policy and behaves exactly as before, and anything
+        // that genuinely must stay open says so with [AllowAnonymous] rather than by silence.
+        services.AddAuthorization(options =>
+        {
+            options.FallbackPolicy = new AuthorizationPolicyBuilder()
+                .RequireAuthenticatedUser()
+                .Build();
+        });
 
         return services;
     }

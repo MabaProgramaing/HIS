@@ -326,22 +326,36 @@ try
 
     if (app.Environment.IsDevelopment())
     {
-        app.MapOpenApi();
+        // The browser fetches the document without a bearer token, so under the fallback policy
+        // (HIS-148) the UI would load and then fail to read its own schema. This opens nothing in a
+        // real deployment: the whole block is Development-only and the endpoint is not mapped at all
+        // anywhere else.
+        app.MapOpenApi().AllowAnonymous();
         app.UseSwagger();
         app.UseSwaggerUI();
     }
 
     app.MapControllers();
 
+    // AllowAnonymous is REQUIRED here, not a convenience (HIS-148). The authorization fallback policy
+    // added in this task makes any endpoint that declares nothing require an authenticated user, and
+    // health probes carry no token: deploy.yml waits on
+    // `curl -sf http://localhost:8080/health/ready` from inside the container, and a container
+    // orchestrator's liveness probe is the same. Without this the fallback would turn every deploy's
+    // readiness gate into a 401 and the rollout would never complete.
+    //
+    // What they expose is deliberately almost nothing: /health/live runs no checks at all
+    // (`Predicate = _ => false`) and /health/ready runs only those tagged "ready", and both answer
+    // with a status word rather than the check details.
     app.MapHealthChecks("/health/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
     {
         Predicate = _ => false
-    });
+    }).AllowAnonymous();
 
     app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
     {
         Predicate = check => check.Tags.Contains("ready")
-    });
+    }).AllowAnonymous();
 
     app.UseHangfireDashboard("/hangfire");
 
