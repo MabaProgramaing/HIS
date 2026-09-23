@@ -33,8 +33,10 @@ appear on two pages or on neither.
 **The seed helper had been hiding it.** `Seed(..., createdAt)` accepted a timestamp and **silently
 discarded it**, so three rows the test believed were three minutes apart were really created
 microseconds apart, and the assertion was testing the random tail of a GUID. It now applies the
-timestamp it is given. A helper that quietly drops an argument is why this took ten whole-suite runs
-to pin down.
+timestamp it was given. A helper that quietly drops an argument is why this took ten whole-suite runs
+to pin down. **After reconciling with `main` the helper takes no timestamp at all** — see the
+reconciliation note below — because nothing this SQLite test asserts depends on the order rows were
+written in any more.
 
 **Proved by construction, not by repetition.** The controller's pre-check was right that consecutive
 passes prove little here — at two failures in five, three clean runs happen by luck about one time in
@@ -59,8 +61,8 @@ Backend: `NotificationCentre.cs` orders by `CreatedAt` then `Id`, with the reaso
 retired workaround written down. **No entity, no configuration and no migration.**
 
 Tests: new `NotificationCentreInboxOrderingTests` (3, PostgreSQL-backed); `NotificationCentreTests`'s
-seed helper honours its argument, and its inbox-listing assertions move to the new class, leaving the
-badge and mark-all halves where they were.
+seed helper no longer pretends to order anything, and its inbox-listing assertions move to the new
+class, leaving the badge and mark-all halves where they were.
 
 **Reconciled with a fix `main` had already made to the same symptom, which did not fix the defect.**
 The owner merged `main` into `inventory` while this was in progress, so this work was rebased onto it.
