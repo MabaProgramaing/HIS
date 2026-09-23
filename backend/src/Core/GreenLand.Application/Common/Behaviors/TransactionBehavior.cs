@@ -16,7 +16,10 @@ public sealed class TransactionBehavior<TRequest, TResponse>(
 {
     public Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
     {
-        if (request is not IBaseCommand or ISkipTransaction)
+        // Parenthesised because the two readings differ and only one is right: `not` binds tighter than
+        // `or`, so this is "not a command, OR opted out" -- skip. Read as "not (a command or opted out)"
+        // it would wrap every query in a transaction and leave every opted-out command inside one.
+        if (request is (not IBaseCommand) or ISkipTransaction)
             return next(cancellationToken);
 
         return unitOfWork.ExecuteInTransactionAsync(async ct =>

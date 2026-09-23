@@ -45,7 +45,9 @@ no change needed, which is a result.
 | Error handling / silent catches | **REVIEWED** | 452 catch blocks swept; all but 25 are the established "domain exception → Result.Failure". Of those 25, one was a real silent failure (fixed), the rest are deliberate and documented |
 | N+1 and over-fetching | **VERIFIED** | 21 awaited DB calls inside loops reviewed; one real N+1 fixed, the rest bounded by tree depth, import series or approval-chain length |
 | Data integrity — soft delete vs unique indexes | **BLOCKED** | Real defect, proven below; the fix is a schema migration and there is no PostgreSQL here to validate one |
-| Financial code (Billing, Payroll) | NOT STARTED | Highest care; needs the Postgres suite |
+| Data integrity — optimistic concurrency | **REVIEWED** | 413 of 425 auditable entities declare `RowVersion` as a concurrency token; the 12 that do not are append-only records or delete-then-insert child rows that are never updated in place |
+| Data integrity — decimal precision | **REVIEWED** | 354 of 356 decimal properties carry explicit precision. `MedicationOrder.DoseValue` maps to unconstrained `numeric`, which on PostgreSQL keeps whatever precision was entered — for a clinical dose that is the safer default, not a gap. `SupplierQuotation.NetTotal` is computed and has no column |
+| Financial code (Billing, Payroll) | PARTIALLY REVIEWED | Precision and concurrency checked above; the calculation paths still need the Postgres suite |
 | Data integrity / migrations from zero | BLOCKED | No PostgreSQL locally |
 
 ### Frontend
