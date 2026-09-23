@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Pharmacy.Formulary;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
@@ -42,6 +43,7 @@ public sealed class FormularyController(ISender sender) : ControllerBase
     }
 
     [HttpPost("decisions")]
+    [Idempotent]
     public async Task<IActionResult> RecordDecision(RecordFormularyDecisionCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

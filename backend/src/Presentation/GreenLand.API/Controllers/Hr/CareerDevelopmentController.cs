@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.CareerDevelopment.Commands.AddDevelopmentActivity;
 using GreenLand.Application.Features.Hr.CareerDevelopment.Commands.CancelPlan;
 using GreenLand.Application.Features.Hr.CareerDevelopment.Commands.CompleteDevelopmentActivity;
@@ -68,6 +69,7 @@ public sealed class CareerDevelopmentController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Create(CreatePlanCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

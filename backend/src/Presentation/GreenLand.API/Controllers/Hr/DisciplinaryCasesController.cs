@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.DisciplinaryManagement.Commands.AcknowledgeDisciplinaryAction;
 using GreenLand.Application.Features.Hr.DisciplinaryManagement.Commands.AddDisciplinaryAction;
 using GreenLand.Application.Features.Hr.DisciplinaryManagement.Commands.ApproveDisciplinaryActionByHr;
@@ -65,6 +66,7 @@ public sealed class DisciplinaryCasesController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Create(CreateDisciplinaryCaseCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

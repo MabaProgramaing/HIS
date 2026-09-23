@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.Insurance.Commands.CreateInsuranceProvider;
 using GreenLand.Application.Features.Hr.Insurance.Commands.SetInsuranceProviderActive;
 using GreenLand.Application.Features.Hr.Insurance.Commands.UpdateInsuranceProvider;
@@ -25,6 +26,7 @@ public sealed class InsuranceProvidersController(ISender sender) : ControllerBas
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Create(CreateInsuranceProviderCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

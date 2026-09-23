@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -42,6 +43,7 @@ public sealed class MedicationConceptsController(ISender sender) : ControllerBas
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Create(SaveMedicationConceptCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command with { Id = null }, cancellationToken);

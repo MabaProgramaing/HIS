@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Pharmacy.ClinicalPharmacy;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
@@ -46,6 +47,7 @@ public sealed class ClinicalPharmacyInterventionsController(ISender sender) : Co
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Record(RecordInterventionCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);
