@@ -52,7 +52,8 @@ no change needed, which is a result.
 
 | Area | Status | Note |
 |---|---|---|
-| Everything | **BLOCKED** | No `node` on this machine; nothing can be verified, so nothing is changed |
+| Everything | **BLOCKED** for changes | No `node` on this machine: nothing can be compiled, linted or tested, so nothing is changed |
+| Disconnected capabilities | **REVIEWED** (static) | 1722 service methods swept across all nine projects; 33 have no caller in any app or template. Listed below |
 
 ---
 
@@ -209,6 +210,62 @@ index list and row counts before and after. Worth pairing with a convention test
 
 ---
 
+## Capabilities that are built and unreachable
+
+Swept every `*.service.ts` method in the workspace (1722 of them) against every `.ts` and `.html`
+file in every project, so a method used by another app or from a template counts as used. **33 have
+no caller anywhere.** Inventory has none, which is what that count looks like once someone has been
+through it — the 2026-09-06 report closed eighteen there.
+
+Nothing here is changed, for one reason: there is no `node` on this machine, so any screen written
+to close these gaps could not be compiled, let alone run. Writing Angular blind and pushing it is
+exactly the "never push broken code" rule. These are handed over instead.
+
+### The pharmacy order queue is missing three actions it already has ends for
+
+`PUT /pharmacy/orders/{id}/medication`, `/location` and `/priority` all exist in
+`PharmacyDispensingController`, and `queue.service.ts` has `resolveMedication()`, `assignLocation()`
+and `setPriority()` pointing at them. No screen calls any of the three. `setPriority` is the one that
+stings: the implementation plan lists prescriber-set urgency as a known gap *because* the EMR order
+carries no priority, and names `SetOrderPriorityCommand` as how the pharmacy re-grades it — which is
+the method nothing calls.
+
+Also unreachable in the same service: `openClarifications()`, `dispensableLots()`,
+`verificationHistory()`.
+
+### Clinical interventions can be closed but never opened
+
+`POST /pharmacy/interventions` exists (`ClinicalPharmacyInterventionsController.Record`), and
+`queue.service.ts` has `recordIntervention()`. Nothing calls it. The interventions page calls
+`recordInterventionOutcome()`, so the screen can record the outcome of an intervention that the UI
+offers no way to create. Spec §32's intervention loop is open at the start.
+
+### The feature-flag mechanism is entirely inert
+
+`ApiConfigService.isFeatureEnabled(flag)` reads `config.featureFlags`. Nothing calls it, and no
+environment file anywhere sets `featureFlags`. A model field, a reader and zero producers and zero
+consumers — either wire it or delete it; leaving it invites someone to add a flag and wonder why
+nothing responds to it.
+
+### The rest
+
+| Project | Uncalled service methods |
+|---|---|
+| `his-hr` (10) | `interview.reschedule`, `benefits.updatePlan`, `candidate.deleteDocument`, `competency.listAssessments`, `credential.markExpired`, `insurance.updateProvider`, `insurance.updatePlan`, `roster.listEntryChangeLog`, `salaryStructures.updateBand`, `salaryStructures.updateStepAmount` |
+| `his-emr` (6) | `adt.listActiveAdmissions`, `anatomicalFinding.linkDiagnoses`, `clinicalNote.listForEncounter`, `diagnosis.listForEncounter`, `intakeOutputRecord.getTotals`, `laboratoryResult.listForOrder` |
+| `his-pharmacy` (11) | the eight above plus `compounding.formula`, `controlled.assignOwner`, `products.preferred`, `stock.forget`, `stock.worklistCounts` |
+| `his-workflow` (2) | `reassignTask`, `startInstance` |
+| `his-shared` (4) | `isFeatureEnabled`, `apiClient.postFormData`, `apiClient.put`, `apiClient.patch` |
+
+The `his-hr` group is the one to read first: six of those ten are **update** methods
+(`updatePlan`, `updateProvider`, `updateBand`, `updateStepAmount`, `reschedule`), which means those
+records can be created through the UI and then not corrected through it.
+
+`apiClient.put`/`patch` being unused is worth a second look rather than a deletion — plenty of
+services call `apiClient.put` via their own wrappers, so this may be the sweep's one soft spot.
+
+---
+
 ## Findings recorded, deliberately not changed
 
 - **22 handlers order by a `DateTimeOffset`.** SQLite rejects that in `ORDER BY`, so none of them can
@@ -235,5 +292,7 @@ index list and row counts before and after. Worth pairing with a convention test
 2. **No PostgreSQL, node or docker on this machine.** The frontend half of the brief cannot be
    started, and roughly a third of the Application suite skips rather than runs. Everything here
    needs CI to confirm.
-3. **No pull request opened.** `main` auto-deploys to the production box on push, so the branch is
+3. **33 built-and-unreachable capabilities**, above — each needs a screen, and screens need a
+   machine with `node`.
+4. **No pull request opened.** `main` auto-deploys to the production box on push, so the branch is
    pushed but not merged.
