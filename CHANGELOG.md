@@ -3,6 +3,66 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-160 · A corrected administration is now followed by a link, not inferred from a slot · 2026-09-23
+
+`LaboratoryResult` has carried `CorrectsResultId` and a `CreateCorrection` factory all along.
+**`MedicationAdministration` had twelve public properties and no `Corrects*` field of any kind.** So the
+lab correction was followed and the eMAR correction was **inferred** — from the pair
+`(MedicationOrderId, ScheduledAt)`, which nothing in the schema enforces as unique.
+
+That inference is load-bearing for a clinical figure (doses given on a medication profile), and
+HIS-127's own LOG told the next feature to copy the rule — so **every copy inherited the documented
+trade**: two genuinely separate doses booked on one order at the identical instant collapse into one.
+
+### What shipped
+
+`MedicationAdministration.CorrectsAdministrationId` plus a `CreateCorrection` factory mirroring the lab
+one, and `AdministrationCorrections.Collapse` now **prefers the link and falls back to the slot**.
+
+The factory returns a new row in `Scheduled` status carrying the same order, medication and slot, so
+the caller records its outcome through the ordinary `RecordGiven` / `RecordNotGiven` path — one way of
+recording an outcome rather than a second, weaker one. It refuses to correct a row that has no outcome
+yet, because there is nothing to correct.
+
+**The grouping walks the chain to its root**, so a correction of a correction resolves to one event, with
+a visited set because a cycle would otherwise hang the medication profile and nothing in the schema
+prevents one.
+
+### What the link buys, stated as a case
+
+Two doses on one order, 08:00 and 09:00. The 08:00 one is corrected, and the correction moves its
+scheduled time to 09:00 — **which is routine, because a correction is usually raised precisely to fix the
+time.** The corrected dose and the genuine 09:00 dose now occupy the same slot on the same order.
+
+**The slot inference reads those as one administration and counts one dose where two were given.** The
+link keeps them apart. That is the case the inference could never get right, and it is now a test.
+
+### What deliberately did not change
+
+- **Two unlinked rows in one slot still collapse**, and a test asserts it — that is the documented trade
+  for every row written before this column existed, and over-counting doses remains the dangerous
+  direction of the two errors.
+- **The ordering rule is untouched**: latest by audit `CreatedAt`, **not** by `AdministeredAt`, because a
+  correction very often back-dates the administration time. A test now re-asserts that with a
+  back-dated linked correction, so a future change to the ordering has to break it deliberately.
+- A chain whose **root** carries no link is still identified by that root's slot. The limit of the fix is
+  asserted rather than hidden: the link separates what actually carries one.
+
+**Files.** `Domain/Entities/Emr/MedicationAdministration.cs`;
+`Features/Pharmacy/PatientProfile/MedicationProfileCompletenessFeature.cs`;
+`Migrations/20260923220233_MedicationAdministrationCorrectionLink`;
+`tests/.../Pharmacy/MedicationProfileCompletenessTests.cs` (six new tests).
+
+**Migration.** One nullable `uuid` column. **Folder before: 5 files, 195,321 lines (32.6 %). After:
+7 files, 247,281 (41.2 %)** — headroom **352,719**, about six or seven migrations, clear of both the
+500,000 squash trigger and the 600,000 cap. Measured in this task; the block's *"347,946 lines, 58 %"*
+predates HIS-173's squash by three tasks.
+
+**Verified.** `dotnet build GreenLand.slnx -c Release` — 0 errors. `dotnet test
+tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~MedicationProfile|FullyQualifiedName~Administration"` — **Failed: 0, Passed: 32,
+Skipped: 0** (26 before).
+
 ## HIS-159 · A line appended to a record somebody else has closed is now refused · 2026-09-23
 
 HIS-128 ran twelve pharmacy commands through their real handlers against a deliberately interleaved

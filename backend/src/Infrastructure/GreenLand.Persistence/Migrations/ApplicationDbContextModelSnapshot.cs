@@ -7183,6 +7183,9 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<Guid?>("AdministeredBy")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CorrectsAdministrationId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
