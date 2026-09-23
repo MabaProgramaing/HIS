@@ -22,7 +22,9 @@ public sealed class RecordCorrectionsController(ISender sender) : ControllerBase
         => (await sender.Send(new ListRecordCorrectionsForPatientQuery(patientId), cancellationToken)).ToActionResult(this);
 
     [HttpPost]
-    public async Task<IActionResult> Request(RequestRecordCorrectionCommand command, CancellationToken cancellationToken)
+    // Named Submit, not Request: an action called Request hides ControllerBase.Request, so
+    // HttpContext's request object becomes unreachable by name anywhere in this controller.
+    public async Task<IActionResult> Submit(RequestRecordCorrectionCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);
 
