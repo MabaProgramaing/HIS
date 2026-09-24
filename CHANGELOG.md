@@ -3,6 +3,82 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-188 · Ten places picked a winner by UUID, and nine of them were picking an approver · 2026-09-24
+
+`AuditableEntity.Id` is `Guid.CreateVersion7()`: 48 bits of Unix **millisecond** followed by random
+bits. Ordering by it is ordering by creation time at millisecond resolution, and two rows written inside
+one millisecond fall through to the randomness.
+
+### The population, re-measured — and the triage rule the task proposed turned out to be the wrong axis
+
+The block counted **76–77** sites from `grep -c "OrderByDescending(.*\.Id)"`. That pattern's greedy `.*`
+sweeps in a second, different idiom:
+
+| | count | verdict |
+|---|---|---|
+| `Id` **is** the ordering key | **57** | the real population |
+| `Id` is only a `ThenBy` tiebreak after a real timestamp | **20** | **already correct** |
+
+The block's discriminator was *batch-created is wrong, trickle-created is cosmetic*. Measuring it gave a
+better axis. **UUIDv7's random bits are generated once and stored**, so a tie is arbitrary but
+**stable** — repeated reads agree and paging is safe. What actually breaks is not display but *choice*:
+
+- **47 sites render a list.** Arbitrary-but-stable order within a tie. Cosmetic. **Left alone.**
+- **10 sites pick a single winner** with `First`/`Take(1)`. A tie changes the answer. **Fixed.**
+
+### What the ten were choosing
+
+**Nine are "the last decision on this workflow instance"** — in the HR attendance, compensation (×2),
+expense-claim, leave, payroll, privilege and requisition outcome handlers, plus purchase orders — and
+each uses it to decide **who an approval is attributed to**. That is the same class of defect HIS-179 and
+HIS-180 spent two tasks removing from the HR and inventory approval paths, arrived at from a different
+direction.
+
+**The tenth picks the beyond-use date printed on a medication label** from the released preparations of a
+compounding order. Its comment said *"the latest by id (v7, time-ordered), since SQLite cannot order by
+the timestamp"* — correct about the mechanism, and it is exactly the accommodation HIS-147 warned about.
+
+### A fourth option, which the codebase had already invented
+
+The task offered three: order by the timestamp, keep ordering by `Id`, or keep the correct ordering and
+move the assertion to `PostgresFixture`. **All ten sites took a fourth**: materialise the candidate set and
+compare the real timestamp **in memory**.
+
+The precedent is `StockReservationFeature.cs:440` — *"The DateTimeOffset comparison is done in memory:
+SQLite cannot translate it"* — and the label file already used the same idiom three lines below the site
+being fixed. The candidate sets are one workflow instance's decisions and one order's preparations, so
+the materialisation costs nothing measurable.
+
+**What it buys over the Postgres route:** the correct ordering, **no production compromise, and no test
+that skips.** The block warned that `[RequiresPostgresFact]` reports a skip as a pass and that Verify
+cannot prove it. Nothing here skips: the nine handlers stay covered by the existing SQLite integration
+tests (**135 passing**).
+
+### SQLite still cannot order a DateTimeOffset — confirmed, not re-derived
+
+As the amendment instructed, taken from HIS-179 forty minutes earlier rather than re-established:
+*"it threw `NotSupportedException` on my first run."* The constraint is real today.
+
+### And the estate evidence is inside HIS, not only in the sibling
+
+The 20 already-correct sites order by `CreatedAt` — a `DateTimeOffset` SQLite cannot translate. Checking
+six of them (`ListCarePlans`, `ListClinicalAlerts`, `ListDocuments`, `ListDiagnoses`,
+`ListEncounters`, `ListLaboratoryResults` — all `ForPatient`): **0 test files each.**
+
+**Where a query is untested it kept the correct ordering; where it is tested on SQLite it was pushed onto
+`Id`.** Same repository, same domain types, no other variable — which is HIS-147's conclusion about
+bending production code to suit SQLite, visible as a correlation rather than as two incidents.
+
+### Files
+
+- The nine `Features/Workflow/Integration/Apply*OutcomeHandler.cs` lookups.
+- `Features/Pharmacy/Dispensing/DispenseLabelFeature.cs` — the beyond-use date.
+- `backend/tests/.../Features/Workflow/WorkflowDecisionOrderingTests.cs` — new.
+
+No migration. Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; `dotnet test` filtered
+`Ordering|Inbox|Newest` → **31 passed, 0 failed, 0 skipped**; `Workflow|DispenseLabel` → **135 passed,
+0 failed, 0 skipped**.
+
 ## HIS-187 · Every FHIR route refuses a confidential patient, through the door that already audits them · 2026-09-24
 
 HIS-177 gated `Patient` and said plainly what it left behind: *"a confidential patient's demographics are
