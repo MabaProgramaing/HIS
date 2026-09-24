@@ -3,6 +3,73 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-192 · A replayed punch batch is refused, instead of being recorded twice in silence · 2026-09-24
+
+Device punch ingest accepted an `ImportBatchId`, stored it on every row and indexed it — and **read it
+back nowhere**. An idempotency key nothing reads is a promise the system does not keep: a vendor adapter
+that re-POSTs a batch whose response it never saw got a second copy of every punch in it, silently.
+
+### The question came first, because the answer decided which fix was right
+
+Does a duplicated punch change a computed attendance record? **No** — and the reason is the pairing rule in
+`AttendanceCalculator`, quoted rather than assumed:
+
+```csharp
+var rawCheckIn = punchesInWindow
+    .Where(p => p.PunchType == PunchType.CheckIn)
+    .OrderBy(p => p.PunchTimestamp)
+    .FirstOrDefault();
+
+var rawCheckOut = punchesInWindow
+    .Where(p => p.PunchType == PunchType.CheckOut)
+    .OrderByDescending(p => p.PunchTimestamp)
+    .FirstOrDefault();
+```
+
+A day is the **earliest check-in and the latest check-out**, and worked time is the distance between those
+two instants — not a sum of in/out intervals. A duplicate carries the same instant as the punch it copies,
+so it collapses. `AttendanceRecalculationRunner` uses the punch count for one thing only
+(`punches.Count == 0`), which a duplicate cannot change either.
+
+**So the minutes were never wrong.** What was wrong is the raw ledger — the audit trail whose own entity
+doc comment calls it *immutable historical facts* — quietly growing a second copy of a day.
+
+### The fix
+
+The handler now reads the key it was already storing, and refuses a batch id that has been ingested before
+with `RawAttendanceTransaction.DuplicateImportBatch`. A **null** batch id claims no idempotency and is left
+alone — refusing it would be refusing a claim nobody made, and that is the branch the manual and
+single-punch paths take. The check spans devices rather than being per device: a Guid is globally unique
+by construction, so the same id from a second device is the same retry routed differently.
+
+### The race, left open on purpose and said out loud
+
+This is a read-then-write in the handler, so two genuinely simultaneous replays of one batch could both
+pass. **That is acceptable here and only here**: what gets through is duplicate raw rows, which the pairing
+rule above collapses. Closing it properly means a unique index, and a unique index cannot be added blind —
+it would fail to apply against any existing duplicate rows, which cannot be checked without running the
+database. Banked as a follow-up rather than guessed at.
+
+The first test is what keeps that reasoning honest rather than merely stated: it ingests the same day
+twice under *different* batch ids, asserts all four raw rows are on the ledger, and asserts the computed
+record did not move. If the calculator ever starts summing intervals, it goes red and the handler check
+stops being good enough.
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Features/Hr/RawAttendance/Commands/IngestDevicePunches/IngestDevicePunchesCommandHandler.cs`
+- `backend/src/Core/GreenLand.Application/Features/Hr/RawAttendance/Commands/IngestDevicePunches/IngestDevicePunchesCommand.cs`
+- `backend/src/Core/GreenLand.Domain/Entities/Hr/RawAttendanceTransaction.cs`
+- `backend/src/Core/GreenLand.Domain/Entities/Hr/AttendanceCalculator.cs` (the pairing rule, written down where it lives)
+- `backend/tests/GreenLand.Application.Tests/Features/Hr/RawAttendance/DevicePunchReplayTests.cs` (new, five tests)
+
+No migration — the column and its index already existed; only the reading of them is new.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the task's filter over
+`GreenLand.Application.Tests` → **28 passed, 0 failed, 0 skipped**, and over `GreenLand.Domain.Tests`
+→ **13 passed, 0 failed, 0 skipped**. **Checked by mutation**: disarming the refusal fails **2** of the five
+new tests (the refusal itself and the "records nothing" count); restored and re-run green.
+
 ## HIS-191 · A pharmacist is told to reload only when reloading would help · 2026-09-24
 
 `isWriteConflict` was `error.status === 409`, and `writeErrorMessage` short-circuits on it with a
