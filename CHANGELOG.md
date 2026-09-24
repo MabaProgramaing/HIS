@@ -3,6 +3,61 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-201 · A cold-chain transit breach can be flagged, because the allowance can now be set · 2026-09-24
+
+`MedicationConcept.SetStorageRules` had exactly one caller and it was in `tests/`. So
+`RequiresLightProtection`, `RequiresControlledAmbient` and `MaxTransitMinutes` were false, false and
+null on **every concept that has ever existed**.
+
+### What that cost
+
+```csharp
+ExceedsTransitAllowance => MaxTransitMinutes is { } max && MinutesOutOfStorage > max
+```
+
+With the allowance always null, this was **false for every hand-off ever recorded** — and the flag is on
+the DTO and on a screen. **A screen reported "within allowance" for a vaccine that had sat out for six
+hours.** The bridge, `ColdChainRules.MaxTransitMinutesAsync`, filters on
+`concept.MaxTransitMinutes != null`, so it matched nothing and returned null on every call.
+
+Separately, `RequiresLightProtection` feeds the patient pickup instruction, so **no instruction has ever
+mentioned protecting a medicine from light.**
+
+The existing `ColdChainTests` asserted both outcomes — by calling the setter directly, i.e. proving the
+logic with an allowance the application itself could not set.
+
+### The wiring, and one decision inside it
+
+The three fields are carried on `SaveMedicationConceptCommand`, validated (1–1440, the bound the domain
+setter already enforces), returned by the detail query, and written by calling the existing setter next to
+where `SetLotSelectionRule` is already called.
+
+**They are nullable, and null means *leave as is*** — the same contract the line above them uses. A plain
+`bool` defaulting to `false` would have been simpler and wrong: this is a **full-save command that a form
+posts in its entirety**, so any caller that does not yet know about these fields would silently clear a
+rule somebody had deliberately set. Two tests pin that.
+
+### `RequiresControlledAmbient` has no reader, and did not get one
+
+Nothing in `src` or `tests` reads it. It is carried because the setter takes all three in one call.
+**No consumer was invented for it** — that would be building a feature nobody asked for and calling it
+wiring.
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Features/Pharmacy/MedicationCatalog/MedicationConceptFeature.cs`
+- `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/MedicationConceptStorageRuleWiringTests.cs` (new, 13 tests)
+
+`ColdChainRules`, `ColdChainHandoff` and `MedicationInstructionsFeature` are **untouched** — they were
+already correct and become effective now that the rules can exist. No clinical values are shipped: what a
+medicine's transit allowance should be is a pharmacy decision. No migration — the three columns already
+existed.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the task's filter → **64 passed, 0
+failed, 0 skipped** (51 before this task). **Checked by mutation**: disabling the setter call fails **5 of
+the 13** new tests — both read-back paths, the allowance query, the pickup instruction and both
+preserve-on-partial-save cases; restored and re-run green.
+
 ## HIS-200 · The two paediatric dose ceilings can be set, so the calculator can apply them · 2026-09-24
 
 The dose calculator takes the strictest of **four** ceilings. Two of them —
