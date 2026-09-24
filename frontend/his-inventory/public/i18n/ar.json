@@ -934,17 +934,17 @@
     "analytics": "التحليلات",
     "charts": {
       "topConsumedItems": "الأصناف الأكثر استهلاكًا",
-      "topConsumedItemsCaption": "أعلى 10 أصناف حسب الكمية المصروفة خلال آخر 3 أشهر.",
+      "topConsumedItemsCaption": "أعلى {{top}} أصناف حسب الكمية المصروفة خلال آخر {{months}} شهراً.",
       "quantityIssued": "الكمية المصروفة",
-      "topConsumedItemsAriaLabel": "الأصناف الأكثر استهلاكًا خلال آخر 3 أشهر",
+      "topConsumedItemsAriaLabel": "الأصناف الأكثر استهلاكًا خلال آخر {{months}} شهراً",
       "noConsumptionYet": "لا يوجد استهلاك بعد",
-      "noConsumption3Months": "لم تُرحَّل أي حركات صرف خلال آخر 3 أشهر.",
+      "noConsumptionInWindow": "لم تُرحَّل أي حركات صرف خلال آخر {{months}} شهراً.",
       "consumptionTrend": "اتجاه الاستهلاك",
-      "consumptionTrendCaption": "إجمالي الكمية المصروفة شهريًا خلال آخر 12 شهرًا.",
-      "consumptionTrendAriaLabel": "اتجاه الاستهلاك خلال آخر 12 شهرًا",
-      "noConsumption12Months": "لم تُرحَّل أي حركات صرف خلال آخر 12 شهرًا.",
+      "consumptionTrendCaption": "إجمالي الكمية المصروفة شهريًا خلال آخر {{months}} شهراً.",
+      "consumptionTrendAriaLabel": "اتجاه الاستهلاك خلال آخر {{months}} شهراً",
+      "noTrendInWindow": "لم تُرحَّل أي حركات صرف خلال آخر {{months}} شهراً.",
       "stockMovementByWarehouse": "حركة المخزون حسب المستودع",
-      "stockMovementCaption": "إجمالي الكمية الواردة والصادرة لكل مستودع خلال آخر 3 أشهر.",
+      "stockMovementCaption": "إجمالي الكمية الواردة والصادرة لكل مستودع خلال آخر {{months}} شهراً.",
       "inbound": "وارد",
       "inboundQuantity": "الكمية الواردة",
       "inboundAriaLabel": "حركة المخزون الواردة لكل مستودع",
@@ -952,7 +952,7 @@
       "outboundQuantity": "الكمية الصادرة",
       "outboundAriaLabel": "حركة المخزون الصادرة لكل مستودع",
       "noStockMovementYet": "لا توجد حركة مخزون بعد",
-      "noStockMovementDetail": "لم تُرحَّل أي حركات واردة أو صادرة خلال آخر 3 أشهر."
+      "noStockMovementDetail": "لم تُرحَّل أي حركات واردة أو صادرة خلال آخر {{months}} شهراً."
     },
     "reportsAndViews": "التقارير والعروض",
     "links": {

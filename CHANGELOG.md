@@ -3,6 +3,73 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-194 · A dashboard caption states the window the server actually used · 2026-09-24
+
+Three inventory dashboard charts captioned themselves with numbers typed into the locale files:
+*"Top 10 items by quantity issued, last 3 months."*, *"…last 12 months."*, *"…per warehouse, last 3
+months."* All three numbers are **request parameters**, so a caller asking for six months read a caption
+that said three.
+
+### The clamp is what made it survive
+
+```csharp
+var top = request.Top is < 1 or > 100 ? 10 : request.Top;
+var monthsBack = request.MonthsBack is < 1 or > 36 ? 3 : request.MonthsBack;
+```
+
+A request for 48 months is silently reduced to 3 — **and the caption is then accidentally right**. A
+caption wrong for some inputs and right for others is much harder to notice than one that is always
+wrong.
+
+### Measured before building: ten literals, not six
+
+The block named two captions. There are **eight keys in each of the two catalogues** — three captions,
+two aria labels for screen-reader users, and three empty-state sentences, all naming a window. Two of
+the keys **named the number in the key itself** (`noConsumption3Months`, `noConsumption12Months`), which is
+the same defect one layer up; they are now `noConsumptionInWindow` and `noTrendInWindow`.
+
+### Where the numbers come from now
+
+All three DTOs already reported the window they used — `monthsBack`, **after** the clamp — so the caption
+reads the response. The page follows the precedent already in the same file, where the expiry tile and the
+cover heatmap take `{{days}}` from their own responses.
+
+The **row count** is the bars on screen rather than the requested limit: the server reports the window but
+not the `top` it applied, and *"Top 7 items"* is true of a chart with seven bars whatever was asked for.
+Adding a field to the DTO would have been a second source for a number the rendered chart already knows.
+
+### The client defaults are gone rather than kept in step
+
+`dashboard.service.ts` declared `top = 10, monthsBack = 3` and `monthsBack = 12` — a second set of
+defaults that agreed with the handler by coincidence. They are now optional parameters: omitting one sends
+nothing (`toHttpParams` drops `undefined`), the handler applies its own default, and the response says
+which window it used. **There is one default and it belongs to the server**, which is stronger than two
+kept equal.
+
+### A caption with nothing to say says nothing
+
+Before its report arrives — or if the request fails — the window is unknown, and the caption is hidden
+rather than rendered with a blank or a guessed number. A fallback constant would have been the third copy
+this task removed.
+
+### Arabic
+
+A placeholder cannot carry Arabic's plural agreement (3–10 takes أشهر, 11+ takes شهراً) in one string.
+`ar.json` already settled the same question for days — `{{days}} يوماً` in five existing keys — so the
+months follow that house form. A per-number plural needs real plural support, which is not configured here.
+
+### Files
+
+- `frontend/his-inventory/public/i18n/en.json`, `ar.json`
+- `frontend/his-inventory/src/app/dashboard/dashboard.page.ts`
+- `frontend/his-inventory/src/app/dashboard/dashboard.service.ts`
+- `frontend/his-inventory/src/app/dashboard/dashboard.page.spec.ts` (3 added)
+- `frontend/his-inventory/src/app/dashboard/dashboard-caption-window.spec.ts` (new)
+
+Verified: `npx nx run-many -t lint test --projects=his-inventory` → lint clean, **24 suites, 116 tests
+passed**. **Checked by mutation**: putting the literal caption back fails **4 tests across 2 suites**;
+restored and re-run green.
+
 ## HIS-193 · An exported cell cannot run as a formula when somebody opens the file · 2026-09-24
 
 Every inventory and pharmacy list becomes a CSV on `?format=csv`, and the columns are **reflected from

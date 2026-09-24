@@ -209,7 +209,11 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
         <div class="dashboard__charts-grid">
           <div class="dashboard__chart-card">
             <h2 class="dashboard__chart-title">{{ 'dashboard.charts.topConsumedItems' | translate }}</h2>
-            <p class="dashboard__chart-caption">{{ 'dashboard.charts.topConsumedItemsCaption' | translate }}</p>
+            @if (topConsumedItemsCount() > 0) {
+              <p class="dashboard__chart-caption">
+                {{ 'dashboard.charts.topConsumedItemsCaption' | translate: { top: topConsumedItemsCount(), months: topConsumedItemsMonths() } }}
+              </p>
+            }
             <div class="dashboard__chart-slot">
             @if (!topConsumedItemsLoading() && topConsumedItemsData().length > 0) {
               <div class="dashboard__chart-canvas-wrap">
@@ -217,7 +221,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
                   type="bar"
                   [data]="topConsumedItemsData()"
                   [label]="'dashboard.charts.quantityIssued' | translate"
-                  [ariaLabel]="'dashboard.charts.topConsumedItemsAriaLabel' | translate"
+                  [ariaLabel]="'dashboard.charts.topConsumedItemsAriaLabel' | translate: { months: topConsumedItemsMonths() }"
                   [color]="chartColors().primary"
                 />
               </div>
@@ -225,7 +229,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
               <div class="inventory-empty inventory-empty--compact">
                 <span class="inventory-empty__icon"><i class="pi pi-chart-bar" aria-hidden="true"></i></span>
                 <p class="inventory-empty__title">{{ 'dashboard.charts.noConsumptionYet' | translate }}</p>
-                <p class="inventory-empty__subtitle">{{ 'dashboard.charts.noConsumption3Months' | translate }}</p>
+                <p class="inventory-empty__subtitle">{{ 'dashboard.charts.noConsumptionInWindow' | translate: { months: topConsumedItemsMonths() } }}</p>
               </div>
             }
             </div>
@@ -233,7 +237,9 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
 
           <div class="dashboard__chart-card">
             <h2 class="dashboard__chart-title">{{ 'dashboard.charts.consumptionTrend' | translate }}</h2>
-            <p class="dashboard__chart-caption">{{ 'dashboard.charts.consumptionTrendCaption' | translate }}</p>
+            @if (consumptionTrendMonths(); as months) {
+              <p class="dashboard__chart-caption">{{ 'dashboard.charts.consumptionTrendCaption' | translate: { months } }}</p>
+            }
             <div class="dashboard__chart-slot">
             @if (!consumptionTrendLoading() && consumptionTrendData().length > 0) {
               <div class="dashboard__chart-canvas-wrap">
@@ -241,7 +247,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
                   type="line"
                   [data]="consumptionTrendData()"
                   [label]="'dashboard.charts.quantityIssued' | translate"
-                  [ariaLabel]="'dashboard.charts.consumptionTrendAriaLabel' | translate"
+                  [ariaLabel]="'dashboard.charts.consumptionTrendAriaLabel' | translate: { months: consumptionTrendMonths() }"
                   [color]="chartColors().success"
                 />
               </div>
@@ -249,7 +255,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
               <div class="inventory-empty inventory-empty--compact">
                 <span class="inventory-empty__icon"><i class="pi pi-chart-line" aria-hidden="true"></i></span>
                 <p class="inventory-empty__title">{{ 'dashboard.charts.noConsumptionYet' | translate }}</p>
-                <p class="inventory-empty__subtitle">{{ 'dashboard.charts.noConsumption12Months' | translate }}</p>
+                <p class="inventory-empty__subtitle">{{ 'dashboard.charts.noTrendInWindow' | translate: { months: consumptionTrendMonths() } }}</p>
               </div>
             }
             </div>
@@ -257,7 +263,9 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
 
           <div class="dashboard__chart-card dashboard__chart-card--wide">
             <h2 class="dashboard__chart-title">{{ 'dashboard.charts.stockMovementByWarehouse' | translate }}</h2>
-            <p class="dashboard__chart-caption">{{ 'dashboard.charts.stockMovementCaption' | translate }}</p>
+            @if (stockMovementMonths(); as months) {
+              <p class="dashboard__chart-caption">{{ 'dashboard.charts.stockMovementCaption' | translate: { months } }}</p>
+            }
             <div class="dashboard__chart-slot dashboard__chart-slot--split">
             @if (!stockMovementLoading() && stockMovementInboundData().length > 0) {
               <div class="dashboard__chart-split">
@@ -290,7 +298,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
               <div class="inventory-empty inventory-empty--compact">
                 <span class="inventory-empty__icon"><i class="pi pi-warehouse" aria-hidden="true"></i></span>
                 <p class="inventory-empty__title">{{ 'dashboard.charts.noStockMovementYet' | translate }}</p>
-                <p class="inventory-empty__subtitle">{{ 'dashboard.charts.noStockMovementDetail' | translate }}</p>
+                <p class="inventory-empty__subtitle">{{ 'dashboard.charts.noStockMovementDetail' | translate: { months: stockMovementMonths() } }}</p>
               </div>
             }
             </div>
@@ -356,6 +364,24 @@ export class DashboardPage {
   protected readonly topConsumedItems = signal<TopConsumedItemsReport | null>(null);
   protected readonly consumptionTrend = signal<ConsumptionTrendReport | null>(null);
   protected readonly stockMovement = signal<StockMovementByWarehouseReport | null>(null);
+
+  /**
+   * What the three chart captions say, taken from the response rather than written into a sentence
+   * (HIS-194).
+   *
+   * Each report carries the `monthsBack` the handler actually used -- after its own clamp, so a request
+   * for 48 months reports the 3 it was reduced to. The captions used to state 10, 3 and 12 as literals in
+   * two locale files, which made them right only while nobody passed a different window; the clamp made
+   * that failure intermittent rather than constant, since an out-of-range request lands back on the
+   * number the caption happened to name.
+   *
+   * `topConsumedItemsCount` is the rows on screen, not the requested top: the server reports the window
+   * but not the limit, and "Top 7 items" is true of a chart with seven bars whatever was asked for.
+   */
+  protected readonly topConsumedItemsMonths = computed<number | null>(() => this.topConsumedItems()?.monthsBack ?? null);
+  protected readonly topConsumedItemsCount = computed(() => this.topConsumedItems()?.items.length ?? 0);
+  protected readonly consumptionTrendMonths = computed<number | null>(() => this.consumptionTrend()?.monthsBack ?? null);
+  protected readonly stockMovementMonths = computed<number | null>(() => this.stockMovement()?.monthsBack ?? null);
 
   protected readonly topConsumedItemsData = computed<SimpleChartDatum[]>(() =>
     (this.topConsumedItems()?.items ?? []).map((item) => ({
@@ -443,7 +469,9 @@ export class DashboardPage {
     this.consumptionTrendLoading.set(true);
     this.stockMovementLoading.set(true);
 
-    this.dashboardService.getTopConsumedItems(10, 3).subscribe({
+    // No window arguments: the handler's own defaults are the only ones, and the response says which
+    // window it used (HIS-194).
+    this.dashboardService.getTopConsumedItems().subscribe({
       next: (report) => {
         this.topConsumedItems.set(report);
         this.topConsumedItemsLoading.set(false);
@@ -451,7 +479,7 @@ export class DashboardPage {
       error: () => this.topConsumedItemsLoading.set(false),
     });
 
-    this.dashboardService.getConsumptionTrend(12).subscribe({
+    this.dashboardService.getConsumptionTrend().subscribe({
       next: (report) => {
         this.consumptionTrend.set(report);
         this.consumptionTrendLoading.set(false);
@@ -459,7 +487,7 @@ export class DashboardPage {
       error: () => this.consumptionTrendLoading.set(false),
     });
 
-    this.dashboardService.getStockMovementByWarehouse(3).subscribe({
+    this.dashboardService.getStockMovementByWarehouse().subscribe({
       next: (report) => {
         this.stockMovement.set(report);
         this.stockMovementLoading.set(false);
