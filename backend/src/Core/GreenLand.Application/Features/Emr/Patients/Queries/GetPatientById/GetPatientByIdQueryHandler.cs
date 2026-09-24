@@ -87,31 +87,22 @@ public sealed class GetPatientByIdQueryHandler(IApplicationDbContext dbContext, 
         if (dto is null)
             return Result.Failure<PatientDto>(Error.NotFound("Patient.NotFound", $"Patient '{request.Id}' was not found."));
 
-        var isSensitive = dto.ConfidentialityLevel != nameof(PatientConfidentialityLevel.Normal);
+        var isSensitive = PatientConfidentialityGate.IsConfidential(dto.ConfidentialityLevel);
 
-        if (isSensitive && !currentUser.HasPermission(PatientDto.RestrictedPermissionCode))
+        // The rule and its denial audit moved into PatientConfidentialityGate (HIS-177), because the FHIR
+        // door was found returning the same patient to the same caller this refuses: a rule written in one
+        // handler is a rule the second door does not have. The behaviour here is unchanged.
+        var denial = await PatientConfidentialityGate.CheckAsync(
+            auditService, currentUser, dto.Id, dto.ConfidentialityLevel, cancellationToken);
+
+        if (denial is { } forbidden)
         {
-            // The denial is audited, not just the success -- DownloadEmployeeDocumentQueryHandler's rule,
-            // and the one that matters most here: a refused attempt on a colleague's chart is precisely
-            // the event an information-governance team goes looking for.
-            await auditService.RecordAsync(
-                ClinicalAuditEventTypes.SensitivePatientChartAccessed,
-                AuditResults.Failure,
-                actorUserId: currentUser.UserId,
-                actorUsername: currentUser.Username,
-                patientId: dto.Id,
-                entityType: nameof(Patient),
-                entityId: dto.Id,
-                metadata: $"{{\"confidentialityLevel\":\"{dto.ConfidentialityLevel}\",\"reason\":\"RestrictedAccessDenied\"}}",
-                cancellationToken: cancellationToken);
 
             // The DTO was materialised before this check and is discarded here rather than returned. It
             // never left the handler, so nothing leaked; doing it this way keeps the read at ONE database
             // round trip instead of adding a classification probe to every chart open, which HIS-129's
             // query-count discipline would have counted.
-            return Result.Failure<PatientDto>(Error.Forbidden(
-                "Patient.RestrictedAccessDenied",
-                "This patient is classified as confidential and requires additional permission to view."));
+            return Result.Failure<PatientDto>(forbidden);
         }
 
         await auditService.RecordAsync(

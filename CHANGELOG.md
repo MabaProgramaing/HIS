@@ -3,6 +3,79 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-177 · A patient refused at the internal door can no longer be exported through the FHIR one · 2026-09-24
+
+HIS-149 made `GetPatientByIdQueryHandler` **refuse** a `Sensitive` or `Restricted` patient to a caller
+without `emr:patients:restricted:read`. `GetPatientFhirQuery` was gated on the base `emr:patients:read`
+alone, so **a caller refused at `/api/v1/emr/patients/{id}` could export the same patient at
+`/api/v1/emr/fhir/r4/Patient/{id}`** — and, since HIS-152, with an audit row recording that they had.
+
+Same patient, same session, same permission set, different URL. **The bypass existed for one day**, because
+HIS-152's block predated HIS-149 and the refusal shipped the same session.
+
+### The rule now has one home, which is the actual fix
+
+The check, the denial audit and the error moved into `PatientConfidentialityGate`, and **both doors call it**.
+Leaving the rule inline in one handler and adding a copy to the other would have been the thing that caused
+this: a rule with no single home is a rule the second door does not have. HIS-176 fixed the same shape one
+surface over a task earlier — a palette that redacted a patient by name and disclosed them by medication.
+
+The refusal metadata now names the door (`"door":"fhir"`), so **"refused at the internal API, tried at FHIR"
+is answerable from the trail** — which is the question that made the gate necessary in the first place.
+
+### The test that pinned the old behaviour was replaced, not renamed
+
+`TheReadStillReturnsTheResource_BecauseThisTaskAuditsRatherThanGates` asserted the truth HIS-152 shipped: the
+FHIR door audited a confidential patient **and returned them**. That truth is now false.
+
+**Replaced rather than renamed**, deliberately: its assertion *inverted* — it expected success and the answer
+is a refusal — so a rename would have hidden that the behaviour changed rather than the wording.
+`AConfidentialPatient_IsRefusedAtTheFhirDoorToo_NotOnlyAtTheInternalOne` takes its place, with three more:
+the refusal is audited as a failure naming the door, a caller **with** the tier still gets the resource and is
+still audited, and a `Normal` patient is unaffected.
+
+### One test-harness trap worth recording
+
+`FakeCurrentUserService.HasPermission` returns **true when `GrantedPermissions` is null**, so the default
+caller in that file holds every permission there is. A gate test written against it **passes for the wrong
+reason**. The new tests spell their permissions out, which is also the honest thing for a test about a
+permission.
+
+### Whether any other FHIR route returns confidential patient data on the base permission
+
+**Yes — all four of the others, and this task did not fix them.**
+
+| Route | Permission | Gated on the tier? |
+|---|---|---|
+| `Patient` | `emr:patients:read` | **yes, as of this task** |
+| `AllergyIntolerance` | `emr:allergies:read` | no |
+| `Condition` | `emr:diagnoses:read` | no |
+| `Encounter` | `emr:encounters:read` | no |
+| `MedicationRequest` | `emr:medications:read` | no |
+
+**Each of the four already fetches the patient's `ConfidentialityLevel`** — HIS-152 needed it for the audit
+branch — so the gate is a three-line addition per handler, with no new query. Scope here was
+`GetPatientFhirQuery`'s authorisation, so they are escalated rather than folded in: **after this task a
+confidential patient's demographics are protected at the FHIR door and their allergies, diagnoses, encounters
+and medication requests are not.** The asymmetry is narrowed, not closed, and saying so is the point.
+
+### Files
+
+`Features/Emr/Patients/PatientConfidentialityGate.cs` (new),
+`Features/Emr/Patients/Queries/GetPatientById/GetPatientByIdQueryHandler.cs` (now calls the gate; behaviour
+unchanged), `Features/Emr/Interoperability/Queries/GetPatientFhir/GetPatientFhirQueryHandler.cs`,
+`tests/.../Features/Emr/Interoperability/FhirChartAccessAuditTests.cs`. **No migration.**
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Fhir|FullyQualifiedName~Confidential"` — **Failed: 0, Passed: 48, Skipped: 0.**
+
+**Checked by mutation, as the acceptance required ("a test that fails before the change"):** with the gate's
+branch disabled — the pre-HIS-177 behaviour — **both new gate tests fail**, and the six audit tests around
+them still pass, which is how I know the mutation hit the gate and nothing else.
+
 ## HIS-176 · The command palette no longer redacts a confidential patient by name and discloses them by medication · 2026-09-24
 
 HIS-149 shipped the confidentiality treatment on three patient read paths. `PharmacyOrderSearchProvider` is

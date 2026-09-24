@@ -1,3 +1,4 @@
+using GreenLand.Application.Features.Emr.Patients.DTOs;
 using GreenLand.Application.Common.Constants;
 using GreenLand.Application.Features.Emr.Interoperability.Queries.GetAllergyIntoleranceFhir;
 using GreenLand.Application.Features.Emr.Interoperability.Queries.GetConditionFhir;
@@ -37,6 +38,22 @@ public class FhirChartAccessAuditTests : IDisposable
     private readonly Guid _actor = Guid.NewGuid();
 
     private FakeCurrentUserService Caller() => new() { UserId = _actor };
+
+    /// <summary>
+    /// A caller without <c>emr:patients:restricted:read</c> (HIS-177).
+    ///
+    /// <para>
+    /// Spelled out rather than relying on <see cref="Caller"/>: <c>FakeCurrentUserService.HasPermission</c>
+    /// answers <b>true</b> when <c>GrantedPermissions</c> is null, so the default caller in this file holds
+    /// every permission there is. A gate test written against it would pass for the wrong reason.
+    /// </para>
+    /// </summary>
+    private FakeCurrentUserService CallerWithoutTier() =>
+        new() { UserId = _actor, GrantedPermissions = ["emr:patients:read"] };
+
+    /// <summary>The same caller, holding the tier.</summary>
+    private FakeCurrentUserService CallerWithTier() =>
+        new() { UserId = _actor, GrantedPermissions = ["emr:patients:read", PatientDto.RestrictedPermissionCode] };
 
     /// <summary>
     /// Every door, as (name, a call that opens it). Written as a table so a sixth FHIR resource added
@@ -148,19 +165,74 @@ public class FhirChartAccessAuditTests : IDisposable
         Assert.Empty(_audit.Events);
     }
 
+    // ---- The gate (HIS-177) ------------------------------------------------------------------------
+    //
+    // REPLACES TheReadStillReturnsTheResource_BecauseThisTaskAuditsRatherThanGates, deliberately rather
+    // than by deletion. That test asserted the truth HIS-152 shipped — the FHIR door audited a confidential
+    // patient and returned them — and HIS-149 made the internal door refuse the same patient the same day.
+    // A test name pinning behaviour that is being changed must not be left asserting the old truth
+    // (HIS-151's meta-finding), and renaming it would have hidden that the assertion inverted: it expected
+    // success and the answer is now a refusal.
+
     [Fact]
-    public async Task TheReadStillReturnsTheResource_BecauseThisTaskAuditsRatherThanGates()
+    public async Task AConfidentialPatient_IsRefusedAtTheFhirDoorToo_NotOnlyAtTheInternalOne()
     {
-        // Out of scope says "changing what FHIR returns". So a confidential patient is RECORDED here,
-        // not refused — even though HIS-149 now refuses the same patient through the internal API.
-        // That asymmetry is real and is reported in this task's LOG rather than fixed here.
+        // The bypass this closes: a caller refused at /api/v1/emr/patients/{id} could export the same
+        // patient at /api/v1/emr/fhir/r4/Patient/{id}. Same patient, same session, same permission set,
+        // different URL.
         var ids = await SeedAsync(PatientConfidentialityLevel.Restricted);
+
+        var result = await new GetPatientFhirQueryHandler(_fixture.DbContext, _audit, CallerWithoutTier())
+            .Handle(new GetPatientFhirQuery(ids.PatientId), CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Patient.RestrictedAccessDenied", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task TheRefusalAtTheFhirDoor_IsAudited_AsAFailureNamingTheDoor()
+    {
+        // A refused attempt on a colleague's chart is the event an information-governance team goes looking
+        // for, and "refused at one door, tried at another" is only answerable if the row says which door.
+        var ids = await SeedAsync(PatientConfidentialityLevel.Restricted);
+
+        await new GetPatientFhirQueryHandler(_fixture.DbContext, _audit, CallerWithoutTier())
+            .Handle(new GetPatientFhirQuery(ids.PatientId), CancellationToken.None);
+
+        var recorded = Assert.Single(_audit.Events);
+
+        Assert.Equal(AuditResults.Failure, recorded.Result);
+        Assert.Contains("RestrictedAccessDenied", recorded.Metadata);
+        Assert.Contains("\"door\":\"fhir\"", recorded.Metadata);
+        Assert.Contains("Restricted", recorded.Metadata);
+    }
+
+    [Fact]
+    public async Task ACallerWithTheTier_StillGetsTheResource_AndTheSuccessIsStillAudited()
+    {
+        // The other half: the gate refuses a caller who lacks the tier, not the interoperability door
+        // itself. An integration engine that holds the permission must keep working.
+        var ids = await SeedAsync(PatientConfidentialityLevel.Restricted);
+
+        var result = await new GetPatientFhirQueryHandler(_fixture.DbContext, _audit, CallerWithTier())
+            .Handle(new GetPatientFhirQuery(ids.PatientId), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(ids.PatientId.ToString(), result.Value.Id);
+
+        var recorded = Assert.Single(_audit.Events);
+        Assert.Equal(AuditResults.Success, recorded.Result);
+    }
+
+    [Fact]
+    public async Task ANormalPatient_IsUnaffectedByTheGate()
+    {
+        var ids = await SeedAsync(PatientConfidentialityLevel.Normal);
 
         var result = await new GetPatientFhirQueryHandler(_fixture.DbContext, _audit, Caller())
             .Handle(new GetPatientFhirQuery(ids.PatientId), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(ids.PatientId.ToString(), result.Value.Id);
     }
 
     // ---- Harness -----------------------------------------------------------------------------------

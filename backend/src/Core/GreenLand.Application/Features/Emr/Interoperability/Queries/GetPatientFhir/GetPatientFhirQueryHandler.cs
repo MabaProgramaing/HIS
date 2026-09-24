@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Emr.Interoperability.FhirR4;
+using GreenLand.Application.Features.Emr.Patients;
 using GreenLand.Domain.Entities.Emr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +17,16 @@ namespace GreenLand.Application.Features.Emr.Interoperability.Queries.GetPatient
 /// <para>
 /// <b>Audited since HIS-152</b> — the same event the internal chart read writes, sensitive branch
 /// included. See <see cref="FhirChartAccessAudit"/> for why that branch is not repeated here.
+/// </para>
+///
+/// <para>
+/// <b>And gated since HIS-177, which closed a bypass that existed for one day.</b> HIS-149 made the
+/// internal chart read <em>refuse</em> a <c>Sensitive</c> or <c>Restricted</c> patient without
+/// <c>emr:patients:restricted:read</c>; this route was gated on the base <c>emr:patients:read</c> alone,
+/// so <b>a caller refused at <c>/api/v1/emr/patients/{id}</c> could export the same patient here</b> — and,
+/// since HIS-152, with an audit row recording that they had. The check is
+/// <see cref="PatientConfidentialityGate"/>'s, not a second copy of it: two doors that decide the same
+/// question must not each hold their own answer, which is the whole reason this bypass existed.
 /// </para>
 /// </summary>
 public sealed class GetPatientFhirQueryHandler(
@@ -48,6 +59,15 @@ public sealed class GetPatientFhirQueryHandler(
 
         if (patient is null)
             return Result.Failure<FhirPatient>(Error.NotFound("Patient.NotFound", $"Patient '{request.Id}' was not found."));
+
+        // Before any resource is built: the refusal is recorded against this door by name, so "refused at
+        // the internal API, tried at FHIR" is answerable from the trail.
+        var denial = await PatientConfidentialityGate.CheckAsync(
+            auditService, currentUser, patient.Id, patient.ConfidentialityLevel.ToString(), cancellationToken,
+            door: "fhir", fhirResourceType: "Patient");
+
+        if (denial is { } forbidden)
+            return Result.Failure<FhirPatient>(forbidden);
 
         var identifiers = new List<FhirIdentifier> { new("urn:greenland-his:mrn", patient.Mrn) };
 
