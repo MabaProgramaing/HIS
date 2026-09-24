@@ -66,6 +66,25 @@ public sealed class DomainEventHandlerCoverageTests
             "CLINICAL DECISION. Completion could close the theatre slot, trigger specimen tracking or start a "
             + "post-operative order set. It carries the case, the patient and the procedure name, so it is "
             + "ready for a consumer as soon as somebody says what the consumer should do.",
+
+        ["PharmacyAuthorizationCancelledDomainEvent"] =
+            "AUTHORITY DECISION, and this test is what surfaced it -- HIS-209 added the event and the "
+            + "filtered Verify could not see this guard. The consumer a withdrawal wants is obvious: "
+            + "StartPharmacyAuthorizationWorkflowHandler starts a platform WorkflowInstance for a submitted "
+            + "request, so withdrawing one should close that instance rather than leave an approver holding a "
+            + "task for a request that no longer exists. What is NOT decided is by whose authority. The "
+            + "complete cancellation shape already exists as CancelWorkflowInstanceCommand -- it closes open "
+            + "tasks, active steps and pending timers and writes a WorkflowCancelled audit event -- but it is "
+            + "IRequirePermission on workflow:instances:cancel, an ADMINISTRATIVE grant. Sending it from this "
+            + "handler would check it against the withdrawing pharmacist, who does not hold it; marking it "
+            + "ISystemDispatchedRequest so it passes unchecked changes the security posture of an "
+            + "administrative command, which is not a call to make from an event's shape. Duplicating its "
+            + "forty lines inside pharmacy is the other option and is worse. NOTE the estate has no "
+            + "established answer to copy: PharmacyAuthorizationDecidedDomainEvent does not close the "
+            + "instance either -- its only handler is ApprovedFormularyChangeProjector -- so a decided "
+            + "request leaves the same instance open today. Escalated rather than guessed; the event itself is "
+            + "correct and attributable (it carries who withdrew it, which a controlled-substance withdrawal "
+            + "needs) and nothing about the withdrawal path is broken without it.",
     };
 
     [Fact]
