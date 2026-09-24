@@ -62,6 +62,17 @@ public sealed class PurchaseInvoice : AuditableEntity
 
     public bool IsMatchOverridden => MatchOverriddenAt is not null;
 
+    /// <summary>The contract the purchase is made under, which makes its contract discounts apply (spec §42).</summary>
+    public Guid? ContractId { get; private set; }
+
+    /// <summary>A discount picked for the whole invoice -- or <see cref="HeaderDiscountType"/> for a manual
+    /// one, never both. Either feeds the Invoice stage of the calculation order.</summary>
+    public Guid? DiscountRuleSetId { get; private set; }
+
+    public InvoiceDiscountType? HeaderDiscountType { get; private set; }
+
+    public decimal HeaderDiscountValue { get; private set; }
+
     /// <summary>Sum of every line's quantity x unit price, before discount.</summary>
     public decimal Subtotal { get; private set; }
 
@@ -106,12 +117,16 @@ public sealed class PurchaseInvoice : AuditableEntity
         Guid expenseAccountId,
         Guid? taxAccountId = null,
         string? description = null,
-        string? supplierInvoiceNumber = null)
+        string? supplierInvoiceNumber = null,
+        Guid? contractId = null)
     {
         ArgumentNullException.ThrowIfNull(numberFactory);
 
         if (supplierId == Guid.Empty)
             throw new ArgumentException("Supplier is required.", nameof(supplierId));
+
+        if (contractId == Guid.Empty)
+            throw new ArgumentException("Contract cannot be an empty id.", nameof(contractId));
 
         if (fiscalPeriodId == Guid.Empty)
             throw new ArgumentException("Fiscal period is required.", nameof(fiscalPeriodId));
@@ -139,6 +154,7 @@ public sealed class PurchaseInvoice : AuditableEntity
             Status = PurchaseInvoiceStatus.Draft,
             SupplierInvoiceNumber = supplierKey is null ? null : supplierInvoiceNumber!.Trim(),
             SupplierInvoiceKey = supplierKey,
+            ContractId = contractId,
         };
 
         var number = numberFactory(invoice.Id);
@@ -151,38 +167,46 @@ public sealed class PurchaseInvoice : AuditableEntity
         return invoice;
     }
 
-    /// <param name="expenseAccountId">Null uses the invoice's own <see cref="ExpenseAccountId"/> --
-    /// which, on an invoice already linked to a goods receipt, is the GRNI account.</param>
-    public PurchaseInvoiceLine AddLine(
-        Guid? itemId,
-        string? description,
-        decimal quantity,
-        decimal unitPrice,
-        InvoiceDiscountType? discountType = null,
-        decimal discountValue = 0m,
-        Guid? expenseAccountId = null,
-        InvoiceLineTax? tax = null)
-    {
-        if (Status != PurchaseInvoiceStatus.Draft)
-            throw new InvalidOperationException($"Lines can only be added while the invoice is in Draft status (current: {Status}).");
+    public DiscountParty DiscountPartyFor() =>
+        new(DiscountDirection.Purchase, InvoiceDate, SupplierId: SupplierId, ContractId: ContractId);
 
-        if (tax is not null && TaxAccountId is null)
+    /// <summary>Mirrors <see cref="SalesInvoice.SetLines"/>. A line's <see cref="InvoiceLineDraft.AccountId"/>
+    /// null uses the invoice's own <see cref="ExpenseAccountId"/> -- which, on an invoice already linked to a
+    /// goods receipt, is the GRNI account every line then debits regardless.</summary>
+    public IReadOnlyList<PurchaseInvoiceLine> SetLines(IReadOnlyList<InvoiceLineDraft> lines, InvoiceDiscountTerms? discounts = null)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+
+        if (Status != PurchaseInvoiceStatus.Draft)
+            throw new InvalidOperationException($"Lines can only be set while the invoice is in Draft status (current: {Status}).");
+
+        if (_lines.Count > 0)
+            throw new InvalidOperationException("The invoice already has its lines -- cancel it and create a new one to change them.");
+
+        if (lines.Any(l => l.Tax is not null) && TaxAccountId is null)
             throw new InvalidOperationException("A taxed line needs the invoice to have a tax account to debit the tax to.");
 
-        var debitAccountId = PurchaseInvoiceReferenceId is null ? expenseAccountId ?? ExpenseAccountId : ExpenseAccountId;
+        discounts ??= InvoiceDiscountTerms.None;
+        var pricing = InvoicePricing.Calculate(lines, DiscountPartyFor(), discounts);
 
-        var line = PurchaseInvoiceLine.Create(
-            _lines.Count + 1, itemId, description, quantity, unitPrice, discountType, discountValue, debitAccountId, tax);
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var debitAccountId = PurchaseInvoiceReferenceId is null ? lines[i].AccountId ?? ExpenseAccountId : ExpenseAccountId;
+            var line = PurchaseInvoiceLine.Create(i + 1, lines[i], debitAccountId, pricing[i]);
+            line.AssignToInvoice(Id);
+            _lines.Add(line);
+        }
 
-        line.AssignToInvoice(Id);
-        _lines.Add(line);
+        DiscountRuleSetId = discounts.DiscountRuleSet?.Id;
+        HeaderDiscountType = discounts.DiscountType;
+        HeaderDiscountValue = discounts.DiscountValue;
 
-        Subtotal += line.GrossAmount;
-        DiscountTotal += line.DiscountAmount;
-        TaxTotal += line.TaxAmount;
+        Subtotal = _lines.Sum(l => l.GrossAmount);
+        DiscountTotal = _lines.Sum(l => l.DiscountAmount);
+        TaxTotal = _lines.Sum(l => l.TaxAmount);
         Amount = Subtotal - DiscountTotal + TaxTotal;
 
-        return line;
+        return Lines.ToList();
     }
 
     /// <summary>The comparison form of a supplier's invoice number (spec §102 duplicate detection).</summary>

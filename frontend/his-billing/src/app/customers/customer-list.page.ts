@@ -1,14 +1,15 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { BillingNavComponent } from '../shared/billing-nav.component';
-import { Customer } from './customer.models';
+import { Customer, CustomerGroup } from './customer.models';
 import { CustomerService } from './customer.service';
 
 @Component({
@@ -23,6 +24,7 @@ import { CustomerService } from './customer.service';
     CardModule,
     CheckboxModule,
     InputTextModule,
+    SelectModule,
     TableModule,
     TagModule,
   ],
@@ -95,6 +97,7 @@ import { CustomerService } from './customer.service';
                     <th>Email</th>
                     <th>Credit Limit</th>
                     <th>Terms</th>
+                    <th>Group</th>
                     <th>Status</th>
                     <th class="cust-page__actions-col">Actions</th>
                   </tr>
@@ -106,9 +109,78 @@ import { CustomerService } from './customer.service';
                     <td>{{ customer.email }}</td>
                     <td>{{ customer.creditLimit }}</td>
                     <td>{{ customer.paymentTermsDays }}d</td>
+                    <td>
+                      <p-select
+                        [options]="activeGroups()"
+                        optionLabel="code"
+                        optionValue="id"
+                        placeholder="None"
+                        [showClear]="true"
+                        [ngModel]="customer.customerGroupId"
+                        (ngModelChange)="assignGroup(customer, $event)"
+                        [ngModelOptions]="{ standalone: true }"
+                        [ariaLabel]="'Customer group of ' + customer.name"
+                      />
+                    </td>
                     <td><p-tag [severity]="customer.isActive ? 'success' : 'secondary'" [value]="customer.isActive ? 'Active' : 'Inactive'" /></td>
                     <td class="cust-page__actions-col">
                       <p-button severity="secondary" [text]="true" [label]="customer.isActive ? 'Deactivate' : 'Activate'" (onClick)="toggleActive(customer)" />
+                    </td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            }
+          </p-card>
+        </div>
+
+        <div class="cust-page__grid">
+          <p-card header="New Customer Group">
+            <p class="cust-page__subtitle">A classification such as Wholesale or Corporate that discounts can be granted to as a whole (spec §42 Customer Group Discount).</p>
+            <form [formGroup]="groupForm" (ngSubmit)="createGroup()" class="cust-page__form">
+              <label class="cust-page__field">
+                Code <span class="cust-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="code" />
+              </label>
+              <label class="cust-page__field">
+                Name (English) <span class="cust-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="nameEn" />
+              </label>
+              <label class="cust-page__field">
+                Name (Arabic)
+                <input pInputText formControlName="nameAr" dir="rtl" lang="ar" />
+              </label>
+              <div class="cust-page__form-actions">
+                <p-button type="submit" [loading]="creatingGroup()" [disabled]="groupForm.invalid" label="Add Group" severity="secondary" />
+              </div>
+            </form>
+          </p-card>
+
+          <p-card header="Customer Groups">
+            @if (groups().length === 0) {
+              <div class="cust-page__empty">
+                <p class="billing-empty__subtitle">No customer groups yet.</p>
+              </div>
+            } @else {
+              <p-table [value]="groups()" dataKey="id" styleClass="billing-table">
+                <ng-template #header>
+                  <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>Arabic Name</th>
+                    <th>Customers</th>
+                    <th>Status</th>
+                    <th class="cust-page__actions-col">Actions</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-group>
+                  <tr>
+                    <td class="cust-page__code">{{ group.code }}</td>
+                    <td>{{ group.nameEn }}</td>
+                    <td dir="rtl" lang="ar">{{ group.nameAr }}</td>
+                    <td>{{ group.customerCount }}</td>
+                    <td><p-tag [severity]="group.isActive ? 'success' : 'secondary'" [value]="group.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td class="cust-page__actions-col">
+                      <p-button severity="secondary" [text]="true" [label]="group.isActive ? 'Deactivate' : 'Activate'" (onClick)="toggleGroupActive(group)" />
                     </td>
                   </tr>
                 </ng-template>
@@ -130,6 +202,15 @@ export class CustomerListPage {
   protected readonly customers = signal<Customer[]>([]);
   protected readonly creating = signal(false);
   protected readonly showInactive = signal(false);
+  protected readonly groups = signal<CustomerGroup[]>([]);
+  protected readonly creatingGroup = signal(false);
+  protected readonly activeGroups = computed(() => this.groups().filter((g) => g.isActive));
+
+  protected readonly groupForm = this.formBuilder.nonNullable.group({
+    code: ['', Validators.required],
+    nameEn: ['', Validators.required],
+    nameAr: [''],
+  });
 
   protected readonly form = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
@@ -141,6 +222,50 @@ export class CustomerListPage {
 
   constructor() {
     this.loadCustomers();
+    this.loadGroups();
+  }
+
+  protected assignGroup(customer: Customer, customerGroupId: string | null): void {
+    this.customerService.assignGroup(customer.id, customerGroupId).subscribe({
+      next: () => {
+        this.toastService.success(customerGroupId ? 'Customer group assigned.' : 'Customer group cleared.');
+        this.loadCustomers();
+        this.loadGroups();
+      },
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to assign customer group.'),
+    });
+  }
+
+  protected createGroup(): void {
+    if (this.groupForm.invalid) {
+      return;
+    }
+
+    const value = this.groupForm.getRawValue();
+    this.creatingGroup.set(true);
+
+    this.customerService.createGroup({ code: value.code, nameEn: value.nameEn, nameAr: value.nameAr || null }, crypto.randomUUID()).subscribe({
+      next: () => {
+        this.toastService.success('Customer group created.');
+        this.groupForm.reset({ code: '', nameEn: '', nameAr: '' });
+        this.creatingGroup.set(false);
+        this.loadGroups();
+      },
+      error: (err) => {
+        this.toastService.error(err?.error?.detail ?? 'Failed to create customer group.');
+        this.creatingGroup.set(false);
+      },
+    });
+  }
+
+  protected toggleGroupActive(group: CustomerGroup): void {
+    this.customerService.setGroupActive(group.id, !group.isActive).subscribe({
+      next: () => {
+        this.toastService.success(group.isActive ? 'Customer group deactivated.' : 'Customer group activated.');
+        this.loadGroups();
+      },
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to update customer group.'),
+    });
   }
 
   protected toggleShowInactive(): void {
@@ -193,6 +318,10 @@ export class CustomerListPage {
       },
       error: () => this.toastService.error('Failed to update customer status.'),
     });
+  }
+
+  private loadGroups(): void {
+    this.customerService.listGroups(true).subscribe((groups) => this.groups.set(groups));
   }
 
   private loadCustomers(): void {

@@ -748,6 +748,14 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<TaxGroupMember> TaxGroupMembers => Set<TaxGroupMember>();
 
+    public DbSet<DiscountRuleSet> DiscountRuleSets => Set<DiscountRuleSet>();
+
+    public DbSet<DiscountRule> DiscountRules => Set<DiscountRule>();
+
+    public DbSet<DiscountCalculationPolicy> DiscountCalculationPolicies => Set<DiscountCalculationPolicy>();
+
+    public DbSet<CustomerGroup> CustomerGroups => Set<CustomerGroup>();
+
     public DbSet<SalesTarget> SalesTargets => Set<SalesTarget>();
 
     public DbSet<CommissionRule> CommissionRules => Set<CommissionRule>();

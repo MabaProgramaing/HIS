@@ -22,6 +22,9 @@ public sealed class Customer : AuditableEntity
 
     public bool IsActive { get; private set; } = true;
 
+    /// <summary>The <see cref="CustomerGroup"/> whose discounts this customer receives; null for none.</summary>
+    public Guid? CustomerGroupId { get; private set; }
+
     private Customer()
     {
     }
@@ -48,6 +51,17 @@ public sealed class Customer : AuditableEntity
             CreditLimit = creditLimit,
             PaymentTermsDays = paymentTermsDays
         };
+    }
+
+    /// <summary>Moves the customer into a group, or out of any with null. Only affects invoices drafted
+    /// afterwards -- a draft already priced under the old group is refused at posting instead (see
+    /// <c>InvoicePricingResolver</c>), so what the customer was quoted is never silently changed.</summary>
+    public void AssignGroup(Guid? customerGroupId)
+    {
+        if (customerGroupId == Guid.Empty)
+            throw new ArgumentException("Customer group cannot be an empty id.", nameof(customerGroupId));
+
+        CustomerGroupId = customerGroupId;
     }
 
     public void Deactivate() => IsActive = false;

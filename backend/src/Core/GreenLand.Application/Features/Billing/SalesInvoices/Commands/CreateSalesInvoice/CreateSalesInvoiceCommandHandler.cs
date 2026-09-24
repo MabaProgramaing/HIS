@@ -1,8 +1,8 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Discounts;
 using GreenLand.Application.Features.Billing.Numbering;
 using GreenLand.Application.Features.Billing.PostingRules;
-using GreenLand.Application.Features.Billing.Tax;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -78,18 +78,23 @@ public sealed class CreateSalesInvoiceCommandHandler(IUnitOfWork unitOfWork, IAp
         if (activeItemCount != itemIds.Count)
             return Result.Failure<Guid>(Error.Validation("SalesInvoice.InvalidItem", "Every item on the invoice must exist and be active."));
 
-        var taxResolver = new InvoiceTaxResolver(dbContext);
-        var lineTaxes = new List<InvoiceLineTax?>(request.Lines.Count);
-
-        foreach (var line in request.Lines)
+        if (request.ContractId is { } contractId
+            && !await dbContext.Contracts.AsNoTracking().AnyAsync(c => c.Id == contractId && c.IsActive, cancellationToken))
         {
-            var tax = await taxResolver.ResolveAsync(line.TaxCodeId, line.TaxGroupId, request.InvoiceDate, cancellationToken);
-
-            if (tax.IsFailure)
-                return Result.Failure<Guid>(tax.FirstError);
-
-            lineTaxes.Add(tax.Value);
+            return Result.Failure<Guid>(Error.Validation("SalesInvoice.InvalidContract", "The specified contract does not exist or is deactivated."));
         }
+
+        var pricing = await new InvoicePricingResolver(dbContext).ResolveAsync(
+            new InvoiceHeaderSpec(
+                DiscountDirection.Sales, request.InvoiceDate, request.CustomerId, null, request.ContractId,
+                request.DiscountRuleSetId, request.DiscountType, request.DiscountValue),
+            request.Lines.Select(l => new InvoiceLineSpec(
+                l.ItemId, l.Description, l.Quantity, l.UnitPrice, l.RevenueAccountId, l.TaxCodeId, l.TaxGroupId,
+                l.DiscountType, l.DiscountValue, l.DiscountRuleSetId)).ToList(),
+            cancellationToken);
+
+        if (pricing.IsFailure)
+            return Result.Failure<Guid>(pricing.FirstError);
 
         var numbering = await DocumentNumberGenerator.GenerateNextAsync(
             dbContext, NumberingDocumentType.SalesInvoice, fiscalPeriod.FiscalYearId, cancellationToken);
@@ -109,15 +114,10 @@ public sealed class CreateSalesInvoiceCommandHandler(IUnitOfWork unitOfWork, IAp
                 receivableAccountId,
                 revenueAccountId,
                 taxAccountId,
-                request.Description);
+                request.Description,
+                request.ContractId);
 
-            for (var i = 0; i < request.Lines.Count; i++)
-            {
-                var line = request.Lines[i];
-                invoice.AddLine(
-                    line.ItemId, line.Description, line.Quantity, line.UnitPrice, line.DiscountType, line.DiscountValue,
-                    line.RevenueAccountId, lineTaxes[i]);
-            }
+            invoice.SetLines(pricing.Value.Lines, pricing.Value.Discounts);
         }
         catch (ArgumentException ex)
         {

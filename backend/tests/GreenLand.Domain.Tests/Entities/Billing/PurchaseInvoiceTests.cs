@@ -12,7 +12,7 @@ public class PurchaseInvoiceTests
     private static PurchaseInvoice CreateDraft(decimal amount = 100m)
     {
         var invoice = CreateHeader();
-        invoice.AddLine(null, "Gauze", 1m, amount);
+        invoice.SetLines([new InvoiceLineDraft(null, "Gauze", 1m, amount)]);
         return invoice;
     }
 
@@ -34,12 +34,18 @@ public class PurchaseInvoiceTests
     }
 
     [Fact]
-    public void AddLine_SeveralLines_TotalsAreTheSumOfTheLines()
+    public void SetLines_SeveralLines_TotalsAreTheSumOfTheLines()
     {
         var invoice = CreateHeader(taxAccountId: Guid.NewGuid());
 
-        invoice.AddLine(null, "Gauze", 10m, 12m, InvoiceDiscountType.FixedAmount, 20m, tax: InvoiceLineTax.ForCode(Guid.NewGuid(), 15m));
-        invoice.AddLine(null, "Courier", 1m, 30m);
+        invoice.SetLines(
+        [
+            new InvoiceLineDraft(null, "Gauze", 10m, 12m)
+            {
+                DiscountType = InvoiceDiscountType.FixedAmount, DiscountValue = 20m, Tax = InvoiceLineTax.ForCode(Guid.NewGuid(), 15m),
+            },
+            new InvoiceLineDraft(null, "Courier", 1m, 30m),
+        ]);
 
         Assert.Equal(150m, invoice.Subtotal);
         Assert.Equal(20m, invoice.DiscountTotal);
@@ -50,25 +56,25 @@ public class PurchaseInvoiceTests
     }
 
     [Fact]
-    public void AddLine_WithoutExpenseAccount_UsesTheInvoiceDefault()
+    public void SetLines_WithoutExpenseAccount_UsesTheInvoiceDefault()
     {
         var invoice = CreateHeader();
         var otherExpense = Guid.NewGuid();
 
-        var defaulted = invoice.AddLine(null, "Gauze", 1m, 10m);
-        var explicitLine = invoice.AddLine(null, "Courier", 1m, 10m, expenseAccountId: otherExpense);
+        var lines = invoice.SetLines(
+            [new InvoiceLineDraft(null, "Gauze", 1m, 10m), new InvoiceLineDraft(null, "Courier", 1m, 10m) { AccountId = otherExpense }]);
 
-        Assert.Equal(invoice.ExpenseAccountId, defaulted.ExpenseAccountId);
-        Assert.Equal(otherExpense, explicitLine.ExpenseAccountId);
+        Assert.Equal(invoice.ExpenseAccountId, lines[0].ExpenseAccountId);
+        Assert.Equal(otherExpense, lines[1].ExpenseAccountId);
     }
 
     [Fact]
-    public void AddLine_TaxedLineWithoutTaxAccount_Throws()
+    public void SetLines_TaxedLineWithoutTaxAccount_Throws()
     {
         var invoice = CreateHeader();
 
         Assert.Throws<InvalidOperationException>(() =>
-            invoice.AddLine(null, "Gauze", 1m, 10m, tax: InvoiceLineTax.ForCode(Guid.NewGuid(), 15m)));
+            invoice.SetLines([new InvoiceLineDraft(null, "Gauze", 1m, 10m) { Tax = InvoiceLineTax.ForCode(Guid.NewGuid(), 15m) }]));
     }
 
     [Fact]
@@ -318,8 +324,8 @@ public class PurchaseInvoiceTests
     public void LinkToGoodsReceipt_RepointsEveryLineIncludingOnesWithTheirOwnExpenseAccount()
     {
         var invoice = CreateHeader();
-        invoice.AddLine(null, "Gauze", 1m, 10m);
-        invoice.AddLine(null, "Syringes", 1m, 10m, expenseAccountId: Guid.NewGuid());
+        invoice.SetLines(
+            [new InvoiceLineDraft(null, "Gauze", 1m, 10m), new InvoiceLineDraft(null, "Syringes", 1m, 10m) { AccountId = Guid.NewGuid() }]);
         var grniAccountId = Guid.NewGuid();
 
         invoice.LinkToGoodsReceipt(Guid.NewGuid(), grniAccountId);
@@ -328,13 +334,13 @@ public class PurchaseInvoiceTests
     }
 
     [Fact]
-    public void AddLine_AfterLinkingToGoodsReceipt_AlwaysDebitsGrni()
+    public void SetLines_AfterLinkingToGoodsReceipt_AlwaysDebitsGrni()
     {
         var invoice = CreateHeader();
         var grniAccountId = Guid.NewGuid();
         invoice.LinkToGoodsReceipt(Guid.NewGuid(), grniAccountId);
 
-        var line = invoice.AddLine(null, "Gauze", 1m, 10m, expenseAccountId: Guid.NewGuid());
+        var line = invoice.SetLines([new InvoiceLineDraft(null, "Gauze", 1m, 10m) { AccountId = Guid.NewGuid() }])[0];
 
         Assert.Equal(grniAccountId, line.ExpenseAccountId);
     }

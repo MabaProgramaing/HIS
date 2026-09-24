@@ -18,7 +18,7 @@ public sealed class ListCustomersQueryHandler(IApplicationDbContext dbContext)
 
         var customers = await query
             .OrderBy(c => c.Code)
-            .Select(c => new CustomerDto(c.Id, c.Code, c.Name, c.Email, c.CreditLimit, c.PaymentTermsDays, c.IsActive))
+            .Select(c => new CustomerDto(c.Id, c.Code, c.Name, c.Email, c.CreditLimit, c.PaymentTermsDays, c.IsActive, c.CustomerGroupId))
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<CustomerDto>>(customers);

@@ -23,6 +23,14 @@ public sealed class SalesInvoiceLineConfiguration : IEntityTypeConfiguration<Sal
         builder.Property(l => l.DiscountAmount).HasPrecision(18, 4).IsRequired();
         builder.Property(l => l.NetAmount).HasPrecision(18, 4).IsRequired();
         builder.Property(l => l.TaxAmount).HasPrecision(18, 4).IsRequired();
+        builder.Property(l => l.TaxableAmount).HasPrecision(18, 4).IsRequired();
+        builder.Property(l => l.LineDiscountAmount).HasPrecision(18, 4).IsRequired();
+        builder.Property(l => l.ItemDiscountAmount).HasPrecision(18, 4).IsRequired();
+        builder.Property(l => l.InvoiceDiscountAmount).HasPrecision(18, 4).IsRequired();
+        builder.HasOne<DiscountRuleSet>().WithMany().HasForeignKey(l => l.DiscountRuleSetId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<DiscountRule>().WithMany().HasForeignKey(l => l.LineDiscountRuleId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<DiscountRule>().WithMany().HasForeignKey(l => l.ItemDiscountRuleId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<DiscountRule>().WithMany().HasForeignKey(l => l.InvoiceDiscountRuleId).OnDelete(DeleteBehavior.Restrict);
         builder.Ignore(l => l.GrossAmount);
         builder.Ignore(l => l.LineTotal);
 

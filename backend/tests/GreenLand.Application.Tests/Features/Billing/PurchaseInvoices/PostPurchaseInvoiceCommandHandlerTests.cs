@@ -107,8 +107,14 @@ public class PostPurchaseInvoiceCommandHandlerTests : IDisposable
 
         var invoice = PurchaseInvoice.Create(
             id => $"PINV-{id:N}", supplierId, _fiscalPeriodId, new DateOnly(2026, 1, 20), _payableAccountId, _expenseAccountId, taxReceivable.Id);
-        invoice.AddLine(null, "Gauze", 10m, 12m, InvoiceDiscountType.FixedAmount, 20m, tax: InvoiceLineTax.ForCode(vat.Id, 15m));
-        invoice.AddLine(null, "Courier", 1m, 40m, expenseAccountId: freight.Id, tax: InvoiceLineTax.ForCode(vat.Id, 15m));
+        invoice.SetLines(
+        [
+            new InvoiceLineDraft(null, "Gauze", 10m, 12m)
+            {
+                DiscountType = InvoiceDiscountType.FixedAmount, DiscountValue = 20m, Tax = InvoiceLineTax.ForCode(vat.Id, 15m),
+            },
+            new InvoiceLineDraft(null, "Courier", 1m, 40m) { AccountId = freight.Id, Tax = InvoiceLineTax.ForCode(vat.Id, 15m) },
+        ]);
 
         _fixture.DbContext.Accounts.AddRange(freight, taxReceivable);
         _fixture.DbContext.TaxCodes.Add(vat);

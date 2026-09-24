@@ -16,6 +16,12 @@ public sealed class CreatePurchaseInvoiceCommandValidator : AbstractValidator<Cr
         RuleFor(x => x.TaxAccountId).NotEqual(Guid.Empty).When(x => x.TaxAccountId is not null);
         RuleFor(x => x.Description).MaximumLength(1000);
         RuleFor(x => x.SupplierInvoiceNumber).MaximumLength(64);
+        RuleFor(x => x.ContractId).NotEqual(Guid.Empty).When(x => x.ContractId is not null);
+        RuleFor(x => x.DiscountRuleSetId).NotEqual(Guid.Empty).When(x => x.DiscountRuleSetId is not null);
+        RuleFor(x => x.DiscountType).IsInEnum().When(x => x.DiscountType is not null);
+        RuleFor(x => x.DiscountValue).GreaterThanOrEqualTo(0m);
+        RuleFor(x => x).Must(x => x.DiscountType is null || x.DiscountRuleSetId is null)
+            .WithMessage("The invoice takes either a manual discount or a discount rule, not both.");
 
         RuleFor(x => x.Lines).NotEmpty().WithMessage("An invoice needs at least one line.");
         RuleFor(x => x.Lines.Count).LessThanOrEqualTo(500).When(x => x.Lines is not null);
@@ -30,6 +36,9 @@ public sealed class CreatePurchaseInvoiceCommandValidator : AbstractValidator<Cr
             line.RuleFor(l => l.UnitPrice).GreaterThan(0m);
             line.RuleFor(l => l.DiscountType).IsInEnum().When(l => l.DiscountType is not null);
             line.RuleFor(l => l.DiscountValue).GreaterThanOrEqualTo(0m);
+            line.RuleFor(l => l.DiscountRuleSetId).NotEqual(Guid.Empty).When(l => l.DiscountRuleSetId is not null);
+            line.RuleFor(l => l).Must(l => l.DiscountType is null || l.DiscountRuleSetId is null)
+                .WithMessage("A line takes either a manual discount or a discount rule, not both.");
             line.RuleFor(l => l.ExpenseAccountId).NotEqual(Guid.Empty).When(l => l.ExpenseAccountId is not null);
             line.RuleFor(l => l).Must(l => l.TaxCodeId is null || l.TaxGroupId is null)
                 .WithMessage("A line takes either a tax code or a tax group, not both.");

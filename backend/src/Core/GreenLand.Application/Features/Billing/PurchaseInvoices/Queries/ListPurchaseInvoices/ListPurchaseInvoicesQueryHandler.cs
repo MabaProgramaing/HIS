@@ -1,5 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Discounts;
+using GreenLand.Application.Features.Billing.Discounts.DTOs;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.DTOs;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -46,6 +48,12 @@ public sealed class ListPurchaseInvoicesQueryHandler(IApplicationDbContext dbCon
             .SelectMany(x => x.Items.DefaultIfEmpty(), (x, item) => new { x.Line, ItemCode = item == null ? null : item.Code, ItemName = item == null ? null : item.Name })
             .ToListAsync(cancellationToken);
 
+        var codes = await DiscountCodeLookup.LoadAsync(
+            dbContext,
+            rows.Select(r => r.Invoice.DiscountRuleSetId).Concat(lines.Select(x => x.Line.DiscountRuleSetId)),
+            lines.SelectMany(x => new[] { x.Line.LineDiscountRuleId, x.Line.ItemDiscountRuleId, x.Line.InvoiceDiscountRuleId }),
+            cancellationToken);
+
         var linesByInvoice = lines
             .GroupBy(x => x.Line.PurchaseInvoiceId)
             .ToDictionary(
@@ -53,7 +61,13 @@ public sealed class ListPurchaseInvoicesQueryHandler(IApplicationDbContext dbCon
                 g => (IReadOnlyList<PurchaseInvoiceLineDto>)g.OrderBy(x => x.Line.LineNumber).Select(x => new PurchaseInvoiceLineDto(
                     x.Line.Id, x.Line.LineNumber, x.Line.ItemId, x.ItemCode, x.ItemName, x.Line.Description, x.Line.Quantity,
                     x.Line.UnitPrice, x.Line.DiscountType, x.Line.DiscountValue, x.Line.DiscountAmount, x.Line.NetAmount,
-                    x.Line.ExpenseAccountId, x.Line.TaxCodeId, x.Line.TaxGroupId, x.Line.TaxAmount, x.Line.LineTotal)).ToList());
+                    x.Line.ExpenseAccountId, x.Line.TaxCodeId, x.Line.TaxGroupId, x.Line.TaxAmount, x.Line.LineTotal,
+                    new InvoiceLineDiscountDto(
+                        x.Line.DiscountRuleSetId, codes.SetCode(x.Line.DiscountRuleSetId),
+                        x.Line.LineDiscountAmount, codes.RuleSetCode(x.Line.LineDiscountRuleId),
+                        x.Line.ItemDiscountAmount, codes.RuleSetCode(x.Line.ItemDiscountRuleId),
+                        x.Line.InvoiceDiscountAmount, codes.RuleSetCode(x.Line.InvoiceDiscountRuleId),
+                        x.Line.TaxableAmount))).ToList());
 
         var invoices = rows.Select(r =>
         {
@@ -67,7 +81,8 @@ public sealed class ListPurchaseInvoicesQueryHandler(IApplicationDbContext dbCon
                 i.Amount, i.AmountPaid, i.AmountCredited, i.Balance,
                 i.Status, i.JournalEntryId, i.VoidJournalEntryId, i.PurchaseInvoiceReferenceId,
                 match.Outcome.ToString(), match.Detail, i.MatchOverrideReason, i.MatchOverriddenBy, i.SupplierInvoiceNumber,
-                linesByInvoice.GetValueOrDefault(i.Id) ?? []);
+                linesByInvoice.GetValueOrDefault(i.Id) ?? [],
+                i.ContractId, i.DiscountRuleSetId, codes.SetCode(i.DiscountRuleSetId), i.HeaderDiscountType, i.HeaderDiscountValue);
         }).ToList();
 
         return Result.Success<IReadOnlyList<PurchaseInvoiceDto>>(invoices);

@@ -82,6 +82,11 @@
   white-space: nowrap;
 }
 
+.pinv-page__discount-source {
+  display: block;
+  color: var(--gl-color-text-muted);
+}
+
 .pinv-page__lines,
 .pinv-page__debit-notes {
   width: 100%;

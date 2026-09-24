@@ -82,6 +82,11 @@
   white-space: nowrap;
 }
 
+.inv-page__discount-source {
+  display: block;
+  color: var(--gl-color-text-muted);
+}
+
 .inv-page__lines,
 .inv-page__credit-notes {
   width: 100%;

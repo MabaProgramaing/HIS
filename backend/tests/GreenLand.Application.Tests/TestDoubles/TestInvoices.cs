@@ -14,7 +14,7 @@ public static class TestInvoices
     {
         var invoice = SalesInvoice.Create(
             numberFactory, customerId, fiscalPeriodId, invoiceDate, receivableAccountId, revenueAccountId, description: description);
-        invoice.AddLine(null, description ?? "Services", 1m, amount);
+        invoice.SetLines([new InvoiceLineDraft(null, description ?? "Services", 1m, amount)]);
         return invoice;
     }
 
@@ -25,11 +25,30 @@ public static class TestInvoices
         var invoice = PurchaseInvoice.Create(
             numberFactory, supplierId, fiscalPeriodId, invoiceDate, payableAccountId, expenseAccountId,
             description: description, supplierInvoiceNumber: supplierInvoiceNumber);
-        invoice.AddLine(null, description ?? "Goods", 1m, amount);
+        invoice.SetLines([new InvoiceLineDraft(null, description ?? "Goods", 1m, amount)]);
         return invoice;
     }
 
     public static SalesInvoiceLineInput SalesLine(decimal amount) => new(null, "Services", 1m, amount, null, 0m, null, null, null);
+
+    /// <summary>A discount rule set with one percentage rule at <paramref name="stage"/>, open-ended from
+    /// 2026-01-01 -- for tests about pricing invoices, which need a discount but not its every variation.</summary>
+    public static DiscountRuleSet PercentOff(
+        string code,
+        decimal percent,
+        DiscountStage stage = DiscountStage.Invoice,
+        DiscountKind kind = DiscountKind.Wholesale,
+        DiscountDirection direction = DiscountDirection.Sales,
+        DiscountApplication application = DiscountApplication.Automatic,
+        Guid? customerGroupId = null,
+        Guid? supplierId = null)
+    {
+        var ruleSet = DiscountRuleSet.Create(
+            code, $"{code} discount", null, kind, direction, application, new DateOnly(2026, 1, 1),
+            customerGroupId: customerGroupId, supplierId: supplierId);
+        ruleSet.AddRule(stage, InvoiceDiscountType.Percentage, percent);
+        return ruleSet;
+    }
 
     public static PurchaseInvoiceLineInput PurchaseLine(decimal amount) => new(null, "Goods", 1m, amount, null, 0m, null, null, null);
 }

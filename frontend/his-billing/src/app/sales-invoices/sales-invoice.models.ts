@@ -1,4 +1,5 @@
-import { InvoiceDiscountType, InvoiceLineRequest } from '../shared/invoice-lines-editor.component';
+import { InvoiceLineDiscount } from '../discounts/discount.models';
+import { InvoiceDiscountRequest, InvoiceDiscountType, InvoiceLineRequest } from '../shared/invoice-lines-editor.component';
 
 export type SalesInvoiceStatus = 'Draft' | 'Posted' | 'Voided' | 'Cancelled' | 'Paid' | 'PartiallyPaid';
 
@@ -20,6 +21,8 @@ export interface SalesInvoiceLine {
   taxGroupId: string | null;
   taxAmount: number;
   lineTotal: number;
+  /** Where the line's discount came from, stage by stage (spec §43). */
+  discount: InvoiceLineDiscount;
 }
 
 export interface SalesInvoiceLineRequest extends InvoiceLineRequest {
@@ -52,9 +55,15 @@ export interface SalesInvoice {
   voidJournalEntryId: string | null;
   salespersonId: string | null;
   lines: SalesInvoiceLine[];
+  contractId: string | null;
+  /** A discount rule set picked for the whole invoice; or headerDiscountType for a manual one. */
+  discountRuleSetId: string | null;
+  discountRuleSetCode: string | null;
+  headerDiscountType: InvoiceDiscountType | null;
+  headerDiscountValue: number;
 }
 
-export interface CreateSalesInvoiceRequest {
+export interface CreateSalesInvoiceRequest extends InvoiceDiscountRequest {
   customerId: string;
   fiscalPeriodId: string;
   invoiceDate: string;
@@ -65,6 +74,8 @@ export interface CreateSalesInvoiceRequest {
   taxAccountId: string | null;
   description: string | null;
   lines: SalesInvoiceLineRequest[];
+  /** The contract the invoice is raised under; makes that contract's discounts apply. */
+  contractId: string | null;
 }
 
 export interface IssueCustomerCreditNoteRequest {

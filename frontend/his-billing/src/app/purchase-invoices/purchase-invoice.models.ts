@@ -1,4 +1,5 @@
-import { InvoiceDiscountType, InvoiceLineRequest } from '../shared/invoice-lines-editor.component';
+import { InvoiceLineDiscount } from '../discounts/discount.models';
+import { InvoiceDiscountRequest, InvoiceDiscountType, InvoiceLineRequest } from '../shared/invoice-lines-editor.component';
 
 export type PurchaseInvoiceStatus = 'Draft' | 'Posted' | 'Voided' | 'Cancelled' | 'Paid' | 'PartiallyPaid';
 
@@ -21,6 +22,8 @@ export interface PurchaseInvoiceLine {
   taxGroupId: string | null;
   taxAmount: number;
   lineTotal: number;
+  /** Where the line's discount came from, stage by stage (spec §43). */
+  discount: InvoiceLineDiscount;
 }
 
 export interface PurchaseInvoiceLineRequest extends InvoiceLineRequest {
@@ -59,6 +62,12 @@ export interface PurchaseInvoice {
   /** The number printed on the supplier's own invoice; the same one cannot be entered twice for a supplier (spec §102). */
   supplierInvoiceNumber: string | null;
   lines: PurchaseInvoiceLine[];
+  contractId: string | null;
+  /** A discount rule set picked for the whole invoice; or headerDiscountType for a manual one. */
+  discountRuleSetId: string | null;
+  discountRuleSetCode: string | null;
+  headerDiscountType: InvoiceDiscountType | null;
+  headerDiscountValue: number;
 }
 
 /** How a linked invoice reconciles with what was ordered, accepted and invoiced (spec §21). */
@@ -85,7 +94,7 @@ export interface LinkGoodsReceiptRequest {
   purchaseInvoiceReferenceId: string;
 }
 
-export interface CreatePurchaseInvoiceRequest {
+export interface CreatePurchaseInvoiceRequest extends InvoiceDiscountRequest {
   supplierId: string;
   fiscalPeriodId: string;
   invoiceDate: string;
@@ -97,6 +106,8 @@ export interface CreatePurchaseInvoiceRequest {
   description: string | null;
   supplierInvoiceNumber: string | null;
   lines: PurchaseInvoiceLineRequest[];
+  /** The contract the invoice is raised under; makes that contract's discounts apply. */
+  contractId: string | null;
 }
 
 export interface IssueSupplierDebitNoteRequest {

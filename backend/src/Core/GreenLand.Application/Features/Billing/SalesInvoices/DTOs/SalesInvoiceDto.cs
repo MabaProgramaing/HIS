@@ -1,3 +1,4 @@
+using GreenLand.Application.Features.Billing.Discounts.DTOs;
 using GreenLand.Domain.Entities.Billing;
 
 namespace GreenLand.Application.Features.Billing.SalesInvoices.DTOs;
@@ -19,7 +20,8 @@ public sealed record SalesInvoiceLineDto(
     Guid? TaxCodeId,
     Guid? TaxGroupId,
     decimal TaxAmount,
-    decimal LineTotal);
+    decimal LineTotal,
+    InvoiceLineDiscountDto Discount);
 
 /// <param name="Amount">The grand total: <paramref name="Subtotal"/> - <paramref name="DiscountTotal"/> + <paramref name="TaxTotal"/>.</param>
 public sealed record SalesInvoiceDto(
@@ -45,4 +47,9 @@ public sealed record SalesInvoiceDto(
     Guid? JournalEntryId,
     Guid? VoidJournalEntryId,
     Guid? SalespersonId,
-    IReadOnlyList<SalesInvoiceLineDto> Lines);
+    IReadOnlyList<SalesInvoiceLineDto> Lines,
+    Guid? ContractId,
+    Guid? DiscountRuleSetId,
+    string? DiscountRuleSetCode,
+    InvoiceDiscountType? HeaderDiscountType,
+    decimal HeaderDiscountValue);

@@ -1,7 +1,8 @@
 namespace GreenLand.Domain.Entities.Billing;
 
-/// <summary>How an invoice line's discount value is read. A configurable Discount Engine (spec §42-43)
-/// is a separate piece of work; this is only enough for a line to carry the discount it was agreed at.</summary>
+/// <summary>How a discount value is read (spec §42 Fixed Discount / Percentage Discount) -- for a manual
+/// discount typed onto a line or invoice header, and for a <see cref="DiscountRule"/> alike. A fixed
+/// amount comes off the whole line (or the whole invoice at the Invoice stage), never per unit.</summary>
 public enum InvoiceDiscountType
 {
     Percentage = 1,

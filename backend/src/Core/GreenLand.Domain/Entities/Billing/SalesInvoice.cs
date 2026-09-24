@@ -36,6 +36,17 @@ public sealed class SalesInvoice : AuditableEntity
     /// <summary>Where output tax is credited. Required before any taxed line can be added.</summary>
     public Guid? TaxAccountId { get; private set; }
 
+    /// <summary>The contract the sale is made under, which makes its contract discounts apply (spec §42).</summary>
+    public Guid? ContractId { get; private set; }
+
+    /// <summary>A discount picked for the whole invoice (e.g. a coupon) -- or <see cref="HeaderDiscountType"/>
+    /// for a manual one, never both. Either feeds the Invoice stage of the calculation order.</summary>
+    public Guid? DiscountRuleSetId { get; private set; }
+
+    public InvoiceDiscountType? HeaderDiscountType { get; private set; }
+
+    public decimal HeaderDiscountValue { get; private set; }
+
     /// <summary>Sum of every line's quantity x unit price, before discount.</summary>
     public decimal Subtotal { get; private set; }
 
@@ -84,12 +95,16 @@ public sealed class SalesInvoice : AuditableEntity
         Guid receivableAccountId,
         Guid revenueAccountId,
         Guid? taxAccountId = null,
-        string? description = null)
+        string? description = null,
+        Guid? contractId = null)
     {
         ArgumentNullException.ThrowIfNull(numberFactory);
 
         if (customerId == Guid.Empty)
             throw new ArgumentException("Customer is required.", nameof(customerId));
+
+        if (contractId == Guid.Empty)
+            throw new ArgumentException("Contract cannot be an empty id.", nameof(contractId));
 
         if (fiscalPeriodId == Guid.Empty)
             throw new ArgumentException("Fiscal period is required.", nameof(fiscalPeriodId));
@@ -109,6 +124,7 @@ public sealed class SalesInvoice : AuditableEntity
             ReceivableAccountId = receivableAccountId,
             RevenueAccountId = revenueAccountId,
             TaxAccountId = taxAccountId,
+            ContractId = contractId,
             Status = SalesInvoiceStatus.Draft
         };
 
@@ -122,36 +138,48 @@ public sealed class SalesInvoice : AuditableEntity
         return invoice;
     }
 
-    /// <param name="revenueAccountId">Null uses the invoice's own <see cref="RevenueAccountId"/>.</param>
-    public SalesInvoiceLine AddLine(
-        Guid? itemId,
-        string? description,
-        decimal quantity,
-        decimal unitPrice,
-        InvoiceDiscountType? discountType = null,
-        decimal discountValue = 0m,
-        Guid? revenueAccountId = null,
-        InvoiceLineTax? tax = null)
-    {
-        if (Status != SalesInvoiceStatus.Draft)
-            throw new InvalidOperationException($"Lines can only be added while the invoice is in Draft status (current: {Status}).");
+    /// <summary>The parties and date discounts are matched against. The customer's group is not part of
+    /// the invoice, so the caller supplies it.</summary>
+    public DiscountParty DiscountPartyFor(Guid? customerGroupId) =>
+        new(DiscountDirection.Sales, InvoiceDate, CustomerId, customerGroupId, ContractId: ContractId);
 
-        if (tax is not null && TaxAccountId is null)
+    /// <summary>Prices every line at once through the Discount Engine (<see cref="InvoicePricing"/>) and
+    /// fixes the totals. All at once because an invoice-level discount is shared across the lines, so no
+    /// line's amounts are final until every line is known -- and only once, because a Draft is replaced by
+    /// cancelling it, never edited.</summary>
+    public IReadOnlyList<SalesInvoiceLine> SetLines(IReadOnlyList<InvoiceLineDraft> lines, InvoiceDiscountTerms? discounts = null)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+
+        if (Status != SalesInvoiceStatus.Draft)
+            throw new InvalidOperationException($"Lines can only be set while the invoice is in Draft status (current: {Status}).");
+
+        if (_lines.Count > 0)
+            throw new InvalidOperationException("The invoice already has its lines -- cancel it and create a new one to change them.");
+
+        if (lines.Any(l => l.Tax is not null) && TaxAccountId is null)
             throw new InvalidOperationException("A taxed line needs the invoice to have a tax account to credit the tax to.");
 
-        var line = SalesInvoiceLine.Create(
-            _lines.Count + 1, itemId, description, quantity, unitPrice, discountType, discountValue,
-            revenueAccountId ?? RevenueAccountId, tax);
+        discounts ??= InvoiceDiscountTerms.None;
+        var pricing = InvoicePricing.Calculate(lines, DiscountPartyFor(discounts.CustomerGroupId), discounts);
 
-        line.AssignToInvoice(Id);
-        _lines.Add(line);
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var line = SalesInvoiceLine.Create(i + 1, lines[i], lines[i].AccountId ?? RevenueAccountId, pricing[i]);
+            line.AssignToInvoice(Id);
+            _lines.Add(line);
+        }
 
-        Subtotal += line.GrossAmount;
-        DiscountTotal += line.DiscountAmount;
-        TaxTotal += line.TaxAmount;
+        DiscountRuleSetId = discounts.DiscountRuleSet?.Id;
+        HeaderDiscountType = discounts.DiscountType;
+        HeaderDiscountValue = discounts.DiscountValue;
+
+        Subtotal = _lines.Sum(l => l.GrossAmount);
+        DiscountTotal = _lines.Sum(l => l.DiscountAmount);
+        TaxTotal = _lines.Sum(l => l.TaxAmount);
         Amount = Subtotal - DiscountTotal + TaxTotal;
 
-        return line;
+        return Lines.ToList();
     }
 
     /// <summary>Retags which salesperson this invoice's revenue is attributed to -- reversible and

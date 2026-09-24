@@ -7,6 +7,8 @@ namespace GreenLand.Application.Features.Billing.SalesInvoices.Commands.CreateSa
 /// <param name="ItemId">The Inventory item sold; null for a service charge, which then needs a <paramref name="Description"/>.</param>
 /// <param name="RevenueAccountId">Null uses the invoice's own revenue account.</param>
 /// <param name="TaxCodeId">A single tax code, or <paramref name="TaxGroupId"/> for several -- never both. Neither means untaxed.</param>
+/// <param name="DiscountType">A manual line discount -- or <paramref name="DiscountRuleSetId"/> to apply a
+/// configured discount to the line instead. Automatic discounts apply either way.</param>
 public sealed record SalesInvoiceLineInput(
     Guid? ItemId,
     string? Description,
@@ -16,13 +18,17 @@ public sealed record SalesInvoiceLineInput(
     decimal DiscountValue,
     Guid? RevenueAccountId,
     Guid? TaxCodeId,
-    Guid? TaxGroupId);
+    Guid? TaxGroupId,
+    Guid? DiscountRuleSetId = null);
 
 /// <param name="ReceivableAccountId">Left null, resolved from the "SalesInvoicePosted" posting rule
 /// (spec §83) -- see <c>PostingRuleResolver</c>. An explicit value here always wins.</param>
 /// <param name="RevenueAccountId">Same fallback as <paramref name="ReceivableAccountId"/>.</param>
 /// <param name="TaxAccountId">The output tax account; same fallback, from the rule's tax account. Only
 /// required when a line is taxed.</param>
+/// <param name="ContractId">The contract the sale is made under; makes its contract discounts apply.</param>
+/// <param name="DiscountType">A manual invoice-wide discount -- or <paramref name="DiscountRuleSetId"/> to
+/// apply a configured one (e.g. a coupon) instead.</param>
 public sealed record CreateSalesInvoiceCommand(
     Guid CustomerId,
     Guid FiscalPeriodId,
@@ -31,7 +37,11 @@ public sealed record CreateSalesInvoiceCommand(
     Guid? RevenueAccountId,
     Guid? TaxAccountId,
     string? Description,
-    IReadOnlyList<SalesInvoiceLineInput> Lines)
+    IReadOnlyList<SalesInvoiceLineInput> Lines,
+    Guid? ContractId = null,
+    Guid? DiscountRuleSetId = null,
+    InvoiceDiscountType? DiscountType = null,
+    decimal DiscountValue = 0m)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:sales-invoices:write";

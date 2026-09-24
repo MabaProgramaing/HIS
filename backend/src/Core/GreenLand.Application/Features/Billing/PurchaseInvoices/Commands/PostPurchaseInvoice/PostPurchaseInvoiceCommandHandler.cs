@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Behaviors;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Discounts;
 using GreenLand.Application.Features.Billing.Tax;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
@@ -85,6 +86,23 @@ public sealed class PostPurchaseInvoiceCommandHandler(IApplicationDbContext dbCo
             return Result.Failure(Error.Validation(
                 "PurchaseInvoice.PeriodClosed", $"Fiscal period is {(fiscalPeriod is null ? "missing" : fiscalPeriod.Status.ToString())} and cannot accept new postings."));
 
+        var pricing = new InvoicePricingResolver(dbContext);
+        var lines = invoice.Lines.OrderBy(l => l.LineNumber).ToList();
+
+        var unchanged = await pricing.VerifyUnchangedAsync(
+            new InvoiceHeaderSpec(
+                DiscountDirection.Purchase, invoice.InvoiceDate, null, invoice.SupplierId, invoice.ContractId,
+                invoice.DiscountRuleSetId, invoice.HeaderDiscountType, invoice.HeaderDiscountValue),
+            lines.Select(l => new InvoiceLineSpec(
+                l.ItemId, l.Description, l.Quantity, l.UnitPrice, l.ExpenseAccountId, l.TaxCodeId, l.TaxGroupId,
+                l.DiscountType, l.DiscountValue, l.DiscountRuleSetId)).ToList(),
+            _ => invoice.DiscountPartyFor(),
+            (i, priced) => lines[i].IsPricedAs(priced),
+            cancellationToken);
+
+        if (unchanged.IsFailure)
+            return unchanged;
+
         var journalEntry = JournalEntry.Create(
             id => $"JE-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
             invoice.FiscalPeriodId,
@@ -93,8 +111,8 @@ public sealed class PostPurchaseInvoiceCommandHandler(IApplicationDbContext dbCo
             sourceType: "PurchaseInvoice",
             sourceId: invoice.Id);
 
-        var taxTransactions = await new InvoiceTaxResolver(dbContext).BuildTransactionsAsync(
-            invoice.Lines.Select(l => new TaxedInvoiceLine(l.LineNumber, l.TaxCodeId, l.TaxGroupId, l.NetAmount, l.TaxAmount)),
+        var taxTransactions = await pricing.Tax.BuildTransactionsAsync(
+            lines.Select(l => new TaxedInvoiceLine(l.LineNumber, l.TaxCodeId, l.TaxGroupId, l.TaxableAmount, l.TaxAmount)),
             TaxDirection.Input, invoice.InvoiceDate, invoice.FiscalPeriodId, journalEntry.Id, invoice.TaxAccountId, invoice.Number,
             cancellationToken);
 

@@ -33,6 +33,11 @@ public sealed class PurchaseInvoiceConfiguration : IEntityTypeConfiguration<Purc
         builder.HasOne<Account>().WithMany().HasForeignKey(i => i.PayableAccountId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Account>().WithMany().HasForeignKey(i => i.ExpenseAccountId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Account>().WithMany().HasForeignKey(i => i.TaxAccountId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Contract>().WithMany().HasForeignKey(i => i.ContractId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<DiscountRuleSet>().WithMany().HasForeignKey(i => i.DiscountRuleSetId).OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(i => i.HeaderDiscountType).HasConversion<string>().HasMaxLength(16);
+        builder.Property(i => i.HeaderDiscountValue).HasPrecision(18, 4).IsRequired();
 
         builder.HasMany(i => i.Lines)
             .WithOne()

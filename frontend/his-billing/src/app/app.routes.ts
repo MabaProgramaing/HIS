@@ -38,6 +38,7 @@ export const appRoutes: Route[] = [
       { path: 'petty-cash', loadComponent: () => import('./petty-cash/petty-cash.page').then((m) => m.PettyCashPage) },
       { path: 'cheques', loadComponent: () => import('./cheques/cheque.page').then((m) => m.ChequePage) },
       { path: 'price-lists', loadComponent: () => import('./price-lists/price-list.page').then((m) => m.PriceListPage) },
+      { path: 'discounts', loadComponent: () => import('./discounts/discount-rule-set.page').then((m) => m.DiscountRuleSetPage) },
       { path: 'salespeople', loadComponent: () => import('./salespeople/salesperson-list.page').then((m) => m.SalespersonListPage) },
       { path: 'sales-territories', loadComponent: () => import('./sales-territories/sales-territory-list.page').then((m) => m.SalesTerritoryListPage) },
       { path: 'sales-teams', loadComponent: () => import('./sales-teams/sales-team-list.page').then((m) => m.SalesTeamListPage) },

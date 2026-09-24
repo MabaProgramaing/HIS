@@ -11,7 +11,7 @@ public class BillingDomainEventsTests
         var invoice = SalesInvoice.Create(
             id => $"INV-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 9, 21),
             Guid.NewGuid(), Guid.NewGuid());
-        invoice.AddLine(null, "Services", 1m, amount);
+        invoice.SetLines([new InvoiceLineDraft(null, "Services", 1m, amount)]);
         return invoice;
     }
 
@@ -79,7 +79,7 @@ public class BillingDomainEventsTests
         var invoice = PurchaseInvoice.Create(
             id => $"PINV-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 9, 21),
             Guid.NewGuid(), Guid.NewGuid());
-        invoice.AddLine(null, "Goods", 1m, 75m);
+        invoice.SetLines([new InvoiceLineDraft(null, "Goods", 1m, 75m)]);
 
         invoice.MarkPosted(Guid.NewGuid());
 

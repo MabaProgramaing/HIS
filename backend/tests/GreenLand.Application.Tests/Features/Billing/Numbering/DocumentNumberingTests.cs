@@ -95,7 +95,7 @@ public class DocumentNumberingTests : IDisposable
     public async Task AnInvoiceThatFailsValidationAfterItsNumberWasResolved_NeverActuallyConsumesIt()
     {
         // A zero-priced line bypasses the validator here (the handler is called directly) and fails
-        // inside SalesInvoice.AddLine, after the number has already been resolved (but not yet persisted).
+        // inside SalesInvoice.SetLines, after the number has already been resolved (but not yet persisted).
         var failed = await InvoiceHandler().Handle(Command(_fiscalPeriod2026Id, amount: 0m), CancellationToken.None);
         Assert.True(failed.IsFailure);
         _fixture.DbContext.ChangeTracker.Clear();

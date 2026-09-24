@@ -22,6 +22,9 @@ public sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         builder.Property(c => c.CreatedAt).IsRequired();
         builder.Property(c => c.RowVersion).IsConcurrencyToken();
 
+        builder.HasOne<CustomerGroup>().WithMany().HasForeignKey(c => c.CustomerGroupId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(c => c.Code).IsUnique();
+        builder.HasIndex(c => c.CustomerGroupId);
     }
 }

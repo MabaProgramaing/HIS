@@ -5,14 +5,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Billing.Tax;
 
-/// <summary>A posted invoice line as far as tax is concerned -- the same shape for both invoice types.</summary>
-public sealed record TaxedInvoiceLine(int LineNumber, Guid? TaxCodeId, Guid? TaxGroupId, decimal NetAmount, decimal TaxAmount);
+/// <summary>A posted invoice line as far as tax is concerned -- the same shape for both invoice types.
+/// <paramref name="TaxableAmount"/> is what the Discount Engine decided tax is charged on (spec §43): the
+/// net after discounts, or the gross when the calculation order taxes before discount.</summary>
+public sealed record TaxedInvoiceLine(int LineNumber, Guid? TaxCodeId, Guid? TaxGroupId, decimal TaxableAmount, decimal TaxAmount);
 
 /// <summary>
 /// Connects Sales/Purchase Invoice lines to the Tax Engine (spec §39): resolves a line's tax code or
-/// tax group to the rates it applies on the invoice date (so the aggregate can compute the line's
-/// tax), and at posting turns every taxed line into the <see cref="TaxTransaction"/>s the tax summary
-/// and reconciliation read. Holds one instance per request so a code or group shared by many lines is
+/// tax group to the rates it applies on the invoice date (so the Discount Engine can tax the line once
+/// its discounts are settled -- see <c>InvoicePricingResolver</c>, which drives this), and at posting
+/// turns every taxed line into the <see cref="TaxTransaction"/>s the tax summary and reconciliation read. Holds one instance per request so a code or group shared by many lines is
 /// loaded once.
 /// </summary>
 public sealed class InvoiceTaxResolver(IApplicationDbContext dbContext)
@@ -67,7 +69,7 @@ public sealed class InvoiceTaxResolver(IApplicationDbContext dbContext)
             if (resolved.IsFailure)
                 return Result.Failure<IReadOnlyList<TaxTransaction>>(resolved.FirstError);
 
-            var components = resolved.Value!.Apply(line.NetAmount);
+            var components = resolved.Value!.Apply(line.TaxableAmount);
 
             if (components.Sum(c => c.TaxAmount) != line.TaxAmount)
             {

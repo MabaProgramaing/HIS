@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ConfirmDialogService, InputComponent, SelectComponent, ToastService, type AppError } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
@@ -15,7 +16,18 @@ import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { ItemLookupService } from '../price-lists/item-lookup.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
-import { InvoiceLinesEditorComponent, PickerOption, createInvoiceLineForm, toInvoiceLineRequest } from '../shared/invoice-lines-editor.component';
+import {
+  InvoiceLinesEditorComponent,
+  PickerOption,
+  createInvoiceDiscountForm,
+  createInvoiceLineForm,
+  toInvoiceDiscountRequest,
+  toInvoiceLineRequest,
+} from '../shared/invoice-lines-editor.component';
+import { CodeLookup, DiscountRuleSet } from '../discounts/discount.models';
+import { DiscountService } from '../discounts/discount.service';
+import { describeLineDiscount } from '../discounts/discount-labels';
+import { distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { Supplier } from '../suppliers/supplier.models';
 import { SupplierService } from '../suppliers/supplier.service';
 import { TaxCode, TaxGroup } from '../tax/tax.models';
@@ -84,6 +96,7 @@ function today(): string {
               <gl-select label="Fiscal Year" [required]="true" [options]="fiscalYears()" optionLabel="name" optionValue="id" placeholder="Select fiscal year..." [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
               <gl-select label="Fiscal Period" [required]="true" formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
               <gl-input label="Description" formControlName="description" />
+              <gl-select label="Contract" formControlName="contractId" [options]="contractOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="None" />
             </div>
             <div class="pinv-page__row">
               <gl-select label="Payable Account" formControlName="payableAccountId" [options]="accountOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="(use posting rule)" />
@@ -93,6 +106,8 @@ function today(): string {
 
             <his-billing-invoice-lines-editor
               [lines]="form.controls.lines"
+              [invoiceDiscount]="form.controls.invoiceDiscount"
+              [discountRuleSets]="discountRuleSets()"
               [items]="itemOptions()"
               [accounts]="accountOptions()"
               [taxCodes]="taxCodes()"
@@ -286,7 +301,12 @@ function today(): string {
                             <td>{{ lineLabel(line) }}</td>
                             <td>{{ line.quantity | number: '1.0-4' }}</td>
                             <td>{{ line.unitPrice | number: '1.2-4' }}</td>
-                            <td>{{ line.discountAmount | number: '1.2-2' }}</td>
+                            <td>
+                              {{ line.discountAmount | number: '1.2-2' }}
+                              @if (line.discountAmount > 0) {
+                                <small class="pinv-page__discount-source">{{ discountLabel(line) }}</small>
+                              }
+                            </td>
                             <td>{{ line.netAmount | number: '1.2-2' }}</td>
                             <td>{{ accountCode(line.expenseAccountId) }}</td>
                             <td>{{ taxLabel(line.taxCodeId, line.taxGroupId) }} {{ line.taxAmount | number: '1.2-2' }}</td>
@@ -341,6 +361,7 @@ export class PurchaseInvoiceListPage {
   private readonly accountService = inject(AccountService);
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly taxService = inject(TaxService);
+  private readonly discountService = inject(DiscountService);
   private readonly itemLookupService = inject(ItemLookupService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
@@ -357,6 +378,11 @@ export class PurchaseInvoiceListPage {
   protected readonly taxCodes = signal<TaxCode[]>([]);
   protected readonly taxGroups = signal<TaxGroup[]>([]);
   protected readonly itemOptions = signal<PickerOption[]>([]);
+  protected readonly contracts = signal<CodeLookup[]>([]);
+  protected readonly discountRuleSets = signal<DiscountRuleSet[]>([]);
+  protected readonly discountLabel = describeLineDiscount;
+
+  protected readonly contractOptions = computed<PickerOption[]>(() => this.contracts().map((c) => ({ id: c.id, label: `${c.code} -- ${c.name}` })));
 
   protected readonly accountOptions = computed<PickerOption[]>(() =>
     this.accounts()
@@ -392,7 +418,9 @@ export class PurchaseInvoiceListPage {
     taxAccountId: [null as string | null],
     supplierInvoiceNumber: ['', [Validators.maxLength(64)]],
     description: [''],
+    contractId: [null as string | null],
     lines: new FormArray([createInvoiceLineForm()], Validators.minLength(1)),
+    invoiceDiscount: createInvoiceDiscountForm(),
   });
 
   constructor() {
@@ -406,6 +434,22 @@ export class PurchaseInvoiceListPage {
     this.loadUnlinkedGoodsReceipts();
 
     this.debitNoteForm.controls.invoiceId.valueChanges.subscribe((invoiceId) => this.loadDebitNotesFor(invoiceId));
+    this.discountService.listContracts().subscribe((contracts) => this.contracts.set(contracts));
+
+    // The discount pickers only offer what could apply to this supplier, contract and date.
+    this.form.valueChanges
+      .pipe(
+        map(() => this.form.getRawValue()),
+        map(({ supplierId, contractId, invoiceDate }) => ({ supplierId, contractId, invoiceDate })),
+        distinctUntilChanged((a, b) => a.supplierId === b.supplierId && a.contractId === b.contractId && a.invoiceDate === b.invoiceDate),
+        switchMap(({ supplierId, contractId, invoiceDate }) =>
+          supplierId && ISO_DATE_PATTERN.test(invoiceDate)
+            ? this.discountService.listRuleSets({ direction: 'Purchase', applicableOn: invoiceDate, supplierId, contractId: contractId ?? undefined })
+            : of([]),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((sets) => this.discountRuleSets.set(sets));
   }
 
   protected referenceLabel(reference: UnlinkedPurchaseInvoiceReference | undefined): string {
@@ -516,6 +560,8 @@ export class PurchaseInvoiceListPage {
           taxAccountId: value.taxAccountId,
           description: value.description || null,
           supplierInvoiceNumber: value.supplierInvoiceNumber.trim() || null,
+          contractId: value.contractId,
+          ...toInvoiceDiscountRequest(value.invoiceDiscount),
           lines: value.lines.map((line) => {
             const { accountId, ...request } = toInvoiceLineRequest(line);
             return { ...request, expenseAccountId: accountId };

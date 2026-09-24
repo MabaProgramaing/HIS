@@ -38,6 +38,7 @@ export class BillingNavComponent {
     { label: 'Sales Invoices', icon: 'pi-file', routerLink: '/sales-invoices' },
     { label: 'Customer Payments', icon: 'pi-wallet', routerLink: '/customer-payments' },
     { label: 'Price Lists', icon: 'pi-tags', routerLink: '/price-lists' },
+    { label: 'Discounts', icon: 'pi-percentage', routerLink: '/discounts' },
     { label: 'Salespeople', icon: 'pi-user', routerLink: '/salespeople' },
     { label: 'Sales Territories', icon: 'pi-map', routerLink: '/sales-territories' },
     { label: 'Sales Teams', icon: 'pi-users', routerLink: '/sales-teams' },

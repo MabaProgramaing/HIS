@@ -757,6 +757,14 @@ public interface IApplicationDbContext
 
     DbSet<TaxGroupMember> TaxGroupMembers { get; }
 
+    DbSet<DiscountRuleSet> DiscountRuleSets { get; }
+
+    DbSet<DiscountRule> DiscountRules { get; }
+
+    DbSet<DiscountCalculationPolicy> DiscountCalculationPolicies { get; }
+
+    DbSet<CustomerGroup> CustomerGroups { get; }
+
     DbSet<SalesTarget> SalesTargets { get; }
 
     DbSet<CommissionRule> CommissionRules { get; }

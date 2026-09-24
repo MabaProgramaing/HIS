@@ -170,9 +170,12 @@ public class PostSalesInvoiceCommandHandlerTests : IDisposable
 
         var invoice = SalesInvoice.Create(
             id => $"INV-{id:N}", customer.Id, _fiscalPeriodId, new DateOnly(2026, 1, 20), _receivableAccountId, _revenueAccountId, taxPayable.Id);
-        invoice.AddLine(null, "Consultation", 2m, 150m, tax: InvoiceLineTax.ForCode(vat.Id, 15m));
-        invoice.AddLine(null, "Dressing", 4m, 25m, InvoiceDiscountType.Percentage, 10m);
-        invoice.AddLine(null, "CBC panel", 1m, 80m, revenueAccountId: labRevenue.Id, tax: InvoiceLineTax.ForCode(vat.Id, 15m));
+        invoice.SetLines(
+        [
+            new InvoiceLineDraft(null, "Consultation", 2m, 150m) { Tax = InvoiceLineTax.ForCode(vat.Id, 15m) },
+            new InvoiceLineDraft(null, "Dressing", 4m, 25m) { DiscountType = InvoiceDiscountType.Percentage, DiscountValue = 10m },
+            new InvoiceLineDraft(null, "CBC panel", 1m, 80m) { AccountId = labRevenue.Id, Tax = InvoiceLineTax.ForCode(vat.Id, 15m) },
+        ]);
 
         _fixture.DbContext.Accounts.AddRange(labRevenue, taxPayable);
         _fixture.DbContext.TaxCodes.Add(vat);
@@ -263,7 +266,8 @@ public class PostSalesInvoiceCommandHandlerTests : IDisposable
 
         var invoice = SalesInvoice.Create(
             id => $"INV-{id:N}", customer.Id, _fiscalPeriodId, new DateOnly(2026, 1, 20), _receivableAccountId, _revenueAccountId, taxPayable.Id);
-        invoice.AddLine(null, "Consultation", 1m, 100m, tax: InvoiceLineTax.ForGroup(group.Id, [new TaxRateComponent(federal.Id, 10m, false)]));
+        invoice.SetLines(
+            [new InvoiceLineDraft(null, "Consultation", 1m, 100m) { Tax = InvoiceLineTax.ForGroup(group.Id, [new TaxRateComponent(federal.Id, 10m, false)]) }]);
 
         group.AddMember(local.Id, isCompound: false);
 
@@ -276,8 +280,9 @@ public class PostSalesInvoiceCommandHandlerTests : IDisposable
 
         var result = await CreateHandler().Handle(new PostSalesInvoiceCommand(invoice.Id), CancellationToken.None);
 
+        // Re-pricing at posting (InvoicePricingResolver) catches the drift before the tax records would.
         Assert.True(result.IsFailure);
-        Assert.Equal("InvoiceTax.ConfigurationChanged", result.FirstError.Code);
+        Assert.Equal("InvoicePricing.ConfigurationChanged", result.FirstError.Code);
     }
 
     public void Dispose() => _fixture.Dispose();
