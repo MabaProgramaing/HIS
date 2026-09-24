@@ -3,6 +3,61 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-200 · The two paediatric dose ceilings can be set, so the calculator can apply them · 2026-09-24
+
+The dose calculator takes the strictest of **four** ceilings. Two of them —
+`MaxDosePerKgPerDay` and `MaxSingleDosePerBsa` — could only be set by calling
+`MedicationDoseRule.SetPaediatricLimits`, **whose only caller was a test**. So they were null on every
+rule that has ever existed, `Strictest(...)` returned null for both, and two of the four clauses in
+`PaediatricCheck`'s exceedance test were dead code.
+
+**The bound, not overstated:** single-dose and per-kilogram-single-dose checking always worked. Only the
+cumulative-daily and body-surface-area ceilings were inert.
+
+### The wiring, and nothing else
+
+`CreateMedicationDoseRuleCommand` carries the two limits, the validator requires each to be positive
+when given, and the handler calls the existing setter after `Create`. The entity is unchanged, and its
+own reason for keeping these out of `Create` is preserved: *"these narrow a rule that already exists,
+they do not make one out of nothing."* A rule still has to set one of the single-dose limits to exist.
+
+Both are also returned by the rules query — **a limit that cannot be read back is a limit nobody can check.**
+
+### No clinical values are shipped
+
+Neither limit gets a default. What counts as a safe daily or BSA ceiling is a pharmacy decision per
+medicine, and **an invented number that fires looks exactly like a checked one**.
+
+### The second guard is now reachable, which was the question to answer
+
+`PaediatricCheck` refuses to evaluate when a limit exists without the input to test it — *"the case
+worth being loud about: it is the one that looks evaluated and is not."* It keys on the limit being
+**non-null**, so while the limit could never be non-null the clause was unreachable. **It is reachable
+now**: a daily ceiling with no frequency, and a BSA ceiling with no body-surface-area, each return
+`CannotEvaluate`. Both are tested.
+
+### A correction to the brief
+
+The task said the all-null `NotApplicable` branch *"can never be reached"* because `Create` enforces at
+least one limit. **It was already reachable.** `Create` requires one of `minSingleDose`,
+`maxSingleDose`, `maxSingleDosePerKg` — and `minSingleDose` is **not** one of the four the check
+looks at, so a rule carrying only a *minimum* dose passes `Create` and presents four nulls. Pinned by a
+test rather than left as a note.
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Features/Emr/DecisionSupport/DecisionSupportFeature.cs`
+- `backend/tests/GreenLand.Application.Tests/Features/Emr/DecisionSupport/PaediatricDoseLimitWiringTests.cs` (new, 11 tests)
+
+The consumer, `backend/src/Core/GreenLand.Application/Features/Pharmacy/DoseSafety/DoseCalculationFeature.cs`,
+is **untouched** — it was already correct and becomes effective now that the limits can exist. No migration:
+the two columns already existed on the entity and in the schema.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the task's filter → **38 passed, 0
+failed, 0 skipped** (27 before this task), `PharmacyPlanCoverageTests` included. **Checked by mutation**:
+disabling the setter call fails both read-back tests and leaves the nine others green — the honest result,
+since the check-behaviour tests exercise the domain method directly; restored and re-run green.
+
 ## HIS-196 · A reviewer can send an authorization request back for more information · 2026-09-24
 
 A pharmacy authorization request could be approved, rejected or cancelled. There was no *"send back for
