@@ -3,6 +3,67 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-191 · A pharmacist is told to reload only when reloading would help · 2026-09-24
+
+`isWriteConflict` was `error.status === 409`, and `writeErrorMessage` short-circuits on it with a
+translated *"this was changed by someone else — reload"*. Everything about that is right for a
+concurrency conflict. **But `ApiControllerBase` maps every `ErrorType.Conflict` to 409 as well, and
+pharmacy raises 172 of them** — `CaseSupply.Unreconciled`, `Clarification.NotOpen`,
+`CleanRoomWorkArea.Inactive` and the rest.
+
+A pharmacist who hit `CaseSupply.Unreconciled` was told the record had been changed by somebody else and
+to reload. **Nobody had changed anything, so reloading changed nothing** — and the server had written the
+actual reason, which the short-circuit discarded before HIS-171's `message` field could carry it.
+
+### The discriminator, quoted rather than assumed
+
+The acceptance required confirming which field distinguishes the two before relying on it.
+`GlobalExceptionHandler` builds a **separate** `ProblemDetails` for `DbUpdateConcurrencyException`,
+and the distinguishing field is its **`Title`**:
+
+```csharp
+Status = StatusCodes.Status409Conflict,
+Title = "Record.ConcurrencyConflict",
+Detail = "This record was changed by someone else since you loaded it. Reload and try again.",
+```
+
+Every other 409 carries the business code in that same field, because `ResultExtensions.Problem` puts
+`error.Code` there. And `AppError.title` **already carries it** — its own doc comment names
+`"Record.ConcurrencyConflict"` as an example — so nothing had to be plumbed.
+
+### The fix
+
+```ts
+isAppError(error) && error.status === 409 && error.title === CONCURRENCY_CONFLICT_TITLE
+```
+
+One file, one condition. The fourteen call sites are untouched, as the helper's own doc comment intends.
+Every non-concurrency 409 now falls through to `error.message`, which already carries the server's
+`detail`; the concurrency 409 keeps its locally translated sentence, because the server writes that one
+in English only and this app runs in Arabic too.
+
+### Why it survived this long
+
+A subset of those 172 genuinely are already-moved states — `AlreadyStopped`, `AlreadyReviewed`,
+`AlreadyDecided` — where "reload" is passable. **It was right often enough to look right.**
+
+### A test that was asserting the defect
+
+The existing spec had a page-level case passing a 409 titled `Destruction.WrongStatus` and asserting the
+reload sentence — **it was pinning the bug**. It now carries the title the server actually writes for a
+concurrency conflict, and a sibling asserts the business-conflict 409 shows the server's sentence instead.
+
+### Files
+
+- `frontend/his-pharmacy/src/app/shared/write-conflict.ts`
+- `frontend/his-pharmacy/src/app/shared/write-conflict.spec.ts`
+
+The helper exists in `his-pharmacy` only — checked, so no other app inherits the change.
+
+Verified: `npx nx run-many -t lint test --projects=his-pharmacy` → lint clean, **198 tests passed across
+37 suites**. **Checked by mutation**: reverting the condition to status-only fails **4** tests — the
+business-conflict recognition, the business-conflict sentence, and both page-level cases.
+
 ## HIS-190 · The person who asks for stock to be destroyed can no longer approve its destruction · 2026-09-24
 
 `ApproveDisposalRequestCommandHandler`'s doc comment says *"the person who wants stock gone should not

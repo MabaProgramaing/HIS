@@ -14,8 +14,39 @@ import { TranslateService } from '@ngx-translate/core';
  * The sentence is translated here rather than passed through from the server, because the server's
  * detail is English and this app runs in Arabic too.
  */
+/**
+ * The server's own title for a concurrency conflict, and the only 409 that means the screen is stale.
+ *
+ * <p>
+ * <b>Quoted from the server rather than guessed.</b> `GlobalExceptionHandler` builds a <em>separate</em>
+ * `ProblemDetails` for `DbUpdateConcurrencyException`, and this is its `Title`:
+ * `Title = "Record.ConcurrencyConflict"`. Every other 409 comes from `ApiControllerBase`, which maps any
+ * `ErrorType.Conflict` to 409 and puts the business code in the same field — so `title` is exactly the
+ * field that tells the two apart, and `AppError.title` already carries it (its own doc comment names this
+ * value as an example).
+ * </p>
+ */
+const CONCURRENCY_CONFLICT_TITLE = 'Record.ConcurrencyConflict';
+
+/**
+ * Whether this failure means <em>the record moved under you</em> — not merely that the server said 409.
+ *
+ * <p>
+ * <b>Why the status alone was wrong (HIS-191).</b> This used to be `error.status === 409`, and everything
+ * above is true of a concurrency conflict and of nothing else. But <b>pharmacy raises 172 conflicts that
+ * are not concurrency</b> — `CaseSupply.Unreconciled`, `Clarification.NotOpen`, `CleanRoomWorkArea.Inactive`
+ * and the rest — and `ApiControllerBase` maps every one of them to 409 as well. A pharmacist who hit
+ * `CaseSupply.Unreconciled` was told the record had been changed by somebody else and to reload;
+ * <b>reloading changes nothing</b>, because nobody changed anything.
+ * </p>
+ *
+ * <p>
+ * It survived because a subset genuinely are already-moved states — `AlreadyStopped`, `AlreadyReviewed`,
+ * `AlreadyDecided` — where 'reload' is passable. It was right often enough to look right.
+ * </p>
+ */
 export function isWriteConflict(error: unknown): boolean {
-  return isAppError(error) && error.status === 409;
+  return isAppError(error) && error.status === 409 && error.title === CONCURRENCY_CONFLICT_TITLE;
 }
 
 /**
@@ -31,7 +62,13 @@ export function isWriteConflict(error: unknown): boolean {
  * </p>
  *
  * <p>
- * <b>The 409 still does not ride on that field, for the reason the original gave:</b> the server's detail
+ * <b>Since HIS-191 the first branch is the concurrency conflict only</b>, not every 409. A business
+ * conflict — 172 of them in this module — now falls through to the server's own sentence, which says what
+ * was actually wrong instead of instructing a reload that would change nothing.
+ * </p>
+ *
+ * <p>
+ * <b>The concurrency 409 still does not ride on that field, for the reason the original gave:</b> the server's detail
  * is <b>English</b> and this app runs in Arabic too. A conflict is the one failure whose sentence is
  * always the same and therefore worth translating locally — <em>reload, do not press again</em>. For every
  * other failure an informative English sentence beats a generic local one, which is the trade HIS-171 made

@@ -16,14 +16,33 @@ import { isWriteConflict, writeErrorMessage } from './write-conflict';
 describe('writeErrorMessage', () => {
   const translate = { instant: (key: string) => key } as unknown as TranslateService;
 
+  /** A concurrency conflict as GlobalExceptionHandler writes it: Title = "Record.ConcurrencyConflict". */
   function appError(status: number) {
     return { status, title: 'Record.ConcurrencyConflict', detail: 'Reload and try again.', correlationId: null };
+  }
+
+  /**
+   * A BUSINESS conflict as ApiControllerBase writes it: the same 409, the error's own code in `title`, and
+   * a sentence saying what was actually wrong. Pharmacy raises 172 of these.
+   */
+  function businessConflict(title: string, detail: string) {
+    return { status: 409, title, detail, message: detail, correlationId: null };
   }
 
   it('recognises a 409 as a write conflict, and nothing else', () => {
     expect(isWriteConflict(appError(409))).toBe(true);
     expect(isWriteConflict(appError(400))).toBe(false);
     expect(isWriteConflict(appError(500))).toBe(false);
+  });
+
+  it('does not mistake a business conflict for a concurrency one (HIS-191)', () => {
+    // The defect this task fixed. ApiControllerBase maps every ErrorType.Conflict to 409, so the status
+    // alone cannot tell "somebody changed this" from "this case supply is unreconciled". The server does
+    // distinguish them: GlobalExceptionHandler writes Title = "Record.ConcurrencyConflict" for the former,
+    // and the error's own code for the latter.
+    expect(isWriteConflict(businessConflict('CaseSupply.Unreconciled', 'Reconcile the case first.'))).toBe(false);
+    expect(isWriteConflict(businessConflict('Clarification.NotOpen', 'That clarification is closed.'))).toBe(false);
+    expect(isWriteConflict(businessConflict('CleanRoomWorkArea.Inactive', 'That work area is inactive.'))).toBe(false);
   });
 
   it('is not fooled by something that merely has a status', () => {
@@ -48,6 +67,25 @@ describe('writeErrorMessage', () => {
 
     // Some pages clear their banner instead of showing a fallback; null survives.
     expect(writeErrorMessage(translate, appError(500), null)).toBeNull();
+  });
+
+  it('shows the server sentence for a business conflict instead of telling them to reload (HIS-191)', () => {
+    // A pharmacist hitting CaseSupply.Unreconciled used to be told the record had been changed by
+    // somebody else and to reload. Nobody had changed anything, so reloading changed nothing -- and the
+    // server had written the actual reason, which the 409 short-circuit threw away.
+    const refused = businessConflict('CaseSupply.Unreconciled', 'Reconcile the case supply before closing it.');
+
+    expect(writeErrorMessage(translate, refused, 'caseSupply.closeError')).toBe(
+      'Reconcile the case supply before closing it.',
+    );
+  });
+
+  it('keeps the caller fallback for a 409 whose body carried no sentence', () => {
+    // The third branch. A conflict-coded 409 with no detail is not a concurrency conflict and has no
+    // server sentence to show, so the page's own text is still the most specific thing available.
+    const bodyless = { status: 409, title: 'CaseSupply.WrongStatus', detail: 'x', correlationId: null };
+
+    expect(writeErrorMessage(translate, bodyless, 'caseSupply.closeError')).toBe('caseSupply.closeError');
   });
 
   it('prefers the server sentence over the page fallback for anything that is not a conflict', () => {
@@ -118,12 +156,32 @@ describe('what a page shows (HIS-171)', () => {
     expect(error.message || translate.instant('destruction.actionError')).toBe('destruction.actionError');
   });
 
-  it('still prefers the translated reload instruction for a conflict on a write path', () => {
-    // Order matters: a write path asks writeErrorMessage FIRST, so a 409 keeps the sentence that is
-    // translated and says the one useful thing — reload, do not press the button again.
-    const error = interceptedError(409, 'This record was changed by someone else since you loaded it.');
+  it('still prefers the translated reload instruction for a CONCURRENCY conflict on a write path', () => {
+    // Order matters: a write path asks writeErrorMessage FIRST, so a concurrency 409 keeps the sentence
+    // that is translated and says the one useful thing — reload, do not press the button again.
+    //
+    // This test used to pass a 409 carrying title "Destruction.WrongStatus" and assert the reload
+    // sentence, which is exactly the defect HIS-191 fixed: it was asserting that a BUSINESS conflict told
+    // the pharmacist to reload. The fixture now carries the title the server actually writes for a
+    // concurrency conflict.
+    const error = {
+      status: 409,
+      title: 'Record.ConcurrencyConflict',
+      detail: 'This record was changed by someone else since you loaded it.',
+      message: 'This record was changed by someone else since you loaded it.',
+      correlationId: null,
+    };
 
-    expect(writeErrorMessage(translate, error, error.message ?? null)).toBe('common.changedBySomeoneElse');
+    expect(writeErrorMessage(translate, error, error.message)).toBe('common.changedBySomeoneElse');
+  });
+
+  it('shows a business conflict sentence on a write path, where it used to say reload (HIS-191)', () => {
+    // The same page expression, the same 409, a different title -- and now a different, correct answer.
+    const error = interceptedError(409, 'That destruction is not in a state that can be certified.');
+
+    expect(writeErrorMessage(translate, error, error.message ?? null)).toBe(
+      'That destruction is not in a state that can be certified.',
+    );
   });
 
   it('never shows the error code, which is what title holds', () => {
