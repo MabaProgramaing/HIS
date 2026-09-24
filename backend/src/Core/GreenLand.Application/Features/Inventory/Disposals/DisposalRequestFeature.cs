@@ -211,9 +211,21 @@ public sealed class ApproveDisposalRequestCommandHandler(
         if (disposal is null)
             return Result.Failure(Error.NotFound("Disposal.NotFound", $"Disposal request '{request.Id}' was not found."));
 
+        // HIS-180: the approver was already assigned from the caller here rather than taken from the
+        // request -- this command was in the census's "no approver" group because the COMMAND has no
+        // approver field, which is the correct shape, not the defect. What was missing is this refusal:
+        // DisposalRequest.Approve takes a Guid?, so an unauthenticated caller silently authorized an
+        // irreversible destruction with nobody recorded against it.
+        if (currentUserService.UserId is not { } approverUserId)
+        {
+            return Result.Failure(Error.Unauthorized(
+                "Disposal.ApproverUnknown",
+                "Authorizing a disposal must be recorded against an authenticated user."));
+        }
+
         try
         {
-            disposal.Approve(currentUserService.UserId, dateTimeProvider.UtcNow);
+            disposal.Approve(approverUserId, dateTimeProvider.UtcNow);
         }
         catch (InvalidOperationException ex)
         {

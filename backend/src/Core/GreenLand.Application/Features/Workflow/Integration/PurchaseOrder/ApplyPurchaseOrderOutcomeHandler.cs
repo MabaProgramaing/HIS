@@ -56,10 +56,20 @@ public sealed class ApplyPurchaseOrderOutcomeHandler(
         var reference = await dbContext.ExternalProcessReferences
             .FirstOrDefaultAsync(r => r.WorkflowInstanceId == workflowInstanceId, cancellationToken);
 
+        // The approver on this path is whoever decided on the platform, read back from the recorded
+        // decision -- the same lookup ApplyCompensationWorkflowOutcomeHandler does, ordered by Id because
+        // SQLite cannot order by the DateTimeOffset. Null when the definition auto-approved with no human
+        // actor, which is an honest null rather than a fabricated approver.
+        var decidedByUserId = await dbContext.WorkflowApprovalDecisions.AsNoTracking()
+            .Where(d => d.WorkflowInstanceId == workflowInstanceId)
+            .OrderByDescending(d => d.Id)
+            .Select(d => (Guid?)d.ActorId)
+            .FirstOrDefaultAsync(cancellationToken);
+
         try
         {
             if (approved)
-                order.Approve();
+                order.Approve(decidedByUserId, dateTimeProvider.UtcNow);
             else
                 order.Cancel();
 

@@ -128,7 +128,7 @@ public class ShortageAndRecallPipelineTests : IDisposable
         var po = PurchaseOrder.Create("PO-PH-1", supplier.Id, world.WarehouseId);
         po.AddLine(world.ItemId, 100m);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
         po.Send(_clock.UtcNow.AddDays(-20));
         _fixture.DbContext.PurchaseOrders.Add(po);
         await _fixture.DbContext.SaveChangesAsync();

@@ -64,7 +64,8 @@ public class InventoryAuditSummaryTests : IDisposable
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var result = await AuditedAsync(new ApprovePurchaseOrderCommand(po.Id), new ApprovePurchaseOrderCommandHandler(_fixture.DbContext, _fixture.UnitOfWork));
+        var result = await AuditedAsync(new ApprovePurchaseOrderCommand(po.Id), new ApprovePurchaseOrderCommandHandler(
+                _fixture.DbContext, _fixture.UnitOfWork, new FakeDateTimeProvider(), new FakeCurrentUserService { UserId = Guid.NewGuid() }));
 
         Assert.True(result.IsSuccess);
         var row = Assert.Single(await _fixture.DbContext.AuditLogs.ToListAsync());

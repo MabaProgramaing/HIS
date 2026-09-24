@@ -169,11 +169,11 @@ public class Item360Tests(ITestOutputHelper output) : IDisposable
         var received = PurchaseOrder.Create("PO-RECEIVED", supplier.Id, warehouseA.Id);
         received.AddLine(item.Id, 10m, unitCost: 7m);
         received.Submit();
-        received.Approve();
+        received.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
         var open = PurchaseOrder.Create("PO-OPEN", supplier.Id, warehouseA.Id);
         open.AddLine(item.Id, 40m, unitCost: 7m);
         open.Submit();
-        open.Approve();
+        open.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
         _fixture.DbContext.PurchaseOrders.AddRange(received, open);
         await _fixture.DbContext.SaveChangesAsync();
 

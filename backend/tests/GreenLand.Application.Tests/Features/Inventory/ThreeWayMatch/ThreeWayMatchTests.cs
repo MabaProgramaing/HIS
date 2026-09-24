@@ -43,7 +43,7 @@ public class ThreeWayMatchTests : IDisposable
         var po = PurchaseOrder.Create("PO-1", supplier.Id, warehouse.Id);
         po.AddLine(item.Id, 10m, unitCost: 10m);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
 
         _fixture.DbContext.PurchaseOrders.Add(po);
         _fixture.DbContext.SaveChanges();
@@ -254,7 +254,7 @@ public class ThreeWayMatchTests : IDisposable
         var otherPo = PurchaseOrder.Create("PO-2", _fixture.DbContext.Suppliers.First().Id, _fixture.DbContext.Warehouses.First().Id);
         otherPo.AddLine(_itemId, 5m, unitCost: 10m);
         otherPo.Submit();
-        otherPo.Approve();
+        otherPo.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
         _fixture.DbContext.PurchaseOrders.Add(otherPo);
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();

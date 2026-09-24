@@ -126,7 +126,7 @@ public class StockCoverQueryTests : IDisposable
             var po = PurchaseOrder.Create($"PO-{days}", supplier.Id, warehouse.Id);
             po.AddLine(item.Id, 10m);
             po.Submit();
-            po.Approve();
+            po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
             po.Send(sentAt);
             db.PurchaseOrders.Add(po);
             db.SaveChanges();

@@ -3,6 +3,99 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-180 · The approver guard can now see absence, and two approvals that recorded nobody now record somebody · 2026-09-24
+
+`ApproverIdentityCoverageTests` selected its population with
+`.Where(t => t.GetProperty("ApproverId", typeof(Guid)) is not null)` — **commands that already carry the
+thing it checks.** A command with no approver at all was outside its population by construction, and always
+had been. **A search keyed on the remedy cannot measure the problem.**
+
+### The new guard asks whether the approver is recorded, not whether it is declared
+
+For every `Approve*Command` implementing `IRequirePermission` (**20 of them**, measured by reflection), one
+of two shapes must hold:
+
+- the command implements `IRequireCallerAsApprover`, so `ApproverIdentityBehavior` refuses a wire-supplied
+  `ApproverId` that is not the caller's; **or**
+- its handler takes `ICurrentUserService`, so the approver is **assigned** from the authenticated principal.
+
+**The second shape is why the guard is not written the obvious way.** "Fails when the command carries no
+typed approver" would have made `ApproveDisciplinaryActionByHrCommand` — the command HIS-179 fixed by
+*removing* its approver field — the first offender it reported. A guard that pushes commands toward carrying
+a client-supplied identity would argue against the fix it exists to protect.
+
+### The census's six was really four, and that is the interesting part
+
+HIS-157's census found **7 commands with no approver** (one since fixed). Under a criterion that asks whether
+the approver is *recorded* rather than *declared*, **two of the six were never offenders**:
+`ApproveDisposalRequestCommand` and `ApproveLasaGroupCommand` already assign it from
+`ICurrentUserService` in their handlers. The census counted **command shapes**, and after HIS-179 the
+absence of an approver field is the *correct* shape, not the defect.
+
+So the known-gap list is **4 → 3**, not 6 → 4:
+
+| Command | Why it is still listed |
+|---|---|
+| `ApprovePurchaseOrderCommand` | **Fixed here.** |
+| `ApproveStockTransferCommand` | `StockTransfer` has no approver column to write to. |
+| `ApproveDepartmentRequisitionCommand` | Same shape, same gap. |
+| `ApproveCallBackEventCommand` | `CallBackEvent` has no approver field; the handler takes only `IUnitOfWork`. |
+
+The list is **names with reasons**, and the guard also fails when a listed name *stops* being an offender —
+so an entry cannot outlive the problem it excuses. It is a work queue, not an amnesty.
+
+### Purchase orders now record who approved them
+
+`PurchaseOrder.Approve()` took no arguments and the aggregate had no approver field, so **approving an order
+committed money to a supplier and left only `LastModifiedBy` — a username, overwritten by the next edit.**
+The absence was the more conspicuous for sitting beside `PurchaseOrderAmendment.AmendedByUserId`: the
+aggregate already recorded who *amended* an order.
+
+`ApprovedByUserId`/`ApprovedAt` are now stored. The interactive handler **refuses an unauthenticated
+caller**; the **workflow-replay** path passes the actor from the recorded `WorkflowApprovalDecision`, the
+same lookup `ApplyCompensationWorkflowOutcomeHandler` does, and stays null when a definition auto-approved
+with no human actor — **an honest null beats a fabricated approver.**
+
+### Disposals: the gap was the null, not the command
+
+`ApproveDisposalRequestCommand` already assigned the approver from the caller. What it did not do was refuse
+when there was no caller: `DisposalRequest.Approve` accepts a `Guid?`, so an unauthenticated caller could
+**authorize an irreversible destruction with nobody recorded against it.** It now refuses.
+
+### Self-approval was NOT introduced, per command
+
+- `ApprovePurchaseOrderCommand`: **no drafter exists to compare against** — `PurchaseOrder` has no
+  `CreatedByUserId`, only `AuditableEntity`'s username. The rule is not expressible today.
+- `ApproveDisposalRequestCommand`: a drafter **does** exist (`RequestedByUserId`), and the handler's own doc
+  comment already claims *"the person who wants stock gone should not be the only person who agrees it should
+  go"* — enforced today only by requiring a **different permission**, which the same person can hold. The
+  comparison is three lines away, but it is a product decision and inventing it here was out of scope.
+  Recorded as a follow-up rather than shipped.
+
+### Files
+
+- `backend/src/Core/GreenLand.Domain/Entities/Inventory/PurchaseOrder.cs` — `ApprovedByUserId`,
+  `ApprovedAt`, `Approve(Guid?, DateTimeOffset)`.
+- `.../PurchaseOrders/Commands/ApprovePurchaseOrder/ApprovePurchaseOrderCommandHandler.cs`,
+  `.../Workflow/Integration/PurchaseOrder/ApplyPurchaseOrderOutcomeHandler.cs`,
+  `.../Inventory/Disposals/DisposalRequestFeature.cs`, `Persistence/Seed/InventorySeeder.cs`.
+- `backend/tests/.../Common/Behaviors/ApproverIdentityCoverageTests.cs` — the absence guard and the list.
+- `backend/tests/.../Features/Inventory/ApprovalAttributionTests.cs` — new; both approvals, two callers
+  each, plus the two refusals. A constructor parameter proves a dependency, not a call, which is why the
+  reflection guard is not the only evidence.
+- 23 test files had `Approve()` call sites updated (**44** of them) — mechanical, and the receiver names
+  were matched so `JournalEntry.Approve()` was never touched.
+
+Migration: `20260924031348_PurchaseOrderApprover` — two nullable columns on `inventory.PurchaseOrders`.
+Migrations folder **299,244 → 351,228 lines across 9 → 11 files (58.5 % of the 600,000 budget, headroom
+248,772)**, still below the 500,000 squash trigger — but that is roughly **three more migrations** of room.
+
+Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; `dotnet test` filtered
+`ApproverIdentity|PurchaseOrder|Disposal` → **112 passed, 0 failed, 0 skipped**; Domain tests filtered
+`PurchaseOrder` → 36 passed, 0 failed, 0 skipped; `Migration` guards → 21 passed, 0 failed, 0 skipped.
+**The guard was shown failing first**: with `ApproveCallBackEventCommand` removed from the list it reported
+that command by name; the natural pre-fix failure named `ApprovePurchaseOrderCommand`.
+
 ## HIS-179 · The HR approver of a disciplinary action is now the person who approved it · 2026-09-24
 
 `ApproveDisciplinaryActionByHrCommand` took `string ApprovedBy` — **the approver's name, typed by whoever

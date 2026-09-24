@@ -268,7 +268,7 @@ public class ConcurrencyLockOrderingTests : IDisposable
             po.AddLine(itemId, 10m);
 
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
 
         _fixture.DbContext.PurchaseOrders.Add(po);
         await _fixture.DbContext.SaveChangesAsync(CancellationToken.None);

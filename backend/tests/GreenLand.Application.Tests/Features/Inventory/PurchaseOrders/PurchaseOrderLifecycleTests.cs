@@ -44,7 +44,7 @@ public class PurchaseOrderLifecycleTests : IDisposable
         var order = PurchaseOrder.Create(_ => "PO-TEST-" + Guid.NewGuid().ToString("N")[..6], SupplierId, WarehouseId);
         order.AddLine(_itemId, 100m, null, 5m);
         order.Submit();
-        order.Approve();
+        order.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
 
         _fixture.DbContext.PurchaseOrders.Add(order);
         await _fixture.DbContext.SaveChangesAsync();

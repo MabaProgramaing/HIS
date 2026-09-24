@@ -1295,7 +1295,8 @@ public static class InventorySeeder
                 po.AddLine(itemsByCode[itemCode], qty, unitCost: unitCost);
 
             po.Submit();
-            po.Approve();
+            // Development-only demo data: there is no authenticated approver to record.
+            po.Approve(approvedByUserId: null, DateTimeOffset.UtcNow);
 
             // The seeder builds purchase orders directly rather than through the command handler, so
             // the contract price check has to be run here too -- otherwise the seeded orders would be
