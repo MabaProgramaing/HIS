@@ -227,6 +227,17 @@ public sealed class ApproveDisposalRequestCommandHandler(
                 "Authorizing a disposal must be recorded against an authenticated user."));
         }
 
+        // Asked here so the caller gets a NAMED refusal rather than the generic Disposal.CannotApprove the
+        // catch below produces (HIS-190). The rule itself is the entity's -- this asks its predicate rather
+        // than re-implementing the comparison, so the handler and the invariant cannot disagree about who
+        // the requester was.
+        if (disposal.IsRequestedBy(approverUserId))
+        {
+            return Result.Failure(Error.Forbidden(
+                "Disposal.CannotApproveOwnRequest",
+                "You cannot approve a disposal you requested; destruction needs a second person."));
+        }
+
         try
         {
             disposal.Approve(approverUserId, dateTimeProvider.UtcNow);

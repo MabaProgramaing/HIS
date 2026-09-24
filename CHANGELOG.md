@@ -3,6 +3,60 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-190 · The person who asks for stock to be destroyed can no longer approve its destruction · 2026-09-24
+
+`ApproveDisposalRequestCommandHandler`'s doc comment says *"the person who wants stock gone should not
+be the only person who agrees it should go"* — and that was carried entirely by **requiring a different
+permission, which one person can hold both of**. Destruction is irreversible, so the comment was the
+specification and nothing implemented it: the HIS-151 shape, on a path that ends in an incinerator.
+
+### Where the rule lives, and why — the acceptance asked for the argument
+
+**In the entity**, with the handler asking its predicate. The deciding measurement is that **three call
+sites approve a disposal**, not one:
+
+| caller | approver it passes | affected? |
+|---|---|---|
+| `ApproveDisposalRequestCommandHandler` | the authenticated caller | **yes — this is the human door** |
+| `ApplyDisposalRequestOutcomeHandler` (workflow) | `null` | no: no human approver to compare |
+| `InventoryStockGateway` (pharmacy) | `DisposedByUserId ?? WitnessedByUserId` | no: it creates the request **without a requester** |
+
+A handler-only rule would have been a rule the other two doors did not have — HIS-177's meta-finding
+exactly. And the entity owns both `RequestedByUserId` and `ApprovedByUserId`, so this is an invariant
+over its own state that needs nothing injected to decide.
+
+**The handler still asks first**, because the acceptance wants a named refusal
+(`Disposal.CannotApproveOwnRequest`) rather than the generic `Disposal.CannotApprove` its catch
+produces. But it asks `IsRequestedBy` rather than re-implementing the comparison, **so there is one
+predicate with two uses** — the handler's for the message, the entity's for the guarantee — and they
+cannot disagree about who the requester was.
+
+### The "is not null" half is load-bearing
+
+A request with no recorded requester must **not** be refused: rows raised before the field existed have
+none, and neither does the pharmacy path. **A missing requester is not evidence that this approver was
+the requester** — the same reasoning `JournalEntry`'s maker-checker needed for its historical rows.
+
+### Files
+
+- `backend/src/Core/GreenLand.Domain/Entities/Inventory/DisposalRequest.cs` — `IsRequestedBy` and the
+  invariant in `Approve`.
+- `.../Features/Inventory/Disposals/DisposalRequestFeature.cs` — the named refusal.
+- `backend/tests/.../Features/Inventory/Disposals/DisposalRequestTests.cs` — three cases.
+- `backend/tests/GreenLand.Domain.Tests/Entities/Inventory/DisposalRequestTests.cs` — **new, and the
+  first domain-level coverage this entity has had**: it pins the invariant independently of the handler,
+  which is what the placement argument rests on.
+
+No migration — `RequestedByUserId` already existed, which is why this approval path was the one where the
+rule was three lines away. Nothing left HIS-180's `KnownWithoutAnApprover` list, because disposals were
+never on it.
+
+Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; `dotnet test` filtered
+`Disposal|ApproverIdentity` → **36 passed, 0 failed, 0 skipped** (Application) and **4 passed, 0 failed,
+0 skipped** (Domain — the filter matched nothing there before this task). **Checked by mutation**:
+disabling both branches fails **only** the new refusal test and leaves **28** passing, including the
+different-approver and no-requester cases and every pre-existing disposal test.
+
 ## HIS-189 · An acknowledgement now records who signed and who wrote it down, which are not the same person · 2026-09-24
 
 `DisciplinaryAction.AcknowledgeByEmployee(string acknowledgedBy, …)` stored the employee's signature on a
