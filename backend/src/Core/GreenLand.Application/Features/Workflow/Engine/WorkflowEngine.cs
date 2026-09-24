@@ -407,25 +407,61 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
         return Result.Success();
     }
 
-    /// <summary>Renders subject/body from the published version of a template code (in-app channel, "en" locale, NTF-TPL rules).</summary>
+    /// <summary>The locale a template is rendered in when the instance names none (NTF-TPL rules).</summary>
+    private const string DefaultTemplateLocale = "en";
+
+    /// <summary>
+    /// Renders subject/body from the published version of a template code, in the instance's locale
+    /// (in-app channel, NTF-TPL rules).
+    ///
+    /// <para>
+    /// <b>The locale used to be hard-coded to "en" (HIS-207).</b> The authoring surface takes a locale and
+    /// stores it, so an administrator could author and publish an Arabic template through the supported
+    /// command surface and nothing would ever render it. That contradicted the platform requirements
+    /// directly: <b>NTF-TPL-001</b> — <i>"Templates MUST have stable code, version, channel, locale …"</i> —
+    /// and §32, which makes <i>"Localization and language selection"</i> a responsibility of the notification
+    /// platform. The requirements' own worked example is a template code whose <i>"Arabic equivalent is
+    /// maintained as a separate localized template version."</i>
+    /// </para>
+    ///
+    /// <para>
+    /// <b>Where the locale comes from, and why there.</b> The instance context — the same free-form bag
+    /// <c>deepLink</c> is read from a few lines up. The requirements list <i>"Locale and preferred language"</i>
+    /// among the facts a workflow instance carries, and there is <b>no per-user preferred language anywhere
+    /// in this system</b> to read instead: <c>AppUser</c> has none, and <c>WorkflowNotificationPreference</c>
+    /// carries channel toggles only. Reading the context needs no new column, no migration and no new
+    /// authoring surface; inventing a user preference would have been all three, and a different task.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>Falling back rather than failing</b>: an instance that names a locale with no published template
+    /// falls back to <c>en</c>, so adding a locale to a context never silently stops notifications that
+    /// worked before. The failure message names both locales tried, because one that named only the fallback
+    /// would send a reader looking for the wrong template.
+    /// </para>
+    /// </summary>
     private async Task<Result<(string Subject, string Body)>> RenderFromTemplateAsync(
         string templateCode,
         Dictionary<string, string> context,
         CancellationToken cancellationToken)
     {
-        var version = await dbContext.WorkflowNotificationTemplates.AsNoTracking()
-            .Where(t => t.Code == templateCode && t.Channel == WorkflowNotificationChannel.InApp && t.Locale == "en")
-            .Join(dbContext.WorkflowNotificationTemplateVersions.AsNoTracking(),
-                template => template.Id,
-                v => v.TemplateId,
-                (template, v) => v)
-            .Where(v => v.Status == WorkflowTemplateStatus.Published)
-            .FirstOrDefaultAsync(cancellationToken);
+        var requested = NormaliseLocale(context.GetValueOrDefault("locale"));
+
+        var version = await PublishedInAppVersionAsync(templateCode, requested, cancellationToken);
+
+        if (version is null && requested != DefaultTemplateLocale)
+            version = await PublishedInAppVersionAsync(templateCode, DefaultTemplateLocale, cancellationToken);
 
         if (version is null)
+        {
+            var tried = requested == DefaultTemplateLocale
+                ? $"locale {DefaultTemplateLocale}"
+                : $"locale {requested}, and none for {DefaultTemplateLocale} either";
+
             return Result.Failure<(string, string)>(Error.Conflict(
                 "Workflow.TemplateNotPublished",
-                $"No published in-app template exists for code '{templateCode}' (locale en)."));
+                $"No published in-app template exists for code '{templateCode}' ({tried})."));
+        }
 
         // Only declared variables substitute (NTF-TPL-002); everything else stays literal.
         var allowed = context
@@ -434,6 +470,24 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
 
         return Result.Success((RenderTemplate(version.Subject, allowed), RenderTemplate(version.Body, allowed)));
     }
+
+    private Task<WorkflowNotificationTemplateVersion?> PublishedInAppVersionAsync(
+        string templateCode, string locale, CancellationToken cancellationToken) =>
+        dbContext.WorkflowNotificationTemplates.AsNoTracking()
+            .Where(t => t.Code == templateCode && t.Channel == WorkflowNotificationChannel.InApp && t.Locale == locale)
+            .Join(dbContext.WorkflowNotificationTemplateVersions.AsNoTracking(),
+                template => template.Id,
+                v => v.TemplateId,
+                (template, v) => v)
+            .Where(v => v.Status == WorkflowTemplateStatus.Published)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    /// <summary>
+    /// Matches how <see cref="WorkflowNotificationTemplate.Create"/> stores a locale — trimmed and
+    /// lower-cased — so a context saying "AR" or " ar " finds the template an administrator authored.
+    /// </summary>
+    private static string NormaliseLocale(string? locale) =>
+        string.IsNullOrWhiteSpace(locale) ? DefaultTemplateLocale : locale.Trim().ToLowerInvariant();
 
     private async Task NotifyInitiatorAsync(WorkflowInstance instance, string outcome, CancellationToken cancellationToken)
     {

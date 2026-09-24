@@ -3,6 +3,76 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-207 · An Arabic workflow template can actually render · 2026-09-24
+
+`WorkflowEngine.RenderFromTemplateAsync` filtered `t.Locale == "en"`, hard-coded. The authoring
+surface takes a locale and stores it — so an administrator could author and publish an Arabic template
+through the supported command surface and **nothing would ever render it**.
+
+It failed **loudly**, naming the locale in the error, and that is worth saying plainly: an administrator
+who read the message could diagnose the cause. This was a disagreement between two halves of the
+platform, not a silent swallow.
+
+### Which side moved, settled from the requirements rather than from taste
+
+The renderer's doc comment cites "NTF-TPL rules", and that document is in the repository. It settles the
+direction three times over:
+
+> **NTF-TPL-001** Templates MUST have stable code, version, channel, **locale**, subject/title, body and
+> allowed variable schema.
+
+> **§32 Notification Platform Responsibilities** … **Localization and language selection.**
+
+> *(the worked example)* Code: `HR_LEAVE_APPROVAL_REQUIRED` … **Arabic equivalent is maintained as a
+> separate localized template version.**
+
+**So (b) — refusing non-English at authoring time — would have contradicted the requirements directly.**
+The renderer moved.
+
+### Where the locale comes from, and why not from the user
+
+The **instance context** — the same free-form bag `deepLink` is already read from a few lines above. The
+requirements list *"Locale and preferred language"* among the facts a workflow instance carries, and
+**there is no per-user preferred language anywhere in this system** to read instead: `AppUser` has none,
+and `WorkflowNotificationPreference` carries channel toggles only. (`PreferredLanguage` exists on
+`Patient` — a different subject entirely.)
+
+Reading the context needs **no new column, no migration and no new authoring surface**. Inventing a user
+preference would have been all three, and a different task.
+
+### It falls back rather than failing
+
+An instance naming a locale with no published template falls back to `en`, so **adding a locale to a
+context can never silently stop notifications that worked before**. When neither exists the message names
+both locales tried — one naming only the fallback would send a reader looking for the wrong template.
+
+Lookup is trimmed and lower-cased to match how `WorkflowNotificationTemplate.Create` stores a locale, so a
+context saying `"AR"` finds the template an administrator authored.
+
+### The Email channel: a finding, not a fix
+
+**The requirements say Email is meant to have its own text.** NTF-TPL-001 makes channel a template
+dimension, and **NTF-TPL-003** says *"Rendering must safely escape content according to channel (HTML,
+plain text, push, SMS)"*. Today `WorkflowNotifier` creates an Email delivery carrying the **already-rendered
+in-app notification**, so there is no Email renderer at all.
+
+**That was not built here.** An Email renderer has to write different text into the delivery, and the
+delivery table is out of this task's scope. Recorded as a follow-up with the rule that governs it, rather
+than half-built.
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Features/Workflow/Engine/WorkflowEngine.cs`
+- `backend/tests/GreenLand.Application.Tests/Features/Workflow/WorkflowTemplateLocaleTests.cs` (new, 6 tests)
+
+The authoring surface, `WorkflowNotifier`'s preference and exemption logic, the delivery table and the
+in-app rendering itself are all **untouched**. No migration.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the task's filter → **6 passed, 0
+failed, 0 skipped**, and the whole workflow suite (`~Workflow`) → **142 passed, 0 failed, 0 skipped**,
+which is what shows the renderer change broke nothing that rendered before. **Checked by mutation**:
+hard-coding the locale back to `en` fails **4 of the 6** new tests; restored and re-run green.
+
 ## HIS-206 · "System-dispatched" is now a property of integration-event handlers, not a fact about one of them · 2026-09-24
 
 `InProcessIntegrationEventPublisher` re-raises inside the caller's transaction and request scope. So an
