@@ -3,6 +3,58 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-174 · The first-dose sweep declares how it is authorised, and the answer that would have looked right was an off switch · 2026-09-24
+
+`SweepFirstDosesCommand` carried no authorisation marker of any kind, so `AuthorizationBehavior` let **every
+authenticated user** execute it — and what it executes closes and escalates clinical records.
+`PermissionCoverageTests.EveryApplicationRequest_DeclaresHowItIsAuthorized` was failing on exactly that one
+type, one of the failures the owner's merge `84b825ff` brought in.
+
+### The declaration chosen, and why the obvious one was wrong
+
+**`ISystemDispatchedRequest`.** The sweep is sent from `FirstDoseSweepHostedService` inside a
+`BackgroundService` scope, where there is **no `HttpContext`**: `CurrentUserService.IsAuthenticated` reads
+`httpContextAccessor.HttpContext?.User?.Identity?.IsAuthenticated ?? false`, and `AuthorizationBehavior`
+returns `Auth.Unauthenticated` **before any permission is examined**.
+
+So giving this command an `IRequirePermission` would have made it **fail on every tick**, turned the coverage
+guard green, and stopped a clinical safety sweep with nothing anywhere reporting it. **The green guard is what
+would have made it dangerous** — the failure mode is not "the sweep is refused", it is "the sweep is refused
+and the test suite says the system is now more correct".
+
+### The doc comment that made the choice non-obvious, answered rather than ignored
+
+The command's own comment advertises it as *"idempotent, **callable on demand**, and testable without starting
+a host"* — and "callable on demand" is precisely the property that makes an undeclared command reachable. The
+comment now says what that phrase does and does not mean: **callable by a test or another server-side caller,
+not by a request.** If a pharmacist should ever be able to force a sweep, the pattern is a second,
+permission-gated command delegating to this one — as `RequestReservationExpirySweepCommand` does for
+`ExpireStaleReservationsCommand`. **Adding an endpoint is a different decision, and this marker does not
+authorise one.**
+
+### Whether anything routes it today
+
+**Nothing does.** The only non-test sender in the repository is `FirstDoseSweepHostedService:45`; there is no
+controller action, and the guard itself named no other type. That is a fact about today and **not a durable
+property** — it is why the marker matters: it is the thing that will refuse an endpoint added later without a
+gated wrapper, rather than silently accepting one.
+
+**No HTTP trigger was added.** The sweep runs every five minutes and is idempotent, so the most a
+forced run saves anyone is a few minutes' wait — not enough to justify a new endpoint nobody asked for.
+
+### Files
+
+`Features/Pharmacy/Doses/FirstDoseFeature.cs` — one marker on the declaration, and the reasoning in the doc
+comment beside it. **No migration, no test changes.**
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~PermissionCoverage"` — **Failed: 0, Passed: 2, Skipped: 0** (was Failed: 1). The 17
+`FirstDose` tests also pass, because the marker changes what the guard sees and nothing about what the sweep
+does.
+
 ## HIS-172 · The patient profile is six components instead of one 850-line page, and its stylesheet is back inside its budget · 2026-09-24
 
 `patient-profile.page.scss` compiled to **6.83 kB** against a **4 kB warning / 8 kB error** budget. The page
