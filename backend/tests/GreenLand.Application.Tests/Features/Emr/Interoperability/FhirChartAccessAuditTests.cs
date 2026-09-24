@@ -1,5 +1,6 @@
 using GreenLand.Application.Features.Emr.Patients.DTOs;
 using GreenLand.Application.Common.Constants;
+using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Emr.Interoperability.Queries.GetAllergyIntoleranceFhir;
 using GreenLand.Application.Features.Emr.Interoperability.Queries.GetConditionFhir;
 using GreenLand.Application.Features.Emr.Interoperability.Queries.GetEncounterFhir;
@@ -236,6 +237,113 @@ public class FhirChartAccessAuditTests : IDisposable
     }
 
     // ---- Harness -----------------------------------------------------------------------------------
+
+    // ---- The gate, across every door (HIS-187) ------------------------------------------------------
+
+    /// <summary>
+    /// The same five doors, as (name, a call that returns what the caller would actually get). The table
+    /// above discards the <c>Result</c> because auditing was its question; a gate test has to read it.
+    /// </summary>
+    private IEnumerable<(string Resource, Func<Ids, FakeCurrentUserService, Task<Result>> Read)> GatedDoors() =>
+    [
+        ("Patient", async (ids, caller) => await new GetPatientFhirQueryHandler(_fixture.DbContext, _audit, caller)
+            .Handle(new GetPatientFhirQuery(ids.PatientId), CancellationToken.None)),
+        ("Encounter", async (ids, caller) => await new GetEncounterFhirQueryHandler(_fixture.DbContext, _audit, caller)
+            .Handle(new GetEncounterFhirQuery(ids.EncounterId), CancellationToken.None)),
+        ("Condition", async (ids, caller) => await new GetConditionFhirQueryHandler(_fixture.DbContext, _audit, caller)
+            .Handle(new GetConditionFhirQuery(ids.DiagnosisId), CancellationToken.None)),
+        ("AllergyIntolerance", async (ids, caller) => await new GetAllergyIntoleranceFhirQueryHandler(_fixture.DbContext, _audit, caller)
+            .Handle(new GetAllergyIntoleranceFhirQuery(ids.AllergyId), CancellationToken.None)),
+        ("MedicationRequest", async (ids, caller) => await new GetMedicationRequestFhirQueryHandler(_fixture.DbContext, _audit, caller)
+            .Handle(new GetMedicationRequestFhirQuery(ids.MedicationOrderId), CancellationToken.None)),
+    ];
+
+    [Fact]
+    public async Task EveryFhirResource_RefusesAConfidentialPatient_ToACallerWithoutTheTier()
+    {
+        // HIS-177 gated Patient and its own escalation named what it left: "a confidential patient's
+        // demographics are protected at the FHIR door and their allergies, diagnoses, encounters and
+        // medication requests are not." This is that asymmetry closed, asserted door by door.
+        var ids = await SeedAsync(PatientConfidentialityLevel.Restricted);
+
+        foreach (var (resource, read) in GatedDoors())
+        {
+            _audit.Events.Clear();
+
+            var result = await read(ids, CallerWithoutTier());
+
+            Assert.True(result.IsFailure, $"{resource} served a Restricted patient to a caller with no tier.");
+            Assert.Equal("Patient.RestrictedAccessDenied", result.FirstError.Code);
+
+            // The refusal is the event an information-governance team goes looking for, so it is recorded --
+            // once, as a failure, naming this door and this resource.
+            var recorded = Assert.Single(_audit.Events);
+            Assert.Equal(AuditResults.Failure, recorded.Result);
+            Assert.Equal(ClinicalAuditEventTypes.SensitivePatientChartAccessed, recorded.EventType);
+            Assert.Contains("\"door\":\"fhir\"", recorded.Metadata);
+            Assert.Contains($"\"resourceType\":\"{resource}\"", recorded.Metadata);
+            Assert.Contains("RestrictedAccessDenied", recorded.Metadata);
+        }
+    }
+
+    [Fact]
+    public async Task EveryFhirResource_StillServesAConfidentialPatient_ToACallerWithTheTier()
+    {
+        // Not optional, and HIS-177 says why: "a gate that refused everybody would also have passed" a
+        // refusal-only test. This is the half that makes the other half mean something.
+        var ids = await SeedAsync(PatientConfidentialityLevel.Restricted);
+
+        foreach (var (resource, read) in GatedDoors())
+        {
+            _audit.Events.Clear();
+
+            var result = await read(ids, CallerWithTier());
+
+            Assert.True(result.IsSuccess, $"{resource} refused a caller who holds the tier.");
+
+            var recorded = Assert.Single(_audit.Events);
+            Assert.Equal(AuditResults.Success, recorded.Result);
+            Assert.Equal(ClinicalAuditEventTypes.SensitivePatientChartAccessed, recorded.EventType);
+        }
+    }
+
+    [Fact]
+    public async Task ANormalPatient_IsUnaffectedOnEveryDoor_EvenWithoutTheTier()
+    {
+        // The regression this kind of gate invites: refusing everybody, or refusing the ordinary case. A
+        // Normal patient never needed the tier and still does not.
+        var ids = await SeedAsync(PatientConfidentialityLevel.Normal);
+
+        foreach (var (resource, read) in GatedDoors())
+        {
+            _audit.Events.Clear();
+
+            var result = await read(ids, CallerWithoutTier());
+
+            Assert.True(result.IsSuccess, $"{resource} refused a Normal patient.");
+
+            var recorded = Assert.Single(_audit.Events);
+            Assert.Equal(ClinicalAuditEventTypes.PatientChartViewed, recorded.EventType);
+            Assert.Equal(AuditResults.Success, recorded.Result);
+        }
+    }
+
+    [Fact]
+    public async Task ASensitivePatientIsGatedToo_BecauseTheRuleIsNotRestrictedOnly()
+    {
+        // PatientConfidentialityGate.IsConfidential is "anything but Normal", which is HIS-149's rule. A
+        // gate that only knew about Restricted would leave Sensitive patients exportable, and the two
+        // levels are one decision.
+        var ids = await SeedAsync(PatientConfidentialityLevel.Sensitive);
+
+        foreach (var (resource, read) in GatedDoors())
+        {
+            var result = await read(ids, CallerWithoutTier());
+
+            Assert.True(result.IsFailure, $"{resource} served a Sensitive patient to a caller with no tier.");
+            Assert.Equal("Patient.RestrictedAccessDenied", result.FirstError.Code);
+        }
+    }
 
     private sealed record Ids(Guid PatientId, Guid EncounterId, Guid DiagnosisId, Guid AllergyId, Guid MedicationOrderId);
 

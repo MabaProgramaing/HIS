@@ -59,9 +59,17 @@ public sealed class GetConditionFhirQueryHandler(
             new FhirReference($"Encounter/{diagnosis.EncounterId}"),
             diagnosis.DiagnosedAt.ToString("O"));
 
-        await FhirChartAccessAudit.RecordAsync(
+        // Gated since HIS-187, through the same call that records the export: a confidential patient is
+        // refused here exactly as they are at the internal door, and the refusal is audited against
+        // this door by name. The resource above is built and discarded on a refusal -- nothing is
+        // disclosed, and the alternative (checking before mapping) would put the decision in a
+        // different place in each handler.
+        if (await FhirChartAccessAudit.GateAndRecordAsync(
             auditService, currentUser, diagnosis.PatientId, diagnosis.ConfidentialityLevel,
-            nameof(Diagnosis), diagnosis.Id, "Condition", cancellationToken);
+            nameof(Diagnosis), diagnosis.Id, "Condition", cancellationToken) is { } denied)
+        {
+            return Result.Failure<FhirCondition>(denied);
+        }
 
         return Result.Success(resource);
     }

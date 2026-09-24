@@ -1,3 +1,6 @@
+using GreenLand.Application.Features.Emr.Patients.DTOs;
+using GreenLand.Application.Common.Constants;
+using System.Reflection;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Emr.Interoperability;
@@ -168,6 +171,34 @@ public class FhirExportExpansionTests : IDisposable
         Assert.True(
             silent.Count == 0,
             "These FHIR handlers can export a patient's data without writing an audit row: " + string.Join(", ", silent));
+
+        // EXTENDED BY HIS-187, and this is what makes the same guard assert the GATE as well as the audit.
+        // Every one of those handlers records its export through FhirChartAccessAudit. HIS-187 fused the
+        // confidentiality check into that call, so there is no door that writes the access row and skips the
+        // check -- provided no second, non-gating door is ever added. That is the assertion below: any method
+        // on FhirChartAccessAudit whose name ends "RecordAsync" must hand back an Error to fail with.
+        //
+        // Written this way rather than as twelve behavioural gate tests because the twelve call sites now
+        // share one implementation; what each handler can still get wrong is failing to call it at all, which
+        // is what the IAuditService assertion above catches.
+        var recordingDoors = typeof(GetVitalsObservationFhirQueryHandler).Assembly
+            .GetType("GreenLand.Application.Features.Emr.Interoperability.FhirChartAccessAudit")!
+            .GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            .Where(method => method.Name.EndsWith("RecordAsync", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.NotEmpty(recordingDoors);
+
+        var ungated = recordingDoors
+            .Where(method => method.ReturnType != typeof(Task<Error>))
+            .Select(method => method.Name)
+            .ToList();
+
+        Assert.True(
+            ungated.Count == 0,
+            "These FhirChartAccessAudit methods record a chart access without returning an Error for the "
+            + "caller to refuse with, so a handler could audit an export it never gated: "
+            + string.Join(", ", ungated));
     }
 
     [Fact]
@@ -190,6 +221,64 @@ public class FhirExportExpansionTests : IDisposable
         Assert.Equal(_patient.Id, recorded.PatientId);
         Assert.Contains("\"door\":\"fhir\"", recorded.Metadata);
         Assert.Contains("Observation", recorded.Metadata);
+    }
+
+    [Fact]
+    public async Task AVitalsExport_IsRefusedForAConfidentialPatient_AndTheRefusalIsAudited()
+    {
+        // The five original FHIR doors are gated door-by-door in FhirChartAccessAuditTests. This is the
+        // other family -- the eight handlers HIS-178 added, which share this file -- so the gate is shown
+        // working on a handler from each rather than on one and by construction on the other twelve.
+        // Re-read rather than reclassifying the constructor's own instance: that one was detached by
+        // ChangeTracker.Clear(), so SaveChanges on it persists nothing and the gate -- which reads the
+        // level back out of the database -- would see Normal. The first run of this test failed exactly
+        // there, which is the useful kind of failure: it proved the gate reads the stored value.
+        var tracked = _fixture.DbContext.Patients.Single(x => x.Id == _patient.Id);
+        tracked.ClassifyConfidentiality(PatientConfidentialityLevel.Restricted);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var vitals = VitalSigns.Create(
+            _patient.Id, _encounter.Id, _user.Id, DateTimeOffset.UtcNow, temperatureCelsius: 37.2m);
+        _fixture.DbContext.VitalSigns.Add(vitals);
+        await _fixture.DbContext.SaveChangesAsync();
+
+        var audit = new FakeAuditService();
+
+        // Spelled out rather than the file's default caller: FakeCurrentUserService.HasPermission answers
+        // true when GrantedPermissions is null, so the default holds every permission there is and a
+        // refusal test built on it would pass for the wrong reason (HIS-177 caught exactly that).
+        var withoutTier = new FakeCurrentUserService
+        {
+            UserId = Guid.NewGuid(),
+            GrantedPermissions = ["emr:observations:read"],
+        };
+
+        var refused = await new GetVitalsObservationFhirQueryHandler(_fixture.DbContext, audit, withoutTier)
+            .Handle(new GetVitalsObservationFhirQuery(vitals.Id), CancellationToken.None);
+
+        Assert.True(refused.IsFailure);
+        Assert.Equal("Patient.RestrictedAccessDenied", refused.FirstError.Code);
+
+        var denial = Assert.Single(audit.Events);
+        Assert.Equal(AuditResults.Failure, denial.Result);
+        Assert.Contains("\"resourceType\":\"Observation\"", denial.Metadata);
+
+        // And the caller who holds the tier still gets it, because a gate that refused everybody would
+        // have passed the assertion above.
+        var withTier = new FakeCurrentUserService
+        {
+            UserId = Guid.NewGuid(),
+            GrantedPermissions = ["emr:observations:read", PatientDto.RestrictedPermissionCode],
+        };
+
+        audit.Events.Clear();
+
+        var served = await new GetVitalsObservationFhirQueryHandler(_fixture.DbContext, audit, withTier)
+            .Handle(new GetVitalsObservationFhirQuery(vitals.Id), CancellationToken.None);
+
+        Assert.True(served.IsSuccess, served.IsFailure ? served.FirstError.Message : null);
+        Assert.Equal(AuditResults.Success, Assert.Single(audit.Events).Result);
     }
 
     [Fact]

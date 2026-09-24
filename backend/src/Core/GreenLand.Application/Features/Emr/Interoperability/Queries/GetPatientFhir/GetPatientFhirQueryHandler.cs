@@ -28,6 +28,13 @@ namespace GreenLand.Application.Features.Emr.Interoperability.Queries.GetPatient
 /// <see cref="PatientConfidentialityGate"/>'s, not a second copy of it: two doors that decide the same
 /// question must not each hold their own answer, which is the whole reason this bypass existed.
 /// </para>
+///
+/// <para>
+/// <b>Since HIS-187 the check arrives through the audit door.</b> Twelve sibling FHIR routes needed the
+/// same gate, and <c>FhirChartAccessAudit.GateAndRecordAsync</c> now does both — so a handler cannot record
+/// an export without having gated it. This route reads the same as the others rather than being the one
+/// that spells the pair out.
+/// </para>
 /// </summary>
 public sealed class GetPatientFhirQueryHandler(
     IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
@@ -59,15 +66,6 @@ public sealed class GetPatientFhirQueryHandler(
 
         if (patient is null)
             return Result.Failure<FhirPatient>(Error.NotFound("Patient.NotFound", $"Patient '{request.Id}' was not found."));
-
-        // Before any resource is built: the refusal is recorded against this door by name, so "refused at
-        // the internal API, tried at FHIR" is answerable from the trail.
-        var denial = await PatientConfidentialityGate.CheckAsync(
-            auditService, currentUser, patient.Id, patient.ConfidentialityLevel.ToString(), cancellationToken,
-            door: "fhir", fhirResourceType: "Patient");
-
-        if (denial is { } forbidden)
-            return Result.Failure<FhirPatient>(forbidden);
 
         var identifiers = new List<FhirIdentifier> { new("urn:greenland-his:mrn", patient.Mrn) };
 
@@ -107,9 +105,17 @@ public sealed class GetPatientFhirQueryHandler(
             telecom,
             address);
 
-        await FhirChartAccessAudit.RecordAsync(
-            auditService, currentUser, patient.Id, patient.ConfidentialityLevel,
-            nameof(Patient), patient.Id, "Patient", cancellationToken);
+        // One call, gate and record together (HIS-187). This route was gated by HIS-177 with an explicit
+        // PatientConfidentialityGate call and audited with a second one; the twelve other FHIR routes needed
+        // the same check, and fusing it into the audit door is what stops a thirteenth route from being able
+        // to record an export it never gated. The check, the denial row and the error are HIS-177's,
+        // unchanged -- only the number of call sites moved.
+        if (await FhirChartAccessAudit.GateAndRecordAsync(
+                auditService, currentUser, patient.Id, patient.ConfidentialityLevel,
+                nameof(Patient), patient.Id, "Patient", cancellationToken) is { } denied)
+        {
+            return Result.Failure<FhirPatient>(denied);
+        }
 
         return Result.Success(resource);
     }

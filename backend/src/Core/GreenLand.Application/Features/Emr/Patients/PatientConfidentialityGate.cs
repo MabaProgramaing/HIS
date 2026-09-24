@@ -47,6 +47,24 @@ internal static class PatientConfidentialityGate
     /// <param name="door">Which surface asked — omitted for the internal API, <c>"fhir"</c> for the
     /// interoperability door. Recorded in the metadata so "refused at one door, tried at another" is
     /// answerable from the trail, which is the question that made this gate necessary.</param>
+    /// <summary>
+    /// The enum overload, added when the population went from two callers to thirteen (HIS-187). Every FHIR
+    /// handler holds the level as the enum; only the internal DTO holds it as a string, so converting at
+    /// each call site would have put <c>.ToString()</c> in twelve places to suit the one caller that needs
+    /// it.
+    /// </summary>
+    internal static Task<Error?> CheckAsync(
+        IAuditService auditService,
+        ICurrentUserService currentUser,
+        Guid patientId,
+        PatientConfidentialityLevel confidentialityLevel,
+        CancellationToken cancellationToken,
+        string? door = null,
+        string? fhirResourceType = null) =>
+        CheckAsync(
+            auditService, currentUser, patientId, confidentialityLevel.ToString(), cancellationToken,
+            door, fhirResourceType);
+
     internal static async Task<Error?> CheckAsync(
         IAuditService auditService,
         ICurrentUserService currentUser,

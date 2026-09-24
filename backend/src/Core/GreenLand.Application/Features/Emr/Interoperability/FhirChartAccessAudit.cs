@@ -1,5 +1,7 @@
 using GreenLand.Application.Common.Constants;
 using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Emr.Patients;
 using GreenLand.Domain.Entities.Emr;
 using Microsoft.EntityFrameworkCore;
 
@@ -50,12 +52,39 @@ internal static class FhirChartAccessAudit
             .Select(p => p.ConfidentialityLevel)
             .FirstOrDefaultAsync(cancellationToken);
 
+    /// <summary>
+    /// Decides whether this caller may have the resource, and records what happened either way (HIS-187).
+    ///
+    /// <para>
+    /// <b>Why gating and auditing are one call rather than two.</b> HIS-177 gated the <c>Patient</c> route
+    /// and its own escalation recorded the asymmetry it left: a confidential patient's demographics were
+    /// refused at the FHIR door while their allergies, diagnoses, encounters and medication requests were
+    /// not. Twelve handlers needed the same check, and twelve explicit calls would be <b>twelve places a
+    /// thirteenth route can forget</b> — the shape HIS-177's own meta-finding warns about.
+    /// </para>
+    ///
+    /// <para>
+    /// HIS-178 had already made every one of these handlers call <b>this method</b> to record the export.
+    /// Fusing the gate into it means <b>a handler cannot audit an export without also gating it</b>: there
+    /// is no door that writes the access row and skips the check, because there is only one door. The
+    /// reflection guard that asserts every handler takes <see cref="IAuditService"/> therefore now asserts
+    /// the gate as well, by construction rather than by inspection.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>Returns the error to fail with, or null to proceed</b> — an <see cref="Error"/> rather than a
+    /// <c>Result</c> because each caller returns a different FHIR payload type, the same reason
+    /// <see cref="PatientConfidentialityGate.CheckAsync(IAuditService, ICurrentUserService, Guid, string, CancellationToken, string?, string?)"/>
+    /// does. The refusal is audited by the gate before it comes back, so a refused attempt on a
+    /// colleague's chart is in the trail whichever resource was asked for.
+    /// </para>
+    /// </summary>
     /// <param name="entityType">The internal entity read, e.g. <c>nameof(Encounter)</c> — kept consistent
     /// with the rest of the audit trail rather than switched to the FHIR name.</param>
     /// <param name="fhirResourceType">The FHIR resource it was served as. Recorded in metadata alongside
     /// the door, so "the same chart, read twice, through two doors" is answerable from the trail — which
-    /// is the question this task exists to make askable.</param>
-    internal static Task RecordAsync(
+    /// is the question HIS-152 existed to make askable.</param>
+    internal static async Task<Error?> GateAndRecordAsync(
         IAuditService auditService,
         ICurrentUserService currentUser,
         Guid patientId,
@@ -63,8 +92,16 @@ internal static class FhirChartAccessAudit
         string entityType,
         Guid entityId,
         string fhirResourceType,
-        CancellationToken cancellationToken) =>
-        auditService.RecordAsync(
+        CancellationToken cancellationToken)
+    {
+        var denial = await PatientConfidentialityGate.CheckAsync(
+            auditService, currentUser, patientId, confidentialityLevel, cancellationToken,
+            door: "fhir", fhirResourceType: fhirResourceType);
+
+        if (denial is { } forbidden)
+            return forbidden;
+
+        await auditService.RecordAsync(
             confidentialityLevel == PatientConfidentialityLevel.Normal
                 ? ClinicalAuditEventTypes.PatientChartViewed
                 : ClinicalAuditEventTypes.SensitivePatientChartAccessed,
@@ -76,4 +113,7 @@ internal static class FhirChartAccessAudit
             entityId: entityId,
             metadata: $"{{\"door\":\"fhir\",\"resourceType\":\"{fhirResourceType}\"}}",
             cancellationToken: cancellationToken);
+
+        return null;
+    }
 }

@@ -3,6 +3,82 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-187 · Every FHIR route refuses a confidential patient, through the door that already audits them · 2026-09-24
+
+HIS-177 gated `Patient` and said plainly what it left behind: *"a confidential patient's demographics are
+protected at the FHIR door and their allergies, diagnoses, encounters and medication requests are not."*
+HIS-178 then measured the surface and found the gap was not four routes but **twelve**.
+
+### The population, and what was actually ungated
+
+**13 `*FhirQueryHandler` types plus the summary bundle**, which is HIS-178's reflection guard's own
+population. Two were already settled: `Patient` (HIS-177) and `Patient/{id}/summary`, which inherits
+the gate because its first delegated send is `GetPatientFhirQuery`. **That left 12 handlers returning a
+confidential patient's clinical data to anyone holding the base permission** — vitals, labs, immunisations,
+procedures, pathology, imaging, administrations, documents, and the four HIS-177 named.
+
+### The shape chosen: gate and audit are now one call
+
+The task asked for a structural choice and for the reasoning to be recorded. **Twelve explicit gate calls
+was the shape rejected** — it is twelve places a thirteenth route can forget, which is exactly the
+failure HIS-177's own meta-finding warns about.
+
+What made a better shape available is that **HIS-178 had already made all thirteen handlers call one
+method** to record the export. Fusing the check into it gives
+`FhirChartAccessAudit.GateAndRecordAsync`: it decides, audits the refusal or the access, and hands back
+an `Error?`. **A handler can no longer audit an export without gating it, because there is only one
+door.** `GetPatientFhirQueryHandler` collapsed its HIS-177 pair into that same call — same check, same
+denial row, same error, one call site instead of two.
+
+**What would have to be true for explicit calls to be better:** if some FHIR route ever needed to audit
+an export *without* the confidentiality check — a de-identified or consented-research export, say — the
+fusion would be in the way, and the honest response then is a second named door with its own reason, not
+an optional parameter on this one.
+
+### The guard was extended, not duplicated
+
+The task said to extend HIS-178's reflection guard if it existed rather than write a second one.
+`EveryFhirQueryHandler_TakesTheAuditService_SoNoneOfThemCanExportSilently` now also asserts that **every
+method on `FhirChartAccessAudit` whose name ends `RecordAsync` returns `Task<Error>`** — so a future
+non-gating door fails the build. That is what carries the twelve handlers: the existing assertion proves
+each one takes the audit service, and this one proves the audit service cannot be used without gating.
+
+### Tests, and the trap they avoid
+
+Four new table-driven tests run across **all five original doors** (refused without the tier; served with
+it; a `Normal` patient unaffected; `Sensitive` gated as well as `Restricted`), plus one end-to-end
+test on a handler from the **expansion family** so neither family rests on construction alone.
+
+Every one uses an **explicitly permissioned caller**. `FakeCurrentUserService.HasPermission` answers
+`true` when `GrantedPermissions` is null, so the default caller holds every permission there is and a
+refusal test built on it would pass for the wrong reason — the trap HIS-177 caught and named.
+
+**Checked by mutation.** Forcing the gate to never refuse fails **5** tests — the three new refusal tests
+and HIS-177's two — while **52 pass**, including every audit test, the 14-of-14 guard and the whole-chart
+bundle row. Gate tests fail, surrounding audit tests hold: exactly the split the acceptance asked to see.
+
+### The new boundary, stated as plainly as HIS-177 stated the old one
+
+**Gated at the FHIR door:** every route that returns patient-linked clinical data — Patient, Encounter,
+Condition, AllergyIntolerance, MedicationRequest, Observation (vitals and labs), Immunization, Procedure,
+DiagnosticReport (pathology and imaging), MedicationAdministration, DocumentReference, and the summary
+bundle by inheritance. **Not gated, and out of scope here:** the internal non-FHIR duplicates HIS-177
+escalated — 256 files project a patient name or MRN without consulting the tier, which is a policy
+question nobody has written down.
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Features/Emr/Interoperability/FhirChartAccessAudit.cs` — the
+  fused door.
+- `.../Features/Emr/Patients/PatientConfidentialityGate.cs` — an enum overload, so twelve call sites do
+  not each write `.ToString()` to suit the one caller that holds the level as a string.
+- `.../Interoperability/FhirExportExpansionFeature.cs` (8 handlers), the four `Queries/Get*Fhir/`
+  handlers, and `GetPatientFhirQueryHandler.cs`.
+- `backend/tests/.../FhirChartAccessAuditTests.cs`, `.../FhirExportExpansionTests.cs`.
+
+No migration. Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; `dotnet test` filtered
+`Fhir|Confidential` → **57 passed, 0 failed, 0 skipped**.
+
 ## HIS-186 · Two counts nobody could take from outside the build, and the guards that keep them · 2026-09-24
 
 Two questions had been banked because neither could be answered by grep. Asked of the **built assembly**:

@@ -324,10 +324,18 @@ public sealed class GetVitalsObservationFhirQueryHandler(
 
         var resource = FhirExportMappers.MapVitals(vitals);
 
-        await FhirChartAccessAudit.RecordAsync(
+        // Gated since HIS-187, through the same call that records the export: a confidential patient is
+        // refused here exactly as they are at the internal door, and the refusal is audited against
+        // this door by name. The resource above is built and discarded on a refusal -- nothing is
+        // disclosed, and the alternative (checking before mapping) would put the decision in a
+        // different place in each handler.
+        if (await FhirChartAccessAudit.GateAndRecordAsync(
             auditService, currentUser, vitals.PatientId,
             await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, vitals.PatientId, cancellationToken),
-            nameof(VitalSigns), vitals.Id, "Observation", cancellationToken);
+            nameof(VitalSigns), vitals.Id, "Observation", cancellationToken) is { } denied)
+        {
+            return Result.Failure<FhirObservation>(denied);
+        }
 
         return Result.Success(resource);
     }
@@ -346,10 +354,14 @@ public sealed class GetLabObservationFhirQueryHandler(
 
         var codes = await FhirExportMappers.LabCodesAsync(dbContext, [lab], cancellationToken);
 
-        await FhirChartAccessAudit.RecordAsync(
+        // Gated since HIS-187, through the same call that records the export.
+        if (await FhirChartAccessAudit.GateAndRecordAsync(
             auditService, currentUser, lab.PatientId,
             await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, lab.PatientId, cancellationToken),
-            nameof(LaboratoryResult), lab.Id, "Observation", cancellationToken);
+            nameof(LaboratoryResult), lab.Id, "Observation", cancellationToken) is { } denied)
+        {
+            return Result.Failure<FhirObservation>(denied);
+        }
 
         return Result.Success(FhirExportMappers.MapLab(lab, FhirExportMappers.For(codes, lab.LabTestDefinitionId)));
     }
@@ -368,10 +380,14 @@ public sealed class GetImmunizationFhirQueryHandler(
 
         var codes = await FhirExportMappers.VaccineCodesAsync(dbContext, [immunization], cancellationToken);
 
-        await FhirChartAccessAudit.RecordAsync(
+        // Gated since HIS-187, through the same call that records the export.
+        if (await FhirChartAccessAudit.GateAndRecordAsync(
             auditService, currentUser, immunization.PatientId,
             await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, immunization.PatientId, cancellationToken),
-            nameof(Immunization), immunization.Id, "Immunization", cancellationToken);
+            nameof(Immunization), immunization.Id, "Immunization", cancellationToken) is { } denied)
+        {
+            return Result.Failure<FhirImmunization>(denied);
+        }
 
         return Result.Success(FhirExportMappers.MapImmunization(immunization, FhirExportMappers.For(codes, immunization.VaccineItemId)));
     }
@@ -390,10 +406,14 @@ public sealed class GetProcedureFhirQueryHandler(
 
         var codes = await FhirExportMappers.ProcedureCodesAsync(dbContext, [procedure], cancellationToken);
 
-        await FhirChartAccessAudit.RecordAsync(
+        // Gated since HIS-187, through the same call that records the export.
+        if (await FhirChartAccessAudit.GateAndRecordAsync(
             auditService, currentUser, procedure.PatientId,
             await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, procedure.PatientId, cancellationToken),
-            nameof(ProcedureRecord), procedure.Id, "Procedure", cancellationToken);
+            nameof(ProcedureRecord), procedure.Id, "Procedure", cancellationToken) is { } denied)
+        {
+            return Result.Failure<FhirProcedure>(denied);
+        }
 
         return Result.Success(FhirExportMappers.MapProcedure(procedure, FhirExportMappers.For(codes, procedure.ProcedureDefinitionId)));
     }
@@ -410,10 +430,14 @@ public sealed class GetPathologyDiagnosticReportFhirQueryHandler(
         if (report is null)
             return Result.Failure<FhirDiagnosticReport>(Error.NotFound("PathologyReport.NotFound", $"Pathology report '{request.Id}' was not found."));
 
-        await FhirChartAccessAudit.RecordAsync(
+        // Gated since HIS-187, through the same call that records the export.
+        if (await FhirChartAccessAudit.GateAndRecordAsync(
             auditService, currentUser, report.PatientId,
             await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, report.PatientId, cancellationToken),
-            nameof(PathologyReport), report.Id, "DiagnosticReport", cancellationToken);
+            nameof(PathologyReport), report.Id, "DiagnosticReport", cancellationToken) is { } denied)
+        {
+            return Result.Failure<FhirDiagnosticReport>(denied);
+        }
 
         return Result.Success(FhirExportMappers.MapPathology(report));
     }
@@ -430,10 +454,14 @@ public sealed class GetImagingDiagnosticReportFhirQueryHandler(
         if (study is null)
             return Result.Failure<FhirDiagnosticReport>(Error.NotFound("ImagingStudy.NotFound", $"Imaging study '{request.Id}' was not found."));
 
-        await FhirChartAccessAudit.RecordAsync(
+        // Gated since HIS-187, through the same call that records the export.
+        if (await FhirChartAccessAudit.GateAndRecordAsync(
             auditService, currentUser, study.PatientId,
             await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, study.PatientId, cancellationToken),
-            nameof(ImagingStudy), study.Id, "DiagnosticReport", cancellationToken);
+            nameof(ImagingStudy), study.Id, "DiagnosticReport", cancellationToken) is { } denied)
+        {
+            return Result.Failure<FhirDiagnosticReport>(denied);
+        }
 
         return Result.Success(FhirExportMappers.MapImaging(study));
     }
@@ -455,10 +483,14 @@ public sealed class GetMedicationAdministrationFhirQueryHandler(
 
         // Audited even when the mapping itself fails: the row was read out of the database either way, and
         // the trail records what was looked at rather than what was successfully serialised.
-        await FhirChartAccessAudit.RecordAsync(
+        // Gated since HIS-187, through the same call that records the export.
+        if (await FhirChartAccessAudit.GateAndRecordAsync(
             auditService, currentUser, administration.PatientId,
             await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, administration.PatientId, cancellationToken),
-            nameof(MedicationAdministration), administration.Id, "MedicationAdministration", cancellationToken);
+            nameof(MedicationAdministration), administration.Id, "MedicationAdministration", cancellationToken) is { } denied)
+        {
+            return Result.Failure<FhirMedicationAdministration>(denied);
+        }
 
         return mapped;
     }
@@ -475,10 +507,14 @@ public sealed class GetDocumentReferenceFhirQueryHandler(
         if (document is null)
             return Result.Failure<FhirDocumentReference>(Error.NotFound("ClinicalDocument.NotFound", $"Document '{request.Id}' was not found."));
 
-        await FhirChartAccessAudit.RecordAsync(
+        // Gated since HIS-187, through the same call that records the export.
+        if (await FhirChartAccessAudit.GateAndRecordAsync(
             auditService, currentUser, document.PatientId,
             await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, document.PatientId, cancellationToken),
-            nameof(ClinicalDocument), document.Id, "DocumentReference", cancellationToken);
+            nameof(ClinicalDocument), document.Id, "DocumentReference", cancellationToken) is { } denied)
+        {
+            return Result.Failure<FhirDocumentReference>(denied);
+        }
 
         return Result.Success(FhirExportMappers.MapDocument(document));
     }

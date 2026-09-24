@@ -61,9 +61,17 @@ public sealed class GetAllergyIntoleranceFhirQueryHandler(
             allergy.OnsetDate?.ToString("yyyy-MM-dd"),
             [new FhirAllergyReaction(allergy.ReactionDescription, ToFhirSeverity(allergy.Severity))]);
 
-        await FhirChartAccessAudit.RecordAsync(
+        // Gated since HIS-187, through the same call that records the export: a confidential patient is
+        // refused here exactly as they are at the internal door, and the refusal is audited against
+        // this door by name. The resource above is built and discarded on a refusal -- nothing is
+        // disclosed, and the alternative (checking before mapping) would put the decision in a
+        // different place in each handler.
+        if (await FhirChartAccessAudit.GateAndRecordAsync(
             auditService, currentUser, allergy.PatientId, allergy.ConfidentialityLevel,
-            nameof(Allergy), allergy.Id, "AllergyIntolerance", cancellationToken);
+            nameof(Allergy), allergy.Id, "AllergyIntolerance", cancellationToken) is { } denied)
+        {
+            return Result.Failure<FhirAllergyIntolerance>(denied);
+        }
 
         return Result.Success(resource);
     }
