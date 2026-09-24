@@ -16,6 +16,7 @@ using GreenLand.Infrastructure.Services;
 using GreenLand.Persistence;
 using GreenLand.Persistence.Seed;
 using Hangfire;
+using Hangfire.Dashboard;
 using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
@@ -362,7 +363,14 @@ try
         Predicate = check => check.Tags.Contains("ready")
     }).AllowAnonymous();
 
-    app.UseHangfireDashboard("/hangfire");
+    // The dashboard exposes eleven recurring jobs' arguments, history and trigger/requeue/delete
+    // controls, and was mounted with no options at all (HIS-203). The application's FallbackPolicy does not
+    // reach it: that governs endpoints routed through ASP.NET authorization, and this is middleware with
+    // its own mechanism.
+    app.UseHangfireDashboard("/hangfire", new DashboardOptions
+    {
+        Authorization = [new HangfireDashboardAuthorizationFilter()],
+    });
 
     app.Run();
 }

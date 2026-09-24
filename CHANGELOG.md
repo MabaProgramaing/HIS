@@ -3,6 +3,70 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-203 · The Hangfire dashboard is behind an authorization filter · 2026-09-24
+
+`app.UseHangfireDashboard("/hangfire")` was mounted with **no `DashboardOptions` and no filter**, and no
+`IDashboardAuthorizationFilter` existed anywhere in the backend. **The application's own
+`FallbackPolicy = RequireAuthenticatedUser()` does not reach it** — that governs endpoints routed through
+ASP.NET authorization, while `UseHangfireDashboard` is middleware with its own mechanism
+(`DashboardOptions.Authorization`).
+
+The dashboard is not empty: **eleven recurring jobs**, whose arguments, history and
+**trigger/requeue/delete controls** it exposes.
+
+### The contrast is the point
+
+This module's endpoint surface is exemplary — **312 controllers all `[Authorize]`**, every
+`[AllowAnonymous]` in `AuthController` with an inline justification, and a closed-by-default fallback.
+One middleware mount was outside all of it.
+
+### The sibling's shape does not transfer, and that had to be measured
+
+The model named for this task gates on `user.IsInRole(...)`. **HIS's `JwtTokenService` puts permission
+claims in the token and no role claims at all**, so `IsInRole` would be false for everybody — a filter that
+looked like a policy and was a locked door. The filter gates on a **permission claim** instead.
+
+### Which permission, and the gap that is reported rather than filled
+
+`admin:audit:read`. It is held by exactly **Technical Administrator** — whose own description is *"service/
+infrastructure configuration as assigned"* — plus **Administrator**, which receives every seeded permission.
+That is precisely the intended audience and nobody else.
+
+**It is not a clean fit and that is not glossed.** The catalogue's nine `admin:*` codes are about users,
+roles and the audit trail; **there is no code for background jobs or system operations**. A surface that can
+trigger, requeue and delete jobs is write-grade, gated here on a read-grade grant. A dedicated
+`admin:jobs:manage` would say what it means — **recommended, not invented**, since inventing one was
+outside this task.
+
+### It fails closed, and the consequence is stated
+
+The access token is a **bearer token** — only the refresh token is a cookie, and the JWT handler has no
+`OnMessageReceived` reading one — so **a browser navigating to `/hangfire` presents no credentials and is
+refused.** The dashboard is therefore unreachable from a browser until somebody adds a token-bearing path.
+
+That is the right default rather than an oversight: refusing everyone is strictly safer than today's
+"whoever reaches the port", and the alternative is inventing an authentication route nobody asked for.
+
+### Files
+
+- `backend/src/Presentation/GreenLand.API/Middleware/HangfireDashboardAuthorizationFilter.cs` (new)
+- `backend/src/Presentation/GreenLand.API/Program.cs` (the mount)
+- `backend/tests/GreenLand.API.Tests/Middleware/HangfireDashboardAuthorizationTests.cs` (new, 6 tests)
+
+The policy is a `static bool IsAuthorized(ClaimsPrincipal?)` that `Authorize` delegates to:
+`DashboardContext` is abstract and the concrete one wants running job storage, so a test going through
+`Authorize` would be testing Hangfire's wiring rather than this rule. Nothing else changed — the fallback
+policy, the eight `AuthController` exemptions, the two health probes and the deployment edge are all
+untouched.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**. **The task's Verify filter cannot reach
+these tests** — it runs `GreenLand.Application.Tests`, and only `GreenLand.API` references Hangfire, so the
+filter and its tests can only live in `GreenLand.API.Tests`. Both were run: the task's filter → **26 passed,
+0 failed, 0 skipped** (pre-existing dashboard tests), and the same filter over `GreenLand.API.Tests` →
+**6 passed**, with the whole project at **65 passed, 0 failed, 0 skipped** (59 before). **Checked by
+mutation**: making the filter return `true` fails **4 of the 6** — every refusal case; restored and re-run
+green.
+
 ## HIS-199 · A product can be declared non-returnable, and a narrow-index one un-substitutable · 2026-09-24
 
 `MedicationProduct.SetReturnable` had **zero callers anywhere** — not production, not tests — and
