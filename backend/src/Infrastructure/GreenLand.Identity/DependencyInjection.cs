@@ -12,10 +12,38 @@ namespace GreenLand.Identity;
 
 public static class DependencyInjection
 {
+    /// <summary>
+    /// The shortest signing secret this application will start with (HIS-185). 256 bits, because that is
+    /// HMAC-SHA256's key size; see the check in <see cref="AddIdentity"/> for why it is counted in
+    /// characters.
+    /// </summary>
+    public const int MinimumJwtSecretLength = 32;
+
     public static IServiceCollection AddIdentity(this IServiceCollection services, IConfiguration configuration)
     {
         var jwtSettings = configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
             ?? throw new InvalidOperationException("Jwt configuration section is missing.");
+
+        // Presence was already enforced twice -- the null check above, and JwtSettings declaring Issuer,
+        // Audience and Secret as `required`, so the binder refuses a present-but-incomplete section. What
+        // nothing checked was whether the secret is long enough to be worth signing with: a six-character
+        // secret started the application normally (HIS-185).
+        //
+        // 32 is not a taste: tokens are signed HS256 (JwtTokenService), and HMAC-SHA256's key is a
+        // 256-bit = 32-byte quantity. A shorter key is zero-padded to that length, so the entropy it
+        // advertises is not the entropy it has. Both sibling products landed on the same number.
+        //
+        // Characters rather than bytes, deliberately and conservatively: Encoding.UTF8.GetBytes turns a
+        // non-ASCII character into more than one byte, so a secret passing this is at least 32 bytes and
+        // possibly more. The error message names the number, because a failure a deployer cannot act on
+        // is the reason to state it.
+        if (jwtSettings.Secret.Length < MinimumJwtSecretLength)
+        {
+            throw new InvalidOperationException(
+                $"Jwt:Secret must be at least {MinimumJwtSecretLength} characters; it is "
+                + $"{jwtSettings.Secret.Length}. Tokens are signed with HMAC-SHA256, whose key is 256 bits, "
+                + "so a shorter secret is padded and provides less protection than its length suggests.");
+        }
 
         services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
 

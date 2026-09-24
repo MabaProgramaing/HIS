@@ -3,6 +3,58 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-185 · The JWT signing secret is now checked for strength, not just for presence · 2026-09-24
+
+Presence was enforced twice — the null check on the bound section, and `JwtSettings` declaring
+`Issuer`, `Audience` and `Secret` as `required`, so the binder refuses a present-but-incomplete
+section. Nothing checked **length**: a six-character secret started the application normally.
+
+### Why 32
+
+Not taste, and not copied for company: tokens are signed **HS256** (`JwtTokenService`), and
+HMAC-SHA256’s key is a 256-bit — 32-byte — quantity. A shorter key is zero-padded to that length, so the
+entropy it advertises is not the entropy it has. Both sibling products landed on the same number, which is
+corroboration rather than the reason.
+
+**Characters rather than bytes**, deliberately: `Encoding.UTF8.GetBytes` turns a non-ASCII character into
+more than one byte, so a secret that passes this check is at least 32 bytes and possibly more. Counting
+characters errs toward refusing something acceptable rather than accepting something weak.
+
+**The message names the number** and the length it got, because a failure a deployer cannot act on is the
+reason to state it. The test asserts the message, not only the throw.
+
+### A correction to the task’s premise, which its own acceptance asked to be re-checked
+
+The block said *"`appsettings.json` ships `Jwt` with … **NO `Secret` at all**"*, concluded that HIS closes
+the still-the-dev-key hole **by omission**, and put a default-value check out of scope on that basis.
+
+**There is a shipped secret**: `appsettings.Development.json` carries
+`"dev-only-local-secret-key-do-not-use-in-production-32chars-min"` (62 characters), and `git log -S`
+dates it to **2026-08-23**, a month before the block was written — so the survey missed the file rather
+than the file changing under it.
+
+What this changes: the hole is closed **by the environment gate**, not by omission —
+`appsettings.Development.json` loads only when `ASPNETCORE_ENVIRONMENT=Development`. That is weaker
+than "there is nothing to leave behind", and it is exactly the condition the siblings’ default-key guards
+exist for. **No default-value check was added**, because the block put it out of scope and one task should
+not quietly widen on a premise correction; it is recorded as a follow-up with the evidence instead.
+
+### Files
+
+- `backend/src/Infrastructure/GreenLand.Identity/DependencyInjection.cs` — the check, inline where
+  presence is already enforced, plus `MinimumJwtSecretLength` so the check and the message cannot
+  disagree. No shared guard was extracted: HIS signs in one place, and CuraTrack’s resolver exists because
+  it has two services that sign.
+- `backend/tests/GreenLand.API.Tests/Configuration/JwtSecretStrengthTests.cs` — new. **These live in the
+  API test project** because `GreenLand.Application.Tests` does not reference `GreenLand.Identity`;
+  the task’s Verify filter therefore cannot see them, and both runs are reported.
+
+No migration. Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; the task’s filter
+`Jwt|Token` on the Application tests → **15 passed, 0 failed, 0 skipped**; the whole
+`GreenLand.API.Tests` project → **45 passed, 0 failed, 0 skipped** (38 before, 7 new).
+**Checked by mutation**: disabling the length branch fails the three short-secret cases and leaves the
+four others green — including the 32-character boundary, which is where an off-by-one would hide.
+
 ## HIS-184 · A malformed passkey ceremony is now a 400 naming the field, not a logged exception · 2026-09-24
 
 Both complete-ceremony commands validated a browser-supplied JSON payload with `.NotEmpty()` and nothing
