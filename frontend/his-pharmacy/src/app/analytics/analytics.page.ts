@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -10,6 +11,10 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { PharmacyLocation } from '../locations/location.models';
+import { LocationService } from '../locations/location.service';
+import { PharmacyStaffMember } from '../queue/queue.models';
+import { QueueService } from '../queue/queue.service';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import {
   ConsumptionByDimension,
@@ -18,10 +23,13 @@ import {
   ConsumptionGroupRow,
   ConsumptionReport,
   Movers,
+  OutpatientTurnaroundReport,
   RecallExposure,
   StockOutExposure,
+  TurnaroundPercentileReport,
   TurnaroundReport,
   WorkloadRow,
+  turnaroundStepKey,
 } from './analytics.models';
 import { AnalyticsService } from './analytics.service';
 
@@ -40,6 +48,7 @@ import { AnalyticsService } from './analytics.service';
     AppShellLayoutComponent,
     FormsModule,
     PharmacyNavComponent,
+    AutoCompleteModule,
     ButtonModule,
     CheckboxModule,
     DatePickerModule,
@@ -119,6 +128,129 @@ import { AnalyticsService } from './analytics.service';
               {{ 'analytics.minutes' | translate }}
             </p>
           }
+        }
+
+        <!-- The distribution, beside the mean rather than instead of it: the mean is the one figure that
+             moves when any value moves, and the tail is where a service failure actually lives. -->
+        @if (percentiles(); as report) {
+          <h2 class="analytics__section">{{ 'analytics.distribution' | translate }}</h2>
+
+          <label class="analytics__field" for="analytics-pharmacist">
+            {{ 'analytics.pharmacist' | translate }}
+            <p-autocomplete
+              inputId="analytics-pharmacist"
+              [ngModel]="pharmacist()"
+              (ngModelChange)="onPharmacistChange($event)"
+              [suggestions]="staffSuggestions()"
+              (completeMethod)="searchStaff($event)"
+              [forceSelection]="true"
+              [delay]="250"
+              [showClear]="true"
+              optionLabel="name"
+            />
+          </label>
+
+          <p-table [value]="report.steps" dataKey="step" styleClass="pharmacy-table">
+            <ng-template #header>
+              <tr>
+                <th>{{ 'analytics.step' | translate }}</th>
+                <!-- The volume sits next to the percentiles, not in a tooltip: a p99 over four orders is
+                     a different claim from a p99 over four thousand. -->
+                <th class="analytics__num">{{ 'analytics.measured' | translate }}</th>
+                <th class="analytics__num">{{ 'analytics.mean' | translate }}</th>
+                <th class="analytics__num">{{ 'analytics.p50' | translate }}</th>
+                <th class="analytics__num">{{ 'analytics.p90' | translate }}</th>
+                <th class="analytics__num">{{ 'analytics.p99' | translate }}</th>
+                <th class="analytics__num">{{ 'analytics.withinTarget' | translate }}</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-step>
+              <tr>
+                <td>{{ stepLabel(step.step) | translate }}</td>
+                <td class="analytics__num">{{ step.count }}</td>
+                <td class="analytics__num">{{ minutes(step.meanMinutes) }}</td>
+                <td class="analytics__num">{{ minutes(step.p50Minutes) }}</td>
+                <td class="analytics__num">{{ minutes(step.p90Minutes) }}</td>
+                <td class="analytics__num">{{ minutes(step.p99Minutes) }}</td>
+                <td class="analytics__num">
+                  {{ step.withinTargetCount }} / {{ step.count }}
+                  <div class="analytics__hint">
+                    &le; {{ step.targetMinutes }} {{ 'analytics.minutes' | translate }}
+                  </div>
+                </td>
+              </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+              <tr>
+                <td colspan="7" class="analytics__empty">{{ 'analytics.noTurnaround' | translate }}</td>
+              </tr>
+            </ng-template>
+          </p-table>
+
+          <p class="analytics__hint">
+            {{ 'analytics.ordersReceived' | translate }}: {{ report.ordersReceived }} ·
+            {{ 'analytics.tailHint' | translate }}
+          </p>
+        }
+
+        <!-- A separate report, not an extra column above: the wait at the counter is a step no
+             order-level figure measures at all. -->
+        @if (outpatient(); as report) {
+          <h2 class="analytics__section">{{ 'analytics.outpatientJourney' | translate }}</h2>
+
+          <div class="pharmacy-kpi-grid">
+            <article class="pharmacy-kpi-card">
+              <div class="pharmacy-kpi-card__label">{{ 'analytics.prescriptionsReceived' | translate }}</div>
+              <div class="pharmacy-kpi-card__value">{{ report.prescriptionsReceived }}</div>
+            </article>
+            <article class="pharmacy-kpi-card">
+              <div class="pharmacy-kpi-card__label">{{ 'analytics.prescriptionsFilled' | translate }}</div>
+              <div class="pharmacy-kpi-card__value">{{ report.prescriptionsFilled }}</div>
+            </article>
+            <article class="pharmacy-kpi-card">
+              <div class="pharmacy-kpi-card__label">{{ 'analytics.prescriptionsCollected' | translate }}</div>
+              <div class="pharmacy-kpi-card__value">{{ report.prescriptionsCollected }}</div>
+            </article>
+          </div>
+
+          <p-table [value]="report.steps" dataKey="step" styleClass="pharmacy-table">
+            <ng-template #header>
+              <tr>
+                <th>{{ 'analytics.step' | translate }}</th>
+                <th class="analytics__num">{{ 'analytics.measured' | translate }}</th>
+                <th class="analytics__num">{{ 'analytics.mean' | translate }}</th>
+                <th class="analytics__num">{{ 'analytics.p50' | translate }}</th>
+                <th class="analytics__num">{{ 'analytics.p90' | translate }}</th>
+                <th class="analytics__num">{{ 'analytics.p99' | translate }}</th>
+                <th class="analytics__num">{{ 'analytics.withinTarget' | translate }}</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-step>
+              <tr>
+                <td>{{ stepLabel(step.step) | translate }}</td>
+                <td class="analytics__num">{{ step.count }}</td>
+                <td class="analytics__num">{{ minutes(step.meanMinutes) }}</td>
+                <td class="analytics__num">{{ minutes(step.p50Minutes) }}</td>
+                <td class="analytics__num">{{ minutes(step.p90Minutes) }}</td>
+                <td class="analytics__num">{{ minutes(step.p99Minutes) }}</td>
+                <td class="analytics__num">
+                  {{ step.withinTargetCount }} / {{ step.count }}
+                  <div class="analytics__hint">
+                    &le; {{ step.targetMinutes }} {{ 'analytics.minutes' | translate }}
+                  </div>
+                </td>
+              </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+              <tr>
+                <td colspan="7" class="analytics__empty">{{ 'analytics.noTurnaround' | translate }}</td>
+              </tr>
+            </ng-template>
+          </p-table>
+
+          <!-- The limitation, stated where the figure is read. A chart that silently means something
+               narrower than its title is the same defect class as a comment nothing enforces. -->
+          <p class="analytics__hint">{{ 'analytics.outpatientAnchorHint' | translate }}</p>
         }
 
         @if (consumption(); as report) {
@@ -369,15 +501,48 @@ import { AnalyticsService } from './analytics.service';
 
         <h2 class="analytics__section">{{ 'analytics.workload' | translate }}</h2>
 
-        <label class="analytics__toggle" for="analytics-by-staff">
-          <p-checkbox
-            inputId="analytics-by-staff"
-            [binary]="true"
-            [ngModel]="byStaff()"
-            (ngModelChange)="toggleByStaff()"
-          />
-          {{ 'analytics.byStaff' | translate }}
-        </label>
+        <div class="analytics__filters">
+          <label class="analytics__toggle" for="analytics-by-staff">
+            <p-checkbox
+              inputId="analytics-by-staff"
+              [binary]="true"
+              [ngModel]="byStaff()"
+              (ngModelChange)="toggleByStaff()"
+            />
+            {{ 'analytics.byStaff' | translate }}
+          </label>
+
+          <!-- Two filters the endpoint has always accepted and this page never sent (HIS-169). -->
+          <label class="analytics__field" for="analytics-workload-location">
+            {{ 'destruction.location' | translate }}
+            <p-select
+              inputId="analytics-workload-location"
+              [ngModel]="workloadLocationId()"
+              (ngModelChange)="onWorkloadLocationChange($event)"
+              [options]="locations()"
+              optionLabel="nameEn"
+              optionValue="id"
+              [showClear]="true"
+              [placeholder]="'waste.allLocations' | translate"
+              appendTo="body"
+            />
+          </label>
+
+          <label class="analytics__field" for="analytics-workload-staff">
+            {{ 'analytics.staff' | translate }}
+            <p-autocomplete
+              inputId="analytics-workload-staff"
+              [ngModel]="workloadStaff()"
+              (ngModelChange)="onWorkloadStaffChange($event)"
+              [suggestions]="staffSuggestions()"
+              (completeMethod)="searchStaff($event)"
+              [forceSelection]="true"
+              [delay]="250"
+              [showClear]="true"
+              optionLabel="name"
+            />
+          </label>
+        </div>
 
         <p-table [value]="workload()" [rowHover]="true" styleClass="pharmacy-table">
           <ng-template #header>
@@ -415,6 +580,8 @@ import { AnalyticsService } from './analytics.service';
 })
 export class PharmacyAnalyticsPage {
   private readonly analyticsService = inject(AnalyticsService);
+  private readonly locationService = inject(LocationService);
+  private readonly queueService = inject(QueueService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
 
@@ -435,7 +602,16 @@ export class PharmacyAnalyticsPage {
     { value: 'Department', label: this.translate.instant('analytics.dimensions.Department') },
   ];
   protected readonly turnaround = signal<TurnaroundReport | null>(null);
+  protected readonly percentiles = signal<TurnaroundPercentileReport | null>(null);
+  protected readonly outpatient = signal<OutpatientTurnaroundReport | null>(null);
   protected readonly workload = signal<WorkloadRow[]>([]);
+  protected readonly locations = signal<PharmacyLocation[]>([]);
+  protected readonly staffSuggestions = signal<PharmacyStaffMember[]>([]);
+
+  /** The distribution can be narrowed to one pharmacist; the mean-based report above cannot. */
+  protected readonly pharmacist = signal<PharmacyStaffMember | null>(null);
+  protected readonly workloadLocationId = signal<string | null>(null);
+  protected readonly workloadStaff = signal<PharmacyStaffMember | null>(null);
   protected readonly controlledOnly = signal(false);
   protected readonly byStaff = signal(false);
 
@@ -449,6 +625,43 @@ export class PharmacyAnalyticsPage {
 
   constructor() {
     this.load();
+
+    this.locationService.list({ isActive: true }).subscribe({
+      next: (locations) => this.locations.set(locations),
+      error: () => this.locations.set([]),
+    });
+  }
+
+  /** The step's label key. Each one names its anchor, which is the point (HIS-169). */
+  protected stepLabel(step: string): string {
+    return turnaroundStepKey(step);
+  }
+
+  /** A measured figure or an em dash. Never a zero: no measurement is not a fast one. */
+  protected minutes(value: number | null): string {
+    return value === null ? '—' : `${value}`;
+  }
+
+  protected searchStaff(event: { query: string }): void {
+    this.queueService.searchStaff(event.query).subscribe({
+      next: (staff) => this.staffSuggestions.set(staff),
+      error: () => this.staffSuggestions.set([]),
+    });
+  }
+
+  protected onPharmacistChange(staff: PharmacyStaffMember | null): void {
+    this.pharmacist.set(staff);
+    this.loadPercentiles();
+  }
+
+  protected onWorkloadLocationChange(locationId: string | null): void {
+    this.workloadLocationId.set(locationId);
+    this.loadWorkload();
+  }
+
+  protected onWorkloadStaffChange(staff: PharmacyStaffMember | null): void {
+    this.workloadStaff.set(staff);
+    this.loadWorkload();
   }
 
   protected toggleControlledOnly(): void {
@@ -464,6 +677,7 @@ export class PharmacyAnalyticsPage {
   protected load(): void {
     this.loadConsumption();
     this.loadWorkload();
+    this.loadPercentiles();
 
     this.analyticsService.turnaround(this.period()).subscribe({
       next: (report) => this.turnaround.set(report),
@@ -472,6 +686,24 @@ export class PharmacyAnalyticsPage {
         this.toastService.error(this.translate.instant('analytics.loadError'));
       },
     });
+
+    this.analyticsService.outpatientTurnaround(this.period()).subscribe({
+      next: (report) => this.outpatient.set(report),
+      error: () => this.outpatient.set(null),
+    });
+  }
+
+  /**
+   * Its own method because the pharmacist filter re-reads only this figure. Re-reading the whole page
+   * on that control would be eight wasted requests to change one table.
+   */
+  private loadPercentiles(): void {
+    this.analyticsService
+      .turnaroundPercentiles({ ...this.period(), pharmacistUserId: this.pharmacist()?.id ?? null })
+      .subscribe({
+        next: (report) => this.percentiles.set(report),
+        error: () => this.percentiles.set(null),
+      });
   }
 
   private loadConsumption(): void {
@@ -499,10 +731,17 @@ export class PharmacyAnalyticsPage {
   }
 
   private loadWorkload(): void {
-    this.analyticsService.workload({ ...this.period(), byStaff: this.byStaff() }).subscribe({
-      next: (rows) => this.workload.set(rows),
-      error: () => this.workload.set([]),
-    });
+    this.analyticsService
+      .workload({
+        ...this.period(),
+        byStaff: this.byStaff(),
+        pharmacyLocationId: this.workloadLocationId(),
+        userId: this.workloadStaff()?.id ?? null,
+      })
+      .subscribe({
+        next: (rows) => this.workload.set(rows),
+        error: () => this.workload.set([]),
+      });
   }
 
   protected setDimension(dimension: ConsumptionDimension): void {

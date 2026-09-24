@@ -1168,6 +1168,28 @@
       "Preparation": "Into a preparation",
       "Kit": "In a ward kit",
       "FloorStock": "Ward floor stock"
+    },
+    "distribution": "Turnaround distribution",
+    "pharmacist": "Pharmacist",
+    "step": "Step",
+    "measured": "Measured",
+    "mean": "Mean",
+    "p50": "Median (p50)",
+    "p90": "p90",
+    "p99": "p99",
+    "noTurnaround": "Nothing measurable in this period.",
+    "tailHint": "The percentiles are read with the volume beside them: a p99 over four orders is a different claim from a p99 over four thousand.",
+    "outpatientJourney": "Outpatient journey",
+    "prescriptionsReceived": "Prescriptions received",
+    "prescriptionsFilled": "Filled",
+    "prescriptionsCollected": "Collected",
+    "outpatientAnchorHint": "The clock starts when the pharmacy RECEIVED the prescription, not when it was written: an outpatient prescription records its valid-from date only, with no prescribed-at time, so a minutes-level “written → filled” is not measurable from what is kept. Receipt is the earliest honest anchor.",
+    "steps": {
+      "verification": "Order received → verified",
+      "dispense": "Verified → dispensed",
+      "receivedToFill": "Received at pharmacy → filled",
+      "fillToCollection": "Filled → collected at the counter",
+      "receivedToCollection": "Received at pharmacy → collected"
     }
   },
   "patientMeds": {

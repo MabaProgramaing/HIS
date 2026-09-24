@@ -203,3 +203,68 @@ export interface WorkloadRow {
   interventionCount: number;
   preparationCount: number;
 }
+
+// ---- Turnaround at the tail, and the outpatient journey (spec §46.4; HIS-122, screens by HIS-169) --
+
+/**
+ * One measured step, with the volume behind it.
+ *
+ * <b>`count` is not decoration.</b> A p99 over four orders is a different claim from a p99 over four
+ * thousand, and a manager cannot read the percentile safely without it — so the table shows it in its own
+ * column rather than in a tooltip.
+ */
+export interface TurnaroundStep {
+  step: string;
+  count: number;
+  meanMinutes: number | null;
+  p50Minutes: number | null;
+  p90Minutes: number | null;
+  p99Minutes: number | null;
+  withinTargetCount: number;
+  targetMinutes: number;
+}
+
+export interface TurnaroundPercentileReport {
+  fromDate: string;
+  toDate: string;
+  ordersReceived: number;
+  steps: TurnaroundStep[];
+}
+
+/**
+ * The outpatient prescription's journey: received, filled, collected.
+ *
+ * <b>A different report from the order turnaround, not an extra column on it.</b> The last step — the wait
+ * at the counter — is the part a patient experiences and the part no order-level figure sees at all.
+ */
+export interface OutpatientTurnaroundReport {
+  fromDate: string;
+  toDate: string;
+  prescriptionsReceived: number;
+  prescriptionsFilled: number;
+  prescriptionsCollected: number;
+  steps: TurnaroundStep[];
+}
+
+/**
+ * The step names the backend emits, in one place so a label cannot drift from the figure it names.
+ *
+ * <b>Every one carries its anchor, and one of them carries a limitation.</b> `ReceivedToFill` and
+ * `ReceivedToCollection` start when the <em>pharmacy received</em> the prescription, <b>not when it was
+ * written</b>: `OutpatientPrescription` records `ValidFrom` as a <em>date</em> and keeps no prescribed-at
+ * instant, so a minutes-level "written → filled" is not measurable from what exists. The order's
+ * `ReceivedAt` is a real business instant and the earliest honest anchor. <b>A chart that silently means
+ * something narrower than its title is the same defect class as a comment nothing enforces</b> — so the
+ * label says "from receipt" and the page states the reason underneath.
+ */
+export const TURNAROUND_STEP_KEYS: Record<string, string> = {
+  Verification: 'analytics.steps.verification',
+  Dispense: 'analytics.steps.dispense',
+  ReceivedToFill: 'analytics.steps.receivedToFill',
+  FillToCollection: 'analytics.steps.fillToCollection',
+  ReceivedToCollection: 'analytics.steps.receivedToCollection',
+};
+
+export function turnaroundStepKey(step: string): string {
+  return TURNAROUND_STEP_KEYS[step] ?? step;
+}

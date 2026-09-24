@@ -3,6 +3,63 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-169 · The analytics page shows the distribution, not only the mean, and the workload filters that existed can now be used · 2026-09-24
+
+Two endpoints — `GET /pharmacy/analytics/turnaround/percentiles` and `…/turnaround/outpatient` — had no page,
+and the workload query's `pharmacyLocationId` and `userId` filters had always been accepted by the backend and
+never sent by the client. So the page showed one mean and one median, and the tail where a service failure
+actually lives was measurable and unread.
+
+### What shipped
+
+Two sections on the existing analytics page, plus the two filters:
+
+- **Turnaround distribution** — p50, p90 and p99 beside the mean for each step, with the **volume measured in
+  its own column**, and a pharmacist filter that narrows only this figure.
+- **Outpatient journey** — received, filled, collected, as its own section rather than extra columns on the
+  order report, because the wait at the counter is a step no order-level figure measures at all.
+- **Workload** — a location select and a staff picker, the two filters the endpoint already took.
+
+### Every label states its anchor, because one of them measures less than its obvious title
+
+The block asked for one fact from HIS-122's LOG to be carried into the UI rather than lost:
+`OutpatientPrescription` records `ValidFrom` as a **date** and keeps **no prescribed-at instant**, so a
+minutes-level *"written → filled"* is **not measurable from what exists**. The journey is anchored on the
+pharmacy order's `ReceivedAt`, which is a real business instant and the earliest honest anchor.
+
+So the step labels are "Received at pharmacy → filled", "Filled → collected at the counter" and "Received at
+pharmacy → collected" — never "written to filled" — and the section carries a line saying why in both
+languages. **A chart that silently means something narrower than its title is the same defect class as a
+comment nothing enforces.**
+
+### Two smaller decisions
+
+**A step with nothing measured shows an em dash, never a zero.** No measurement is not a fast one, and a
+nought in a p99 column would read as the best possible service rather than as the absence of evidence.
+
+**The pharmacist filter re-reads only the distribution.** Re-running the page's other eight requests to change
+one table would be eight wasted round trips; a test asserts it does not.
+
+### A correction to what HIS-167 and HIS-168 recorded
+
+Both entries said "nine" SCSS files exceed the 4 kB budget. **The real figure is 21** — I read it from a
+`tail`-truncated build log. The claim that none of the three stylesheets added by those tasks is among them
+still holds and was re-checked here. `analytics.page.scss` **is** in the list and this task did not touch it.
+
+### Files
+
+New: `analytics/analytics.spec.ts` (8 cases). Changed: `analytics/analytics.models.ts` (the step, percentile
+and outpatient types plus the anchor-naming label map), `analytics/analytics.service.ts` (both endpoints, and
+the two workload filters), `analytics/analytics.page.ts`, `public/i18n/en.json` and `ar.json`. **No backend
+change.**
+
+### Verified
+
+`npx nx run-many -t lint test build -p his-pharmacy` — lint **all files pass**, **33 suites / 166 tests
+passed, 0 failed**, production build succeeded. Every i18n key the new markup uses was checked to exist in
+**both** en.json and ar.json, because `ngx-translate` renders a missing key as the key and neither lint nor
+build notices.
+
 ## HIS-168 · Alert fatigue gets its screen: which alerts are being overridden, and the proposals to quieten them · 2026-09-24
 
 Four endpoints — `GET /pharmacy/cds/alert-fatigue`, `GET|POST /pharmacy/cds/demotions`,

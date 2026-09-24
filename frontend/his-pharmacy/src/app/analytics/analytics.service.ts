@@ -7,10 +7,12 @@ import {
   ConsumptionDrill,
   ConsumptionReport,
   Movers,
+  OutpatientTurnaroundReport,
   RecallExposure,
   StockOutExposure,
   OperationalDashboard,
   SafetyDashboard,
+  TurnaroundPercentileReport,
   TurnaroundReport,
   WorkloadRow,
 } from './analytics.models';
@@ -111,11 +113,69 @@ export class AnalyticsService {
     });
   }
 
-  workload(options: { fromDate?: string; toDate?: string; byStaff?: boolean } = {}): Observable<WorkloadRow[]> {
+  /**
+   * Workload by location, or by staff member when explicitly asked for.
+   *
+   * `pharmacyLocationId` and `userId` are the two filters the endpoint has always accepted and the page
+   * never sent (HIS-169). Narrowing to one person is a management view, which is why `byStaff` has to be
+   * asked for rather than being the accidental default of a workload screen.
+   */
+  workload(
+    options: {
+      fromDate?: string;
+      toDate?: string;
+      byStaff?: boolean;
+      pharmacyLocationId?: string | null;
+      userId?: string | null;
+    } = {},
+  ): Observable<WorkloadRow[]> {
     return this.apiClient.get<WorkloadRow[]>('/pharmacy/analytics/workload', {
       fromDate: options.fromDate ?? undefined,
       toDate: options.toDate ?? undefined,
       byStaff: options.byStaff ?? false,
+      pharmacyLocationId: options.pharmacyLocationId ?? undefined,
+      userId: options.userId ?? undefined,
+    });
+  }
+
+  /** `GET /pharmacy/analytics/turnaround/percentiles` — p50, p90 and p99 beside the mean. */
+  turnaroundPercentiles(
+    options: {
+      fromDate?: string;
+      toDate?: string;
+      pharmacyLocationId?: string | null;
+      pharmacistUserId?: string | null;
+      targetMinutes?: number;
+    } = {},
+  ): Observable<TurnaroundPercentileReport> {
+    return this.apiClient.get<TurnaroundPercentileReport>('/pharmacy/analytics/turnaround/percentiles', {
+      fromDate: options.fromDate ?? undefined,
+      toDate: options.toDate ?? undefined,
+      pharmacyLocationId: options.pharmacyLocationId ?? undefined,
+      pharmacistUserId: options.pharmacistUserId ?? undefined,
+      targetMinutes: options.targetMinutes ?? 60,
+    });
+  }
+
+  /**
+   * `GET /pharmacy/analytics/turnaround/outpatient` — received → filled → collected.
+   *
+   * The default target is 30 minutes rather than the order report's 60: this is the wait at a counter,
+   * and the server defaults it the same way.
+   */
+  outpatientTurnaround(
+    options: {
+      fromDate?: string;
+      toDate?: string;
+      pharmacyLocationId?: string | null;
+      targetMinutes?: number;
+    } = {},
+  ): Observable<OutpatientTurnaroundReport> {
+    return this.apiClient.get<OutpatientTurnaroundReport>('/pharmacy/analytics/turnaround/outpatient', {
+      fromDate: options.fromDate ?? undefined,
+      toDate: options.toDate ?? undefined,
+      pharmacyLocationId: options.pharmacyLocationId ?? undefined,
+      targetMinutes: options.targetMinutes ?? 30,
     });
   }
 }
