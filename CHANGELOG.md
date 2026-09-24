@@ -3,6 +3,66 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-178 · Every FHIR read route leaves a trace, and a whole-chart export says that it was one · 2026-09-24
+
+HIS-152 gave the FHIR door an audit trail and reported five routes done. **There were fourteen query
+handlers behind twelve routes**, and the nine it missed included
+`GetPatientSummaryBundleQuery` — **the entire patient chart in one call, exported with no trace at all.**
+
+### The count, and how it was measured
+
+**12 HTTP routes, 14 query handlers.** Measured two ways, neither of them by reading a comment: the twelve
+from the `[HttpGet]` actions on `InteroperabilityController`, the fourteen from a reflection guard in the
+test suite that enumerates every `*FhirQueryHandler` type in the application assembly plus the bundle.
+
+The two numbers differ legitimately: `Observation/{id}` serves **vital signs or a lab result** and
+`DiagnosticReport/{id}` serves **a pathology report or an imaging study**, so two routes multiplex four
+handlers.
+
+**Why HIS-152 got five.** The five original handlers each live in their own `Queries/<Name>/` folder; the
+nine share one file. A per-directory survey answered a question about routes. The guard is written by
+reflection for that reason — `Assert.Equal(14, handlers.Count)` fails when the fifteenth handler is added
+without an audit call, and it cannot be fooled by where the file sits.
+
+### The whole-chart row is the one that matters
+
+`GetPatientSummaryBundleQueryHandler` now writes a single row with
+`{"door":"fhir","resourceType":"Bundle","scope":"whole-chart","entryCount":N}`, **after** the bundle is
+built, so the count is what actually left rather than what was requested.
+
+It is a row of its own **on top of** the per-resource rows, because *"somebody exported this patient's
+entire chart"* and *"somebody read four of their lab results"* are not the same event, and an investigator
+reading a scatter of per-resource rows cannot tell which happened.
+
+The bundle needed no gate of its own: its first send is `GetPatientFhirQuery`, which HIS-177 gated, so a
+caller without `emr:patients:restricted:read` is refused the whole bundle at its first entry — which is
+the argument for putting a rule in one place rather than at each route.
+
+### The stale count was deleted, not corrected
+
+`InteroperabilityController`'s doc comment said *"Only 5 resources are mapped"* while mapping twelve, and
+HIS-152's scope was set from that sentence. **A comment that counts things is a comment that goes stale
+silently**, so the honest replacement is not a corrected number but **no number**: the action list below it
+is the list, and it cannot disagree with itself. The one caveat a reader cannot see from the actions — the
+Observation/DiagnosticReport multiplexing — stays.
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Features/Emr/Interoperability/FhirExportExpansionFeature.cs` —
+  eight single-resource handlers take `IAuditService`/`ICurrentUserService` and record; the bundle handler
+  writes the whole-chart row.
+- `.../Interoperability/FhirChartAccessAudit.cs` — gained `ConfidentialityOfAsync`, the shared
+  confidentiality lookup. Eight hand-written copies of that subquery would be eight chances to record a
+  **sensitive** access as an ordinary one, which is worse than a missing row because the trail then looks
+  complete.
+- `backend/src/Presentation/GreenLand.API/Controllers/Emr/InteroperabilityController.cs` — the count is gone.
+- `backend/tests/.../Emr/Interoperability/FhirExportExpansionTests.cs` — the 14-of-14 reflection guard, one
+  handler end to end (a constructor parameter proves the dependency exists, not that it is used), a
+  missing-resource case (a probe is not a chart access), and the whole-chart row.
+
+No migration. Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; `dotnet test` filtered
+`Fhir|Audit` → **80 passed, 0 failed, 0 skipped**.
+
 ## HIS-177 · A patient refused at the internal door can no longer be exported through the FHIR one · 2026-09-24
 
 HIS-149 made `GetPatientByIdQueryHandler` **refuse** a `Sensitive` or `Restricted` patient to a caller

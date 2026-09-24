@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.Constants;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
@@ -310,20 +311,30 @@ internal static class FhirExportMappers
             [new FhirDocumentContent(new FhirAttachment(document.ContentType, document.FileName, document.FileSizeBytes))]);
 }
 
-public sealed class GetVitalsObservationFhirQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetVitalsObservationFhirQueryHandler(
+    IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
     : IRequestHandler<GetVitalsObservationFhirQuery, Result<FhirObservation>>
 {
     public async Task<Result<FhirObservation>> Handle(GetVitalsObservationFhirQuery request, CancellationToken cancellationToken)
     {
         var vitals = await dbContext.VitalSigns.AsNoTracking().FirstOrDefaultAsync(v => v.Id == request.Id, cancellationToken);
 
-        return vitals is null
-            ? Result.Failure<FhirObservation>(Error.NotFound("VitalSigns.NotFound", $"Vital signs record '{request.Id}' was not found."))
-            : Result.Success(FhirExportMappers.MapVitals(vitals));
+        if (vitals is null)
+            return Result.Failure<FhirObservation>(Error.NotFound("VitalSigns.NotFound", $"Vital signs record '{request.Id}' was not found."));
+
+        var resource = FhirExportMappers.MapVitals(vitals);
+
+        await FhirChartAccessAudit.RecordAsync(
+            auditService, currentUser, vitals.PatientId,
+            await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, vitals.PatientId, cancellationToken),
+            nameof(VitalSigns), vitals.Id, "Observation", cancellationToken);
+
+        return Result.Success(resource);
     }
 }
 
-public sealed class GetLabObservationFhirQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetLabObservationFhirQueryHandler(
+    IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
     : IRequestHandler<GetLabObservationFhirQuery, Result<FhirObservation>>
 {
     public async Task<Result<FhirObservation>> Handle(GetLabObservationFhirQuery request, CancellationToken cancellationToken)
@@ -335,11 +346,17 @@ public sealed class GetLabObservationFhirQueryHandler(IApplicationDbContext dbCo
 
         var codes = await FhirExportMappers.LabCodesAsync(dbContext, [lab], cancellationToken);
 
+        await FhirChartAccessAudit.RecordAsync(
+            auditService, currentUser, lab.PatientId,
+            await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, lab.PatientId, cancellationToken),
+            nameof(LaboratoryResult), lab.Id, "Observation", cancellationToken);
+
         return Result.Success(FhirExportMappers.MapLab(lab, FhirExportMappers.For(codes, lab.LabTestDefinitionId)));
     }
 }
 
-public sealed class GetImmunizationFhirQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetImmunizationFhirQueryHandler(
+    IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
     : IRequestHandler<GetImmunizationFhirQuery, Result<FhirImmunization>>
 {
     public async Task<Result<FhirImmunization>> Handle(GetImmunizationFhirQuery request, CancellationToken cancellationToken)
@@ -351,11 +368,17 @@ public sealed class GetImmunizationFhirQueryHandler(IApplicationDbContext dbCont
 
         var codes = await FhirExportMappers.VaccineCodesAsync(dbContext, [immunization], cancellationToken);
 
+        await FhirChartAccessAudit.RecordAsync(
+            auditService, currentUser, immunization.PatientId,
+            await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, immunization.PatientId, cancellationToken),
+            nameof(Immunization), immunization.Id, "Immunization", cancellationToken);
+
         return Result.Success(FhirExportMappers.MapImmunization(immunization, FhirExportMappers.For(codes, immunization.VaccineItemId)));
     }
 }
 
-public sealed class GetProcedureFhirQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetProcedureFhirQueryHandler(
+    IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
     : IRequestHandler<GetProcedureFhirQuery, Result<FhirProcedure>>
 {
     public async Task<Result<FhirProcedure>> Handle(GetProcedureFhirQuery request, CancellationToken cancellationToken)
@@ -367,37 +390,57 @@ public sealed class GetProcedureFhirQueryHandler(IApplicationDbContext dbContext
 
         var codes = await FhirExportMappers.ProcedureCodesAsync(dbContext, [procedure], cancellationToken);
 
+        await FhirChartAccessAudit.RecordAsync(
+            auditService, currentUser, procedure.PatientId,
+            await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, procedure.PatientId, cancellationToken),
+            nameof(ProcedureRecord), procedure.Id, "Procedure", cancellationToken);
+
         return Result.Success(FhirExportMappers.MapProcedure(procedure, FhirExportMappers.For(codes, procedure.ProcedureDefinitionId)));
     }
 }
 
-public sealed class GetPathologyDiagnosticReportFhirQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetPathologyDiagnosticReportFhirQueryHandler(
+    IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
     : IRequestHandler<GetPathologyDiagnosticReportFhirQuery, Result<FhirDiagnosticReport>>
 {
     public async Task<Result<FhirDiagnosticReport>> Handle(GetPathologyDiagnosticReportFhirQuery request, CancellationToken cancellationToken)
     {
         var report = await dbContext.PathologyReports.AsNoTracking().FirstOrDefaultAsync(r => r.Id == request.Id, cancellationToken);
 
-        return report is null
-            ? Result.Failure<FhirDiagnosticReport>(Error.NotFound("PathologyReport.NotFound", $"Pathology report '{request.Id}' was not found."))
-            : Result.Success(FhirExportMappers.MapPathology(report));
+        if (report is null)
+            return Result.Failure<FhirDiagnosticReport>(Error.NotFound("PathologyReport.NotFound", $"Pathology report '{request.Id}' was not found."));
+
+        await FhirChartAccessAudit.RecordAsync(
+            auditService, currentUser, report.PatientId,
+            await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, report.PatientId, cancellationToken),
+            nameof(PathologyReport), report.Id, "DiagnosticReport", cancellationToken);
+
+        return Result.Success(FhirExportMappers.MapPathology(report));
     }
 }
 
-public sealed class GetImagingDiagnosticReportFhirQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetImagingDiagnosticReportFhirQueryHandler(
+    IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
     : IRequestHandler<GetImagingDiagnosticReportFhirQuery, Result<FhirDiagnosticReport>>
 {
     public async Task<Result<FhirDiagnosticReport>> Handle(GetImagingDiagnosticReportFhirQuery request, CancellationToken cancellationToken)
     {
         var study = await dbContext.ImagingStudies.AsNoTracking().FirstOrDefaultAsync(s => s.Id == request.Id, cancellationToken);
 
-        return study is null
-            ? Result.Failure<FhirDiagnosticReport>(Error.NotFound("ImagingStudy.NotFound", $"Imaging study '{request.Id}' was not found."))
-            : Result.Success(FhirExportMappers.MapImaging(study));
+        if (study is null)
+            return Result.Failure<FhirDiagnosticReport>(Error.NotFound("ImagingStudy.NotFound", $"Imaging study '{request.Id}' was not found."));
+
+        await FhirChartAccessAudit.RecordAsync(
+            auditService, currentUser, study.PatientId,
+            await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, study.PatientId, cancellationToken),
+            nameof(ImagingStudy), study.Id, "DiagnosticReport", cancellationToken);
+
+        return Result.Success(FhirExportMappers.MapImaging(study));
     }
 }
 
-public sealed class GetMedicationAdministrationFhirQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetMedicationAdministrationFhirQueryHandler(
+    IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
     : IRequestHandler<GetMedicationAdministrationFhirQuery, Result<FhirMedicationAdministration>>
 {
     public async Task<Result<FhirMedicationAdministration>> Handle(GetMedicationAdministrationFhirQuery request, CancellationToken cancellationToken)
@@ -405,26 +448,64 @@ public sealed class GetMedicationAdministrationFhirQueryHandler(IApplicationDbCo
         var administration = await dbContext.MedicationAdministrations.AsNoTracking()
             .FirstOrDefaultAsync(a => a.Id == request.Id, cancellationToken);
 
-        return administration is null
-            ? Result.Failure<FhirMedicationAdministration>(Error.NotFound("MedicationAdministration.NotFound", $"Administration '{request.Id}' was not found."))
-            : FhirExportMappers.MapAdministration(administration);
+        if (administration is null)
+            return Result.Failure<FhirMedicationAdministration>(Error.NotFound("MedicationAdministration.NotFound", $"Administration '{request.Id}' was not found."));
+
+        var mapped = FhirExportMappers.MapAdministration(administration);
+
+        // Audited even when the mapping itself fails: the row was read out of the database either way, and
+        // the trail records what was looked at rather than what was successfully serialised.
+        await FhirChartAccessAudit.RecordAsync(
+            auditService, currentUser, administration.PatientId,
+            await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, administration.PatientId, cancellationToken),
+            nameof(MedicationAdministration), administration.Id, "MedicationAdministration", cancellationToken);
+
+        return mapped;
     }
 }
 
-public sealed class GetDocumentReferenceFhirQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetDocumentReferenceFhirQueryHandler(
+    IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
     : IRequestHandler<GetDocumentReferenceFhirQuery, Result<FhirDocumentReference>>
 {
     public async Task<Result<FhirDocumentReference>> Handle(GetDocumentReferenceFhirQuery request, CancellationToken cancellationToken)
     {
         var document = await dbContext.ClinicalDocuments.AsNoTracking().FirstOrDefaultAsync(d => d.Id == request.Id, cancellationToken);
 
-        return document is null
-            ? Result.Failure<FhirDocumentReference>(Error.NotFound("ClinicalDocument.NotFound", $"Document '{request.Id}' was not found."))
-            : Result.Success(FhirExportMappers.MapDocument(document));
+        if (document is null)
+            return Result.Failure<FhirDocumentReference>(Error.NotFound("ClinicalDocument.NotFound", $"Document '{request.Id}' was not found."));
+
+        await FhirChartAccessAudit.RecordAsync(
+            auditService, currentUser, document.PatientId,
+            await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, document.PatientId, cancellationToken),
+            nameof(ClinicalDocument), document.Id, "DocumentReference", cancellationToken);
+
+        return Result.Success(FhirExportMappers.MapDocument(document));
     }
 }
 
-public sealed class GetPatientSummaryBundleQueryHandler(IApplicationDbContext dbContext, ISender sender)
+/// <summary>
+/// The whole chart in one call, and the row that says so (HIS-178).
+///
+/// <para>
+/// <b>Why one row of its own, on top of the per-resource rows.</b> The first tranche below goes through the
+/// five single-resource queries, so each of those already writes its own audit event. The second tranche
+/// maps directly and writes none. Either way, <b>"somebody exported this patient's entire chart" and
+/// "somebody read four of their lab results" are not the same event</b>, and an investigator reading a
+/// scatter of per-resource rows cannot tell which happened. This row is the one that answers it: scope,
+/// and how many entries went out.
+/// </para>
+///
+/// <para>
+/// <b>It is gated for free, and that is worth knowing.</b> The bundle opens by sending
+/// <c>GetPatientFhirQuery</c>, which HIS-177 gated on <c>emr:patients:restricted:read</c> — so a caller
+/// without the tier is refused the whole bundle at its first entry, and the refusal is recorded by that
+/// handler naming the FHIR door. The bundle did not need its own copy of the check, which is the argument
+/// for putting the check in one place rather than at each route.
+/// </para>
+/// </summary>
+public sealed class GetPatientSummaryBundleQueryHandler(
+    IApplicationDbContext dbContext, ISender sender, IAuditService auditService, ICurrentUserService currentUser)
     : IRequestHandler<GetPatientSummaryBundleQuery, Result<FhirBundle>>
 {
     public async Task<Result<FhirBundle>> Handle(GetPatientSummaryBundleQuery request, CancellationToken cancellationToken)
@@ -533,6 +614,19 @@ public sealed class GetPatientSummaryBundleQueryHandler(IApplicationDbContext db
         var labCodes = await FhirExportMappers.LabCodesAsync(dbContext, labs, cancellationToken);
         entries.AddRange(labs.Select(l => Entry(
             "Observation", l.Id, FhirExportMappers.MapLab(l, FhirExportMappers.For(labCodes, l.LabTestDefinitionId)))));
+
+        // After the bundle is complete, so the count is the number of resources that actually left. A row
+        // written up front would claim an export that a mid-way permission failure never delivered.
+        await auditService.RecordAsync(
+            ClinicalAuditEventTypes.SensitivePatientChartAccessed,
+            AuditResults.Success,
+            actorUserId: currentUser.UserId,
+            actorUsername: currentUser.Username,
+            patientId: request.PatientId,
+            entityType: nameof(Patient),
+            entityId: request.PatientId,
+            metadata: $"{{\"door\":\"fhir\",\"resourceType\":\"Bundle\",\"scope\":\"whole-chart\",\"entryCount\":{entries.Count}}}",
+            cancellationToken: cancellationToken);
 
         return Result.Success(new FhirBundle("Bundle", request.PatientId.ToString(), "collection", entries.Count, entries));
     }
