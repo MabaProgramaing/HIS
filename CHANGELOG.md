@@ -3,6 +3,67 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-206 · "System-dispatched" is now a property of integration-event handlers, not a fact about one of them · 2026-09-24
+
+`InProcessIntegrationEventPublisher` re-raises inside the caller's transaction and request scope. So an
+`INotificationHandler<IntegrationEventNotification>` that sends a permission-gated command has it checked
+against **whoever happened to trigger the event** — a storekeeper posting stock being asked for a billing
+permission.
+
+HIS-182's worker found exactly one such handler, fixed it, and said why that was not enough: *"that is a
+fact about today, not a property of the design … it needs a call-graph walk rather than a type scan, which
+is a task, not a line."* This is that task.
+
+### What the walk found
+
+**Five handlers, not one** — the population grew after HIS-182 measured it:
+`AlertEventToNotificationHandler`, `InventoryCostToJournalHandler`,
+and the pharmacy acceptance, cold-chain and stock-worklist projectors.
+
+**One of them dispatches a command**, and **one command**: `InventoryCostToJournalHandler` sends
+`CreateSystemJournalEntryCommand`. **It was already marked** `ISystemDispatchedRequest` — HIS-182 did that.
+So the allow-list ships **empty**, and this guard pins a property that holds rather than repairing one that
+did not. **The value is the property, not the count.**
+
+### And the designed replacement makes the rule stricter, not looser
+
+The publisher's own summary says the in-process leg is temporary and that `OutboxDispatcher` becomes the
+delivery path. Under an async dispatcher **there is no user scope at all**, so `ISystemDispatchedRequest` is
+the correct requirement under both the current and the designed transport. There was no reason to wait for
+the transport.
+
+### What the guard actually walks — and what it misses
+
+It is a **source-text walk**, not a call graph: find the handlers by reflection, locate each one's source
+file, read the command types that file constructs, resolve them, and require the marker. Three blind spots,
+named in the test file rather than left for somebody to discover:
+
+1. **File-granular, not class-granular** — a command named anywhere in a handler's file is attributed to
+   that handler. This **over-approximates**, which is the safe direction: it can demand that more commands
+   be marked, never fewer.
+2. **It does not follow calls.** A handler that calls a helper which sends a command is invisible to it.
+   **So a fourth test turns that blind spot into a failure**: a handler that injects `ISender`/`IMediator`
+   but whose file names no command must be dispatching indirectly, and is refused until somebody looks.
+3. **A command chosen at run time** — from a variable or a factory — passes unseen. Nothing does that today.
+
+Real IL analysis would close (2) and (3) and is a different kind of thing from a unit test; for a population
+of five handlers and one command it was not worth it. **A narrower guard that names its own blind spot is
+worth more than one claiming coverage it does not have.**
+
+### Files
+
+- `backend/tests/GreenLand.Application.Tests/Common/Behaviors/IntegrationEventCommandDispatchCoverageTests.cs` (new, 4 tests)
+
+**No production code changed** — nothing was found to fix. The allow-list follows
+`ApproverIdentityCoverageTests`'s shape, including the test that fails when an entry stops being an
+offender, so an exemption cannot outlive the problem it excuses. No migration.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the task's filter → **17 passed, 0
+failed, 0 skipped** (13 before this task). **Checked by mutation**: removing `ISystemDispatchedRequest`
+from `CreateSystemJournalEntryCommand` fails the guard naming *"CreateSystemJournalEntryCommand (sent
+from InventoryCostToJournalHandler)"* — so the walk genuinely reaches the command rather than passing
+because it found nothing; restored and re-run green.
+
 ## HIS-205 · A mis-recorded medication administration has a remedy · 2026-09-24
 
 A recorded outcome is never rewritten — `EnsurePending()` refuses any second outcome, and that is right.
