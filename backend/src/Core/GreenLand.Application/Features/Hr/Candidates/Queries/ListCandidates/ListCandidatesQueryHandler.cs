@@ -36,7 +36,7 @@ public sealed class ListCandidatesQueryHandler(IApplicationDbContext dbContext)
             from c in query
             join re in dbContext.Employees.AsNoTracking() on c.ReferredByEmployeeId equals re.Id into reGroup
             from re in reGroup.DefaultIfEmpty()
-            orderby c.CreatedAt descending
+            orderby c.CreatedAt descending, c.Id
             select new { c, re };
 
         var totalCount = await joined.CountAsync(cancellationToken);

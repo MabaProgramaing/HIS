@@ -172,14 +172,14 @@ public sealed class GetPatientMedicationProfileQueryHandler(
         // ---- Flags ----------------------------------------------------------------------------
         var allergies = await dbContext.Allergies.AsNoTracking()
             .Where(a => a.PatientId == request.PatientId && a.Status == AllergyStatus.Active)
-            .OrderByDescending(a => a.Criticality)
+            .OrderByDescending(a => a.Criticality).ThenBy(a => a.Id)
             .Select(a => a.Allergen + " (" + a.Severity.ToString() + ")")
             .Take(25)
             .ToListAsync(cancellationToken);
 
         var alerts = await dbContext.ClinicalAlerts.AsNoTracking()
             .Where(a => a.PatientId == request.PatientId && a.Status == ClinicalAlertStatus.Active)
-            .OrderByDescending(a => a.Severity)
+            .OrderByDescending(a => a.Severity).ThenBy(a => a.Id)
             .Take(25)
             .Select(a => new ProfileAlertDto(a.Id, a.AlertType.ToString(), a.Severity.ToString(), a.Message, a.Recommendation, a.CreatedAt))
             .ToListAsync(cancellationToken);
@@ -300,12 +300,12 @@ public sealed class GetPatientMedicationProfileQueryHandler(
             filtered = filtered.Where(e => e.OccurredAt <= toAt);
         }
 
-        var ordered = filtered.OrderByDescending(e => e.OccurredAt).ThenBy(e => e.Kind).ToList();
+        var ordered = filtered.OrderByDescending(e => e.OccurredAt).ThenBy(e => e.Kind).ThenBy(e => e.Id).ToList();
         var page = ordered.Skip((request.PageNumber - 1) * request.PageSize).Take(request.PageSize).ToList();
 
         var pending = open
             .OrderBy(o => o.Priority == OrderPriority.Stat ? 0 : o.Priority == OrderPriority.Urgent ? 1 : 2)
-            .ThenBy(o => o.ReceivedAt)
+            .ThenBy(o => o.ReceivedAt).ThenBy(o => o.Id)
             .Select(o => new ProfilePendingOrderDto(o.Id, o.MedicationDisplay, o.Status, o.Priority, o.ReceivedAt, o.IsVerified, o.OpenClarifications))
             .ToList();
 

@@ -21,7 +21,7 @@ public sealed class ListOppeEvaluationsQueryHandler(IApplicationDbContext dbCont
             join e in dbContext.Employees.AsNoTracking() on o.EmployeeId equals e.Id
             join r in dbContext.Employees.AsNoTracking() on o.ReviewerId equals r.Id into rGroup
             from r in rGroup.DefaultIfEmpty()
-            orderby o.PeriodStart descending
+            orderby o.PeriodStart descending, o.Id
             select new { o, e, r };
 
         var totalCount = await joined.CountAsync(cancellationToken);

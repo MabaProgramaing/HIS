@@ -3,6 +3,103 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-208 · A paged list returns every row exactly once · 2026-09-24
+
+A page is `ORDER BY … OFFSET … LIMIT …`. When the ordering key is **not unique**, the database may break
+ties differently between two requests — so a row on a page boundary can come back **twice**, or **never**.
+Nothing errors and nothing is corrupted; a reader simply never sees a record that exists.
+
+**`Name` was the sharpest exposure**: two employees or candidates sharing a name is ordinary, not exotic.
+
+### What was actually there — the measurement, corrected twice
+
+**91 files, 95 paged statements** (the block said 90/94). The split by spelling is the part that matters,
+because it decides the edit:
+
+| | files |
+|---|---|
+| query syntax (`orderby`) | **62** |
+| method syntax (`.OrderBy(`) | **28** |
+| neither | 1 |
+
+**Sites changed: 89 ordering clauses across 81 files** — 58 query-syntax clauses, 31 method-syntax chains.
+That is more than the block's 79 because several files hold more than one paged query, and fewer files than
+statements for the same reason.
+
+### The ordering is never in the paged statement
+
+The idiom is `query = query.OrderBy(…);` in one statement and `.Skip(…)` in another, with the variable
+typed `IQueryable<T>` — **so a tiebreaker cannot be appended at the `Skip`**, because `ThenBy` does not
+exist on `IQueryable`. It has to go on the ordering statement, which is why a naive "insert before Skip"
+rewrite would not even compile.
+
+### Two rewrites that were wrong, caught before they shipped
+
+**The left-join trap.** Taking "the nearest preceding `from`" as the row key picked up
+`from d in dependentJoin.DefaultIfEmpty()` — a **nullable** left-join variable that is not the row key at
+all. Reverted and redone against the *outermost* `from` of each query expression.
+
+**Anonymous projections.** Six chains order over `new { Employee e, Position p, … }` shapes where `x.Id`
+does not exist. The compiler found all six; each now names the driving entity inside the projection
+(`x.e.Id`, `x.Account.Id`, `x.CostCenter.Id`, `x.Facility.Id`), and one that is genuinely a **pair**
+ends `ThenBy(EmployeeId).ThenBy(CourseId)` because neither id alone identifies the row.
+
+**One over-reach, reverted**: the transformer tiebroke a notification *badge* summary that is not paged at
+all. Out of scope, so it was put back.
+
+### `ReportRowBuilder` — the premise was wrong, and the correction matters
+
+It was reported as paging with no ordering, *"so PostgreSQL can repeat or omit rows outright"*. **It does
+not page a query.** `Paginate` takes an `IEnumerable`, calls `data.ToList()`, and pages a `List<T>` —
+`Skip`/`Take` over a list are **deterministic by construction**. There is also no key to order by: a row is
+a `Dictionary<string, object?>` whose columns each report picks for itself, and choosing one would
+silently change every report's sort order, which is a product decision.
+
+**So no key was chosen there.** What was wrong is upstream: several report handlers materialise an
+unordered query and then sort it in memory by a non-unique key, and LINQ-to-Objects sorts *stably* — so the
+tie order is whatever arbitrary order the database returned that time. Their sorts are over grouped
+aggregates with no row identity, so they need judgement per report rather than a mechanical tiebreaker.
+The contract is now written into `Paginate`'s own doc comment and **the callers are recorded as a
+follow-up rather than changed**.
+
+### What holds the line afterwards
+
+`PagedListOrderingCoverageTests` scans every paged file and fails any whose ordering never names a unique
+key, with a named allow-list carrying a reason per entry. It **matches an `Id` anywhere in the key list,
+not last** — once a unique key appears the ordering is already total, and four handlers that lead with
+`orderby r.Id descending` were flagged as offenders until it said so.
+
+**`ApplyKeysetPaging` already exists on `BaseSpecification` and has zero callers.** It is the structurally
+correct answer to this whole class of problem — offset paging re-reads the skipped rows and still drifts if
+the set changes under it — but moving ninety endpoints onto it is a different task, and this one is the
+tiebreaker.
+
+### A regression the task Verify did not catch, and the run that did
+
+The transformer walks an ordering chain term by term — and **stops at a comment line**. In
+`NotificationCentre`'s inbox query the existing `.ThenByDescending(n => n.Id)` sits four comment lines
+below its `OrderByDescending`, so the walker never saw it, concluded the chain had no tiebreaker, and
+inserted an **ascending** one in front of it — silently flipping a defined order the codebase had
+deliberately chosen, and which its own comment explains.
+
+**The task's Verify filter passed with that in place.** The whole-project run is what failed, on a test
+written for exactly this case: *`RowsSharingACreatedAt_StillComeBackInOneDefinedOrder`*. Reverted — the file
+is byte-identical to before — and an audit across all 80 changed files found **no other** case where an
+inserted tiebreaker stranded a later ordering term.
+
+### Files
+
+- **81 query handlers** across HR, EMR, Inventory, Pharmacy, Billing and Workflow
+- `backend/src/Core/GreenLand.Application/Features/Hr/Reports/ReportRowBuilder.cs` (the contract)
+- `backend/tests/GreenLand.Application.Tests/Common/Behaviors/PagedListOrderingCoverageTests.cs` (new)
+- `backend/tests/GreenLand.Application.Tests/Features/Hr/StablePagingTests.cs` (new)
+
+No primary sort key changed anywhere — every edit **appends**. No migration.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the task's filter → **245 passed, 0
+failed, 0 skipped**. **Checked by mutation**: removing one tiebreaker fails the guard naming the exact file;
+restored and re-run green.
+
 ## HIS-207 · An Arabic workflow template can actually render · 2026-09-24
 
 `WorkflowEngine.RenderFromTemplateAsync` filtered `t.Locale == "en"`, hard-coded. The authoring

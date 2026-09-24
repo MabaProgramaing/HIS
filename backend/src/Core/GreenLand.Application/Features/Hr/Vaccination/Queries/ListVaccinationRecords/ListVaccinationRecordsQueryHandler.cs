@@ -19,7 +19,7 @@ public sealed class ListVaccinationRecordsQueryHandler(IApplicationDbContext dbC
         var joined =
             from v in query
             join e in dbContext.Employees.AsNoTracking() on v.EmployeeId equals e.Id
-            orderby v.DateAdministered descending
+            orderby v.DateAdministered descending, v.Id
             select new { v, e };
 
         var totalCount = await joined.CountAsync(cancellationToken);

@@ -34,7 +34,7 @@ public sealed class ListSuccessionCandidatesQueryHandler(IApplicationDbContext d
             join plan in dbContext.SuccessionPlans.AsNoTracking() on c.PlanId equals plan.Id
             join pos in dbContext.Positions.AsNoTracking() on plan.PositionId equals pos.Id
             join e in dbContext.Employees.AsNoTracking() on c.EmployeeId equals e.Id
-            orderby c.CreatedAt descending
+            orderby c.CreatedAt descending, c.Id
             select new SuccessionCandidateDto(
                 c.Id, c.PlanId, plan.PositionId, pos.Code, c.EmployeeId, e.Name.FirstName + " " + e.Name.LastName,
                 c.ReadinessLevel.ToString(), c.PotentialRating.ToString(), c.RetentionRisk.ToString(), c.DevelopmentNeeds, c.CreatedAt);

@@ -28,7 +28,7 @@ public sealed class ListCredentialsQueryHandler(IApplicationDbContext dbContext)
         var joined =
             from c in query
             join e in dbContext.Employees.AsNoTracking() on c.EmployeeId equals e.Id
-            orderby c.CreatedAt descending
+            orderby c.CreatedAt descending, c.Id
             select new { c, e };
 
         var totalCount = await joined.CountAsync(cancellationToken);

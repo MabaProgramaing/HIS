@@ -29,7 +29,7 @@ public sealed class ListCostCentersQueryHandler(IApplicationDbContext dbContext)
         // ORDER BY that references a constructed record's property (see 2026-08-24 HR progress notes).
         var joined = query
             .Join(dbContext.Facilities.AsNoTracking(), c => c.FacilityId, f => f.Id, (c, f) => new { CostCenter = c, FacilityName = f.Name })
-            .OrderBy(x => x.CostCenter.Name);
+            .OrderBy(x => x.CostCenter.Name).ThenBy(x => x.CostCenter.Id);
 
         var totalCount = await joined.CountAsync(cancellationToken);
 

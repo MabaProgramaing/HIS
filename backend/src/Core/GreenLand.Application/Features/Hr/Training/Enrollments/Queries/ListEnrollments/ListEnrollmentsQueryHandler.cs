@@ -27,7 +27,7 @@ public sealed class ListEnrollmentsQueryHandler(IApplicationDbContext dbContext)
             join emp in dbContext.Employees.AsNoTracking() on en.EmployeeId equals emp.Id
             join s in dbContext.TrainingSessions.AsNoTracking() on en.SessionId equals s.Id
             join c in dbContext.TrainingCourses.AsNoTracking() on s.CourseId equals c.Id
-            orderby en.EnrolledAt descending
+            orderby en.EnrolledAt descending, en.Id
             select new { en, emp, s, c };
 
         var totalCount = await joined.CountAsync(cancellationToken);

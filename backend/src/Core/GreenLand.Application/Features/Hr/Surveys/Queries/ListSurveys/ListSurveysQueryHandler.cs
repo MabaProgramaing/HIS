@@ -19,7 +19,7 @@ public sealed class ListSurveysQueryHandler(IApplicationDbContext dbContext)
         if (request.Status is not null)
             query = query.Where(s => s.Status == request.Status);
 
-        query = query.OrderByDescending(s => s.CreatedAt);
+        query = query.OrderByDescending(s => s.CreatedAt).ThenBy(s => s.Id);
 
         var totalCount = await query.CountAsync(cancellationToken);
 

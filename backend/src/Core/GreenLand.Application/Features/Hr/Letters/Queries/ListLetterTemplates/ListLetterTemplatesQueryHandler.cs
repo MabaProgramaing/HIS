@@ -19,7 +19,7 @@ public sealed class ListLetterTemplatesQueryHandler(IApplicationDbContext dbCont
         if (!request.IncludeInactive)
             query = query.Where(t => t.IsActive);
 
-        query = query.OrderBy(t => t.Name);
+        query = query.OrderBy(t => t.Name).ThenBy(t => t.Id);
 
         var totalCount = await query.CountAsync(cancellationToken);
 
