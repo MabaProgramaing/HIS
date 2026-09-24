@@ -3,6 +3,62 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-199 · A product can be declared non-returnable, and a narrow-index one un-substitutable · 2026-09-24
+
+`MedicationProduct.SetReturnable` had **zero callers anywhere** — not production, not tests — and
+`SetSupplyConstraints` had one, in `tests/`. Neither `Create` nor `Update` carried any of the three
+fields, so every product that has ever existed answered with the default.
+
+### What each default cost
+
+- **`IsReturnable` defaults `true`** and gates HIS-093's per-product return rule
+  (`ReturnIneligibilityReason.ProductNotReturnable`). **That gate was permanently open**: no product could
+  be declared one the hospital will not restock, whatever it looks like coming back.
+- **`SubstitutionAcceptability` defaults `AnyEquivalent`** and is written straight onto **every**
+  replenishment requisition line. For a narrow-therapeutic-index product that is the wrong answer, and it is
+  exactly what the field exists to say.
+- **`SupplyPriority` defaults `Routine`.**
+
+### The third one is bounded, and the bound is not glossed
+
+`PriorityFor` raises the product's priority by shortage severity and by controlled/high-alert status with
+`Math.Max`:
+
+```csharp
+priority = (SupplyPriority)Math.Max((int)priority, (int)fromShortage);
+```
+
+**So escalation always worked and still does** — a critical shortage raised a Routine product then, and
+raises a saved Elevated one now. Only the **baseline** was unsettable. A test asserts a saved baseline is
+raised rather than replaced, so nobody reads more into this change than is there.
+
+### The wiring
+
+The three fields are carried on `SaveMedicationProductCommand`, validated as enum members, returned by the
+product DTO, and written by calling the two existing setters next to where `SetPreferred` is already
+called.
+
+**Null means leave as is**, as in HIS-198 and HIS-201: this is a full-save command a form posts in its
+entirety, so a caller that does not yet send these must not quietly make a non-returnable product
+returnable again. `SetSupplyConstraints` takes both of its fields together, so the one the caller did not
+supply is carried through from the product rather than defaulted — otherwise renaming a product would reset
+its substitution rule.
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Features/Pharmacy/MedicationCatalog/MedicationProductFeature.cs`
+- `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/MedicationProductSafetyFieldWiringTests.cs` (new, 10 tests)
+
+`ReturnEligibilityFeature` and `PharmacyReplenishmentFeature` are **untouched** — both were correct and
+become effective now that the fields can be set. **No default policy is shipped** about which products are
+non-returnable or substitution-restricted: that is a clinical decision. No migration — all three columns
+already existed.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the task's filter → **65 passed, 0
+failed, 0 skipped** (55 before this task). **Checked by mutation**: removing the setter call fails **7 of
+the 10** new tests, including the end-to-end one where the return rules refuse a saved non-returnable
+product; restored and re-run green.
+
 ## HIS-198 · After-hours routing can be switched on · 2026-09-24
 
 Four setters on `PharmacyLocation` — the after-hours fallback, the override-reason flag, the weekly hours
