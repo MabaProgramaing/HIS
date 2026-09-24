@@ -19,14 +19,35 @@ export function isWriteConflict(error: unknown): boolean {
 }
 
 /**
- * The sentence to show when a write failed: the reload instruction for a conflict, and otherwise
- * the caller's own message, unchanged.
+ * The sentence to show when a write failed: the reload instruction for a conflict, the server's own
+ * sentence for anything else it wrote one for, and the caller's fallback when it did not.
  *
- * Deliberately narrow. It would be easy to also surface `AppError.detail` for every other failure —
- * and today no page shows it, because they all read `error?.message` and `AppError` has no such
- * property — but that would put English server text into an Arabic UI across the whole app. That is
- * a separate problem with a separate answer; this function changes the 409 and nothing else.
+ * <p>
+ * <b>The middle case is new (HIS-171) and it is why this function is now worth calling on every write.</b>
+ * `AppError` gained a `message` carrying the response body's `detail`, so the original comment here —
+ * "today no page shows it, because they all read `error?.message` and `AppError` has no such property" —
+ * is no longer true. Preferring it over the caller's fallback is one line in one place, and it sweeps the
+ * fourteen sites that call this helper without editing any of them.
+ * </p>
+ *
+ * <p>
+ * <b>The 409 still does not ride on that field, for the reason the original gave:</b> the server's detail
+ * is <b>English</b> and this app runs in Arabic too. A conflict is the one failure whose sentence is
+ * always the same and therefore worth translating locally — <em>reload, do not press again</em>. For every
+ * other failure an informative English sentence beats a generic local one, which is the trade HIS-171 made
+ * deliberately; a general answer needs the server to localise, or an error-code-to-key map, and that is a
+ * task rather than a line.
+ * </p>
+ *
+ * <p>
+ * The fallback survives when the server sent no sentence, which is the whole reason `AppError.message` is
+ * optional: the page's own text is more specific than any generic filler a shared layer could invent.
+ * </p>
  */
 export function writeErrorMessage(translate: TranslateService, error: unknown, fallback: string | null): string | null {
-  return isWriteConflict(error) ? translate.instant('common.changedBySomeoneElse') : fallback;
+  if (isWriteConflict(error)) {
+    return translate.instant('common.changedBySomeoneElse');
+  }
+
+  return (isAppError(error) ? error.message : null) ?? fallback;
 }

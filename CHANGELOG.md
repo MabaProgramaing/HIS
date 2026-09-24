@@ -3,6 +3,68 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-171 · A user now sees the sentence the server wrote · 2026-09-24
+
+`errorInterceptor` normalised every failure into an `AppError` carrying `status`, `title`, `detail` — and
+**no `message`**. Every page in the repository reports a failure as `error?.message || <its own fallback>`.
+So the left side was **always undefined**, in **121 places across 45 files in `his-pharmacy` alone**, and
+**no user has ever seen a sentence the server wrote.** The server has been sending good ones the whole time:
+`GlobalExceptionHandler` answers a concurrency conflict with *"This record was changed by someone else since
+you loaded it. Reload and try again."*
+
+### One place, and which one
+
+The Scope offered two: give `AppError` a `message`, or expose a mapper from `his-shared` and adopt it at
+every call site. **`AppError` gains the field.** Three reasons: it is **one change instead of 121** in this app
+and seven more sweeps after it; it is **additive**, so no app that ignores it can break; and it fixes every
+caller that already reads `error?.message` — which is all of them, including the five sites in `his-emr` and
+one in `his-shell` that were broken the same way.
+
+**`message` is the response body's `detail` and nothing else.** Not `title`, which is the server's error
+**code** (`ResultExtensions.Problem` puts `error.Code` there) and would show a pharmacist
+`"Destruction.WrongStatus"`; not a composition, which would prefix every message with that code.
+
+**And it is left undefined when the body carried no sentence**, which is the load-bearing detail: a generic
+"an unexpected error occurred" from the interceptor would have silently replaced every page's own specific
+text with a worse one, everywhere, and nothing would have failed.
+
+### The 409 stays translated, and that is not an inconsistency
+
+HIS-128 put the conflict sentence in `his-pharmacy` deliberately, because **the server's detail is English and
+this app runs in Arabic too**. That reasoning still holds for the one sentence that is always the same. For
+every other failure an informative English sentence beats a generic local one — a trade made deliberately
+here, not overlooked. A general answer needs the server to localise, or an error-code-to-key map; that is a
+task, not a line.
+
+### The fourteen remaining sites, swept in one place
+
+Fourteen call sites pass their own fallback to `writeErrorMessage(translate, error, fallback)`, so on a
+non-409 they still showed their own text. The helper now prefers the server's sentence over the fallback —
+**one line, fourteen sites, no call-site edits.** Where a page passes no fallback at all (the handheld
+case-supply screen clears its banner) it now says something instead of nothing.
+
+### The same defect, 100 times, in another app
+
+`his-inventory` reads `error.error?.detail ?? <fallback>` in **100 places across 46 files** — the raw
+`HttpErrorResponse` shape, which never reaches a page because the interceptor throws an `AppError` that has
+no `.error` property. Those 100 fallbacks have never not fired. Adopting the shape chosen here is a
+mechanical `error.error?.detail` → `error?.message` sweep; it is out of this task's scope and is recorded in
+`.control/LOG.md`. **`his-pharmacy`'s own instance of that shape was already fixed by HIS-128** — the survey
+flagged it only because the comment explaining the fix names the old expression.
+
+### Files
+
+New: `his-shared/src/lib/http/error.interceptor.spec.ts` (7 cases). Changed:
+`his-shared/src/lib/http/app-error.model.ts`, `error.interceptor.ts`;
+`his-pharmacy/src/app/shared/write-conflict.ts` and `write-conflict.spec.ts` (+6 cases). **No backend change.**
+
+### Verified
+
+`npx nx run-many -t lint test build -p his-pharmacy his-shared` — lint **all files pass** on both,
+**his-shared 26 suites / 129 tests** and **his-pharmacy 36 suites / 191 tests, 0 failed**, both builds
+succeeded. Because this changes a library eight apps share, `his-inventory`, `his-emr` and `his-shell` were
+built too: **all three succeeded.**
+
 ## HIS-170 · The dose board gets its first-dose and missed lists, the shortage board gets its projection, and an escalation now has somewhere to land · 2026-09-24
 
 Three endpoints had no page: `GET /pharmacy/doses/first-dose`, `GET /pharmacy/doses/missed` and
