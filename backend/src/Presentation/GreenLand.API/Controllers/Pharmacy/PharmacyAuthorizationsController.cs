@@ -45,6 +45,22 @@ public sealed class PharmacyAuthorizationsController(ISender sender) : Controlle
         return result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// Sends a submitted request back to the requester for more information. The request stays open and
+    /// can be resubmitted, which makes it a new version.
+    /// </summary>
+    [HttpPost("{id:guid}/return")]
+    public async Task<IActionResult> Return(
+        Guid id, ReturnPharmacyAuthorizationRequestBody body, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new ReturnPharmacyAuthorizationRequestCommand(id, body.Reason), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>The reason the request is going back -- what the requester has to add.</summary>
+    public sealed record ReturnPharmacyAuthorizationRequestBody(string Reason);
+
     /// <summary>Sets a restriction aside now; the review is raised behind it.</summary>
     [HttpPost("emergency-override")]
     public async Task<IActionResult> EmergencyOverride(

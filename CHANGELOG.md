@@ -3,6 +3,62 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-196 · A reviewer can send an authorization request back for more information · 2026-09-24
+
+A pharmacy authorization request could be approved, rejected or cancelled. There was no *"send back for
+more information"*, so **the only way to ask a prescriber a question was to reject them** — a different
+clinical meaning, and one that does not take the versioned resubmission path the entity was designed
+around.
+
+### Everything except the command already existed
+
+- `PharmacyAuthorizationRequest.Return` was written, with a doc comment describing exactly this.
+- `Submit` already accepts a `Returned` request, increments `RequestVersion` and clears the workflow
+  linkage, under the comment *"A resubmission after a return answers a different question from the one that
+  was returned."*
+- The open-requests query already lists `Returned` beside `Draft` and `Submitted`.
+
+**Nothing could produce the status.** The only assignment of `PharmacyAuthorizationStatus.Returned` in
+`backend/src` was inside `Return()` itself, and `Return()` had no callers.
+
+### The permission: its own, and narrow
+
+A new `pharmacy:authorizations:return`, granted to **Pharmacist** and **Pharmacy Manager**.
+
+It cannot ride on `pharmacy:authorizations:request`: that grant belongs to whoever *raised* the request,
+and sharing it would let any requester return anybody else's. It is not a denial either, so it does not
+belong with a future approve/reject grant. This estate names a distinct code per high-trust act —
+`pharmacy:cold-chain:decide`, `pharmacy:environment:decide`, `billing:journal-entries:approve` beside
+`:write` — and **a code that says exactly what it permits cannot overstate later**.
+
+### The workflow seam is the linkage the entity already clears
+
+`Return()` nulls `WorkflowInstanceId`, `WorkflowTaskId` and `WorkflowRequestVersion`, and those are exactly
+what `AcceptsOutcomeFor` checks. So a decision arriving from the detached instance afterwards is logged
+as stale and ignored, rather than landing on a question that has since been rewritten. **The handler does
+not reach into the workflow to cancel anything** — that is tested, not assumed.
+
+### One guard the entity does not have
+
+`Decide` only refuses a request that is already *decided*, and a **draft** is not decided — so without a
+check, "send back for more information" would apply to something nobody has ever seen. The handler
+requires `Submitted` or `PendingExternalApproval`.
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Features/Pharmacy/Authorization/PharmacyAuthorizationFeature.cs`
+- `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/PharmacyAuthorizationsController.cs`
+- `backend/src/Infrastructure/GreenLand.Persistence/Seed/IdentitySeeder.cs` (permission + two role grants)
+- `backend/tests/GreenLand.Application.Tests/Features/Workflow/PharmacyAuthorizationWorkflowIntegrationTests.cs` (8 added)
+
+No migration — the permission is seeded data, not a model change.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the task's filter over
+`GreenLand.Application.Tests` → **16 passed, 0 failed, 0 skipped** (8 before this task). The role and
+permission guards → **89 passed, 0 skipped**. **Checked by mutation**: disabling the returnable-status
+guard fails the draft case only — the already-decided case stays green because the entity defends it too,
+which is the honest reading; restored and re-run green.
+
 ## HIS-195 · Production will not start on the signing secret this repository ships · 2026-09-24
 
 `appsettings.Development.json:7` has carried

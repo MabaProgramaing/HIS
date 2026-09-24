@@ -392,6 +392,105 @@ public sealed class RecordEmergencyOverrideCommandHandler(
     }
 }
 
+// ---- Return for more information ---------------------------------------------------------------
+
+/// <summary>
+/// Sends a submitted request back to the requester for more information (HIS-196).
+///
+/// <para>
+/// <b>The outcome existed everywhere except here.</b> <c>PharmacyAuthorizationRequest.Return</c> was
+/// written, <c>Submit</c> already accepts a <c>Returned</c> request and gives it a new
+/// <c>RequestVersion</c>, and the open-requests query already lists <c>Returned</c> alongside
+/// <c>Draft</c> and <c>Submitted</c> -- but nothing could produce the status, so the only way to ask a
+/// prescriber a question was to <b>reject</b>. That is a different clinical meaning, and it does not take
+/// the versioned resubmission path the entity was designed around.
+/// </para>
+///
+/// <para>
+/// <b>Its own permission, deliberately.</b> Returning is a reviewer's act, not the requester's, so it
+/// cannot ride on <c>pharmacy:authorizations:request</c> -- that grant belongs to whoever raised the
+/// request, and sharing it would let any requester return anybody's. It is not a denial either, so it
+/// does not belong with a future approve/reject grant. This estate names a distinct code per high-trust
+/// act (<c>pharmacy:cold-chain:decide</c>, <c>pharmacy:environment:decide</c>,
+/// <c>billing:journal-entries:approve</c> beside <c>:write</c>), and a code that says exactly what it
+/// permits cannot overstate later.
+/// </para>
+///
+/// <para>
+/// <b>A reason is required</b> -- a request sent back without saying what is missing asks the requester
+/// to guess, which is the failure this outcome exists to prevent.
+/// </para>
+/// </summary>
+public sealed record ReturnPharmacyAuthorizationRequestCommand(Guid RequestId, string Reason)
+    : ICommand<Result>, IRequirePermission, IAuditableAction
+{
+    public string PermissionCode => "pharmacy:authorizations:return";
+
+    public string EntityName => "PharmacyAuthorizationRequest";
+
+    public string? EntityId => RequestId.ToString();
+
+    public string? Summary => "Authorization request returned for more information";
+}
+
+public sealed class ReturnPharmacyAuthorizationRequestCommandValidator : AbstractValidator<ReturnPharmacyAuthorizationRequestCommand>
+{
+    public ReturnPharmacyAuthorizationRequestCommandValidator()
+    {
+        RuleFor(x => x.RequestId).NotEmpty();
+        RuleFor(x => x.Reason).NotEmpty().MaximumLength(2000);
+    }
+}
+
+public sealed class ReturnPharmacyAuthorizationRequestCommandHandler(
+    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ICurrentUserService currentUser, IDateTimeProvider clock)
+    : IRequestHandler<ReturnPharmacyAuthorizationRequestCommand, Result>
+{
+    public async Task<Result> Handle(ReturnPharmacyAuthorizationRequestCommand request, CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId is not { } userId)
+            return Result.Failure(Error.Unauthorized("Auth.Unauthenticated", "The current user could not be identified."));
+
+        var authorization = await dbContext.PharmacyAuthorizationRequests
+            .FirstOrDefaultAsync(r => r.Id == request.RequestId, cancellationToken);
+
+        if (authorization is null)
+            return Result.Failure(Error.NotFound("PharmacyAuthorization.NotFound", "The requested authorization does not exist."));
+
+        // A draft was never sent anywhere, so there is nothing to send back; the entity's own rule only
+        // refuses a request that is already decided, which would let a draft through.
+        if (authorization.Status is not (PharmacyAuthorizationStatus.Submitted or PharmacyAuthorizationStatus.PendingExternalApproval))
+        {
+            return Result.Failure(Error.Conflict(
+                "PharmacyAuthorization.NotReturnable",
+                $"A request in status '{authorization.Status}' cannot be returned for more information; only a submitted one can."));
+        }
+
+        try
+        {
+            // Return() nulls WorkflowInstanceId, WorkflowTaskId and WorkflowRequestVersion itself. That IS
+            // the seam the other decisions use: a late outcome from the detached instance no longer
+            // satisfies AcceptsOutcomeFor, so ApplyPharmacyAuthorizationOutcomeHandler logs it as stale and
+            // ignores it instead of deciding a question that has since been rewritten. Nothing here has to
+            // reach into the workflow to cancel anything.
+            authorization.Return(clock.UtcNow, userId, request.Reason);
+        }
+        catch (ArgumentException ex)
+        {
+            // Requester is not reviewer (spec §47), enforced by the entity.
+            return Result.Failure(Error.Validation("PharmacyAuthorization.RequesterCannotDecide", ex.Message));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Result.Failure(Error.Conflict("PharmacyAuthorization.NotReturnable", ex.Message));
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+}
+
 // ---- Queries ---------------------------------------------------------------------------------
 
 /// <summary>Requests raised by the current user, or against one order, newest first.</summary>

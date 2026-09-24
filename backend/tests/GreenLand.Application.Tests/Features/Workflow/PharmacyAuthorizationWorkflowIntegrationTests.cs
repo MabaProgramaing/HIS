@@ -321,6 +321,195 @@ public class PharmacyAuthorizationWorkflowIntegrationTests : IDisposable
         Assert.Contains(created.Value.ToString(), entry.DecisionReference);
     }
 
+    // ---- Return for more information (HIS-196) -------------------------------------------------
+
+    private ReturnPharmacyAuthorizationRequestCommandHandler ReturnHandler() =>
+        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock);
+
+    private SubmitPharmacyAuthorizationRequestCommandHandler SubmitHandler() =>
+        new(_fixture.UnitOfWork, _fixture.DbContext, _clock);
+
+    /// <summary>
+    /// The outcome that existed everywhere except in a command. <c>Return</c> was written,
+    /// <c>Submit</c> already took a returned request as a new version, and the open-requests query
+    /// already listed <c>Returned</c> -- but nothing could produce the status, so asking a prescriber a
+    /// question meant rejecting them.
+    /// </summary>
+    [Fact]
+    public async Task AReviewer_CanSendASubmittedRequestBack_WithItsReasonAndItsWorkflowLinkageCleared()
+    {
+        var requestId = await RaiseAsync(PharmacyAuthorizationKind.NonFormulary);
+        await StartAsync(requestId, PharmacyAuthorizationKind.NonFormulary);
+
+        var beforeReturn = await _fixture.DbContext.PharmacyAuthorizationRequests.AsNoTracking().SingleAsync(r => r.Id == requestId);
+        Assert.NotNull(beforeReturn.WorkflowInstanceId);
+
+        // Somebody other than the requester: the entity enforces spec §47 and the fixture raised this
+        // request as the pharmacist.
+        _currentUser.UserId = _manager.Id;
+
+        var result = await ReturnHandler().Handle(
+            new ReturnPharmacyAuthorizationRequestCommand(requestId, "Say which first-line agents were tried, and for how long."),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? $"{result.FirstError.Code}: {result.FirstError.Message}" : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var request = await _fixture.DbContext.PharmacyAuthorizationRequests.AsNoTracking().SingleAsync(r => r.Id == requestId);
+
+        Assert.Equal(PharmacyAuthorizationStatus.Returned, request.Status);
+        Assert.Equal("Say which first-line agents were tried, and for how long.", request.DecisionReason);
+        Assert.Equal(_manager.Id, request.DecidedByUserId);
+
+        // Detached from the instance that was reviewing it -- which is the seam, not a side effect.
+        Assert.Null(request.WorkflowInstanceId);
+        Assert.Null(request.WorkflowTaskId);
+        Assert.Null(request.WorkflowRequestVersion);
+    }
+
+    [Fact]
+    public async Task AReturnedRequest_CanBeResubmitted_AndComesBackAsANewVersion()
+    {
+        var requestId = await RaiseAsync(PharmacyAuthorizationKind.NonFormulary);
+        await StartAsync(requestId, PharmacyAuthorizationKind.NonFormulary);
+
+        _currentUser.UserId = _manager.Id;
+        await ReturnHandler().Handle(
+            new ReturnPharmacyAuthorizationRequestCommand(requestId, "More detail, please."), CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var returned = await _fixture.DbContext.PharmacyAuthorizationRequests.AsNoTracking().SingleAsync(r => r.Id == requestId);
+        Assert.Equal(1, returned.RequestVersion);
+
+        var resubmit = await SubmitHandler().Handle(
+            new SubmitPharmacyAuthorizationRequestCommand(requestId), CancellationToken.None);
+
+        Assert.True(resubmit.IsSuccess, resubmit.IsFailure ? $"{resubmit.FirstError.Code}: {resubmit.FirstError.Message}" : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var resubmitted = await _fixture.DbContext.PharmacyAuthorizationRequests.AsNoTracking().SingleAsync(r => r.Id == requestId);
+
+        // The whole point of returning rather than rejecting: the request comes back as a different
+        // question, so the old instance's outcome no longer applies to it.
+        Assert.Equal(PharmacyAuthorizationStatus.Submitted, resubmitted.Status);
+        Assert.Equal(2, resubmitted.RequestVersion);
+        Assert.Null(resubmitted.WorkflowInstanceId);
+    }
+
+    [Fact]
+    public async Task AStaleOutcomeFromTheDetachedInstance_DoesNotDecideTheReturnedRequest()
+    {
+        // Why the handler does not have to reach into the workflow and cancel anything: the linkage
+        // Return() clears is exactly what AcceptsOutcomeFor checks, so a decision that arrives after the
+        // return is ignored as stale rather than landing on a question that has since been rewritten.
+        var requestId = await RaiseAsync(PharmacyAuthorizationKind.NonFormulary);
+        await StartAsync(requestId, PharmacyAuthorizationKind.NonFormulary);
+
+        var instance = await _fixture.DbContext.PlatformWorkflowInstances.AsNoTracking()
+            .SingleAsync(i => i.SourceEntityId == requestId.ToString());
+
+        _currentUser.UserId = _manager.Id;
+        await ReturnHandler().Handle(
+            new ReturnPharmacyAuthorizationRequestCommand(requestId, "More detail, please."), CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        await ApplyAsync(instance.Id, requestId, approved: true);
+
+        var request = await _fixture.DbContext.PharmacyAuthorizationRequests.AsNoTracking().SingleAsync(r => r.Id == requestId);
+
+        Assert.Equal(PharmacyAuthorizationStatus.Returned, request.Status);
+    }
+
+    [Fact]
+    public async Task ADraft_CannotBeSentBack_BecauseItWasNeverSentAnywhere()
+    {
+        // The entity's own rule only refuses a request that is already DECIDED, and a draft is not, so
+        // without this guard "send back for more information" would apply to something nobody has seen.
+        // RaiseAsync submits by default (SubmitImmediately), so a draft has to be asked for.
+        var created = await CreateHandler().Handle(
+            new CreatePharmacyAuthorizationRequestCommand(
+                PharmacyAuthorizationKind.NonFormulary, _concept.Id, _order.Id,
+                RationaleNote: "Drafting.", SubmitImmediately: false),
+            CancellationToken.None);
+
+        Assert.True(created.IsSuccess, created.IsFailure ? created.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var draft = await _fixture.DbContext.PharmacyAuthorizationRequests.AsNoTracking().SingleAsync(r => r.Id == created.Value);
+        Assert.Equal(PharmacyAuthorizationStatus.Draft, draft.Status);
+
+        _currentUser.UserId = _manager.Id;
+
+        var result = await ReturnHandler().Handle(
+            new ReturnPharmacyAuthorizationRequestCommand(created.Value, "More detail, please."), CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("PharmacyAuthorization.NotReturnable", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task AnAlreadyDecidedRequest_CannotBeSentBack()
+    {
+        var requestId = await RaiseAsync(PharmacyAuthorizationKind.RestrictedMedication);
+        await StartAsync(requestId, PharmacyAuthorizationKind.RestrictedMedication);
+
+        var instance = await _fixture.DbContext.PlatformWorkflowInstances.AsNoTracking()
+            .SingleAsync(i => i.SourceEntityId == requestId.ToString());
+
+        await ApplyAsync(instance.Id, requestId, approved: true);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        _currentUser.UserId = _manager.Id;
+
+        var result = await ReturnHandler().Handle(
+            new ReturnPharmacyAuthorizationRequestCommand(requestId, "Actually, one more thing."), CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("PharmacyAuthorization.NotReturnable", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task TheRequester_CannotReturnTheirOwnRequest()
+    {
+        // Requester is not reviewer (spec §47). The fixture raises as the pharmacist and leaves the
+        // current user there, so this is the natural mistake rather than a contrived one.
+        var requestId = await RaiseAsync(PharmacyAuthorizationKind.NonFormulary);
+        await StartAsync(requestId, PharmacyAuthorizationKind.NonFormulary);
+
+        var result = await ReturnHandler().Handle(
+            new ReturnPharmacyAuthorizationRequestCommand(requestId, "I will add more detail myself."), CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("PharmacyAuthorization.RequesterCannotDecide", result.FirstError.Code);
+    }
+
+    [Fact]
+    public void ReturningRequiresItsOwnPermission_WhichARoleActuallyGrants()
+    {
+        // A permission no seed row creates is a command that is 403 for everybody -- a defect this
+        // backlog has a separate task for. The code is asserted here rather than assumed.
+        var command = new ReturnPharmacyAuthorizationRequestCommand(Guid.NewGuid(), "reason");
+
+        Assert.Equal("pharmacy:authorizations:return", command.PermissionCode);
+        Assert.Contains(IdentitySeeder.PharmacyPermissions, p => p.Code == command.PermissionCode);
+        Assert.Contains(
+            IdentitySeeder.BaselineRoles,
+            role => role.PermissionCodes.Contains(command.PermissionCode, StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void AReturnWithoutAReason_IsRefusedByTheValidator(string reason)
+    {
+        // A request sent back without saying what is missing asks the requester to guess, which is the
+        // failure this outcome exists to prevent.
+        var result = new ReturnPharmacyAuthorizationRequestCommandValidator()
+            .Validate(new ReturnPharmacyAuthorizationRequestCommand(Guid.NewGuid(), reason));
+
+        Assert.False(result.IsValid);
+    }
+
     // ---- Fixture ---------------------------------------------------------------------------------
 
     private async Task<Guid> RaiseAsync(PharmacyAuthorizationKind kind)
