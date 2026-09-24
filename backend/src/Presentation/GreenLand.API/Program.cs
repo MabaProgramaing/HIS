@@ -73,7 +73,7 @@ try
         builder.Configuration.GetSection(GreenLand.Application.Features.Pharmacy.Verification.PharmacyOptions.SectionName));
     builder.Services.AddPersistence(builder.Configuration);
     builder.Services.AddInfrastructure(builder.Configuration);
-    builder.Services.AddIdentity(builder.Configuration);
+    builder.Services.AddIdentity(builder.Configuration, builder.Environment.EnvironmentName);
 
     builder.Services.AddControllers(options =>
         {

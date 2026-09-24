@@ -208,7 +208,7 @@ public class AuthorizationFallbackTests
 
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddIdentity(configuration);
+        services.AddIdentity(configuration, "Development");
 
         return services.BuildServiceProvider().GetRequiredService<IOptions<AuthorizationOptions>>().Value;
     }

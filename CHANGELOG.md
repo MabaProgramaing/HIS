@@ -3,6 +3,69 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-195 · Production will not start on the signing secret this repository ships · 2026-09-24
+
+`appsettings.Development.json:7` has carried
+`"dev-only-local-secret-key-do-not-use-in-production-32chars-min"` since `191e476c` (2026-08-23).
+It is 62 characters, so **HIS-185's length rule is perfectly happy with it**. Anybody who can read this
+repository can mint a token a deployment running on it would accept.
+
+What stood between that and production was only that the file loads under
+`ASPNETCORE_ENVIRONMENT=Development` — which holds exactly as long as nobody deploys with that variable
+set, **the case a default-key guard exists to catch**. Both sibling products guard the key itself rather
+than the file it lives in.
+
+### One more branch in the guard that was already there
+
+```csharp
+if (string.Equals(environmentName, "Production", StringComparison.OrdinalIgnoreCase)
+    && string.Equals(jwtSettings.Secret.Trim(), KnownDevelopmentSecret, StringComparison.OrdinalIgnoreCase))
+```
+
+**Ordering is preserved in both directions, and both are tested.** A missing `Jwt` section still fails
+first, on the section. A short secret in Production still fails on its length, because a six-character
+secret is wrong in every environment and HIS-185's message is the more useful one when both rules could
+fire.
+
+### How the guard knows it is in Production
+
+`AddIdentity` takes the environment name as a **required parameter**, and `Program.cs` passes
+`builder.Environment.EnvironmentName`. It is not read out of `IConfiguration`: the host keeps the
+environment under more than one key depending on how it was launched, and **a guard that silently resolves
+nothing is a guard that silently does not run**. A required parameter cannot be forgotten at a call site.
+
+### The duplicated constant, enforced rather than trusted
+
+The known value lives beside the guard — `GreenLand.Identity` has no business reading the API project's
+configuration at startup — which leaves a constant and a JSON file that must stay equal with nothing in the
+application keeping them so. **A test reads `appsettings.Development.json` from disk and asserts the two
+are the same string**, so changing one without the other turns the build red naming both. That is the part
+the sibling implementation leaves to discipline.
+
+### Exact or normalised: normalised, and it is stated
+
+Trimmed and case-insensitive. A trailing newline picked up from a shell here-doc, or a value that went
+through something which upper-cased it, is the realistic way this string gets moved between deployments,
+and exact equality waves all of those through. Three such near-misses are tested.
+
+**It does not catch a secret derived from this one by changing a character.** Nothing short of entropy
+analysis would, and a guard claiming to would be worse than one that says what it checks.
+
+### Files
+
+- `backend/src/Infrastructure/GreenLand.Identity/DependencyInjection.cs`
+- `backend/src/Presentation/GreenLand.API/Program.cs` (passes the environment)
+- `backend/tests/GreenLand.API.Tests/Configuration/JwtSecretStrengthTests.cs` (8 added)
+- `backend/tests/GreenLand.API.Tests/Middleware/AuthorizationFallbackTests.cs` (call site)
+
+The dev secret **stays in** `appsettings.Development.json`: it is what makes a local run work with no setup,
+and a test pins that development on that exact value is undisturbed.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the task's filter → **16 passed, 0
+failed, 0 skipped** (8 before this task), and the whole `GreenLand.API.Tests` project → **59 passed, 0
+failed, 0 skipped**. **Checked by mutation**: disabling the new branch fails **exactly the four new
+Production cases** and leaves the other twelve green; restored and re-run green.
+
 ## HIS-194 · A dashboard caption states the window the server actually used · 2026-09-24
 
 Three inventory dashboard charts captioned themselves with numbers typed into the locale files:

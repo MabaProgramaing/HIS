@@ -19,7 +19,30 @@ public static class DependencyInjection
     /// </summary>
     public const int MinimumJwtSecretLength = 32;
 
-    public static IServiceCollection AddIdentity(this IServiceCollection services, IConfiguration configuration)
+    /// <summary>
+    /// The signing secret this repository ships in <c>appsettings.Development.json</c>, so Production can
+    /// refuse to start on it (HIS-195).
+    ///
+    /// <para>
+    /// <b>It is duplicated here, and that duplication is tested rather than trusted.</b> Keeping the value
+    /// beside the guard is the sibling product's answer and the right one -- this assembly has no business
+    /// reading the API project's configuration files at startup -- but it means the constant and the JSON
+    /// must stay equal with nothing in the application enforcing it. What enforces it is
+    /// <c>JwtSecretDevelopmentValueTests</c>, which reads <c>appsettings.Development.json</c> from disk and
+    /// asserts the two are the same string. Change the dev secret without changing this, and the build goes
+    /// red naming both.
+    /// </para>
+    /// </summary>
+    public const string KnownDevelopmentSecret = "dev-only-local-secret-key-do-not-use-in-production-32chars-min";
+
+    /// <param name="environmentName">
+    /// The host's environment, as <c>IHostEnvironment.EnvironmentName</c> reports it. Passed in rather than
+    /// read from <paramref name="configuration"/> (HIS-195): the host keeps the environment in its own
+    /// configuration under more than one key depending on how it was launched, and a guard that silently
+    /// resolves nothing would be a guard that silently does not run. A required parameter cannot be
+    /// forgotten at the call site.
+    /// </param>
+    public static IServiceCollection AddIdentity(this IServiceCollection services, IConfiguration configuration, string environmentName)
     {
         var jwtSettings = configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
             ?? throw new InvalidOperationException("Jwt configuration section is missing.");
@@ -43,6 +66,30 @@ public static class DependencyInjection
                 $"Jwt:Secret must be at least {MinimumJwtSecretLength} characters; it is "
                 + $"{jwtSettings.Secret.Length}. Tokens are signed with HMAC-SHA256, whose key is 256 bits, "
                 + "so a shorter secret is padded and provides less protection than its length suggests.");
+        }
+
+        // The dev secret is in this repository, so anybody who can read the repository can sign a token
+        // that a deployment running on it will accept (HIS-195). What stood between that and production was
+        // only that appsettings.Development.json loads under ASPNETCORE_ENVIRONMENT=Development -- which
+        // holds exactly as long as nobody deploys with that variable set, the case this guard exists for.
+        //
+        // The comparison is trimmed and case-insensitive. Exact equality would be defeated by a copy that
+        // picked up a trailing newline from a shell here-doc or an editor, which is the realistic way this
+        // value gets moved around -- and no legitimate secret is this string in another case. It does NOT
+        // catch a secret derived from this one by changing a character; nothing short of entropy analysis
+        // would, and a guard that claimed to would be worse than one that says what it checks.
+        //
+        // Ordered after the length check deliberately: a short secret is wrong in every environment, and
+        // HIS-185's message is the more useful one when both apply.
+        if (string.Equals(environmentName, "Production", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(jwtSettings.Secret.Trim(), KnownDevelopmentSecret, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                "Jwt:Secret is the development secret committed to this repository, and this application is "
+                + "running in Production. Anybody with access to the source can mint tokens it would accept. "
+                + "Set Jwt:Secret to a value generated for this deployment -- at least "
+                + $"{MinimumJwtSecretLength} characters -- through an environment variable or the secret "
+                + "store, not through appsettings.");
         }
 
         services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
