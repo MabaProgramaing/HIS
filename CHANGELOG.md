@@ -3,6 +3,74 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-184 · A malformed passkey ceremony is now a 400 naming the field, not a logged exception · 2026-09-24
+
+Both complete-ceremony commands validated a browser-supplied JSON payload with `.NotEmpty()` and nothing
+else, then deserialized it. `ExceptionHandlingBehavior` logs and rethrows, so bad input became a
+`LogError` and a **500** where the honest answer is a **400 naming the field**. Same shape as HIS-163’s
+`ConditionJson`, one endpoint over.
+
+### Measured: the severity ordering in the task was inverted
+
+The task led with the `[AllowAnonymous]` **login** route and called registration *"the milder twin"*
+because it needs a signed-in caller. Read at the lines, it is the other way round:
+
+- **Login already refused a malformed body.** `CompletePasskeyLoginCommandHandler` wrapped its own parse
+  in `catch (Exception)` and returned its invalid-challenge failure — a **401**, not a 500. What could
+  still reach the library’s deserialize was a *well-formed* body with a **wrongly typed** field, and only
+  from a caller holding a live challenge token whose `id` matched one of that user’s own credentials.
+- **Registration had no guard at all.** Its handler catches `InvalidOperationException` only, and
+  `JsonSerializer.Deserialize` throws `JsonException` — straight past that catch, into the logging
+  behaviour, out as a 500. **Any** malformed body did it, from any signed-in caller.
+
+Both are fixed, and the rate limiter the task credited is real: `CredentialRateLimiting` caps the noise
+at the rate it caps password guessing either way.
+
+### Which parser the validator uses, and why it is the one the service needs
+
+The acceptance asked this explicitly, because a validator using a *different* parser moves the failure
+instead of removing it.
+
+**The validator and the handler now share one reader**, `WebAuthnResponseReader`. It is literally the
+handler’s old private `ExtractCredentialId` — same `System.Text.Json` parse, same base64url decode —
+moved out and asked at the boundary as well. So a payload that passes validation decodes to the same bytes
+the handler will use; it cannot pass and then fail there.
+
+**The service is a different matter, and the reason is a layering rule rather than an oversight.**
+`WebAuthnService` deserializes into `Fido2NetLib`’s own response types, and the Application layer
+**does not reference Fido2NetLib** — `IWebAuthnService`’s doc comment makes that a rule and the login
+handler repeats it. A validator in the Application layer therefore *cannot* call the library’s parser. What
+it does instead is pin **the shape that parser requires**: every field the library reads must be present
+and must be a JSON string. `System.Text.Json` throws only for malformed JSON or a value it cannot
+convert, so a payload satisfying this cannot make the library’s deserialize throw — the property the fix
+needs, reached the only way the layering allows. A test asserts the refused payloads **never reach the
+service at all**.
+
+### The other half of the acceptance: nothing is logged
+
+A fix that returned a 400 while still logging an exception would only have moved the symptom. The tests
+register a **capturing logger provider as the container’s only provider**, so every `ILogger` in the
+pipeline — including `ExceptionHandlingBehavior`’s — writes into it, and assert **no entry at or above
+`LogLevel.Error`**. That is how "no LogError" was confirmed rather than assumed.
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Features/Shared/WebAuthn/WebAuthnResponseReader.cs` — new; the
+  one reader, for both ceremonies.
+- `.../WebAuthn/WebAuthnJsonRules.cs` — new; the shared validator rules, in HIS-163’s shape.
+- `.../CompletePasskeyLogin/CompletePasskeyLoginCommandValidator.cs`,
+  `.../CompletePasskeyRegistration/CompletePasskeyRegistrationCommandValidator.cs`.
+- `.../CompletePasskeyLogin/CompletePasskeyLoginCommandHandler.cs` — the private parser is gone; it asks
+  the shared reader, so the two layers cannot drift.
+- `backend/tests/.../Features/Shared/WebAuthn/PasskeyCeremonyPayloadValidationTests.cs` — new, and the
+  **first coverage either ceremony payload has had**.
+
+No migration. Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; `dotnet test` filtered
+`Passkey|WebAuthn` → **15 passed, 0 failed, 0 skipped**; `Auth|Validation` → **223 passed, 0 failed,
+0 skipped**; `GreenLand.API.Tests` → 38 passed, 0 failed, 0 skipped. **Checked by mutation**: putting
+both validators back to `.NotEmpty()` fails **13 of the 15** — the two survivors being the well-formed
+control and the reader-identity test, which is what those two are for.
+
 ## HIS-183 · Every multi-lock site in inventory now takes its locks in one order · 2026-09-24
 
 Nine sites acquired inventory advisory locks in a loop without fixing the sequence. Two operations each
