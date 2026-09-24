@@ -3,6 +3,52 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-221 · Seventeen pharmacy controllers answer at the URL their clients actually call · 2026-09-25
+
+**126 endpoints were unreachable.** Every HIS frontend sends `api/v1` — **8 of 8 environment files, one
+value** — and `nginx.conf` proxies `/api/` with **no rewrite**, so the path arrives at the API unchanged.
+Seventeen pharmacy controllers were routed `api/pharmacy/...` with no version segment. Their calls **404'd**.
+
+### Why 19 edits were not the whole fix
+
+**This was not drift.** The two shapes interleave by creation date — a versioned and an unversioned
+controller written by the same hand on the same day — so each template was inherited from **whichever
+sibling file was copied**, not from a convention that changed at some point. Nothing stopped the next
+pharmacy controller from picking the wrong parent.
+
+So the change is 19 route templates **and** a convention test: every concrete `ControllerBase` in
+`GreenLand.API` must carry a class-level `[Route]` beginning `api/v{version:apiVersion}/`, discovered by
+**reflection over the assembly rather than a hard-coded list** — a list of the 313 controllers that exist
+today cannot fail for the controller nobody has written yet, which is the only failure worth catching. A
+population floor (`>= 290`) stops a broken selector turning the assertion into a no-op over an empty set,
+and a companion test requires **exactly one** class-level `[Route]`, so the first check cannot silently skip
+a second attribute.
+
+**The direction was settled by evidence, not preference.** 1,655 routes, 240-odd pharmacy siblings and all
+eight clients already use `api/v1`; moving the 17 is a 19-line change, moving the clients would be a
+base-URL change across every app and every other module.
+
+### Files
+
+- 17 controllers under `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/` — **19 `[Route]`
+  attributes, one line each** (`PharmacyGovernanceController` and `PharmacyReconciliationController` carry
+  two apiece). Nothing else in those files changed: handlers, permissions, DTOs and validation are untouched.
+- `backend/tests/GreenLand.API.Tests/Routing/RouteConventionTests.cs` (new, 2 tests)
+
+No migration. No frontend change — **the clients were already correct** and must not move. No change to
+`AddApiVersioning`. No `[ApiVersion]`/`[ApiVersionNeutral]` attributes introduced.
+
+**No route collides**, re-checked after the edit because a collision is a startup failure rather than a test
+failure: every `(verb, template)` pair was extracted from all 298 controller files — **2,004 actions,
+2,004 distinct, 0 collisions**, and **0 actions left outside `api/v{version:apiVersion}/`**. Nothing else
+referenced the old paths (**0** in `backend/tests`, **0** in `frontend`, **0** `.http` files).
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the task's filter → **1,166 passed, 0
+failed, 0 skipped** (1,164 before — the two new tests are the whole delta). **The convention test was seen
+red before it was trusted**: reverting one controller fails it with *"GreenLand.API.Controllers.Pharmacy.
+PharmacyAttachmentsController -> api/pharmacy/attachments"*, naming the type and its template; restored and
+re-run green.
+
 ## HIS-214 · The pharmacy-locations list and detail screens load · 2026-09-25
 
 **Both endpoints returned a 500 on every request.** `GET /api/v{version}/pharmacy/locations` and

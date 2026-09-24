@@ -13,7 +13,7 @@ namespace GreenLand.API.Controllers.Pharmacy;
 /// </summary>
 [ApiController]
 [Authorize]
-[Route("api/pharmacy/pickup")]
+[Route("api/v{version:apiVersion}/pharmacy/pickup")]
 public sealed class PharmacyPickupController(ISender sender) : ControllerBase
 {
     /// <summary>The counter's own queue: who is waiting, for what, and what is ready.</summary>

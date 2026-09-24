@@ -13,7 +13,7 @@ namespace GreenLand.API.Controllers.Pharmacy;
 /// </summary>
 [ApiController]
 [Authorize]
-[Route("api/pharmacy/dose-safety")]
+[Route("api/v{version:apiVersion}/pharmacy/dose-safety")]
 public sealed class PharmacyDoseSafetyController(ISender sender) : ControllerBase
 {
     /// <summary>The freshness policy in force for every risk class: facility row, then enterprise, then the built-in.</summary>

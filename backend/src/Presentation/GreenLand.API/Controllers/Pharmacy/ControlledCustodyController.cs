@@ -13,7 +13,7 @@ namespace GreenLand.API.Controllers.Pharmacy;
 /// </summary>
 [ApiController]
 [Authorize]
-[Route("api/pharmacy/controlled")]
+[Route("api/v{version:apiVersion}/pharmacy/controlled")]
 public sealed class ControlledCustodyController(ISender sender) : ControllerBase
 {
     // ---- The custody matrix ---------------------------------------------------------------------

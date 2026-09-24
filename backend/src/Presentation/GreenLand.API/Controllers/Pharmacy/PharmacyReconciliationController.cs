@@ -15,7 +15,7 @@ namespace GreenLand.API.Controllers.Pharmacy;
 /// </summary>
 [ApiController]
 [Authorize]
-[Route("api/pharmacy/reconciliation")]
+[Route("api/v{version:apiVersion}/pharmacy/reconciliation")]
 public sealed class PharmacyReconciliationController(ISender sender) : ControllerBase
 {
     /// <summary>The reviews still open, the ones with unanswered questions first.</summary>
@@ -79,7 +79,7 @@ public sealed class PharmacyReconciliationController(ISender sender) : Controlle
 /// </summary>
 [ApiController]
 [Authorize]
-[Route("api/pharmacy/discharge")]
+[Route("api/v{version:apiVersion}/pharmacy/discharge")]
 public sealed class PharmacyDischargeController(ISender sender) : ControllerBase
 {
     /// <summary>Who is waiting on pharmacy to go home.</summary>

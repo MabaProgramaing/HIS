@@ -12,7 +12,7 @@ namespace GreenLand.API.Controllers.Pharmacy;
 /// </summary>
 [ApiController]
 [Authorize]
-[Route("api/pharmacy/outpatient")]
+[Route("api/v{version:apiVersion}/pharmacy/outpatient")]
 public sealed class OutpatientPrescriptionsController(ISender sender) : ControllerBase
 {
     /// <summary>A patient's prescriptions, or the one on an order, each with its refill history.</summary>
