@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Asp.Versioning;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Common.Configuration;
 using GreenLand.Application;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Features.Hr.ComplianceExceptions.Jobs;
@@ -127,8 +128,18 @@ try
 
     builder.Services.AddCors(options =>
     {
+        // HIS-204: the localhost fallback is a DEVELOPMENT convenience, not the production policy. It used
+        // to be both, because Cors:AllowedOrigins is defined nowhere -- so the one origin production
+        // trusted was a developer's Angular dev server. CorsOrigins.Resolve holds the decision and is
+        // tested; see its own comment for why Production gets an empty list rather than a startup failure.
+        var origins = CorsOrigins.Resolve(
+            builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>(),
+            builder.Environment.IsDevelopment());
+
+        // The default policy is still registered even when it trusts nobody: UseCors() throws without one,
+        // and an empty origin list is the honest expression of "no cross-origin caller is allowed".
         options.AddDefaultPolicy(policy => policy
-            .WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? ["http://localhost:4200"])
+            .WithOrigins(origins)
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials());

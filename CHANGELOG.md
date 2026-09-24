@@ -3,6 +3,66 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-204 · The production CORS policy is not a developer's laptop · 2026-09-24
+
+```csharp
+.WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? ["http://localhost:4200"])
+```
+
+**The key is defined nowhere** — not `appsettings.json`, not `appsettings.Development.json`, not
+`docker-compose.yml`, not `ci.yml`/`deploy.yml`/`diagnose.yml`. So the fallback was not a development
+convenience: **it was the production policy**, and the single origin production trusted was a developer's
+Angular dev server — with `AllowCredentials()` behind it.
+
+### Sized as a tidy-up, because that is what the evidence supports
+
+Production serves the app and the API from **one origin**, which is what the cookie- and
+BroadcastChannel-based SSO needs, so the default policy never engages today. **This is a guard against a
+future topology change, not a breach that was open.** Nothing here claims otherwise.
+
+### What Production does with no key: an empty list, not a startup failure
+
+The estate has a model for refusing to start — HIS-195's own dev-secret branch, landed earlier today. **I
+did not use it here**, and the reason is the sizing above: the key is absent from *every* deployment path,
+so a startup guard would turn a policy that never engages into **an outage on the next boot of every
+existing host**. That is building far more than a tidy-up.
+
+An empty origin list is **fail-closed** instead: an unconfigured production host permits **no** cross-origin
+request, which is both the safe answer and the true one. The default policy is still registered — `UseCors()`
+throws without one — it simply trusts nobody.
+
+### And the key is now discoverable
+
+`appsettings.json` ships `"Cors": { "AllowedOrigins": [] }`. That is the sibling project's answer to the same
+line — My_Villa has the identical `??` fallback and *defines* the key, which is the evidence that HIS's
+missing entry was an omission rather than a decision. Somebody looking for the setting now finds it where
+settings live, rather than only by reading `Program.cs`.
+
+### Where the decision lives
+
+`CorsOrigins.Resolve(configured, isDevelopment)` in the Application layer — a configured list always wins,
+Development falls back to the dev server, Production falls back to nothing. It takes no ASP.NET types, so it
+costs that layer nothing, and it puts the decision somewhere it can be **tested**: three lines inside
+`Program.cs` could not be, and the task's own Verify runs `GreenLand.Application.Tests`.
+
+Blank and whitespace-padded entries are dropped on the way through — a blank left by an
+environment-variable override is the realistic way one appears, and a trailing space is a mismatch the
+browser reports as a CORS failure with no explanation.
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Common/Configuration/CorsOrigins.cs` (new)
+- `backend/src/Presentation/GreenLand.API/Program.cs`
+- `backend/src/Presentation/GreenLand.API/appsettings.json`
+- `backend/tests/GreenLand.Application.Tests/Common/Configuration/CorsOriginsTests.cs` (new, 8 tests)
+
+`Cookies:Domain` is **untouched** — absent is correct there, cookies are host-only and its two reads agree.
+No change to the SSO or cookie scheme, and none to the nginx topology question. No migration.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the task's filter → **23 passed, 0 failed,
+0 skipped** (15 before this task). **Checked by mutation**: restoring the unconditional localhost fallback
+fails **3 of the 8** new tests, including the Production one; restored and re-run green.
+
 ## HIS-203 · The Hangfire dashboard is behind an authorization filter · 2026-09-24
 
 `app.UseHangfireDashboard("/hangfire")` was mounted with **no `DashboardOptions` and no filter**, and no
