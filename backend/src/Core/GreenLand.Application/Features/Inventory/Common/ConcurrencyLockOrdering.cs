@@ -53,11 +53,37 @@ internal static class ConcurrencyLockOrdering
     {
         var ordered = pairs
             .Distinct()
-            .OrderBy(pair => pair.WarehouseId)
-            .ThenBy(pair => pair.ItemId)
+            .InLockOrder(pair => pair)
             .ToList();
 
         foreach (var pair in ordered)
             await concurrencyLock.AcquireAsync(pair.ItemId, pair.WarehouseId, cancellationToken);
     }
+
+    /// <summary>
+    /// The same order, for a caller that must keep acquiring <b>inside</b> its loop rather than up front
+    /// (HIS-183).
+    ///
+    /// <para>
+    /// <b>Why a second shape and not just the method above.</b> Nine sites acquire a lock, do the work for
+    /// that line, and move on — a receipt inspection, a recall block, a transfer dispatch. Hoisting every
+    /// acquisition to the top would be a larger change to each handler than the defect warrants, and it is
+    /// deliberately not what this does. <b>Interleaved acquisition is just as safe as up-front acquisition
+    /// provided the sequence is fixed</b>, because these locks are transaction-scoped: nothing is released
+    /// until the whole operation ends, so a loop that acquires in a fixed order can never hold what an
+    /// identical loop is waiting for.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>What it is not.</b> It does not deduplicate, because it yields the caller's own elements and a
+    /// line list that names one item twice still has two lines of work to do; the second acquisition is a
+    /// round trip for a lock already held. <see cref="AcquireAllAsync"/> deduplicates because it yields
+    /// nothing but locks.
+    /// </para>
+    /// </summary>
+    internal static IEnumerable<TSource> InLockOrder<TSource>(
+        this IEnumerable<TSource> source, Func<TSource, (Guid ItemId, Guid WarehouseId)> pair) =>
+        source
+            .OrderBy(item => pair(item).WarehouseId)
+            .ThenBy(item => pair(item).ItemId);
 }

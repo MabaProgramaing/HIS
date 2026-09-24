@@ -275,7 +275,12 @@ public sealed class DispatchStockTransferCommandHandler(
 
         // Verify every line can actually ship before moving any of them: a half-dispatched transfer
         // would leave the document and the ledger disagreeing about what left the building.
-        foreach (var input in request.Lines)
+        // THE ONE THAT MATTERS MOST OF THE NINE: this loop walked request.Lines, so the acquisition
+        // order was whatever order the CLIENT submitted them in. Two users dispatching the same transfer
+        // lines in different sequences could each hold the lock the other was waiting for -- no load
+        // spike or unlucky query plan required, just two people doing an ordinary thing in a different
+        // order. That is the same defect HIS-162 found in the goods-receipt path (HIS-183).
+        foreach (var input in request.Lines.InLockOrder(i => (linesById[i.LineId].ItemId, transfer.SourceWarehouseId)))
         {
             var line = linesById[input.LineId];
 
@@ -429,7 +434,8 @@ public sealed class ReceiveStockTransferCommandHandler(
         unitOfWork.Repository<StockTransfer>().Update(transfer);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        foreach (var input in request.Lines)
+        // Client-submitted order again, on the receiving leg (HIS-183).
+        foreach (var input in request.Lines.InLockOrder(i => (linesById[i.LineId].ItemId, transfer.DestinationWarehouseId)))
         {
             var line = linesById[input.LineId];
 

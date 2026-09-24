@@ -210,10 +210,14 @@ public sealed class RecordQualityInspectionCommandHandler(
         unitOfWork.Repository<GoodsReceipt>().Update(goodsReceipt);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        foreach (var line in inspection.Lines)
+        foreach (var line in inspection.Lines.InLockOrder(l => (l.ItemId, goodsReceipt.WarehouseId)))
         {
             var receiptLine = receiptLinesById[line.GoodsReceiptLineId];
 
+            // Locks are taken in the one canonical order (HIS-183): one warehouse here, so the order is by item. Two concurrent callers
+            // walking the same lines in different sequences could otherwise each hold the lock the
+            // other needs. Transaction-scoped locks are never released mid-loop, so a fixed sequence
+            // is all that is required -- the acquisition stays where it was.
             await concurrencyLock.AcquireAsync(line.ItemId, goodsReceipt.WarehouseId, cancellationToken);
 
             // Everything leaves the PendingInspection bucket in one leg, then re-enters whichever

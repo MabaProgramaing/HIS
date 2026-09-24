@@ -3,6 +3,71 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-183 · Every multi-lock site in inventory now takes its locks in one order · 2026-09-24
+
+Nine sites acquired inventory advisory locks in a loop without fixing the sequence. Two operations each
+holding the other’s next lock wait forever; the only defence is that every caller asks for the same pairs
+in the same order.
+
+### The census, re-run from the same script after the change
+
+| | before | after |
+|---|---|---|
+| Lock acquisitions in `GreenLand.Application` | 37 in 22 files | 37 in 22 files |
+| Single-lock (cannot deadlock with itself) | 19 | 19 |
+| Multi-lock through `AcquireAllAsync` (sorted by construction) | 4 | 4 |
+| Multi-lock in a loop | 13 | 13 |
+| **…of those, unsorted** | **9** | **0** |
+
+The nine: `PickingFeature` ×2, `ProcedureDemandFeature`, `QualityInspectionFeature`,
+`ProductRecallFeature` ×2, `StockTransferFeature` ×2, `SupplierReturnFeature` — exactly the list the
+task named, confirmed by my own run rather than inherited.
+
+### Which order was chosen by whom, since that is how the remainder should be ranked
+
+- **Client-submitted order (2)**: both `StockTransferFeature` sites walked `request.Lines`. Two users
+  dispatching the same transfer lines in opposite sequences is enough — no load spike, no unlucky query
+  plan, just two people doing an ordinary thing in a different order. **Taken first**, and the one with a
+  behavioural test.
+- **Database read order (7)**: the rest walk collections loaded from EF. Still a real hazard — nothing
+  promises two reads return rows in the same order — but it needs luck rather than a second user.
+
+### A tenth site, which the census found and the task had not
+
+`ExpireStaleReservationsCommandHandler` **was** sorted — by `ItemId` then `WarehouseId`, **the opposite
+key order from every other site**. Self-consistent, so two sweeps were safe from each other; but the sweep
+spans many warehouses, so a sweep and a receipt touching the same two pairs could still each hold the lock
+the other wanted. **Sorted is not the same as sorted the same way**, and a census that counts
+sorted-vs-unsorted cannot see it. It now goes through the shared helper.
+
+### One rule, two shapes
+
+HIS-162 extracted `AcquireAllAsync` for handlers that take every lock up front. These nine acquire
+**inside** the loop — lock a line, do that line’s work, move on — and converting them to up-front
+acquisition is explicitly a different task. So the helper gained `InLockOrder`, the same ordering for a
+caller that keeps its loop. **Interleaved acquisition is exactly as safe as up-front acquisition provided
+the sequence is fixed**, because these locks are transaction-scoped: nothing is released mid-loop, so a
+loop that acquires in a fixed order can never hold what an identical loop is waiting for.
+
+Eight sites lock one warehouse and vary the item; `ProductRecallFeature` is the mirror image, one item
+across many warehouses. Both are the same canonical sequence — warehouse, then item — restricted to what
+actually varies, which is why one helper covers both without a case analysis.
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Features/Inventory/Common/ConcurrencyLockOrdering.cs` —
+  `InLockOrder`; `AcquireAllAsync` now sorts through it too, so there is one implementation of the order.
+- `Picking/PickingFeature.cs`, `ProcedureTemplates/ProcedureDemandFeature.cs`,
+  `QualityInspections/QualityInspectionFeature.cs`, `Recalls/ProductRecallFeature.cs`,
+  `StockTransfers/StockTransferFeature.cs`, `SupplierReturns/SupplierReturnFeature.cs` — the nine sites.
+- `Reservations/StockReservationFeature.cs` — the tenth, re-keyed to the canonical order.
+- `backend/tests/.../Features/Inventory/StockTransferLockOrderingTests.cs` — new; dispatch and receive,
+  each submitted in two opposite line orders, comparing the sequences the handler asked to lock.
+
+No migration. Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; `dotnet test` filtered
+`StockTransfer|Picking|Concurrency` → **44 passed, 0 failed, 0 skipped**. **Checked by mutation**:
+removing `InLockOrder` from the two transfer sites fails both new tests.
+
 ## HIS-182 · A costed movement now reaches the ledger whoever moved the stock, and a re-driven message can finally post · 2026-09-24
 
 Inventory’s bridge into the general ledger sent `CreateJournalEntryCommand`, which is gated on

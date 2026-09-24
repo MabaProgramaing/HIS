@@ -190,8 +190,11 @@ public sealed class ActivateProductRecallCommandHandler(
 
             var blocked = 0m;
 
-            foreach (var holding in holdings)
+            foreach (var holding in holdings.InLockOrder(h => (recall.ItemId, h.WarehouseId)))
             {
+                // One item across many warehouses here, which is the mirror image of the other eight
+                // sites -- so this one orders by warehouse. Both are the same canonical sequence
+                // (warehouse, then item) restricted to what actually varies (HIS-183).
                 await concurrencyLock.AcquireAsync(recall.ItemId, holding.WarehouseId, cancellationToken);
 
                 var blockOut = InventoryTransaction.Create(
@@ -398,8 +401,10 @@ public sealed class CancelProductRecallCommandHandler(
                 if (!heldByLot.TryGetValue(recallLot.StockLotId, out var held))
                     continue;
 
-                foreach (var holding in held)
+                foreach (var holding in held.InLockOrder(h => (recall.ItemId, h.WarehouseId)))
                 {
+                    // One item across many warehouses: ordered by warehouse, the same canonical
+                    // sequence as everywhere else, restricted to what varies (HIS-183).
                     await concurrencyLock.AcquireAsync(recall.ItemId, holding.WarehouseId, cancellationToken);
 
                     var holdOut = InventoryTransaction.Create(
