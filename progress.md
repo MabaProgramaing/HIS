@@ -11,10 +11,13 @@ branch already cite spec section numbers (e.g. `spec §58`, `spec §115`), confi
 the branch's build spec.
 
 > **Headline: the GL/financial-control layer is strong; the transactional document layer (invoices)
-> is a deliberately simplified placeholder.** `SalesInvoice.cs` and `PurchaseInvoice.cs` both carry an
-> explicit doc-comment admission: *"Only a single receivable/revenue line pair is supported so far —
-> no line items, no tax, no multi-currency."* That one fact caps how much of the spec can be "done"
-> no matter how much else is built around it, so treat the percentage below as real, not rounded up.
+> is now a real multi-line document but still single-currency, with only a simple per-line discount.**
+> As of 2026-09-24 (Phase 1 of the backlog below) `SalesInvoice`/`PurchaseInvoice` carry
+> `SalesInvoiceLine`/`PurchaseInvoiceLine` children with per-line item, quantity, price, discount,
+> revenue/expense account and tax code or tax group, and posting emits a balanced multi-line Journal
+> Entry plus a `TaxTransaction` per taxed line — the Tax Engine now receives real invoice data. What
+> still caps the document side: no multi-currency on the invoice, no Discount Engine, no
+> Order-to-Cash documents. Treat the percentages below as real, not rounded up.
 
 ---
 
@@ -27,8 +30,8 @@ the branch's build spec.
 | **Financial Dimensions** (§7) | 🟢 Done | `JournalEntryLine` carries all 13: Account, Company, Branch, Department, CostCenter, ProfitCenter, Project, BusinessUnit, Employee, SalesChannel, Region, Contract, CustomDimension |
 | **Fiscal Years/Periods** (§4) | 🟢 Done | `FiscalYear`, `FiscalPeriod`, `FiscalYearStatus`, `FiscalPeriodStatus` |
 | **Cost/Profit Centers** (§8-9) | 🟢 Done | `CostCenter`, `ProfitCenter` entities + controllers |
-| **Accounts Receivable** (§10-13) | 🟡 Partial | `Customer` (credit limit, terms, aging), `CustomerPayment` + allocation/refund/credit-application, `CustomerCreditNote`. **But** `SalesInvoice` is single-line, no tax, no multi-currency — no real invoice document model |
-| **Accounts Payable** (§14-15) | 🟡 Partial | `Supplier`, `SupplierPayment` + allocation/refund, `SupplierDebitNote`, supplier procurement status. **Same gap**: `PurchaseInvoice` is single-line, no tax |
+| **Accounts Receivable** (§10-13) | 🟡 Partial | `Customer` (credit limit, terms, aging), `CustomerPayment` + allocation/refund/credit-application, `CustomerCreditNote`. `SalesInvoice` is multi-line (`SalesInvoiceLine`: Inventory `Item` or service description, qty, price, fixed/% discount, revenue account, tax code or group); posting = Dr AR / Cr Revenue per account / Cr Output Tax + `TaxTransaction`s. **Remaining**: single-currency; credit notes don't reverse tax proportionally; no Discount Engine |
+| **Accounts Payable** (§14-15) | 🟡 Partial | `Supplier`, `SupplierPayment` + allocation/refund, `SupplierDebitNote`, supplier procurement status. `PurchaseInvoice` is multi-line the same way; posting = Dr Expense/GRNI per account / Dr Input Tax / Cr AP + `TaxTransaction`s; GRNI linking repoints every line; 3-way match compares the net (pre-tax) total. **Remaining**: single-currency; debit notes don't reverse tax; matching is per invoice, not per line |
 | **Sales workflow (Quote→Order→Deliver→Invoice)** (§16-19) | 🔴 Not started | No `SalesOrder`, `Quotation`, or `DeliveryNote` entities anywhere in the codebase. Sales team/territory/salesperson/commission entities exist, but the order-to-cash pipeline itself doesn't |
 | **Purchasing (Requisition→RFQ→PO→GRN→3-way match)** (§20-21) | 🟢 Done (in Inventory module) | `PurchaseRequisition`, `RequestForQuotation`, `SupplierQuotation`, `PurchaseOrder`, `GoodsReceipt` all exist under `Entities/Inventory`; billing has 3-way match + GRNI clearing (commits: "enforce the three-way match", "clear GRNI liability by linking purchase invoices to goods receipts") |
 | **Inventory** (§22-27, incl. costing) | 🟢 Done (separate module) | Full warehouse/lot/serial/valuation module exists under `his-inventory`/`Entities/Inventory`, including `InventoryCostLayer` (FIFO layers, §130). **Gap**: no dedicated Landed Cost entity found (§131) |
@@ -37,7 +40,7 @@ the branch's build spec.
 | **Cheques** (§33) | 🟢 Done | `Cheque` full lifecycle: Deposit → Clear / Bounce / Cancel, with reversal journal linkage |
 | **Bank Reconciliation** (§34-35) | 🟢 Done | `BankReconciliation`, `BankStatementLine`, `BankStatementLineMatch`; Excel + CSV import (commit `spec §35`) |
 | **Fixed Assets** (§36-38) | 🟢 Done | `AssetCategory`, `AssetClass`, `FixedAsset` (Dispose/Transfer/Revalue/Merge/Impair), `DepreciationEntry` with Straight-Line, Declining, Double-Declining, Units-of-Production (commit `spec §38`) |
-| **Tax Engine** (§39-41) | 🟢 Done | `TaxCode`, `TaxGroup` + compounding (`TaxGroupMember`), `TaxTransaction`, tax reconciliation page. **Caveat**: not yet wired into invoice lines (see AR/AP gap above) |
+| **Tax Engine** (§39-41) | 🟢 Done | `TaxCode`, `TaxGroup` + compounding (`TaxGroupMember`), `TaxTransaction`, tax reconciliation page. Wired into invoice lines: tax accounts come from the posting rule's (previously unused) `TaxAccountId` or an explicit override; `TaxTransaction` now stores its `TaxAccountId`; voided invoices drop out of tax summary/reconciliation. **Caveat**: zero-rated lines record no `TaxTransaction` (the entity only holds positive tax), so zero-rated sales aren't reportable yet |
 | **Discount Engine** (§42-43) | 🔴 Not started | No discount entity/engine found anywhere in the domain model |
 | **Multi-Currency** (§44-46) | 🟡 Partial | `Currency`, `ExchangeRate`, `ExchangeRateSource`, `CurrencyRevaluationEntry`, `RevaluationEntry` (period-end FX gain/loss, commit `spec §46`) all exist at the GL level — but invoices themselves are single-currency-only per the doc-comment above |
 | **Multi-Company / Multi-Branch** (§47-48) | 🟢 Done | `Company`, `Branch` as first-class dimensions everywhere |
@@ -89,9 +92,9 @@ the branch's build spec.
 
 ## 3. What's the real gap
 
-1. **Sales/Purchase invoices are placeholders, not real documents.** No line items, no per-line tax, no
-   per-line discount, no multi-currency on the transaction itself. This is the single biggest blocker to
-   calling AR/AP "done" — most of §10-19 and §39-43 depend on this.
+1. **Sales/Purchase invoices — line items and per-line tax done (2026-09-24); multi-currency and a real
+   discount engine are not.** Lines carry a simple fixed/percentage discount only; the invoice itself is
+   base-currency only; credit/debit notes still reduce the balance without reversing any tax.
 2. **No Sales Order / Quotation / Delivery Note.** The Order-to-Cash pipeline (§16, §187) doesn't exist;
    only direct invoicing does.
 3. **No Discount Engine** (§42-43) at all.
@@ -114,10 +117,10 @@ individually, since many are sub-bullets of the modules above):
 | Cash / Bank / Treasury / Cheques | ~85% |
 | Fixed Assets | ~85% |
 | Budgeting | ~80% |
-| Tax Engine (as a standalone engine) | ~75% (not yet wired to invoice lines) |
+| Tax Engine | ~85% (wired to invoice lines; zero-rated reporting and tax-aware credit notes missing) |
 | Workflow / Approval / Audit / Security basics | ~75% |
 | AR / AP (subledger side: customers, suppliers, payments) | ~60% |
-| AR / AP (document side: actual invoices) | **~20%** (single-line, no tax/discount/currency) |
+| AR / AP (document side: actual invoices) | **~55%** (multi-line, per-line tax + simple discount, balanced multi-line posting; no multi-currency, no discount engine, notes not tax-aware) |
 | Sales (order-to-cash workflow) | ~10% (invoicing only, no quote/order/delivery) |
 | Purchasing (requisition-to-pay) | ~75% (strong, lives in Inventory module) |
 | Inventory costing | ~70% (cost layers yes, landed cost no) |
@@ -128,16 +131,17 @@ individually, since many are sub-bullets of the modules above):
 | Reporting / Financial Statements (frontend) | ~70% |
 | Dashboards / KPIs | ~10% |
 
-**Overall (module-weighted): roughly 55-60% of the architecture spec is implemented**, but that number is
+**Overall (module-weighted): roughly 60% of the architecture spec is implemented**, but that number is
 generous — it counts breadth (51 controllers, 80+ entities) heavily. If instead you weight by
 *transaction-document correctness* (the thing an actual accountant would need to trust before going
 live — real invoices with lines, tax, discount, multi-currency), the honest number is closer to
-**35-40%**, because the core revenue/expense documents are still single-line placeholders.
+**45%**: invoices now have lines and real tax, but not multi-currency or a discount engine.
 
 ## 5. Suggested next priorities (in spec's own dependency order, §229)
 
-1. Rebuild `SalesInvoice`/`PurchaseInvoice` as proper line-item aggregates with per-line tax and discount,
-   wired to the existing `TaxCode`/`TaxGroup` engine.
+1. ~~Rebuild `SalesInvoice`/`PurchaseInvoice` as proper line-item aggregates with per-line tax and discount,
+   wired to the existing `TaxCode`/`TaxGroup` engine.~~ **Done 2026-09-24** (migration
+   `AddSalesPurchaseInvoiceLines` backfills each pre-existing invoice as one untaxed line).
 2. Add a real Discount Engine (§42-43) — fixed/percentage, item/invoice-level, calculation order config.
 3. Add `SalesOrder`/`Quotation`/`DeliveryNote` to complete Order-to-Cash.
 4. Add Landed Cost allocation on Goods Receipt.
