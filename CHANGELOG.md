@@ -3,6 +3,79 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-172 · The patient profile is six components instead of one 850-line page, and its stylesheet is back inside its budget · 2026-09-24
+
+`patient-profile.page.scss` compiled to **6.83 kB** against a **4 kB warning / 8 kB error** budget. The page
+had grown panel by panel until one more would have failed the build outright.
+
+### What shipped
+
+Six components out of the page, each with its own stylesheet, and the page keeps only its frame:
+
+| Component | What it owns |
+|---|---|
+| `ProfileFlagsComponent` | the pinned allergy / alert / medication cards |
+| `ProfileParametersComponent` | the dosing-parameters card |
+| `ProfilePendingComponent` | orders still in the pipeline |
+| `ProfileSupplyPanelsComponent` | outpatient refills, reconciliation reviews and take-home supply |
+| `ProfileTimelineFiltersComponent` | the kind chips and the date range |
+| `ProfileLoadErrorComponent` | the "could not read this profile" state |
+
+**`patient-profile.page.scss`: 6.83 kB → under 4 kB.** The page's own file now holds the shell, the header,
+the two-up grid, the panel card the remaining sections share, and four rules that belong to them.
+
+### Split, not shaved — and one thing that looked like shaving and was not
+
+HIS-127's follow-up named the honest fix and declined the other: *"split it into components, not … shave
+comments."* That is what this is. **Shaving moves the number without changing the page and the next feature
+re-crosses it**, which is exactly how 6.83 kB happened.
+
+One change does look like shaving and is the opposite: the page's CSS block comments became SCSS `//`
+comments. Those are compile-time only, so **every word stays in the source and none of it ships to a
+browser** — the reader keeps the explanation and the budget stops paying for it. It bought 14 bytes, which is
+also the honest measure of how little comments were the problem.
+
+### Two decisions inside the split
+
+**`alertSeverity` and `prioritySeverity` moved into `profile-tone.ts` rather than being copied.** A component
+cannot call its parent's method, and two copies of a four-line `switch` are how two panels start disagreeing
+about what "High" means on a clinical alert. Both mappers now have a spec, because both have a default branch
+and a default that returned the reassuring tone would paint an unrecognised severity as safe.
+
+**The three transition panels are one component, not three.** Refills, reconciliation and take-home supply are
+the same list shape answering the same question at three moments, and a reader always sees them together;
+three components would have meant three copies of one list stylesheet.
+
+**And three list rules came back after being removed.** `profile__pending`, `-row` and `-med` were shared by
+the pending panel *and* two others — removing them when the first caller left broke nothing visible in a test
+and would have broken two panels in a browser. They left only once all three callers had.
+
+### The measured state of the rest, and one number that matters more than this task
+
+The acceptance asked for before/after on every over-budget stylesheet. The honest answer includes a caveat:
+**the build's warning list is not stable between runs** — repeated builds report 22 or 24 lines and differ in
+membership for files nothing touched — so a single build is a sample, not a census. What is certain:
+
+- `patient-profile.page.scss` **6.83 kB → under budget**, absent from every post-change build.
+- **`queue/queue-board.page.scss` is 7.97 kB against the 8 kB ERROR threshold — about thirty bytes from
+  failing the build**, unchanged by this task and more urgent than the page this one fixed.
+- `queue/order-review.page.scss` 5.97 kB, `handheld/scan-frame.component.scss` 5.43 kB, then about nineteen
+  more between 4.0 and 4.7 kB.
+
+### Files
+
+New: `patient-profile/profile-tone.ts` and `profile-tone.spec.ts`, `profile-flags.component.ts`/`.scss`,
+`profile-parameters.component.ts`/`.scss`, `profile-pending.component.ts`/`.scss`,
+`profile-supply-panels.component.ts`/`.scss`, `profile-timeline-filters.component.ts`/`.scss`,
+`profile-load-error.component.ts`/`.scss`. Changed: `patient-profile.page.ts` (850 → 596 lines) and
+`patient-profile.page.scss`. **No backend change.**
+
+### Verified
+
+`npx nx run-many -t lint test build -p his-pharmacy` — lint **all files pass**, **37 suites / 194 tests
+passed, 0 failed** (36 / 191 before), production build succeeded with **no budget warning for
+`patient-profile.page.scss`**. The page's existing 251-line spec passes untouched.
+
 ## HIS-171 · A user now sees the sentence the server wrote · 2026-09-24
 
 `errorInterceptor` normalised every failure into an `AppError` carrying `status`, `title`, `detail` — and

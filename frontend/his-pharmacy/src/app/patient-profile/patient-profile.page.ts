@@ -1,21 +1,24 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, SkeletonComponent, TimelineComponent, TimelineEntry, TimelineTone } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
-import { DatePickerModule } from 'primeng/datepicker';
 import { MessageModule } from 'primeng/message';
 import { TagModule } from 'primeng/tag';
-import { PatientParameter } from '../queue/queue.models';
-import { ageInDays, freshnessTone } from '../queue/patient-parameters';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
+import { ProfileFlagsComponent } from './profile-flags.component';
+import { ProfileLoadErrorComponent } from './profile-load-error.component';
+import { ProfileParametersComponent } from './profile-parameters.component';
+import { ProfilePendingComponent } from './profile-pending.component';
+import { ProfileSupplyPanelsComponent } from './profile-supply-panels.component';
+import { ProfileTimelineFiltersComponent } from './profile-timeline-filters.component';
+import { alertSeverity } from './profile-tone';
 import { OutpatientPrescription } from '../outpatient/outpatient.models';
 import { OutpatientPrescriptionService } from '../outpatient/outpatient.service';
-import { DischargePlan, progressLabel, statusTone } from '../discharge/discharge.models';
+import { DischargePlan } from '../discharge/discharge.models';
 import { DischargeService } from '../discharge/discharge.service';
-import { ReconciliationReview, actionTone } from '../reconciliation/reconciliation.models';
+import { ReconciliationReview } from '../reconciliation/reconciliation.models';
 import { ReconciliationService } from '../reconciliation/reconciliation.service';
 import {
   MedicationChange,
@@ -69,14 +72,18 @@ export function toIsoDate(value: Date | null): string | null {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DatePipe,
-    FormsModule,
     RouterLink,
     AppShellLayoutComponent,
     PharmacyNavComponent,
+    ProfileFlagsComponent,
+    ProfileLoadErrorComponent,
+    ProfileParametersComponent,
+    ProfilePendingComponent,
+    ProfileSupplyPanelsComponent,
+    ProfileTimelineFiltersComponent,
     SkeletonComponent,
     TimelineComponent,
     ButtonModule,
-    DatePickerModule,
     MessageModule,
     TagModule,
     TranslatePipe,
@@ -92,11 +99,7 @@ export function toIsoDate(value: Date | null): string | null {
           <gl-skeleton height="6rem" />
           <gl-skeleton height="12rem" />
         } @else if (loadError()) {
-          <div class="pharmacy-empty">
-            <span class="pharmacy-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
-            <p class="pharmacy-empty__title">{{ 'profile.loadError' | translate }}</p>
-            <p-button severity="secondary" [outlined]="true" [label]="'common.retry' | translate" (onClick)="load()" />
-          </div>
+          <his-pharmacy-profile-load-error (retried)="load()" />
         } @else if (profile(); as p) {
           <header class="profile__header">
             <div>
@@ -117,244 +120,22 @@ export function toIsoDate(value: Date | null): string | null {
           </header>
 
           <!-- Pinned: what must be read before anything is touched. Absent flags say so rather than vanish. -->
-          <section class="profile__flags" aria-labelledby="profile-flags-title">
-            <h2 class="profile__section-title" id="profile-flags-title">{{ 'profile.flags.title' | translate }}</h2>
-            @if (p.flags.decisionSupportUnavailable) {
-              <p-message severity="warn" [closable]="false">{{ 'profile.flags.cdsUnavailable' | translate }}</p-message>
-            }
-            <div class="profile__flag-grid">
-              <div class="profile__flag" [class.profile__flag--hot]="p.flags.activeAllergies.length">
-                <span class="profile__flag-label"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i> {{ 'profile.flags.allergies' | translate }}</span>
-                @if (p.flags.activeAllergies.length) {
-                  <ul class="profile__flag-list">
-                    @for (a of p.flags.activeAllergies; track a) {
-                      <li>{{ a }}</li>
-                    }
-                  </ul>
-                } @else {
-                  <span class="profile__muted">{{ 'profile.flags.none' | translate }}</span>
-                }
-              </div>
-              <div class="profile__flag" [class.profile__flag--hot]="p.flags.activeAlerts.length">
-                <span class="profile__flag-label"><i class="pi pi-bolt" aria-hidden="true"></i> {{ 'profile.flags.alerts' | translate }}</span>
-                @if (p.flags.activeAlerts.length) {
-                  <ul class="profile__flag-list">
-                    @for (a of p.flags.activeAlerts; track a.id) {
-                      <li>
-                        <p-tag [severity]="alertSeverity(a.severity)" [value]="a.severity" />
-                        {{ a.message }}
-                        @if (a.recommendation) {
-                          <span class="profile__muted">— {{ a.recommendation }}</span>
-                        }
-                      </li>
-                    }
-                  </ul>
-                } @else {
-                  <span class="profile__muted">{{ 'profile.flags.none' | translate }}</span>
-                }
-              </div>
-              <div class="profile__flag" [class.profile__flag--hot]="p.flags.highAlertMedications.length || p.flags.controlledMedications.length || p.flags.restrictedAntimicrobials.length">
-                <span class="profile__flag-label"><i class="pi pi-shield" aria-hidden="true"></i> {{ 'profile.flags.medications' | translate }}</span>
-                <div class="profile__flag-tags">
-                  @for (m of p.flags.highAlertMedications; track m) {
-                    <p-tag severity="warn" [value]="('medications.flags.highAlert' | translate) + ': ' + m" />
-                  }
-                  @for (m of p.flags.controlledMedications; track m) {
-                    <p-tag severity="danger" [value]="('medications.flags.controlled' | translate) + ': ' + m" />
-                  }
-                  @for (m of p.flags.restrictedAntimicrobials; track m) {
-                    <p-tag severity="info" [value]="('profile.flags.restricted' | translate) + ': ' + m" />
-                  }
-                  @if (!p.flags.highAlertMedications.length && !p.flags.controlledMedications.length && !p.flags.restrictedAntimicrobials.length) {
-                    <span class="profile__muted">{{ 'profile.flags.none' | translate }}</span>
-                  }
-                </div>
-              </div>
-            </div>
-          </section>
+          <his-pharmacy-profile-flags [flags]="p.flags" />
 
           <div class="profile__two-up">
             <!-- The HIS-055 parameters card, the review page's own reading. -->
-            <section class="profile__panel" aria-labelledby="profile-parameters-title">
-              <h2 class="profile__section-title" id="profile-parameters-title">{{ 'parameters.title' | translate }}</h2>
-              @let params = p.parameters;
-              <p class="profile__muted">
-                @if (params.biologicalSex) {
-                  {{ params.biologicalSex }}
-                }
-                @if (params.isPaediatric) {
-                  · <strong>{{ 'parameters.paediatric' | translate }}</strong>
-                }
-                @if (params.bodySurfaceAreaM2 !== null) {
-                  · {{ 'parameters.bsa' | translate }} {{ params.bodySurfaceAreaM2 }} m²
-                }
-                @if (params.estimatedCreatinineClearanceMlMin !== null) {
-                  · {{ 'parameters.crcl' | translate }} {{ params.estimatedCreatinineClearanceMlMin }} mL/min
-                }
-              </p>
-              <div class="profile__parameter-grid">
-                @for (parameter of params.parameters; track parameter.kind) {
-                  <div class="profile__parameter" [class.profile__parameter--required]="parameter.required">
-                    <span class="profile__muted">{{ 'parameters.kind.' + parameter.kind | translate }}</span>
-                    <strong>
-                      @if (parameter.value !== null) {
-                        {{ parameter.value }} {{ parameter.unit }}
-                      } @else {
-                        {{ 'parameters.notOnChart' | translate }}
-                      }
-                    </strong>
-                    <p-tag [severity]="freshnessTone(parameter)" [value]="parameterAgeLabel(parameter)" />
-                  </div>
-                }
-              </div>
-              @if (params.verificationBlocked) {
-                <p-message severity="error" [closable]="false">
-                  <strong>{{ 'parameters.blocked' | translate }}</strong>
-                  <ul class="profile__flag-list">
-                    @for (reason of params.blockingReasons; track reason) {
-                      <li>{{ reason }}</li>
-                    }
-                  </ul>
-                </p-message>
-              }
-            </section>
+            <his-pharmacy-profile-parameters [parameters]="p.parameters" />
 
             <!-- Still in the pipeline: each opens the review, which is where the work is. -->
-            <section class="profile__panel" aria-labelledby="profile-pending-title">
-              <h2 class="profile__section-title" id="profile-pending-title">{{ 'profile.pending.title' | translate }} ({{ p.pendingOrders.length }})</h2>
-              @if (p.pendingOrders.length) {
-                <ul class="profile__pending">
-                  @for (o of p.pendingOrders; track o.id) {
-                    <li class="profile__pending-row">
-                      <p-tag [severity]="prioritySeverity(o.priority)" [value]="'queue.priorities.' + o.priority | translate" />
-                      <span class="profile__pending-med">{{ o.medicationDisplay }}</span>
-                      <p-tag severity="secondary" [value]="'queue.statuses.' + o.status | translate" />
-                      @if (o.openClarificationCount > 0) {
-                        <p-tag severity="info" [value]="('queue.clarifications' | translate) + ' ' + o.openClarificationCount" />
-                      }
-                      @if (o.isVerifiedForCurrentVersion) {
-                        <p-tag severity="success" [value]="'queue.verified' | translate" />
-                      }
-                      <p-button size="small" [text]="true" icon="pi pi-external-link" [label]="'profile.pending.openInQueue' | translate" [routerLink]="['/queue', o.id]" />
-                    </li>
-                  }
-                </ul>
-              } @else {
-                <p class="profile__muted">{{ 'profile.pending.empty' | translate }}</p>
-              }
-            </section>
-            <!-- Outpatient supply (spec §13; HIS-083): how many collections are left and when the
-                 next one is due. A patient asking "when can I collect again" is answered here. -->
-            @if (prescriptions().length) {
-              <section class="profile__panel" aria-labelledby="profile-refills-title">
-                <h2 class="profile__section-title" id="profile-refills-title">
-                  {{ 'profile.refills.title' | translate }} ({{ prescriptions().length }})
-                </h2>
-                <ul class="profile__pending">
-                  @for (prescription of prescriptions(); track prescription.id) {
-                    <li class="profile__pending-row">
-                      <span class="profile__pending-med">{{ prescription.medicationDisplay }}</span>
-                      <p-tag
-                        [severity]="prescription.fillsRemaining > 0 ? 'info' : 'secondary'"
-                        [value]="prescription.fillsUsed + ' / ' + prescription.fillsAllowed"
-                      />
-                      <p-tag severity="secondary" [value]="'outpatient.statuses.' + prescription.status | translate" />
-                      @if (prescription.isExternal) {
-                        <p-tag severity="warn" [value]="'outpatient.external' | translate" />
-                      }
-                      <span class="profile__muted">
-                        {{ 'outpatient.validity' | translate }}: {{ prescription.validFrom }} → {{ prescription.validUntil }}
-                        @if (prescription.earliestNextFill) {
-                          · {{ 'outpatient.earliestNextFill' | translate }} {{ prescription.earliestNextFill | date: 'short' }}
-                        }
-                        @if (prescription.lastFilledAt) {
-                          · {{ 'outpatient.filledAt' | translate }} {{ prescription.lastFilledAt | date: 'short' }}
-                        }
-                      </span>
-                      <p-button
-                        size="small"
-                        [text]="true"
-                        icon="pi pi-external-link"
-                        [label]="'profile.pending.openInQueue' | translate"
-                        [routerLink]="['/queue', prescription.pharmacyOrderId]"
-                      />
-                    </li>
-                  }
-                </ul>
-              </section>
-            }
-            <!-- Reconciliation (spec §29; HIS-095): what was decided about each medicine at each
-                 care transition, and which questions are still with the prescriber. -->
-            @if (reconciliations().length) {
-              <section class="profile__panel" aria-labelledby="profile-recon-title">
-                <h2 class="profile__section-title" id="profile-recon-title">
-                  {{ 'profile.reconciliationTitle' | translate }} ({{ reconciliations().length }})
-                </h2>
-                <ul class="profile__pending">
-                  @for (review of reconciliations(); track review.id) {
-                    <li class="profile__pending-row">
-                      <span class="profile__pending-med">
-                        {{ 'medRec.transitions.' + review.transitionType | translate }}
-                      </span>
-                      <p-tag
-                        [severity]="review.status === 'Completed' ? 'success' : 'secondary'"
-                        [value]="'medRec.' + (review.status === 'Completed' ? 'completed' : 'blocked') | translate"
-                      />
-                      @if (review.openDiscrepancyCount > 0) {
-                        <p-tag
-                          severity="danger"
-                          [value]="'medRec.openDiscrepancies' | translate: { count: review.openDiscrepancyCount }"
-                        />
-                      }
-                      @if (review.historySource) {
-                        <span class="profile__muted">
-                          {{ 'medRec.sources.' + review.historySource | translate }}
-                          @if (review.historyConfidence) {
-                            · {{ 'medRec.confidences.' + review.historyConfidence | translate }}
-                          }
-                        </span>
-                      }
-                      @for (item of review.items; track item.id) {
-                        <p-tag
-                          [severity]="reconciliationTone(item.action)"
-                          [value]="item.medicationDisplay + ' · ' + ('medRec.actions.' + item.action | translate)"
-                        />
-                      }
-                    </li>
-                  }
-                </ul>
-              </section>
-            }
-
-            <!-- Take-home supply (spec §30; HIS-095): what the patient left with, and whether
-                 pharmacy had finished when they did. -->
-            @if (dischargePlans().length) {
-              <section class="profile__panel" aria-labelledby="profile-discharge-title">
-                <h2 class="profile__section-title" id="profile-discharge-title">
-                  {{ 'profile.dischargeTitle' | translate }} ({{ dischargePlans().length }})
-                </h2>
-                <ul class="profile__pending">
-                  @for (plan of dischargePlans(); track plan.id) {
-                    <li class="profile__pending-row">
-                      <p-tag [severity]="dischargeTone(plan.status)" [value]="'discharge.statuses.' + plan.status | translate" />
-                      <p-tag severity="secondary" [value]="dischargeProgress(plan)" />
-                      <span class="profile__muted">
-                        {{ plan.startedAt | date: 'short' }}
-                        @if (plan.readyAt) {
-                          · {{ plan.readyAt | date: 'short' }}
-                        }
-                      </span>
-                      @for (line of plan.lines; track line.id) {
-                        <p-tag
-                          [severity]="line.isSupplied ? 'success' : 'warn'"
-                          [value]="line.medicationDisplay + ' ×' + line.quantityToSupply"
-                        />
-                      }
-                    </li>
-                  }
-                </ul>
-              </section>
-            }
+            <his-pharmacy-profile-pending [orders]="p.pendingOrders" />
+            <!-- Supply and decisions across transitions: outpatient refills, reconciliation reviews
+                 and take-home supply. One component, because they are one question asked three times
+                 and a reader always sees them together (HIS-172). -->
+            <his-pharmacy-profile-supply-panels
+              [prescriptions]="prescriptions()"
+              [reconciliations]="reconciliations()"
+              [dischargePlans]="dischargePlans()"
+            />
           </div>
 
           <!-- §18 "what changed since admission" (HIS-127). Discrepancies first, because a decision
@@ -524,25 +305,15 @@ export function toIsoDate(value: Date | null): string | null {
               <h2 class="profile__section-title" id="profile-timeline-title">
                 {{ 'profile.timeline.title' | translate }} <span class="profile__muted">({{ p.timeline.totalCount }})</span>
               </h2>
-              <div class="profile__filters" role="group" [attr.aria-label]="'profile.timeline.filters' | translate">
-                @for (kind of kinds; track kind) {
-                  <button
-                    type="button"
-                    class="profile__chip"
-                    [class.profile__chip--on]="isKindOn(kind)"
-                    [attr.aria-pressed]="isKindOn(kind)"
-                    (click)="toggleKind(kind)"
-                  >
-                    <i class="pi {{ presentation[kind].icon }}" aria-hidden="true"></i>
-                    {{ 'profile.kinds.' + kind | translate }}
-                  </button>
-                }
-                <p-datepicker [ngModel]="fromDate()" (ngModelChange)="setDates($event, toDate())" dateFormat="yy-mm-dd" [showIcon]="true" [placeholder]="'profile.timeline.from' | translate" [showClear]="true" appendTo="body" inputId="profile-from" />
-                <p-datepicker [ngModel]="toDate()" (ngModelChange)="setDates(fromDate(), $event)" dateFormat="yy-mm-dd" [showIcon]="true" [placeholder]="'profile.timeline.to' | translate" [showClear]="true" appendTo="body" inputId="profile-to" />
-                @if (selectedKinds().size || fromDate() || toDate()) {
-                  <p-button size="small" [text]="true" icon="pi pi-times" [label]="'common.clearFilters' | translate" (onClick)="clearFilters()" />
-                }
-              </div>
+              <his-pharmacy-profile-timeline-filters
+                [selected]="selectedKinds()"
+                [fromDate]="fromDate()"
+                [toDate]="toDate()"
+                [icons]="kindIcons"
+                (kindToggled)="toggleKind($event)"
+                (datesChanged)="setDates($event.from, $event.to)"
+                (filtersCleared)="clearFilters()"
+              />
             </div>
 
             <gl-timeline [entries]="entries()" [ariaLabel]="'profile.timeline.title' | translate" [emptyText]="'profile.timeline.empty' | translate" />
@@ -567,7 +338,11 @@ export class PatientProfilePage {
 
   protected readonly kinds = PROFILE_EVENT_KINDS;
   protected readonly presentation = PROFILE_KIND_PRESENTATION;
-  protected readonly freshnessTone = freshnessTone;
+
+  /** Just the icons, for the filter chips: the tone belongs to the entries this page builds. */
+  protected readonly kindIcons = Object.fromEntries(
+    PROFILE_EVENT_KINDS.map((kind) => [kind, PROFILE_KIND_PRESENTATION[kind].icon]),
+  ) as Record<ProfileEventKind, string>;
 
   protected readonly profile = signal<PatientMedicationProfile | null>(null);
 
@@ -580,9 +355,6 @@ export class PatientProfilePage {
   protected readonly changes = signal<MedicationChangesSinceAdmission | null>(null);
   protected readonly dischargePlans = signal<DischargePlan[]>([]);
 
-  protected readonly reconciliationTone = actionTone;
-  protected readonly dischargeTone = statusTone;
-  protected readonly dischargeProgress = progressLabel;
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
   protected readonly selectedKinds = signal<ReadonlySet<ProfileEventKind>>(new Set());
@@ -779,37 +551,11 @@ export class PatientProfilePage {
     });
   }
 
-  protected parameterAgeLabel(parameter: PatientParameter): string {
-    if (parameter.freshness === 'Missing') {
-      return this.translate.instant('parameters.missing');
-    }
-    const days = ageInDays(parameter.measuredAt) ?? 0;
-    return this.translate.instant(parameter.freshness === 'Fresh' ? 'parameters.ageFresh' : 'parameters.ageStale', { days });
-  }
-
-  protected alertSeverity(severity: string): 'danger' | 'warn' | 'info' {
-    switch (severity) {
-      case 'Critical':
-      case 'High':
-        return 'danger';
-      case 'Moderate':
-      case 'Medium':
-        return 'warn';
-      default:
-        return 'info';
-    }
-  }
-
-  protected prioritySeverity(priority: string): 'danger' | 'warn' | 'secondary' {
-    switch (priority) {
-      case 'Stat':
-        return 'danger';
-      case 'Urgent':
-        return 'warn';
-      default:
-        return 'secondary';
-    }
-  }
+  /**
+   * Still used by the completeness panel's own alert list (HIS-172 moved the mapper, not this caller).
+   * The flags panel imports the same function, so the two cannot drift.
+   */
+  protected readonly alertSeverity = alertSeverity;
 
   /** The queue's own status words where the status is an order status; the raw word otherwise. */
   private statusLabel(kind: string, status: string): string {
