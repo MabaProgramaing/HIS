@@ -3,6 +3,77 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-176 · The command palette no longer redacts a confidential patient by name and discloses them by medication · 2026-09-24
+
+HIS-149 shipped the confidentiality treatment on three patient read paths. `PharmacyOrderSearchProvider` is
+the **fourth**, it sits **in the same file as the third**, and it put `Patient.FirstName`, `LastName` and `Mrn`
+into the title and subtitle of every open pharmacy order under `pharmacy:orders:read` with no check at all.
+
+**So the palette redacted a confidential patient when you searched for the patient, and handed over the same
+patient's name and MRN when you searched for their medication** — same palette, same session, same permission.
+A user who sees the redaction reasonably concludes the palette respects confidentiality, which is why **a
+partial fix that looks complete is worse than the gap it closed: it removes the reader's reason to doubt.**
+
+### The treatment, matched to the right sibling
+
+The two shipped treatments genuinely differ, so this was a choice rather than a copy.
+`SearchPatientsQueryHandler` **keeps the name the searcher typed** and drops the other identifiers;
+`PatientMedicationProfileSearchProvider` **replaces the title outright**. This path follows the palette
+sibling: the palette fires on keystrokes across every module at once, so a hit's title is read by somebody who
+did not necessarily type a patient's name at all.
+
+The hit is **redacted, not removed**, and **scored identically either side of the branch** — a hit that
+disappeared would disclose the patient's confidentiality by its absence to anyone who knew the order existed,
+and one that ranked differently would do it by its position. **No audit event**, matching the other palette
+path: this fires on typing, and the disclosure worth recording happens when the order behind the link is
+opened, where it is already audited.
+
+### One deliberate deviation, stated rather than smuggled
+
+**The medication survives the redaction.** A title of nothing but the placeholder would make every restricted
+patient's order the same row and useless as a result for the term the searcher actually typed. The medication
+text is not a patient identifier, and the row keeps its deep link so a caller who should have access can still
+get there and be audited by the gated read at the other end. A test pins it, so it cannot be "tightened" into
+uselessness by somebody reading only the redaction.
+
+### The redaction sentence is now shared
+
+It was a `private const` on the third provider. **HIS-176 exists precisely because one palette path made a
+promise and the other did not**, so two copies of the sentence would be the next way for them to disagree; it
+moved to `PharmacySearch.RedactedPatient` and a test asserts both paths use it.
+
+### How many patient read paths exist, and whether all of them are covered
+
+**Five. Four are covered; the fifth is already queued as HIS-177.**
+
+| Path | Treatment |
+|---|---|
+| `GetPatientByIdQueryHandler` | refuses without the tier, and audits the refusal (HIS-149) |
+| `SearchPatientsQueryHandler` | redacts identifiers and location, keeps the typed name, audits on disclosure (HIS-149) |
+| `PatientMedicationProfileSearchProvider` | palette by patient — redacts (HIS-149) |
+| `PharmacyOrderSearchProvider` | palette by medication — **redacts (this task)** |
+| `GetPatientFhirQueryHandler` | **audited but NOT gated** — HIS-152 added the audit, HIS-149's refusal was never applied. **HIS-177.** |
+
+**There is no sixth in this class:** only two `ISearchProvider` files exist in the codebase, and the inventory
+one never reads a patient.
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~Confidential|FullyQualifiedName~GlobalSearch"` — **Failed: 0, Passed: 30, Skipped: 0**
+(24 before; six are new).
+
+**Checked by mutation, as this project's guard discipline requires:** with the permission check forced to
+`true` — the pre-HIS-176 behaviour — **two of the six new tests fail**, and they are the two that assert
+redaction. The other four are invariants that held before as well and are correctly indifferent.
+
+### Files
+
+`Features/Search/PharmacySearchProviders.cs`,
+`tests/.../Features/Emr/Patients/PatientConfidentialityAccessTests.cs` (+6 cases),
+`tests/.../Features/Shared/GlobalSearchTests.cs` (one construction site). **No migration.**
+
 ## HIS-175 · An EMR alert type that no pharmacy rule governs is now named as such, and the guard fails from both ends · 2026-09-24
 
 The last of the nine failures the owner's merge `84b825ff` brought in. The block expected a new

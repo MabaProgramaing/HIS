@@ -313,6 +313,117 @@ public class PatientConfidentialityAccessTests : IDisposable
         Assert.Equal("Omar Haddad", hit.Title);
     }
 
+    // ---- Path 4: the same palette, searched by medication instead of by patient (HIS-176) ----------
+    //
+    // The reason this path needed its own tests rather than inheriting path 3's: it is a DIFFERENT
+    // provider, reached by a DIFFERENT search term, returning a hit built from the same two fields. After
+    // HIS-149 the palette redacted a confidential patient when you typed their name and disclosed the same
+    // patient's name and MRN when you typed their medication -- and the redaction above is what made that
+    // look like a feature working correctly.
+
+    [Fact]
+    public async Task TheOrderPalette_RedactsAConfidentialPatient_ForACallerWithoutTheTier()
+    {
+        await SeedPatientWithAPharmacyOrderAsync("Amina", "Haddad", PatientConfidentialityLevel.Restricted);
+
+        // Searched by MEDICATION, which is the route that leaked: the patient's name was never typed.
+        var hits = await new PharmacyOrderSearchProvider(_fixture.DbContext, WithoutTier())
+            .SearchAsync("Paracetamol", null, 10, CancellationToken.None);
+
+        var hit = Assert.Single(hits);
+
+        Assert.DoesNotContain("Amina", hit.Title);
+        Assert.DoesNotContain("Haddad", hit.Title);
+        Assert.Contains("emr:patients:restricted:read", hit.Title);
+
+        // And the MRN is gone from the subtitle, which is where it was.
+        Assert.NotNull(hit.Subtitle);
+        Assert.DoesNotContain("MRN", hit.Subtitle);
+    }
+
+    [Fact]
+    public async Task TheRedactedOrderHit_KeepsTheMedicationAndTheLink_BecauseOtherwiseItIsUseless()
+    {
+        // The deliberate deviation from path 3, asserted so it cannot be "tightened" into uselessness by
+        // somebody who reads only the redaction. A title of nothing but the placeholder would make every
+        // restricted patient's order the same row, and the searcher typed the medication.
+        var patientId = await SeedPatientWithAPharmacyOrderAsync("Amina", "Haddad", PatientConfidentialityLevel.Restricted);
+
+        var hits = await new PharmacyOrderSearchProvider(_fixture.DbContext, WithoutTier())
+            .SearchAsync("Paracetamol", null, 10, CancellationToken.None);
+
+        var hit = Assert.Single(hits);
+
+        Assert.Contains("Paracetamol", hit.Title);
+        Assert.Equal($"/pharmacy/queue/{hit.Id}", hit.Route);
+
+        // The hit is about the ORDER, so its id is the order's -- not the patient's.
+        Assert.NotEqual(patientId, hit.Id);
+    }
+
+    [Fact]
+    public async Task AConfidentialPatientsOrder_StillAppearsInTheOrderPalette_RatherThanVanishing()
+    {
+        await SeedPatientWithAPharmacyOrderAsync("Amina", "Haddad", PatientConfidentialityLevel.Restricted);
+
+        var withoutTier = await new PharmacyOrderSearchProvider(_fixture.DbContext, WithoutTier())
+            .SearchAsync("Paracetamol", null, 10, CancellationToken.None);
+
+        var withTier = await new PharmacyOrderSearchProvider(_fixture.DbContext, WithTier())
+            .SearchAsync("Paracetamol", null, 10, CancellationToken.None);
+
+        // Same row, same score, different title. A hit that disappeared would disclose the patient's
+        // confidentiality by its absence, and one that ranked differently would do it by its position.
+        Assert.Single(withoutTier);
+        Assert.Single(withTier);
+        Assert.Equal(withTier[0].Id, withoutTier[0].Id);
+        Assert.Equal(withTier[0].Score, withoutTier[0].Score);
+    }
+
+    [Fact]
+    public async Task TheOrderPalette_ShowsAConfidentialPatient_ToACallerWithTheTier()
+    {
+        await SeedPatientWithAPharmacyOrderAsync("Amina", "Haddad", PatientConfidentialityLevel.Restricted);
+
+        var hits = await new PharmacyOrderSearchProvider(_fixture.DbContext, WithTier())
+            .SearchAsync("Paracetamol", null, 10, CancellationToken.None);
+
+        var hit = Assert.Single(hits);
+        Assert.Contains("Amina Haddad", hit.Title);
+        Assert.Contains("Paracetamol", hit.Title);
+    }
+
+    [Fact]
+    public async Task TheOrderPalette_LeavesANormalPatientAlone()
+    {
+        await SeedPatientWithAPharmacyOrderAsync("Omar", "Haddad", PatientConfidentialityLevel.Normal);
+
+        var hits = await new PharmacyOrderSearchProvider(_fixture.DbContext, WithoutTier())
+            .SearchAsync("Paracetamol", null, 10, CancellationToken.None);
+
+        var hit = Assert.Single(hits);
+        Assert.Contains("Omar Haddad", hit.Title);
+        Assert.DoesNotContain("emr:patients:restricted:read", hit.Title);
+    }
+
+    [Fact]
+    public async Task BothPalettePaths_UseTheSameRedactionSentence()
+    {
+        // The two paths are the reason this task exists, so what they say is asserted together: one label,
+        // one promise. Two copies of the sentence would be the next way for them to disagree.
+        await SeedPatientWithAPharmacyOrderAsync("Amina", "Haddad", PatientConfidentialityLevel.Restricted);
+
+        var byPatient = await new PatientMedicationProfileSearchProvider(_fixture.DbContext, WithoutTier())
+            .SearchAsync("Haddad", null, 10, CancellationToken.None);
+
+        var byMedication = await new PharmacyOrderSearchProvider(_fixture.DbContext, WithoutTier())
+            .SearchAsync("Paracetamol", null, 10, CancellationToken.None);
+
+        var label = Assert.Single(byPatient).Title;
+
+        Assert.StartsWith(label, Assert.Single(byMedication).Title);
+    }
+
     // ---- The tier itself ---------------------------------------------------------------------------
 
     [Fact]

@@ -15,6 +15,17 @@ namespace GreenLand.Application.Features.Search;
 internal static class PharmacySearch
 {
     internal const string Module = "pharmacy";
+
+    /// <summary>
+    /// What a palette hit says instead of a confidential patient's identifiers (HIS-149, HIS-176).
+    ///
+    /// <para>
+    /// Shared by both palette paths that can reach a patient, because they are the same promise made
+    /// twice: <b>HIS-176 exists precisely because one of them made it and the other did not</b>, and two
+    /// copies of the sentence would be the next way for them to disagree.
+    /// </para>
+    /// </summary>
+    internal const string RedactedPatient = "[Restricted patient -- requires emr:patients:restricted:read]";
 }
 
 public sealed class MedicationSearchProvider(IApplicationDbContext dbContext) : ISearchProvider
@@ -46,7 +57,36 @@ public sealed class MedicationSearchProvider(IApplicationDbContext dbContext) : 
     }
 }
 
-public sealed class PharmacyOrderSearchProvider(IApplicationDbContext dbContext) : ISearchProvider
+/// <summary>
+/// The FOURTH patient read path (HIS-176), and the one a fix to the other three forgets: an order hit's
+/// title and subtitle are built from the patient's name and MRN, under <c>pharmacy:orders:read</c>.
+///
+/// <para>
+/// <b>Why this was worse than the gap it sat beside.</b> After HIS-149 the palette redacted a
+/// confidential patient when the searcher typed their name, and handed over the same patient's name and
+/// MRN when the searcher typed their medication — same palette, same session, same permission. A user who
+/// sees the redaction reasonably concludes the palette respects confidentiality, so <b>a partial fix that
+/// looks complete removes the reader's reason to doubt it.</b>
+/// </para>
+///
+/// <para>
+/// <b>The treatment matches <see cref="PatientMedicationProfileSearchProvider"/>, not the search screen</b>
+/// — and the two shipped treatments genuinely differ. <c>SearchPatientsQueryHandler</c> keeps the name the
+/// searcher typed and drops the other identifiers; the palette replaces the title outright. The palette is
+/// the right sibling here: it fires on keystrokes across every module at once, so a hit's title is read by
+/// somebody who did not necessarily type a patient's name at all.
+/// </para>
+///
+/// <para>
+/// <b>One deliberate deviation, stated rather than smuggled: the medication survives the redaction.</b> A
+/// redacted order hit whose title were only the placeholder would be indistinguishable from every other
+/// redacted order and useless as a search result. The medication text is not a patient identifier — it
+/// says a restricted patient somewhere has an order for paracetamol, which is what the searcher typed —
+/// and the row keeps its deep link, so a caller who should have access can still get there and be audited
+/// by the gated read at the other end.
+/// </para>
+/// </summary>
+public sealed class PharmacyOrderSearchProvider(IApplicationDbContext dbContext, ICurrentUserService currentUser) : ISearchProvider
 {
     public string Module => PharmacySearch.Module;
 
@@ -80,15 +120,37 @@ public sealed class PharmacyOrderSearchProvider(IApplicationDbContext dbContext)
                 o.Status,
                 o.Priority,
                 Patient = dbContext.Patients.Where(p => p.Id == o.PatientId)
-                    .Select(p => new { p.Mrn, p.Name.FirstName, p.Name.LastName }).FirstOrDefault(),
+                    .Select(p => new { p.Mrn, p.Name.FirstName, p.Name.LastName, p.ConfidentialityLevel })
+                    .FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);
 
-        return rows.Select(o => new SearchHitDto(
-            Type, o.Id, $"{o.Patient?.FirstName} {o.Patient?.LastName} — {o.MedicationDisplay}".Trim(),
-            $"{o.Patient?.Mrn} · {o.Priority} · {o.Status}",
-            $"/pharmacy/queue/{o.Id}",
-            SearchScoring.Score(term, o.Patient?.Mrn, o.MedicationDisplay))).ToList();
+        var mayReadConfidential = currentUser.HasPermission(PatientDto.RestrictedPermissionCode);
+
+        return rows.Select(o =>
+        {
+            // Redacted rather than filtered out, and scored the same way either side of the branch: a hit
+            // that disappeared would disclose the patient's confidentiality by its absence to anybody who
+            // knew the order existed, and a hit that ranked differently would do the same by its position.
+            //
+            // No audit event, matching the other palette path: this fires on typing, and a row per
+            // keystroke would bury the chart opens that matter. The disclosure worth recording happens
+            // when the order behind this link is opened, where it is already audited.
+            var confidential = o.Patient is not null
+                && o.Patient.ConfidentialityLevel != PatientConfidentialityLevel.Normal;
+
+            var score = SearchScoring.Score(term, o.Patient?.Mrn, o.MedicationDisplay);
+
+            return confidential && !mayReadConfidential
+                ? new SearchHitDto(
+                    Type, o.Id, $"{PharmacySearch.RedactedPatient} — {o.MedicationDisplay}",
+                    $"{o.Priority} · {o.Status}",
+                    $"/pharmacy/queue/{o.Id}", score)
+                : new SearchHitDto(
+                    Type, o.Id, $"{o.Patient?.FirstName} {o.Patient?.LastName} — {o.MedicationDisplay}".Trim(),
+                    $"{o.Patient?.Mrn} · {o.Priority} · {o.Status}",
+                    $"/pharmacy/queue/{o.Id}", score);
+        }).ToList();
     }
 }
 
@@ -99,8 +161,6 @@ public sealed class PharmacyOrderSearchProvider(IApplicationDbContext dbContext)
 /// </summary>
 public sealed class PatientMedicationProfileSearchProvider(IApplicationDbContext dbContext, ICurrentUserService currentUser) : ISearchProvider
 {
-    private const string RedactedTitle = "[Restricted patient -- requires emr:patients:restricted:read]";
-
     public string Module => PharmacySearch.Module;
 
     public string Type => "patient";
@@ -134,7 +194,7 @@ public sealed class PatientMedicationProfileSearchProvider(IApplicationDbContext
             var confidential = p.ConfidentialityLevel != PatientConfidentialityLevel.Normal;
 
             return confidential && !mayReadConfidential
-                ? new SearchHitDto(Type, p.Id, RedactedTitle, null,
+                ? new SearchHitDto(Type, p.Id, PharmacySearch.RedactedPatient, null,
                     $"/pharmacy/patients/{p.Id}/profile",
                     SearchScoring.Score(term, p.Mrn, p.LastName))
                 : new SearchHitDto(Type, p.Id, $"{p.FirstName} {p.LastName}", p.Mrn,
