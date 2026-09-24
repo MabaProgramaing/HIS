@@ -12,22 +12,47 @@ import { SelectModule } from 'primeng/select';
 import { SortIcon, TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
+import { PharmacyLocation } from '../locations/location.models';
+import { LocationService } from '../locations/location.service';
 import { MedicationConceptLookup } from '../medications/medication.models';
 import { PharmacyLookupComponent } from '../shared/pharmacy-lookup.component';
 import { PharmacyLookupItem } from '../shared/pharmacy-reference.service';
 import { MedicationPickerComponent } from '../shared/medication-picker.component';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
-import { SHORTAGE_SEVERITIES, ShortageBoardRow, ShortageSeverity, unresolvedReason } from './shortage.models';
+import {
+  ProjectedShortage,
+  SHORTAGE_SEVERITIES,
+  ShortageBoardRow,
+  ShortageSeverity,
+  projectionTone,
+  unresolvedReason,
+} from './shortage.models';
 import { coverSortValue, coverTone } from './stock-cover';
 import { ShortageService } from './shortage.service';
 
 /**
- * The medication shortage board (spec §40).
+ * The medication shortage board (spec §40), and beneath it the projection of what will bite next
+ * (spec §9; HIS-125, screen by HIS-170).
  *
  * A shortage is a decision, not a stock reading: Inventory already knows how many units are left, and
  * that number is shown beside the declaration rather than in place of it. The alternatives column is
  * the one that matters — an alternative that is itself short is shown as unusable, because a board
  * that offers a substitute nobody can dispense is worse than one that offers none.
+ *
+ * <p>
+ * <b>The projection is a SECOND TABLE, not a column on the first, and that was a decision.</b> A
+ * declared shortage is a governance fact about a supplier; a projection is a reading of this store's
+ * shelves against its own demand. They have different keys — a declaration is per medication concept
+ * and a projection is per item in one location — different lifetimes, and different readers. A column
+ * would have implied the two rows were about the same thing, and the rows would not have lined up
+ * anyway. The backend says the same in its own comment: <em>"beside the declared-shortage board above,
+ * never folded into it"</em>.
+ * </p>
+ *
+ * <p>
+ * The projection needs a location and has no meaningful all-locations answer, so it shows only once one
+ * is chosen — which the endpoint's non-nullable <c>pharmacyLocationId</c> already said.
+ * </p>
  */
 @Component({
   selector: 'his-pharmacy-shortage-board-page',
@@ -188,6 +213,93 @@ import { ShortageService } from './shortage.service';
           </ng-template>
         </p-table>
 
+        <!-- The projection: a second table, never a column on the one above. See the class comment. -->
+        <section class="shortages__projection">
+          <header class="shortages__header-actions">
+            <h2>{{ 'projection.title' | translate }}</h2>
+            <label class="shortages__field" for="projection-location">
+              {{ 'destruction.location' | translate }}
+              <p-select
+                inputId="projection-location"
+                [ngModel]="projectionLocationId()"
+                (ngModelChange)="onProjectionLocationChange($event)"
+                [options]="locations()"
+                optionLabel="nameEn"
+                optionValue="id"
+                [showClear]="true"
+                [placeholder]="'projection.chooseLocation' | translate"
+                appendTo="body"
+              />
+            </label>
+          </header>
+
+          @if (!projectionLocationId()) {
+            <!-- Not an empty table: there is no all-locations projection to show, and a blank grid
+                 would read as "nothing at risk". -->
+            <p class="shortages__meta">{{ 'projection.needsLocation' | translate }}</p>
+          } @else if (projection(); as report) {
+            <p class="shortages__meta">
+              {{ 'projection.horizon' | translate: { days: report.horizonDays } }} ·
+              {{ 'projection.alreadyShort' | translate }} <strong>{{ report.alreadyShortCount }}</strong> ·
+              {{ 'projection.imminent' | translate }} <strong>{{ report.imminentCount }}</strong> ·
+              {{ 'projection.soon' | translate }} <strong>{{ report.soonCount }}</strong> ·
+              <!-- Counted separately because "no rate to project from" is not a mild grade. -->
+              {{ 'projection.unknown' | translate }} <strong>{{ report.unknownCount }}</strong>
+            </p>
+
+            <p-table [value]="report.rows" dataKey="inventoryItemId" styleClass="pharmacy-table">
+              <ng-template #header>
+                <tr>
+                  <th>{{ 'products.medication' | translate }}</th>
+                  <th class="shortages__num">{{ 'projection.supply' | translate }}</th>
+                  <th class="shortages__num">{{ 'projection.dailyUse' | translate }}</th>
+                  <th class="shortages__num">{{ 'projection.daysLeft' | translate }}</th>
+                  <th>{{ 'projection.grade' | translate }}</th>
+                  <th>{{ 'projection.reading' | translate }}</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-row>
+                <tr>
+                  <td>
+                    {{ row.medicationName }}
+                    <!-- Declared AND projected is worth seeing at a glance: the row above and the row
+                         here are about the same medicine for different reasons. -->
+                    @if (row.hasDeclaredShortage) {
+                      <p-tag severity="danger" [value]="'projection.alsoDeclared' | translate" />
+                    }
+                  </td>
+                  <td class="shortages__num">
+                    {{ row.projectedSupply | number: '1.0-2' }}
+                    <div class="shortages__meta">
+                      {{ 'projection.onHand' | translate }} {{ row.availableQuantity | number: '1.0-2' }} ·
+                      {{ 'projection.inbound' | translate }} {{ row.openInboundQuantity | number: '1.0-2' }}
+                    </div>
+                  </td>
+                  <td class="shortages__num">{{ row.averageDailyConsumption | number: '1.0-2' }}</td>
+                  <td class="shortages__num">
+                    <!-- Null is printed as "no rate", never as a big number: a sort by time-to-shortage
+                         would otherwise bury a real risk under an item nobody has touched. -->
+                    @if (row.daysUntilShortage === null) {
+                      <span class="shortages__meta">{{ 'projection.noRate' | translate }}</span>
+                    } @else {
+                      {{ row.daysUntilShortage | number: '1.0-1' }}
+                    }
+                  </td>
+                  <td>
+                    <p-tag [severity]="projectionToneOf(row.grade)" [value]="'projection.grades.' + row.grade | translate" />
+                  </td>
+                  <td class="shortages__meta">{{ row.explanation }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr>
+                  <td colspan="6" class="shortages__empty">{{ 'projection.empty' | translate }}</td>
+                </tr>
+              </ng-template>
+            </p-table>
+          }
+        </section>
+
         <p-dialog
           [(visible)]="declareVisible"
           [modal]="true"
@@ -287,11 +399,19 @@ import { ShortageService } from './shortage.service';
 })
 export class ShortageBoardPage {
   private readonly shortageService = inject(ShortageService);
+  private readonly locationService = inject(LocationService);
   private readonly permissionService = inject(PermissionService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
 
   protected readonly rows = signal<ShortageBoardRow[]>([]);
+  protected readonly projection = signal<ProjectedShortage | null>(null);
+  protected readonly locations = signal<PharmacyLocation[]>([]);
+
+  /** No all-locations projection exists, so this starts unset and the section says why. */
+  protected readonly projectionLocationId = signal<string | null>(null);
+
+  protected readonly projectionToneOf = projectionTone;
 
   /** Why a shortage has no answer, or null when it has one (spec §40; HIS-097). */
   protected readonly unresolvedReasonOf = unresolvedReason;
@@ -323,6 +443,34 @@ export class ShortageBoardPage {
 
   constructor() {
     this.load();
+
+    this.locationService.list({ isActive: true }).subscribe({
+      next: (locations) => this.locations.set(locations),
+      error: () => this.locations.set([]),
+    });
+  }
+
+  protected onProjectionLocationChange(locationId: string | null): void {
+    this.projectionLocationId.set(locationId);
+    this.loadProjection();
+  }
+
+  /**
+   * Its own request, and only when a location is chosen. The declared-shortage board above is not
+   * re-read: the two tables answer different questions and one control should not refresh both.
+   */
+  private loadProjection(): void {
+    const locationId = this.projectionLocationId();
+
+    if (!locationId) {
+      this.projection.set(null);
+      return;
+    }
+
+    this.shortageService.projection(locationId).subscribe({
+      next: (report) => this.projection.set(report),
+      error: () => this.projection.set(null),
+    });
   }
 
   protected readonly coverTone = coverTone;

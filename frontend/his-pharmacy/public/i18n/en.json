@@ -30,7 +30,9 @@
     "switchToComfortable": "Switch to comfortable spacing",
     "error": "Error",
     "remove": "Remove",
-    "changedBySomeoneElse": "This record was changed by someone else while you had it open. Reload before saving, so their change is not lost."
+    "changedBySomeoneElse": "This record was changed by someone else while you had it open. Reload before saving, so their change is not lost.",
+    "edit": "Edit",
+    "confirm": "Confirm"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -425,7 +427,9 @@
     "viewTable": "Table",
     "reserved": "Stock held",
     "stockIssuePending": "Stock issue pending",
-    "retryStockIssue": "Retry issue"
+    "retryStockIssue": "Retry issue",
+    "dose": "Dose",
+    "received": "Received"
   },
   "review": {
     "title": "Order review",
@@ -2479,6 +2483,30 @@
       "returned": "Returned",
       "wasted": "Wasted",
       "reversed": "Reversed"
+    },
+    "stage": "Stage",
+    "waiting": "Waiting",
+    "whoseSide": "Whose side",
+    "pharmacySide": "Pharmacy",
+    "wardSide": "Ward",
+    "breachedOnly": "Past their SLA only",
+    "escalated": "Escalated",
+    "late": "Late by",
+    "undelivered": "Never delivered",
+    "noFirstDoses": "No first dose is waiting.",
+    "noMissedCaveat": "No missed doses in this window. Note what this list can see: nothing schedules eMAR slots from a prescribed frequency, so it only finds gaps for doses somebody scheduled by hand. A quiet list is not proof that every dose was given.",
+    "ofSla": "of {{minutes}} min",
+    "lists": {
+      "reconcile": "To reconcile",
+      "firstDose": "First dose",
+      "missed": "Missed"
+    },
+    "stages": {
+      "AwaitingDispense": "Awaiting dispense",
+      "AwaitingDelivery": "Awaiting delivery",
+      "AwaitingAdministration": "Awaiting administration",
+      "Administered": "Given",
+      "ClosedWithoutAdministration": "Closed without a dose"
     }
   },
   "medRec": {
@@ -3215,6 +3243,33 @@
       "Accepted": "Accepted",
       "Declined": "Declined",
       "Withdrawn": "Withdrawn"
+    }
+  },
+  "projection": {
+    "title": "What will bite next",
+    "chooseLocation": "Choose a location",
+    "needsLocation": "A projection reads one store’s shelves against its own demand, so it needs a location — there is no all-locations answer to show.",
+    "horizon": "Looking {{days}} days ahead",
+    "alreadyShort": "Already short:",
+    "imminent": "Imminent:",
+    "soon": "Soon:",
+    "unknown": "No rate to project from:",
+    "supply": "Projected supply",
+    "onHand": "On hand",
+    "inbound": "Inbound",
+    "dailyUse": "Daily use",
+    "daysLeft": "Days left",
+    "noRate": "No rate",
+    "grade": "Grade",
+    "reading": "How this reads",
+    "alsoDeclared": "Also declared",
+    "empty": "Nothing is projected to run short inside the horizon.",
+    "grades": {
+      "AlreadyShort": "Already short",
+      "Imminent": "Imminent",
+      "Soon": "Soon",
+      "Covered": "Covered",
+      "Unknown": "Unknown"
     }
   }
 }

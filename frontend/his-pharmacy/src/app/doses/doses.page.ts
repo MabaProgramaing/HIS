@@ -1,10 +1,11 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
+import { CheckboxModule } from 'primeng/checkbox';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
@@ -13,22 +14,46 @@ import { TagModule } from 'primeng/tag';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import {
   DISPOSITION_ACTIONS,
+  DoseBoardList,
   DoseDisposition,
   DoseDispositionAction,
+  FirstDoseItem,
+  MissedDoseItem,
+  doseBoardList,
   hoursOverdue,
   overdueTone,
 } from './doses.models';
 import { DosesService } from './doses.service';
 
 /**
- * Doses the ward did not give (spec §25, §27; HIS-094).
+ * The dose board: three lists that answer three different questions (spec §12, §25, §27; HIS-094,
+ * HIS-120, screens by HIS-170).
  *
- * The medicine for each of these rows left the pharmacy and did not go into a patient. Until
- * somebody says where it went, the dispensed quantity and the ward drawer disagree — and a
- * controlled drug in that state is a legal problem, not a bookkeeping one.
+ * <p>
+ * <b>To reconcile</b> — doses the ward recorded an outcome for. The medicine left the pharmacy and did
+ * not go into a patient; until somebody says where it went, the dispensed quantity and the ward drawer
+ * disagree, and a controlled drug in that state is a legal problem rather than a bookkeeping one. The
+ * window is why the list is worth opening: a dose is not chased the minute its time passes, because
+ * wards give medicines in a round.
+ * </p>
  *
- * The window is the reason this list is worth opening: a dose is not chased the minute its time
- * passes, because wards give medicines in a round.
+ * <p>
+ * <b>First dose</b> — new orders whose first dose has not reached the patient. This is the list an
+ * escalation lands on, and it is filled by a sweep rather than by an event handler for a reason: a first
+ * dose that is verified, dispensed and then simply never given <em>raises nothing at all</em>.
+ * </p>
+ *
+ * <p>
+ * <b>Missed</b> — scheduled doses nobody has said anything about. Deliberately not the reconciliation
+ * list: that one is doses somebody answered for, this one is silence, and merging them would hide the
+ * one that needs chasing behind the one that needs accounting.
+ * </p>
+ *
+ * <p>
+ * <b>The missed list cannot see as much as its name suggests, and the empty state says so.</b> Nothing
+ * in this system schedules eMAR slots from a frequency, so the list only sees gaps for doses somebody
+ * scheduled by hand. A board that implied completeness it does not have would be worse than no board.
+ * </p>
  */
 @Component({
   selector: 'his-pharmacy-doses-page',
@@ -36,6 +61,7 @@ import { DosesService } from './doses.service';
   imports: [
     AppShellLayoutComponent,
     ButtonModule,
+    CheckboxModule,
     DatePipe,
     FormsModule,
     InputNumberModule,
@@ -79,6 +105,149 @@ import { DosesService } from './doses.service';
           <p-message severity="error" [closable]="false">{{ message }}</p-message>
         }
 
+        <!-- Three lists, one board. An escalation notification deep-links straight to the one it is
+             about via ?list=firstDose, so the link lands on the work rather than on a page the reader
+             then has to navigate. -->
+        <div class="doses__lists">
+          <p-button
+            [text]="list() !== 'reconcile'"
+            [label]="'doses.lists.reconcile' | translate"
+            (onClick)="showList('reconcile')"
+          />
+          <p-button
+            [text]="list() !== 'firstDose'"
+            [label]="'doses.lists.firstDose' | translate"
+            [badge]="firstDoseBreachCount() ? firstDoseBreachCount().toString() : undefined"
+            badgeSeverity="danger"
+            (onClick)="showList('firstDose')"
+          />
+          <p-button
+            [text]="list() !== 'missed'"
+            [label]="'doses.lists.missed' | translate"
+            (onClick)="showList('missed')"
+          />
+        </div>
+
+        @if (list() === 'firstDose') {
+          <label class="doses__check" for="doses-breached-only">
+            <p-checkbox
+              inputId="doses-breached-only"
+              [binary]="true"
+              [ngModel]="breachedOnly()"
+              (ngModelChange)="onBreachedOnlyChange($event)"
+            />
+            {{ 'doses.breachedOnly' | translate }}
+          </label>
+
+          <p-table [value]="firstDoses()" dataKey="id" [loading]="loading()" styleClass="pharmacy-table">
+            <ng-template #header>
+              <tr>
+                <th>{{ 'doses.patient' | translate }}</th>
+                <th>{{ 'doses.ward' | translate }}</th>
+                <th>{{ 'doses.medication' | translate }}</th>
+                <th>{{ 'doses.stage' | translate }}</th>
+                <th>{{ 'doses.waiting' | translate }}</th>
+                <th>{{ 'doses.whoseSide' | translate }}</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-row>
+              <tr [class.doses__row--linked]="row.id === highlightId()">
+                <td>
+                  <a [routerLink]="['/queue', row.pharmacyOrderId]">{{ row.patientName }}</a>
+                  @if (row.patientMrn) {
+                    <span class="doses__meta">{{ row.patientMrn }}</span>
+                  }
+                </td>
+                <td>
+                  {{ row.wardName ?? ('doses.noWard' | translate) }}
+                  @if (row.bedLabel) {
+                    <span class="doses__meta">{{ row.bedLabel }}</span>
+                  }
+                </td>
+                <td>{{ row.medicationDisplay }}</td>
+                <td>
+                  <p-tag severity="secondary" [value]="'doses.stages.' + row.stage | translate" />
+                  @if (row.escalatedAt) {
+                    <div class="doses__meta">{{ 'doses.escalated' | translate }}</div>
+                  }
+                </td>
+                <td>
+                  {{ row.elapsedMinutes }} {{ 'analytics.minutes' | translate }}
+                  @if (row.slaMinutes !== null) {
+                    <p-tag
+                      [severity]="row.isSlaBreached ? 'danger' : 'success'"
+                      [value]="'doses.ofSla' | translate: { minutes: row.slaMinutes }"
+                    />
+                  }
+                </td>
+                <!-- Which side the delay sits on, from the server's own flag. A pharmacist who cannot
+                     tell whether to chase the ward or the bench chases neither. -->
+                <td>
+                  {{ (row.isPharmacySide ? 'doses.pharmacySide' : 'doses.wardSide') | translate }}
+                </td>
+              </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+              <tr>
+                <td colspan="6" class="doses__empty">{{ 'doses.noFirstDoses' | translate }}</td>
+              </tr>
+            </ng-template>
+          </p-table>
+        }
+
+        @if (list() === 'missed') {
+          <p-table [value]="missed()" dataKey="medicationAdministrationId" [loading]="loading()" styleClass="pharmacy-table">
+            <ng-template #header>
+              <tr>
+                <th>{{ 'doses.patient' | translate }}</th>
+                <th>{{ 'doses.ward' | translate }}</th>
+                <th>{{ 'doses.medication' | translate }}</th>
+                <th>{{ 'doses.scheduled' | translate }}</th>
+                <th>{{ 'doses.late' | translate }}</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-row>
+              <tr>
+                <td>
+                  {{ row.patientName }}
+                  @if (row.patientMrn) {
+                    <span class="doses__meta">{{ row.patientMrn }}</span>
+                  }
+                </td>
+                <td>
+                  {{ row.wardName ?? ('doses.noWard' | translate) }}
+                  @if (row.bedLabel) {
+                    <span class="doses__meta">{{ row.bedLabel }}</span>
+                  }
+                </td>
+                <td>
+                  {{ row.medicationName }}
+                  @if (row.dose) {
+                    <span class="doses__meta">{{ row.dose }}</span>
+                  }
+                </td>
+                <td>{{ row.scheduledAt | date: 'short' }}</td>
+                <td>
+                  {{ row.minutesLate }} {{ 'analytics.minutes' | translate }}
+                  <!-- Late AND never delivered is pharmacy's problem before it is the ward's. -->
+                  @if (row.hasUndeliveredDispense) {
+                    <p-tag severity="danger" [value]="'doses.undelivered' | translate" />
+                  }
+                </td>
+              </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+              <tr>
+                <!-- The limitation, in the empty state, where somebody reading "nothing missed" will
+                     see it. Nothing schedules eMAR slots from a frequency, so this list only sees
+                     gaps for doses somebody scheduled by hand. -->
+                <td colspan="5" class="doses__empty">{{ 'doses.noMissedCaveat' | translate }}</td>
+              </tr>
+            </ng-template>
+          </p-table>
+        }
+
+        @if (list() === 'reconcile') {
         <p-message severity="info" [closable]="false">{{ 'doses.notice' | translate }}</p-message>
 
         <p-table [value]="rows()" dataKey="id" [loading]="loading()" styleClass="pharmacy-table">
@@ -145,6 +314,7 @@ import { DosesService } from './doses.service';
             </tr>
           </ng-template>
         </p-table>
+        }
       </div>
     </gl-app-shell-layout>
   `,
@@ -152,14 +322,34 @@ import { DosesService } from './doses.service';
 })
 export class DosesPage {
   private readonly doses = inject(DosesService);
+  private readonly route = inject(ActivatedRoute);
   private readonly permissions = inject(PermissionService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
 
   protected readonly rows = signal<DoseDisposition[]>([]);
+  protected readonly firstDoses = signal<FirstDoseItem[]>([]);
+  protected readonly missed = signal<MissedDoseItem[]>([]);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly windowMinutes = signal(60);
+  protected readonly breachedOnly = signal(false);
+
+  /** Which list is showing. Set from `?list=` so an escalation can link straight to it. */
+  protected readonly list = signal<DoseBoardList>('reconcile');
+
+  /** The row an escalation link named, highlighted so the reader does not have to hunt for it. */
+  protected readonly highlightId = signal<string | null>(null);
+
+  /**
+   * Breaches on the first-dose list, shown on its button.
+   *
+   * On the button rather than only inside the list, because the point of the badge is to be seen while
+   * looking at a different list: a first-dose breach is not something to discover on arrival.
+   */
+  protected readonly firstDoseBreachCount = computed(
+    () => this.firstDoses().filter((row) => row.isSlaBreached && !row.resolvedAt).length,
+  );
 
   /** The chosen action per row, so one open select does not apply to every dose on the list. */
   protected pending: Record<string, DoseDispositionAction | null> = {};
@@ -175,7 +365,27 @@ export class DosesPage {
   protected readonly toneOf = overdueTone;
 
   constructor() {
+    // The deep link an escalation notification carries: ?list=firstDose&id=<tracking id>. Read once,
+    // before the first load, so the page opens on the right list rather than switching under the reader.
+    const params = this.route.snapshot.queryParamMap;
+
+    this.list.set(doseBoardList(params.get('list')));
+    this.highlightId.set(params.get('id'));
+
     this.load();
+  }
+
+  protected showList(list: DoseBoardList): void {
+    this.list.set(list);
+
+    // A highlight belongs to the link that asked for it; keeping it across a manual switch would leave
+    // a row emphasised for no reason the reader can see.
+    this.highlightId.set(null);
+  }
+
+  protected onBreachedOnlyChange(value: boolean): void {
+    this.breachedOnly.set(value);
+    this.loadFirstDose();
   }
 
   protected setWindow(minutes: number | null): void {
@@ -196,6 +406,27 @@ export class DosesPage {
         this.error.set(this.translate.instant('doses.loadFailed'));
         this.loading.set(false);
       },
+    });
+
+    this.loadFirstDose();
+
+    // The window is the reconciliation list's control; the missed list takes the same figure because
+    // both are asking "how late is late enough to chase?" of the same ward round.
+    this.doses.missed({ windowMinutes: this.windowMinutes() }).subscribe({
+      next: (rows) => this.missed.set(rows),
+      error: () => this.missed.set([]),
+    });
+  }
+
+  /**
+   * Its own method because the breached-only filter re-reads only this list. The badge on its button
+   * is always the unfiltered breach count, which is why the filter does not change what that shows
+   * once the list has been read unfiltered.
+   */
+  private loadFirstDose(): void {
+    this.doses.firstDose({ breachedOnly: this.breachedOnly() }).subscribe({
+      next: (rows) => this.firstDoses.set(rows),
+      error: () => this.firstDoses.set([]),
     });
   }
 

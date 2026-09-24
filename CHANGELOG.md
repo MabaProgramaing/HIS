@@ -3,6 +3,68 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-170 · The dose board gets its first-dose and missed lists, the shortage board gets its projection, and an escalation now has somewhere to land · 2026-09-24
+
+Three endpoints had no page: `GET /pharmacy/doses/first-dose`, `GET /pharmacy/doses/missed` and
+`GET /pharmacy/shortages/projection`. The first-dose escalation had nowhere to link to, so the sweep that
+raises it was shouting into a room with no door.
+
+### What shipped
+
+**The dose board is three lists behind one header**, switchable, and an escalation notification can deep-link
+straight to the one it is about with `?list=firstDose&id=<tracking id>` — the linked row is outlined so the
+reader does not have to hunt for it. A link naming a list that does not exist lands on the reconciliation list
+rather than on a blank page, and a manual switch drops the highlight, because the emphasis belongs to the link
+that asked for it.
+
+The first-dose list shows **which side the delay sits on** from the server's own flag: a pharmacist who cannot
+tell whether to chase the ward or the bench chases neither. Its button carries the count of **unresolved**
+breaches — a badge that counted history would never go down, which is how a badge gets ignored.
+
+**The projection is a second table on the shortage board, and that was the decision the block asked for.** Not
+a column: a declared shortage is a governance fact about a supplier, a projection is a reading of one store's
+shelves against its own demand, and the two have different keys, lifetimes and readers. A column would have
+implied the rows were about the same thing, and they would not have lined up anyway. It shows only once a
+location is chosen, because the endpoint takes a non-nullable location id and there is no all-locations answer
+— an empty grid there would read as "nothing at risk".
+
+Two figures are kept honest: `daysUntilShortage` prints "no rate" rather than a large number standing in for
+never, and the **"no rate to project from" count is stated separately** from the graded ones, because it means
+unranked rather than safe.
+
+### The limitation is in the empty state, where somebody reading "nothing missed" will see it
+
+Nothing in this system schedules eMAR slots from a prescribed frequency, so the missed-dose list only finds
+gaps for doses somebody scheduled by hand. The empty state says exactly that, in both languages: *"A quiet
+list is not proof that every dose was given."* A board that implied completeness it does not have would be
+worse than no board.
+
+### A guard, and what it found immediately
+
+HIS-167 shipped a button bound to `common.close` — a key that has never existed. `ngx-translate` renders a
+missing key **as the key**, so the template compiled, lint passed, the build succeeded, and the
+catalogue-parity check was happy because a key missing from both files is missing from neither.
+
+`i18n-template-keys.spec.ts` now reads every whole-literal `'x.y' | translate` and `.instant('x.y')` out of
+the app and requires it to exist. **It failed on first run with six bindings across four pages** — `common.edit`
+(three times), `common.confirm`, `queue.dose` and `queue.received` — all pre-existing, all rendering their own
+key to a user today. The five missing keys were added in both languages.
+
+### Files
+
+New: `doses/dose-board.spec.ts` (9 cases), `shortages/shortage-projection.spec.ts` (7 cases),
+`shared/i18n-template-keys.spec.ts` (3 cases). Changed: `doses/doses.models.ts`, `doses.service.ts`,
+`doses.page.ts`/`.scss`, `doses.spec.ts`; `shortages/shortage.models.ts`, `shortage.service.ts`,
+`shortage-board.page.ts`/`.scss`, `shortage-board.page.spec.ts`; `public/i18n/en.json` and `ar.json`.
+**No backend change.**
+
+### Verified
+
+`npx nx run-many -t lint test build -p his-pharmacy` — lint **all files pass**, **36 suites / 185 tests
+passed, 0 failed**, production build succeeded. My SCSS addition pushed `shortage-board.page.scss` 133 bytes
+over the 4 kB budget; it was trimmed under by reusing rules the file already had, rather than becoming the
+22nd page on that warning list.
+
 ## HIS-169 · The analytics page shows the distribution, not only the mean, and the workload filters that existed can now be used · 2026-09-24
 
 Two endpoints — `GET /pharmacy/analytics/turnaround/percentiles` and `…/turnaround/outpatient` — had no page,

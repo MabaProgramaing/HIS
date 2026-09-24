@@ -77,3 +77,74 @@ export const DISPOSITION_ACTIONS: Exclude<DoseDispositionAction, 'Outstanding'>[
   'Reversed',
   'NoActionNeeded',
 ];
+
+// ---- The first dose, and the doses nobody said anything about (spec §12; HIS-120, screens HIS-170) --
+
+/** How far the first dose of a new order has got. The clock stops at `Administered`. */
+export type FirstDoseStage =
+  | 'AwaitingDispense'
+  | 'AwaitingDelivery'
+  | 'AwaitingAdministration'
+  | 'Administered'
+  | 'ClosedWithoutAdministration';
+
+export interface FirstDoseItem {
+  id: string;
+  pharmacyOrderId: string;
+  patientId: string;
+  patientName: string;
+  patientMrn: string | null;
+  medicationDisplay: string;
+  priority: string;
+  stage: FirstDoseStage;
+  /** Whether the delay is pharmacy's to fix or the ward's. The column exists so nobody has to guess. */
+  isPharmacySide: boolean;
+  verifiedAt: string;
+  dispensedAt: string | null;
+  deliveredAt: string | null;
+  administeredAt: string | null;
+  elapsedMinutes: number;
+  slaMinutes: number | null;
+  isSlaBreached: boolean;
+  breachedAt: string | null;
+  escalatedAt: string | null;
+  resolvedAt: string | null;
+  closureReason: string | null;
+  wardId: string | null;
+  wardName: string | null;
+  bedLabel: string | null;
+}
+
+/**
+ * One scheduled dose nobody has said anything about.
+ *
+ * <b>Deliberately not the same list as the reconciliation inbox above it.</b> That one holds doses the
+ * ward <em>did</em> record an outcome for; this one is silence. The two have different remedies, and
+ * merging them would hide the one that needs chasing behind the one that needs accounting.
+ */
+export interface MissedDoseItem {
+  medicationAdministrationId: string;
+  patientId: string;
+  patientName: string;
+  patientMrn: string | null;
+  medicationOrderId: string;
+  medicationName: string;
+  dose: string | null;
+  scheduledAt: string;
+  minutesLate: number;
+  pharmacyOrderId: string | null;
+  /** A dose that is late AND whose medicine never arrived is pharmacy's problem first. */
+  hasUndeliveredDispense: boolean;
+  wardId: string | null;
+  wardName: string | null;
+  bedLabel: string | null;
+}
+
+/** Which list a deep link from an escalation should open on. */
+export type DoseBoardList = 'reconcile' | 'firstDose' | 'missed';
+
+export const DOSE_BOARD_LISTS: DoseBoardList[] = ['reconcile', 'firstDose', 'missed'];
+
+export function doseBoardList(value: string | null): DoseBoardList {
+  return DOSE_BOARD_LISTS.includes(value as DoseBoardList) ? (value as DoseBoardList) : 'reconcile';
+}
