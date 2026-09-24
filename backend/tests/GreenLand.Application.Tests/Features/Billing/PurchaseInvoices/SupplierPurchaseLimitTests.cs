@@ -50,7 +50,7 @@ public class SupplierPurchaseLimitTests : IDisposable
     private async Task<Guid> DraftAsync(decimal amount, Guid? supplierId = null)
     {
         var result = await new CreatePurchaseInvoiceCommandHandler(_fixture.UnitOfWork, _fixture.DbContext).Handle(
-            new CreatePurchaseInvoiceCommand(supplierId ?? _supplierId, _periodId, new DateOnly(2026, 1, 25), _payableId, _expenseId, amount, null),
+            new CreatePurchaseInvoiceCommand(supplierId ?? _supplierId, _periodId, new DateOnly(2026, 1, 25), _payableId, _expenseId, null, null, [TestInvoices.PurchaseLine(amount)]),
             CancellationToken.None);
 
         Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);

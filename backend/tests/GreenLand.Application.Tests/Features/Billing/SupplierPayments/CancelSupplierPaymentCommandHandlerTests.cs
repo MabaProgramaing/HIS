@@ -31,11 +31,11 @@ public class CancelSupplierPaymentCommandHandlerTests : IDisposable
         var cash = Account.Create("1010", "Cash", AccountType.Asset, isPostingAccount: true);
         var advanceAccount = Account.Create("1300", "Supplier Advances", AccountType.Asset, isPostingAccount: true);
 
-        var invoiceA = PurchaseInvoice.Create(
+        var invoiceA = TestInvoices.Purchase(
             id => $"PINV-{id:N}", supplier.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 15), payable.Id, expense.Id, 300m);
         invoiceA.MarkPosted(Guid.NewGuid());
 
-        var invoiceB = PurchaseInvoice.Create(
+        var invoiceB = TestInvoices.Purchase(
             id => $"PINV-{id:N}", supplier.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 16), payable.Id, expense.Id, 200m);
         invoiceB.MarkPosted(Guid.NewGuid());
 

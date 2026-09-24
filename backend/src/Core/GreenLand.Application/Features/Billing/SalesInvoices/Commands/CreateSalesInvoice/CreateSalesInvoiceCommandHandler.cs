@@ -2,6 +2,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Billing.Numbering;
 using GreenLand.Application.Features.Billing.PostingRules;
+using GreenLand.Application.Features.Billing.Tax;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -37,14 +38,30 @@ public sealed class CreateSalesInvoiceCommandHandler(IUnitOfWork unitOfWork, IAp
         var receivableAccountId = resolved.DebitAccountId!.Value;
         var revenueAccountId = resolved.CreditAccountId!.Value;
 
-        var accountIds = new[] { receivableAccountId, revenueAccountId };
+        var isTaxed = request.Lines.Any(l => l.TaxCodeId is not null || l.TaxGroupId is not null);
+        Guid? taxAccountId = null;
+
+        if (isTaxed)
+        {
+            taxAccountId = await PostingRuleResolver.ResolveTaxAccountAsync(
+                dbContext, PostingRuleEvents.SalesInvoicePosted, request.TaxAccountId, cancellationToken);
+
+            if (taxAccountId is null)
+                return Result.Failure<Guid>(PostingRuleResolver.NoAccountError("tax", PostingRuleEvents.SalesInvoicePosted));
+        }
+
+        var accountIds = new[] { receivableAccountId, revenueAccountId, taxAccountId }
+            .Concat(request.Lines.Select(l => l.RevenueAccountId))
+            .OfType<Guid>()
+            .Distinct()
+            .ToList();
 
         var accounts = await dbContext.Accounts.AsNoTracking()
             .Where(a => accountIds.Contains(a.Id))
             .Select(a => new { a.Id, a.IsActive, a.IsPostingAccount, a.Code })
             .ToListAsync(cancellationToken);
 
-        if (accounts.Count != accountIds.Distinct().Count())
+        if (accounts.Count != accountIds.Count)
             return Result.Failure<Guid>(Error.Validation("SalesInvoice.InvalidAccount", "One or more specified accounts do not exist."));
 
         var badAccount = accounts.FirstOrDefault(a => !a.IsPostingAccount || !a.IsActive);
@@ -52,6 +69,27 @@ public sealed class CreateSalesInvoiceCommandHandler(IUnitOfWork unitOfWork, IAp
         if (badAccount is not null)
             return Result.Failure<Guid>(Error.Validation(
                 "SalesInvoice.InvalidAccount", $"Account '{badAccount.Code}' must be an active posting account."));
+
+        var itemIds = request.Lines.Where(l => l.ItemId is not null).Select(l => l.ItemId!.Value).Distinct().ToList();
+
+        var activeItemCount = await dbContext.Items.AsNoTracking()
+            .CountAsync(i => itemIds.Contains(i.Id) && i.IsActive, cancellationToken);
+
+        if (activeItemCount != itemIds.Count)
+            return Result.Failure<Guid>(Error.Validation("SalesInvoice.InvalidItem", "Every item on the invoice must exist and be active."));
+
+        var taxResolver = new InvoiceTaxResolver(dbContext);
+        var lineTaxes = new List<InvoiceLineTax?>(request.Lines.Count);
+
+        foreach (var line in request.Lines)
+        {
+            var tax = await taxResolver.ResolveAsync(line.TaxCodeId, line.TaxGroupId, request.InvoiceDate, cancellationToken);
+
+            if (tax.IsFailure)
+                return Result.Failure<Guid>(tax.FirstError);
+
+            lineTaxes.Add(tax.Value);
+        }
 
         var numbering = await DocumentNumberGenerator.GenerateNextAsync(
             dbContext, NumberingDocumentType.SalesInvoice, fiscalPeriod.FiscalYearId, cancellationToken);
@@ -70,8 +108,16 @@ public sealed class CreateSalesInvoiceCommandHandler(IUnitOfWork unitOfWork, IAp
                 request.InvoiceDate,
                 receivableAccountId,
                 revenueAccountId,
-                request.Amount,
+                taxAccountId,
                 request.Description);
+
+            for (var i = 0; i < request.Lines.Count; i++)
+            {
+                var line = request.Lines[i];
+                invoice.AddLine(
+                    line.ItemId, line.Description, line.Quantity, line.UnitPrice, line.DiscountType, line.DiscountValue,
+                    line.RevenueAccountId, lineTaxes[i]);
+            }
         }
         catch (ArgumentException ex)
         {

@@ -57,7 +57,7 @@ public class GetArReconciliationQueryHandlerTests : IDisposable
         });
 
         var customer = Customer.Create("CUST1", "Acme Corp", null, 5000m, 30);
-        var invoice = SalesInvoice.Create(id => $"INV-{id:N}", customer.Id, _fiscalPeriodId, new DateOnly(2026, 1, 10), _receivableId, _revenueId, 500m);
+        var invoice = TestInvoices.Sales(id => $"INV-{id:N}", customer.Id, _fiscalPeriodId, new DateOnly(2026, 1, 10), _receivableId, _revenueId, 500m);
         invoice.MarkPosted(invoiceEntry.Id);
         invoice.ApplyPayment(200m);
 
@@ -93,7 +93,7 @@ public class GetArReconciliationQueryHandlerTests : IDisposable
         });
 
         var customer = Customer.Create("CUST1", "Acme Corp", null, 5000m, 30);
-        var invoice = SalesInvoice.Create(id => $"INV-{id:N}", customer.Id, _fiscalPeriodId, new DateOnly(2026, 1, 10), _receivableId, _revenueId, 500m);
+        var invoice = TestInvoices.Sales(id => $"INV-{id:N}", customer.Id, _fiscalPeriodId, new DateOnly(2026, 1, 10), _receivableId, _revenueId, 500m);
         invoice.MarkPosted(invoiceEntry.Id);
 
         // A manual/out-of-band entry that touches the receivable account directly without going

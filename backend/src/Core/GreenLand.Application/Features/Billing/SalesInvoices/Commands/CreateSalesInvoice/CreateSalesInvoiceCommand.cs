@@ -1,19 +1,37 @@
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Domain.Entities.Billing;
 
 namespace GreenLand.Application.Features.Billing.SalesInvoices.Commands.CreateSalesInvoice;
+
+/// <param name="ItemId">The Inventory item sold; null for a service charge, which then needs a <paramref name="Description"/>.</param>
+/// <param name="RevenueAccountId">Null uses the invoice's own revenue account.</param>
+/// <param name="TaxCodeId">A single tax code, or <paramref name="TaxGroupId"/> for several -- never both. Neither means untaxed.</param>
+public sealed record SalesInvoiceLineInput(
+    Guid? ItemId,
+    string? Description,
+    decimal Quantity,
+    decimal UnitPrice,
+    InvoiceDiscountType? DiscountType,
+    decimal DiscountValue,
+    Guid? RevenueAccountId,
+    Guid? TaxCodeId,
+    Guid? TaxGroupId);
 
 /// <param name="ReceivableAccountId">Left null, resolved from the "SalesInvoicePosted" posting rule
 /// (spec §83) -- see <c>PostingRuleResolver</c>. An explicit value here always wins.</param>
 /// <param name="RevenueAccountId">Same fallback as <paramref name="ReceivableAccountId"/>.</param>
+/// <param name="TaxAccountId">The output tax account; same fallback, from the rule's tax account. Only
+/// required when a line is taxed.</param>
 public sealed record CreateSalesInvoiceCommand(
     Guid CustomerId,
     Guid FiscalPeriodId,
     DateOnly InvoiceDate,
     Guid? ReceivableAccountId,
     Guid? RevenueAccountId,
-    decimal Amount,
-    string? Description)
+    Guid? TaxAccountId,
+    string? Description,
+    IReadOnlyList<SalesInvoiceLineInput> Lines)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:sales-invoices:write";

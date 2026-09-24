@@ -18,8 +18,9 @@ using Microsoft.AspNetCore.Mvc;
 namespace GreenLand.API.Controllers.Billing;
 
 /// <summary>
-/// Manages AP purchase invoices (spec §14). Posting one creates and posts a Journal Entry (Dr
-/// Expense, Cr Payable -- spec §11) automatically; voiding a Posted invoice reverses that entry
+/// Manages AP purchase invoices (spec §14) -- multi-line, with per-line discount and tax. Posting one
+/// creates and posts a Journal Entry (Dr Expense or GRNI per account, Dr Input Tax, Cr Payable -- spec
+/// §11, §39) and its tax transactions automatically; voiding a Posted invoice reverses that entry
 /// rather than editing or deleting anything (spec §157-158).
 /// </summary>
 [Authorize]
@@ -93,7 +94,7 @@ public sealed class PurchaseInvoicesController(ISender sender) : ControllerBase
 
     public sealed record OverrideMatchRequest(string Reason);
 
-    /// <summary>Posts a Draft invoice: creates and posts its Journal Entry (Dr Expense, Cr Payable).</summary>
+    /// <summary>Posts a Draft invoice: creates and posts its Journal Entry (Dr Expense, Dr Input Tax, Cr Payable).</summary>
     [HttpPut("{id:guid}/post")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]

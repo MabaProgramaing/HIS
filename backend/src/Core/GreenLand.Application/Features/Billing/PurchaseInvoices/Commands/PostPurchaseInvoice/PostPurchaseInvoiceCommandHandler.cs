@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Behaviors;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Tax;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +10,9 @@ namespace GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.PostP
 
 /// <summary>The AP mirror of <c>PostSalesInvoiceCommandHandler</c> -- another Financial Event
 /// (spec §85) where a business document, not a human, produces a Journal Entry. The resulting
-/// entry is Dr Expense / Cr Payable (spec §11, flipped from AR's Dr Receivable / Cr Revenue) and,
+/// entry is Dr Expense (or GRNI) for the lines' net amounts, one line per account, Dr the input tax
+/// account for the tax, Cr Payable for the grand total (spec §11, §39), with a
+/// <see cref="TaxTransaction"/> per taxed line and tax code pointing at it; and,
 /// like the AR side, drives straight through Submit/Approve/Post in one call since it's the
 /// accounting mechanics of an already-decided business event, not a novel entry needing review.</summary>
 public sealed class PostPurchaseInvoiceCommandHandler(IApplicationDbContext dbContext, IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider)
@@ -18,6 +21,7 @@ public sealed class PostPurchaseInvoiceCommandHandler(IApplicationDbContext dbCo
     public async Task<Result> Handle(PostPurchaseInvoiceCommand request, CancellationToken cancellationToken)
     {
         var invoice = await dbContext.PurchaseInvoices
+            .Include(i => i.Lines)
             .FirstOrDefaultAsync(i => i.Id == request.Id, cancellationToken);
 
         if (invoice is null)
@@ -89,12 +93,29 @@ public sealed class PostPurchaseInvoiceCommandHandler(IApplicationDbContext dbCo
             sourceType: "PurchaseInvoice",
             sourceId: invoice.Id);
 
+        var taxTransactions = await new InvoiceTaxResolver(dbContext).BuildTransactionsAsync(
+            invoice.Lines.Select(l => new TaxedInvoiceLine(l.LineNumber, l.TaxCodeId, l.TaxGroupId, l.NetAmount, l.TaxAmount)),
+            TaxDirection.Input, invoice.InvoiceDate, invoice.FiscalPeriodId, journalEntry.Id, invoice.TaxAccountId, invoice.Number,
+            cancellationToken);
+
+        if (taxTransactions.IsFailure)
+            return Result.Failure(taxTransactions.FirstError);
+
         try
         {
+            var currency = baseCurrency.Code;
+
+            foreach (var expense in invoice.Lines.GroupBy(l => l.ExpenseAccountId))
+            {
+                var net = expense.Sum(l => l.NetAmount);
+                journalEntry.AddLine(JournalEntryLine.Create(expense.Key, net, 0m, currency, 1m, net, 0m));
+            }
+
+            if (invoice.TaxTotal > 0)
+                journalEntry.AddLine(JournalEntryLine.Create(invoice.TaxAccountId!.Value, invoice.TaxTotal, 0m, currency, 1m, invoice.TaxTotal, 0m));
+
             journalEntry.AddLine(JournalEntryLine.Create(
-                invoice.ExpenseAccountId, invoice.Amount, 0m, baseCurrency.Code, 1m, invoice.Amount, 0m));
-            journalEntry.AddLine(JournalEntryLine.Create(
-                invoice.PayableAccountId, 0m, invoice.Amount, baseCurrency.Code, 1m, 0m, invoice.Amount));
+                invoice.PayableAccountId, 0m, invoice.Amount, currency, 1m, 0m, invoice.Amount));
 
             // The pipeline's Budget Control (spec §54) only sees entries someone posts by hand; this one is built here, so
             // without this an invoice could push a budgeted expense account past its budget unchallenged.
@@ -113,6 +134,10 @@ public sealed class PostPurchaseInvoiceCommandHandler(IApplicationDbContext dbCo
         }
 
         await unitOfWork.Repository<JournalEntry>().AddAsync(journalEntry, cancellationToken);
+
+        foreach (var taxTransaction in taxTransactions.Value)
+            await unitOfWork.Repository<TaxTransaction>().AddAsync(taxTransaction, cancellationToken);
+
         unitOfWork.Repository<PurchaseInvoice>().Update(invoice);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

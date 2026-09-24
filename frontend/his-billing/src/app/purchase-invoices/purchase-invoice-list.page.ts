@@ -1,7 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService, type AppError } from '@greenland/his-shared';
+import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AppShellLayoutComponent, ConfirmDialogService, InputComponent, SelectComponent, ToastService, type AppError } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
@@ -13,11 +13,16 @@ import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
+import { ItemLookupService } from '../price-lists/item-lookup.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
+import { InvoiceLinesEditorComponent, PickerOption, createInvoiceLineForm, toInvoiceLineRequest } from '../shared/invoice-lines-editor.component';
 import { Supplier } from '../suppliers/supplier.models';
 import { SupplierService } from '../suppliers/supplier.service';
+import { TaxCode, TaxGroup } from '../tax/tax.models';
+import { TaxService } from '../tax/tax.service';
 import {
   PurchaseInvoice,
+  PurchaseInvoiceLine,
   PurchaseInvoiceStatus,
   PurchaseMatchOutcome,
   SupplierDebitNote,
@@ -40,6 +45,9 @@ function today(): string {
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
+    InvoiceLinesEditorComponent,
+    InputComponent,
+    SelectComponent,
     ButtonModule,
     CardModule,
     DialogModule,
@@ -58,61 +66,40 @@ function today(): string {
         <header class="pinv-page__header">
           <div>
             <h1>Purchase Invoices</h1>
-            <p class="pinv-page__subtitle">Posting an invoice creates and posts its Journal Entry (Dr Expense, Cr Payable) automatically. Voiding reverses it.</p>
+            <p class="pinv-page__subtitle">Posting an invoice creates and posts its Journal Entry automatically -- Dr Expense (or GRNI) per line account, Dr Input Tax, Cr Payable for the total -- and records its tax transactions. Voiding reverses it.</p>
           </div>
         </header>
 
         <p-card header="New Purchase Invoice">
           <form [formGroup]="form" (ngSubmit)="save()" class="pinv-page__form">
             <div class="pinv-page__row">
-              <label class="pinv-page__field">
-                Supplier <span class="pinv-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="supplierId" [options]="suppliers()" optionLabel="code" optionValue="id" placeholder="Select supplier..." />
-              </label>
-              <label class="pinv-page__field">
-                Invoice Date <span class="pinv-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="invoiceDate" placeholder="YYYY-MM-DD" />
-              </label>
-              <label class="pinv-page__field">
-                Amount <span class="pinv-page__required" aria-hidden="true">*</span>
-                <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
-              </label>
+              <gl-select label="Supplier" [required]="true" formControlName="supplierId" [options]="supplierOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" placeholder="Select supplier..." />
+              <gl-input label="Invoice Date" type="date" [required]="true" formControlName="invoiceDate" />
+              <div>
+                <gl-input label="Supplier invoice no." formControlName="supplierInvoiceNumber" />
+                <span class="pinv-page__hint">The number printed on the supplier's invoice. The same one cannot be entered twice for a supplier.</span>
+              </div>
             </div>
             <div class="pinv-page__row">
-              <label class="pinv-page__field">
-                Fiscal Year <span class="pinv-page__required" aria-hidden="true">*</span>
-                <p-select [options]="fiscalYears()" optionLabel="name" optionValue="id" placeholder="Select fiscal year..." [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
-              </label>
-              <label class="pinv-page__field">
-                Fiscal Period <span class="pinv-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
-              </label>
+              <gl-select label="Fiscal Year" [required]="true" [options]="fiscalYears()" optionLabel="name" optionValue="id" placeholder="Select fiscal year..." [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
+              <gl-select label="Fiscal Period" [required]="true" formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
+              <gl-input label="Description" formControlName="description" />
             </div>
             <div class="pinv-page__row">
-              <label class="pinv-page__field">
-                Payable Account
-                <p-select formControlName="payableAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="(use posting rule)" [showClear]="true">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
-              <label class="pinv-page__field">
-                Expense Account
-                <p-select formControlName="expenseAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="(use posting rule)" [showClear]="true">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
+              <gl-select label="Payable Account" formControlName="payableAccountId" [options]="accountOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="(use posting rule)" />
+              <gl-select label="Expense Account" formControlName="expenseAccountId" [options]="accountOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="(use posting rule)" />
+              <gl-select label="Input Tax Account" formControlName="taxAccountId" [options]="accountOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="(use posting rule)" />
             </div>
-            <label class="pinv-page__field">
-              Supplier invoice no.
-              <input pInputText formControlName="supplierInvoiceNumber" maxlength="64" />
-              <span class="pinv-page__hint">The number printed on the supplier's invoice. The same one cannot be entered twice for a supplier.</span>
-            </label>
-            <label class="pinv-page__field">
-              Description
-              <input pInputText formControlName="description" />
-            </label>
+
+            <his-billing-invoice-lines-editor
+              [lines]="form.controls.lines"
+              [items]="itemOptions()"
+              [accounts]="accountOptions()"
+              [taxCodes]="taxCodes()"
+              [taxGroups]="taxGroups()"
+              accountLabel="Expense Account"
+            />
+
             <div class="pinv-page__form-actions">
               <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" label="Create Draft Invoice" />
             </div>
@@ -187,11 +174,14 @@ function today(): string {
             <p-table [value]="invoices()" dataKey="id" styleClass="billing-table">
               <ng-template #header>
                 <tr>
+                  <th class="pinv-page__toggle-col"><span class="pinv-page__sr-only">Lines</span></th>
                   <th>Number</th>
                   <th>Supplier inv. no.</th>
                   <th>Supplier</th>
                   <th>Date</th>
-                  <th>Amount</th>
+                  <th>Net</th>
+                  <th>Tax</th>
+                  <th>Total</th>
                   <th>Balance</th>
                   <th>Status</th>
                   <th>Goods Receipt</th>
@@ -199,12 +189,17 @@ function today(): string {
                   <th class="pinv-page__actions-col">Actions</th>
                 </tr>
               </ng-template>
-              <ng-template #body let-invoice>
+              <ng-template #body let-invoice let-expanded="expanded">
                 <tr>
+                  <td class="pinv-page__toggle-col">
+                    <p-button type="button" [pRowToggler]="invoice" [text]="true" [rounded]="true" [icon]="expanded ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" [ariaLabel]="(expanded ? 'Hide' : 'Show') + ' lines of ' + invoice.number" />
+                  </td>
                   <td class="pinv-page__number">{{ invoice.number }}</td>
                   <td>{{ invoice.supplierInvoiceNumber ?? '—' }}</td>
                   <td>{{ invoice.supplierCode }} -- {{ invoice.supplierName }}</td>
                   <td>{{ invoice.invoiceDate }}</td>
+                  <td>{{ invoice.subtotal - invoice.discountTotal | number: '1.2-2' }}</td>
+                  <td>{{ invoice.taxTotal | number: '1.2-2' }}</td>
                   <td>{{ invoice.amount | number: '1.2-2' }}</td>
                   <td>{{ invoice.balance | number: '1.2-2' }}</td>
                   <td><p-tag [severity]="statusSeverity(invoice.status)" [value]="invoice.status" /></td>
@@ -267,6 +262,42 @@ function today(): string {
                   </td>
                 </tr>
               </ng-template>
+              <ng-template #expandedrow let-invoice>
+                <tr>
+                  <td colspan="13">
+                    <table class="pinv-page__lines">
+                      <thead>
+                        <tr>
+                          <th>#</th>
+                          <th>Item / Description</th>
+                          <th>Qty</th>
+                          <th>Unit Price</th>
+                          <th>Discount</th>
+                          <th>Net</th>
+                          <th>Account</th>
+                          <th>Tax</th>
+                          <th>Line Total</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (line of invoice.lines; track line.id) {
+                          <tr>
+                            <td>{{ line.lineNumber }}</td>
+                            <td>{{ lineLabel(line) }}</td>
+                            <td>{{ line.quantity | number: '1.0-4' }}</td>
+                            <td>{{ line.unitPrice | number: '1.2-4' }}</td>
+                            <td>{{ line.discountAmount | number: '1.2-2' }}</td>
+                            <td>{{ line.netAmount | number: '1.2-2' }}</td>
+                            <td>{{ accountCode(line.expenseAccountId) }}</td>
+                            <td>{{ taxLabel(line.taxCodeId, line.taxGroupId) }} {{ line.taxAmount | number: '1.2-2' }}</td>
+                            <td>{{ line.lineTotal | number: '1.2-2' }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </td>
+                </tr>
+              </ng-template>
             </p-table>
           }
         </p-card>
@@ -309,6 +340,8 @@ export class PurchaseInvoiceListPage {
   private readonly supplierService = inject(SupplierService);
   private readonly accountService = inject(AccountService);
   private readonly fiscalYearService = inject(FiscalYearService);
+  private readonly taxService = inject(TaxService);
+  private readonly itemLookupService = inject(ItemLookupService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
@@ -321,7 +354,16 @@ export class PurchaseInvoiceListPage {
   protected readonly selectedFiscalYearId = signal<string | null>(null);
   protected readonly creating = signal(false);
 
-  protected readonly postingAccounts = computed(() => this.accounts().filter((a) => a.isPostingAccount));
+  protected readonly taxCodes = signal<TaxCode[]>([]);
+  protected readonly taxGroups = signal<TaxGroup[]>([]);
+  protected readonly itemOptions = signal<PickerOption[]>([]);
+
+  protected readonly accountOptions = computed<PickerOption[]>(() =>
+    this.accounts()
+      .filter((a) => a.isPostingAccount)
+      .map((a) => ({ id: a.id, label: `${a.code} -- ${a.name}` })),
+  );
+  protected readonly supplierOptions = computed<PickerOption[]>(() => this.suppliers().map((s) => ({ id: s.id, label: `${s.code} -- ${s.name}` })));
   protected readonly debitableInvoices = computed(() =>
     this.invoices().filter((i) => i.status === 'Posted' || i.status === 'PartiallyPaid'),
   );
@@ -347,9 +389,10 @@ export class PurchaseInvoiceListPage {
     invoiceDate: [today(), [Validators.required, Validators.pattern(ISO_DATE_PATTERN)]],
     payableAccountId: [null as string | null],
     expenseAccountId: [null as string | null],
-    amount: [0, [Validators.required, Validators.min(0.01)]],
+    taxAccountId: [null as string | null],
     supplierInvoiceNumber: ['', [Validators.maxLength(64)]],
     description: [''],
+    lines: new FormArray([createInvoiceLineForm()], Validators.minLength(1)),
   });
 
   constructor() {
@@ -357,6 +400,9 @@ export class PurchaseInvoiceListPage {
     this.supplierService.list(false).subscribe((suppliers) => this.suppliers.set(suppliers));
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
+    this.taxService.listCodes().subscribe((codes) => this.taxCodes.set(codes));
+    this.taxService.listGroups().subscribe((groups) => this.taxGroups.set(groups));
+    this.itemLookupService.list().subscribe((page) => this.itemOptions.set(page.items.map((i) => ({ id: i.id, label: `${i.code} -- ${i.name}` }))));
     this.loadUnlinkedGoodsReceipts();
 
     this.debitNoteForm.controls.invoiceId.valueChanges.subscribe((invoiceId) => this.loadDebitNotesFor(invoiceId));
@@ -408,8 +454,19 @@ export class PurchaseInvoiceListPage {
     this.purchaseInvoiceService.listDebitNotes(invoiceId).subscribe((notes) => this.selectedInvoiceDebitNotes.set(notes));
   }
 
-  protected accountLabel(account: Account | undefined): string {
-    return account ? `${account.code} -- ${account.name}` : '';
+  protected accountCode(accountId: string): string {
+    return this.accounts().find((a) => a.id === accountId)?.code ?? '';
+  }
+
+  protected taxLabel(taxCodeId: string | null, taxGroupId: string | null): string {
+    if (taxCodeId) return this.taxCodes().find((c) => c.id === taxCodeId)?.code ?? '';
+    if (taxGroupId) return this.taxGroups().find((g) => g.id === taxGroupId)?.code ?? '';
+    return '';
+  }
+
+  protected lineLabel(line: PurchaseInvoiceLine): string {
+    const item = line.itemCode ? `${line.itemCode} -- ${line.itemName}` : '';
+    return [item, line.description].filter(Boolean).join(': ');
   }
 
   protected debitableInvoiceLabel(invoice: PurchaseInvoice | undefined): string {
@@ -456,16 +513,22 @@ export class PurchaseInvoiceListPage {
           invoiceDate: value.invoiceDate,
           payableAccountId: value.payableAccountId,
           expenseAccountId: value.expenseAccountId,
-          amount: value.amount,
+          taxAccountId: value.taxAccountId,
           description: value.description || null,
           supplierInvoiceNumber: value.supplierInvoiceNumber.trim() || null,
+          lines: value.lines.map((line) => {
+            const { accountId, ...request } = toInvoiceLineRequest(line);
+            return { ...request, expenseAccountId: accountId };
+          }),
         },
         crypto.randomUUID(),
       )
       .subscribe({
         next: () => {
           this.toastService.success('Invoice created.');
-          this.form.reset({ invoiceDate: today(), amount: 0, description: '', supplierInvoiceNumber: '' });
+          this.form.controls.lines.clear();
+          this.form.controls.lines.push(createInvoiceLineForm());
+          this.form.reset({ invoiceDate: today(), description: '', supplierInvoiceNumber: '' });
           this.creating.set(false);
           this.loadInvoices();
         },

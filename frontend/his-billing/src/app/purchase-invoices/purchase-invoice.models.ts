@@ -1,4 +1,32 @@
+import { InvoiceDiscountType, InvoiceLineRequest } from '../shared/invoice-lines-editor.component';
+
 export type PurchaseInvoiceStatus = 'Draft' | 'Posted' | 'Voided' | 'Cancelled' | 'Paid' | 'PartiallyPaid';
+
+export interface PurchaseInvoiceLine {
+  id: string;
+  lineNumber: number;
+  itemId: string | null;
+  itemCode: string | null;
+  itemName: string | null;
+  description: string | null;
+  quantity: number;
+  unitPrice: number;
+  discountType: InvoiceDiscountType | null;
+  discountValue: number;
+  discountAmount: number;
+  netAmount: number;
+  /** The GRNI account once the invoice is linked to a goods receipt. */
+  expenseAccountId: string;
+  taxCodeId: string | null;
+  taxGroupId: string | null;
+  taxAmount: number;
+  lineTotal: number;
+}
+
+export interface PurchaseInvoiceLineRequest extends InvoiceLineRequest {
+  /** Null uses the invoice's own expense account. */
+  expenseAccountId: string | null;
+}
 
 export interface PurchaseInvoice {
   id: string;
@@ -16,6 +44,11 @@ export interface PurchaseInvoice {
   matchDetail: string | null;
   matchOverrideReason: string | null;
   matchOverriddenBy: string | null;
+  taxAccountId: string | null;
+  subtotal: number;
+  discountTotal: number;
+  taxTotal: number;
+  /** The grand total: subtotal - discountTotal + taxTotal. */
   amount: number;
   amountPaid: number;
   amountCredited: number;
@@ -25,6 +58,7 @@ export interface PurchaseInvoice {
   voidJournalEntryId: string | null;
   /** The number printed on the supplier's own invoice; the same one cannot be entered twice for a supplier (spec §102). */
   supplierInvoiceNumber: string | null;
+  lines: PurchaseInvoiceLine[];
 }
 
 /** How a linked invoice reconciles with what was ordered, accepted and invoiced (spec §21). */
@@ -58,9 +92,11 @@ export interface CreatePurchaseInvoiceRequest {
   /** Left null, resolved from the "PurchaseInvoicePosted" posting rule (spec §83). */
   payableAccountId: string | null;
   expenseAccountId: string | null;
-  amount: number;
+  /** Input tax account; left null, resolved from the posting rule. Only needed when a line is taxed. */
+  taxAccountId: string | null;
   description: string | null;
   supplierInvoiceNumber: string | null;
+  lines: PurchaseInvoiceLineRequest[];
 }
 
 export interface IssueSupplierDebitNoteRequest {

@@ -95,7 +95,7 @@ public class LinkPurchaseInvoiceToGoodsReceiptCommandHandlerTests : IDisposable
     {
         var handler = new CreatePurchaseInvoiceCommandHandler(_fixture.UnitOfWork, _fixture.DbContext);
         var result = await handler.Handle(
-            new CreatePurchaseInvoiceCommand(_supplierId, _fiscalPeriodId, new DateOnly(2026, 1, 25), _payableAccountId, _expenseAccountId, amount, null),
+            new CreatePurchaseInvoiceCommand(_supplierId, _fiscalPeriodId, new DateOnly(2026, 1, 25), _payableAccountId, _expenseAccountId, null, null, [TestInvoices.PurchaseLine(amount)]),
             CancellationToken.None);
         _fixture.DbContext.ChangeTracker.Clear();
         return result.Value;

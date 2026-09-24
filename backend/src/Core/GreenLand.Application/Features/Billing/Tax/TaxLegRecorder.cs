@@ -14,11 +14,8 @@ namespace GreenLand.Application.Features.Billing.Tax;
 /// so a group's several legs commit in exactly one transaction, all or nothing, the same as if they
 /// had been entered one at a time and just happened to share a save.
 ///
-/// A tax group is deliberately not one combined multi-account Journal Entry: <c>GetTaxReconciliationQueryHandler</c>
-/// already assumes every <see cref="TaxTransaction"/>'s own Journal Entry has exactly two lines (one
-/// Dr, one Cr) to find "the" tax account for it -- a shared entry with one leg per tax code would
-/// break that assumption for every code but the first. One entry per leg keeps every existing reader
-/// of <see cref="TaxTransaction"/> correct without any of them needing to change.
+/// A tax group posts one entry per leg so each member's tax is independently traceable to its own
+/// two-line entry, the same shape a single-code transaction has.
 /// </summary>
 internal static class TaxLegRecorder
 {
@@ -110,7 +107,7 @@ internal static class TaxLegRecorder
 
             var transaction = TaxTransaction.Create(
                 request.TaxCodeId, request.Direction, request.TransactionDate, request.TaxableAmount, taxCode.Rate,
-                request.FiscalPeriodId, journalEntry.Id, request.Description);
+                request.FiscalPeriodId, journalEntry.Id, request.TaxAccountId, request.Description);
 
             return Result.Success((journalEntry, transaction));
         }

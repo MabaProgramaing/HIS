@@ -55,7 +55,7 @@ public class DocumentNumberingTests : IDisposable
     private ListNumberingSequencesQueryHandler ListHandler() => new(_fixture.DbContext);
 
     private CreateSalesInvoiceCommand Command(Guid fiscalPeriodId, decimal amount = 500m) =>
-        new(_customerId, fiscalPeriodId, new DateOnly(2026, 1, 15), _receivableAccountId, _revenueAccountId, amount, "Consulting");
+        new(_customerId, fiscalPeriodId, new DateOnly(2026, 1, 15), _receivableAccountId, _revenueAccountId, null, "Consulting", [TestInvoices.SalesLine(amount)]);
 
     [Fact]
     public async Task TwoInvoicesInTheSameFiscalYear_GetRealSequentialNumbers()
@@ -94,8 +94,8 @@ public class DocumentNumberingTests : IDisposable
     [Fact]
     public async Task AnInvoiceThatFailsValidationAfterItsNumberWasResolved_NeverActuallyConsumesIt()
     {
-        // Amount 0 passes every prior check but fails inside SalesInvoice.Create itself, after the
-        // number has already been resolved (but not yet persisted).
+        // A zero-priced line bypasses the validator here (the handler is called directly) and fails
+        // inside SalesInvoice.AddLine, after the number has already been resolved (but not yet persisted).
         var failed = await InvoiceHandler().Handle(Command(_fiscalPeriod2026Id, amount: 0m), CancellationToken.None);
         Assert.True(failed.IsFailure);
         _fixture.DbContext.ChangeTracker.Clear();

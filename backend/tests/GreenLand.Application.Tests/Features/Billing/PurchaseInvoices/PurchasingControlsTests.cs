@@ -88,7 +88,7 @@ public class PurchasingControlsTests : IDisposable
     private async Task<Guid> CreateDraftAsync(decimal amount = 500m)
     {
         var result = await new CreatePurchaseInvoiceCommandHandler(_fixture.UnitOfWork, _fixture.DbContext).Handle(
-            new CreatePurchaseInvoiceCommand(_supplierId, _periodId, new DateOnly(2026, 1, 25), _payableId, _expenseId, amount, null),
+            new CreatePurchaseInvoiceCommand(_supplierId, _periodId, new DateOnly(2026, 1, 25), _payableId, _expenseId, null, null, [TestInvoices.PurchaseLine(amount)]),
             CancellationToken.None);
 
         Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
@@ -345,7 +345,7 @@ public class PurchasingControlsTests : IDisposable
         await SetSupplierStatusAsync(status, "audit finding");
 
         var result = await new CreatePurchaseInvoiceCommandHandler(_fixture.UnitOfWork, _fixture.DbContext).Handle(
-            new CreatePurchaseInvoiceCommand(_supplierId, _periodId, new DateOnly(2026, 1, 25), _payableId, _expenseId, 100m, null),
+            new CreatePurchaseInvoiceCommand(_supplierId, _periodId, new DateOnly(2026, 1, 25), _payableId, _expenseId, null, null, [TestInvoices.PurchaseLine(100m)]),
             CancellationToken.None);
 
         Assert.True(result.IsFailure);
@@ -482,7 +482,7 @@ public class PurchaseMatchPolicyTests
 {
     private static PurchaseInvoice LinkedInvoice(decimal amount, Guid? referenceId = null)
     {
-        var invoice = PurchaseInvoice.Create(
+        var invoice = TestInvoices.Purchase(
             _ => "PINV-1", Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 1, 25), Guid.NewGuid(), Guid.NewGuid(), amount, null);
         invoice.LinkToGoodsReceipt(referenceId ?? Guid.NewGuid(), Guid.NewGuid());
         return invoice;
@@ -499,7 +499,7 @@ public class PurchaseMatchPolicyTests
     [Fact]
     public void NoReference_MeansNothingToMatch()
     {
-        var invoice = PurchaseInvoice.Create(_ => "PINV-1", Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 1, 25), Guid.NewGuid(), Guid.NewGuid(), 500m, null);
+        var invoice = TestInvoices.Purchase(_ => "PINV-1", Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 1, 25), Guid.NewGuid(), Guid.NewGuid(), 500m, null);
 
         var result = PurchaseMatchPolicy.Evaluate(invoice, null);
 

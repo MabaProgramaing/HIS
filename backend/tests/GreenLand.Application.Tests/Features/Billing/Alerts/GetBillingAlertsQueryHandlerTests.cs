@@ -38,7 +38,7 @@ public class GetBillingAlertsQueryHandlerTests : IDisposable
 
     private SalesInvoice AddPostedInvoice(Customer customer, DateOnly date, decimal amount, decimal paid = 0m)
     {
-        var invoice = SalesInvoice.Create(id => $"INV-{id:N}", customer.Id, Guid.NewGuid(), date, Guid.NewGuid(), Guid.NewGuid(), amount);
+        var invoice = TestInvoices.Sales(id => $"INV-{id:N}", customer.Id, Guid.NewGuid(), date, Guid.NewGuid(), Guid.NewGuid(), amount);
         invoice.MarkPosted(Guid.NewGuid());
 
         if (paid > 0)
@@ -50,7 +50,7 @@ public class GetBillingAlertsQueryHandlerTests : IDisposable
 
     private PurchaseInvoice AddPostedPurchase(Supplier supplier, DateOnly date, decimal amount)
     {
-        var invoice = PurchaseInvoice.Create(id => $"PINV-{id:N}", supplier.Id, Guid.NewGuid(), date, Guid.NewGuid(), Guid.NewGuid(), amount);
+        var invoice = TestInvoices.Purchase(id => $"PINV-{id:N}", supplier.Id, Guid.NewGuid(), date, Guid.NewGuid(), Guid.NewGuid(), amount);
         invoice.MarkPosted(Guid.NewGuid());
         _fixture.DbContext.PurchaseInvoices.Add(invoice);
         return invoice;

@@ -41,7 +41,124 @@ public class CreateSalesInvoiceCommandHandlerTests : IDisposable
     private CreateSalesInvoiceCommandHandler CreateHandler() => new(_fixture.UnitOfWork, _fixture.DbContext);
 
     private CreateSalesInvoiceCommand ValidCommand() => new(
-        _customerId, _fiscalPeriodId, new DateOnly(2026, 1, 15), _receivableAccountId, _revenueAccountId, 500m, "Consulting");
+        _customerId, _fiscalPeriodId, new DateOnly(2026, 1, 15), _receivableAccountId, _revenueAccountId, null, "Consulting", [TestInvoices.SalesLine(500m)]);
+
+    private async Task<(Guid TaxCodeId, Guid TaxPayableId)> SeedTaxAsync(bool withPostingRuleTaxAccount)
+    {
+        var taxPayable = Account.Create("2300", "VAT Payable", AccountType.Liability, isPostingAccount: true);
+        var vat = TaxCode.Create("VAT15", "Standard VAT", 15m, new DateOnly(2026, 1, 1), null);
+        _fixture.DbContext.Accounts.Add(taxPayable);
+        _fixture.DbContext.TaxCodes.Add(vat);
+
+        if (withPostingRuleTaxAccount)
+            _fixture.DbContext.PostingRules.Add(PostingRule.Create(PostingRuleEvents.SalesInvoicePosted, null, null, taxPayable.Id));
+
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+        return (vat.Id, taxPayable.Id);
+    }
+
+    [Fact]
+    public async Task Handle_SeveralLines_StoresEveryLineAndTheTotals()
+    {
+        var (vatId, taxPayableId) = await SeedTaxAsync(withPostingRuleTaxAccount: false);
+        var command = ValidCommand() with
+        {
+            TaxAccountId = taxPayableId,
+            Lines =
+            [
+                new SalesInvoiceLineInput(null, "Consultation", 2m, 150m, null, 0m, null, vatId, null),
+                new SalesInvoiceLineInput(null, "Dressing", 4m, 25m, InvoiceDiscountType.Percentage, 10m, null, null, null),
+            ],
+        };
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        var invoice = await _fixture.DbContext.SalesInvoices.Include(i => i.Lines).FirstAsync(i => i.Id == result.Value);
+        Assert.Equal(2, invoice.Lines.Count);
+        Assert.Equal(400m, invoice.Subtotal);
+        Assert.Equal(10m, invoice.DiscountTotal);
+        Assert.Equal(45m, invoice.TaxTotal);
+        Assert.Equal(435m, invoice.Amount);
+        Assert.Equal(taxPayableId, invoice.TaxAccountId);
+    }
+
+    [Fact]
+    public async Task Handle_TaxedLineWithoutExplicitTaxAccount_UsesThePostingRulesTaxAccount()
+    {
+        var (vatId, taxPayableId) = await SeedTaxAsync(withPostingRuleTaxAccount: true);
+        var command = ValidCommand() with { Lines = [new SalesInvoiceLineInput(null, "Consultation", 1m, 100m, null, 0m, null, vatId, null)] };
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        var invoice = await _fixture.DbContext.SalesInvoices.FirstAsync(i => i.Id == result.Value);
+        Assert.Equal(taxPayableId, invoice.TaxAccountId);
+        Assert.Equal(115m, invoice.Amount);
+    }
+
+    [Fact]
+    public async Task Handle_TaxedLineWithNoTaxAccountAnywhere_Fails()
+    {
+        var (vatId, _) = await SeedTaxAsync(withPostingRuleTaxAccount: false);
+        var command = ValidCommand() with { Lines = [new SalesInvoiceLineInput(null, "Consultation", 1m, 100m, null, 0m, null, vatId, null)] };
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("PostingRule.NoAccountConfigured", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Handle_InactiveTaxCode_Fails()
+    {
+        var (vatId, taxPayableId) = await SeedTaxAsync(withPostingRuleTaxAccount: false);
+        var vat = await _fixture.DbContext.TaxCodes.FirstAsync(t => t.Id == vatId);
+        vat.Deactivate();
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var command = ValidCommand() with
+        {
+            TaxAccountId = taxPayableId,
+            Lines = [new SalesInvoiceLineInput(null, "Consultation", 1m, 100m, null, 0m, null, vatId, null)],
+        };
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("InvoiceTax.InvalidTaxCode", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Handle_UnknownItem_Fails()
+    {
+        var command = ValidCommand() with { Lines = [new SalesInvoiceLineInput(Guid.NewGuid(), null, 1m, 100m, null, 0m, null, null, null)] };
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("SalesInvoice.InvalidItem", result.FirstError.Code);
+    }
+
+    [Fact]
+    public void Validator_NoLines_IsInvalid()
+    {
+        var result = new CreateSalesInvoiceCommandValidator().Validate(ValidCommand() with { Lines = [] });
+
+        Assert.False(result.IsValid);
+    }
+
+    [Fact]
+    public void Validator_LineWithBothTaxCodeAndTaxGroup_IsInvalid()
+    {
+        var command = ValidCommand() with { Lines = [new SalesInvoiceLineInput(null, "X", 1m, 1m, null, 0m, null, Guid.NewGuid(), Guid.NewGuid())] };
+
+        var result = new CreateSalesInvoiceCommandValidator().Validate(command);
+
+        Assert.False(result.IsValid);
+    }
 
     [Fact]
     public async Task Handle_ValidCommand_CreatesDraftInvoice()
@@ -60,7 +177,7 @@ public class CreateSalesInvoiceCommandHandlerTests : IDisposable
     public async Task Handle_NonExistentCustomer_FailsValidation()
     {
         var command = new CreateSalesInvoiceCommand(
-            Guid.NewGuid(), _fiscalPeriodId, new DateOnly(2026, 1, 15), _receivableAccountId, _revenueAccountId, 500m, null);
+            Guid.NewGuid(), _fiscalPeriodId, new DateOnly(2026, 1, 15), _receivableAccountId, _revenueAccountId, null, null, [TestInvoices.SalesLine(500m)]);
 
         var result = await CreateHandler().Handle(command, CancellationToken.None);
 
@@ -72,7 +189,7 @@ public class CreateSalesInvoiceCommandHandlerTests : IDisposable
     public async Task Handle_HeaderAccountAsReceivable_FailsValidation()
     {
         var command = new CreateSalesInvoiceCommand(
-            _customerId, _fiscalPeriodId, new DateOnly(2026, 1, 15), _headerAccountId, _revenueAccountId, 500m, null);
+            _customerId, _fiscalPeriodId, new DateOnly(2026, 1, 15), _headerAccountId, _revenueAccountId, null, null, [TestInvoices.SalesLine(500m)]);
 
         var result = await CreateHandler().Handle(command, CancellationToken.None);
 
@@ -90,7 +207,7 @@ public class CreateSalesInvoiceCommandHandlerTests : IDisposable
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var command = new CreateSalesInvoiceCommand(_customerId, _fiscalPeriodId, new DateOnly(2026, 1, 15), null, null, 500m, null);
+        var command = new CreateSalesInvoiceCommand(_customerId, _fiscalPeriodId, new DateOnly(2026, 1, 15), null, null, null, null, [TestInvoices.SalesLine(500m)]);
 
         var result = await CreateHandler().Handle(command, CancellationToken.None);
 
@@ -103,7 +220,7 @@ public class CreateSalesInvoiceCommandHandlerTests : IDisposable
     [Fact]
     public async Task Handle_AccountsOmitted_NoRuleConfigured_FailsClearly()
     {
-        var command = new CreateSalesInvoiceCommand(_customerId, _fiscalPeriodId, new DateOnly(2026, 1, 15), null, null, 500m, null);
+        var command = new CreateSalesInvoiceCommand(_customerId, _fiscalPeriodId, new DateOnly(2026, 1, 15), null, null, null, null, [TestInvoices.SalesLine(500m)]);
 
         var result = await CreateHandler().Handle(command, CancellationToken.None);
 
@@ -122,7 +239,7 @@ public class CreateSalesInvoiceCommandHandlerTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
 
         // Explicit revenue account overrides the rule's own; receivable still comes from the rule.
-        var command = new CreateSalesInvoiceCommand(_customerId, _fiscalPeriodId, new DateOnly(2026, 1, 15), null, _revenueAccountId, 500m, null);
+        var command = new CreateSalesInvoiceCommand(_customerId, _fiscalPeriodId, new DateOnly(2026, 1, 15), null, _revenueAccountId, null, null, [TestInvoices.SalesLine(500m)]);
 
         var result = await CreateHandler().Handle(command, CancellationToken.None);
 

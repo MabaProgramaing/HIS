@@ -16,7 +16,11 @@ public sealed class PurchaseInvoiceConfiguration : IEntityTypeConfiguration<Purc
         builder.Property(i => i.Number).HasMaxLength(64).IsRequired();
         builder.Property(i => i.InvoiceDate).IsRequired();
         builder.Property(i => i.Description).HasMaxLength(1000);
+        builder.Property(i => i.Subtotal).HasPrecision(18, 4).IsRequired();
+        builder.Property(i => i.DiscountTotal).HasPrecision(18, 4).IsRequired();
+        builder.Property(i => i.TaxTotal).HasPrecision(18, 4).IsRequired();
         builder.Property(i => i.Amount).HasPrecision(18, 4).IsRequired();
+        builder.Ignore(i => i.NetTotal);
         builder.Property(i => i.AmountPaid).HasPrecision(18, 4).IsRequired();
         builder.Property(i => i.AmountCredited).HasPrecision(18, 4).IsRequired();
         builder.Property(i => i.Status).IsRequired().HasConversion<string>().HasMaxLength(32);
@@ -28,6 +32,16 @@ public sealed class PurchaseInvoiceConfiguration : IEntityTypeConfiguration<Purc
         builder.HasOne<GreenLand.Domain.Entities.Billing.Supplier>().WithMany().HasForeignKey(i => i.SupplierId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Account>().WithMany().HasForeignKey(i => i.PayableAccountId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Account>().WithMany().HasForeignKey(i => i.ExpenseAccountId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Account>().WithMany().HasForeignKey(i => i.TaxAccountId).OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasMany(i => i.Lines)
+            .WithOne()
+            .HasForeignKey(l => l.PurchaseInvoiceId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Navigation(i => i.Lines)
+            .HasField("_lines")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Property(i => i.MatchOverrideReason).HasMaxLength(500);
         builder.Property(i => i.MatchOverriddenBy).HasMaxLength(256);
         builder.Property(i => i.SupplierInvoiceNumber).HasMaxLength(64);

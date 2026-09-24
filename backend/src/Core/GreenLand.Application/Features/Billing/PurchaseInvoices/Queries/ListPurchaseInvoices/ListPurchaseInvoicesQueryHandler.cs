@@ -37,6 +37,24 @@ public sealed class ListPurchaseInvoicesQueryHandler(IApplicationDbContext dbCon
                 .Where(r => referenceIds.Contains(r.Id))
                 .ToDictionaryAsync(r => r.Id, cancellationToken);
 
+        var invoiceIds = rows.Select(r => r.Invoice.Id).ToList();
+
+        var lines = await dbContext.PurchaseInvoices.AsNoTracking()
+            .Where(i => invoiceIds.Contains(i.Id))
+            .SelectMany(i => i.Lines)
+            .GroupJoin(dbContext.Items.AsNoTracking(), l => l.ItemId, item => item.Id, (l, items) => new { Line = l, Items = items })
+            .SelectMany(x => x.Items.DefaultIfEmpty(), (x, item) => new { x.Line, ItemCode = item == null ? null : item.Code, ItemName = item == null ? null : item.Name })
+            .ToListAsync(cancellationToken);
+
+        var linesByInvoice = lines
+            .GroupBy(x => x.Line.PurchaseInvoiceId)
+            .ToDictionary(
+                g => g.Key,
+                g => (IReadOnlyList<PurchaseInvoiceLineDto>)g.OrderBy(x => x.Line.LineNumber).Select(x => new PurchaseInvoiceLineDto(
+                    x.Line.Id, x.Line.LineNumber, x.Line.ItemId, x.ItemCode, x.ItemName, x.Line.Description, x.Line.Quantity,
+                    x.Line.UnitPrice, x.Line.DiscountType, x.Line.DiscountValue, x.Line.DiscountAmount, x.Line.NetAmount,
+                    x.Line.ExpenseAccountId, x.Line.TaxCodeId, x.Line.TaxGroupId, x.Line.TaxAmount, x.Line.LineTotal)).ToList());
+
         var invoices = rows.Select(r =>
         {
             var i = r.Invoice;
@@ -45,9 +63,11 @@ public sealed class ListPurchaseInvoicesQueryHandler(IApplicationDbContext dbCon
 
             return new PurchaseInvoiceDto(
                 i.Id, i.Number, i.SupplierId, r.Supplier.Code, r.Supplier.Name, i.FiscalPeriodId, i.InvoiceDate, i.Description,
-                i.PayableAccountId, i.ExpenseAccountId, i.Amount, i.AmountPaid, i.AmountCredited, i.Amount - i.AmountPaid - i.AmountCredited,
+                i.PayableAccountId, i.ExpenseAccountId, i.TaxAccountId, i.Subtotal, i.DiscountTotal, i.TaxTotal,
+                i.Amount, i.AmountPaid, i.AmountCredited, i.Balance,
                 i.Status, i.JournalEntryId, i.VoidJournalEntryId, i.PurchaseInvoiceReferenceId,
-                match.Outcome.ToString(), match.Detail, i.MatchOverrideReason, i.MatchOverriddenBy, i.SupplierInvoiceNumber);
+                match.Outcome.ToString(), match.Detail, i.MatchOverrideReason, i.MatchOverriddenBy, i.SupplierInvoiceNumber,
+                linesByInvoice.GetValueOrDefault(i.Id) ?? []);
         }).ToList();
 
         return Result.Success<IReadOnlyList<PurchaseInvoiceDto>>(invoices);

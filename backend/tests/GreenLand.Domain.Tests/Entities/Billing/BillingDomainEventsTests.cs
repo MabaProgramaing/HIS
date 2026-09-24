@@ -6,10 +6,14 @@ namespace GreenLand.Domain.Tests.Entities.Billing;
 /// <summary>What a subscriber to Billing events (spec §98) is told, and -- as important -- when it is not.</summary>
 public class BillingDomainEventsTests
 {
-    private static SalesInvoice SalesDraft(decimal amount = 100m) =>
-        SalesInvoice.Create(
+    private static SalesInvoice SalesDraft(decimal amount = 100m)
+    {
+        var invoice = SalesInvoice.Create(
             id => $"INV-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 9, 21),
-            Guid.NewGuid(), Guid.NewGuid(), amount);
+            Guid.NewGuid(), Guid.NewGuid());
+        invoice.AddLine(null, "Services", 1m, amount);
+        return invoice;
+    }
 
     [Fact]
     public void PostingASalesInvoice_RaisesOneEventCarryingItsFacts()
@@ -74,7 +78,8 @@ public class BillingDomainEventsTests
     {
         var invoice = PurchaseInvoice.Create(
             id => $"PINV-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 9, 21),
-            Guid.NewGuid(), Guid.NewGuid(), 75m);
+            Guid.NewGuid(), Guid.NewGuid());
+        invoice.AddLine(null, "Goods", 1m, 75m);
 
         invoice.MarkPosted(Guid.NewGuid());
 

@@ -69,6 +69,20 @@
   color: var(--gl-color-text-muted);
 }
 
+.pinv-page__toggle-col {
+  width: 3rem;
+}
+
+.pinv-page__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.pinv-page__lines,
 .pinv-page__debit-notes {
   width: 100%;
   border-collapse: collapse;

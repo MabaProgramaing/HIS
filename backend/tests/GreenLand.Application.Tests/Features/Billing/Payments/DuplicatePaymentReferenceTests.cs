@@ -45,9 +45,9 @@ public class DuplicatePaymentReferenceTests : IDisposable
         var expense = Account.Create("5000", "Office Supplies Expense", AccountType.Expense, isPostingAccount: true);
         var advance = Account.Create("2200", "Customer Advances", AccountType.Liability, isPostingAccount: true);
 
-        var invoice = SalesInvoice.Create(_ => "INV-1", customer.Id, period.Id, new DateOnly(2026, 1, 15), receivable.Id, revenue.Id, 500m);
+        var invoice = TestInvoices.Sales(_ => "INV-1", customer.Id, period.Id, new DateOnly(2026, 1, 15), receivable.Id, revenue.Id, 500m);
         invoice.MarkPosted(Guid.NewGuid());
-        var purchaseInvoice = PurchaseInvoice.Create(_ => "PINV-1", supplier.Id, period.Id, new DateOnly(2026, 1, 15), payable.Id, expense.Id, 500m);
+        var purchaseInvoice = TestInvoices.Purchase(_ => "PINV-1", supplier.Id, period.Id, new DateOnly(2026, 1, 15), payable.Id, expense.Id, 500m);
         purchaseInvoice.MarkPosted(Guid.NewGuid());
 
         _fixture.DbContext.Currencies.Add(Currency.Create("USD", "US Dollar", "$", 2, isBaseCurrency: true));

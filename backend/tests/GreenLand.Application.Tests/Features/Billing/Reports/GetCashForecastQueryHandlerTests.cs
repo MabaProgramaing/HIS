@@ -85,17 +85,17 @@ public class GetCashForecastQueryHandlerTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
 
         // Receivable due 2026-01-25 (invoice date + 30) -- 7 days overdue by 2026-02-01 -> Overdue bucket.
-        var overdueReceivable = SalesInvoice.Create(id => $"INV-{id:N}", customer.Id, _januaryId, new DateOnly(2025, 12, 26), _receivableId, _revenueId, 500m);
+        var overdueReceivable = TestInvoices.Sales(id => $"INV-{id:N}", customer.Id, _januaryId, new DateOnly(2025, 12, 26), _receivableId, _revenueId, 500m);
         overdueReceivable.MarkPosted(Guid.NewGuid());
         // Receivable due 2026-02-15 -- 14 days out -> Due0To30 bucket.
-        var upcomingReceivable = SalesInvoice.Create(id => $"INV-{id:N}", customer.Id, _januaryId, new DateOnly(2026, 1, 16), _receivableId, _revenueId, 300m);
+        var upcomingReceivable = TestInvoices.Sales(id => $"INV-{id:N}", customer.Id, _januaryId, new DateOnly(2026, 1, 16), _receivableId, _revenueId, 300m);
         upcomingReceivable.MarkPosted(Guid.NewGuid());
 
         // Payable due 2026-01-20 -- overdue -> Overdue bucket.
-        var overduePayable = PurchaseInvoice.Create(id => $"PINV-{id:N}", supplier.Id, _januaryId, new DateOnly(2025, 12, 21), _payableId, _expenseId, 200m);
+        var overduePayable = TestInvoices.Purchase(id => $"PINV-{id:N}", supplier.Id, _januaryId, new DateOnly(2025, 12, 21), _payableId, _expenseId, 200m);
         overduePayable.MarkPosted(Guid.NewGuid());
         // Payable due 2026-02-20 -- 19 days out -> Due0To30 bucket.
-        var upcomingPayable = PurchaseInvoice.Create(id => $"PINV-{id:N}", supplier.Id, _januaryId, new DateOnly(2026, 1, 21), _payableId, _expenseId, 150m);
+        var upcomingPayable = TestInvoices.Purchase(id => $"PINV-{id:N}", supplier.Id, _januaryId, new DateOnly(2026, 1, 21), _payableId, _expenseId, 150m);
         upcomingPayable.MarkPosted(Guid.NewGuid());
 
         _fixture.DbContext.SalesInvoices.AddRange(overdueReceivable, upcomingReceivable);
@@ -139,7 +139,7 @@ public class GetCashForecastQueryHandlerTests : IDisposable
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var paidInvoice = SalesInvoice.Create(id => $"INV-{id:N}", customer.Id, _januaryId, new DateOnly(2026, 1, 1), _receivableId, _revenueId, 100m);
+        var paidInvoice = TestInvoices.Sales(id => $"INV-{id:N}", customer.Id, _januaryId, new DateOnly(2026, 1, 1), _receivableId, _revenueId, 100m);
         paidInvoice.MarkPosted(Guid.NewGuid());
         paidInvoice.ApplyPayment(100m);
 

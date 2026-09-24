@@ -22,8 +22,11 @@ public sealed class GetTaxSummaryQueryHandler(IApplicationDbContext dbContext) :
             .Select(p => p.Id)
             .ToListAsync(cancellationToken);
 
+        // A reversed entry (a voided invoice) takes its tax back out, the same way it does in the GL.
         var transactions = await dbContext.TaxTransactions.AsNoTracking()
             .Where(t => periodIdsInYearToDate.Contains(t.FiscalPeriodId))
+            .Join(dbContext.JournalEntries.AsNoTracking(), t => t.JournalEntryId, e => e.Id, (t, e) => new { t.Direction, t.TaxAmount, e.Status })
+            .Where(t => t.Status != JournalEntryStatus.Reversed)
             .Select(t => new { t.Direction, t.TaxAmount })
             .ToListAsync(cancellationToken);
 

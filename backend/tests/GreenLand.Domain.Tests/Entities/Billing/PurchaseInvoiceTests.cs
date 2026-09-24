@@ -4,10 +4,17 @@ namespace GreenLand.Domain.Tests.Entities.Billing;
 
 public class PurchaseInvoiceTests
 {
-    private static PurchaseInvoice CreateDraft(decimal amount = 100m) =>
+    private static PurchaseInvoice CreateHeader(Guid? taxAccountId = null) =>
         PurchaseInvoice.Create(
             id => $"PINV-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(), DateOnly.FromDateTime(DateTime.UtcNow),
-            Guid.NewGuid(), Guid.NewGuid(), amount);
+            Guid.NewGuid(), Guid.NewGuid(), taxAccountId);
+
+    private static PurchaseInvoice CreateDraft(decimal amount = 100m)
+    {
+        var invoice = CreateHeader();
+        invoice.AddLine(null, "Gauze", 1m, amount);
+        return invoice;
+    }
 
     [Fact]
     public void Create_StartsInDraftStatus()
@@ -19,10 +26,49 @@ public class PurchaseInvoiceTests
     }
 
     [Fact]
-    public void Create_WithZeroAmount_Throws()
+    public void MarkPosted_WithNoLines_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            PurchaseInvoice.Create(id => $"PINV-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(), DateOnly.FromDateTime(DateTime.UtcNow), Guid.NewGuid(), Guid.NewGuid(), 0m));
+        var invoice = CreateHeader();
+
+        Assert.Throws<InvalidOperationException>(() => invoice.MarkPosted(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void AddLine_SeveralLines_TotalsAreTheSumOfTheLines()
+    {
+        var invoice = CreateHeader(taxAccountId: Guid.NewGuid());
+
+        invoice.AddLine(null, "Gauze", 10m, 12m, InvoiceDiscountType.FixedAmount, 20m, tax: InvoiceLineTax.ForCode(Guid.NewGuid(), 15m));
+        invoice.AddLine(null, "Courier", 1m, 30m);
+
+        Assert.Equal(150m, invoice.Subtotal);
+        Assert.Equal(20m, invoice.DiscountTotal);
+        Assert.Equal(130m, invoice.NetTotal);
+        Assert.Equal(15m, invoice.TaxTotal);
+        Assert.Equal(145m, invoice.Amount);
+        Assert.Equal(145m, invoice.Balance);
+    }
+
+    [Fact]
+    public void AddLine_WithoutExpenseAccount_UsesTheInvoiceDefault()
+    {
+        var invoice = CreateHeader();
+        var otherExpense = Guid.NewGuid();
+
+        var defaulted = invoice.AddLine(null, "Gauze", 1m, 10m);
+        var explicitLine = invoice.AddLine(null, "Courier", 1m, 10m, expenseAccountId: otherExpense);
+
+        Assert.Equal(invoice.ExpenseAccountId, defaulted.ExpenseAccountId);
+        Assert.Equal(otherExpense, explicitLine.ExpenseAccountId);
+    }
+
+    [Fact]
+    public void AddLine_TaxedLineWithoutTaxAccount_Throws()
+    {
+        var invoice = CreateHeader();
+
+        Assert.Throws<InvalidOperationException>(() =>
+            invoice.AddLine(null, "Gauze", 1m, 10m, tax: InvoiceLineTax.ForCode(Guid.NewGuid(), 15m)));
     }
 
     [Fact]
@@ -266,6 +312,31 @@ public class PurchaseInvoiceTests
 
         Assert.Equal(referenceId, invoice.PurchaseInvoiceReferenceId);
         Assert.Equal(grniAccountId, invoice.ExpenseAccountId);
+    }
+
+    [Fact]
+    public void LinkToGoodsReceipt_RepointsEveryLineIncludingOnesWithTheirOwnExpenseAccount()
+    {
+        var invoice = CreateHeader();
+        invoice.AddLine(null, "Gauze", 1m, 10m);
+        invoice.AddLine(null, "Syringes", 1m, 10m, expenseAccountId: Guid.NewGuid());
+        var grniAccountId = Guid.NewGuid();
+
+        invoice.LinkToGoodsReceipt(Guid.NewGuid(), grniAccountId);
+
+        Assert.All(invoice.Lines, l => Assert.Equal(grniAccountId, l.ExpenseAccountId));
+    }
+
+    [Fact]
+    public void AddLine_AfterLinkingToGoodsReceipt_AlwaysDebitsGrni()
+    {
+        var invoice = CreateHeader();
+        var grniAccountId = Guid.NewGuid();
+        invoice.LinkToGoodsReceipt(Guid.NewGuid(), grniAccountId);
+
+        var line = invoice.AddLine(null, "Gauze", 1m, 10m, expenseAccountId: Guid.NewGuid());
+
+        Assert.Equal(grniAccountId, line.ExpenseAccountId);
     }
 
     [Fact]

@@ -47,7 +47,7 @@ public class DuplicateSupplierInvoiceTests : IDisposable
     private async Task<GreenLand.Application.Common.Models.Result<Guid>> CreateAsync(string? supplierNumber, Guid? supplierId = null, decimal amount = 100m) =>
         await Handler().Handle(
             new CreatePurchaseInvoiceCommand(
-                supplierId ?? _supplierId, _periodId, new DateOnly(2026, 1, 25), _payableId, _expenseId, amount, null, supplierNumber),
+                supplierId ?? _supplierId, _periodId, new DateOnly(2026, 1, 25), _payableId, _expenseId, null, null, [TestInvoices.PurchaseLine(amount)], supplierNumber),
             CancellationToken.None);
 
     // ------------------------------------------------------------------ the number itself
@@ -77,7 +77,7 @@ public class DuplicateSupplierInvoiceTests : IDisposable
     [Fact]
     public void AnInvoiceKeepsTheNumberAsTyped_AndItsKey()
     {
-        var invoice = PurchaseInvoice.Create(
+        var invoice = TestInvoices.Purchase(
             _ => "PINV-1", Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 1, 25), Guid.NewGuid(), Guid.NewGuid(), 10m, null, "  inv-0042 ");
 
         Assert.Equal("inv-0042", invoice.SupplierInvoiceNumber);
@@ -87,10 +87,10 @@ public class DuplicateSupplierInvoiceTests : IDisposable
     [Fact]
     public void ANumberWithNothingToCompare_IsRefused_ButNoNumberAtAllIsFine()
     {
-        Assert.Throws<ArgumentException>(() => PurchaseInvoice.Create(
+        Assert.Throws<ArgumentException>(() => TestInvoices.Purchase(
             _ => "PINV-1", Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 1, 25), Guid.NewGuid(), Guid.NewGuid(), 10m, null, "---"));
 
-        var plain = PurchaseInvoice.Create(
+        var plain = TestInvoices.Purchase(
             _ => "PINV-1", Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 1, 25), Guid.NewGuid(), Guid.NewGuid(), 10m);
         Assert.Null(plain.SupplierInvoiceNumber);
         Assert.Null(plain.SupplierInvoiceKey);
@@ -181,7 +181,7 @@ public class DuplicateSupplierInvoiceTests : IDisposable
     public void TheValidator_CapsTheLengthOfTheNumber()
     {
         var validator = new CreatePurchaseInvoiceCommandValidator();
-        var ok = new CreatePurchaseInvoiceCommand(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 1, 25), Guid.NewGuid(), Guid.NewGuid(), 1m, null, new string('A', 64));
+        var ok = new CreatePurchaseInvoiceCommand(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 1, 25), Guid.NewGuid(), Guid.NewGuid(), null, null, [TestInvoices.PurchaseLine(1m)], new string('A', 64));
         var tooLong = ok with { SupplierInvoiceNumber = new string('A', 65) };
 
         Assert.True(validator.Validate(ok).IsValid);
@@ -194,7 +194,7 @@ public class DuplicateSupplierInvoiceTests : IDisposable
     {
         Assert.True((await CreateAsync("INV-0042")).IsSuccess);
 
-        var racer = PurchaseInvoice.Create(
+        var racer = TestInvoices.Purchase(
             _ => "PINV-RACE", _supplierId, _periodId, new DateOnly(2026, 1, 25), _payableId, _expenseId, 100m, null, "inv 0042");
         _fixture.DbContext.PurchaseInvoices.Add(racer);
 

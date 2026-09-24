@@ -4,10 +4,17 @@ namespace GreenLand.Domain.Tests.Entities.Billing;
 
 public class SalesInvoiceTests
 {
-    private static SalesInvoice CreateDraft(decimal amount = 100m) =>
+    private static SalesInvoice CreateHeader(Guid? taxAccountId = null) =>
         SalesInvoice.Create(
             id => $"INV-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(), DateOnly.FromDateTime(DateTime.UtcNow),
-            Guid.NewGuid(), Guid.NewGuid(), amount);
+            Guid.NewGuid(), Guid.NewGuid(), taxAccountId);
+
+    private static SalesInvoice CreateDraft(decimal amount = 100m)
+    {
+        var invoice = CreateHeader();
+        invoice.AddLine(null, "Consulting", 1m, amount);
+        return invoice;
+    }
 
     [Fact]
     public void Create_StartsInDraftStatus()
@@ -19,10 +26,135 @@ public class SalesInvoiceTests
     }
 
     [Fact]
-    public void Create_WithZeroAmount_Throws()
+    public void Create_HasNoLinesAndZeroTotals()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            SalesInvoice.Create(id => $"INV-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(), DateOnly.FromDateTime(DateTime.UtcNow), Guid.NewGuid(), Guid.NewGuid(), 0m));
+        var invoice = CreateHeader();
+
+        Assert.Empty(invoice.Lines);
+        Assert.Equal(0m, invoice.Amount);
+        Assert.Equal(0m, invoice.Balance);
+    }
+
+    [Fact]
+    public void MarkPosted_WithNoLines_Throws()
+    {
+        var invoice = CreateHeader();
+
+        Assert.Throws<InvalidOperationException>(() => invoice.MarkPosted(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void AddLine_SeveralLines_TotalsAreTheSumOfTheLines()
+    {
+        var invoice = CreateHeader(taxAccountId: Guid.NewGuid());
+        var taxCodeId = Guid.NewGuid();
+
+        invoice.AddLine(null, "Consultation", 2m, 150m, tax: InvoiceLineTax.ForCode(taxCodeId, 15m));
+        invoice.AddLine(null, "Dressing", 4m, 25m, InvoiceDiscountType.Percentage, 10m);
+
+        Assert.Equal(2, invoice.Lines.Count);
+        Assert.Equal(400m, invoice.Subtotal);
+        Assert.Equal(10m, invoice.DiscountTotal);
+        Assert.Equal(390m, invoice.NetTotal);
+        Assert.Equal(45m, invoice.TaxTotal);
+        Assert.Equal(435m, invoice.Amount);
+        Assert.Equal(invoice.Lines.Sum(l => l.LineTotal), invoice.Amount);
+        Assert.Equal([1, 2], invoice.Lines.Select(l => l.LineNumber));
+    }
+
+    [Fact]
+    public void AddLine_TaxIsChargedOnTheDiscountedAmount()
+    {
+        var invoice = CreateHeader(taxAccountId: Guid.NewGuid());
+
+        var line = invoice.AddLine(null, "Consultation", 1m, 200m, InvoiceDiscountType.FixedAmount, 50m, tax: InvoiceLineTax.ForCode(Guid.NewGuid(), 10m));
+
+        Assert.Equal(200m, line.GrossAmount);
+        Assert.Equal(50m, line.DiscountAmount);
+        Assert.Equal(150m, line.NetAmount);
+        Assert.Equal(15m, line.TaxAmount);
+        Assert.Equal(165m, line.LineTotal);
+    }
+
+    [Fact]
+    public void AddLine_CompoundTaxGroup_TaxesTheEarlierTaxToo()
+    {
+        var invoice = CreateHeader(taxAccountId: Guid.NewGuid());
+        var federal = Guid.NewGuid();
+        var local = Guid.NewGuid();
+        var group = InvoiceLineTax.ForGroup(Guid.NewGuid(), [new TaxRateComponent(federal, 10m, false), new TaxRateComponent(local, 5m, true)]);
+
+        var line = invoice.AddLine(null, "Consultation", 1m, 1000m, tax: group);
+
+        // 10% of 1000 = 100, then 5% of (1000 + 100) = 55.
+        Assert.Equal(155m, line.TaxAmount);
+        Assert.Equal(group.TaxGroupId, line.TaxGroupId);
+        Assert.Null(line.TaxCodeId);
+    }
+
+    [Fact]
+    public void AddLine_RoundsTaxToFourDecimalsTheSameWayTaxTransactionDoes()
+    {
+        var invoice = CreateHeader(taxAccountId: Guid.NewGuid());
+        var taxCodeId = Guid.NewGuid();
+
+        var line = invoice.AddLine(null, "Consultation", 3m, 33.3333m, tax: InvoiceLineTax.ForCode(taxCodeId, 15m));
+        var transaction = TaxTransaction.Create(
+            taxCodeId, TaxDirection.Output, new DateOnly(2026, 1, 15), line.NetAmount, 15m, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+
+        Assert.Equal(transaction.TaxAmount, line.TaxAmount);
+    }
+
+    [Fact]
+    public void AddLine_WithoutRevenueAccount_UsesTheInvoiceDefault()
+    {
+        var invoice = CreateHeader();
+        var otherRevenue = Guid.NewGuid();
+
+        var defaulted = invoice.AddLine(null, "Consultation", 1m, 10m);
+        var explicitLine = invoice.AddLine(null, "Lab", 1m, 10m, revenueAccountId: otherRevenue);
+
+        Assert.Equal(invoice.RevenueAccountId, defaulted.RevenueAccountId);
+        Assert.Equal(otherRevenue, explicitLine.RevenueAccountId);
+    }
+
+    [Fact]
+    public void AddLine_TaxedLineWithoutTaxAccount_Throws()
+    {
+        var invoice = CreateHeader();
+
+        Assert.Throws<InvalidOperationException>(() =>
+            invoice.AddLine(null, "Consultation", 1m, 10m, tax: InvoiceLineTax.ForCode(Guid.NewGuid(), 15m)));
+    }
+
+    [Fact]
+    public void AddLine_AfterPosting_Throws()
+    {
+        var invoice = CreateDraft();
+        invoice.MarkPosted(Guid.NewGuid());
+
+        Assert.Throws<InvalidOperationException>(() => invoice.AddLine(null, "Late", 1m, 10m));
+    }
+
+    [Fact]
+    public void AddLine_NoItemAndNoDescription_Throws()
+    {
+        var invoice = CreateHeader();
+
+        Assert.Throws<ArgumentException>(() => invoice.AddLine(null, "  ", 1m, 10m));
+    }
+
+    [Theory]
+    [InlineData(0, 10, null, 0)]
+    [InlineData(1, 0, null, 0)]
+    [InlineData(1, 10, InvoiceDiscountType.FixedAmount, 10)]
+    [InlineData(1, 10, InvoiceDiscountType.Percentage, 101)]
+    [InlineData(1, 10, null, 5)]
+    public void AddLine_InvalidAmounts_Throws(decimal quantity, decimal unitPrice, InvoiceDiscountType? discountType, decimal discountValue)
+    {
+        var invoice = CreateHeader();
+
+        Assert.ThrowsAny<ArgumentException>(() => invoice.AddLine(null, "Line", quantity, unitPrice, discountType, discountValue));
     }
 
     [Fact]

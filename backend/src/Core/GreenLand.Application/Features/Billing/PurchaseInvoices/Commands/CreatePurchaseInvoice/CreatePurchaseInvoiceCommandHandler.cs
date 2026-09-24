@@ -2,6 +2,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Billing.Numbering;
 using GreenLand.Application.Features.Billing.PostingRules;
+using GreenLand.Application.Features.Billing.Tax;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -44,14 +45,30 @@ public sealed class CreatePurchaseInvoiceCommandHandler(IUnitOfWork unitOfWork, 
         var expenseAccountId = resolved.DebitAccountId!.Value;
         var payableAccountId = resolved.CreditAccountId!.Value;
 
-        var accountIds = new[] { payableAccountId, expenseAccountId };
+        var isTaxed = request.Lines.Any(l => l.TaxCodeId is not null || l.TaxGroupId is not null);
+        Guid? taxAccountId = null;
+
+        if (isTaxed)
+        {
+            taxAccountId = await PostingRuleResolver.ResolveTaxAccountAsync(
+                dbContext, PostingRuleEvents.PurchaseInvoicePosted, request.TaxAccountId, cancellationToken);
+
+            if (taxAccountId is null)
+                return Result.Failure<Guid>(PostingRuleResolver.NoAccountError("tax", PostingRuleEvents.PurchaseInvoicePosted));
+        }
+
+        var accountIds = new[] { payableAccountId, expenseAccountId, taxAccountId }
+            .Concat(request.Lines.Select(l => l.ExpenseAccountId))
+            .OfType<Guid>()
+            .Distinct()
+            .ToList();
 
         var accounts = await dbContext.Accounts.AsNoTracking()
             .Where(a => accountIds.Contains(a.Id))
             .Select(a => new { a.Id, a.IsActive, a.IsPostingAccount, a.Code })
             .ToListAsync(cancellationToken);
 
-        if (accounts.Count != accountIds.Distinct().Count())
+        if (accounts.Count != accountIds.Count)
             return Result.Failure<Guid>(Error.Validation("PurchaseInvoice.InvalidAccount", "One or more specified accounts do not exist."));
 
         var badAccount = accounts.FirstOrDefault(a => !a.IsPostingAccount || !a.IsActive);
@@ -59,6 +76,27 @@ public sealed class CreatePurchaseInvoiceCommandHandler(IUnitOfWork unitOfWork, 
         if (badAccount is not null)
             return Result.Failure<Guid>(Error.Validation(
                 "PurchaseInvoice.InvalidAccount", $"Account '{badAccount.Code}' must be an active posting account."));
+
+        var itemIds = request.Lines.Where(l => l.ItemId is not null).Select(l => l.ItemId!.Value).Distinct().ToList();
+
+        var activeItemCount = await dbContext.Items.AsNoTracking()
+            .CountAsync(i => itemIds.Contains(i.Id) && i.IsActive, cancellationToken);
+
+        if (activeItemCount != itemIds.Count)
+            return Result.Failure<Guid>(Error.Validation("PurchaseInvoice.InvalidItem", "Every item on the invoice must exist and be active."));
+
+        var taxResolver = new InvoiceTaxResolver(dbContext);
+        var lineTaxes = new List<InvoiceLineTax?>(request.Lines.Count);
+
+        foreach (var line in request.Lines)
+        {
+            var tax = await taxResolver.ResolveAsync(line.TaxCodeId, line.TaxGroupId, request.InvoiceDate, cancellationToken);
+
+            if (tax.IsFailure)
+                return Result.Failure<Guid>(tax.FirstError);
+
+            lineTaxes.Add(tax.Value);
+        }
 
         // The same supplier invoice keyed twice would be paid twice (spec §102). Only a live invoice counts: a
         // cancelled or voided one was withdrawn, so its corrected replacement may carry the same number.
@@ -95,9 +133,17 @@ public sealed class CreatePurchaseInvoiceCommandHandler(IUnitOfWork unitOfWork, 
                 request.InvoiceDate,
                 payableAccountId,
                 expenseAccountId,
-                request.Amount,
+                taxAccountId,
                 request.Description,
                 request.SupplierInvoiceNumber);
+
+            for (var i = 0; i < request.Lines.Count; i++)
+            {
+                var line = request.Lines[i];
+                invoice.AddLine(
+                    line.ItemId, line.Description, line.Quantity, line.UnitPrice, line.DiscountType, line.DiscountValue,
+                    line.ExpenseAccountId, lineTaxes[i]);
+            }
         }
         catch (ArgumentException ex)
         {

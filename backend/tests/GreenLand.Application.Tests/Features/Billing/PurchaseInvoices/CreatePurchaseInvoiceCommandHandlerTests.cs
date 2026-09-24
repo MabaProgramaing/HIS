@@ -41,7 +41,7 @@ public class CreatePurchaseInvoiceCommandHandlerTests : IDisposable
     private CreatePurchaseInvoiceCommandHandler CreateHandler() => new(_fixture.UnitOfWork, _fixture.DbContext);
 
     private CreatePurchaseInvoiceCommand ValidCommand() => new(
-        _supplierId, _fiscalPeriodId, new DateOnly(2026, 1, 15), _payableAccountId, _expenseAccountId, 300m, "Office supplies");
+        _supplierId, _fiscalPeriodId, new DateOnly(2026, 1, 15), _payableAccountId, _expenseAccountId, null, "Office supplies", [TestInvoices.PurchaseLine(300m)]);
 
     [Fact]
     public async Task Handle_ValidCommand_CreatesDraftInvoice()
@@ -60,7 +60,7 @@ public class CreatePurchaseInvoiceCommandHandlerTests : IDisposable
     public async Task Handle_NonExistentSupplier_FailsValidation()
     {
         var command = new CreatePurchaseInvoiceCommand(
-            Guid.NewGuid(), _fiscalPeriodId, new DateOnly(2026, 1, 15), _payableAccountId, _expenseAccountId, 300m, null);
+            Guid.NewGuid(), _fiscalPeriodId, new DateOnly(2026, 1, 15), _payableAccountId, _expenseAccountId, null, null, [TestInvoices.PurchaseLine(300m)]);
 
         var result = await CreateHandler().Handle(command, CancellationToken.None);
 
@@ -72,7 +72,7 @@ public class CreatePurchaseInvoiceCommandHandlerTests : IDisposable
     public async Task Handle_HeaderAccountAsPayable_FailsValidation()
     {
         var command = new CreatePurchaseInvoiceCommand(
-            _supplierId, _fiscalPeriodId, new DateOnly(2026, 1, 15), _headerAccountId, _expenseAccountId, 300m, null);
+            _supplierId, _fiscalPeriodId, new DateOnly(2026, 1, 15), _headerAccountId, _expenseAccountId, null, null, [TestInvoices.PurchaseLine(300m)]);
 
         var result = await CreateHandler().Handle(command, CancellationToken.None);
 
@@ -90,7 +90,7 @@ public class CreatePurchaseInvoiceCommandHandlerTests : IDisposable
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var command = new CreatePurchaseInvoiceCommand(_supplierId, _fiscalPeriodId, new DateOnly(2026, 1, 15), null, null, 300m, null);
+        var command = new CreatePurchaseInvoiceCommand(_supplierId, _fiscalPeriodId, new DateOnly(2026, 1, 15), null, null, null, null, [TestInvoices.PurchaseLine(300m)]);
 
         var result = await CreateHandler().Handle(command, CancellationToken.None);
 
@@ -103,7 +103,7 @@ public class CreatePurchaseInvoiceCommandHandlerTests : IDisposable
     [Fact]
     public async Task Handle_AccountsOmitted_NoRuleConfigured_FailsClearly()
     {
-        var command = new CreatePurchaseInvoiceCommand(_supplierId, _fiscalPeriodId, new DateOnly(2026, 1, 15), null, null, 300m, null);
+        var command = new CreatePurchaseInvoiceCommand(_supplierId, _fiscalPeriodId, new DateOnly(2026, 1, 15), null, null, null, null, [TestInvoices.PurchaseLine(300m)]);
 
         var result = await CreateHandler().Handle(command, CancellationToken.None);
 

@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Tax;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -8,16 +9,19 @@ namespace GreenLand.Application.Features.Billing.SalesInvoices.Commands.PostSale
 
 /// <summary>The first place a business document (rather than a human directly) produces a Journal
 /// Entry (spec §85 Financial Events -- still just this one hardcoded path, not a general Financial
-/// Event Layer/Outbox yet, spec §165-167). The resulting entry is a straightforward Dr Receivable /
-/// Cr Revenue (spec §11) and, like a reversal, doesn't need separate human review before posting --
-/// it's the accounting mechanics of an already-decided business event (issuing the invoice), so this
-/// drives it straight through Submit/Approve/Post in one call.</summary>
+/// Event Layer/Outbox yet, spec §165-167). The resulting entry is Dr Receivable for the grand total,
+/// Cr Revenue for the lines' net amounts (one line per revenue account), Cr the tax account for the
+/// tax (spec §11, §39), with a <see cref="TaxTransaction"/> per taxed line and tax code pointing at it.
+/// Like a reversal, it doesn't need separate human review before posting -- it's the accounting
+/// mechanics of an already-decided business event (issuing the invoice), so this drives it straight
+/// through Submit/Approve/Post in one call.</summary>
 public sealed class PostSalesInvoiceCommandHandler(IApplicationDbContext dbContext, IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<PostSalesInvoiceCommand, Result>
 {
     public async Task<Result> Handle(PostSalesInvoiceCommand request, CancellationToken cancellationToken)
     {
         var invoice = await dbContext.SalesInvoices
+            .Include(i => i.Lines)
             .FirstOrDefaultAsync(i => i.Id == request.Id, cancellationToken);
 
         if (invoice is null)
@@ -64,12 +68,29 @@ public sealed class PostSalesInvoiceCommandHandler(IApplicationDbContext dbConte
             sourceType: "SalesInvoice",
             sourceId: invoice.Id);
 
+        var taxTransactions = await new InvoiceTaxResolver(dbContext).BuildTransactionsAsync(
+            invoice.Lines.Select(l => new TaxedInvoiceLine(l.LineNumber, l.TaxCodeId, l.TaxGroupId, l.NetAmount, l.TaxAmount)),
+            TaxDirection.Output, invoice.InvoiceDate, invoice.FiscalPeriodId, journalEntry.Id, invoice.TaxAccountId, invoice.Number,
+            cancellationToken);
+
+        if (taxTransactions.IsFailure)
+            return Result.Failure(taxTransactions.FirstError);
+
         try
         {
+            var currency = baseCurrency.Code;
+
             journalEntry.AddLine(JournalEntryLine.Create(
-                invoice.ReceivableAccountId, invoice.Amount, 0m, baseCurrency.Code, 1m, invoice.Amount, 0m));
-            journalEntry.AddLine(JournalEntryLine.Create(
-                invoice.RevenueAccountId, 0m, invoice.Amount, baseCurrency.Code, 1m, 0m, invoice.Amount));
+                invoice.ReceivableAccountId, invoice.Amount, 0m, currency, 1m, invoice.Amount, 0m));
+
+            foreach (var revenue in invoice.Lines.GroupBy(l => l.RevenueAccountId))
+            {
+                var net = revenue.Sum(l => l.NetAmount);
+                journalEntry.AddLine(JournalEntryLine.Create(revenue.Key, 0m, net, currency, 1m, 0m, net));
+            }
+
+            if (invoice.TaxTotal > 0)
+                journalEntry.AddLine(JournalEntryLine.Create(invoice.TaxAccountId!.Value, 0m, invoice.TaxTotal, currency, 1m, 0m, invoice.TaxTotal));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();
@@ -83,6 +104,10 @@ public sealed class PostSalesInvoiceCommandHandler(IApplicationDbContext dbConte
         }
 
         await unitOfWork.Repository<JournalEntry>().AddAsync(journalEntry, cancellationToken);
+
+        foreach (var taxTransaction in taxTransactions.Value)
+            await unitOfWork.Repository<TaxTransaction>().AddAsync(taxTransaction, cancellationToken);
+
         unitOfWork.Repository<SalesInvoice>().Update(invoice);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

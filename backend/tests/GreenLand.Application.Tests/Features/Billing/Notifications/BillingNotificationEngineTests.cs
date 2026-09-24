@@ -101,7 +101,7 @@ public class BillingNotificationEngineTests : IDisposable
     {
         var customer = Customer.Create($"C{Guid.NewGuid():N}"[..8], "Acme", null, 0m, 30);
         _fixture.DbContext.Customers.Add(customer);
-        var invoice = SalesInvoice.Create(
+        var invoice = TestInvoices.Sales(
             id => $"INV-{id:N}", customer.Id, Guid.NewGuid(), new DateOnly(2026, 6, 1), Guid.NewGuid(), Guid.NewGuid(), amount);
         invoice.MarkPosted(Guid.NewGuid());
         _fixture.DbContext.SalesInvoices.Add(invoice);

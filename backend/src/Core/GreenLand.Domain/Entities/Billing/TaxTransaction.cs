@@ -2,11 +2,12 @@ using GreenLand.Domain.Common;
 
 namespace GreenLand.Domain.Entities.Billing;
 
-/// <summary>One real tax event (spec §39), immutable once created -- records just the tax portion
-/// of a transaction whose underlying taxable amount is assumed already posted elsewhere (a Sales/
-/// Purchase Invoice or manual entry not otherwise tax-aware, since neither invoice has line items
-/// or a tax field yet). Posts its own Journal Entry immediately, the same "the business document IS
-/// the accounting event" philosophy this session's other real financial events already follow.
+/// <summary>One real tax event (spec §39), immutable once created -- one tax code applied to one
+/// taxable amount. Recorded two ways: standalone (<c>RecordTaxTransactionCommand</c>), posting its own
+/// two-line Journal Entry, or per taxed line of a posted Sales/Purchase Invoice, where
+/// <see cref="JournalEntryId"/> is the invoice's own multi-line entry. <see cref="TaxAccountId"/> is
+/// stored rather than inferred from the entry for exactly that reason -- an invoice entry has many
+/// lines, so "the" tax line can't be picked out of it by debit/credit side alone.
 /// <see cref="RateApplied"/> is a historical snapshot of the <see cref="TaxCode"/>'s rate at record
 /// time, the same reasoning <see cref="JournalEntryLine.ExchangeRate"/> captures the rate at
 /// posting time rather than always deferring to whatever the source record currently says.</summary>
@@ -28,6 +29,8 @@ public sealed class TaxTransaction : AuditableEntity
 
     public Guid JournalEntryId { get; private set; }
 
+    public Guid TaxAccountId { get; private set; }
+
     public string? Description { get; private set; }
 
     private TaxTransaction()
@@ -42,6 +45,7 @@ public sealed class TaxTransaction : AuditableEntity
         decimal rateApplied,
         Guid fiscalPeriodId,
         Guid journalEntryId,
+        Guid taxAccountId,
         string? description = null)
     {
         if (taxCodeId == Guid.Empty)
@@ -59,6 +63,9 @@ public sealed class TaxTransaction : AuditableEntity
         if (journalEntryId == Guid.Empty)
             throw new ArgumentException("Journal entry is required.", nameof(journalEntryId));
 
+        if (taxAccountId == Guid.Empty)
+            throw new ArgumentException("Tax account is required.", nameof(taxAccountId));
+
         var taxAmount = Math.Round(taxableAmount * rateApplied / 100m, 4);
 
         if (taxAmount <= 0)
@@ -74,6 +81,7 @@ public sealed class TaxTransaction : AuditableEntity
             TaxAmount = taxAmount,
             FiscalPeriodId = fiscalPeriodId,
             JournalEntryId = journalEntryId,
+            TaxAccountId = taxAccountId,
             Description = description?.Trim()
         };
     }

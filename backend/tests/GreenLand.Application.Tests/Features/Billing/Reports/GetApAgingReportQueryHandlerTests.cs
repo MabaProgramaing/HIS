@@ -34,7 +34,7 @@ public class GetApAgingReportQueryHandlerTests : IDisposable
 
     private PurchaseInvoice CreatePostedInvoice(Guid supplierId, DateOnly invoiceDate, decimal amount)
     {
-        var invoice = PurchaseInvoice.Create(id => $"PINV-{id:N}", supplierId, _fiscalPeriodId, invoiceDate, _payableId, _expenseId, amount);
+        var invoice = TestInvoices.Purchase(id => $"PINV-{id:N}", supplierId, _fiscalPeriodId, invoiceDate, _payableId, _expenseId, amount);
         invoice.MarkPosted(Guid.NewGuid());
         return invoice;
     }

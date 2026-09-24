@@ -28,11 +28,11 @@ public class ApplySupplierCreditCommandHandlerTests : IDisposable
         var cash = Account.Create("1010", "Cash", AccountType.Asset, isPostingAccount: true);
         var advanceAccount = Account.Create("1300", "Supplier Advances", AccountType.Asset, isPostingAccount: true);
 
-        var invoice = PurchaseInvoice.Create(
+        var invoice = TestInvoices.Purchase(
             id => $"PINV-{id:N}", supplier.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 15), payable.Id, expense.Id, 300m);
         invoice.MarkPosted(Guid.NewGuid());
 
-        var otherSupplierInvoice = PurchaseInvoice.Create(
+        var otherSupplierInvoice = TestInvoices.Purchase(
             id => $"PINV-{id:N}", otherSupplier.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 15), payable.Id, expense.Id, 300m);
         otherSupplierInvoice.MarkPosted(Guid.NewGuid());
 

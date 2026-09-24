@@ -65,10 +65,11 @@ public static class PurchaseMatchPolicy
                     break;
             }
 
-            if (!AmountAgrees(invoice.Amount, reference.InvoicedAmount, reference.PriceTolerance))
+            // Net of tax: the reference's amount is valued against what was received, which carries no tax.
+            if (!AmountAgrees(invoice.NetTotal, reference.InvoicedAmount, reference.PriceTolerance))
             {
                 problems.Add(
-                    $"This invoice is for {invoice.Amount:0.00} but the supplier invoice was captured at {reference.InvoicedAmount:0.00}.");
+                    $"This invoice is for {invoice.NetTotal:0.00} before tax but the supplier invoice was captured at {reference.InvoicedAmount:0.00}.");
             }
         }
 
