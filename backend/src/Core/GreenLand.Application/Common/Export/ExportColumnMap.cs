@@ -123,14 +123,54 @@ public static class CsvExportWriter
 
     public static byte[] Bytes(string csv) => Utf8WithBom.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv)).ToArray();
 
-    /// <summary>RFC 4180: quote when the value carries a comma, a quote or a line break; double the quotes inside.</summary>
+    /// <summary>The four characters a spreadsheet treats as the start of a formula when it opens a CSV.</summary>
+    private static readonly char[] FormulaLeaders = ['=', '+', '-', '@'];
+
+    /// <summary>
+    /// One cell, RFC 4180 quoted and safe to open in a spreadsheet.
+    ///
+    /// <para>
+    /// <b>RFC 4180 (unchanged):</b> quote when the value carries a comma, a quote or a line break; double the
+    /// quotes inside. An ordinary value is still emitted byte-for-byte as it was.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>Formula neutralisation (HIS-193).</b> A cell whose text begins <c>=</c>, <c>+</c>, <c>-</c> or
+    /// <c>@</c> is evaluated as a formula by Excel, LibreOffice and Sheets when the file is opened, and the
+    /// exported columns come from reflection over whatever the DTO carries -- supplier names, item
+    /// descriptions, free-text notes. Such a cell gets a leading apostrophe, which every spreadsheet reads as
+    /// "the rest of this is text" and does not display.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>Why not simply force the quoted form.</b> Quoting is a CSV-level construct: the reader strips the
+    /// quotes first and evaluates what is inside, so <c>"=1+1"</c> is still a formula. Quoting makes a value
+    /// parse correctly; it does nothing about what the spreadsheet then does with it.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>Why a number is left alone.</b> By the time a value reaches here it is already text, so the guard
+    /// cannot ask what it meant -- and a blanket rule would turn every negative number in every financial
+    /// export (<c>-1234.56</c>: a variance, a credit, an adjustment) into a text cell that will not sum. A
+    /// value that parses as an invariant number is therefore emitted unchanged. Nothing is lost by it: a
+    /// formula payload carries an operator, a function name or a reference, none of which parse as a number.
+    /// </para>
+    /// </summary>
     public static string Quote(string value)
     {
+        if (NeedsFormulaGuard(value))
+            value = "'" + value;
+
         if (value.IndexOfAny([',', '"', '\n', '\r']) < 0)
             return value;
 
         return "\"" + value.Replace("\"", "\"\"") + "\"";
     }
+
+    private static bool NeedsFormulaGuard(string value) =>
+        value.Length > 0
+        && Array.IndexOf(FormulaLeaders, value[0]) >= 0
+        && !decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _);
 }
 
 /// <summary>Where the API asks "is there a map for this row type"; a list without one exports with humanised English headers as before.</summary>

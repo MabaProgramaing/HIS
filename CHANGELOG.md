@@ -3,6 +3,76 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-193 · An exported cell cannot run as a formula when somebody opens the file · 2026-09-24
+
+Every inventory and pharmacy list becomes a CSV on `?format=csv`, and the columns are **reflected from
+whatever the DTO carries** — supplier names, item descriptions, notes. The quoting was RFC 4180 and nothing
+else:
+
+```csharp
+if (value.IndexOfAny([',', '"', '\n', '\r']) < 0) return value;
+```
+
+A cell beginning `=`, `+`, `-` or `@` contains none of those four characters, so it went out unquoted and
+unmodified — and Excel, LibreOffice and Sheets each evaluate it as a formula on open.
+
+### There were two implementations, and both emit bytes a user downloads
+
+The task required establishing which one is the emitter before fixing anything. **It is both**, through the
+same filter. `CsvExportResultFilter` is registered globally at `Program.cs:81`, and its `Serialise` forks:
+
+```csharp
+if (maps.For(rowType) is { } map)
+    return (name, CsvExportWriter.Write(rows, map, language));   // → CsvExportWriter.Quote
+...
+builder.AppendLine(string.Join(',', columns.Select(c => Quote(Humanise(c.Name)))));   // → its own Quote
+```
+
+A row type **with** a column map is written by `CsvExportWriter.Quote`; one **without** falls back to the
+filter's own copy. Neither was dead, and neither called the other — two copies of a rule held together by
+two doc comments that happened to match word for word. Fixing either alone would have left half the export
+surface emitting formulas.
+
+So the filter's copy is now `public static string Quote(string value) => CsvExportWriter.Quote(value);` —
+one implementation, and they cannot drift again.
+
+### The neutralisation, and why not the other one
+
+A **leading apostrophe**, which every spreadsheet reads as *"the rest of this is text"* and does not display.
+
+**Forcing the quoted form does not work**, and that is worth recording because it is the intuitive fix:
+quoting is a CSV-level construct, so the reader strips the quotes and evaluates what is inside. `"=1+1"`
+is still a formula. Quoting makes a value *parse* correctly; it says nothing about what the spreadsheet then
+does with it.
+
+### The carve-out that keeps financial exports usable
+
+A blanket rule on those four characters turns **every negative number** in every financial export —
+`-1234.56`, a variance, a credit, an adjustment — into a text cell that will not sum. By the time a value
+reaches `Quote` it is already a string, so the guard cannot ask what it meant. It asks instead whether the
+text parses as an invariant number, and leaves it alone if it does. Nothing is traded away: a formula
+payload carries an operator, a function name or a reference, none of which parse as a number.
+
+### Preconditions, stated rather than overclaimed
+
+This needs outsider-influenced text in an exported field **and** a recipient opening the file with formula
+evaluation on. Supplier names and free-text notes are the realistic candidates. The guard ships regardless
+of how narrow that looks today, because the choke point is one function and **the next DTO added to an
+export is audited by nobody**.
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Common/Export/ExportColumnMap.cs` (the one implementation)
+- `backend/src/Presentation/GreenLand.API/Middleware/CsvExportResultFilter.cs` (now delegates)
+- `backend/tests/GreenLand.Application.Tests/Features/Shared/CsvExportFormulaNeutralisationTests.cs` (new, 8 tests)
+- `backend/tests/GreenLand.API.Tests/Middleware/CsvExportResultFilterTests.cs` (6 added, both paths end to end)
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the task's filter over
+`GreenLand.Application.Tests` → **9 passed, 0 failed, 0 skipped**, over `GreenLand.API.Tests` → **13 passed,
+0 failed, 0 skipped**; widened to every export test, **36** and **13** passed, so the RFC 4180 output the
+existing suite pins is byte-identical. **Checked by mutation**: disarming the guard fails **5 tests in each
+project**; restored, rebuilt, re-run green.
+
 ## HIS-192 · A replayed punch batch is refused, instead of being recorded twice in silence · 2026-09-24
 
 Device punch ingest accepted an `ImportBatchId`, stored it on every row and indexed it — and **read it

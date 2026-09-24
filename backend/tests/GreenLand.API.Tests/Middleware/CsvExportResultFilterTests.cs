@@ -135,6 +135,65 @@ public class CsvExportResultFilterTests
         Assert.IsType<FileContentResult>(await Run(context, audit));
     }
 
+    /// <summary>
+    /// The unmapped path, end to end: a supplier name that begins with each of the four formula leaders
+    /// cannot be evaluated when the downloaded file is opened (HIS-193). This is the path that reaches
+    /// <see cref="CsvExportResultFilter.Quote"/> -- the mapped path goes through
+    /// <see cref="CsvExportWriter.Quote"/>, and since HIS-193 the former delegates to the latter, so a fix to
+    /// either alone can no longer leave half the export surface unguarded.
+    /// </summary>
+    [Theory]
+    [InlineData("=1+1")]
+    [InlineData("+1+cmd|' /C calc'!A0")]
+    [InlineData("-2+3+cmd|' /C calc'!A0")]
+    [InlineData("@SUM(1+9)*cmd|' /C calc'!A0")]
+    public async Task AFormulaInADtoField_IsNeutralisedInTheDownloadedFile(string hostile)
+    {
+        var rows = new List<RowDto> { new(Guid.Empty, "PO-1", hostile, 1m, new DateOnly(2026, 9, 12), []) };
+        var (context, audit) = Arrange("/api/v1/inventory/purchase-orders", "?format=csv", rows);
+
+        var file = Assert.IsType<FileContentResult>(await Run(context, audit));
+        var text = Encoding.UTF8.GetString(file.FileContents.Skip(3).ToArray());
+
+        // The field is the third of five and carries no comma, quote or line break, so it is unquoted:
+        // the whole cell is asserted, delimiters included, rather than a substring that could match anywhere.
+        Assert.Contains(",'" + hostile + ",", text);
+        Assert.DoesNotContain("," + hostile + ",", text);
+    }
+
+    /// <summary>
+    /// The mapped path, end to end. Same file, different writer -- the reason step one of HIS-193 had to
+    /// establish that both implementations emit bytes a user downloads.
+    /// </summary>
+    [Fact]
+    public async Task AFormulaInAMappedColumn_IsNeutralisedToo()
+    {
+        var rows = new List<MappedRowDto> { new("=1+1", MappedStatus.Draft, new DateOnly(2026, 9, 12), true) };
+        var map = ExportColumnMap<MappedRowDto>.Reflect();
+
+        var (context, audit) = Arrange("/api/v1/inventory/purchase-orders", "?format=csv", rows, acceptLanguage: "en-GB");
+        var file = Assert.IsType<FileContentResult>(await Run(context, audit, map));
+        var text = Encoding.UTF8.GetString(file.FileContents);
+
+        Assert.Contains("'=1+1", text);
+    }
+
+    /// <summary>
+    /// The guard did not quietly widen the quoting rule: an ordinary row is byte-for-byte what it was, and a
+    /// negative quantity is still a number a spreadsheet will sum.
+    /// </summary>
+    [Fact]
+    public async Task AnOrdinaryRow_IsUnchangedAndANegativeQuantityStaysANumber()
+    {
+        var rows = new List<RowDto> { new(Guid.Empty, "PO-1", "Acme Medical", -12.5m, new DateOnly(2026, 9, 12), []) };
+        var (context, audit) = Arrange("/api/v1/inventory/purchase-orders", "?format=csv", rows);
+
+        var file = Assert.IsType<FileContentResult>(await Run(context, audit));
+        var lines = Encoding.UTF8.GetString(file.FileContents.Skip(3).ToArray()).TrimEnd().Split(Environment.NewLine);
+
+        Assert.Equal("00000000-0000-0000-0000-000000000000,PO-1,Acme Medical,-12.5,2026-09-12", lines[1]);
+    }
+
     [Fact]
     public async Task WithoutFormatCsv_TheJsonAnswerIsUntouched()
     {
