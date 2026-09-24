@@ -147,6 +147,8 @@ public sealed record ConfirmPickCommand(
 
     public string EntityName => "PickLine";
 
+    public string? EntityId => LineId.ToString();
+
     public Guid DocumentId => PickListId;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PickList;
@@ -248,6 +250,8 @@ public sealed record MarkPickLineUnavailableCommand(Guid PickListId, Guid LineId
 
     public string EntityName => "PickLine";
 
+    public string? EntityId => LineId.ToString();
+
     public Guid DocumentId => PickListId;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PickList;
@@ -293,6 +297,8 @@ public sealed record CompletePickAndIssueCommand(Guid PickListId)
     public string PermissionCode => "inventory:picking:issue";
 
     public string EntityName => "PickList";
+
+    public string? EntityId => PickListId.ToString();
 
     public Guid DocumentId => PickListId;
 
@@ -436,6 +442,8 @@ public sealed record ConfirmRequisitionReceiptCommand(Guid DepartmentRequisition
     public string PermissionCode => "inventory:transfers:receive";
 
     public string EntityName => "DepartmentRequisition";
+
+    public string? EntityId => DepartmentRequisitionId.ToString();
 
     public Guid DocumentId => DepartmentRequisitionId;
 

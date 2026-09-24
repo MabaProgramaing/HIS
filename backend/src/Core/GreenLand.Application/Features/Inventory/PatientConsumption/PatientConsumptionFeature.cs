@@ -338,6 +338,8 @@ public sealed record ReversePatientConsumptionCommand(
 
     public string EntityName => "PatientConsumption";
 
+    public string? EntityId => PatientConsumptionId.ToString();
+
     public Guid DocumentId => PatientConsumptionId;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PatientConsumption;

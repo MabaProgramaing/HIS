@@ -302,6 +302,8 @@ public sealed record ActivateSupplierContractCommand(Guid Id)
     public string PermissionCode => "inventory:contracts:approve";
 
     public string EntityName => "SupplierContract";
+
+    public string? EntityId => Id.ToString();
 }
 
 public sealed class ActivateSupplierContractCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -338,6 +340,8 @@ public sealed record TerminateSupplierContractCommand(Guid Id, string Reason)
     public string PermissionCode => "inventory:contracts:approve";
 
     public string EntityName => "SupplierContract";
+
+    public string? EntityId => Id.ToString();
 }
 
 public sealed class TerminateSupplierContractCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -380,6 +384,8 @@ public sealed record SetSupplierStandingCommand(
     public string PermissionCode => "inventory:suppliers:write";
 
     public string EntityName => "Supplier";
+
+    public string? EntityId => SupplierId.ToString();
 }
 
 public sealed class SetSupplierStandingCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)

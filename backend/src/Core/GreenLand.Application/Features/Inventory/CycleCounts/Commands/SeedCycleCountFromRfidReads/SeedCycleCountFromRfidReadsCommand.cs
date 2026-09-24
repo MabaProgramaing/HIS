@@ -30,6 +30,8 @@ public sealed record SeedCycleCountFromRfidReadsCommand(
 
     public string EntityName => "CycleCount";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.CycleCount;

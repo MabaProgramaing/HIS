@@ -157,6 +157,8 @@ public sealed record UpdatePickingStrategyPolicyCommand(
 
     public string EntityName => "PickingStrategyPolicy";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PickingStrategyPolicy;
@@ -194,6 +196,8 @@ public sealed record DeactivatePickingStrategyPolicyCommand(Guid Id)
     public string PermissionCode => "inventory:picking-policies:write";
 
     public string EntityName => "PickingStrategyPolicy";
+
+    public string? EntityId => Id.ToString();
 
     public Guid DocumentId => Id;
 

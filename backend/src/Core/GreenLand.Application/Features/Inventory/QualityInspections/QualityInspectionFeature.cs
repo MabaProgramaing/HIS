@@ -291,6 +291,8 @@ public sealed record SetRejectedDispositionCommand(
 
     public string EntityName => "QualityInspectionLine";
 
+    public string? EntityId => LineId.ToString();
+
     public Guid DocumentId => QualityInspectionId;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.QualityInspection;

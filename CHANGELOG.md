@@ -3,6 +3,74 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-186 · Two counts nobody could take from outside the build, and the guards that keep them · 2026-09-24
+
+Two questions had been banked because neither could be answered by grep. Asked of the **built assembly**:
+
+| | estimated from outside | measured by reflection |
+|---|---|---|
+| Domain events published to nobody | 4 | **5**, of 145 (140 handled) |
+| Auditable actions that write an unjoinable row | *unanswerable* | **70**, of 400 |
+
+The event estimate was four of the 58 type names a single-line regex could see — `grep -c` reports **145
+lines** for `: IDomainEvent` because most declarations span lines. The audit question could not be asked at
+all: **201 files** mention `IAuditableAction` against **255** `EntityId =>` overrides, more overrides than
+files, because this codebase puts several commands in one feature file.
+
+### The fifth event is a fourth clinical milestone
+
+The estimate missed `SurgeryCaseBookedDomainEvent`. So the clinical milestones raised to nobody are **four**,
+not three: **labour starting, a delivery recorded, a case booked, a case completed**.
+
+**All four are allow-listed, and that is a decision, not a shrug.** What should happen when labour starts —
+page the on-call obstetrician, open a partogram, alert neonatal — is a clinical question, and a worker
+inventing an answer would ship a workflow nobody asked for. Deleting them would discard deliberate seams.
+The task itself put **empty handlers out of scope** for exactly this reason, and the guard has a test
+asserting the list is **not empty**, so nobody can "fix" five events with five no-ops.
+
+The fifth, `EmployeePositionChangedDomainEvent`, is **not a gap at all**, and its own doc comment says so:
+it is *"purely a technical 'this field changed' signal"* and points at `EmployeeTransferredDomainEvent` for
+the business event a real transfer raises. That one **is** handled, so the pair works as documented.
+
+### 70 unjoinable audit rows became 8
+
+A request that overrides neither `EntityId` nor returns a `Result<Guid>` writes a row carrying an action
+name, an `EntityName`, and **no id** — not wrong, **unjoinable**. It survives review because it looks
+complete and fails only when somebody asks "who changed this record" by the record's id.
+
+**62 gained an override**, each chosen from the command's own shape and its declared `EntityName` rather
+than from its name: 55 carry exactly one `Guid`; 7 carry two, where `EntityName` settles which — 
+`ConfirmPickCommand` says `PickLine`, so the row is about the line and not the list;
+`RemoveConsignmentLineCommand` says `ConsignmentAgreement`, so it is about the agreement the line left.
+
+**8 remain, and a null id is the truthful answer for every one**: a bulk verify names a list of orders, a
+sweep names none, an ABC analysis reclassifies everything in the period. Pointing such a row at the first
+element of its list would make it *look* joinable while pointing somewhere arbitrary — worse than empty.
+
+### Two new guards, not an extension of HIS-180’s
+
+The task said to extend HIS-180’s reflection guard if one existed. It does — `ApproverIdentityCoverageTests`
+— and these are **separate files**, deliberately: the estate already keeps one coverage guard per invariant
+(`PermissionCoverageTests`, `FacilityScopeCoverageTests`, `ApproverIdentityCoverageTests`,
+`EssIdentityCoverageTests`), and a guard asserting two unrelated invariants cannot be named without an
+"and". Same reasoning that declined the `ISystemDispatchedRequest` rider under HIS-180.
+
+Each guard fails **three** ways: the population grows, a listed entry is fixed but left listed, or a listed
+entry no longer exists. So the list is a work queue that cannot outlive its reasons.
+
+### Files
+
+- 25 feature files across Inventory and Pharmacy — **62** `EntityId` overrides, two lines each.
+- `backend/tests/.../Common/Behaviors/DomainEventHandlerCoverageTests.cs` — new.
+- `backend/tests/.../Common/Behaviors/AuditableActionEntityIdCoverageTests.cs` — new.
+
+No migration. Verified: `dotnet build GreenLand.slnx -c Release` 0 errors. The task’s filter
+`DomainEvent|AuditLogging|Coverage` → **78 passed, 1 failed, 0 skipped** — and **the one failure is not
+this task’s**: it is `FacilityScopeCoverageTests`, red since HIS-156 and escalated since HIS-180, which
+this filter is the first Verify to overlap. The four new tests pass. **Both guards shown failing first**:
+removing one allow-list entry from each reported `SurgeryCaseBookedDomainEvent` and
+`RunAbcAnalysisCommand` by name.
+
 ## HIS-185 · The JWT signing secret is now checked for strength, not just for presence · 2026-09-24
 
 Presence was enforced twice — the null check on the bound section, and `JwtSettings` declaring

@@ -204,6 +204,8 @@ public sealed record BreakKitSealCommand(
     public string PermissionCode => "pharmacy:kits:use";
 
     public string EntityName => "MedicationKit";
+
+    public string? EntityId => KitInstanceId.ToString();
 }
 
 /// <summary>
@@ -260,6 +262,8 @@ public sealed record ReconcileKitCommand(
     public string PermissionCode => "pharmacy:kits:use";
 
     public string EntityName => "MedicationKit";
+
+    public string? EntityId => KitInstanceId.ToString();
 }
 
 public sealed class ReconcileKitCommandValidator : AbstractValidator<ReconcileKitCommand>

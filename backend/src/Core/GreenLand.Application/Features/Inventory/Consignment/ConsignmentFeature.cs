@@ -200,6 +200,8 @@ public sealed record RemoveConsignmentLineCommand(Guid AgreementId, Guid LineId)
 
     public string EntityName => "ConsignmentAgreement";
 
+    public string? EntityId => AgreementId.ToString();
+
     public Guid DocumentId => AgreementId;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ConsignmentAgreement;
@@ -246,6 +248,8 @@ public sealed record ActivateConsignmentAgreementCommand(Guid Id)
 
     public string EntityName => "ConsignmentAgreement";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ConsignmentAgreement;
@@ -285,6 +289,8 @@ public sealed record SuspendConsignmentAgreementCommand(Guid Id)
 
     public string EntityName => "ConsignmentAgreement";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ConsignmentAgreement;
@@ -320,6 +326,8 @@ public sealed record TerminateConsignmentAgreementCommand(Guid Id, string? Reaso
     public string PermissionCode => "inventory:consignment:write";
 
     public string EntityName => "ConsignmentAgreement";
+
+    public string? EntityId => Id.ToString();
 
     public Guid DocumentId => Id;
 
@@ -372,6 +380,8 @@ public sealed record MarkLotConsignedCommand(Guid StockLotId, Guid AgreementId)
     public string PermissionCode => "inventory:consignment:write";
 
     public string EntityName => "StockLot";
+
+    public string? EntityId => StockLotId.ToString();
 
     public Guid DocumentId => AgreementId;
 
@@ -494,6 +504,8 @@ public sealed record InvoiceConsignmentConsumptionCommand(Guid Id, string Suppli
 
     public string EntityName => "ConsignmentConsumption";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ConsignmentConsumption;
@@ -534,6 +546,8 @@ public sealed record SettleConsignmentConsumptionCommand(Guid Id)
 
     public string EntityName => "ConsignmentConsumption";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ConsignmentConsumption;
@@ -570,6 +584,8 @@ public sealed record DisputeConsignmentConsumptionCommand(Guid Id, string Reason
     public string PermissionCode => "inventory:consignment:settle";
 
     public string EntityName => "ConsignmentConsumption";
+
+    public string? EntityId => Id.ToString();
 
     public Guid DocumentId => Id;
 

@@ -234,6 +234,8 @@ public sealed record RemoveProcedureBomLineCommand(Guid TemplateId, int VersionN
     public string PermissionCode => "inventory:procedure-templates:write";
 
     public string EntityName => "ProcedureBomLine";
+
+    public string? EntityId => LineId.ToString();
 }
 
 public sealed class RemoveProcedureBomLineCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -275,6 +277,8 @@ public sealed record PublishProcedureTemplateVersionCommand(Guid TemplateId, int
     public string PermissionCode => "inventory:procedure-templates:publish";
 
     public string EntityName => "ProcedureTemplateVersion";
+
+    public string? EntityId => TemplateId.ToString();
 }
 
 /// <summary>

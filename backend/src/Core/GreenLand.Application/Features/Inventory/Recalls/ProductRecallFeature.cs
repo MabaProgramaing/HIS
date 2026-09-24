@@ -129,6 +129,8 @@ public sealed record ActivateProductRecallCommand(Guid Id, IReadOnlyList<Guid>? 
     public string PermissionCode => "inventory:recalls:activate";
 
     public string EntityName => "ProductRecall";
+
+    public string? EntityId => Id.ToString();
 }
 
 /// <summary>
@@ -258,6 +260,8 @@ public sealed record CloseProductRecallCommand(Guid Id, string? ClosureNote, str
     public string PermissionCode => "inventory:recalls:activate";
 
     public string EntityName => "ProductRecall";
+
+    public string? EntityId => Id.ToString();
 }
 
 /// <summary>
@@ -341,6 +345,8 @@ public sealed record CancelProductRecallCommand(Guid Id) : ICommand<Result>, IRe
     public string PermissionCode => "inventory:recalls:activate";
 
     public string EntityName => "ProductRecall";
+
+    public string? EntityId => Id.ToString();
 }
 
 /// <summary>

@@ -236,6 +236,8 @@ public sealed record ReleaseStockReservationCommand(Guid Id) : ICommand<Result>,
 
     public string EntityName => "StockReservation";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockReservation;
@@ -289,6 +291,8 @@ public sealed record ConvertReservationToIssueCommand(
     public string PermissionCode => "inventory:reservations:write";
 
     public string EntityName => "StockReservation";
+
+    public string? EntityId => Id.ToString();
 
     public IEnumerable<Guid?> WarehouseIds => [DestinationWarehouseId];
 

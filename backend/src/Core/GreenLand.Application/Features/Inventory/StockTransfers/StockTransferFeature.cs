@@ -191,6 +191,8 @@ public sealed record ApproveStockTransferCommand(Guid Id, bool Approved)
 
     public string EntityName => "StockTransfer";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockTransfer;
@@ -232,6 +234,8 @@ public sealed record DispatchStockTransferCommand(Guid Id, IReadOnlyList<Dispatc
     public string PermissionCode => "inventory:transfers:write";
 
     public string EntityName => "StockTransfer";
+
+    public string? EntityId => Id.ToString();
 
     public Guid DocumentId => Id;
 
@@ -379,6 +383,8 @@ public sealed record ReceiveStockTransferCommand(Guid Id, IReadOnlyList<ReceiveL
 
     public string EntityName => "StockTransfer";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockTransfer;
@@ -488,6 +494,8 @@ public sealed record ResolveTransferDiscrepancyCommand(
 
     public string EntityName => "StockTransferLine";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockTransfer;
@@ -575,6 +583,8 @@ public sealed record CloseStockTransferCommand(Guid Id) : ICommand<Result>, IReq
     public string PermissionCode => "inventory:transfers:write";
 
     public string EntityName => "StockTransfer";
+
+    public string? EntityId => Id.ToString();
 
     public Guid DocumentId => Id;
 

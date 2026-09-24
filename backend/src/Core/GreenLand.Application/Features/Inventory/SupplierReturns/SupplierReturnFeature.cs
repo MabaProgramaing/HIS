@@ -179,6 +179,8 @@ public sealed record CompleteSupplierReturnCommand(Guid Id) : ICommand<Result>, 
 
     public string EntityName => "SupplierReturn";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.SupplierReturn;
@@ -286,6 +288,8 @@ public sealed record CancelSupplierReturnCommand(Guid Id) : ICommand<Result>, IR
     public string PermissionCode => "inventory:supplier-returns:write";
 
     public string EntityName => "SupplierReturn";
+
+    public string? EntityId => Id.ToString();
 
     public Guid DocumentId => Id;
 

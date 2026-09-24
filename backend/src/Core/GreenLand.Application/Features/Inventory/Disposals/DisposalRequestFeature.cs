@@ -148,6 +148,8 @@ public sealed record SubmitDisposalRequestCommand(Guid Id) : ICommand<Result>, I
 
     public string EntityName => "DisposalRequest";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DisposalRequest;
@@ -186,6 +188,8 @@ public sealed record ApproveDisposalRequestCommand(Guid Id) : ICommand<Result>, 
     public string PermissionCode => "inventory:disposals:approve";
 
     public string EntityName => "DisposalRequest";
+
+    public string? EntityId => Id.ToString();
 
     public Guid DocumentId => Id;
 
@@ -246,6 +250,8 @@ public sealed record RejectDisposalRequestCommand(Guid Id, string? Reason)
 
     public string EntityName => "DisposalRequest";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DisposalRequest;
@@ -288,6 +294,8 @@ public sealed record RecordDisposalCommand(
     public string PermissionCode => "inventory:disposals:dispose";
 
     public string EntityName => "DisposalRequest";
+
+    public string? EntityId => Id.ToString();
 
     public Guid DocumentId => Id;
 
@@ -389,6 +397,8 @@ public sealed record CancelDisposalRequestCommand(Guid Id) : ICommand<Result>, I
     public string PermissionCode => "inventory:disposals:write";
 
     public string EntityName => "DisposalRequest";
+
+    public string? EntityId => Id.ToString();
 
     public Guid DocumentId => Id;
 

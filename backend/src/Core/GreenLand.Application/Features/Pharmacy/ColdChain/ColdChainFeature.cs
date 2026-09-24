@@ -334,6 +334,8 @@ public sealed record RecordColdChainDecisionCommand(
     public string PermissionCode => "pharmacy:cold-chain:decide";
 
     public string EntityName => "ColdChainReview";
+
+    public string? EntityId => ColdChainReviewId.ToString();
 }
 
 public sealed class RecordColdChainDecisionCommandValidator : AbstractValidator<RecordColdChainDecisionCommand>
