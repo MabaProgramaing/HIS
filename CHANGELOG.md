@@ -3,6 +3,53 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-214 · The pharmacy-locations list and detail screens load · 2026-09-25
+
+**Both endpoints returned a 500 on every request.** `GET /api/v{version}/pharmacy/locations` and
+`GET .../locations/{id}` share one projection, and it did not translate, so neither screen has ever
+shown a row. Nothing under `tests/` had executed either query — the only reason a defect this total
+survived. Everything that touched pharmacy locations read the entity back instead.
+
+### What the failure actually was
+
+Not the warehouse join the original report named. The projection builds a **positional record**, and a
+positional constructor compiles to a `NewExpression` whose `Members` collection is **null** — an
+anonymous type's is not, which is why the same shape works everywhere it projects into one. EF has
+nothing to bind a member access on the projected row back to, so the handlers' own
+`OrderBy(l => l.FulfillmentPriority)` and `FirstOrDefault(l => l.Id == id)` — applied to the *result*
+of the projection — failed to translate and took the whole query down with them.
+
+The `(object)`-boxed join quoted in the report is EF's rendering of the expression tree inside the failure
+message, not the cause. The join, the four `DefaultIfEmpty` left joins and the owned `PersonName` read
+across one of them **all translate perfectly well on their own** — each was checked in isolation. A test
+keeps the real cause executable: a one-table select into a positional record, no join in sight, fails
+identically, and will start passing if a future EF learns the pushdown.
+
+### The fix, which is a move rather than a rewrite
+
+`Project` now takes the caller's already filtered and ordered `IQueryable<PharmacyLocation>`. Both
+handlers put every `Where`, the ordering and the id lookup on the **entity**, and project **once, last**.
+
+**The single-query shape is kept deliberately**, because the projection's doc comment gives the reason —
+*"so a screen never has to fan out per row to name the warehouse it points at"* — and replacing the joins
+with per-row lookups would have traded a broken screen for a slow one. Two tests hold that: the list
+sends **one** SQL command at one row and still one at twenty, and the detail screen sends one.
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Features/Pharmacy/Locations/PharmacyLocationFeature.cs`
+- `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/PharmacyLocationProjectionTests.cs` (new, 10 tests)
+
+No migration, no DTO change, no change to `PharmacyRoutingService`. The three routing fields HIS-198 added
+to the DTO simply start being reported now that the query runs. The left joins are asserted to still
+behave: a location with no storage location and no responsible pharmacist comes back **with nulls rather
+than disappearing**, which an inner join would have made look like success.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the task's filter → **27 passed, 0
+failed, 0 skipped** (17 before). **Checked by mutation**: reverting the handler change fails **9 of the
+10** new tests — the survivor is the one that documents the cause and is independent of the fix by
+design.
+
 ## HIS-210 · An out-of-date prescription leaves the active list · 2026-09-25
 
 **Dispensing was never affected, and this entry does not claim otherwise.** The refill gate is
