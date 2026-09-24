@@ -61,6 +61,21 @@ public sealed class PharmacyAuthorizationsController(ISender sender) : Controlle
     /// <summary>The reason the request is going back -- what the requester has to add.</summary>
     public sealed record ReturnPharmacyAuthorizationRequestBody(string Reason);
 
+    /// <summary>
+    /// Withdraws a request the caller raised. Only the requester may; a reviewer rejects instead.
+    /// </summary>
+    [HttpPost("{id:guid}/cancel")]
+    public async Task<IActionResult> Cancel(
+        Guid id, CancelPharmacyAuthorizationRequestBody body, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new CancelPharmacyAuthorizationRequestCommand(id, body.Reason), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Why the request is being withdrawn -- a cancelled authorization has to be explicable.</summary>
+    public sealed record CancelPharmacyAuthorizationRequestBody(string Reason);
+
     /// <summary>Sets a restriction aside now; the review is raised behind it.</summary>
     [HttpPost("emergency-override")]
     public async Task<IActionResult> EmergencyOverride(

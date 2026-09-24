@@ -491,6 +491,96 @@ public sealed class ReturnPharmacyAuthorizationRequestCommandHandler(
     }
 }
 
+// ---- Withdraw --------------------------------------------------------------------------------
+
+/// <summary>
+/// Withdraws a request the caller raised (HIS-209).
+///
+/// <para>
+/// <b>Why this existed nowhere.</b> <c>PharmacyAuthorizationRequest.Cancel</c> was written and had zero
+/// callers, so a request could never be taken back — while twenty-odd other entities in this codebase
+/// (<c>Cheque</c>, <c>ClinicalOrder</c>, <c>Admission</c>, <c>Encounter</c>, <c>SurgeryCase</c> …) each
+/// have a dedicated cancel command. This was the one member of a uniform convention missing its handler.
+/// </para>
+///
+/// <para>
+/// <b>Who may withdraw: the requester, and only the requester.</b> The pharmacy requirements name
+/// <c>Cancelled</c> as a state (§2 state list) but say nothing about who may reach it, so the answer is
+/// not available to read — and the narrow reading is the safe one. A reviewer who wants a request gone
+/// already has <c>Reject</c>, which records a decision; letting a reviewer <i>withdraw</i> instead would
+/// let a refusal be recorded as though the requester had thought better of it.
+/// </para>
+///
+/// <para>
+/// The permission is <c>pharmacy:authorizations:request</c> — the grant that lets somebody raise a
+/// request in the first place. Taking your own request back is part of raising it, not a separate power,
+/// so no new code was invented. Holding the grant is not enough on its own: the handler also checks that
+/// the caller <i>is</i> the requester.
+/// </para>
+/// </summary>
+public sealed record CancelPharmacyAuthorizationRequestCommand(Guid RequestId, string Reason)
+    : ICommand<Result>, IRequirePermission, IAuditableAction
+{
+    public string PermissionCode => "pharmacy:authorizations:request";
+
+    public string EntityName => "PharmacyAuthorizationRequest";
+
+    public string? EntityId => RequestId.ToString();
+
+    public string? Summary => "Authorization request withdrawn by its requester";
+}
+
+public sealed class CancelPharmacyAuthorizationRequestCommandValidator : AbstractValidator<CancelPharmacyAuthorizationRequestCommand>
+{
+    public CancelPharmacyAuthorizationRequestCommandValidator()
+    {
+        RuleFor(x => x.RequestId).NotEmpty();
+        RuleFor(x => x.Reason).NotEmpty().MaximumLength(2000);
+    }
+}
+
+public sealed class CancelPharmacyAuthorizationRequestCommandHandler(
+    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ICurrentUserService currentUser, IDateTimeProvider clock)
+    : IRequestHandler<CancelPharmacyAuthorizationRequestCommand, Result>
+{
+    public async Task<Result> Handle(CancelPharmacyAuthorizationRequestCommand request, CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId is not { } userId)
+            return Result.Failure(Error.Unauthorized("Auth.Unauthenticated", "The current user could not be identified."));
+
+        var authorization = await dbContext.PharmacyAuthorizationRequests
+            .FirstOrDefaultAsync(r => r.Id == request.RequestId, cancellationToken);
+
+        if (authorization is null)
+            return Result.Failure(Error.NotFound("PharmacyAuthorization.NotFound", "The requested authorization does not exist."));
+
+        // Requester-only, and checked here rather than in the entity: the entity records who withdrew a
+        // request, and who is *allowed* to is an application policy that could reasonably differ by
+        // deployment. A reviewer who wants this request gone rejects it, which records a decision.
+        if (authorization.RequestedByUserId != userId)
+        {
+            return Result.Failure(Error.Forbidden(
+                "PharmacyAuthorization.NotTheRequester",
+                "Only the person who raised a request may withdraw it; a reviewer rejects it instead."));
+        }
+
+        try
+        {
+            authorization.Cancel(clock.UtcNow, userId, request.Reason);
+        }
+        catch (InvalidOperationException ex)
+        {
+            // The entity refuses an already-decided request rather than no-opping (HIS-209), so a caller
+            // is told its withdrawal did not happen instead of being given a success that changed nothing.
+            return Result.Failure(Error.Conflict("PharmacyAuthorization.NotWithdrawable", ex.Message));
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+}
+
 // ---- Queries ---------------------------------------------------------------------------------
 
 /// <summary>Requests raised by the current user, or against one order, newest first.</summary>

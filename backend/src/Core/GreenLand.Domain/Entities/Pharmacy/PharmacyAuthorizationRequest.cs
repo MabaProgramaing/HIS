@@ -243,13 +243,44 @@ public sealed class PharmacyAuthorizationRequest : AuditableEntity
         WorkflowRequestVersion = null;
     }
 
-    public void Cancel(DateTimeOffset at)
+    /// <summary>
+    /// Withdraws the request (HIS-209). Records who withdrew it and why, and raises
+    /// <see cref="PharmacyAuthorizationCancelledDomainEvent"/>.
+    ///
+    /// <para>
+    /// <b>It does NOT route through <see cref="Decide"/>, and must not start.</b> <c>Decide</c> enforces
+    /// spec §47 — <i>"the person who raised a request cannot decide it"</i> — by throwing when the actor is
+    /// the requester. A withdrawal is precisely the case where the requester acts on their own request, so
+    /// routing it through <c>Decide</c> would throw on the main path. The three fields are set directly
+    /// instead, the way <see cref="Return"/> nulls its own three afterwards.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>An already-decided request is refused rather than silently ignored (HIS-209).</b> This used to
+    /// open <c>if (IsDecided) return;</c>, so withdrawing an approved authorization did nothing and told
+    /// nobody. Every sibling in this codebase throws instead — <c>Cheque.Cancel</c>, <c>ClinicalOrder.Cancel</c>
+    /// — and for a controlled-substance authorization a withdrawal that silently does not happen is the
+    /// worst of the three possible answers: the caller believes the request is gone and it is still live.
+    /// </para>
+    /// </summary>
+    public void Cancel(DateTimeOffset at, Guid cancelledByUserId, string reason)
     {
         if (IsDecided)
-            return;
+            throw new InvalidOperationException($"A request in status '{Status}' can no longer be withdrawn.");
+
+        if (cancelledByUserId == Guid.Empty)
+            throw new ArgumentException("The person withdrawing a request is required.", nameof(cancelledByUserId));
+
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new ArgumentException("A withdrawal is recorded with its reason.", nameof(reason));
 
         Status = PharmacyAuthorizationStatus.Cancelled;
         DecidedAt = at;
+        DecidedByUserId = cancelledByUserId;
+        DecisionReason = reason.Trim();
+
+        AddDomainEvent(new PharmacyAuthorizationCancelledDomainEvent(
+            Id, Kind.ToString(), cancelledByUserId, PharmacyOrderId, MedicationConceptId));
     }
 
     /// <summary>

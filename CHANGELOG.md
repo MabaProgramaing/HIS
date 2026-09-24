@@ -3,6 +3,78 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-209 · A pharmacy authorization can be withdrawn, and the record says who and why · 2026-09-25
+
+`PharmacyAuthorizationRequest.Cancel` was written and had **zero callers** — so a request could never be
+taken back. Meanwhile the same codebase has a dedicated cancel command for **twenty-odd** entities:
+`Cheque`, `CustomerPayment`, `JournalEntry`, `Admission`, `ClinicalOrder`, `Encounter`,
+`SurgeryCase`, `Referral` and the rest. **This was the one member of a uniform convention missing its
+handler**, which is what makes it an oversight rather than a design choice.
+
+### The obvious fix is wrong, and a test now says so permanently
+
+`Return` and `Reject` both route through the private `Decide(…)`, which captures the actor and the
+reason. Routing `Cancel` through it — the tidy-looking change — **throws on the main path**, because
+`Decide` enforces spec §47:
+
+```csharp
+if (decidedByUserId is { } decider && decider == RequestedByUserId)
+    throw new ArgumentException("The person who raised a request cannot decide it.", …);
+```
+
+**A withdrawal is exactly the case where the requester acts on their own request.** The fields are set
+directly instead, and `TheRequesterCanWithdrawTheirOwnRequest_AndTheRecordSaysWhoAndWhy` is the standing
+guard against somebody later "simplifying" it.
+
+### Who may withdraw: the requester, and only the requester
+
+The pharmacy requirements list `Cancelled` among the states an approval-sensitive record may reach, but
+**say nothing about who may reach it** — so the answer is not available to read, and the narrow reading
+is the safe one.
+
+It is also the meaningful one: a reviewer who wants a request gone already has `Reject`, which records a
+**decision**. Letting a reviewer withdraw instead would let a refusal be filed as though the requester had
+thought better of it — two different clinical facts collapsed into one.
+
+The permission is the existing `pharmacy:authorizations:request`: taking your own request back is part of
+raising it, not a separate power, so **no new code was invented**. Holding the grant is not sufficient —
+the handler also checks the caller *is* the requester.
+
+### An already-decided request is refused, not quietly ignored
+
+`Cancel` opened `if (IsDecided) return;` — a **silent no-op**. Withdrawing an approved authorization did
+nothing, told nobody, and returned success.
+
+**Changed to a refusal**, for two reasons. Every sibling in this codebase already throws on a terminal
+status (`Cheque.Cancel`, `ClinicalOrder.Cancel`). And for a controlled-substance authorization, a
+withdrawal that silently does not happen is the worst of the three possible answers: the caller believes
+the request is gone while it is still live and still authorizing a dispense. A test asserts the approval
+survives the refused withdrawal.
+
+### Its own domain event
+
+`PharmacyAuthorizationCancelledDomainEvent`, separate from `PharmacyAuthorizationDecidedDomainEvent`.
+That one answers *"was it approved"* and listeners read `Approved` to act; a withdrawal has **no outcome**,
+so folding it in as "not approved" would make a request the requester took back indistinguishable from one
+a reviewer refused.
+
+### Files
+
+- `backend/src/Core/GreenLand.Domain/Entities/Pharmacy/PharmacyAuthorizationRequest.cs`
+- `backend/src/Core/GreenLand.Domain/Events/Pharmacy/PharmacyDomainEvents.cs` (the new event)
+- `backend/src/Core/GreenLand.Application/Features/Pharmacy/Authorization/PharmacyAuthorizationFeature.cs`
+- `backend/src/Presentation/GreenLand.API/Controllers/Pharmacy/PharmacyAuthorizationsController.cs` (`POST {id}/cancel`)
+- `backend/tests/GreenLand.Application.Tests/Features/Workflow/PharmacyAuthorizationWorkflowIntegrationTests.cs` (7 added)
+
+`Decide` and the §47 rule, `Return`/`Reject`/`Approve`, the emergency-override path and `IsDecided` are all
+**untouched**. No migration — `DecidedByUserId` and `DecisionReason` already existed; only the path that
+writes them on a withdrawal is new.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the task's filter → **23 passed, 0
+failed, 0 skipped** (16 before this task). **Checked by mutation**: routing `Cancel` through `Decide` —
+the exact "fix" the task warned against — fails **3 of the 7** new tests, starting with the requester path;
+restored and re-run green.
+
 ## HIS-208 · A paged list returns every row exactly once · 2026-09-24
 
 A page is `ORDER BY … OFFSET … LIMIT …`. When the ordering key is **not unique**, the database may break

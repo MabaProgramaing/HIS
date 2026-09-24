@@ -514,6 +514,37 @@ public sealed class PharmacyAuthorizationDecidedDomainEvent(
 }
 
 /// <summary>
+/// Raised when a pharmacy authorization request is withdrawn by the person who raised it (HIS-209).
+///
+/// <para>
+/// Separate from <see cref="PharmacyAuthorizationDecidedDomainEvent"/> on purpose: that one answers
+/// <i>"was it approved"</i> and a listener reads <c>Approved</c> to act on the outcome. A withdrawal has
+/// no outcome — nobody decided anything — so folding it in as "not approved" would make a request the
+/// requester simply took back look like one a reviewer refused.
+/// </para>
+/// </summary>
+public sealed class PharmacyAuthorizationCancelledDomainEvent(
+    Guid requestId,
+    string kind,
+    Guid cancelledByUserId,
+    Guid? pharmacyOrderId,
+    Guid? medicationConceptId) : IDomainEvent
+{
+    public Guid RequestId { get; } = requestId;
+
+    public string Kind { get; } = kind;
+
+    /// <summary>Who withdrew it. A cancelled controlled-substance authorization must be attributable.</summary>
+    public Guid CancelledByUserId { get; } = cancelledByUserId;
+
+    public Guid? PharmacyOrderId { get; } = pharmacyOrderId;
+
+    public Guid? MedicationConceptId { get; } = medicationConceptId;
+
+    public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
 /// Raised when the take-home supply for a discharge moves between states (spec §30; HIS-095).
 ///
 /// Discharge planning consumes this rather than asking pharmacy: the claim "medication ready" is
