@@ -3,6 +3,60 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-175 · An EMR alert type that no pharmacy rule governs is now named as such, and the guard fails from both ends · 2026-09-24
+
+The last of the nine failures the owner's merge `84b825ff` brought in. The block expected a new
+`CdsRuleKind`; **the measurement says otherwise** — the failing assertion was `Expected: 7, Actual: 6`, and it
+was counting **EMR alert types**, not rule kinds.
+
+### What `main` actually added
+
+`ClinicalAlertType.HighAlertMedication` (commit `3484a302`, *"Close the clinical reference data gaps…"*).
+`CdsRuleKind` still has its twelve members — the guard's *"eight kinds with no alert stream"* assertion passed
+untouched. The EMR's prescribing preflight raises the new type from `MedicationDefinition.IsHighAlert`, and
+**no pharmacy rule kind claims it.**
+
+### Should it have an alert stream? No — and mapping it anywhere would have been a misattribution
+
+**`HighAlertMedication` is deliberately left unmapped, in a sentence a reviewer can disagree with:** pharmacy's
+catalogue has no high-alert rule kind, and the nearest candidates are about something else —
+`Controlled` is narcotics custody, `LookAlike` is confusable names, `Monitoring` is required follow-up — so
+attributing high-alert overrides to one of them would let the governance screen **propose demoting that rule
+on evidence about insulin.**
+
+**The right answer is a `CdsRuleKind.HighAlert` of its own**, which needs an enum member, a default severity in
+the governed catalogue, i18n in both languages, the frontend's union and possibly stored rule rows. That is a
+task, not a line, and it is out of this one's scope (*"any other CDS behaviour"*). **The guard is the wrong
+place to fix it** — a guard that invented the mapping would make the gap invisible, which is the exact failure
+mode it exists to prevent.
+
+### The guard now fails from both ends, which is the actual fix
+
+`CdsAlertTypeMap` already named the rule kinds with no alert stream, *"because 'not in the dictionary' and 'we
+forgot' look identical to the next reader"*. **It named only one end of a join between two enums with no
+foreign key**, so a rule kind nobody classified failed loudly and an **alert type nobody claimed** surfaced as
+an arithmetic mismatch — `Expected: 7, Actual: 6` — rather than as a sentence naming it.
+
+So there is now a symmetric `WithoutRuleKind` set with its reason, a `HasRuleKind` predicate, and a mirror
+test: *every EMR alert type is either governed by a rule kind or named as governed by none*. The count
+assertion splits the total across the two sets rather than being raised, **so the next alert type added still
+fails here.**
+
+### Files
+
+`Features/Pharmacy/Cds/AlertFatigueFeature.cs` (the named set and the predicate),
+`tests/.../Features/Pharmacy/AlertFatigueTests.cs` (the split count and the mirror test). **No migration.**
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test tests/GreenLand.Application.Tests -c Release --no-build --filter
+"FullyQualifiedName~CdsAlertFatigue"` — **Failed: 0, Passed: 8, Skipped: 0** (was Failed: 1, Passed: 6). The
+wider `AlertFatigue|CdsDemotion` set: **18 passed, 0 failed.**
+
+**And all three guards the merge broke, together: `MigrationBaseline|PermissionCoverage|CdsAlertFatigue` —
+31 passed, 0 failed, 0 skipped. The owner's nine merge-introduced failures are closed.**
+
 ## HIS-174 · The first-dose sweep declares how it is authorised, and the answer that would have looked right was an off switch · 2026-09-24
 
 `SweepFirstDosesCommand` carried no authorisation marker of any kind, so `AuthorizationBehavior` let **every

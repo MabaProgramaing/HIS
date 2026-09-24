@@ -64,8 +64,38 @@ public static class CdsAlertTypeMap
         CdsRuleKind.LookAlike,
     };
 
+    /// <summary>
+    /// The EMR alert types that <b>no pharmacy rule kind governs</b> (HIS-175). Named for the same reason
+    /// <see cref="WithoutAlertStream"/> is: "absent from the dictionary" and "nobody classified it" look
+    /// identical, and here the difference decides whether a pharmacist's overrides are counted against the
+    /// right rule or the wrong one.
+    ///
+    /// <para>
+    /// <b><see cref="ClinicalAlertType.HighAlertMedication"/> is not mapped on purpose, and mapping it to
+    /// any existing kind would be a misattribution.</b> The EMR's prescribing preflight raises it from
+    /// <c>MedicationDefinition.IsHighAlert</c>; pharmacy's rule catalogue has no high-alert kind, and the
+    /// nearest candidates are about something else — <see cref="CdsRuleKind.Controlled"/> is narcotics
+    /// custody, <see cref="CdsRuleKind.LookAlike"/> is confusable names, <see cref="CdsRuleKind.Monitoring"/>
+    /// is required follow-up. Attributing high-alert overrides to one of those would let the governance
+    /// screen propose demoting <em>that</em> rule on evidence about insulin.
+    /// </para>
+    ///
+    /// <para>
+    /// The right answer is a <c>CdsRuleKind.HighAlert</c> of its own — an enum member, a default severity in
+    /// the governed catalogue, i18n in both languages, the frontend's union and possibly stored rule rows.
+    /// That is a task rather than a line, and until it lands this set is what keeps the omission visible.
+    /// </para>
+    /// </summary>
+    public static readonly IReadOnlySet<ClinicalAlertType> WithoutRuleKind = new HashSet<ClinicalAlertType>
+    {
+        ClinicalAlertType.HighAlertMedication,
+    };
+
     public static IReadOnlyList<ClinicalAlertType> For(CdsRuleKind kind) =>
         Mapped.TryGetValue(kind, out var types) ? types : [];
+
+    /// <summary>Whether any pharmacy rule kind claims this EMR alert type's overrides.</summary>
+    public static bool HasRuleKind(ClinicalAlertType type) => Mapped.Values.Any(types => types.Contains(type));
 
     /// <summary>Whether coded override reasons can exist for this kind at all.</summary>
     public static bool HasAlertStream(CdsRuleKind kind) => Mapped.ContainsKey(kind);

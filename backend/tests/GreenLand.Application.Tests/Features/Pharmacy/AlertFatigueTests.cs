@@ -73,13 +73,40 @@ public class CdsAlertFatigueRuleTests
             Assert.Empty(CdsAlertTypeMap.For(kind));
         }
 
-        // And the four that do have one, with every EMR alert type accounted for exactly once.
+        // And the four that do have one, with every EMR alert type accounted for exactly once -- either
+        // mapped to a rule kind, or named as governed by none.
         var mapped = Enum.GetValues<CdsRuleKind>().Where(CdsAlertTypeMap.HasAlertStream).ToList();
         Assert.Equal(4, mapped.Count);
 
         var types = mapped.SelectMany(CdsAlertTypeMap.For).ToList();
-        Assert.Equal(Enum.GetValues<ClinicalAlertType>().Length, types.Count);
         Assert.Equal(types.Count, types.Distinct().Count());
+
+        // HIS-175: main added ClinicalAlertType.HighAlertMedication and no pharmacy rule kind governs it.
+        // The count is split rather than raised, so the next alert type added still fails here.
+        Assert.Equal(
+            Enum.GetValues<ClinicalAlertType>().Length,
+            types.Count + CdsAlertTypeMap.WithoutRuleKind.Count);
+
+        foreach (var type in CdsAlertTypeMap.WithoutRuleKind)
+        {
+            Assert.False(CdsAlertTypeMap.HasRuleKind(type));
+            Assert.DoesNotContain(type, types);
+        }
+    }
+
+    [Fact]
+    public void EveryEmrAlertType_IsEitherGovernedByARuleKindOrNamedAsGovernedByNone()
+    {
+        // The mirror of the test below, in the other direction (HIS-175). The map is a join between two
+        // enums with no foreign key, so it rots from BOTH ends: a new CdsRuleKind nobody classified, and a
+        // new ClinicalAlertType nobody claimed. Only the first end was guarded, which is why an alert type
+        // arriving from main surfaced as an arithmetic mismatch rather than as a sentence naming it.
+        foreach (var type in Enum.GetValues<ClinicalAlertType>())
+        {
+            Assert.True(
+                CdsAlertTypeMap.HasRuleKind(type) ^ CdsAlertTypeMap.WithoutRuleKind.Contains(type),
+                $"{type} is neither governed by a CDS rule kind nor named as governed by none.");
+        }
     }
 
     [Fact]
