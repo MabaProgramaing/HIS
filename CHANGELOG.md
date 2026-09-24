@@ -3,6 +3,65 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-205 · A mis-recorded medication administration has a remedy · 2026-09-24
+
+A recorded outcome is never rewritten — `EnsurePending()` refuses any second outcome, and that is right.
+`CreateCorrection()` is the sanctioned alternative, producing a new row that points at the one it
+supersedes and leaves it untouched.
+
+**It had zero call sites — none in `backend/src`, none in `backend/tests`.** So a mis-recorded
+administration had **no remedy of any kind**: rewriting correctly forbidden, correcting unreachable. A wrong
+nurse, a wrong time, or a Given charted against a dose that was actually refused stayed in the clinical
+record permanently.
+
+Meanwhile `MedicationProfileCompletenessFeature` walks `CorrectsAdministrationId` to the root with a
+`visited` set against cycles — **careful defensive code for a chain nothing could create.**
+
+### Two steps, not one — the entity had already decided, with a reason
+
+The correction starts `Scheduled` and carries no outcome; the corrector records it through the ordinary
+given/not-given commands. That is not inherited by accident. The entity says so and says why — *"one way of
+recording an outcome rather than a second, weaker one — and it is why this factory does not take an
+outcome"* — and `CreateCorrection()` **takes no parameters**, so one-call would mean changing an entity
+this task must not change.
+
+The laboratory sibling corrects in one call because **a lab correction *is* the new value**. An
+administration's outcome is a separate clinical act somebody has to perform, so it is recorded the way
+every other one is.
+
+### Who may correct: anyone holding `emr:mar:write`
+
+Not the original nurse only. The error is usually found by somebody else — the next shift, or whoever
+notices it was charted against the wrong patient — and requiring the originator would leave a wrong record
+wrong whenever that person is off shift, **which is the harm this task exists to remove**.
+
+Attribution is not weakened by that, and the tests say so: the new row is `Scheduled` with no
+`AdministeredBy`, so **whoever records its outcome is recorded as having done so**. Nobody can put words
+in another nurse's mouth, and the original row still says what it always said.
+
+### A correction may itself be corrected
+
+The entity documents the chain as transitive and the profile reader already resolves it to the root.
+Forbidding chains would contradict both — and would mean a correction that was *itself* mis-recorded had no
+remedy, **reintroducing this very defect one link along**.
+
+The limit comes from the entity rather than the handler: a correction whose outcome has not been recorded
+yet is `Scheduled`, and a `Scheduled` row has nothing to correct. Both the chain and its limit are tested.
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Features/Emr/MedicationAdministrations/Commands/` — command, validator, handler
+- `backend/src/Presentation/GreenLand.API/Controllers/Emr/MedicationAdministrationsController.cs` — `POST {id}/corrections`
+- `backend/tests/GreenLand.Application.Tests/Features/Emr/MedicationAdministrationCorrectionTests.cs` (new, 9 tests)
+
+The entity, `EnsurePending`, `MedicationProfileCompletenessFeature` and the laboratory path are all
+**untouched** — the first three are correct and the last is the model. No migration.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the task's filter over
+`GreenLand.Application.Tests` → **25 passed, 0 failed, 0 skipped** (16 before this task), and over
+`GreenLand.Domain.Tests` → **9 passed, 0 failed, 0 skipped**. **Checked by mutation**: making the handler
+return the original instead of a correction fails **6 of the 9** new tests; restored and re-run green.
+
 ## HIS-204 · The production CORS policy is not a developer's laptop · 2026-09-24
 
 ```csharp
