@@ -295,6 +295,13 @@ try
         recurringJobManager.AddOrUpdate<GreenLand.Application.Features.Pharmacy.Dispensing.ReleaseExpiredPharmacyReservationsJob>(
             "pharmacy-release-expired-reservations", job => job.RunAsync(CancellationToken.None), Cron.Hourly());
 
+        // Pharmacy (HIS-210) -- a prescription whose validity window has closed leaves the active list.
+        // Daily rather than hourly: the window closes on a date boundary, so a shorter interval could not
+        // find anything the previous run missed. Dispensing is unaffected either way -- the refill gate
+        // reads the date, not the status.
+        recurringJobManager.AddOrUpdate<GreenLand.Application.Features.Pharmacy.Outpatient.ExpireOutpatientPrescriptionsJob>(
+            "pharmacy-expire-outpatient-prescriptions", job => job.RunAsync(CancellationToken.None), Cron.Daily());
+
         // Pharmacy (spec §11; HIS-076) -- the replenishment worklist is recalculated overnight, so the
         // first pharmacist in reads this morning's stock rather than yesterday's arithmetic.
         recurringJobManager.AddOrUpdate<GreenLand.Application.Features.Pharmacy.Replenishment.PharmacyReplenishmentRecommendationJob>(

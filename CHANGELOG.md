@@ -3,6 +3,65 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-210 · An out-of-date prescription leaves the active list · 2026-09-25
+
+**Dispensing was never affected, and this entry does not claim otherwise.** The refill gate is
+**date-derived**: `OutpatientRefillRules.Evaluate` returns `RefillBlockReason.Expired` from
+`today > validUntil` **before it looks at the status at all**. A prescription past its window already
+could not be filled, and the pharmacist already saw the right sentence. **There was no patient-safety
+hole here.**
+
+### What was wrong
+
+`OutpatientPrescription.Expire()` was the only writer of `OutpatientPrescriptionStatus.Expired` and
+**nothing called it**. Two consequences, one of them visible to a pharmacist:
+
+1. The active-prescriptions list filters the **stored status**, so a prescription stayed in it forever
+   after its window closed — a list that grows without bound, showing entries guaranteed to refuse at
+   the counter.
+2. `Expired` was **unreachable in the database**. No row could hold it, so any query on it was empty by
+   construction and `Cancel()`'s `Active or Expired` branch could only ever match `Active`.
+
+### The sweep, ported rather than designed
+
+`ExpireOutpatientPrescriptionsJob` is the shape of `ReleaseExpiredPharmacyReservationsJob` next door:
+a Hangfire job registered in `Program.cs` and `DependencyInjection.cs`, one bounded query, one save, a
+count in the log, and a `try/catch` so a sweep failure never takes the host down.
+
+**Daily rather than hourly**, unlike the reservation sweep: a validity window closes on a date boundary,
+so a shorter interval could not find anything the previous run missed.
+
+Idempotent twice over — the query selects only closed-window `Active` rows, and `Expire()` keeps its own
+`if (Status is Active)` guard — so a second run changes nothing and a `Completed` or `Cancelled`
+prescription is never touched.
+
+### The read side too, and why that is not a second authority
+
+The sweep alone leaves a gap: between the window closing at midnight and the job firing, a prescription
+still reads `Active` and would still be listed as fillable. So the `OpenOnly` filter is now bounded by
+`ValidUntil` as well as by status — the sibling estate's own answer, where a scheduled job advances the
+stored value **and** the read reconciles what the job has not reached yet.
+
+**This does not make the status a competing source of truth for whether a fill is allowed.** It makes
+the *list* agree with the authority that already decides that: the date. A prescription excluded from
+the list is exactly one the counter would have refused.
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Features/Pharmacy/Outpatient/ExpireOutpatientPrescriptionsJob.cs` (new)
+- `backend/src/Core/GreenLand.Application/Features/Pharmacy/Outpatient/OutpatientPrescriptionFeature.cs` (the read bound)
+- `backend/src/Core/GreenLand.Application/DependencyInjection.cs`, `backend/src/Presentation/GreenLand.API/Program.cs`
+- `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/OutpatientPrescriptionExpirySweepTests.cs` (new, 8 tests)
+
+The refill gate and everything in `DispenseFeature` are **untouched**, and a regression test asserts the
+refill decision is still date-derived — a prescription past its window is refused as `Expired` *even while
+its status is still* `Active`, which is the state every such prescription is in between the window closing
+and the sweep running. No migration.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the task's filter → **21 passed, 0
+failed, 0 skipped** (14 before this task). **Checked by mutation**: disabling the `Expire()` call fails **3
+of the 8** new tests; restored and re-run green.
+
 ## HIS-209 · A pharmacy authorization can be withdrawn, and the record says who and why · 2026-09-25
 
 `PharmacyAuthorizationRequest.Cancel` was written and had **zero callers** — so a request could never be

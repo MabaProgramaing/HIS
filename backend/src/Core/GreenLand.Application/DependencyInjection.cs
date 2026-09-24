@@ -236,6 +236,7 @@ public static class DependencyInjection
             GreenLand.Application.Features.Pharmacy.Dispensing.IPharmacyReservationService,
             GreenLand.Application.Features.Pharmacy.Dispensing.PharmacyReservationService>();
         services.AddScoped<GreenLand.Application.Features.Pharmacy.Dispensing.ReleaseExpiredPharmacyReservationsJob>();
+        services.AddScoped<GreenLand.Application.Features.Pharmacy.Outpatient.ExpireOutpatientPrescriptionsJob>();
 
         services.AddSingleton<IBankStatementParser, CsvBankStatementParser>();
 

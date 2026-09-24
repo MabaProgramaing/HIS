@@ -70,7 +70,7 @@ public class OutpatientPrescriptionTests : IDisposable
 
     private CheckRefillEligibilityQueryHandler EligibilityHandler() => new(_fixture.DbContext, RefillGate());
 
-    private OutpatientPrescriptionsQueryHandler PrescriptionsHandler() => new(_fixture.DbContext, Policies());
+    private OutpatientPrescriptionsQueryHandler PrescriptionsHandler() => new(_fixture.DbContext, Policies(), _clock);
 
     // ---- The rules on their own -------------------------------------------------------------
 

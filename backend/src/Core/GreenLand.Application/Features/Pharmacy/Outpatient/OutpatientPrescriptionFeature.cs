@@ -319,7 +319,7 @@ public sealed class OutpatientPrescriptionsQueryValidator : AbstractValidator<Ou
 }
 
 public sealed class OutpatientPrescriptionsQueryHandler(
-    IApplicationDbContext dbContext, IOutpatientDispensingPolicyResolver policies)
+    IApplicationDbContext dbContext, IOutpatientDispensingPolicyResolver policies, IDateTimeProvider clock)
     : IRequestHandler<OutpatientPrescriptionsQuery, Result<IReadOnlyList<OutpatientPrescriptionDto>>>
 {
     public async Task<Result<IReadOnlyList<OutpatientPrescriptionDto>>> Handle(
@@ -336,7 +336,19 @@ public sealed class OutpatientPrescriptionsQueryHandler(
             query = query.Where(p => p.PharmacyOrderId == orderId);
 
         if (request.OpenOnly)
-            query = query.Where(p => p.Status == OutpatientPrescriptionStatus.Active);
+        {
+            // Bounded by the date as well as the status (HIS-210). The sweep advances Active -> Expired
+            // daily, so between runs a prescription whose window closed at midnight would still read
+            // Active and appear here -- an entry guaranteed to refuse at the counter.
+            //
+            // This does NOT make the status a second authority on whether a fill is allowed; it makes the
+            // LIST agree with the authority that already decides that. RefillBlock checks
+            // today > validUntil before it looks at the status at all, so a prescription excluded here
+            // is exactly one the counter would have refused.
+            var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+
+            query = query.Where(p => p.Status == OutpatientPrescriptionStatus.Active && p.ValidUntil >= today);
+        }
 
         // Newest first by validity, then by id: SQLite cannot order by a DateTimeOffset, and
         // ValidFrom is a DateOnly, so this ordering holds on both providers.
