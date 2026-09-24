@@ -23,6 +23,7 @@ public sealed class ListDisciplinaryActionsQueryHandler(IApplicationDbContext db
                 a.SuspensionEndDate,
                 a.Status.ToString(),
                 a.HrApprovedBy,
+                a.HrApprovedByUserId,
                 a.HrApprovedAt,
                 a.HrRejectionReason,
                 a.IssuedAt,

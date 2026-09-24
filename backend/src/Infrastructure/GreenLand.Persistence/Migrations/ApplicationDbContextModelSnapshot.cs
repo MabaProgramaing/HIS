@@ -12895,6 +12895,9 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<Guid?>("HrApprovedByUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("HrRejectionReason")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");

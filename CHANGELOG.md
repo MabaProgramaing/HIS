@@ -3,6 +3,62 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-179 · The HR approver of a disciplinary action is now the person who approved it · 2026-09-24
+
+`ApproveDisciplinaryActionByHrCommand` took `string ApprovedBy` — **the approver's name, typed by whoever
+called the endpoint.** The handler passed it to the entity unchanged, and the validator asked only that it
+be non-empty and at most 200 characters. **Any caller holding `hr:disciplinary:write` could record any
+person as having signed off a disciplinary action**, and the audit row would agree with them.
+
+That is not a missing field. It is a **supplied** one, which is the worse half of the same problem: the
+record was not empty, it was confidently wrong. And `DisciplinaryAction`'s own doc comment promised *"real
+HR sign-off"* — the word "real" was the only thing asserting the control.
+
+### Assigned, not validated
+
+Twelve HR commands carry an `ApproverId` on the wire and have `ApproverIdentityBehavior` refuse it when it
+is not the caller's own. That closes the hole, and it was the obvious thing to copy. **This does the
+stronger thing instead: the field is gone from the command**, and the handler reads the approver from
+`ICurrentUserService` at the point of use.
+
+The difference matters because a validated client-supplied actor is still a client-supplied actor — the
+behaviour's own doc comment lists the callers that bypass the pipeline by design, and every one of them is
+a place where the field could be filled in by hand. A field that does not exist cannot be filled in.
+
+### What happens to rows approved before this
+
+**Nothing, deliberately.** `HrApprovedBy` (the typed name) is kept and `HrApprovedByUserId` is added
+alongside it as a nullable column; **there is no backfill**, because a free-text name cannot be resolved to
+a user id without guessing, and a guessed approver is exactly the defect being fixed. Nothing writes the
+name column any more, so **which of the two fields is populated tells a reader which era a row belongs
+to** — and the old rows are precisely the ones whose approver cannot be trusted. Both fields are on the
+list DTO for that reason.
+
+### Files
+
+- `backend/src/Core/GreenLand.Domain/Entities/Hr/DisciplinaryAction.cs` — `ApproveByHr(Guid, DateTimeOffset)`;
+  a `Guid` so "whatever name was typed" is not expressible in the signature either.
+- `.../ApproveDisciplinaryActionByHr/{Command,Handler,Validator}.cs` — the parameter is gone; the handler
+  takes `ICurrentUserService` and refuses an unauthenticated caller rather than storing `Guid.Empty`.
+- `backend/src/Presentation/.../DisciplinaryCasesController.cs` — the approve route takes **no body**;
+  `ApproveActionRequest(string ApprovedBy)` is deleted.
+- `.../DisciplinaryActionDto.cs`, `ListDisciplinaryActionsQueryHandler.cs` — the read side returns both.
+- `frontend/his-hr/src/app/disciplinary-cases/*` — the **free-text "Approved by" box is removed** (it was
+  the surface the defect was reachable through); the confirm step stays, because a disciplinary sign-off
+  should not be one stray click. New key `disciplinaryCases.detail.approveAsSignedIn` in both catalogues.
+- `backend/tests/GreenLand.Application.Tests/Features/Hr/DisciplinaryManagement/DisciplinaryHrApprovalAttributionTests.cs`
+  — new. Two different authenticated callers approve two actions and the stored approvers differ; a
+  removed parameter proves almost nothing on its own.
+
+Migration: `20260924024547_DisciplinaryActionHrApproverUserId` — one nullable `uuid` column on
+`hr.DisciplinaryActions`. Migrations folder **247,281 → 299,244 lines across 9 files (49.9 % of the
+600,000 budget, headroom 300,756)**, under the 500,000 squash trigger.
+
+Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; `dotnet test` filtered `Disciplinary` →
+**5 passed, 0 failed, 0 skipped** in the Application tests and **35 passed, 0 failed, 0 skipped** in the
+Domain tests; migration guards `Migration` → 21 passed, 0 failed, 0 skipped;
+`nx run-many -t lint test build -p his-hr` green.
+
 ## HIS-178 · Every FHIR read route leaves a trace, and a whole-chart export says that it was one · 2026-09-24
 
 HIS-152 gave the FHIR door an audit trail and reported five routes done. **There were fourteen query

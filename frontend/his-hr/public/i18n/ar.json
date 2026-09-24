@@ -5319,7 +5319,7 @@
       "rejected": "مرفوض",
       "appeal": "استئناف",
       "appealOutcome": "نتيجة الاستئناف",
-      "approvedBy": "معتمد من قبل",
+      "approveAsSignedIn": "سيتم تسجيلك كمعتمد الموارد البشرية.",
       "confirm": "تأكيد",
       "reason": "السبب",
       "appealReason": "سبب الاستئناف",

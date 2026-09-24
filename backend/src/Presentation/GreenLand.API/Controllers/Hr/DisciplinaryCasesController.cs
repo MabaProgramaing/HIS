@@ -39,8 +39,6 @@ public sealed class DisciplinaryCasesController(ISender sender) : ControllerBase
     public sealed record ActionRequest(
         DisciplinaryActionType ActionType, string Description, DateOnly? SuspensionStartDate, DateOnly? SuspensionEndDate);
 
-    public sealed record ApproveActionRequest(string ApprovedBy);
-
     public sealed record RejectActionRequest(string Reason);
 
     public sealed record AppealActionRequest(string Reason);
@@ -117,10 +115,15 @@ public sealed class DisciplinaryCasesController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// HR sign-off. Takes no body (HIS-179): the approver is the authenticated caller, and the
+    /// <c>ApproveActionRequest(string ApprovedBy)</c> this route used to accept let the caller name somebody
+    /// else as the approver of a disciplinary action.
+    /// </summary>
     [HttpPut("actions/{actionId:guid}/approve")]
-    public async Task<IActionResult> ApproveAction(Guid actionId, [FromBody] ApproveActionRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> ApproveAction(Guid actionId, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new ApproveDisciplinaryActionByHrCommand(actionId, request.ApprovedBy), cancellationToken);
+        var result = await sender.Send(new ApproveDisciplinaryActionByHrCommand(actionId), cancellationToken);
         return result.ToActionResult(this);
     }
 

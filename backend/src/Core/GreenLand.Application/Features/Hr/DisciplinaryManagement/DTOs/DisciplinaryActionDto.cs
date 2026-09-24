@@ -8,7 +8,11 @@ public sealed record DisciplinaryActionDto(
     DateOnly? SuspensionStartDate,
     DateOnly? SuspensionEndDate,
     string Status,
+    /// <param name="HrApprovedBy">Historical only — the typed name, for actions approved before HIS-179.</param>
+    /// <param name="HrApprovedByUserId">The approving user, for actions approved since. Exactly one of the
+    /// two is populated on an approved action, and which one says whether the approver can be trusted.</param>
     string? HrApprovedBy,
+    Guid? HrApprovedByUserId,
     DateTimeOffset? HrApprovedAt,
     string? HrRejectionReason,
     DateTimeOffset? IssuedAt,
