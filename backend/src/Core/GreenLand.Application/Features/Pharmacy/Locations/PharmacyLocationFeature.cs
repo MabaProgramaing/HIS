@@ -32,7 +32,19 @@ public sealed record PharmacyLocationDto(
     bool AllowsCompounding,
     int FulfillmentPriority,
     bool IsActive,
-    bool ReservesAllVerifiedOrders);
+    bool ReservesAllVerifiedOrders,
+    // The routing configuration (HIS-091/HIS-076), readable since HIS-198. PharmacyRoutingService has
+    // always read these; until now nothing could write them, so it read the same empty answer every time.
+    Guid? AfterHoursFallbackLocationId,
+    bool RequiresAfterHoursOverrideReason,
+    Guid? SupplyingWarehouseId);
+
+// The week is deliberately NOT on this DTO. It backs a list screen, and a collection projection inside
+// this multi-join query does not translate; loading each location's week here would also be the per-row
+// fan-out the warehouse labels above are joined to avoid. A screen that needs the week reads the location.
+
+/// <summary>A day's window as a caller supplies it.</summary>
+public sealed record PharmacyLocationHoursInput(DayOfWeek Day, TimeOnly OpensAt, TimeOnly ClosesAt);
 
 // ---- Queries ---------------------------------------------------------------------------------
 
@@ -85,7 +97,10 @@ internal static class PharmacyLocationProjection
             location.AllowsCompounding,
             location.FulfillmentPriority,
             location.IsActive,
-            location.ReservesAllVerifiedOrders);
+            location.ReservesAllVerifiedOrders,
+            location.AfterHoursFallbackLocationId,
+            location.RequiresAfterHoursOverrideReason,
+            location.SupplyingWarehouseId);
 }
 
 public sealed class ListPharmacyLocationsQueryHandler(IApplicationDbContext dbContext)
@@ -195,7 +210,21 @@ public sealed record SavePharmacyLocationCommand(
     bool AllowsHazardous,
     bool AllowsCompounding,
     int FulfillmentPriority,
-    bool ReservesAllVerifiedOrders = false) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    bool ReservesAllVerifiedOrders = false,
+    // HIS-198. Four setters on PharmacyLocation had callers only in tests/, so after-hours routing was
+    // implemented, read by PharmacyRoutingService in production, and impossible to switch on: the fallback
+    // query matched nothing, the fallback branch was never taken, the override-reason flag was always
+    // false, and the weekly-hours collection was always empty. The entity's own comment is the
+    // indictment -- "an order queued at a locked door at 3 a.m. is worse than one nobody routed."
+    //
+    // Null means LEAVE AS IS for all four, so a caller that does not yet send them cannot silently clear
+    // a configured fallback. Clearing is still expressible, and by the domain's own convention:
+    // SetAfterHoursFallback and SetSupplyingWarehouse both read Guid.Empty as "no value", so passing
+    // Guid.Empty clears. An EMPTY weekly-hours list clears the week; a null one leaves it alone.
+    Guid? AfterHoursFallbackLocationId = null,
+    bool? RequiresAfterHoursOverrideReason = null,
+    Guid? SupplyingWarehouseId = null,
+    IReadOnlyList<PharmacyLocationHoursInput>? WeeklyHours = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "pharmacy:locations:write";
 
@@ -216,6 +245,17 @@ public sealed class SavePharmacyLocationCommandValidator : AbstractValidator<Sav
         RuleFor(x => x.FulfillmentPriority).InclusiveBetween(1, 1000);
         RuleFor(x => x.OpensAt).NotNull().When(x => !x.OperatesAroundTheClock && x.ClosesAt is not null);
         RuleFor(x => x.ClosesAt).NotNull().When(x => !x.OperatesAroundTheClock && x.OpensAt is not null);
+        RuleForEach(x => x.WeeklyHours).ChildRules(window =>
+        {
+            window.RuleFor(w => w.Day).IsInEnum();
+            // The same rule the entity states: opening and closing at the same minute is not a day's hours.
+            // A window whose end is before its start is legitimate -- it spans midnight.
+            window.RuleFor(w => w.ClosesAt).NotEqual(w => w.OpensAt)
+                .WithMessage("Opening and closing at the same minute is not a day's hours.");
+        });
+        RuleFor(x => x.WeeklyHours)
+            .Must(hours => hours is null || hours.Select(w => w.Day).Distinct().Count() == hours.Count)
+            .WithMessage("A day can have only one window.");
     }
 }
 
@@ -275,6 +315,8 @@ public sealed class SavePharmacyLocationCommandHandler(IUnitOfWork unitOfWork, I
                     request.AllowsControlledDrugs, request.AllowsHazardous, request.AllowsCompounding,
                     request.FulfillmentPriority);
                 existing.SetReservesAllVerifiedOrders(request.ReservesAllVerifiedOrders);
+                ApplyRoutingScalars(existing, request);
+                await ReplaceWeeklyHoursAsync(existing, request, cancellationToken);
 
                 await unitOfWork.SaveChangesAsync(cancellationToken);
                 return Result.Success(existing.Id);
@@ -287,8 +329,13 @@ public sealed class SavePharmacyLocationCommandHandler(IUnitOfWork unitOfWork, I
                 request.AllowsControlledDrugs, request.AllowsHazardous, request.AllowsCompounding,
                 request.FulfillmentPriority);
             location.SetReservesAllVerifiedOrders(request.ReservesAllVerifiedOrders);
+            ApplyRoutingScalars(location, request);
 
             await unitOfWork.Repository<PharmacyLocation>().AddAsync(location, cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+
+            // After the insert, so the rows have a location that exists to point at.
+            await ReplaceWeeklyHoursAsync(location, request, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
             return Result.Success(location.Id);
@@ -297,6 +344,71 @@ public sealed class SavePharmacyLocationCommandHandler(IUnitOfWork unitOfWork, I
         {
             return Result.Failure<Guid>(Error.Validation("PharmacyLocation.InvalidRequest", ex.Message));
         }
+    }
+
+    /// <summary>
+    /// Three of the four HIS-091/HIS-076 setters, called the way <c>SetReservesAllVerifiedOrders</c> above
+    /// already is (HIS-198). Each is applied only when the caller supplied it; the domain's own
+    /// <c>Guid.Empty</c> convention is what clears a fallback or a supplying store.
+    ///
+    /// <para>
+    /// The setters refuse a location that is its own fallback, and a pharmacy that requisitions from its
+    /// own store. Both throw <see cref="ArgumentException"/>, which the caller above already maps to a
+    /// validation failure, so those two invariants keep their messages instead of being restated here.
+    /// </para>
+    /// </summary>
+    private static void ApplyRoutingScalars(PharmacyLocation location, SavePharmacyLocationCommand request)
+    {
+        if (request.AfterHoursFallbackLocationId is { } fallbackId)
+            location.SetAfterHoursFallback(fallbackId);
+
+        if (request.RequiresAfterHoursOverrideReason is { } requiresReason)
+            location.SetRequiresAfterHoursOverrideReason(requiresReason);
+
+        if (request.SupplyingWarehouseId is { } supplyingWarehouseId)
+            location.SetSupplyingWarehouse(supplyingWarehouseId);
+    }
+
+    /// <summary>
+    /// Rewrites the week, when the caller supplied one. A null list leaves the existing week alone; an
+    /// empty one clears it, which returns the location to being governed by <c>OpensAt</c>/<c>ClosesAt</c>.
+    ///
+    /// <para>
+    /// Delete-then-insert with a save in between, rather than letting <c>SetWeeklyHours</c>'s
+    /// <c>Clear()</c> stand on its own: <c>PharmacyLocationHours</c> has a <b>filtered unique index on
+    /// (PharmacyLocationId, Day)</b> and the entity soft-deletes, so a removal is an update and the old and
+    /// new rows for the same weekday would collide inside one batch. Same shape, and the same reason, as
+    /// <c>MedicationConceptFeature.ReplaceChildrenAsync</c>.
+    /// </para>
+    ///
+    /// <para>
+    /// The rows are added to the set explicitly as well as handed to the entity: a child whose id is
+    /// assigned in the domain and given to an already-tracked parent is inferred <c>Modified</c>, and its
+    /// insert becomes an UPDATE against a row that is not there.
+    /// </para>
+    /// </summary>
+    private async Task ReplaceWeeklyHoursAsync(
+        PharmacyLocation location, SavePharmacyLocationCommand request, CancellationToken cancellationToken)
+    {
+        if (request.WeeklyHours is not { } weeklyHours)
+            return;
+
+        var existingHours = await dbContext.PharmacyLocationHours
+            .Where(h => h.PharmacyLocationId == location.Id)
+            .ToListAsync(cancellationToken);
+
+        if (existingHours.Count > 0)
+        {
+            dbContext.PharmacyLocationHours.RemoveRange(existingHours);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+
+        var replacement = weeklyHours
+            .Select(w => PharmacyLocationHours.Create(location.Id, w.Day, w.OpensAt, w.ClosesAt))
+            .ToList();
+
+        location.SetWeeklyHours(replacement);
+        dbContext.PharmacyLocationHours.AddRange(replacement);
     }
 }
 

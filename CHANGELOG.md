@@ -3,6 +3,66 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-198 · After-hours routing can be switched on · 2026-09-24
+
+Four setters on `PharmacyLocation` — the after-hours fallback, the override-reason flag, the weekly hours
+and the supplying store — were called **only from `tests/`**, and every property behind them is
+private-set. Meanwhile `PharmacyRoutingService` reads all four **in production**:
+
+- `Where(l => l.AfterHoursFallbackLocationId is not null)` — a query whose result was always empty,
+- four `Include(l => l.Hours)` over an always-empty collection,
+- a fallback branch that could never be taken,
+- `RequiresAfterHoursOverrideReason`, always false.
+
+The entity's own comment is the indictment: *"Null means there is nowhere to fall back to … an order
+queued at a locked door at 3 a.m. is worse than one nobody routed."* **Every order was queued at the
+locked door**, because the fallback could not be configured.
+
+### The wiring
+
+The four fields are carried on `SavePharmacyLocationCommand` and applied beside the
+`SetReservesAllVerifiedOrders` call that was already there — one of five was wired, now five of five.
+
+**Null means leave as is**, as in HIS-201, so a caller that does not yet send them cannot silently clear a
+configured fallback. **Clearing stays expressible by the domain's own convention**: `SetAfterHoursFallback`
+and `SetSupplyingWarehouse` both already read `Guid.Empty` as *no value*, so passing `Guid.Empty` clears;
+an empty weekly-hours list clears the week and returns the location to `OpensAt`/`ClosesAt`.
+
+### The week needs a two-phase write, and that is not incidental
+
+`PharmacyLocationHours` has a **filtered unique index on `(PharmacyLocationId, Day)`** and the entity
+soft-deletes, so a removal is an update: replacing Monday 08:00–16:00 with Monday 10:00–18:00 collides
+inside one batch. The handler deletes, saves, then inserts — the same shape and the same reason as
+`MedicationConceptFeature.ReplaceChildrenAsync`. The new rows are also added to the set explicitly,
+because a child whose id is assigned in the domain and handed to a tracked parent is inferred `Modified`
+and its insert becomes an UPDATE against a row that is not there.
+
+### A pre-existing defect this uncovered and did NOT fix
+
+**`ListPharmacyLocationsQuery` does not translate at all.** Its warehouse join boxes both keys to
+`object` (`outerKeySelector: p => (object)p.WarehouseId`), and EF refuses the expression. **No test has
+ever executed this query** — the only reference to it in `backend/tests` is the file added here, which is
+how it surfaced. It is outside this task's scope (the command, its validator and its handler), so it is
+recorded rather than repaired, and the new tests read back off the entity instead.
+
+The three scalar fields were still added to `PharmacyLocationDto` so the query reports them once it runs.
+The week is deliberately **not** on that DTO: it backs a list screen, and loading each location's week
+there is the per-row fan-out the warehouse labels are joined to avoid.
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Features/Pharmacy/Locations/PharmacyLocationFeature.cs`
+- `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/PharmacyLocationRoutingConfigurationTests.cs` (new, 12 tests)
+
+`PharmacyRoutingService` is **untouched** — it was correct, and was reading configuration that could not
+exist. Which location should be whose fallback is an operational decision and **no default map is**
+**shipped**. No migration: all four columns and the hours table already existed.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the task's filter → **27 passed, 0
+failed, 0 skipped** (15 before this task). **Checked by mutation**: disabling the fallback wiring fails **4
+of the 12** new tests, including the end-to-end one where routing sends a closed location's order to its
+fallback; restored and re-run green.
+
 ## HIS-202 · The chart's pharmacy-status read is reachable, and a guard makes the next one impossible · 2026-09-24
 
 `GetPharmacyStatusForPatientQuery` demanded `emr:medication-orders:read`. **No seed row has ever
