@@ -150,6 +150,12 @@ export const appRoutes: Route[] = [
         path: 'destruction',
         loadComponent: () => import('./destruction/destruction.page').then((m) => m.DestructionPage),
       },
+      // Alert fatigue and the demotion proposals raised from it (HIS-168), beside the rule catalogue
+      // it governs rather than under reports: the numbers exist to be acted on.
+      {
+        path: 'cds/alert-fatigue',
+        loadComponent: () => import('./cds/alert-fatigue.page').then((m) => m.AlertFatiguePage),
+      },
       {
         path: 'destruction/waste-report',
         loadComponent: () => import('./destruction/waste-report.page').then((m) => m.WasteReportPage),

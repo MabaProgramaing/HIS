@@ -91,6 +91,7 @@ export class PharmacyNavComponent {
     // Ordinary waste, not the controlled chain below it (HIS-167): a controlled medication is refused
     // by these endpoints on purpose, and the two are reported to different people.
     { key: 'nav.destruction', icon: 'pi-trash', routerLink: '/destruction' },
+    { key: 'nav.alertFatigue', icon: 'pi-bell-slash', routerLink: '/cds/alert-fatigue' },
     { key: 'nav.wasteReport', icon: 'pi-chart-bar', routerLink: '/destruction/waste-report' },
     { key: 'nav.custody', icon: 'pi-lock', routerLink: '/controlled/custody' },
     // The legally required period statement (HIS-116), beside the custody chain it reports on.

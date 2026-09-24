@@ -407,7 +407,7 @@ import { DestructionService } from './destruction.service';
         }
 
         <ng-template #footer>
-          <p-button [text]="true" [label]="'common.close' | translate" (onClick)="close()" />
+          <p-button [text]="true" [label]="'destruction.close' | translate" (onClick)="close()" />
         </ng-template>
       </p-dialog>
     </gl-app-shell-layout>

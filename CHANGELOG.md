@@ -3,6 +3,66 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-168 · Alert fatigue gets its screen: which alerts are being overridden, and the proposals to quieten them · 2026-09-24
+
+Four endpoints — `GET /pharmacy/cds/alert-fatigue`, `GET|POST /pharmacy/cds/demotions`,
+`POST /pharmacy/cds/demotions/{id}/decide` — existed with no page. The evidence that a safety alert is being
+overridden 95 % of the time was measurable and unreadable.
+
+### What shipped
+
+One page, `/cds/alert-fatigue`, carrying all four routes, because they are one argument: **the rollup** says
+which alerts pharmacists are overriding, **a proposal** says what should be done about one, and **a decision**
+settles it. Split across screens, the evidence would be read in one place and acted on in another — which is
+how a governance record ends up with proposals nobody can trace to numbers.
+
+### A kind with no data is not a kind with an override rate of zero
+
+The backend distinguishes them (`hasData: false`, `overrideRate: null`, and it refuses to propose a demotion
+for such a kind). The page prints "no data" rather than a nought, and says how many kinds are in each group
+without ever summing them. **Collapsing the two would make every unused rule a demotion candidate** — a rule
+nobody has triggered is not a rule nobody minds.
+
+The "how this reads" column shows **the server's own explanation string**, not a re-derivation. A second
+opinion computed in the client could disagree with the numbers printed beside it.
+
+### Maker-checker: surfaced, because the backend records it but does not enforce it
+
+The block asked for the proposer to be visible at the moment of deciding, and said to report it rather than
+invent a distinction the backend does not make. What is actually there:
+
+- **The record distinguishes them.** `CdsDemotionProposal` carries `proposedByUserId`/`proposedByName` and
+  `decidedByUserId`/`decidedByName`, and notes are required for both answers.
+- **The rule does not.** `CdsDemotionProposal.Decide` checks only that the proposal is open, that a decider
+  is named, and that notes were given. **It does not refuse a self-decision** — unlike journal entries, where
+  HIS-157 made exactly that refusal explicit.
+
+So the page names the proposer in the decision dialog and **warns** when the two are the same person, and the
+decision still goes through. Blocking it in the client would be a rule this page invented, invisible to every
+other caller of the same endpoint.
+
+### Two smaller decisions
+
+**A proposal sends no evidence.** The server re-measures it, because a proposal whose numbers came from a form
+is a proposal whose numbers can be typed. A test asserts the request body carries no counts.
+
+**The form opens on an option that is genuinely quieter** than what is in force, and mirrors the aggregate's
+own `IsQuieter` rule so a proposal that cannot succeed is not offered. The server still decides.
+
+### Files
+
+New: `cds/alert-fatigue.page.ts`/`.scss`, `cds/alert-fatigue.spec.ts` (13 cases). Changed:
+`cds/cds.models.ts` (the fatigue and proposal types, `isQuieter`), `cds/cds.service.ts` (the four routes),
+`app.routes.ts`, `shared/pharmacy-nav.component.ts`, `public/i18n/en.json` and `ar.json` — which also gain
+the `destruction.close` label HIS-167's dialog referenced as a key that did not exist. **No backend change.**
+
+### Verified
+
+`npx nx run-many -t lint test build -p his-pharmacy` — lint **all files pass**, **32 suites / 158 tests
+passed, 0 failed**, production build succeeded. The new stylesheet went **43 bytes over** the 4 kB budget on
+first build and was trimmed under it rather than added to the nine pages already warning; **none of the three
+stylesheets added by HIS-167 and HIS-168 appears in that list.**
+
 ## HIS-167 · A pharmacist can now run a controlled-waste destruction end to end from the app · 2026-09-24
 
 Seven endpoints under `/pharmacy/destruction` existed, were tested, and **had no page at all** — a search of

@@ -89,7 +89,8 @@
     "controlledStatement": "CD statement",
     "formularyCommittee": "P&T committee",
     "destruction": "Destruction",
-    "wasteReport": "Waste report"
+    "wasteReport": "Waste report",
+    "alertFatigue": "Alert fatigue"
   },
   "navGroup": {
     "overview": "Overview",
@@ -3123,7 +3124,8 @@
       "FailedInspection": "Failed inspection",
       "OpenedUnused": "Opened, unused",
       "Other": "Other"
-    }
+    },
+    "close": "Close"
   },
   "waste": {
     "title": "Waste report",
@@ -3142,5 +3144,55 @@
     "separateCounts": "Controlled stock is counted separately and is never added into the waste totals: the two are destroyed under different rules and reported to different people.",
     "none": "Nothing was destroyed in this period.",
     "loadError": "The waste report could not be loaded."
+  },
+  "fatigue": {
+    "title": "Alert fatigue",
+    "subtitle": "Which alerts pharmacists are overriding, and the proposals to show them more quietly.",
+    "threshold": "Override rate at or above",
+    "minimumFires": "Minimum fires",
+    "measuredAt": "Measured at",
+    "rulesWithData": "Kinds with data",
+    "rulesWithoutData": "Kinds with no data",
+    "candidates": "Demotion candidates",
+    "kind": "Kind",
+    "shownAs": "Shown as",
+    "fires": "Fired",
+    "overridden": "Overridden",
+    "overrideRate": "Override rate",
+    "commonestReason": "Commonest reason",
+    "reading": "How this reads",
+    "interruptive": "Interruptive",
+    "quiet": "Not interruptive",
+    "noData": "No data",
+    "noRows": "Nothing to report for this period.",
+    "propose": "Propose a demotion",
+    "proposedSeverity": "Show it as",
+    "stillInterruptive": "Still interrupt the pharmacist",
+    "notQuieter": "A demotion has to be quieter than what is in force. Choose a lower severity, or turn off the interruption.",
+    "evidenceRemeasured": "The evidence is measured by the server when the proposal is raised, not taken from this form — a proposal whose numbers can be typed is not evidence.",
+    "proposals": "Demotion proposals",
+    "openOnly": "Undecided only",
+    "noProposals": "No demotion proposals.",
+    "change": "Change",
+    "evidence": "Evidence",
+    "proposedBy": "Proposed by",
+    "decidedBy": "Decided by",
+    "decide": "Decide",
+    "accept": "Accept",
+    "decline": "Decline",
+    "decisionNotes": "Reason for the decision",
+    "decisionNotesHint": "Recorded against the rule version this creates. Somebody will read it in a year.",
+    "decidingOwn": "This is your own proposal. The system permits you to decide it; a second pair of eyes is the point of the record.",
+    "proposedToast": "Proposal raised.",
+    "acceptedToast": "Accepted — a new rule version was cut.",
+    "declinedToast": "Declined.",
+    "loadError": "The alert-fatigue report could not be loaded.",
+    "actionError": "That could not be done.",
+    "statuses": {
+      "Proposed": "Undecided",
+      "Accepted": "Accepted",
+      "Declined": "Declined",
+      "Withdrawn": "Withdrawn"
+    }
   }
 }
