@@ -1032,6 +1032,22 @@ public static class IdentitySeeder
     /// PharmacyRoleModelTests asserts every pharmacy code is either reachable from a baseline role
     /// or listed here.
     /// </summary>
+    /// <summary>
+    /// Every permission this seeder creates, in one place so it can be checked (HIS-202).
+    ///
+    /// <para>
+    /// It was an inline <c>Concat</c> chain inside the seeding method, which meant a guard asserting that
+    /// every demanded permission exists would have had to write the chain out a second time -- and a second
+    /// copy of a list is a list that can disagree with the first. <c>GetPharmacyStatusForPatientQuery</c>
+    /// demanded <c>emr:medication-orders:read</c>, a code nothing here creates, and was therefore 403 for
+    /// every user including Administrator; <c>DemandedPermissionCodeSeedingTests</c> is what makes that
+    /// impossible to merge again, and it reads this property.
+    /// </para>
+    /// </summary>
+    internal static IEnumerable<(string Code, string Description)> PermissionCatalog =>
+        ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions).Concat(HrPermissions).Concat(InventoryPermissions)
+            .Concat(BillingPermissions).Concat(AuditLogPermissions).Concat(WorkflowPermissions).Concat(PharmacyPermissions);
+
     internal static readonly string[] IntentionallyUnassignedPharmacyPermissions =
     [
         // Verifying an order although a required patient parameter is stale (HIS-055): a documented
@@ -1155,10 +1171,8 @@ public static class IdentitySeeder
         CancellationToken cancellationToken = default)
     {
         var existingCodes = await dbContext.Permissions.Select(p => p.Code).ToListAsync(cancellationToken);
-        var catalog = ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions).Concat(HrPermissions).Concat(InventoryPermissions)
-            .Concat(BillingPermissions).Concat(AuditLogPermissions).Concat(WorkflowPermissions).Concat(PharmacyPermissions);
 
-        var missingPermissions = catalog
+        var missingPermissions = PermissionCatalog
             .Where(p => !existingCodes.Contains(p.Code))
             .Select(p => Permission.Create(p.Code, p.Description))
             .ToList();

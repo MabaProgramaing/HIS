@@ -3,6 +3,66 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-202 · The chart's pharmacy-status read is reachable, and a guard makes the next one impossible · 2026-09-24
+
+`GetPharmacyStatusForPatientQuery` demanded `emr:medication-orders:read`. **No seed row has ever
+created that code.** `AuthorizationBehavior` has no bypass and no administrator exception, so the
+permission could be granted to nobody and **every call was refused for every user** — including
+Administrator, which receives every permission the catalogue creates and could not receive one that was
+never in it.
+
+What that cost: the feature is the *return leg* of prescribing. Its own comment says a prescriber *"had no
+way to see whether their order had been verified, queried or dispensed without phoning."* The return leg
+was built and then 403 for everybody.
+
+### Which side was wrong, settled from the spec and from the code beside it
+
+**The spec does not create a distinct permission for this read, and the block's suggested alternative code
+was the wrong one.** §41 of the pharmacy requirements is *Billing, Insurance and Revenue Integration* —
+the citation in the query's own comment does not point at a permissions rule. The governing sentences are
+in §2 and §47:
+
+> **EMR ownership:** EMR owns patient clinical record, medication orders as clinical intent where
+> configured, allergies/problems/diagnoses and administration record context. *(§2)*
+
+> Permission-based access by **pharmacy function**, facility/location and medication/control class. …
+> Patient medication data visible only when clinical/business relationship and role permit it. *(§47)*
+
+This is not a pharmacy function; it is an EMR chart read of **patient medication data**. And the decisive
+precedent is one folder away: `ListMedicationOrdersForPatient` — the same patient, the same medication
+orders, the same chart — demands `emr:medications:read`, *"View patient medication history."*
+
+So the query now demands that. **Not the `emr:orders:read` the task proposed**: that guards
+`ListClinicalOrdersForPatient` and the order sets, and a medication order is a separate entity from a
+clinical order here.
+
+**A new code was rejected on purpose.** A caller who cannot list the orders has nothing to line these
+statuses up against, so a separate grant would gate nothing while creating a second permission covering
+one read.
+
+### The guard that makes it the last one
+
+`DemandedPermissionCodeSeedingTests` reflects over every `IRequirePermission` request in the Application
+assembly and asserts its code exists in the seeder's catalogue. It is `PermissionCoverageTests` next door
+turned the other way round: that one asserts every request declares **how** it is authorized, this one that
+the code it names **can exist**. Both derive their subject by reflection rather than from a hand-kept list.
+
+To let it read the catalogue without writing the eight-way `Concat` out a second time — a second copy of a
+list being a list that can disagree — the seeder now exposes `PermissionCatalog` and seeds from it.
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Features/Emr/MedicationOrders/Queries/GetPharmacyStatusForPatient/GetPharmacyStatusForPatientQuery.cs`
+- `backend/src/Infrastructure/GreenLand.Persistence/Seed/IdentitySeeder.cs` (the catalogue, nameable)
+- `backend/tests/GreenLand.Application.Tests/Common/Behaviors/DemandedPermissionCodeSeedingTests.cs` (new)
+
+No migration, no role-assignment change, and `AuthorizationBehavior` is untouched.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the task's filter → **5 passed, 0
+failed, 0 skipped**; the seeder and role guards → **28 passed, 0 skipped**. **Checked by mutation**:
+putting the old code back fails the new guard with the exact message *"emr:medication-orders:read
+(demanded by …GetPharmacyStatusForPatientQuery)"*; restored and re-run green.
+
 ## HIS-201 · A cold-chain transit breach can be flagged, because the allowance can now be set · 2026-09-24
 
 `MedicationConcept.SetStorageRules` had exactly one caller and it was in `tests/`. So
