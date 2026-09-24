@@ -3,6 +3,91 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-181 · Taking the inventory lock outside a transaction now fails loudly instead of protecting nothing · 2026-09-24
+
+`IInventoryConcurrencyLock` said *"Must be called from inside an open DB transaction — the lock is
+released automatically when that transaction ends."* The implementation checked nothing. **The comment was
+the whole control.**
+
+### Why four lines, when nothing was broken
+
+**Nothing was broken, and that is stated first.** Measured this cycle: **37 lock acquisitions across 22
+files** — 33 direct `AcquireAsync` calls (one of them inside HIS-162’s `AcquireAllAsync` ordering
+helper), plus the 4 handler sites that go through that helper. All are reached through MediatR commands;
+`TransactionBehavior` wraps every `IBaseCommand`; and the only two `ISkipTransaction` implementors are
+`LoginCommand` and `RefreshAccessTokenCommand`, neither of which touches inventory. No `AcquireAsync` sits
+in a query handler, a hosted service or a background job.
+
+*(The task block measured 35 across 20 files and TASKS.md’s prose said 36. The difference is HIS-162’s
+ordering helper, which landed after that count was taken; the shape of the answer is unchanged.)*
+
+What makes the guard worth it is **the shape of the failure if that stops being true**.
+`pg_advisory_xact_lock` outside an explicit transaction runs in its own implicit one, so it **acquires and
+releases within the same statement**. The call *succeeds*. The caller then walks its read-decide-write
+believing it is serialised and **nothing reports a problem** — no exception, no log line, no failing test.
+The symptom is an occasional overdrawn stock balance under concurrency, the hardest class of bug to
+attribute back to its cause. And the safety is **non-local**: a future command implementing
+`ISkipTransaction` — a reasonable thing to do for work that must survive a rollback — that touches
+inventory anywhere in its handler silently loses the lock, while none of the call sites can see the
+property they depend on.
+
+### The message states the consequence, not the rule
+
+> An inventory concurrency lock must be taken inside a transaction; a transaction-scoped advisory lock
+> taken outside one is released the moment its own statement ends, so it would protect nothing and the
+> caller's read-decide-write would proceed unserialised.
+
+A guard whose message only says *"must be inside a transaction"* reads like ceremony and gets deleted by
+the next person who trips it. **The test asserts the message**, not merely that something was thrown.
+Ported from `MyVilla.Infrastructure/Workflows/ResourceLock.cs`, which guards the same mechanism.
+
+**Both overloads are guarded**, not just the item/warehouse one the task quoted: the single-`bigint`
+record lock added by HIS-161 is a second code path into the same mistake.
+
+### It immediately caught 34 tests whose serialisation was imaginary
+
+Two rounds, both found by running the **whole** project rather than the block’s filter.
+
+**Three, directly.** `ReservationNumberTests.ThePharmacyKey_NoLongerOverflowsTheColumn`,
+`ReservationNumberTests.ReplayingThatKey_FindsTheSameHold_RatherThanPlacingASecond` and
+`ShortageProjectionTests`' reserve helper each called `InventoryStockGateway.ReserveAsync` **directly**,
+so nothing opened the transaction `TransactionBehavior` opens in production.
+
+**Thirty-one more, through one duplicated helper.** Six Postgres-backed query-side classes — consumption
+trend, stock movement by warehouse, top consumed items, the issues list, item movement analysis and
+warehouse shortages — each **built a** `PostInventoryTransactionCommandHandler` **by hand** and called
+`Handle` to seed ledger rows. Eight copies of the same four lines, and every one of them outside a
+transaction.
+
+They were all green, they were all asserting the right things, and **the lock they took protected
+nothing**. The three direct callers now run inside `ExecuteInTransactionAsync`; the eight copies are
+replaced by one helper, `PostgresLedgerPosting.PostLedgerTransactionAsync`, which wraps the post the way
+production wraps the command — so the next read-side test that needs ledger rows cannot reintroduce this
+one convenience method at a time.
+
+**This is the guard paying for itself on the day it landed**, and it sharpens the answer to "was the
+invariant really held everywhere": in production yes, in 34 tests no.
+
+### Files
+
+- `backend/src/Infrastructure/GreenLand.Persistence/InventoryConcurrencyLock.cs` —
+  `EnsureInTransaction()` on both overloads.
+- `backend/tests/.../Features/Inventory/InventoryConcurrencyLockGuardTests.cs` — new. Outside a
+  transaction both overloads throw and the message explains the consequence (SQLite is enough: the guard
+  throws before any SQL is sent); inside one, on real PostgreSQL, nothing changed.
+- `backend/tests/.../Reservations/ReservationNumberTests.cs`,
+  `backend/tests/.../Pharmacy/ShortageProjectionTests.cs` — the three direct call sites.
+- `backend/tests/.../TestDoubles/PostgresLedgerPosting.cs` — new; the one posting helper that gets
+  the transaction right, replacing eight hand-built handlers across six files.
+
+No migration. Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; `dotnet test` filtered
+`InventoryConcurrency|InventoryStock` → **2 passed, 0 failed, 0 skipped**, and the wider
+`Reservation|ConcurrencyLock|ThroughPipeline|OutpatientPrescription|ShortageProjection|InventoryStock` →
+**78 passed, 0 failed, 0 skipped**; and the six repaired classes → **43 passed, 0 failed, 0 skipped**.
+**Checked by mutation**: commenting out both `EnsureInTransaction()`
+calls makes the new test fail and leaves the inside-a-transaction one green, so the mutation hit the
+guard and nothing else.
+
 ## HIS-180 · The approver guard can now see absence, and two approvals that recorded nobody now record somebody · 2026-09-24
 
 `ApproverIdentityCoverageTests` selected its population with

@@ -118,17 +118,31 @@ public class ReservationNumberTests : IAsyncLifetime
         var orderId = Guid.NewGuid();
         var gateway = Gateway();
 
-        var reserved = await gateway.ReserveAsync(
-            new StockReservationRequest(
-                _itemId, _warehouseId, 4m, PharmacyKey(orderId), "PharmacyOrder", orderId),
+        // Inside a transaction because the gateway takes the inventory advisory lock, and HIS-181 made
+        // that a precondition rather than a sentence on an interface. This call used to run outside one,
+        // so the lock it took was released inside its own statement -- the test passed and the
+        // serialisation it appeared to have was imaginary. One transaction around the reserve and the
+        // save is also exactly what TransactionBehavior wraps around the command in production.
+        //
+        // The Result is not the proof: ReserveAsync does not save, so the row has to actually reach
+        // PostgreSQL for the column length to be enforced at all. Before HIS-143 that save threw
+        // 22001: value too long for type character varying(32).
+        var reserved = await _fixture.UnitOfWork.ExecuteInTransactionAsync(
+            async ct =>
+            {
+                var result = await gateway.ReserveAsync(
+                    new StockReservationRequest(
+                        _itemId, _warehouseId, 4m, PharmacyKey(orderId), "PharmacyOrder", orderId),
+                    ct);
+
+                await _fixture.UnitOfWork.SaveChangesAsync(ct);
+
+                return result;
+            },
             CancellationToken.None);
 
         Assert.True(reserved.IsSuccess, reserved.IsFailure ? reserved.FirstError.Message : null);
 
-        // The Result is not the proof: ReserveAsync does not save, so the row has to actually reach
-        // PostgreSQL for the column length to be enforced at all. Before HIS-143 this save threw
-        // 22001: value too long for type character varying(32).
-        await _fixture.UnitOfWork.SaveChangesAsync(CancellationToken.None);
         _fixture.DbContext.ChangeTracker.Clear();
 
         var stored = await _fixture.DbContext.StockReservations.SingleAsync(r => r.Id == reserved.Value);
@@ -143,17 +157,31 @@ public class ReservationNumberTests : IAsyncLifetime
         var orderId = Guid.NewGuid();
         var key = PharmacyKey(orderId);
 
-        var first = await Gateway().ReserveAsync(
-            new StockReservationRequest(_itemId, _warehouseId, 4m, key, "PharmacyOrder", orderId), CancellationToken.None);
+        // Two transactions, because in production these are two commands and TransactionBehavior gives
+        // each its own. The gateway takes the inventory advisory lock, which HIS-181 requires a
+        // transaction for; before that these two calls ran outside one and the lock protected nothing.
+        //
+        // ReserveAsync does not save -- the caller's unit of work does, inside the same transaction.
+        // Without that save the replay queries a row that is still only in the change tracker and places
+        // a second hold, which is the bug this test asserts against.
+        var first = await _fixture.UnitOfWork.ExecuteInTransactionAsync(
+            async ct =>
+            {
+                var result = await Gateway().ReserveAsync(
+                    new StockReservationRequest(_itemId, _warehouseId, 4m, key, "PharmacyOrder", orderId), ct);
 
-        // ReserveAsync does not save -- the caller's unit of work does, the way TransactionBehavior
-        // wraps a command in production. Without this the replay queries a row that is still only in
-        // the change tracker and places a second hold, which is the bug the test is asserting against.
-        await _fixture.UnitOfWork.SaveChangesAsync(CancellationToken.None);
+                await _fixture.UnitOfWork.SaveChangesAsync(ct);
+
+                return result;
+            },
+            CancellationToken.None);
+
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var replay = await Gateway().ReserveAsync(
-            new StockReservationRequest(_itemId, _warehouseId, 4m, key, "PharmacyOrder", orderId), CancellationToken.None);
+        var replay = await _fixture.UnitOfWork.ExecuteInTransactionAsync(
+            ct => Gateway().ReserveAsync(
+                new StockReservationRequest(_itemId, _warehouseId, 4m, key, "PharmacyOrder", orderId), ct),
+            CancellationToken.None);
 
         Assert.True(first.IsSuccess, first.IsFailure ? first.FirstError.Message : null);
         Assert.True(replay.IsSuccess, replay.IsFailure ? replay.FirstError.Message : null);
