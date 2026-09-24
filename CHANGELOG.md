@@ -3,6 +3,87 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-182 · A costed movement now reaches the ledger whoever moved the stock, and a re-driven message can finally post · 2026-09-24
+
+Inventory’s bridge into the general ledger sent `CreateJournalEntryCommand`, which is gated on
+`billing:journal-entries:write`. The in-process publisher re-raises an integration event **inside the
+triggering request’s scope**, so that command ran **as whoever moved the stock**.
+
+### Measured: no seeded role can post to the ledger at all
+
+The block reported that `Storekeeper` holds no `billing:` permission. Parsing every role grant in
+`IdentitySeeder` this cycle gives a blunter answer: **28 seeded roles, and not one holds a single**
+`billing:` **permission** — the 66 billing codes exist in the catalogue and are held by nobody but
+`Administrator`. Three roles can raise a costed movement (`Storekeeper`, `Receiving & QA Inspector`,
+`Inventory Controller`) and **the overlap with journal-entry write is empty**. So the severity is not
+partial: **every costed movement raised by any non-administrator was refused at the ledger door** and
+logged as a rejected posting.
+
+### And the recovery path could never have worked
+
+HIS-155/156 shipped `MarkForRedelivery` as the button for exactly those rows. The dispatcher is a
+`BackgroundService` with no `HttpContext`, and `CurrentUserService.IsAuthenticated` reads
+`HttpContext?.User?.Identity?.IsAuthenticated ?? false` — so **every re-drive failed**
+`Auth.Unauthenticated`, for every message and every user. The row moved to `Pending`, the dispatcher
+picked it up, authorization refused it, and the operator saw the movement still unposted with no new
+information.
+
+### The fix is the pattern this repository already ships
+
+A second, internal command — `CreateSystemJournalEntryCommand` — carrying `ISystemDispatchedRequest` and
+no permission, with the drafting rule underneath it and `CreateJournalEntryCommand` reduced to a
+permission-gated delegator that supplies the caller as the drafter. Exactly the shape of
+`ExpireStaleReservationsCommand` beside `RequestReservationExpirySweepCommand`.
+
+**What was deliberately not done.** Marking `CreateJournalEntryCommand` itself system-dispatched would
+take authorization off the **human** path, which is the opposite of the intent — HIS-157 has just finished
+building maker-checker around it. Granting `Storekeeper` the billing permission would hand warehouse
+staff the ability to write journal entries by hand, which is the separation maker-checker exists for. A
+test asserts the human endpoint **still refuses** a storekeeper with `Auth.Forbidden`.
+
+`CreatedByUserId` is a parameter rather than a read of the current user, and the bridge passes **null**:
+nobody drafted an automated posting, `JournalEntry`’s own doc comment says null is right for a
+system-derived entry, and recording the storekeeper as maker would leave maker-checker comparing an
+approver against a person who never made a decision.
+
+### Why every existing test passed throughout
+
+`InventoryCostToJournalHandlerTests` passes a `RecordingSender` — a double that captures the command and
+returns success **without running the MediatR pipeline**. The refusal happens in `AuthorizationBehavior`,
+which that double replaces. **A test that bypasses the behaviour that refuses the call is the reason this
+shipped**, and that sentence is worth more than the fix. The new tests build the real pipeline and use a
+**storekeeper-shaped principal**; an admin-shaped one (the fake’s default holds every permission) is
+precisely what hid it, and one test keeps that control in place to show the two principals disagreeing.
+
+### Also: a fallback that argued against its own comment
+
+Three lines above the send, the currency fallback ended `?? "USD"` directly beneath a comment rejecting
+*"a hardcoded code that may not even exist in this deployment’s chart of currencies"*. It was also dead:
+it fires only when no base currency is configured, and the handler it feeds refuses that state twice
+over. It now refuses here instead, with the same named reason its six sibling handlers use — because
+"finance has not set up the chart of currencies yet" is a configuration gap to report, not a currency to
+invent.
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Features/Billing/JournalEntries/Commands/CreateSystemJournalEntry/`
+  — new: the system-dispatched command and the handler that now holds the drafting rule.
+- `.../Commands/CreateJournalEntry/CreateJournalEntryCommandHandler.cs` — a delegator that adds the
+  caller as drafter; the command itself is unchanged and still permission-gated.
+- `.../Features/Billing/InventoryPosting/InventoryCostToJournalHandler.cs` — sends the internal command;
+  the `?? "USD"` fallback is gone.
+- `backend/tests/.../InventoryPosting/InventoryCostToJournalAuthorizationTests.cs` — new; the real
+  pipeline, a storekeeper principal, and the dispatcher’s no-HttpContext shape.
+- `backend/tests/.../TestDoubles/RecordingSender.cs` — records the new command, and its doc comment now
+  says what it cannot see.
+
+No migration. Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; `dotnet test` filtered
+`InventoryCostToJournal|Outbox|Authorization` → **60 passed, 0 failed, 0 skipped**, and
+`JournalEntry|PermissionCoverage|Billing` → **381 passed, 0 failed, 0 skipped** (the permission-coverage
+guard is what would object to a request that is neither gated nor declared system-dispatched).
+**Checked by mutation**: pointing the bridge back at `CreateJournalEntryCommand` fails exactly the two
+acceptance tests — the storekeeper one and the re-drive one — and leaves the two control tests green.
+
 ## HIS-181 · Taking the inventory lock outside a transaction now fails loudly instead of protecting nothing · 2026-09-24
 
 `IInventoryConcurrencyLock` said *"Must be called from inside an open DB transaction — the lock is

@@ -1,149 +1,39 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
-using GreenLand.Domain.Entities.Billing;
+using GreenLand.Application.Features.Billing.JournalEntries.Commands.CreateSystemJournalEntry;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Billing.JournalEntries.Commands.CreateJournalEntry;
 
+/// <summary>
+/// The permission-gated entry point for drafting a journal entry. The rule itself lives in
+/// <see cref="CreateSystemJournalEntryCommandHandler"/>, which this supplies with the caller's id as the
+/// drafter (HIS-182).
+/// </summary>
+/// <remarks>
+/// Invokes the inner handler directly rather than dispatching
+/// <see cref="CreateSystemJournalEntryCommand"/> through <c>ISender</c>: this command is already inside the
+/// transaction the pipeline opened for it, and a nested <c>Send</c> would run the pipeline again and begin a
+/// second transaction on the same connection, which EF refuses. Permission is carried by this command; the
+/// inner one deliberately has none, because the postings that use it have no signed-in caller. Same shape as
+/// <c>RequestReservationExpirySweepCommandHandler</c>.
+/// </remarks>
 public sealed class CreateJournalEntryCommandHandler(
-    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider,
+    IRequestHandler<CreateSystemJournalEntryCommand, Result<Guid>> createSystemJournalEntry,
     ICurrentUserService currentUser)
     : IRequestHandler<CreateJournalEntryCommand, Result<Guid>>
 {
-    public async Task<Result<Guid>> Handle(CreateJournalEntryCommand request, CancellationToken cancellationToken)
-    {
-        if (request.Lines.Count == 0)
-            return Result.Failure<Guid>(Error.Validation("JournalEntry.NoLines", "A journal entry must have at least one line."));
-
-        var fiscalPeriodExists = await dbContext.FiscalPeriods.AsNoTracking()
-            .AnyAsync(p => p.Id == request.FiscalPeriodId, cancellationToken);
-
-        if (!fiscalPeriodExists)
-            return Result.Failure<Guid>(Error.Validation("JournalEntry.InvalidFiscalPeriod", "The specified fiscal period does not exist."));
-
-        var accountIds = request.Lines.Select(l => l.AccountId).Distinct().ToList();
-
-        var accounts = await dbContext.Accounts.AsNoTracking()
-            .Where(a => accountIds.Contains(a.Id))
-            .Select(a => new { a.Id, a.IsActive, a.IsPostingAccount, a.Code })
-            .ToListAsync(cancellationToken);
-
-        if (accounts.Count != accountIds.Count)
-            return Result.Failure<Guid>(Error.Validation("JournalEntry.InvalidAccount", "One or more specified accounts do not exist."));
-
-        var nonPostingAccount = accounts.FirstOrDefault(a => !a.IsPostingAccount);
-
-        if (nonPostingAccount is not null)
-            return Result.Failure<Guid>(Error.Validation(
-                "JournalEntry.NotPostingAccount", $"Account '{nonPostingAccount.Code}' is a header account and cannot receive postings."));
-
-        var inactiveAccount = accounts.FirstOrDefault(a => !a.IsActive);
-
-        if (inactiveAccount is not null)
-            return Result.Failure<Guid>(Error.Validation("JournalEntry.InactiveAccount", $"Account '{inactiveAccount.Code}' is deactivated."));
-
-        var currencyCodes = request.Lines.Select(l => l.CurrencyCode.Trim().ToUpperInvariant()).Distinct().ToList();
-
-        var currencies = await dbContext.Currencies.AsNoTracking()
-            .Where(c => currencyCodes.Contains(c.Code))
-            .ToDictionaryAsync(c => c.Code, cancellationToken);
-
-        if (currencies.Count != currencyCodes.Count)
-            return Result.Failure<Guid>(Error.Validation("JournalEntry.InvalidCurrency", "One or more specified currencies do not exist."));
-
-        var baseCurrency = await dbContext.Currencies.AsNoTracking()
-            .FirstOrDefaultAsync(c => c.IsBaseCurrency, cancellationToken);
-
-        if (baseCurrency is null)
-            return Result.Failure<Guid>(Error.Validation("JournalEntry.NoBaseCurrency", "No base currency is configured yet."));
-
-        // For each non-base currency in use, the rate effective on/before the entry date (spec §45
-        // "as-of" lookup, matching how a period-end revaluation or a back-dated entry needs the rate
-        // that was actually in force then, not today's).
-        var nonBaseCurrencyCodes = currencyCodes.Where(code => code != baseCurrency.Code).ToList();
-        var ratesByCurrency = new Dictionary<string, decimal>();
-
-        foreach (var currencyCode in nonBaseCurrencyCodes)
-        {
-            var rate = await dbContext.ExchangeRates.AsNoTracking()
-                .Where(r => r.CurrencyCode == currencyCode && r.EffectiveDate <= request.EntryDate)
-                .OrderByDescending(r => r.EffectiveDate)
-                .Select(r => (decimal?)r.Rate)
-                .FirstOrDefaultAsync(cancellationToken);
-
-            if (rate is null)
-                return Result.Failure<Guid>(Error.Validation(
-                    "JournalEntry.NoExchangeRate", $"No exchange rate for '{currencyCode}' is effective on or before {request.EntryDate}."));
-
-            ratesByCurrency[currencyCode] = rate.Value;
-        }
-
-        var costCenterIds = request.Lines.Where(l => l.CostCenterId is not null).Select(l => l.CostCenterId!.Value).Distinct().ToList();
-
-        if (costCenterIds.Count > 0)
-        {
-            var existingCostCenterCount = await dbContext.BillingCostCenters.AsNoTracking()
-                .CountAsync(c => costCenterIds.Contains(c.Id), cancellationToken);
-
-            if (existingCostCenterCount != costCenterIds.Count)
-                return Result.Failure<Guid>(Error.Validation("JournalEntry.InvalidCostCenter", "One or more specified cost centers do not exist."));
-        }
-
-        var profitCenterIds = request.Lines.Where(l => l.ProfitCenterId is not null).Select(l => l.ProfitCenterId!.Value).Distinct().ToList();
-
-        if (profitCenterIds.Count > 0)
-        {
-            var existingProfitCenterCount = await dbContext.ProfitCenters.AsNoTracking()
-                .CountAsync(p => profitCenterIds.Contains(p.Id), cancellationToken);
-
-            if (existingProfitCenterCount != profitCenterIds.Count)
-                return Result.Failure<Guid>(Error.Validation("JournalEntry.InvalidProfitCenter", "One or more specified profit centers do not exist."));
-        }
-
-        var journalEntry = JournalEntry.Create(
-            id => $"JE-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
-            request.FiscalPeriodId,
-            request.EntryDate,
-            request.Description,
-            request.SourceType,
-            request.SourceId,
-            currentUser.UserId);
-
-        foreach (var line in request.Lines)
-        {
-            var currencyCode = line.CurrencyCode.Trim().ToUpperInvariant();
-            var exchangeRate = currencyCode == baseCurrency.Code ? 1m : ratesByCurrency[currencyCode];
-
-            // No configurable Rounding Engine exists yet (spec §94) -- rounds to the base currency's
-            // own decimal places, away from zero, which is correct for the base-currency case
-            // (rate=1, no rounding actually occurs) and a reasonable default for converted amounts.
-            var baseDebit = Math.Round(line.DebitAmount * exchangeRate, baseCurrency.DecimalPlaces, MidpointRounding.AwayFromZero);
-            var baseCredit = Math.Round(line.CreditAmount * exchangeRate, baseCurrency.DecimalPlaces, MidpointRounding.AwayFromZero);
-
-            try
-            {
-                journalEntry.AddLine(JournalEntryLine.Create(
-                    line.AccountId,
-                    line.DebitAmount,
-                    line.CreditAmount,
-                    currencyCode,
-                    exchangeRate,
-                    baseCurrencyDebitAmount: baseDebit,
-                    baseCurrencyCreditAmount: baseCredit,
-                    line.Description,
-                    line.CostCenterId,
-                    line.ProfitCenterId));
-            }
-            catch (ArgumentException ex)
-            {
-                return Result.Failure<Guid>(Error.Validation("JournalEntry.InvalidLine", ex.Message));
-            }
-        }
-
-        await unitOfWork.Repository<JournalEntry>().AddAsync(journalEntry, cancellationToken);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-
-        return Result.Success(journalEntry.Id);
-    }
+    public Task<Result<Guid>> Handle(CreateJournalEntryCommand request, CancellationToken cancellationToken) =>
+        createSystemJournalEntry.Handle(
+            new CreateSystemJournalEntryCommand(
+                request.FiscalPeriodId,
+                request.EntryDate,
+                request.Description,
+                request.Lines,
+                request.SourceType,
+                request.SourceId,
+                // The maker half of maker-checker (HIS-157). A hand-written entry always has one; this is
+                // the only difference between the two entry points.
+                CreatedByUserId: currentUser.UserId),
+            cancellationToken);
 }

@@ -2,6 +2,7 @@ using System.Globalization;
 using GreenLand.Application.Common.Integration;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Features.Billing.JournalEntries.Commands.CreateJournalEntry;
+using GreenLand.Application.Features.Billing.JournalEntries.Commands.CreateSystemJournalEntry;
 using GreenLand.Application.Features.Inventory.Integration;
 using GreenLand.Domain.Entities.Billing;
 using GreenLand.Domain.Entities.Inventory;
@@ -42,6 +43,16 @@ namespace GreenLand.Application.Features.Billing.InventoryPosting;
 /// <c>Published</c> — and it selects only <c>Pending</c> or <c>Failed</c>. <b>The movement never came
 /// back, so there was nothing for finance to catch up with.</b> The same was true of the rejected-posting
 /// branch below, whose comment promised it would "come back on the next dispatcher sweep"; it would not.
+/// </para>
+///
+/// <para>
+/// <b>And until HIS-182 it reached finance only for an administrator.</b> This handler sent the
+/// permission-gated <c>CreateJournalEntryCommand</c>, and the in-process publisher runs it inside the
+/// triggering request's scope — so the posting was authorized as the person who moved the stock. <b>No
+/// seeded role holds any <c>billing:</c> permission</b>, so every costed movement raised by a storekeeper,
+/// a receiving inspector or an inventory controller was refused at the ledger door and logged as a rejected
+/// posting. It now sends <c>CreateSystemJournalEntryCommand</c>, which carries no permission because no
+/// person initiates it; the finance endpoint keeps its own.
 /// </para>
 ///
 /// <para>
@@ -127,12 +138,40 @@ public sealed class InventoryCostToJournalHandler(
         var currencyCode = movement.CurrencyCode ?? await dbContext.Currencies.AsNoTracking()
             .Where(c => c.IsBaseCurrency)
             .Select(c => c.Code)
-            .FirstOrDefaultAsync(cancellationToken) ?? "USD";
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (currencyCode is null)
+        {
+            // HIS-182: this line used to end "?? \"USD\"", which is exactly the hardcoded code the comment
+            // above rejects. It was dead as well as self-contradictory -- the fallback fires only when no
+            // base currency is configured, and CreateSystemJournalEntryCommandHandler refuses that state
+            // twice over (JournalEntry.InvalidCurrency if USD is not in the chart, JournalEntry.NoBaseCurrency
+            // for the condition itself). Refusing here instead, with the same named reason its six sibling
+            // handlers use, because "finance has not set up the chart of currencies yet" is a configuration
+            // gap to report, not a currency to invent.
+            logger.LogInformation(
+                "No base currency is configured yet; inventory event {EventId} was not journalled.",
+                message.EventId);
+
+            return;
+        }
 
         var description = $"Inventory {movement.Direction.ToString().ToLowerInvariant()}: item {movement.ItemId}";
 
+        // CreateSystemJournalEntryCommand, not CreateJournalEntryCommand, and this is the whole of HIS-182.
+        // The in-process publisher re-raises the event inside the triggering request's scope, so the command
+        // sent from here runs AS WHOEVER MOVED THE STOCK -- and the permission-gated one demands
+        // "billing:journal-entries:write", which no seeded role holds. A storekeeper's costed movement was
+        // refused at the ledger door and recorded as a rejected posting. The re-drive could not recover it
+        // either: the dispatcher is a BackgroundService with no HttpContext, so authorization refused every
+        // retry as unauthenticated, forever.
+        //
+        // CreatedByUserId is left null on purpose: nobody drafted this entry, and JournalEntry's own doc
+        // comment says null is the right answer for a system-derived one. Recording the storekeeper as the
+        // maker would be worse than recording nobody, because maker-checker would then be comparing an
+        // approver against a person who never made a decision.
         var result = await sender.Send(
-            new CreateJournalEntryCommand(
+            new CreateSystemJournalEntryCommand(
                 period.Id,
                 entryDate,
                 description,

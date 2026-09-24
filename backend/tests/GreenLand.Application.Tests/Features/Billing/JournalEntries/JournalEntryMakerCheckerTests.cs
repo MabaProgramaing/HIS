@@ -1,5 +1,6 @@
 using GreenLand.Application.Features.Billing.JournalEntries.Commands.ApproveJournalEntry;
 using GreenLand.Application.Features.Billing.JournalEntries.Commands.CreateJournalEntry;
+using GreenLand.Application.Features.Billing.JournalEntries.Commands.CreateSystemJournalEntry;
 using GreenLand.Application.Features.Billing.JournalEntries.Commands.PostJournalEntry;
 using GreenLand.Application.Features.Billing.JournalEntries.Commands.SubmitJournalEntryForApproval;
 using GreenLand.Application.Tests.TestDoubles;
@@ -169,7 +170,7 @@ public class JournalEntryMakerCheckerTests : IDisposable
     private async Task<Guid> DraftAndSubmitAsync(Guid drafter)
     {
         var create = new CreateJournalEntryCommandHandler(
-            _fixture.UnitOfWork, _fixture.DbContext, new FakeDateTimeProvider(),
+            new CreateSystemJournalEntryCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, new FakeDateTimeProvider()),
             new FakeCurrentUserService { UserId = drafter });
 
         var created = await create.Handle(
