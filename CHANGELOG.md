@@ -3,6 +3,73 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-189 · An acknowledgement now records who signed and who wrote it down, which are not the same person · 2026-09-24
+
+`DisciplinaryAction.AcknowledgeByEmployee(string acknowledgedBy, …)` stored the employee's signature on a
+disciplinary action as **a name somebody typed**, validated only as non-empty and at most 200 characters.
+The entity's own doc comment called it *"an honest substitute for a real e-signature"*.
+
+### The question the task refused to answer for me, answered from the code
+
+HIS-179 bound the HR approver to the authenticated caller, and that was right **because the approver is
+the caller**. The block warned that an acknowledgement may not be, and that binding it to the caller
+would be *worse* than a typed name. Three facts settle it:
+
+- The route is gated on `hr:disciplinary:write`.
+- Exactly **one** seeded role holds that permission: **Employee Relations User**. No employee-facing role
+  does, so an employee could not call this route to sign their own action.
+- **No client calls it at all** — `disciplinary-cases.service.ts` has no acknowledge method.
+
+**So the caller is HR transcribing a signature taken on paper.** Binding the signatory to the caller would
+have put an HR officer on record as having signed an employee's disciplinary action.
+
+### So the shape records both, and the signatory is derived rather than supplied
+
+- **`AcknowledgedByEmployeeId` — who signed.** Taken from the case's own `EmployeeId`. Only one person
+  can acknowledge an action: the employee it is about. **Deriving it makes a wrong signatory
+  unrepresentable**, where accepting it from the request would only make it checkable — and a
+  client-supplied actor is the defect HIS-179 removed.
+- **`AcknowledgementRecordedByUserId` — who wrote it down.** The authenticated caller, assigned not
+  supplied, which is HIS-179's rule for an actor.
+
+The request now carries **nothing but the action id**: neither identity is the caller's to name.
+
+### Existing rows
+
+Unchanged and not backfilled, as HIS-179 did it. `AcknowledgedBy` (the typed name) stays on the entity,
+the table and the DTO; nothing writes it any more. **A free-text name cannot be resolved to an identity
+after the fact**, and which of the three fields is populated tells a reader which era a row belongs to.
+
+### Stopping at the acknowledgement, and why the reason is not the one the block expected
+
+The block allowed stopping if `ReportedBy`'s `IsRequired` made the clean shape impossible without a data
+migration. **That is not the blocker** — a nullable id beside the required string is exactly what this task
+did for the acknowledgement, and it needs no migration of existing data.
+
+**The blocker is that a reporter need not be an employee.** `ReportedBy` is a free-text box on the HR
+create form, separate from the employee picker, and nothing in the entity, the configuration or the UI
+constrains it to staff. A security guard, a contractor, a visitor or a patient's relative can report an
+incident. **A `Guid?` employee reference would be a lossy model of that**, and deciding what a reporter
+is allowed to be is a product question, not a refactor. Recorded as a follow-up with the evidence.
+
+### Files
+
+- `backend/src/Core/GreenLand.Domain/Entities/Hr/DisciplinaryAction.cs` —
+  `AcknowledgeByEmployee(Guid signatoryEmployeeId, Guid recordedByUserId, DateTimeOffset)`.
+- `.../Commands/AcknowledgeDisciplinaryAction/{Command,Handler,Validator}.cs` — the name parameter is
+  gone; the handler reads the case for the signatory and `ICurrentUserService` for the recorder.
+- `backend/src/Presentation/.../DisciplinaryCasesController.cs` — the route takes **no body**.
+- `.../DTOs/DisciplinaryActionDto.cs`, `.../ListDisciplinaryActionsQueryHandler.cs`.
+- `backend/tests/.../DisciplinaryAcknowledgementAttributionTests.cs` — new.
+
+Migration: `DisciplinaryAcknowledgementIdentities` — two nullable `uuid` columns on
+`hr.DisciplinaryActions`. **Migrations folder 351,228 → 403,218 lines across 11 → 13 files: 67.2 % of
+the 600,000 budget, headroom 196,782 — about TWO more migrations before the 500,000 squash trigger.**
+
+Verified: `dotnet build GreenLand.slnx -c Release` 0 errors; `dotnet test` filtered `Disciplinary`
+→ **9 passed, 0 failed, 0 skipped** in the Application tests and **35 passed, 0 failed, 0 skipped** in the
+Domain tests.
+
 ## HIS-188 · Ten places picked a winner by UUID, and nine of them were picking an approver · 2026-09-24
 
 `AuditableEntity.Id` is `Guid.CreateVersion7()`: 48 bits of Unix **millisecond** followed by random

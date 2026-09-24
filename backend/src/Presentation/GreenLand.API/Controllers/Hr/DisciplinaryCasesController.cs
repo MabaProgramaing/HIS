@@ -45,8 +45,6 @@ public sealed class DisciplinaryCasesController(ISender sender) : ControllerBase
 
     public sealed record ResolveAppealRequest(DisciplinaryAppealOutcome Outcome, string? Notes);
 
-    public sealed record AcknowledgeActionRequest(string AcknowledgedBy);
-
     [HttpGet]
     public async Task<IActionResult> List(
         [FromQuery] Guid? employeeId, [FromQuery] DisciplinaryCaseStatus? status,
@@ -155,10 +153,14 @@ public sealed class DisciplinaryCasesController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// Records the employee's acknowledgement. Takes no body (HIS-189): who signed is the employee the
+    /// case is about, and who recorded it is the authenticated caller -- neither is the caller's to name.
+    /// </summary>
     [HttpPut("actions/{actionId:guid}/acknowledge")]
-    public async Task<IActionResult> AcknowledgeAction(Guid actionId, [FromBody] AcknowledgeActionRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> AcknowledgeAction(Guid actionId, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new AcknowledgeDisciplinaryActionCommand(actionId, request.AcknowledgedBy), cancellationToken);
+        var result = await sender.Send(new AcknowledgeDisciplinaryActionCommand(actionId), cancellationToken);
         return result.ToActionResult(this);
     }
 }

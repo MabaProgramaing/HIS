@@ -33,6 +33,8 @@ public sealed class ListDisciplinaryActionsQueryHandler(IApplicationDbContext db
                 a.AppealNotes,
                 a.AppealResolvedAt,
                 a.AcknowledgedBy,
+                a.AcknowledgedByEmployeeId,
+                a.AcknowledgementRecordedByUserId,
                 a.AcknowledgedAt,
                 a.CreatedAt))
             .ToListAsync(cancellationToken);

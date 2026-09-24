@@ -8,6 +8,12 @@ public class DisciplinaryActionTests
     /// before HIS-179 — the entity no longer has a member that could hold a typed-in name.</summary>
     private static readonly Guid HrApprover = Guid.NewGuid();
 
+    /// <summary>The employee the case is about — the only person who can sign the action (HIS-189).</summary>
+    private static readonly Guid Signatory = Guid.NewGuid();
+
+    /// <summary>The HR user transcribing that signature, which is a different fact from giving it.</summary>
+    private static readonly Guid Recorder = Guid.NewGuid();
+
     [Fact]
     public void Create_Suspension_WithoutDates_Throws()
     {
@@ -197,7 +203,7 @@ public class DisciplinaryActionTests
         var action = CreateValidAction();
         action.ApproveByHr(HrApprover, DateTimeOffset.UtcNow);
 
-        Assert.Throws<InvalidOperationException>(() => action.AcknowledgeByEmployee("Jane Doe", DateTimeOffset.UtcNow));
+        Assert.Throws<InvalidOperationException>(() => action.AcknowledgeByEmployee(Signatory, Recorder, DateTimeOffset.UtcNow));
     }
 
     [Fact]
@@ -207,10 +213,17 @@ public class DisciplinaryActionTests
         action.ApproveByHr(HrApprover, DateTimeOffset.UtcNow);
         action.Issue(DateTimeOffset.UtcNow);
 
-        action.AcknowledgeByEmployee("Jane Doe", DateTimeOffset.UtcNow);
+        action.AcknowledgeByEmployee(Signatory, Recorder, DateTimeOffset.UtcNow);
 
-        Assert.Equal("Jane Doe", action.AcknowledgedBy);
+        // Two facts, not one: who signed and who wrote it down. Before HIS-189 this asserted a typed
+        // string, which recorded neither in a form anything could join to a person.
+        Assert.Equal(Signatory, action.AcknowledgedByEmployeeId);
+        Assert.Equal(Recorder, action.AcknowledgementRecordedByUserId);
         Assert.NotNull(action.AcknowledgedAt);
+
+        // The legacy name column is not written; it exists so rows signed before the change stay
+        // readable, which is the same choice HIS-179 made for the HR approver.
+        Assert.Null(action.AcknowledgedBy);
     }
 
     [Fact]
@@ -219,9 +232,9 @@ public class DisciplinaryActionTests
         var action = CreateValidAction();
         action.ApproveByHr(HrApprover, DateTimeOffset.UtcNow);
         action.Issue(DateTimeOffset.UtcNow);
-        action.AcknowledgeByEmployee("Jane Doe", DateTimeOffset.UtcNow);
+        action.AcknowledgeByEmployee(Signatory, Recorder, DateTimeOffset.UtcNow);
 
-        Assert.Throws<InvalidOperationException>(() => action.AcknowledgeByEmployee("Jane Doe", DateTimeOffset.UtcNow));
+        Assert.Throws<InvalidOperationException>(() => action.AcknowledgeByEmployee(Signatory, Recorder, DateTimeOffset.UtcNow));
     }
 
     private static DisciplinaryAction CreateValidAction() =>

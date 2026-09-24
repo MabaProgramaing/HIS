@@ -21,6 +21,11 @@ public sealed record DisciplinaryActionDto(
     string? AppealOutcome,
     string? AppealNotes,
     DateTimeOffset? AppealResolvedAt,
+    /// <param name="AcknowledgedBy">Historical only — the typed name, for rows signed before HIS-189.</param>
+    /// <param name="AcknowledgedByEmployeeId">Who signed: the employee the case is about.</param>
+    /// <param name="AcknowledgementRecordedByUserId">Who wrote it down, which is a different fact.</param>
     string? AcknowledgedBy,
+    Guid? AcknowledgedByEmployeeId,
+    Guid? AcknowledgementRecordedByUserId,
     DateTimeOffset? AcknowledgedAt,
     DateTimeOffset CreatedAt);

@@ -36,6 +36,23 @@ internal static class DisciplinaryApprovalSeed
         return employee.Id;
     }
 
+    /// <summary>A second employee, so a test can show the signatory tracks the case rather than being a
+    /// constant (HIS-189). Reuses the org chain the first one seeded.</summary>
+    public static Guid SeedSecondEmployee(ApplicationDbContext dbContext)
+    {
+        var positionId = dbContext.Positions.Select(p => p.Id).First();
+
+        var employee = Employee.Create(
+            "EMP2", PersonName.Create("Omar", "Khalil"), Gender.Male, new DateOnly(1988, 2, 9),
+            new DateOnly(2018, 3, 1), EmployeeType.FullTime, positionId, 1.0m);
+
+        dbContext.Add(employee);
+        dbContext.SaveChanges();
+        dbContext.ChangeTracker.Clear();
+
+        return employee.Id;
+    }
+
     public static Guid SeedProposedAction(ApplicationDbContext dbContext, Guid employeeId)
     {
         var disciplinaryCase = DisciplinaryCase.Create(

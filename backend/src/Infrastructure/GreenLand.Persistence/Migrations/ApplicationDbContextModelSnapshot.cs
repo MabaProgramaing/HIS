@@ -12845,6 +12845,12 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<Guid?>("AcknowledgedByEmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AcknowledgementRecordedByUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("ActionType")
                         .IsRequired()
                         .HasMaxLength(20)
