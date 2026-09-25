@@ -3,6 +3,95 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-241 · The credential-compliance percentage is decided against the clock, not against a stored verdict · 2026-09-25
+
+**`CredentialVerificationStatus.Expired` is a human opinion, not a fact about the date.** It is reachable from
+exactly one place — `MarkCredentialExpiredCommand`, called from `CredentialsController` — and no job, schedule or
+domain event sets it (`CredentialExpiryNotificationJob` only notifies). So a licence that lapsed last month is
+still `Verified` until somebody presses a button.
+
+`DashboardMetrics.ComputeCredentialComplianceAsync` counted `Status == Verified` with **no date comparison
+anywhere in the method** — it did not even take an `IDateTimeProvider`. **The figure an HR manager reads was
+optimistic by exactly the number of credentials that had lapsed since the last time anybody pressed that button,
+and drifted further the longer nobody did: least accurate precisely when it mattered most.** Eleven lines below
+in the same class, `ComputeLicenseExpirationCountAsync` has taken an `IDateTimeProvider` and compared dates all
+along, and nothing told a reader which of the two figures was which.
+
+### Nothing unsafe was ever permitted, and that is why this is sized as a measurement fix
+
+Every path that **gates** a decision already re-decided against the clock, and **all four are untouched**:
+`GetEmployeeCredentialComplianceQueryHandler`, `ListEligibleForDepartmentQueryHandler`,
+`RosterConflictDetector`'s **blocking** branch (which delegates to the first of those), and
+`PharmacyCredentialRules.LicencePermits`. A lapsed mandatory credential **did** block a roster publish before
+this change and still does.
+
+### What "compliant" now means, and why it is the gate's definition
+
+`(Verified or Expiring)` **and** `(ExpiryDate is null || ExpiryDate >= today)` — character for character what
+`GetEmployeeCredentialComplianceQueryHandler` means by a valid credential. Counting only `Verified` was a
+**second** inconsistency in the other direction: a dashboard that called a nurse uncertified while the roster let
+her work.
+
+⚠ **The `Expiring` arm is inert today, and that is worth saying rather than implying an effect.** Twelve places
+read that status; **nothing writes it.** There is no `MarkExpiring` on `Credential`, no job and no event — so no
+row can currently hold it. It is included for agreement with the gate, not for a change in the number. The test
+that covers it has to set the status through EF's change tracker for exactly that reason.
+
+The DTO field `VerifiedCredentials` is now `CompliantCredentials`, because that is what it counts. No caller read
+it — all three dashboards use `CompliancePercent` only — so nothing outside the Application layer moves.
+
+### The roster's informational branch listed only what somebody had already noticed
+
+`RosterConflictDetector`'s **informational** branch listed *other* (non-mandatory) credentials whose `Status` was
+`Expired | Suspended | Revoked` and never compared `ExpiryDate`. So it reported the credentials somebody had
+already pressed the button about and **stayed silent about the ones nobody had** — the same defect, in the place
+best positioned to prompt the fix. It now also lists a credential whose expiry has passed, and says which of the
+two it is:
+
+> *"Employee's credential 'LIC-…' expired on 2026-08-26 and is still recorded as Verified."*
+
+That second half is HR's cue to mark it expired, which is the only way that status ever changes.
+
+**The comment above that branch was read first, as it deserved to be.** It excludes categories already reported
+by the blocking branch *"to avoid a contradictory Blocking+Information pair for the same underlying gap"* — and
+that exclusion is **by category, across every required category of the employee**, so widening the query by date
+cannot reintroduce the pair: a date-lapsed *mandatory* credential is still skipped there and still reported once,
+as Blocking. **A test asserts exactly that**, because it is the one thing a careless widening would have broken.
+
+### Out of scope, and left deliberately
+
+**Whether a recurring job should set `Expired` automatically.** Both answers are defensible — an automatic flip
+makes the status trustworthy everywhere, but it overwrites a human-curated field and would fire on credentials
+whose renewal is already in flight. That is an owner decision, and neither fix here depends on it.
+
+### Files
+
+- `…/Features/Hr/Dashboards/DashboardMetrics.cs` — the date test, the `IDateTimeProvider`, the renamed field
+- the three dashboard handlers (Executive HR, Clinical Workforce, Compliance) — each passes the provider it
+  already injected
+- `…/Features/Hr/Rostering/RosterConflictDetector.cs` — the informational branch
+- `backend/tests/…/Dashboards/CredentialComplianceClockTests.cs` (new, **5 tests**)
+- `backend/tests/…/Rostering/RosterConflictDetectorTests.cs` — **2 tests** and a helper the existing one could
+  not express (it hardcodes a 2030 expiry, which is why nothing covered this)
+
+**No migration.**
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test --no-build -c Release --filter "FullyQualifiedName~Credential|FullyQualifiedName~Dashboard|FullyQualifiedName~RosterConflict"`:
+**111 passed, 0 failed, 0 skipped** (Domain 2, API 24, Application 85) against a measured baseline of **104**.
+
+**Seen red first on the roster half**, against unchanged source:
+`DetectAsync_CredentialLapsedByDateWhileStillSayingVerified_RaisesTheInformationalConflict` →
+`Assert.Single() Failure: The collection was empty` — the lapsed credential produced no conflict at all. The
+mandatory-credential test passed before **and** after, which is the evidence that the blocking path was already
+correct.
+
+**The dashboard half was checked by mutation** (the date test removed, signature kept, since the new signature
+cannot compile against the old one): `Expected: 1, Actual: 2` — the licence that lapsed a month ago counted as
+compliant.
+
 ## HIS-242 · CI had produced no verdict all day, and the log the owner sent contains no build error · 2026-09-25
 
 Run **218** (job *"Images · api + frontend build as the deploy does"*, commit `148d4973`) ends in

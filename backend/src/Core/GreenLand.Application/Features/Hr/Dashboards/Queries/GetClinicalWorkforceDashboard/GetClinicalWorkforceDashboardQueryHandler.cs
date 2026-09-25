@@ -59,7 +59,7 @@ public sealed class GetClinicalWorkforceDashboardQueryHandler(IApplicationDbCont
         var nurseCoverage = SummarizeCoverage(coverage, "Nurse");
         var physicianCoverage = SummarizeCoverage(coverage, "Physician");
 
-        var credentials = await DashboardMetrics.ComputeCredentialComplianceAsync(dbContext, request.FacilityId, cancellationToken);
+        var credentials = await DashboardMetrics.ComputeCredentialComplianceAsync(dbContext, dateTimeProvider, request.FacilityId, cancellationToken);
         var training = await DashboardMetrics.ComputeTrainingComplianceAsync(dbContext, dateTimeProvider, null, request.FacilityId, cancellationToken);
 
         var licenseExpirations = await DashboardMetrics.ComputeLicenseExpirationCountAsync(
