@@ -3,6 +3,80 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-225 · A mistyped vital sign is refused instead of raising a false deterioration alarm · 2026-09-25
+
+**Of the ten numeric fields on the vitals command, exactly one was bounded — `PainScore`, the one measurement
+that does not feed the early-warning score.** The domain agreed: `VitalSigns.Create` guards the three ids and
+`painScore is < 0 or > 10` and nothing else, so **pain was bounded twice and every NEWS2 parameter nowhere**.
+
+### Why it was worse than untidy
+
+`EarlyWarningCalculator` bands on ranges, so a mistyped value goes one of two ways. Outside every band the
+calculator degrades honestly into `unscored`. **Inside a band it scores** — and a respiratory rate of 18 typed
+as `180` lands inside the top band and scores maximum, so the system reports a patient deteriorating who is
+not. That is the failure this closes, and it is why the fix belongs in validation rather than in the
+calculator: the calculator's behaviour on a plausible number is correct, the number was not plausible.
+
+### The same four measurements were already bounded one folder away
+
+`SurgeryCommandValidators.cs:105-108` bounds heart rate, systolic, diastolic and saturation — **bounded when
+recorded during anaesthesia, unbounded when recorded on the ward, and the ward is the path that feeds the
+score.** Those four numbers are reused **verbatim**; a divergence between two validators over the same
+measurement in the same product is worse than a bound that is loose by ten.
+
+| field | bound | where the number comes from |
+|---|---|---|
+| `HeartRate` | 0–350 | theatre, verbatim |
+| `SystolicBloodPressure` | 0–300 | theatre, verbatim |
+| `DiastolicBloodPressure` | 0–250 | theatre, verbatim |
+| `OxygenSaturation` | 0–100 | theatre, verbatim |
+| `TemperatureCelsius` | 0–60 °C | catches 37 → `370`; above any survivable hyperthermia |
+| `RespiratoryRate` | 0–120 /min | generous for neonatal tachypnoea; catches 18 → `180` |
+| `WeightKg` | 0–650 kg | heaviest human ever recorded ≈ 635 kg, so it catches 70 → `700` |
+| `HeightCm` | 0–300 cm | tallest ever 272 cm; catches 170 → `1700` |
+| `BloodGlucose` | 0–2000 mg/dL | unit confirmed from `FhirExportExpansionFeature.cs:168` (LOINC 2339-0, `mg/dL`); admits extreme DKA/HHS, catches 100 → `10000` |
+| `PainScore` | 0–10 | pre-existing, kept |
+
+**These are typo bounds, not clinical ranges.** Every one is wide enough that no real patient is refused; the
+target is an error of an order of magnitude, and a value that is merely unusual belongs in a clinician's
+judgement rather than a 400. All ten rules are conditional, because every field is nullable and **a vital
+nobody measured is not an invalid one** — without the null guard, recording a temperature alone would fail on
+the nine fields left blank.
+
+### And the update path, not only the create path
+
+Both validators carry the identical ten rules. An update that accepts what a create refuses is the asymmetry
+`BusinessRuleJsonRules` was written to close for HIS-163, and **a correction is at least as likely to carry a
+typo as the original entry** — somebody re-typing a figure they have just been told is wrong.
+
+### One thing this does *not* catch, recorded as a passing test rather than left implied
+
+A saturation of 95 typed as `9.5` stays accepted: it is inside 0–100, and no bound on that field could refuse
+it without also refusing a genuinely critical reading. `ASaturationOf9Point5_IsStillAccepted_AndThatIsHonest`
+pins the limit. Catching it needs a *plausibility* rule ("a saturation below 50 is almost certainly a typo"),
+which is a clinical decision, not a validation one.
+
+### Files
+
+- `…/Features/Emr/Vitals/Commands/RecordVitalSigns/RecordVitalSignsCommandValidator.cs`
+- `…/Features/Emr/Vitals/Commands/UpdateVitalSigns/UpdateVitalSignsCommandValidator.cs`
+- `backend/tests/GreenLand.Application.Tests/Features/Emr/Vitals/VitalSignsBoundsTests.cs` (new, **53 tests**)
+
+**No migration** — nothing about storage changed, and the migrations folder is unchanged at 455,205 lines
+across 15 files.
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test --no-build -c Release --filter "FullyQualifiedName~VitalSigns|FullyQualifiedName~EarlyWarning"`:
+**72 passed** (Domain 6, Application 66), against a baseline of **19**. The suite was **seen red before the
+rules were trusted** — with the validators reverted to HEAD it fails **19 of 66**, e.g.
+
+> `AValueAboveTheBound_IsRefusedByBothValidators(field: "RespiratoryRate", min: 0, max: 120)` —
+> *the record validator accepted RespiratoryRate = 121*
+
+No database.
+
 ## HIS-224 · Two HR document numbers stop counting rows, and a duplicate stops being a 500 · 2026-09-25
 
 **Two changes, and the second had to land first.** `EssCreateMyExpenseClaimCommand` and
