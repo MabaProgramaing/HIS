@@ -3,6 +3,81 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-224 · Two HR document numbers stop counting rows, and a duplicate stops being a 500 · 2026-09-25
+
+**Two changes, and the second had to land first.** `EssCreateMyExpenseClaimCommand` and
+`CreateHrTicketCommandHandler` both numbered their documents with `CountAsync() + 1`. Both columns already
+carry `IsUnique()`, so the database was always going to refuse the duplicate that produced — **and HIS
+translated a unique violation nowhere**, so the caller got a raw `DbUpdateException` and a 500.
+
+### The numbering
+
+`IDocumentNumberGenerator` exists for exactly this and names the failure in its own summary: *"read-then-write
+has a race window: two concurrent requests could both read LastValue=5, both compute 6, and both hand out
+…-000006"*. **Counting rows is strictly worse than the read-then-write it was built to replace**, because a
+soft-deleted or filtered row changes the count without changing the last number issued — which is why
+`IgnoreQueryFilters()` was there, and why it still did not make the number right.
+
+Across the whole backend the `Count() + 1` shape appeared **exactly twice**, and the generator is already used
+at **52 call sites**. These were the two outliers, not a competing convention.
+
+### ⚠ The document-number format changes, and that is the one user-visible effect
+
+| | before | after |
+|---|---|---|
+| HR ticket | `TCK-000001` | `TCK-2026-000001` |
+| ESS expense claim | `EXP-000001` | `EXP-2026-000001` |
+
+**Prefix and width are unchanged** (`TCK`/`EXP`, six digits); the generator inserts the **calendar year**,
+because its counter is per key *per year* — which is what gives it gapless numbering and a clean January
+rollover. Stated here rather than buried: it is the format all 52 existing call sites already emit, so this
+brings the two outliers onto the estate's convention, but a number a user has written down does change shape.
+Existing rows are untouched.
+
+### The translation, and which providers it covers
+
+`ApplicationDbContext.SaveChangesAsync` and `SaveChanges` now turn a provider unique violation into
+`UniqueConstraintViolationException`, and `GlobalExceptionHandler` maps it to a **409 with
+`Title = "Record.DuplicateValue"` — sitting beside the `DbUpdateConcurrencyException` → `Record.ConcurrencyConflict`
+branch that was already there. Both are raised below every handler, inside the save, where there is no
+`Result` to return; joining that branch was the alternative to inventing a second mechanism for the same
+kind of failure.
+
+**EF Core exposes no portable "this was a unique violation" signal**, so the two arms are deliberately unlike
+each other, and **both are covered**:
+
+- **PostgreSQL — typed.** `PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }`. Npgsql is a
+  real reference of the persistence project, so no string matching is involved.
+- **SQLite — by type name and message.** `Microsoft.Data.Sqlite` is a **test-only** dependency that
+  production deliberately does not reference; adding it to ship a type check would pull a second database
+  driver into the deployed application to serve a test fixture. SQLite's wording (*"UNIQUE constraint
+  failed"*) is fixed in its own C source and is not localised. HIS-223 met the same two-provider problem and
+  chose a read over a caught exception precisely to avoid this; here there is nothing to read, so the honest
+  option is to match and say so.
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Common/Models/UniqueConstraintViolationException.cs` (new)
+- `backend/src/Infrastructure/GreenLand.Persistence/ApplicationDbContext.cs` — both save paths translated.
+- `backend/src/Presentation/GreenLand.API/Middleware/GlobalExceptionHandler.cs` — the named 409.
+- `backend/src/Core/GreenLand.Application/Features/Hr/Ess/Expenses/EssCreateMyExpenseClaimCommand.cs`,
+  `…/Hr/ServiceDesk/Commands/CreateHrTicket/CreateHrTicketCommandHandler.cs`, and
+  `…/Hr/Ess/ServiceDesk/EssSubmitTicketCommand.cs` (a third caller that constructs the ticket handler
+  directly, so its constructor had to move too).
+- `backend/tests/…/Common/Persistence/SaveChangesUniqueViolationTests.cs` (new, 5 tests) and
+  `backend/tests/…/Features/Hr/ServiceDesk/HrTicketAndExpenseClaimNumberingTests.cs` (new, 3 tests).
+
+**No migration**: both columns were already unique. The migration folder is **unchanged at 455,205 lines
+across 15 files**. The four `Max() + 1` version-number sites are untouched — they are per-parent version
+numbers over a loaded collection, a different thing — and so is Billing's Guid-derived scheme, which is
+collision-free by construction.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the four-clause filter → **49 passed, 0
+failed, 0 skipped** (41 before). **The translation was seen red before it was trusted**: against the pre-fix
+save path **3 of the 5** new translation tests fail with *"Exception type was not an exact match"*, and the
+two controls — a foreign-key failure, and a save with no duplicate — pass either way, which is what makes
+them controls.
+
 ## HIS-218 · A batch that has fallen below minimum shelf life now says so · 2026-09-25
 
 **Stock was being quietly refused at pick time and nobody was told.** `PickLotSuggestionService` declines a

@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.Models;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -15,22 +16,35 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
     {
         logger.LogError(exception, "Unhandled exception on {Path}", httpContext.Request.Path);
 
-        var problemDetails = exception is DbUpdateConcurrencyException
-            ? new ProblemDetails
+        // A duplicate joins the concurrency conflict here rather than getting its own mechanism: both are
+        // raised below every handler, inside SaveChanges, where there is no Result to return, and both are a
+        // 409 the caller can act on. Before HIS-224 a unique violation fell through to the 500 below.
+        var problemDetails = exception switch
+        {
+            DbUpdateConcurrencyException => new ProblemDetails
             {
                 Status = StatusCodes.Status409Conflict,
                 Title = "Record.ConcurrencyConflict",
                 Detail = "This record was changed by someone else since you loaded it. Reload and try again.",
                 Type = "https://tools.ietf.org/html/rfc9110#section-15.5.10",
                 Instance = httpContext.Request.Path
-            }
-            : new ProblemDetails
+            },
+            UniqueConstraintViolationException => new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Record.DuplicateValue",
+                Detail = "A record with that value already exists. Change it and try again.",
+                Type = "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                Instance = httpContext.Request.Path
+            },
+            _ => new ProblemDetails
             {
                 Status = StatusCodes.Status500InternalServerError,
                 Title = "An unexpected error occurred.",
                 Type = "https://datatracker.ietf.org/doc/html/rfc7231#section-6.6.1",
                 Instance = httpContext.Request.Path
-            };
+            },
+        };
 
         problemDetails.Extensions["traceId"] = httpContext.TraceIdentifier;
 
