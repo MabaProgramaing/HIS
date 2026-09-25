@@ -3,6 +3,62 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-215 · The permission guard reaches past the assembly boundary that bounded it · 2026-09-25
+
+HIS-202 shipped a reflection guard asserting that **every permission code a request demands is one the
+seeder creates** — a code no seed row creates can be granted to nobody, so everything gated on it is refused
+for every user while looking like a working policy.
+
+**Its reach was decided by an assembly attribute, and nothing failed when new code fell outside it.**
+`IdentitySeeder`'s catalogue is `internal` and `InternalsVisibleTo` named only
+`GreenLand.Application.Tests`. `HangfireDashboardAuthorizationFilter` lives in `GreenLand.API`, so its
+permission was outside the guard **by construction**.
+
+### The evidence was a comment where an assertion belonged
+
+HIS-203, which wrote that filter, could only check the catalogue **by hand**. It left
+*"Verified by hand instead — IdentitySeeder.cs:56 creates admin:audit:read"*, and **renamed its own test from
+`ThePermissionItGatesOn_Exists` to `…_IsPinned`** rather than let the stronger name stand over a weaker
+assertion. That honesty is what made this findable.
+
+### What changed
+
+`GreenLand.API.Tests` joins the `InternalsVisibleTo` list. **The position the original comment argues —
+internal beats public, "widening the API so a test can read a constant is the wrong trade" — is not
+disputed and is kept**; the list was simply one name short of the projects that legitimately need it, and a
+reviewable list of friend assemblies is a better record of that than a public surface.
+
+Then the guard is extended rather than the one constant patched:
+`ApiPermissionConstantSeedingTests.EveryPermissionConstantInTheApiAssembly_IsCreatedBySeeder` reflects over
+`GreenLand.API` for static string members whose name contains *Permission* and asserts each value is in the
+catalogue — so **the next such constant is covered without anyone remembering to cover it**. And the pinning
+test gets its stronger half back: it now pins the literal **and** asserts the catalogue contains it, which
+are two different claims worth keeping separately.
+
+**The guard names its own blind spot**, in the shape HIS-206 established: it finds constants by member name,
+not by sweeping every string literal for colon-shaped values — that would flag cache keys, media types and
+claim URIs as broken permissions, and a guard that cries wolf gets deleted. A code hidden in a differently
+named constant passes unseen, and a population assertion keeps that narrowness from becoming emptiness.
+
+### Files
+
+- `backend/src/Infrastructure/GreenLand.Persistence/GreenLand.Persistence.csproj` — the second friend assembly.
+- `backend/src/Infrastructure/GreenLand.Persistence/Seed/IdentitySeeder.cs` — `RetiredPermissionCodes`
+  becomes `internal` rather than `private`, for consistency with the two arrays beside it: a retirement
+  list only the seeder can see is the one piece of the catalogue no guard could ever assert against.
+- `backend/tests/GreenLand.API.Tests/Configuration/ApiPermissionConstantSeedingTests.cs` (new, 4 tests)
+- `backend/tests/GreenLand.API.Tests/Middleware/HangfireDashboardAuthorizationTests.cs` — the pinning test
+  regains the assertion its original name claimed.
+
+Nothing about the permission itself, the filter's logic or what the seeder grants is touched. No migration.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the API filter → **10 passed, 0 failed, 0
+skipped** (6 before). **The guard was seen red before it was trusted**: pointing the constant at
+`admin:jobs:does-not-exist` fails **3 of the 10**, the general guard naming both the code and the member —
+*"admin:jobs:does-not-exist (declared by GreenLand.API.Middleware.HangfireDashboardAuthorizationFilter.
+RequiredPermission)"* — then restored byte-identical. HIS-202's own coverage is **unchanged, 5 passed**. The
+seeder's other consumers were re-run too (**34 passed**) because this task touched that file.
+
 ## HIS-212 · Two of seven stored expiry twins get a sweep, and the other three are told why not · 2026-09-25
 
 `MarkExpired` is declared on **seven** entities and exactly one had an automatic caller. **The tempting fix

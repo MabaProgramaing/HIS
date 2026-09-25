@@ -25,8 +25,21 @@
     <!-- The role model is data, and InventorySeederTests asserts a policy about it: every inventory
          permission is reachable from a baseline role or explicitly listed as unassigned, and no role
          holds both halves of a segregation pair. Testing that needs the arrays, and they are better
-         internal than public: widening the API so a test can read a constant is the wrong trade. -->
+         internal than public: widening the API so a test can read a constant is the wrong trade.
+
+         HIS-215 adds the second name, and the reason is worth keeping. HIS-202 shipped a reflection guard
+         asserting that every permission code a request demands is one the seeder creates. Its reach stops
+         at this attribute, so a code consumed OUTSIDE GreenLand.Application was outside the guard by
+         construction, and nothing failed when that happened. HangfireDashboardAuthorizationFilter is the
+         first such consumer: it lives in GreenLand.API, its tests in GreenLand.API.Tests, and HIS-203 could
+         only verify its permission against the catalogue BY HAND, leaving a comment where an assertion
+         belonged.
+
+         The position above still holds. Internal beats public, and this list is the deliberate, reviewable
+         record of who may read the catalogue; what changed is that it was one name short of the projects
+         that legitimately need it. -->
     <InternalsVisibleTo Include="GreenLand.Application.Tests" />
+    <InternalsVisibleTo Include="GreenLand.API.Tests" />
   </ItemGroup>
 
 

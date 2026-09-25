@@ -64,16 +64,23 @@ public class HangfireDashboardAuthorizationTests
     }
 
     [Fact]
-    public void ThePermissionItGatesOn_IsPinned()
+    public void ThePermissionItGatesOn_IsPinned_AndExistsInTheSeededCatalogue()
     {
-        // Pins the code so a rename is a deliberate act rather than a silent one. It does NOT check the
-        // seeder: IdentitySeeder's catalogue is internal and InternalsVisibleTo names only
-        // GreenLand.Application.Tests, which cannot see this filter. Verified by hand instead --
-        // IdentitySeeder.cs:56 creates "admin:audit:read", and exactly one baseline role holds it
-        // (Technical Administrator, plus Administrator which receives every permission). A filter naming a
-        // code no row creates would be the HIS-202 defect one layer down: it would refuse everybody and
-        // look like a working policy.
+        // Pins the code so a rename is a deliberate act rather than a silent one.
         Assert.Equal("admin:audit:read", HangfireDashboardAuthorizationFilter.RequiredPermission);
+
+        // AND checks the catalogue, which this test could not do when it was written (HIS-215). HIS-203 had
+        // to verify it by hand -- IdentitySeeder's catalogue is internal and InternalsVisibleTo named only
+        // GreenLand.Application.Tests, which cannot see this filter -- and honestly renamed the test from
+        // _Exists to _IsPinned rather than leave the overclaim standing. Widening the attribute to this
+        // project is what lets the stronger half come back.
+        //
+        // The two halves are different claims and both are worth keeping: pinning catches a silent rename,
+        // and the catalogue check catches a code no seed row creates -- which would be the HIS-202 defect
+        // one layer down, refusing everybody while looking like a working policy.
+        Assert.Contains(
+            HangfireDashboardAuthorizationFilter.RequiredPermission,
+            GreenLand.Persistence.Seed.IdentitySeeder.PermissionCatalog.Select(p => p.Code));
     }
 
     [Fact]

@@ -1189,7 +1189,10 @@ public static class IdentitySeeder
     /// and it would give no reader any idea why a row vanished.
     /// </para>
     /// </summary>
-    private static readonly string[] RetiredPermissionCodes =
+    // internal, not private, for consistency with PermissionCatalog and BaselineRoles beside it (HIS-215):
+    // the two InternalsVisibleTo projects can read every other seeded array, and a retirement list that
+    // only the seeder can see is the one piece of the catalogue no guard could ever assert against.
+    internal static readonly string[] RetiredPermissionCodes =
     [
         // HIS-222. Both were declared in HrPermissions and enforced in no backend handler, no controller
         // and no frontend route -- a namespace migration moved enforcement onto workflow:* and left the
