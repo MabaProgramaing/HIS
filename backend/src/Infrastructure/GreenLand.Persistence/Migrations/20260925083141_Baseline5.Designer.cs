@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace GreenLand.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20260924133033_DisciplinaryAcknowledgementIdentities")]
-    partial class DisciplinaryAcknowledgementIdentities
+    [Migration("20260925083141_Baseline5")]
+    partial class Baseline5
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1684,7 +1684,9 @@ namespace GreenLand.Persistence.Migrations
                     b.HasIndex("Number")
                         .IsUnique();
 
-                    b.HasIndex("SourceType", "SourceId");
+                    b.HasIndex("SourceType", "SourceId")
+                        .IsUnique()
+                        .HasFilter("\"SourceType\" IS NOT NULL AND \"ReversalOfJournalEntryId\" IS NULL");
 
                     b.ToTable("JournalEntries", "billing");
                 });

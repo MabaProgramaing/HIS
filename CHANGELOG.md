@@ -3,6 +3,83 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-229 · The fifth baseline squash, run because the guard said to and not because anything broke · 2026-09-25
+
+`Baseline4` and the six migrations after it are retired into **`20260925083141_Baseline5`**. Nothing about the
+schema changed, and no defect was fixed — this is the routine, and saying so plainly matters because the
+previous squash was not routine.
+
+| | before | after |
+|---|---|---|
+| Migrations folder | **455,205 lines / 15 files** — 75.9 % of the 600,000 compile budget | **143,417 / 3** — **23.9 %** |
+| Headroom | 44,795 lines — **less than one migration** | **456,583** — eight or nine |
+| Baseline | `20260923204326_Baseline4` | `20260925083141_Baseline5` |
+| Deploy chain | 8 scripts | **10** |
+| `MigrationBaselineTests` | 21 tests | **25** |
+
+**The model snapshot is byte-identical before and after.** Same model, same generator, nothing about the
+schema touched — which is HIS-141's drift check passing and the strongest single piece of evidence that a
+squash changed only how migrations are *stored*.
+
+### Why now, and why it is a scheduled task rather than a scramble
+
+`MigrationsFolder_IsNotYetDueForARoutineSquash` fails at 500,000 lines. The folder stood at 455,205 and one
+more migration costs roughly 52,000 — every migration's Designer file is a full copy of the model — so the
+next schema change of any size would have taken it to about 507,000 and turned the guard red on every push.
+The hard cap at 600,000 was never in danger. **That gap is the whole point of having two numbers**: HIS-157
+needed one nullable column, found the folder at 89.4 % and had to stop and squash mid-feature. This one was
+queued as its own task with its own acceptance, which is what the 500,000 trigger exists to produce.
+
+### The six trigram indexes, carried by hand for the fifth time
+
+A baseline is generated from the model, and EF cannot express an index on an expression, so the six `pg_trgm`
+indexes from HIS-071 are never in a generated baseline. Losing them breaks nothing that *fails* — the
+medication picker's `lower(name) LIKE '%term%'` simply becomes a sequential scan of the whole catalogue —
+which is what makes this the step of the routine that silently loses something. They are re-added in
+`Baseline5.Up` and dropped in `Down`, and **a new test now asserts them from the migration source**:
+`TheBaseline_CarriesTheTrigramIndexes_ThatAGeneratedBaselineCannotContain`. The existing check is a Postgres
+schema diff, which is `[RequiresPostgresFact]` and therefore **skips** on a machine with no server — so the
+omission could ship from a laptop. The new one needs no database.
+
+The other six retired migrations were each checked for `migrationBuilder.Sql`: none contains any, so nothing
+else needed carrying.
+
+### The deploy chain
+
+Two new scripts, and the order between them is the one that matters:
+`migrate-baseline-4-idempotent.sql` catches a database up to `JournalEntrySourceReferenceUnique`, then
+`adopt-baseline-5.sql` collapses those seven history rows into the single `Baseline5` row. Both are no-ops on
+a database that is already current, and `adopt-baseline-5.sql` deliberately does nothing to a database that is
+*behind* — leaving the history alone keeps EF from mistaking a half-migrated schema for a complete one.
+
+### Files
+
+- `Migrations/20260925083141_Baseline5.cs` (+ `.Designer.cs`) replacing **seven** migrations (14 files)
+- `deploy/baseline-4-migration-ids.txt`, `deploy/migrate-baseline-4-idempotent.sql`,
+  `deploy/adopt-baseline-5.sql` (all new)
+- `.github/workflows/deploy.yml` — link 5 uploaded and applied
+- `backend/tests/GreenLand.Application.Tests/Common/Persistence/MigrationBaselineTests.cs` — the fifth link
+- `docs/backend/Shared/migrations.md`, `CHANGELOG.md`
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test --no-build -c Release --filter "FullyQualifiedName~MigrationBaseline|FullyQualifiedName~Persistence"`:
+**34 passed, 0 failed, Skipped: 0** (`MigrationBaseline` alone: **25**, up from 21). Then the whole suite:
+**Passed 5,323, Failed 1, Skipped 0** of 5,324 — the one failure is `FacilityScopeCoverageTests`, the standing
+escalation red since HIS-156.
+
+**`Skipped: 0` is the load-bearing part of those lines.** The assertions that actually prove a squash —
+`AdoptScript_OnAnEmptyDatabase_…` and `FreshDatabase_FromTheBaseline_HasTheSchema_TheLegacyMigrationsProduce`
+— are `[RequiresPostgresFact]` and would skip **silently** without a server while the run still printed
+`Passed!`. They ran.
+
+**A trap worth recording, because it produced a wrong artefact that looked right.** The first
+`dotnet ef migrations script --idempotent` was run with `--no-build` and silently emitted a script **two
+migrations short**: `--no-build` loads the *Debug* assembly, which was stale, while everything else this
+session builds Release. It printed no warning. The chain tests caught it. **Never generate a deploy artefact
+with `--no-build`.**
+
 ## HIS-228 · Every test context now builds its save-changes interceptors from one shared roster — and adopting it caught a dispense that production would refuse · 2026-09-25
 
 Production registers five save-changes interceptors. **Nine call sites across eight files each built their own

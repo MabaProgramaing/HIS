@@ -1,8 +1,8 @@
-# Database migrations — the squashed baselines (HIS-060, HIS-134, HIS-141, HIS-173)
+# Database migrations — the squashed baselines (HIS-060, HIS-134, HIS-141, HIS-173, HIS-229)
 
 `backend/src/Infrastructure/GreenLand.Persistence/Migrations/` holds **one baseline migration**
-(`20260923204326_Baseline4`, its `.Designer.cs` and `ApplicationDbContextModelSnapshot.cs`) plus
-whatever has been added after it. Everything before it has been squashed into it, in **four links**:
+(`20260925083141_Baseline5`, its `.Designer.cs` and `ApplicationDbContextModelSnapshot.cs`) plus
+whatever has been added after it. Everything before it has been squashed into it, in **five links**:
 
 | Link | Retired by | What it retired |
 |---|---|---|
@@ -10,6 +10,7 @@ whatever has been added after it. Everything before it has been squashed into it
 | 2 | HIS-134 | that baseline plus Phase 15's 29 migrations, ending at `20260921212914_AddPharmacyBreakGlass`, into `20260922012142_Baseline2` |
 | 3 | HIS-141 | that baseline plus Phase 16's 11 migrations, ending at `20260922165600_AddPatientLeaflets`, into `20260922175616_Baseline3` |
 | 4 | HIS-173 | that baseline, the seven migrations after it **and one dated before it** (`20260913234330_AddPurchaseInvoiceGoodsReceiptLink`, which `main` created while this branch squashed without it), ending at `20260923201035_OutboxDeadLettering`, into `20260923204326_Baseline4`. **This link also fixed a defect — see "The fourth squash also fixed a defect" below.** |
+| 5 | HIS-229 | that baseline plus the six migrations after it, ending at `20260925003458_JournalEntrySourceReferenceUnique`, into `20260925083141_Baseline5`. **The routine kind: no schema change and no defect fixed.** The folder had reached 455,205 lines across 15 files — 75.9 % of the compile budget — and one more migration would have crossed the 500,000-line trigger `MigrationsFolder_IsNotYetDueForARoutineSquash` fails at. It fired; this is the response. After: **143,417 lines across 3 files, 23.9 %.** |
 
 Each link leaves behind the same three artefacts, and **they stay in the repository forever**:
 together they are the only path from an old database to the current one, and the only record of what
@@ -26,9 +27,15 @@ the retired migrations did.
 | `deploy/baseline-2-migration-ids.txt` | 3 | the 12 retired ids (`Baseline2` + Phase 16's 11), in order |
 | `deploy/migrate-baseline-2-idempotent.sql` | 3 | the same script over those 12, generated before they were deleted (no hand edit needed) |
 | `deploy/adopt-baseline-3.sql` | 3 | swaps those 12 history rows for the single `Baseline3` row |
+| `deploy/baseline-3-migration-ids.txt` | 4 | the 9 retired ids (the mis-dated one, `Baseline3` + the seven after it), in order |
+| `deploy/migrate-baseline-3-idempotent.sql` | 4 | the same script over those 9, generated before they were deleted |
+| `deploy/adopt-baseline-4.sql` | 4 | swaps those 9 history rows for the single `Baseline4` row |
+| `deploy/baseline-4-migration-ids.txt` | 5 | the 7 retired ids (`Baseline4` + the six after it), in order |
+| `deploy/migrate-baseline-4-idempotent.sql` | 5 | the same script over those 7, generated before they were deleted |
+| `deploy/adopt-baseline-5.sql` | 5 | swaps those 7 history rows for the single `Baseline5` row |
 
 **A link costs two files in the deploy chain, not one** — an idempotent script and an adopt script,
-alternating. That is why the chain is now **six** scripts rather than four, and it is the number to
+alternating. That is why the chain is now **ten** scripts rather than four, and it is the number to
 check against `deploy.yml` whenever a link is added.
 
 ## Why

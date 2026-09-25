@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace GreenLand.Persistence.Migrations
 {
     /// <inheritdoc />
-    public partial class Baseline4 : Migration
+    public partial class Baseline5 : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -1060,6 +1060,7 @@ namespace GreenLand.Persistence.Migrations
                     Status = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
                     SourceType = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
                     SourceId = table.Column<Guid>(type: "uuid", nullable: true),
+                    CreatedByUserId = table.Column<Guid>(type: "uuid", nullable: true),
                     ReversalOfJournalEntryId = table.Column<Guid>(type: "uuid", nullable: true),
                     ReversedByJournalEntryId = table.Column<Guid>(type: "uuid", nullable: true),
                     PostedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
@@ -3814,6 +3815,8 @@ namespace GreenLand.Persistence.Migrations
                     TaxPercent = table.Column<decimal>(type: "numeric(9,4)", precision: 9, scale: 4, nullable: true),
                     DiscountPercent = table.Column<decimal>(type: "numeric(9,4)", precision: 9, scale: 4, nullable: true),
                     ClosureExplanation = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
+                    ApprovedByUserId = table.Column<Guid>(type: "uuid", nullable: true),
+                    ApprovedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     SentAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     ClosedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
@@ -15940,6 +15943,7 @@ namespace GreenLand.Persistence.Migrations
                     NotGivenReasonItemId = table.Column<Guid>(type: "uuid", nullable: true),
                     NotGivenReason = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
                     Notes = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
+                    CorrectsAdministrationId = table.Column<Guid>(type: "uuid", nullable: true),
                     CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     CreatedBy = table.Column<string>(type: "text", nullable: true),
                     UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
@@ -20119,6 +20123,7 @@ namespace GreenLand.Persistence.Migrations
                     SuspensionEndDate = table.Column<DateOnly>(type: "date", nullable: true),
                     Status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                     HrApprovedBy = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    HrApprovedByUserId = table.Column<Guid>(type: "uuid", nullable: true),
                     HrApprovedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     HrRejectionReason = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
                     IssuedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
@@ -20128,6 +20133,8 @@ namespace GreenLand.Persistence.Migrations
                     AppealNotes = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
                     AppealResolvedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     AcknowledgedBy = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    AcknowledgedByEmployeeId = table.Column<Guid>(type: "uuid", nullable: true),
+                    AcknowledgementRecordedByUserId = table.Column<Guid>(type: "uuid", nullable: true),
                     AcknowledgedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     CreatedBy = table.Column<string>(type: "text", nullable: true),
@@ -30066,7 +30073,9 @@ namespace GreenLand.Persistence.Migrations
                 name: "IX_JournalEntries_SourceType_SourceId",
                 schema: "billing",
                 table: "JournalEntries",
-                columns: new[] { "SourceType", "SourceId" });
+                columns: new[] { "SourceType", "SourceId" },
+                unique: true,
+                filter: "\"SourceType\" IS NOT NULL AND \"ReversalOfJournalEntryId\" IS NULL");
 
             migrationBuilder.CreateIndex(
                 name: "IX_JournalEntryLines_AccountId",
@@ -37366,23 +37375,21 @@ namespace GreenLand.Persistence.Migrations
                 principalColumn: "Id",
                 onDelete: ReferentialAction.Restrict);
 
-            // HAND-ADDED, and it has to be (HIS-071 -> HIS-134 -> HIS-141 -> HIS-173). These six
-            // pg_trgm GIN indexes were created by raw SQL in
-            // 20260920184623_AddMedicationProductUnitsAndPreferences because an expression index with
-            // gin_trgm_ops is outside the EF model -- so a baseline generated from the model does not
-            // contain them, and every squash would silently drop them again. The medication picker
-            // searches lower(name) LIKE '%term%' over concepts, brands and synonyms (spec §7); without
-            // these it is a sequential scan of the whole catalogue, and nothing fails -- the schema is
-            // simply slower.
+            // ---- Carried by hand: the six pg_trgm expression indexes from HIS-071 ----------------
             //
-            // This is the FOURTH baseline to carry them by hand. The only thing that catches their
-            // omission is
+            // A baseline is generated from the model, and EF cannot express an index on an
+            // expression (lower("GenericNameEn")) in the model, so these are never in a generated
+            // baseline and every squash has to re-add them. Losing them breaks nothing that fails:
+            // the medication picker's `lower(name) LIKE '%term%'` simply becomes a sequential scan of
+            // the whole catalogue, which is what makes this the step that silently loses things.
+            //
+            // This is the FIFTH baseline to carry them. The only thing that catches their omission is
             // MigrationBaselineTests.FreshDatabase_FromTheBaseline_HasTheSchema_TheLegacyMigrationsProduce,
             // which diffs a database built from this baseline against one built by every retired
             // migration in turn. It found six missing rows when HIS-134 forgot them.
             //
-            // The other eight migrations this baseline retires were checked one by one for raw SQL:
-            // all eight contain none, so nothing else needed carrying.
+            // The other six migrations this baseline retires were checked one by one for raw SQL:
+            // all six contain none, so nothing else needed carrying (HIS-229).
             migrationBuilder.Sql("""
                 CREATE INDEX IF NOT EXISTS "IX_MedicationConcepts_GenericNameEn_trgm" ON pharmacy."MedicationConcepts" USING gin (lower("GenericNameEn") gin_trgm_ops);
                 CREATE INDEX IF NOT EXISTS "IX_MedicationConcepts_GenericNameAr_trgm" ON pharmacy."MedicationConcepts" USING gin (lower("GenericNameAr") gin_trgm_ops);
@@ -37396,7 +37403,7 @@ namespace GreenLand.Persistence.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            // The hand-added trigram indexes above (HIS-173).
+            // The hand-added trigram indexes above (HIS-229).
             migrationBuilder.Sql("""
                 DROP INDEX IF EXISTS pharmacy."IX_MedicationConcepts_GenericNameEn_trgm";
                 DROP INDEX IF EXISTS pharmacy."IX_MedicationConcepts_GenericNameAr_trgm";

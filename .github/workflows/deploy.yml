@@ -90,10 +90,11 @@ jobs:
           rm: false
           overwrite: true
 
-      # The migration history has been squashed three times (HIS-060, HIS-134 after Phase 15, and
-      # HIS-141 after Phase 16). See docs/backend/Shared/migrations.md. A database at any point in
-      # that history is carried to the current baseline by these SIX scripts in order, run with psql
-      # before the API starts; on a database that is already current all six are no-ops.
+      # The migration history has been squashed FIVE times (HIS-060, HIS-134 after Phase 15,
+      # HIS-141 after Phase 16, HIS-173, and HIS-229). See docs/backend/Shared/migrations.md. A
+      # database at any point in that history is carried to the current baseline by these TEN
+      # scripts in order, run with psql before the API starts; on a database that is already
+      # current all ten are no-ops.
       #
       # Each squash adds TWO files, not one: an idempotent script that catches a database up to the
       # end of the history being retired, and an adopt script that collapses those rows into the new
@@ -108,7 +109,7 @@ jobs:
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.SERVER_PORT || 22 }}
-          source: "backend/deploy/migrate-legacy-idempotent.sql,backend/deploy/adopt-baseline.sql,backend/deploy/migrate-baseline-1-idempotent.sql,backend/deploy/adopt-baseline-2.sql,backend/deploy/migrate-baseline-2-idempotent.sql,backend/deploy/adopt-baseline-3.sql,backend/deploy/migrate-baseline-3-idempotent.sql,backend/deploy/adopt-baseline-4.sql"
+          source: "backend/deploy/migrate-legacy-idempotent.sql,backend/deploy/adopt-baseline.sql,backend/deploy/migrate-baseline-1-idempotent.sql,backend/deploy/adopt-baseline-2.sql,backend/deploy/migrate-baseline-2-idempotent.sql,backend/deploy/adopt-baseline-3.sql,backend/deploy/migrate-baseline-3-idempotent.sql,backend/deploy/adopt-baseline-4.sql,backend/deploy/migrate-baseline-4-idempotent.sql,backend/deploy/adopt-baseline-5.sql"
           strip_components: 2
           target: "${{ env.APP_DIR }}/deploy"
           rm: false
@@ -197,6 +198,11 @@ jobs:
             # yet and no fresh database could be built at all.
             apply deploy/migrate-baseline-3-idempotent.sql
             apply deploy/adopt-baseline-4.sql
+            # Link 5 (HIS-229): Baseline4 and the 6 after it -> Baseline5. The routine squash: no
+            # schema change and no defect fixed, run because the folder had reached 75.9 % of the
+            # compile budget and the next migration would have crossed the 500,000-line guard.
+            apply deploy/migrate-baseline-4-idempotent.sql
+            apply deploy/adopt-baseline-5.sql
 
             after_count="$(migration_count)"
             after_last="$(last_migration)"
