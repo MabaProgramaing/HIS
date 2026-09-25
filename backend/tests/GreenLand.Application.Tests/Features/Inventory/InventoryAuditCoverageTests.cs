@@ -16,10 +16,19 @@ public class InventoryAuditCoverageTests
     /// Sent by a scheduler with no user: an audit row per tick would say "nobody expired stale
     /// reservations" every few minutes. Their effects reach the ledger through domain events and
     /// the outbox, and the on-demand sweep (RequestReservationExpirySweepCommand) is audited.
+    ///
+    /// <para>
+    /// The same reasoning covers the minimum-shelf-life sweep (HIS-218), which rides the expiry sweep’s own
+    /// hourly tick: nobody performs it, it writes no stock movement, and what it produces is a domain event
+    /// that reaches the outbox. It is listed by name rather than exempted by interface because this list is a
+    /// work queue, not a rule — and the third assertion below keeps it honest by failing if a listed command
+    /// turns out not to implement ISystemDispatchedRequest after all.
+    /// </para>
     /// </summary>
     private static readonly HashSet<string> SystemDispatched =
     [
         "SweepStockExpiryCommand",
+        "SweepMinimumShelfLifeCommand",
         "ExpireStaleReservationsCommand",
     ];
 

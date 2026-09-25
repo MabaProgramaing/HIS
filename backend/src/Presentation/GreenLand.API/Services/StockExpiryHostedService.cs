@@ -45,6 +45,33 @@ public sealed class StockExpiryHostedService(
 
                 if (result.IsSuccess && result.Value > 0)
                     logger.LogInformation("Raised {Count} stock expiry event(s).", result.Value);
+
+                // The minimum-shelf-life sweep rides the same tick (HIS-218): it answers a different
+                // question -- is this batch still pickable -- but from the same two facts, the batch and the
+                // clock, at the same day granularity. A second hosted service would duplicate this loop, its
+                // scope and its schedule to no purpose.
+                //
+                // Its own try/catch, and it does NOT touch the heartbeat. The heartbeat names the expiry job
+                // and its health check owns that cadence (HIS-165); letting a shelf-life failure clear or
+                // suppress that signal would make one sweep lie about the other.
+                try
+                {
+                    var shelfLife = await sender.Send(new SweepMinimumShelfLifeCommand(), stoppingToken);
+
+                    if (shelfLife.IsSuccess && shelfLife.Value > 0)
+                    {
+                        logger.LogInformation(
+                            "Raised {Count} minimum-shelf-life violation event(s).", shelfLife.Value);
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+                catch (Exception exception)
+                {
+                    logger.LogError(exception, "Minimum shelf life sweep failed.");
+                }
             }
             catch (OperationCanceledException)
             {

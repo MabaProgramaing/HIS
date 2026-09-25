@@ -3,6 +3,80 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-218 · A batch that has fallen below minimum shelf life now says so · 2026-09-25
+
+**Stock was being quietly refused at pick time and nobody was told.** `PickLotSuggestionService` declines a
+batch below the configured minimum shelf life with `LotIneligibilityReason.BelowMinimumShelfLife` — and the
+alert that exists to prompt somebody to rotate, redistribute or dispose of it **never fired**, so the stock
+sat until it expired.
+
+### One event of forty-six, wired end to end with no first link
+
+`MinimumShelfLifeViolationDetectedDomainEvent` was **the only one** of the 46 inventory domain events wired to
+the outbox with **no raise site anywhere**. Everything downstream already existed: `AlertCatalog` carries the
+entry (*"Batch below minimum shelf life"*, deep link `/inventory/expiring-stock`),
+`InventoryIntegrationEnvelopes` registers the envelope builder, and `MinimumShelfLifeViolationToOutboxHandler`
+subscribes and publishes. **So an administrator could configure an alert rule for something that could not
+occur, and the rules page offered it.**
+
+### Raised from a sweep, and the sibling decided that
+
+`PickLotSuggestionService` is a **query**: raising from a read path would fire an alert every time somebody
+merely looked at pick candidates — the noise `AlertCatalog` itself warns against (*"an alert stream nobody
+reads, which is the same as no alerts at all but noisier"*). Falling below a minimum is a fact about the batch
+and the clock rather than about any transaction, which makes `SweepStockExpiryCommand` next door the exact
+analogue — and it had already solved this, down to firing on the **crossing** rather than inside the window.
+
+Three things the analogue did not supply, worked out here:
+
+- **The crossing day is `required - 1`**, because the pick-time test is `remaining < required`. A batch at
+  exactly the minimum is still pickable, so alerting there would report one nobody is refusing.
+- **The horizon comes from the policies**, not a fixed 90 days. A 180-day minimum crosses at 179, which the
+  sibling's largest threshold would never reach.
+- **The sweep walks balances, not lots**, because the requirement depends on the warehouse the stock sits in —
+  the same batch can be inside one site's minimum and outside another's — and it reuses
+  `PickLotSuggestionService`'s specificity resolution so **the alert agrees with the refusal** about which
+  policy applies.
+
+**One honest limit, recorded in a test rather than glossed:** idempotence is per *day*, exactly as the expiry
+sibling's is. Two sweeps in one day each see the same crossing, and the hosted service ticks hourly. The
+alternative is a stored "already alerted" flag, which is the second source of truth HIS-210 and HIS-211 both
+argued against.
+
+### Files
+
+- `backend/src/Core/GreenLand.Domain/Entities/Inventory/StockLot.cs` — `RaiseMinimumShelfLifeViolation`.
+- `backend/src/Core/GreenLand.Application/Features/Inventory/Expiry/SweepMinimumShelfLifeCommand.cs` (new)
+- `backend/src/Presentation/GreenLand.API/Services/StockExpiryHostedService.cs` — the sweep rides the same
+  hourly tick, in its own `try/catch` and **without touching the heartbeat**, which names the expiry job and
+  whose health check owns that cadence (HIS-165).
+- `backend/tests/.../Features/Inventory/Expiry/MinimumShelfLifeSweepTests.cs` (new, 16 tests) and
+  `MinimumShelfLifeSweepOutboxTests.cs` (new, 2 tests).
+- `backend/tests/.../Features/Inventory/InventoryAuditCoverageTests.cs` — the new command joins the
+  system-dispatched allow-list, with its reason.
+
+Untouched, as the task directed: the catalogue entry, the envelope and the outbox handler (all already
+correct), `BlockBelowMinimumShelfLife` and the pick-time refusal — **this task adds the telling, not a new
+refusal**, and a test pins that. No migration.
+
+### Two things the verification caught, both worth stating
+
+**The area filter caught a guard this change broke.** `InventoryAuditCoverageTests` exempts system-dispatched
+commands by a hard-coded **name list**, not by the interface, so the new command made it red. It is listed now
+with its reason, and the guard's own third assertion verifies the listed command really does implement
+`ISystemDispatchedRequest`.
+
+**And the mutation proved the first sixteen tests hollow.** Commenting out the raise left **all sixteen
+green**: they assert the sweep's return *count*, and the two payload tests call the domain method directly,
+bypassing the sweep. **Nothing watched the sweep produce the event** — which is the exact defect shape this
+task fixes. The sibling `StockExpirySweepTests` has the same weakness, and copying the pattern to hand
+copied the hole. So `MinimumShelfLifeSweepOutboxTests` wires the real chain and asserts an **outbox row**,
+which is what acceptance (b) asks for and what the mutation now kills.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the area filter → **1,445 passed, 0
+failed, 0 skipped** (API 1, Domain 428, Application 1,016; 24 m 46 s), **1,427 before**. **Checked by
+mutation**: disabling the raise fails the outbox test.
+
 ## HIS-219 · The palette stops disclosing another facility's patients · 2026-09-25
 
 **A pharmacist without the cross-facility permission got a command palette whose ORDERS were correctly
