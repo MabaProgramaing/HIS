@@ -33,6 +33,13 @@ public sealed class InventoryCostLayer : AuditableEntity
 
     public string CurrencyCode { get; private set; } = "JOD";
 
+    /// <summary>
+    /// The goods receipt batch this layer is the purchase of. Needed so a landed cost allocated to that batch
+    /// later can raise this layer's cost rather than some other layer of the same item. Null for layers
+    /// written before the link existed that could not be matched back to their receipt.
+    /// </summary>
+    public Guid? GoodsReceiptLineId { get; private set; }
+
     public bool IsExhausted => QuantityRemaining <= 0;
 
     private InventoryCostLayer()
@@ -40,7 +47,8 @@ public sealed class InventoryCostLayer : AuditableEntity
     }
 
     public static InventoryCostLayer Create(
-        Guid itemId, Guid warehouseId, decimal quantity, decimal unitCost, DateTimeOffset receivedAt, string currencyCode)
+        Guid itemId, Guid warehouseId, decimal quantity, decimal unitCost, DateTimeOffset receivedAt, string currencyCode,
+        Guid? goodsReceiptLineId = null)
     {
         if (quantity <= 0)
             throw new ArgumentOutOfRangeException(nameof(quantity), "A cost layer needs a positive quantity.");
@@ -57,7 +65,21 @@ public sealed class InventoryCostLayer : AuditableEntity
             UnitCost = unitCost,
             ReceivedAt = receivedAt,
             CurrencyCode = currencyCode,
+            GoodsReceiptLineId = goodsReceiptLineId,
         };
+    }
+
+    /// <summary>
+    /// Raises the layer's unit cost by a landed cost's per-unit share (spec §131), so what is left of it
+    /// leaves the shelf at its full cost. Units already consumed went out at the old price and are not
+    /// revisited here -- their part of the charge is posted to consumption by the allocation instead.
+    /// </summary>
+    public void AddLandedCost(decimal perUnit)
+    {
+        if (perUnit < 0)
+            throw new ArgumentOutOfRangeException(nameof(perUnit), "A landed cost cannot reduce what the goods cost.");
+
+        UnitCost += perUnit;
     }
 
     /// <summary>

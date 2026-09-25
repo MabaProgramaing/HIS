@@ -21,4 +21,6 @@ public sealed record GoodsReceiptLineDto(
     Guid? LocationId,
     string? LocationName,
     Guid? StockLotId,
-    StockStatus ReceivedIntoStatus);
+    StockStatus ReceivedIntoStatus,
+    decimal LandedCostPerUnit = 0m,
+    decimal? LandedUnitCost = null);

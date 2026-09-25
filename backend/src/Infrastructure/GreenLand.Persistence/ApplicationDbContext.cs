@@ -754,6 +754,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<DiscountCalculationPolicy> DiscountCalculationPolicies => Set<DiscountCalculationPolicy>();
 
+    public DbSet<LandedCostAllocation> LandedCostAllocations => Set<LandedCostAllocation>();
+
+    public DbSet<LandedCostReceiptLine> LandedCostReceiptLines => Set<LandedCostReceiptLine>();
+
+    public DbSet<LandedCostCharge> LandedCostCharges => Set<LandedCostCharge>();
+
     public DbSet<Quotation> Quotations => Set<Quotation>();
 
     public DbSet<SalesOrder> SalesOrders => Set<SalesOrder>();

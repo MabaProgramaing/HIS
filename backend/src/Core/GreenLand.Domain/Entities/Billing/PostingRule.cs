@@ -12,7 +12,13 @@ public static class PostingRuleEvents
     public const string SalesInvoicePosted = "SalesInvoicePosted";
     public const string PurchaseInvoicePosted = "PurchaseInvoicePosted";
 
-    public static readonly IReadOnlyList<string> All = [SalesInvoicePosted, PurchaseInvoicePosted];
+    /// <summary>A landed cost allocation posted (spec §131-132). Debit is the default expense account for
+    /// charges classified as Expense; Credit is the accrual a third party's charges are owed on until their
+    /// own invoice clears it. Inventory-cost charges debit the inventory accounts from the Inventory posting
+    /// map, not this rule, so stock value lands wherever the receipt itself put it.</summary>
+    public const string LandedCostPosted = "LandedCostPosted";
+
+    public static readonly IReadOnlyList<string> All = [SalesInvoicePosted, PurchaseInvoicePosted, LandedCostPosted];
 }
 
 /// <summary>Spec §83's Accounting Rules Engine: instead of a command handler hardcoding which GL

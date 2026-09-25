@@ -18,6 +18,8 @@ public sealed class GoodsReceiptLineConfiguration : IEntityTypeConfiguration<Goo
         builder.Property(l => l.Quantity).HasPrecision(18, 4).IsRequired();
         builder.Property(l => l.BonusQuantity).HasPrecision(18, 4);
         builder.Property(l => l.UnitCost).HasPrecision(18, 4);
+        builder.Property(l => l.LandedCostPerUnit).HasPrecision(18, 6).IsRequired();
+        builder.Ignore(l => l.LandedUnitCost);
         builder.Property(l => l.LotNumber).HasMaxLength(64);
         builder.Property(l => l.CountryOfOrigin).HasMaxLength(64);
         builder.Property(l => l.ReceivedIntoStatus).IsRequired().HasConversion<string>().HasMaxLength(32);

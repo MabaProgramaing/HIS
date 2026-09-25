@@ -26,7 +26,8 @@ public static class InventoryCostProjector
         InventoryTransaction tx,
         decimal unitCost,
         string currencyCode,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? goodsReceiptLineId = null)
     {
         var state = await GetOrCreateAsync(dbContext, tx.ItemId, tx.WarehouseId, currencyCode, cancellationToken);
         state.ReceiveAt(tx.Quantity, unitCost, tx.Type, tx.ReasonCode);
@@ -34,7 +35,7 @@ public static class InventoryCostProjector
         // A layer is written on every receipt regardless of the method in force. Recording it costs
         // one row; not recording it means a hospital that switches to FIFO next year has no history
         // to switch to, and the first months would price against nothing.
-        InventoryFifoCosting.AddLayer(dbContext, tx, unitCost, currencyCode, tx.CreatedAt);
+        InventoryFifoCosting.AddLayer(dbContext, tx, unitCost, currencyCode, tx.CreatedAt, goodsReceiptLineId);
 
         tx.ApplyCost(unitCost, CostMethod.ReceiptCost);
     }

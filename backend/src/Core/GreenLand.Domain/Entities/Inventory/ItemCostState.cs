@@ -139,6 +139,31 @@ public sealed class ItemCostState : AuditableEntity
         decimal quantity, decimal unitCost, InventoryTransactionType? source = null, string? reasonCode = null) =>
         BringIn(quantity, unitCost, InventoryCostDirection.Absorbed, source, reasonCode);
 
+    /// <summary>
+    /// Adds value to the stock without adding quantity -- a landed cost arriving after the goods did
+    /// (spec §131) -- and moves the average accordingly.
+    ///
+    /// Deliberately raises no <see cref="InventoryCostPostedDomainEvent"/>: that event is what the
+    /// inventory-to-ledger bridge journals as a purchase against Goods-Received-Not-Invoiced, whereas a
+    /// landed cost is journalled by its own allocation against whichever accrual its charge belongs to.
+    /// Raising it here would book the same value twice.
+    /// </summary>
+    public void Revalue(decimal value)
+    {
+        if (value < 0)
+            throw new ArgumentOutOfRangeException(nameof(value), "A landed cost cannot reduce what the stock is worth.");
+
+        if (value == 0)
+            return;
+
+        TotalValue = Math.Round(TotalValue + value, 4);
+
+        if (QuantityOnHand > 0)
+            AverageUnitCost = Math.Round(TotalValue / QuantityOnHand, 6);
+
+        LastCostedAt = DateTimeOffset.UtcNow;
+    }
+
     private void RaiseCostPosted(
         decimal quantity, decimal unitCost, InventoryCostDirection direction,
         InventoryTransactionType? source, string? reasonCode) =>
