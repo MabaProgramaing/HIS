@@ -48,6 +48,7 @@ export class BillingNavComponent {
 
     { label: 'Suppliers', icon: 'pi-truck', routerLink: '/suppliers', group: 'Payables' },
     { label: 'Purchase Invoices', icon: 'pi-file-import', routerLink: '/purchase-invoices' },
+    { label: 'Landed Costs', icon: 'pi-truck', routerLink: '/landed-costs' },
     { label: 'Supplier Payments', icon: 'pi-wallet', routerLink: '/supplier-payments' },
 
     { label: 'Bank Accounts', icon: 'pi-building-columns', routerLink: '/bank-accounts', group: 'Treasury' },

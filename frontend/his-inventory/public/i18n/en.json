@@ -720,6 +720,7 @@
       "resolvedToast": "Discrepancy resolved.",
       "resolveError": "Could not resolve the discrepancy.",
       "noDiscrepancies": "No discrepancies were recorded for this delivery.",
+      "landedUnitCost": "Landed Unit Cost",
       "pendingInspectionNotice": "This stock is pending inspection and is not yet available for issue.",
       "openDiscrepanciesNotice": "This delivery has unresolved discrepancies.",
       "notFound": "This goods receipt was not found.",

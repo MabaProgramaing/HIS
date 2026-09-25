@@ -105,6 +105,9 @@ export interface GoodsReceiptLine {
   locationName: string | null;
   stockLotId: string | null;
   receivedIntoStatus: StockStatus;
+  /** Freight, customs and other charges capitalised per unit by posted landed costs. */
+  landedCostPerUnit: number;
+  landedUnitCost: number | null;
 }
 
 export interface ReceiptDiscrepancy {
