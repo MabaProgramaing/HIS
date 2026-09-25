@@ -55,11 +55,10 @@ public sealed class InventoryOutboxInSameTransactionTests : IDisposable
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
         services.AddDbContext<ApplicationDbContext>((sp, options) => options
             .UseSqlite(_connection)
-            // The counter sits after the outbox interceptor: it records what that one staged.
-            .AddInterceptors(
-                sp.GetRequiredService<OutboxSavingChangesInterceptor>(),
-                _saves,
-                sp.GetRequiredService<DispatchDomainEventsInterceptor>()));
+            // The production roster (HIS-228), sharing this container so the interceptors see the same
+            // staging, correlation and publisher the handlers do. The counter is appended last: it records
+            // what the outbox interceptor staged.
+            .AddInterceptors(InterceptorRoster.Production(sp).And(_saves)));
         AddOutboxHandlers(services);
 
         _provider = services.BuildServiceProvider();
@@ -189,7 +188,12 @@ public sealed class InventoryOutboxInSameTransactionTests : IDisposable
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
         services.AddDbContext<ApplicationDbContext>((sp, options) => options
             .UseSqlite(_connection)
-            .AddInterceptors(sp.GetRequiredService<DispatchDomainEventsInterceptor>()));
+            // The production roster (HIS-228) MINUS the outbox interceptor, which is the entire point of
+            // this test: it proves the handler still stages a row the old way, through
+            // IIntegrationEventPublisher, on a context that does not have the interceptor. Excluding it here
+            // is the behaviour under test, not an omission.
+            .AddInterceptors(InterceptorRoster.Production(sp)
+                .Without(typeof(OutboxSavingChangesInterceptor))));
         AddOutboxHandlers(services);
 
         await using var provider = services.BuildServiceProvider();

@@ -91,10 +91,8 @@ public sealed class PharmacyWriteConcurrencyTests : IDisposable
     private ApplicationDbContext CreateContext() =>
         new(new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlite(_connection)
-            .AddInterceptors(
-                new ChildInsertGuardInterceptor(),
-                new AuditableEntitySaveChangesInterceptor(new FakeCurrentUserService(), new FakeDateTimeProvider()),
-                new DispatchDomainEventsInterceptor(new NoOpPublisher()))
+            // The production roster (HIS-228).
+            .AddInterceptors(InterceptorRoster.Production())
             .Options)
         ;
 

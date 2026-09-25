@@ -3,6 +3,99 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-228 · Every test context now builds its save-changes interceptors from one shared roster — and adopting it caught a dispense that production would refuse · 2026-09-25
+
+Production registers five save-changes interceptors. **Nine call sites across eight files each built their own
+list, and not one of them matched production**, so there was no configuration under test that looked like the
+deployed one. HIS-144 reported the shape of this in its own words — *"a guard registered only in production DI
+passed 810/810 and proved nothing"* — and its remedy, *"adding an interceptor means three registration
+sites"*, is exactly the kind of instruction that decays: there were **nine** by the time anyone counted.
+
+`InterceptorRoster.Production()` is now the single composition point. Every test context builds from it; a test
+that genuinely needs less says so with `.Without(typeof(…))` **and a comment giving the reason**, so an
+omission is a decision on the record rather than a list that drifted. `InterceptorRosterTests` asserts by
+reflection that every `ISaveChangesInterceptor` in the persistence assembly is in the roster, and that the
+order production depends on is kept.
+
+### ⚠ What adopting the full roster caught
+
+`PharmacyOutboxInSameTransactionTests` seeded a `DispenseLine` that **names a stock lot and allocates
+nothing** — the exact shape `DispenseLineAllocationGuardInterceptor` exists to refuse (HIS-106, HIS-144):
+
+> *This save would write dispense line(s) … that name a stock lot but have no LotAllocation. A line that came
+> from a lot has to say which lots and how much from each: without that the controlled-drug register records
+> the custody chain against one lot, and the recall and cold-chain exposure reports do not see the line at
+> all.*
+
+**Five tests failed the moment the guard was present.** They had been asserting outbox behaviour against a
+dispense that production would never have accepted. Fixed in the direction the guard points — the fixture now
+allocates the whole quantity to its one lot — **not** by excluding the guard. This is the single concrete
+false green this task was raised to find, and it was invisible to every count of passing tests.
+
+### ⚠ Two things the task description had wrong, corrected here so they are not inherited
+
+**The two shared fixtures were missing one interceptor, not three.** `SqliteInMemoryFixture` and
+`PostgresFixture` already registered `AuditableEntitySaveChangesInterceptor` and
+`DispatchDomainEventsInterceptor` alongside the two guards — the audit one since the test project was created
+(`9f025e00`). They were missing only `OutboxSavingChangesInterceptor`. **So the claim that `CreatedAt` /
+`ModifiedAt` were never stamped on the fixture path is false**, and no audit-stamp assertion anywhere was
+reading its own setup. That was worth checking before acting on it, and it did not survive.
+
+**There were eight files and nine call sites, not seven files.** `MinimumShelfLifeSweepOutboxTests` (added by
+HIS-218) is a fifth test-local site, and `InventoryOutboxInSameTransactionTests` has two.
+
+### The roster, before and after
+
+| site | before | after |
+|---|---|---|
+| `Persistence/DependencyInjection.cs` | all five — **the reference, unchanged** | unchanged |
+| `SqliteInMemoryFixture` | 4 of 5 (no outbox) | **all five**, from the roster |
+| `PostgresFixture` | 4 of 5 (no outbox) | **all five**, from the roster |
+| `PatientConcurrencyTests` | 2 of 5 (audit, dispatch) | **all five** |
+| `PharmacyWriteConcurrencyTests` | 3 of 5 (child guard, audit, dispatch) | **all five** |
+| `InventoryOutboxInSameTransactionTests` (main) | 2 of 5 (outbox, dispatch) | **all five** + its save counter |
+| `InventoryOutboxInSameTransactionTests` (the control) | 1 of 5 (dispatch) | **four of five, `.Without` the outbox interceptor — that absence is the behaviour under test** |
+| `PharmacyOutboxInSameTransactionTests` | 2 of 5 (outbox, dispatch) | **all five** + its save counter |
+| `MinimumShelfLifeSweepOutboxTests` | 2 of 5 (outbox, dispatch) | **all five** |
+
+The one remaining subset is documented at its call site: that test proves the handler still stages a row the
+old way on a context **without** the outbox interceptor, so removing it is the point.
+
+### Files
+
+- `backend/tests/GreenLand.Application.Tests/TestDoubles/InterceptorRoster.cs` (new)
+- `backend/tests/GreenLand.Application.Tests/Common/Persistence/InterceptorRosterTests.cs` (new, **4 tests**)
+- The two fixtures and the five test classes above.
+
+**No migration** — the migrations folder is unchanged at 455,205 lines across 15 files. **No production code
+changed**: production DI is the reference, not the subject.
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test --no-build -c Release --filter "FullyQualifiedName~Interceptor|FullyQualifiedName~Concurrency|FullyQualifiedName~Outbox"`:
+**58 passed** (54 before; the four new roster tests are the whole delta), **and then the whole suite** —
+which is the only thing that would catch this class of problem again:
+
+> **Passed: 5,318, Failed: 2, Skipped: 0** of 5,320 — API **71/71**, Domain **1,730/1,730**, Application
+> **3,517/3,519** (53 m 1 s).
+
+Both failures are accounted for. One is the standing escalation `FacilityScopeCoverageTests`, red since
+HIS-156 and waiting on a line of product intent. The other was a **real regression this run caught and the
+per-task filters could not**: `PharmacyPlanCoverageTests` went red because HIS-226 is a pharmacy task and the
+plan phase table still ended at HIS-221 — repaired in its own commit, guard re-run 2/2 green.
+
+The reflection guard was **seen red first**: removing one interceptor from the roster fails it with the list,
+not a boolean —
+
+> ```
+> Assert.Equal() Failure: Collections differ
+> Expected: ["AuditableEntitySaveChangesInterceptor", "ChildInsertGuardInterceptor", "DispatchDomainEventsInterceptor", "DispenseLineAllocationGuardInterceptor", "OutboxSavingChangesInterceptor"]
+> Actual:   ["AuditableEntitySaveChangesInterceptor", "ChildInsertGuardInterceptor", "DispatchDomainEventsInterceptor", "OutboxSavingChangesInterceptor"]
+> ```
+
+No database beyond the in-memory SQLite the fixtures already use; no server, no application run.
+
 ## HIS-227 · The report hub now advertises the permission the export actually enforces — and it was four of eight, not three of seven · 2026-09-25
 
 `ReportCatalog` is a catalogue, not an export engine: 33 descriptors, each with a `Route`, an optional

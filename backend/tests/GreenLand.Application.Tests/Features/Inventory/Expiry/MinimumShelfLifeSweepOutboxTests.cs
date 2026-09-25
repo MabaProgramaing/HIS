@@ -81,9 +81,8 @@ public sealed class MinimumShelfLifeSweepOutboxTests : IDisposable
         services.AddScoped<IUnitOfWork>(sp => new UnitOfWork(sp.GetRequiredService<ApplicationDbContext>()));
         services.AddDbContext<ApplicationDbContext>((sp, options) => options
             .UseSqlite(_connection)
-            .AddInterceptors(
-                sp.GetRequiredService<OutboxSavingChangesInterceptor>(),
-                sp.GetRequiredService<DispatchDomainEventsInterceptor>()));
+            // The production roster (HIS-228), from this container.
+            .AddInterceptors(InterceptorRoster.Production(sp)));
 
         // TWO handlers by name, not an assembly scan, and the reason is worth recording: scanning the
         // Application assembly registers every INotificationHandler<IntegrationEventNotification> -- five of
