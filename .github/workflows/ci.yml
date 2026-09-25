@@ -134,6 +134,7 @@ jobs:
           probe || true
           echo "::error::the Postgres service container never became reachable on localhost:$POSTGRES_HOST_PORT; the Postgres-backed tests would have skipped silently"
           exit 1
+
       - name: Restore
         run: dotnet restore GreenLand.slnx
 
@@ -172,8 +173,14 @@ jobs:
       #
       # It needs no database -- it compares the model to the migrations, both of which are in the
       # build output -- so it is deliberately not behind the Postgres-backed or manual-only steps.
+      # UPDATE, not INSTALL (HIS-240, second defect). "dotnet tool install --version X" REFUSES when the
+      # runner already has a newer one: "The requested version 10.0.11 is lower than existing version
+      # 10.0.12." On a self-hosted runner the global tool store persists between runs, so a box that has
+      # ever installed a newer dotnet-ef fails this step for ever. "update --version" sets exactly that
+      # version whether the current one is older, newer or absent, which is what a pinned tool wants.
+      # The pin itself stays: it is the version MigrationBaselineTests asserts in the adopt scripts.
       - name: Install dotnet-ef
-        run: dotnet tool install --global dotnet-ef --version 10.0.11
+        run: dotnet tool update --global dotnet-ef --version 10.0.11
 
       - name: Migration drift (ApplicationDbContext)
         run: |
