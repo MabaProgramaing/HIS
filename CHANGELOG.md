@@ -3,6 +3,57 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-216 · A newborn can be linked to its own patient chart · 2026-09-25
+
+**After a birth, the delivery record's newborn entry could not be tied to the baby's own patient chart.**
+Nobody reading the delivery could navigate to the baby's record, and nobody auditing the baby's record could
+reach the delivery that produced it.
+
+### The asymmetry: the read side reported a field the write side had no way to fill
+
+`NewbornRecord.LinkNewbornChart` is the **only** writer of `NewbornPatientId`, and it had **zero callers**
+in `src` and `tests`. The factory beside it does not set the field either — it takes birth order, sex,
+outcome, weights, three Apgar scores, resuscitation and notes, and nothing else. There was no link command
+anywhere, and `NewbornInput` has no patient-id parameter.
+
+**But the field is read**, which is what made this user-visible rather than dead code: it sits on
+`NewbornDto` and is projected into every delivery response. **So every delivery reported a newborn-chart
+link that was permanently `null`.**
+
+### The fix follows the entity's design rather than changing it
+
+A command and an endpoint, **not a parameter on `RecordDeliveryCommand`**. The entity is what settles that:
+`LinkNewbornChart` is deliberately separate from the factory and guards with *"This newborn is already linked
+to a patient chart"*, which says the link is meant to happen **later**. A baby is registered as a patient
+*after* the delivery is recorded, so requiring the chart at the moment of delivery would be the wrong order —
+and most newborns are legitimately unlinked at any given moment, which is why `null` stays a correct answer
+rather than a gap.
+
+**The handler adds one check the entity cannot make: the chart has to exist.** `NewbornPatientId` carries **no
+foreign key**, so nothing at the database level would stop a dangling id — and a link pointing at no chart is
+this same defect one step along, a field the response reports and nobody can follow. Both of the entity's own
+refusals (an empty id, an already-linked newborn) keep their own messages.
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Features/Emr/PregnancyRecords/LaborAndDeliveryFeature.cs` —
+  `LinkNewbornChartCommand` and its handler.
+- `backend/src/Presentation/GreenLand.API/Controllers/Emr/PregnancyRecordsController.cs` —
+  `PUT newborns/{newbornId:guid}/chart`.
+- `backend/tests/GreenLand.Application.Tests/Features/Emr/PregnancyRecords/LaborAndDeliveryNewbornChartTests.cs`
+  (new, 7 tests)
+
+**Nothing creates the newborn's patient record** — that is the existing registration flow and this task must
+not duplicate it. The entity, the Apgar validation and `CancelLabor` are untouched. No migration.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the task's filter → **21 passed, 0 failed,
+0 skipped** (14 before). **Checked by mutation**: disabling the `LinkNewbornChart` call fails **3 of the 7**
+new tests — including the twins case, where one baby being registered must not tie the other to the same
+chart. Two guards were also run unasked, because this task adds a route and a permission-gated command: the
+HIS-221 route-convention guard (**2 passed**) and HIS-202's permission-code guard (**9 of 10**, the one
+failure being the standing `FacilityScopeCoverageTests` escalation, which names two unrelated inventory
+queries).
+
 ## HIS-215 · The permission guard reaches past the assembly boundary that bounded it · 2026-09-25
 
 HIS-202 shipped a reflection guard asserting that **every permission code a request demands is one the

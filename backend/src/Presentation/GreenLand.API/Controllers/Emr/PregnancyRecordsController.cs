@@ -88,7 +88,23 @@ public sealed class PregnancyRecordsController(ISender sender) : ControllerBase
             cancellationToken);
         return result.ToActionResult(this);
     }
+
+    /// <summary>
+    /// Links a newborn to the baby's own patient chart (HIS-216). A separate call from recording the
+    /// delivery, because the baby is registered as a patient afterwards -- see
+    /// <see cref="LinkNewbornChartCommand"/> for why that ordering is the entity's own design.
+    /// </summary>
+    [HttpPut("newborns/{newbornId:guid}/chart")]
+    public async Task<IActionResult> LinkNewbornChart(
+        Guid newbornId, [FromBody] LinkNewbornChartRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new LinkNewbornChartCommand(newbornId, request.NewbornPatientId), cancellationToken);
+        return result.ToActionResult(this);
+    }
 }
+
+public sealed record LinkNewbornChartRequest(Guid NewbornPatientId);
 
 public sealed record ConcludePregnancyRecordRequest(PregnancyStatus Status, DateOnly ConcludedDate, string? Outcome);
 
