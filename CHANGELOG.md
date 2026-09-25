@@ -3,6 +3,95 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-232 · The keyboard guard checks all 67 pharmacy pages instead of a hand-written list of ten · 2026-09-25
+
+`keyboard-access.spec.ts` derived its population from a list typed into the source. The list said **ten**; the
+app has **67 `*.page.ts` files across 42 feature folders**. **Fifty-seven pages were unchecked**, and seven
+icon-only buttons on six of them had no accessible name — a screen reader read "button" and the user had to
+guess.
+
+### The failure mode that was covered, and the one that was not
+
+A hand-kept population fails two ways. **Entries going stale** was covered, deliberately and well: a test
+asserted every listed file still existed, *"A renamed page would otherwise make this whole suite pass by
+checking no files at all."* **Entries never being added** was not covered at all — **a new page was simply
+never checked and nothing said so.**
+
+The numbers say the rest: 35 feature folders when HIS-130 wrote the list, 64 pages when this was raised, **67
+today**. A hand-kept population against a growing app gets worse on its own, and this one did, measurably,
+twice.
+
+So the population is now **derived by glob** and only the **exclusions** are hand-kept. That inverts the
+failure mode, which is the entire point: **before, forgetting to add a page produced silence; now, forgetting
+to exclude one produces a failing test.**
+
+### What the derived population actually caught — and what it did not
+
+| check | offending lines across 67 pages |
+|---|---|
+| icon-only `p-button` with no accessible name | **7**, on 6 pages |
+| positive `tabindex` | **0** |
+| click handler on a plain `div`/`span`/`li`/`td` | **0** |
+| decorative `pi` icon not `aria-hidden` | **0** |
+
+All seven were the same defect on row-action buttons — remove, edit, view, decision history — in tables
+written after HIS-130 named its ten. **All seven are fixed; nothing is excluded.**
+
+| page | control | label used |
+|---|---|---|
+| `compounding/protocols.page.ts:339` | remove a band | `common.remove` |
+| `formulary/formulary-list.page.ts:253` | decision history | `formulary.historyTitle` |
+| `locations/location-list.page.ts:235` | edit | `common.edit` |
+| `medications/medication-form.page.ts:304` | remove a synonym | `common.remove` |
+| `medications/medication-list.page.ts:138` | view | **`common.view`** (new) |
+| `products/product-list.page.ts:284` | remove a facility | `common.remove` |
+| `products/product-list.page.ts:398` | edit | `common.edit` |
+
+Six of the seven reuse keys that already existed, so **one new translation key** was needed — `common.view`,
+added to both `en.json` and `ar.json`. Every label goes through the translate pipe, as the twelve existing
+`ariaLabel` call sites in this app already do.
+
+### The exclusions list ships empty, and that is a finding rather than an oversight
+
+The task expected many failures and asked me to fix what was cheap and exclude what was not, with a reason per
+exclusion. **Seven lines were all cheap, so the list is empty.** The mechanism still ships, with its reason
+written down: the next page that cannot be fixed cheaply has somewhere to go that *forces* a sentence. Two
+tests defend it — one refuses an exclusion naming a file that no longer exists, one refuses an exclusion whose
+reason is too short to be one.
+
+### The existence test is gone, and this accounts for it
+
+It asserted that every listed page existed. **A derived population cannot name a file that does not exist**, so
+that test could no longer fail for any reason — a test that passes by construction, which is worse than no test
+because it reads like cover. It is replaced by two things: `everyExclusionStillNamesARealPage`, which moves the
+anti-rot check to the one list still hand-kept, and a population-size assertion, because **a glob that matches
+nothing would pass every check below it** — the one way a derived population can still lie.
+
+### The shape, stated for the two candidates that will cite it
+
+**Derive the population; hand-keep only the exceptions; make each exception carry a reason the test enforces;
+and guard the derivation itself against matching nothing.** The other two hand-kept-population candidates —
+HIS-150's ten reflection guards and the 98-prefix translation table — can copy that directly.
+
+### Files
+
+- `…/shared/keyboard-access.spec.ts` — population derived, exclusions added, existence test replaced
+- the six pages above, one `[ariaLabel]` each (seven in total)
+- `public/i18n/en.json`, `public/i18n/ar.json` — one key, one line each
+
+**No backend change, no other frontend app.**
+
+### Verified
+
+`npx nx run-many -t lint test build -p his-shared his-pharmacy --skip-nx-cache`: **lint, test and build green
+for both projects.** his-shared **129 tests** (unchanged); his-pharmacy **198 → 200** — minus the retired
+existence test, plus three new ones over the derivation and the exclusions.
+
+**Seen red first, twice.** With the population derived and the pages unfixed, the guard failed naming all seven
+lines with their file, line number and source. And for the acceptance that matters — *does a page added
+tomorrow get checked?* — a throwaway page with an unlabelled icon button was added, caught by name
+(`shared/his232-throwaway.page.ts:9`), and deleted; the suite returned to 200 passed.
+
 ## HIS-240 · CI was red on every push before it built anything — four causes, each hiding the next · 2026-09-25
 
 The backend job now runs to green: **2,865 tests, `Skipped: 0`**, and the migration-drift check executes for the

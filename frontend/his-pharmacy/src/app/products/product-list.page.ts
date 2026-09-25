@@ -281,7 +281,7 @@ function unitOption(id: string | null, name: string | null): PharmacyUnitOfMeasu
                     @for (facility of preferredFacilities(); track facility.id) {
                       <li class="product-list__chip">
                         {{ facility.name | localizedName: facility.nameAr }}
-                        <p-button type="button" [text]="true" size="small" icon="pi pi-times" (onClick)="removeFacility(facility.id)" />
+                        <p-button type="button" [text]="true" size="small" icon="pi pi-times" [ariaLabel]="'common.remove' | translate" (onClick)="removeFacility(facility.id)" />
                       </li>
                     }
                   </ul>
@@ -395,7 +395,7 @@ function unitOption(id: string | null, name: string | null): PharmacyUnitOfMeasu
               </td>
               <td>
                 @if (canWrite()) {
-                  <p-button icon="pi pi-pencil" [text]="true" (onClick)="startEdit(product)" />
+                  <p-button icon="pi pi-pencil" [text]="true" [ariaLabel]="'common.edit' | translate" (onClick)="startEdit(product)" />
                   <p-button
                     [text]="true"
                     [label]="(product.isActive ? 'common.deactivate' : 'common.activate') | translate"
