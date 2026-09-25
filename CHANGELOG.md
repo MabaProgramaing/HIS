@@ -3,58 +3,99 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
-## HIS-240 · CI was red on every push before it built anything: the Postgres service publishes a random host port · 2026-09-25
+## HIS-240 · CI was red on every push before it built anything — four causes, each hiding the next · 2026-09-25
 
-`.github/workflows/ci.yml` declared the service port as a **bare container port**, `ports: - 5432`, which
-publishes the container's 5432 to a **random ephemeral host port** — `5432/tcp -> 0.0.0.0:32862` on the run
-that exposed it. Three places then assumed the host port was 5432: the readiness check, the connection string
-`PostgresFixture` reads, and the error message. So the readiness loop polled a port nothing was listening on,
-ran its full 30 × 2 s, and the job died after exactly 60 seconds. **Nothing after it ran — no build, no
-tests, on every push.**
+The backend job now runs to green: **2,865 tests, `Skipped: 0`**, and the migration-drift check executes for the
+first time on this branch. It took five commits because there were **four** separate defects stacked in one
+step, and the original code discarded the evidence that would have separated them.
 
-All three now read `job.services.postgres.ports['5432']`.
+### The four causes
 
-### The guard was right and is untouched
+**1. The service port was random.** `ports: - 5432` publishes the container's 5432 to a **random ephemeral host
+port** — `32862`, `32865`, `32866`, `32869` on successive runs — and three places assumed 5432. The readiness
+loop polled a port nothing was listening on, ran its full 30 × 2 s and killed the job after exactly 60 seconds.
+All references now read `job.services.postgres.ports['5432']` through one step-level variable.
 
-That readiness step exists because `[RequiresPostgresFact]` tests **skip** when the server is unreachable, so
-a service container that never came up would have turned the job **green while proving nothing**. It caught a
-real misconfiguration and refused to continue. Its retry count, its timeout and its `exit 1` are unchanged;
-only the port it probes moved, and the error message now names the port actually probed rather than a
-hard-coded 5432 that was never listening.
+**2. `pg_isready` is not installed on the runner.** This is why fixing the port alone changed nothing: on the
+next run the port resolved correctly (`POSTGRES_HOST_PORT: 32865`, matching `docker port`) and the container was
+reported **healthy**, and the step *still* failed for 60 seconds. With `>/dev/null 2>&1` on the probe, **a
+missing binary is indistinguishable from an unreachable server.** The step now uses `pg_isready` when present
+and falls back to a bash TCP connect, which needs nothing installed and answers the question that actually
+matters — is the *published* port reachable from where the tests connect. The green run says so in its own
+words: *"note: pg_isready is not installed on this runner; probing the published port over TCP instead."*
 
-### Why not `ports: - 5432:5432`, which is the shorter fix
+**3. `dotnet tool install --version` refuses a downgrade** — *"The requested version 10.0.11 is lower than
+existing version 10.0.12"* — and so does `dotnet tool update --version`. On a self-hosted runner the global tool
+store persists between runs, so a box that has ever installed a newer `dotnet-ef` failed for ever. The step now
+installs the pin when absent, updates when the installed one is older, and **accepts a newer one, saying so**.
+`--allow-downgrade` would have worked and would have been wrong: the box is shared, and the pin is not what has
+to match — `MigrationBaselineTests` asserts the EF Core *runtime* version stamped into the adopt scripts, not
+the CLI that reads the model.
 
-**Because this is a self-hosted runner that also runs PostgreSQL natively.** A fixed bind either fails
-outright, or — far worse — succeeds and `Host=localhost;Port=5432` silently connects the tests to the box's
-own PostgreSQL instead of the throwaway container. `PostgresFixture` builds template databases and copies
-them per test, so that work would land on a real server and the suite would pass **against the wrong one**.
-A loud failure would have become a silent one. The reasoning is now a comment beside `ports:` so the next
-person to see the odd bare form does not "fix" it.
+**4. The global tool store is not on PATH.** The cause hiding behind all three. GitHub-hosted images put
+`~/.dotnet/tools` on PATH; this box does not — so even a *successful* install left `dotnet ef` unusable, and the
+run that finally got the version logic right printed *"dotnet-ef 10.0.12 is newer than the pin; using it"* and
+then failed on the next line with *"a dotnet-prefixed executable with this name could not be found on the
+PATH"*. `dotnet tool list --global` sees the tool because it reads the store; **running it needs the directory
+on PATH, and those are different things.** The step appends it to `$GITHUB_PATH` for later steps and exports it
+for its own, then prints `dotnet ef --version` as proof the tool is runnable rather than merely listed.
 
+### ⚠ My first attempt stopped the workflow compiling, and only CI could show it
 
-### ⚠ The first attempt was wrong in a way that only CI could show
+Putting the port expression in the **job-level `env:`** block is invalid: the `job` context is not available in
+`jobs.<job_id>.env`, only inside steps. The symptom is worth recognising — the run appears with **zero jobs**
+and the **file path** `.github/workflows/ci.yml` where the workflow name should be. **The YAML was valid; the
+workflow was not**, and a local `js-yaml` parse cannot tell the difference. That is the argument for adding
+`actionlint`, which is in the follow-ups.
 
-Putting the expression in the job-level `env:` block **stopped the workflow compiling**. The `job` context
-that carries the assigned host port is **not available in `jobs.<job_id>.env`** — only inside steps. The
-symptom is distinctive and worth recognising: the run appears with **zero jobs** and the **file path**
-`.github/workflows/ci.yml` where the workflow name should be. The YAML was valid; the workflow was not.
+### Why not `ports: - 5432:5432`, the shorter fix
 
-So the connection string is now composed in the readiness step and exported through `$GITHUB_ENV` for the
-Restore/Build/Test steps, with the port resolved once into a step-level `env:` entry. The readiness probe and
-the error message read the same shell variable, so **there is one source for the port** rather than three
-copies of one expression.
+The runner also runs PostgreSQL natively. A fixed bind either fails outright or — far worse — succeeds and
+`Host=localhost;Port=5432` silently points the tests at the box's own server, so `PostgresFixture` builds
+template databases somewhere real and the suite passes **against the wrong server**. A loud failure would have
+become a silent one. The reasoning now sits beside `ports:` so nobody "fixes" the odd-looking bare form.
+
+### The readiness guard was right, and is stronger now
+
+It exists because `[RequiresPostgresFact]` tests **skip** when the server is unreachable, so a container that
+never came up would have turned the job **green while proving nothing**. It caught a real misconfiguration and
+refused to continue — **four times**. Its retry count, timeout and `exit 1` are unchanged. Added: an explicit
+refusal when the port expression resolves to empty, and **the last probe's output printed before the error**.
+That omission is the whole reason this took five commits: the guard failed correctly every time and never said
+why.
 
 ### Files
 
-- `.github/workflows/ci.yml` — three port references, the error message, and the comment explaining the form.
-  **Nothing in `backend/` changed.**
+- `.github/workflows/ci.yml` — the port read once from the job context, a probe that does not assume a client
+  binary, a tool step that tolerates a newer tool and puts it on PATH, and comments recording each cause.
+  **Nothing in `backend/` changed, in any of the five commits.**
 
-### Verified
+### Verified — by the CI run, which is the only thing that could verify it
 
-**The real verification is the CI run itself**, and this entry does not pretend otherwise. Locally: the YAML
-parses and all three references resolve (checked with `js-yaml`, not by eye), and
-`dotnet test --no-build -c Release --filter "FullyQualifiedName~Persistence"` is **34 passed, 0 failed,
-0 skipped** — unchanged, as it must be, since no backend file was touched.
+Backend job **success** on `c830f146`:
+
+> ```
+> note: pg_isready is not installed on this runner; probing the published port over TCP instead.
+> Postgres is reachable on localhost:32869.
+> Passed! - Failed: 0, Passed: 1730, Skipped: 0, Total: 1730  - GreenLand.Domain.Tests.dll
+> Passed! - Failed: 0, Passed:   71, Skipped: 0, Total:   71  - GreenLand.API.Tests.dll
+> Passed! - Failed: 0, Passed: 1016, Skipped: 0, Total: 1016  - GreenLand.Application.Tests.dll  (Inventory)
+> Passed! - Failed: 0, Passed:   48, Skipped: 0, Total:   48  - GreenLand.Application.Tests.dll  (standing guards)
+> dotnet-ef 10.0.12 is newer than the pin (10.0.11); using it. Any 10.x CLI reads this model.
+> 10.0.12
+> No changes have been made to the model since the last migration.
+> ApplicationDbContext matches its migrations.
+> ```
+
+**`Skipped: 0` is the load-bearing number.** `RequiresPostgresFactAttribute` sets xUnit's `Skip`, so a Postgres
+test that could not reach a server would appear in the Skipped column. Zero means the fixture connected to the
+service container on the assigned port — evidence, not a comfortable absence.
+
+**The migration-drift check ran for the first time in CI on this branch** (it sat behind the broken tool step)
+and reports no drift — which independently confirms HIS-229's squash and HIS-230's migration.
+
+Locally, unchanged as it must be: `dotnet test --no-build -c Release --filter "FullyQualifiedName~Persistence"`
+→ **34 passed, 0 failed, 0 skipped**.
 
 ## HIS-231 · A payroll account mapping now has to name a real, active, postable account · 2026-09-25
 
