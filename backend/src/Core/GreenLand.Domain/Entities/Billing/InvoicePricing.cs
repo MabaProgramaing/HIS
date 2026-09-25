@@ -79,6 +79,9 @@ public sealed record InvoiceDiscountTerms
 
     /// <summary>The customer's group, for customer-group discounts. Sales only.</summary>
     public Guid? CustomerGroupId { get; init; }
+
+    /// <summary>How each figure is rounded (spec §94).</summary>
+    public RoundingRules Rounding { get; init; } = RoundingRules.Default;
 }
 
 /// <summary>A priced line. Each stage's discount is kept apart with the rule that gave it (null for a
@@ -158,7 +161,7 @@ public static class InvoicePricing
             ValidateManual(line.DiscountType, line.DiscountValue, line.DiscountRuleSet, $"Line {i + 1}");
             ValidatePicked(line.DiscountRuleSet, party, $"line {i + 1}");
 
-            gross[i] = Math.Round(line.Quantity * line.UnitPrice, 4);
+            gross[i] = terms.Rounding.Price.Round(line.Quantity * line.UnitPrice);
             remaining[i] = gross[i];
         }
 
@@ -177,7 +180,7 @@ public static class InvoicePricing
 
                 if (winner is not null)
                 {
-                    var shares = Allocate(winner.Amount, remaining);
+                    var shares = Allocate(winner.Amount, remaining, terms.Rounding.Invoice);
 
                     for (var i = 0; i < lines.Count; i++)
                     {
@@ -225,7 +228,7 @@ public static class InvoicePricing
                 throw new ArgumentOutOfRangeException(nameof(lines), $"Line {i + 1}'s discounts ({gross[i] - remaining[i]}) must be less than the line amount ({gross[i]}).");
 
             var taxable = terms.Order.TaxBase == DiscountTaxBase.BeforeDiscount ? gross[i] : remaining[i];
-            var tax = lines[i].Tax?.Apply(taxable).Sum(c => c.TaxAmount) ?? 0m;
+            var tax = lines[i].Tax?.Apply(taxable, terms.Rounding.Tax).Sum(c => c.TaxAmount) ?? 0m;
             var (line, item, invoice) = (discounts[DiscountStage.Line][i], discounts[DiscountStage.Item][i], discounts[DiscountStage.Invoice][i]);
 
             priced[i] = new InvoiceLinePricing(
@@ -243,7 +246,7 @@ public static class InvoicePricing
 
         if (stage == DiscountStage.Line && line.DiscountType is { } manualType)
         {
-            var manual = ManualAmount(manualType, line.DiscountValue, amount);
+            var manual = ManualAmount(manualType, line.DiscountValue, amount, terms.Rounding.Line);
 
             if (manual >= amount)
                 throw new ArgumentOutOfRangeException(nameof(line), $"Line {index + 1}'s discount ({manual}) must be less than the line amount ({amount}).");
@@ -255,17 +258,17 @@ public static class InvoicePricing
         bool Matches(DiscountRule r) => r.Stage == stage && r.MatchesLine(line.ItemId, line.ItemCategoryId, line.Quantity);
 
         if (line.DiscountRuleSet is { } linePicked)
-            candidates.AddRange(RuleCandidates(linePicked, LineChoice, amount, Matches));
+            candidates.AddRange(RuleCandidates(linePicked, LineChoice, amount, Matches, terms.Rounding.Line));
 
         if (terms.DiscountRuleSet is { } headerPicked)
         {
-            var fromHeader = RuleCandidates(headerPicked, HeaderChoice, amount, Matches).ToList();
+            var fromHeader = RuleCandidates(headerPicked, HeaderChoice, amount, Matches, terms.Rounding.Line).ToList();
             headerSetMatched |= fromHeader.Count > 0;
             candidates.AddRange(fromHeader);
         }
 
         foreach (var set in automatic)
-            candidates.AddRange(RuleCandidates(set, Automatic, amount, Matches));
+            candidates.AddRange(RuleCandidates(set, Automatic, amount, Matches, terms.Rounding.Line));
 
         return Best(candidates);
     }
@@ -277,7 +280,7 @@ public static class InvoicePricing
 
         if (terms.DiscountType is { } manualType)
         {
-            var manual = ManualAmount(manualType, terms.DiscountValue, invoiceAmount);
+            var manual = ManualAmount(manualType, terms.DiscountValue, invoiceAmount, terms.Rounding.Invoice);
 
             if (manual >= invoiceAmount)
                 throw new ArgumentOutOfRangeException(nameof(terms), $"The invoice discount ({manual}) must be less than the invoice amount it applies to ({invoiceAmount}).");
@@ -290,21 +293,22 @@ public static class InvoicePricing
 
         if (terms.DiscountRuleSet is { } headerPicked)
         {
-            var fromHeader = RuleCandidates(headerPicked, HeaderChoice, invoiceAmount, Matches).ToList();
+            var fromHeader = RuleCandidates(headerPicked, HeaderChoice, invoiceAmount, Matches, terms.Rounding.Invoice).ToList();
             headerSetMatched |= fromHeader.Count > 0;
             candidates.AddRange(fromHeader);
         }
 
         foreach (var set in automatic)
-            candidates.AddRange(RuleCandidates(set, Automatic, invoiceAmount, Matches));
+            candidates.AddRange(RuleCandidates(set, Automatic, invoiceAmount, Matches, terms.Rounding.Invoice));
 
         return Best(candidates);
     }
 
-    private static IEnumerable<Candidate> RuleCandidates(DiscountRuleSet set, int tier, decimal amount, Func<DiscountRule, bool> matches) =>
+    private static IEnumerable<Candidate> RuleCandidates(
+        DiscountRuleSet set, int tier, decimal amount, Func<DiscountRule, bool> matches, RoundingRule rounding) =>
         set.Rules
             .Where(matches)
-            .Select(r => new Candidate(tier, r.Specificity + set.Specificity, r.Breakpoint, r.DiscountOn(amount), set.Code, r.SortOrder, r.Id))
+            .Select(r => new Candidate(tier, r.Specificity + set.Specificity, r.Breakpoint, r.DiscountOn(amount, rounding), set.Code, r.SortOrder, r.Id))
             .Where(c => c.Amount < amount);
 
     private static Candidate? Best(List<Candidate> candidates) =>
@@ -318,19 +322,19 @@ public static class InvoicePricing
             .FirstOrDefault();
 
     /// <summary>Shares <paramref name="discount"/> across lines in proportion to what each has left, each
-    /// share rounded to 4 decimals; the rounding difference goes to the largest line (the first, on a
-    /// tie), so the shares always add back up to exactly the invoice discount.</summary>
-    private static decimal[] Allocate(decimal discount, decimal[] amounts)
+    /// share rounded by the invoice rounding rule; the rounding difference goes to the largest line (the first,
+    /// on a tie), so the shares always add back up to exactly the invoice discount.</summary>
+    private static decimal[] Allocate(decimal discount, decimal[] amounts, RoundingRule rounding)
     {
         var total = amounts.Sum();
-        var shares = amounts.Select(a => Math.Round(discount * a / total, 4)).ToArray();
+        var shares = amounts.Select(a => rounding.Round(discount * a / total)).ToArray();
         var largest = Array.IndexOf(amounts, amounts.Max());
         shares[largest] += discount - shares.Sum();
         return shares;
     }
 
-    private static decimal ManualAmount(InvoiceDiscountType type, decimal value, decimal amount) =>
-        type == InvoiceDiscountType.Percentage ? Math.Round(amount * value / 100m, 4) : value;
+    private static decimal ManualAmount(InvoiceDiscountType type, decimal value, decimal amount, RoundingRule rounding) =>
+        type == InvoiceDiscountType.Percentage ? rounding.Round(amount * value / 100m) : value;
 
     private static void ValidateManual(InvoiceDiscountType? type, decimal value, DiscountRuleSet? picked, string owner)
     {

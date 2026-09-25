@@ -49,6 +49,7 @@ export const appRoutes: Route[] = [
       { path: 'fixed-assets', loadComponent: () => import('./fixed-assets/fixed-asset-list.page').then((m) => m.FixedAssetListPage) },
       { path: 'budgets', loadComponent: () => import('./budgets/budget-list.page').then((m) => m.BudgetListPage) },
       { path: 'accruals', loadComponent: () => import('./accruals/accrual-list.page').then((m) => m.AccrualListPage) },
+      { path: 'rounding-rules', loadComponent: () => import('./rounding/rounding-policy.page').then((m) => m.RoundingPolicyPage) },
       { path: 'prepaid-schedules', loadComponent: () => import('./prepaid-schedules/prepaid-schedule-list.page').then((m) => m.PrepaidScheduleListPage) },
       {
         path: 'integrations',

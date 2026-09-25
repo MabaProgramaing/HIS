@@ -101,7 +101,8 @@ public sealed class DiscountRule : AuditableEntity
 
     public bool MatchesInvoice(decimal invoiceAmount) => Stage == DiscountStage.Invoice && invoiceAmount >= MinimumAmount;
 
-    /// <summary>Rounded to the 4 decimals money is stored at, so the computed discount is the persisted one.</summary>
-    public decimal DiscountOn(decimal amount) =>
-        ValueType == InvoiceDiscountType.Percentage ? Math.Round(amount * Value / 100m, 4) : Value;
+    /// <summary>Rounded by the configured rule (spec §94) -- by default to the 4 decimals money is stored at, so the
+    /// computed discount is the persisted one.</summary>
+    public decimal DiscountOn(decimal amount, RoundingRule? rounding = null) =>
+        ValueType == InvoiceDiscountType.Percentage ? (rounding ?? RoundingRules.Default.Line).Round(amount * Value / 100m) : Value;
 }

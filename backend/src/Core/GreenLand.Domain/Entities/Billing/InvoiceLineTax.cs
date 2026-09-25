@@ -49,16 +49,18 @@ public sealed record InvoiceLineTax
         return new InvoiceLineTax(null, taxGroupId, components);
     }
 
-    /// <summary>A compound component is taxed on the base plus every earlier component's tax (spec §39).</summary>
-    public IReadOnlyList<TaxComponentAmount> Apply(decimal taxableAmount)
+    /// <summary>A compound component is taxed on the base plus every earlier component's tax (spec §39). Each
+    /// component is rounded by the tax rounding rule (spec §94).</summary>
+    public IReadOnlyList<TaxComponentAmount> Apply(decimal taxableAmount, RoundingRule? rounding = null)
     {
+        var rule = rounding ?? RoundingRules.Default.Tax;
         var amounts = new List<TaxComponentAmount>(Components.Count);
         var runningTax = 0m;
 
         foreach (var component in Components)
         {
             var componentBase = component.IsCompound ? taxableAmount + runningTax : taxableAmount;
-            var tax = Math.Round(componentBase * component.Rate / 100m, 4);
+            var tax = rule.Round(componentBase * component.Rate / 100m);
             amounts.Add(new TaxComponentAmount(component.TaxCodeId, component.Rate, componentBase, tax));
             runningTax += tax;
         }

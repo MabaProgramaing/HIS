@@ -174,16 +174,16 @@ internal static class JournalEntryBuilder
             sourceType,
             sourceId);
 
+        var rounding = await Rounding.RoundingRulesLoader.LoadAsync(dbContext, cancellationToken);
+
         foreach (var line in lines)
         {
             var currencyCode = line.CurrencyCode.Trim().ToUpperInvariant();
             var exchangeRate = currencyCode == baseCurrency.Code ? 1m : ratesByCurrency[currencyCode];
 
-            // No configurable Rounding Engine exists yet (spec §94) -- rounds to the base currency's
-            // own decimal places, away from zero, which is correct for the base-currency case
-            // (rate=1, no rounding actually occurs) and a reasonable default for converted amounts.
-            var baseDebit = Math.Round(line.DebitAmount * exchangeRate, baseCurrency.DecimalPlaces, MidpointRounding.AwayFromZero);
-            var baseCredit = Math.Round(line.CreditAmount * exchangeRate, baseCurrency.DecimalPlaces, MidpointRounding.AwayFromZero);
+            // Converted to the base currency's own precision by the configured currency rounding (spec §94).
+            var baseDebit = rounding.ToCurrency(line.DebitAmount * exchangeRate, baseCurrency.DecimalPlaces);
+            var baseCredit = rounding.ToCurrency(line.CreditAmount * exchangeRate, baseCurrency.DecimalPlaces);
 
             try
             {

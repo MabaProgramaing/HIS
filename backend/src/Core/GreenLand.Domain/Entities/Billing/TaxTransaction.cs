@@ -46,7 +46,8 @@ public sealed class TaxTransaction : AuditableEntity
         Guid fiscalPeriodId,
         Guid journalEntryId,
         Guid taxAccountId,
-        string? description = null)
+        string? description = null,
+        RoundingRule? taxRounding = null)
     {
         if (taxCodeId == Guid.Empty)
             throw new ArgumentException("Tax code is required.", nameof(taxCodeId));
@@ -66,7 +67,7 @@ public sealed class TaxTransaction : AuditableEntity
         if (taxAccountId == Guid.Empty)
             throw new ArgumentException("Tax account is required.", nameof(taxAccountId));
 
-        var taxAmount = Math.Round(taxableAmount * rateApplied / 100m, 4);
+        var taxAmount = (taxRounding ?? RoundingRules.Default.Tax).Round(taxableAmount * rateApplied / 100m);
 
         if (taxAmount <= 0)
             throw new ArgumentException("The computed tax amount must be positive -- a zero-rated transaction has no tax event to record.", nameof(rateApplied));

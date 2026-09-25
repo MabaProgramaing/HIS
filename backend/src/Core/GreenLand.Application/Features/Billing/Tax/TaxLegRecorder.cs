@@ -72,7 +72,8 @@ internal static class TaxLegRecorder
                 "TaxTransaction.PeriodClosed", $"Fiscal period is {(fiscalPeriod is null ? "missing" : fiscalPeriod.Status.ToString())} and cannot accept new postings."));
         }
 
-        var taxAmount = Math.Round(request.TaxableAmount * taxCode.Rate / 100m, 4);
+        var taxRounding = (await Rounding.RoundingRulesLoader.LoadAsync(dbContext, cancellationToken)).Tax;
+        var taxAmount = taxRounding.Round(request.TaxableAmount * taxCode.Rate / 100m);
 
         if (taxAmount <= 0)
         {
@@ -107,7 +108,7 @@ internal static class TaxLegRecorder
 
             var transaction = TaxTransaction.Create(
                 request.TaxCodeId, request.Direction, request.TransactionDate, request.TaxableAmount, taxCode.Rate,
-                request.FiscalPeriodId, journalEntry.Id, request.TaxAccountId, request.Description);
+                request.FiscalPeriodId, journalEntry.Id, request.TaxAccountId, request.Description, taxRounding);
 
             return Result.Success((journalEntry, transaction));
         }

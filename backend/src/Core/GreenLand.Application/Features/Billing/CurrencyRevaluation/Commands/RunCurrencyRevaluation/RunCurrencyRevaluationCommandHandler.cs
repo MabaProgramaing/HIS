@@ -87,8 +87,9 @@ public sealed class RunCurrencyRevaluationCommandHandler(IApplicationDbContext d
         if (rate is null)
             return Result.Failure<Guid>(Error.Validation("CurrencyRevaluation.NoExchangeRate", $"No exchange rate for '{currencyCode}' is effective on or before {request.PeriodEndDate}."));
 
-        var targetBase = Math.Round(foreignBalance * rate.Value, baseCurrency.DecimalPlaces, MidpointRounding.AwayFromZero);
-        var adjustment = Math.Round(targetBase - currentBookedBase, baseCurrency.DecimalPlaces, MidpointRounding.AwayFromZero);
+        var rounding = await Rounding.RoundingRulesLoader.LoadAsync(dbContext, cancellationToken);
+        var targetBase = rounding.ToCurrency(foreignBalance * rate.Value, baseCurrency.DecimalPlaces);
+        var adjustment = rounding.ToCurrency(targetBase - currentBookedBase, baseCurrency.DecimalPlaces);
 
         if (adjustment == 0)
             return Result.Failure<Guid>(Error.Validation("CurrencyRevaluation.NoAdjustmentNeeded", $"The current rate already matches '{account.Code}''s booked value in {currencyCode} -- nothing to revalue."));

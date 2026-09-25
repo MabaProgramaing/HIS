@@ -767,6 +767,8 @@ public interface IApplicationDbContext
 
     DbSet<CreditLimitApproval> CreditLimitApprovals { get; }
 
+    DbSet<RoundingPolicy> RoundingPolicies { get; }
+
     DbSet<LandedCostAllocation> LandedCostAllocations { get; }
 
     DbSet<LandedCostReceiptLine> LandedCostReceiptLines { get; }

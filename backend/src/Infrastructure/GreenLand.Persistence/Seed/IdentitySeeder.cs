@@ -607,7 +607,9 @@ public static class IdentitySeeder
         ("billing:credit:read", "View customers' credit exposure (outstanding, overdue, open orders, available credit), the credit policy and credit approvals."),
         ("billing:credit:manage", "Set customers' credit limits and breach action, and the system-wide credit policy (Warn / Block / Require Approval)."),
         ("billing:credit:request", "Send a sales order or invoice that is over its customer's credit limit to the credit approval workflow."),
-        ("billing:credit:override", "Confirm a sales order or post an invoice past the customer's credit limit without approval -- a high-trust grant; every use is recorded.")
+        ("billing:credit:override", "Confirm a sales order or post an invoice past the customer's credit limit without approval -- a high-trust grant; every use is recorded."),
+        ("billing:rounding-policy:read", "View the rounding rules (price, line, invoice, tax, exchange-rate and currency rounding)."),
+        ("billing:rounding-policy:write", "Change the rounding rules -- changes every figure priced from then on, so it is an administrator grant.")
     ];
 
     /// <summary>

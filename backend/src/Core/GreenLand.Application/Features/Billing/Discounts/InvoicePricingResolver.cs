@@ -115,6 +115,7 @@ public sealed class InvoicePricingResolver(IApplicationDbContext dbContext)
 
         var terms = new InvoiceDiscountTerms
         {
+            Rounding = await Tax.RoundingAsync(cancellationToken),
             Order = policy?.ToOrder() ?? DiscountCalculationOrder.Default,
             AutomaticRuleSets = automatic,
             DiscountRuleSet = header.DiscountRuleSetId is { } headerSetId ? picked[headerSetId] : null,

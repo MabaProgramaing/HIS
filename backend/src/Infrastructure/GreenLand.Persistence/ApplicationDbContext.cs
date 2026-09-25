@@ -758,6 +758,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<CreditLimitApproval> CreditLimitApprovals => Set<CreditLimitApproval>();
 
+    public DbSet<RoundingPolicy> RoundingPolicies => Set<RoundingPolicy>();
+
     public DbSet<LandedCostAllocation> LandedCostAllocations => Set<LandedCostAllocation>();
 
     public DbSet<LandedCostReceiptLine> LandedCostReceiptLines => Set<LandedCostReceiptLine>();

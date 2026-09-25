@@ -33,6 +33,7 @@ export class BillingNavComponent {
     { label: 'Cost Centers', icon: 'pi-sitemap', routerLink: '/cost-centers' },
     { label: 'Profit Centers', icon: 'pi-chart-line', routerLink: '/profit-centers' },
     { label: 'Posting Rules', icon: 'pi-cog', routerLink: '/posting-rules' },
+    { label: 'Rounding Rules', icon: 'pi-sliders-h', routerLink: '/rounding-rules' },
 
     { label: 'Customers', icon: 'pi-users', routerLink: '/customers', group: 'Receivables' },
     { label: 'Quotations', icon: 'pi-file-edit', routerLink: '/quotations' },

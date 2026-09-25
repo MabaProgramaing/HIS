@@ -21,6 +21,12 @@ public sealed class InvoiceTaxResolver(IApplicationDbContext dbContext)
 {
     private readonly Dictionary<(Guid? TaxCodeId, Guid? TaxGroupId, DateOnly AsOf), Result<InvoiceLineTax?>> _resolved = [];
 
+    private RoundingRules? _rounding;
+
+    /// <summary>The configured rounding rules (spec §94), loaded once per request.</summary>
+    public async Task<RoundingRules> RoundingAsync(CancellationToken cancellationToken) =>
+        _rounding ??= await Rounding.RoundingRulesLoader.LoadAsync(dbContext, cancellationToken);
+
     public async Task<Result<InvoiceLineTax?>> ResolveAsync(Guid? taxCodeId, Guid? taxGroupId, DateOnly asOf, CancellationToken cancellationToken)
     {
         if (taxCodeId is null && taxGroupId is null)
@@ -61,6 +67,7 @@ public sealed class InvoiceTaxResolver(IApplicationDbContext dbContext)
         CancellationToken cancellationToken)
     {
         var transactions = new List<TaxTransaction>();
+        var rounding = await RoundingAsync(cancellationToken);
 
         foreach (var line in lines.Where(l => l.TaxCodeId is not null || l.TaxGroupId is not null))
         {
@@ -69,7 +76,7 @@ public sealed class InvoiceTaxResolver(IApplicationDbContext dbContext)
             if (resolved.IsFailure)
                 return Result.Failure<IReadOnlyList<TaxTransaction>>(resolved.FirstError);
 
-            var components = resolved.Value!.Apply(line.TaxableAmount);
+            var components = resolved.Value!.Apply(line.TaxableAmount, rounding.Tax);
 
             if (components.Sum(c => c.TaxAmount) != line.TaxAmount)
             {
@@ -86,7 +93,7 @@ public sealed class InvoiceTaxResolver(IApplicationDbContext dbContext)
             {
                 transactions.Add(TaxTransaction.Create(
                     component.TaxCodeId, direction, transactionDate, component.TaxableAmount, component.Rate,
-                    fiscalPeriodId, journalEntryId, taxAccountId.Value, $"{documentNumber} line {line.LineNumber}"));
+                    fiscalPeriodId, journalEntryId, taxAccountId.Value, $"{documentNumber} line {line.LineNumber}", rounding.Tax));
             }
         }
 
