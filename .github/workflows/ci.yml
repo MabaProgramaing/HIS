@@ -173,21 +173,28 @@ jobs:
       #
       # It needs no database -- it compares the model to the migrations, both of which are in the
       # build output -- so it is deliberately not behind the Postgres-backed or manual-only steps.
-      # ACCEPT WHAT THE RUNNER HAS, WHEN IT IS NEW ENOUGH (HIS-240, second defect).
+      # THE GLOBAL TOOL STORE IS NOT ON PATH ON THIS RUNNER (HIS-240, and this is the cause that was
+      # hiding behind the other two).
       #
-      # "dotnet tool install --version X" and "dotnet tool update --version X" BOTH refuse to move to an
-      # older version: "The requested version 10.0.11 is lower than existing version 10.0.12." On a
-      # self-hosted runner the global tool store persists between runs, so a box that has ever installed a
-      # newer dotnet-ef failed this step for ever -- and the migration-drift check behind it never ran.
+      # GitHub-hosted images put ~/.dotnet/tools on PATH; this self-hosted box does not. So even a
+      # SUCCESSFUL install left "dotnet ef" unusable in every later step -- the run that finally got here
+      # printed "dotnet-ef 10.0.12 is newer than the pin; using it" and then "a dotnet-prefixed executable
+      # with this name could not be found on the PATH". The version refusals were real and blocked the
+      # step, but fixing them alone would have moved the failure one line down.
       #
-      # Forcing the pin with --allow-downgrade would work and would be wrong: this box is shared, and a
-      # step that downgrades a global tool fights whatever else uses it. The pin is also not the thing that
-      # has to match. MigrationBaselineTests asserts ProductInfo.GetVersion() -- the EF Core RUNTIME version
-      # stamped into the adopt scripts -- not the version of the CLI that reads the model. Any 10.x CLI
-      # reads a 10.0.11 model, so a newer tool is accepted and said so out loud.
+      # Two version rules, because "install --version X" and "update --version X" BOTH refuse to move to
+      # an older version ("The requested version 10.0.11 is lower than existing version 10.0.12"):
+      #   * absent or older -> install/update to the pin;
+      #   * newer           -> accept it, and say so.
+      # Forcing the pin with --allow-downgrade would work and would be wrong on a shared box, and the pin
+      # is not the thing that has to match: MigrationBaselineTests asserts ProductInfo.GetVersion(), the EF
+      # Core RUNTIME version stamped into the adopt scripts, not the version of the CLI that reads the
+      # model. Any 10.x CLI reads a 10.0.11 model.
       - name: Install dotnet-ef
         run: |
           pin=10.0.11
+          tools="$HOME/.dotnet/tools"
+
           have=$(dotnet tool list --global | awk '$1 == "dotnet-ef" { print $2 }')
 
           if [ -z "$have" ]; then
@@ -201,6 +208,11 @@ jobs:
             echo "dotnet-ef $have is older than the pin ($pin); updating."
             dotnet tool update --global dotnet-ef --version "$pin"
           fi
+
+          # $GITHUB_PATH reaches the LATER steps (the drift check); export reaches THIS one, for the
+          # version print below that proves the tool is actually runnable rather than merely listed.
+          echo "$tools" >> "$GITHUB_PATH"
+          export PATH="$tools:$PATH"
 
           dotnet ef --version
 
