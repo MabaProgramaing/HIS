@@ -3,6 +3,106 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-237 · `ISelfScopedRequest` now has a guard over the promise that exempts 37 requests from the permission pipeline · 2026-09-25
+
+`ISelfScopedRequest` has exactly **one** consumer in the solution — `PermissionCoverageTests` — and that
+consumer uses it only to **skip** the request when checking that every request declares a permission. So the
+marker's effect is entirely **subtractive**: it removes its implementors from the one guard that would otherwise
+ask anything of them, and in exchange its own summary promises each one *"either runs before there is a caller
+to check … or it acts only on the caller's own rows, resolved from the ambient identity and never from a
+parameter."* **Nothing checked that** — the declared-but-unenforced shape, on the interface that decides which
+requests skip the permission pipeline.
+
+### The population has drifted twice in one day, which is the argument for the guard
+
+| when | reported | actual |
+|---|---|---|
+| the candidate that banked this | **26** | — |
+| the block, 07:24Z | 35 | 35 |
+| taken, 14:20Z | — | **37** |
+
+The first miscount was four types declaring the marker on a **continuation line**, which a declaration-line
+census loses. The second drift was **+2 in two and a half hours**, from an ordinary feature task — **and both
+of those two are mine**: HIS-230 added `GetMyPreferredLanguageQuery` (declaration line) and
+`SetMyPreferredLanguageCommand` (continuation line). A hand-kept count of this population is not merely
+fragile; it went stale while the task to fix it was queued.
+
+So the guard **asserts no literal count.** It derives the population by reflection, reports what it found, and
+asserts only that the result is non-empty and that every continuation-line implementor is present by name.
+
+### What the guard enforces — and what it explicitly does not
+
+**Enforced (reflection can see it):** no implementor declares a parameter that could carry a subject. The
+predicate flags **anything ending in `Id`**, deliberately broader than a list of known subject names — a list of
+`UserId`/`EmployeeId`/`PatientId` would pass today and would *still* pass if somebody added `OwnerId` or
+`TargetUserId` tomorrow, which is the realistic violation.
+
+**Not enforced, and said so in the failure message and the doc comment:** that a handler resolves its resource
+*through* the caller's rows. That lives in a handler body. **A green run is not the whole promise**, and the
+message says so, so nobody reads it as more than it is.
+
+### The five resource-id exceptions, each justified by the line that scopes it
+
+An `Id` that names a **resource** is legitimate; the handler must scope the lookup. Verified by reading each
+handler rather than trusting the convention:
+
+| request | parameter | the line that scopes it |
+|---|---|---|
+| `DeletePasskeyCommand` | `Id` | `DeletePasskeyCommandHandler:20` — refuses when `credential.AppUserId != userId` |
+| `DeleteReportFilterCommand` | `Id` | `DeleteReportFilterCommandHandler:266` — `f.UserId == userId` in the query |
+| `MarkNotificationReadCommand` | `Id` | `MarkNotificationReadCommandHandler:193` — `n.RecipientId == userId` in the query |
+| `RevokeSessionCommand` | `SessionId` | `RevokeSessionCommandHandler:20` — refuses when `session.AppUserId != userId` |
+| `MarkSessionCompromisedCommand` | `SessionId` | `MarkSessionCompromisedCommandHandler:21` — same shape |
+
+**This is an exception list, not a population** — the shape HIS-232 established: derive the population,
+hand-keep only the exceptions, make each carry a reason the suite enforces, and put a floor under the
+derivation. A test refuses an exception whose reason is too short to be one.
+
+### Behavioural coverage: two already existed, one did not
+
+The exceptions are the only implementors that accept an id, so they are the only ones where "the handler scopes
+it" is load-bearing — the half the structural guard cannot see.
+
+**Already covered, named rather than duplicated:**
+- `RevokeSession_OwnedByAnotherUser_ReturnsNotFoundAndDoesNotRevoke`
+- `MarkSessionCompromised_OwnedByAnotherUser_ReturnsNotFound`
+- `MarkRead_OnSomeoneElsesNotification_IsNotFound`
+- `SavedFilters_ArePerUserAndReport_AndANameSavedAgainReplaces`
+
+**Not covered at all: `DeletePasskeyCommand`.** No test in the solution constructed
+`DeletePasskeyCommandHandler` — the existing passkey tests cover ceremony payload shapes. **Three tests added**:
+another user's passkey is not found and is not deleted, the caller's own is deleted, and a non-existent id gives
+the identical `Passkey.NotFound` — because an unknown id and somebody else's id must be indistinguishable, or
+the difference tells a caller which ids are real.
+
+### Files
+
+- `backend/tests/GreenLand.Application.Tests/Common/Messaging/SelfScopedRequestGuardTests.cs` (new, **4 tests**)
+- `backend/tests/GreenLand.Application.Tests/Features/Shared/WebAuthn/DeletePasskeyCommandHandlerTests.cs`
+  (new, **3 tests**)
+
+**No production code changed and no migration** — which requests carry the marker is out of scope, and nothing
+violates the rule today.
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test --no-build -c Release --filter "FullyQualifiedName~PermissionCoverage|FullyQualifiedName~SelfScoped|FullyQualifiedName~Session|FullyQualifiedName~Passkey|FullyQualifiedName~Notification"`:
+**91 passed, 0 failed, 0 skipped** (Domain 25, Application 66) against a baseline of **84**. The seven new tests
+are the whole delta. **`~SelfScoped` matched zero before this task** — forward-looking by design, as the
+controller noted — and matches four after.
+
+**The guard starts green, and that is stated rather than hidden.** To show it has teeth, a throwaway
+`His237ProbeQuery(Guid TargetUserId)` carrying the marker was added to the Application assembly — the assembly
+the guard actually scans, so a fixture type in the test assembly would have proved nothing — and the guard
+failed naming it:
+
+> *These `ISelfScopedRequest` implementors take an id parameter that is not a known caller-scoped resource …
+> `His237ProbeQuery.TargetUserId`. NOTE: this test cannot see whether a handler actually scopes its lookup —
+> that half of the promise is a reading obligation, not something reflection can check.*
+
+The probe was removed and the suite returned to green. No database.
+
 ## HIS-236 · The idempotency key now includes the caller, so two users sharing an `Idempotency-Key` no longer share one response · 2026-09-25
 
 `IdempotentAttribute` built its cache key as `idempotency:{path}:{header}` — **no caller identity anywhere** —
