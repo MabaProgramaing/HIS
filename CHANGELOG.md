@@ -3,6 +3,99 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-238 · A blank text field is a 400 with the reason, not a 500 saying "An unexpected error occurred." · 2026-09-25
+
+`AmendDischargeSummaryCommand` had no validator, so a blank amendment reached `DischargeSummary.Amend`, which
+throws `ArgumentException("Amendment text is required.")`. Its handler catches `InvalidOperationException` **and
+nothing else**, so the throw arrived at `GlobalExceptionHandler` — which mapped two EF exceptions and nothing
+else — and became **500, "An unexpected error occurred.", no detail**, logged as *"Unhandled exception on
+{Path}"*. **A user typing nothing was recorded as a server fault, on an amendment to a discharge summary.**
+
+That handler's catch is the evidence rather than the bug: somebody stood at that line, reasoned about domain
+exceptions, and covered the arm a validator would *not* have covered while leaving the two a validator *would*.
+That is what distinguishes *not noticed* from *judged unnecessary*.
+
+### One arm covers 2,180 throws; the validators cover one command each
+
+`GlobalExceptionHandler` now maps `ArgumentException` to **400 with the guard's own message**. The domain holds
+**1,993 `throw new ArgumentException`** (667 guarding `IsNullOrWhiteSpace`) and **187
+`ArgumentOutOfRangeException`**, and every reachable one of them was a 500.
+
+**`ArgumentNullException` is deliberately excluded, and the exclusion is measured rather than cautious:** the
+domain throws it **zero** times, while `ArgumentNullException.ThrowIfNull` appears **44** times across `src`
+guarding injected dependencies and internal invariants. **Those are our bugs, not the caller's** — a 400 would
+tell somebody to fix their request when the fault is ours. Its sibling `ArgumentOutOfRangeException` stays
+**in**: a quantity out of range is the caller getting it wrong, exactly like a blank string.
+
+**The message is surfaced.** These are developer-written guard sentences (*"Amendment text is required."*), and
+the handlers that catch `InvalidOperationException` already surface theirs the same way. A 400 with no detail
+would tell a caller they got something wrong without saying what, which is most of the value of the change. The
+500 keeps **no** `Detail`, because an arbitrary exception's message is the one place an internal string could
+reach a caller.
+
+### The logging was half the defect, and it is fixed too
+
+The mapper logged **every** exception at `Error` as *"Unhandled exception on {Path}"*. So the fix would have
+left a user's blank field filling an error dashboard as a server fault. A 4xx is now a `Warning` naming the
+status, path and title; the 500 keeps `LogError` **and** the stack trace, because that one is ours.
+
+### The population guard, and its list is CLOSED
+
+`ValidationBehavior` takes an `IEnumerable<IValidator<TRequest>>` and runs what it is given — **an empty
+collection is a pass.** Nothing is mis-wired; `AddValidatorsFromAssembly` registers all **793** validators that
+exist. "Validated" was a property of whether somebody remembered.
+
+Measured **by reflection**, which diverges from the block's grep-derived figures and is reported as measured:
+
+| | block (source grep) | measured (reflection) |
+|---|---|---|
+| `ICommand<>` implementations | 1,138 | **1,153** |
+| with no registered validator | 507 | **509** |
+| of those, declaring a `string` | 127 | **124** |
+| registered validators | 786 | **793** |
+
+**And the gap splits into two kinds that the single figure hid.** Of the 124: **41 declare a REQUIRED
+(non-nullable) string** — the traced defect's exact shape, where a blank reaches a guard written to refuse it —
+and **83 declare only OPTIONAL strings**, where a blank is legitimate by design and `NotEmpty` is not the
+missing check. Only about a third of the number is the defect it was reported as.
+
+**The known-gap list is a closed literal of those 124 names, split by kind.** That is the mechanism: a command
+added tomorrow is **not** on it and fails the test. Three tests defend it — a new offender fails, a stale entry
+must be deleted (so the number can only fall), and floors under the reflection queries so a query that stopped
+matching cannot pass everything below it.
+
+### The traced command's validator, with bounds chosen rather than copied
+
+`AmendDischargeSummaryCommandValidator`: `NotEmpty` on both fields, `MaximumLength(4000)` on the amendment and
+`1000` on the reason. **Sixteen of `DischargeSummary`'s string properties carry a `HasMaxLength` and
+`Amendments` is the one that does not** — while being the only one that *grows*, since `Amend` appends each
+entry to the previous. So this bounds each **increment**, not the column: 4000 matches the narrative tier its
+siblings use (`KeyFindings`, `ProceduresSummary`), 1000 the short-justification tier (`AdmissionReason`,
+`Diet`). **The unbounded column is a migration and is left as a follow-up** — bounding an accumulator is a
+different decision from bounding what a caller may add to it.
+
+### Files
+
+- `…/GreenLand.API/Middleware/GlobalExceptionHandler.cs` — the arm, and the levelled logging
+- `…/Emr/DischargeSummaries/Commands/DischargeSummaryCommandValidators.cs` — the traced validator
+- `backend/tests/GreenLand.API.Tests/Middleware/GlobalExceptionHandlerTests.cs` (new, **7 tests** — the mapper's first)
+- `backend/tests/GreenLand.Application.Tests/Common/Behaviors/CommandValidatorCoverageTests.cs` (new, **4 tests**)
+
+**No migration.** The 759 `InvalidOperationException` throws are untouched, as the block required: mapping
+state-machine violations is a second decision with a different answer per call site.
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test --no-build -c Release --filter "FullyQualifiedName~Validator|FullyQualifiedName~DischargeSummary|FullyQualifiedName~ExceptionHandler|FullyQualifiedName~Concurrency"`:
+**137 passed, 0 failed, 0 skipped** (API 7, Application 130) against a baseline of **126** (Application only —
+`~ExceptionHandler` matched **zero** before this task, forward-looking by design, and matches seven now).
+
+**Seen red first on the traced path**: with the arm reverted, `ADomainGuardClause_IsA400CarryingItsOwnMessage`
+fails with **`Expected: 400, Actual: 500`**, and so does the out-of-range case. The five that pass either way
+are the ones that must not regress — both 409 arms, the 500 last resort with no `Detail`, the
+`ArgumentNullException` exclusion, and the traceId.
+
 ## HIS-237 · `ISelfScopedRequest` now has a guard over the promise that exempts 37 requests from the permission pipeline · 2026-09-25
 
 `ISelfScopedRequest` has exactly **one** consumer in the solution — `PermissionCoverageTests` — and that

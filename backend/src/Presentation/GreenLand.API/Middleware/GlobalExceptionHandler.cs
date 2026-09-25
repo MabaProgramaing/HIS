@@ -14,7 +14,6 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
-        logger.LogError(exception, "Unhandled exception on {Path}", httpContext.Request.Path);
 
         // A duplicate joins the concurrency conflict here rather than getting its own mechanism: both are
         // raised below every handler, inside SaveChanges, where there is no Result to return, and both are a
@@ -37,6 +36,39 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
                 Type = "https://tools.ietf.org/html/rfc9110#section-15.5.10",
                 Instance = httpContext.Request.Path
             },
+            // HIS-238: a guard clause is the caller getting it wrong, not the server failing. The domain
+            // holds 1,993 `throw new ArgumentException` and 187 ArgumentOutOfRangeException, 667 of the
+            // former guarding IsNullOrWhiteSpace -- and every one of them reached the 500 below. A blank
+            // amendment on a discharge summary was reported to the user as "An unexpected error occurred"
+            // and logged as an unhandled server fault.
+            //
+            // ArgumentNullException IS EXCLUDED, and the exclusion is measured rather than cautious: the
+            // domain throws it ZERO times, while `ArgumentNullException.ThrowIfNull` appears 44 times
+            // across src guarding injected dependencies and internal invariants. Those are programming
+            // faults, and a 400 would tell the caller to fix their request when the bug is ours. Its
+            // sibling ArgumentOutOfRangeException stays IN: a quantity or an index out of range is the
+            // caller getting it wrong, exactly like a blank string.
+            //
+            // The message is surfaced, as the handlers that catch InvalidOperationException already do
+            // (see DischargeSummaryCommandHandlers) -- these are developer-written guard sentences
+            // ("Amendment text is required."), and suppressing them would leave the caller a 400 with
+            // nothing to act on, which is most of the value of this change.
+            //
+            // THIS IS ONE ARM, NOT A VOCABULARY. It flattens every guard to the same status and shape.
+            // The finished design exists elsewhere in this estate: My_Villa's AppException declares an
+            // abstract StatusCode, so a new exception type cannot compile without choosing its status,
+            // and its middleware catches the base class -- both drifts removed by the type system rather
+            // than by discipline. CuraTrack maps five domain types and still sends half its guards
+            // through a 500. Building that vocabulary here is a per-call-site decision across 2,747
+            // domain throws and is deliberately not this change.
+            ArgumentException and not ArgumentNullException => new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Request.Invalid",
+                Detail = exception.Message,
+                Type = "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                Instance = httpContext.Request.Path
+            },
             _ => new ProblemDetails
             {
                 Status = StatusCodes.Status500InternalServerError,
@@ -45,6 +77,16 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
                 Instance = httpContext.Request.Path
             },
         };
+
+        // LOGGED BY WHAT IT TURNED OUT TO BE (HIS-238). This used to be an unconditional LogError
+        // reading "Unhandled exception on {Path}" -- so a user submitting a blank field was recorded as
+        // a server fault, and an error dashboard filled with other people's typos. A 4xx is the caller
+        // being told something, which is a Warning at most; the 500 keeps LogError and the stack trace,
+        // because that one IS ours.
+        if (problemDetails.Status >= StatusCodes.Status500InternalServerError)
+            logger.LogError(exception, "Unhandled exception on {Path}", httpContext.Request.Path);
+        else
+            logger.LogWarning("{Status} on {Path}: {Title}", problemDetails.Status, httpContext.Request.Path, problemDetails.Title);
 
         problemDetails.Extensions["traceId"] = httpContext.TraceIdentifier;
 
