@@ -31,8 +31,15 @@ public sealed class CalculateFinalSettlementCommandHandler(IUnitOfWork unitOfWor
         if (employee is null)
             return Result.Failure<FinalSettlementResultDto>(Error.NotFound("Employee.NotFound", $"Employee '{offboardingCase.EmployeeId}' was not found."));
 
+        // Bounded by the same date as FinalSettlementCalculator (HIS-233), and this one is not optional.
+        // The calculator now refuses a contract that had lapsed by the last working day; if this GATE still
+        // accepted one, the command would pass its own check and then settle against a baseSalary of 0 --
+        // reporting success for a settlement of nothing. A gate and the calculation behind it have to ask the
+        // same question.
         var hasActiveContractWithSalary = await dbContext.EmploymentContracts.AsNoTracking()
-            .AnyAsync(c => c.EmployeeId == employee.Id && c.Status == ContractStatus.Active && c.BaseSalary != null, cancellationToken);
+            .AnyAsync(c => c.EmployeeId == employee.Id && c.Status == ContractStatus.Active && c.BaseSalary != null
+                && c.StartDate <= offboardingCase.LastWorkingDate
+                && (c.EndDate == null || c.EndDate >= offboardingCase.LastWorkingDate), cancellationToken);
 
         if (!hasActiveContractWithSalary)
         {
@@ -47,8 +54,12 @@ public sealed class CalculateFinalSettlementCommandHandler(IUnitOfWork unitOfWor
 
         // Spec §17/§48.1 "Currency and pay frequency": same resolution PayrollCalculationRunner uses for an
         // ordinary payslip -- the active contract's own override wins, falling back to the facility default.
+        // Date-bounded with the other two (HIS-233): this must resolve the currency of the SAME contract the
+        // settlement is computed from, or a lapsed contract in another currency would relabel the amount.
         var activeContractCurrency = await dbContext.EmploymentContracts.AsNoTracking()
-            .Where(c => c.EmployeeId == employee.Id && c.Status == ContractStatus.Active)
+            .Where(c => c.EmployeeId == employee.Id && c.Status == ContractStatus.Active
+                && c.StartDate <= offboardingCase.LastWorkingDate
+                && (c.EndDate == null || c.EndDate >= offboardingCase.LastWorkingDate))
             .OrderByDescending(c => c.StartDate)
             .Select(c => c.Currency)
             .FirstOrDefaultAsync(cancellationToken);

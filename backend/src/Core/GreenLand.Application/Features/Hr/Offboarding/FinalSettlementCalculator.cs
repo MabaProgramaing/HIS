@@ -62,8 +62,16 @@ public static class FinalSettlementCalculator
     public static async Task<FinalSettlementResultDto> ComputeAsync(
         IApplicationDbContext dbContext, Employee employee, DateOnly lastWorkingDate, CancellationToken cancellationToken)
     {
+        // Bounded by the last working date (HIS-233). Same reason as PayrollCalculationRunner: nothing sets
+        // ContractStatus.Expired, so a fixed term that ran out stays Active and end-of-service was being
+        // computed from its BaseSalary. This one has a single instant rather than a period -- a settlement is
+        // as of one day -- so the overlap collapses to a point comparison, but the start bound is kept for the
+        // same reason it is kept there: a contract that begins after the employee left is not the one to
+        // settle against. EndDate == null is open-ended and still matches.
         var activeContract = await dbContext.EmploymentContracts.AsNoTracking()
-            .Where(c => c.EmployeeId == employee.Id && c.Status == ContractStatus.Active)
+            .Where(c => c.EmployeeId == employee.Id && c.Status == ContractStatus.Active
+                && c.StartDate <= lastWorkingDate
+                && (c.EndDate == null || c.EndDate >= lastWorkingDate))
             .OrderByDescending(c => c.StartDate)
             .FirstOrDefaultAsync(cancellationToken);
 

@@ -3,6 +3,100 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-233 · A fixed-term contract that has run out is no longer paid, and no longer sets end-of-service · 2026-09-25
+
+**Nothing in this system sets `ContractStatus.Expired`.** `EmploymentContract.MarkExpired()` is defined and has
+**no caller anywhere** — every `.MarkExpired()` call site in the solution belongs to a compliance exception, a
+credential, an offer or a work authorization. So a fixed term that simply ran out while the employee stayed
+remains `Active` for ever, and the two paths that spend money selected on status alone:
+`PayrollCalculationRunner` **kept paying it**, and `FinalSettlementCalculator` **computed end-of-service from
+its `BaseSalary`**.
+
+### No status is flipped, and that is the point
+
+HIS-212 examined this exact entity and recorded *"NO JOB — the flip is dangerous"*, because `Status == Active`
+is read in **22 files** and moving the ground under all of them to fix two is the wrong trade. It was right.
+The fix is a date predicate at the reads that spend money; **all 22 of those files are untouched**, no job is
+added, and `MarkExpired` is left exactly as it is.
+
+### The predicate is this codebase's own, not one invented here
+
+`WorkforceCostingCalculator.cs:126` and `WorkforcePlanningCalculator.cs:66` already answer this question, twice,
+as a **period overlap**:
+
+```
+where be.Status == BenefitEnrollmentStatus.Active
+   && be.EffectiveFrom <= periodEnd && (be.EffectiveTo == null || be.EffectiveTo >= periodStart)
+```
+
+Status **and** dates, with the **start** bounded too — which is what additionally excludes a **future-dated**
+contract, a case a simple "has not ended yet" test lets straight through. That shape is applied here.
+
+### The four money paths, each decided rather than swept
+
+| path | what happened |
+|---|---|
+| `PayrollCalculationRunner:83` | **bounded, overlap form** — it has a period (`run.PayPeriodStart`/`PayPeriodEnd`), so a term ending mid-month still gets paid for the part that was worked |
+| `FinalSettlementCalculator:66` | **bounded, point form** — a settlement is as of one day (`lastWorkingDate`), so the overlap collapses; the start bound is kept for the same reason |
+| `CalculateFinalSettlementCommandHandler` — the gate **and** the currency lookup | **bounded, and not optional.** The calculator now refuses a lapsed contract; had the gate still accepted one, the command would pass its own check and then settle against a `baseSalary` of **0** — reporting success for a settlement of nothing. A gate and the calculation behind it have to ask the same question. The currency lookup is bounded for the same reason: it must name the currency of the contract the money came from |
+| `GetEmployeeCompensationSummaryQueryHandler:26` | **deliberately NOT bounded — see below** |
+
+### Why the compensation summary is left alone, stated rather than skipped
+
+It is the one path that **authorises no payment** — a read-only screen showing an employee's current salary and
+their band. Bounding it would replace a stale salary with `activeContract?.BaseSalary ?? 0m` = **0**, and "this
+employee earns nothing" is a *worse* misstatement on a manager's screen than a figure from a contract that
+ended last month. Saying "the contract has lapsed" properly needs that state in the DTO and on the page, which
+is a UI change and outside this task. **So this is not "correct unbounded" — it is "not safely fixable here",
+and it is in the follow-ups as its own decision.**
+
+### The surveillance question, answered from the code
+
+**No — `ContractExpiryNotificationJob`'s window stays forward-only**, and the reason is that the backward view
+already exists and was built deliberately. `GetDataQualityDashboardQueryHandler:127` counts exactly this
+population — `Status == Active && EndDate != null && EndDate < today` — and its own doc comment says why it is
+separate:
+
+> *"an `EmploymentContract` past its own `EndDate` that is still `ContractStatus.Active` — a real
+> data-integrity smell **distinct from `ContractExpiryNotificationJob`, which only notifies ahead of the date
+> rather than flagging a contract that has already lapsed** without anyone updating its status."*
+
+Extending the job backwards would duplicate a metric that exists, in a channel that pesters people daily,
+about contracts a dashboard already lists. **The division of labour is documented, and the job's forward-only
+window is the correct half of it.** The block was right that the window looks like a gap; it is covered, just
+not by the job.
+
+### Files
+
+- `…/Hr/PayrollRuns/PayrollCalculationRunner.cs`
+- `…/Hr/Offboarding/FinalSettlementCalculator.cs`
+- `…/Hr/Offboarding/Commands/CalculateFinalSettlement/CalculateFinalSettlementCommandHandler.cs` (gate + currency)
+- `backend/tests/GreenLand.Application.Tests/Features/Hr/Contracts/LapsedContractIsNotPaidTests.cs`
+  (new, **8 tests**)
+
+**No migration, no status flip, no new job.**
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test --no-build -c Release --filter "FullyQualifiedName~Payroll|FullyQualifiedName~Contract|FullyQualifiedName~Settlement"`:
+**152 passed, 0 failed, 0 skipped** (Domain 42, Application 110) against a baseline of **144**. The eight new
+tests are the whole delta, and the 102 pre-existing ones in that filter still pass — which is the number that
+matters for a change to what payroll selects.
+
+**Seen red first**: with the three files reverted to HEAD and the tests in place, **3 of 8** fail —
+
+> ```
+> AFixedTermThatRanOutBeforeThePeriod_IsNotPaid          Assert.False() Failure  Expected: False
+> AFixedTermThatRanOutBeforeTheLastWorkingDay_SetsNoEnd… Assert.Equal() Failure: Values differ  Expected: 0
+> AContractThatHasNotStartedYet_IsNotPaid               Assert.False() Failure  Expected: False
+> ```
+
+`Expected: False` is the defect in its plainest form: **payroll returned success for a contract that ended two
+months before the period.** The five that pass either way are the controls — open-ended paid, still-running
+paid, ending-mid-period paid, open-ended settles, term-ending-exactly-on-the-last-day settles — and they are
+what say the guard narrowed rather than stopped matching. No database.
+
 ## HIS-232 · The keyboard guard checks all 67 pharmacy pages instead of a hand-written list of ten · 2026-09-25
 
 `keyboard-access.spec.ts` derived its population from a list typed into the source. The list said **ten**; the
