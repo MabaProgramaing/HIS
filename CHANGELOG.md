@@ -3,6 +3,67 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-211 · Stock cannot be consigned under an agreement whose term has ended · 2026-09-25
+
+**Supplier-owned stock could be accepted onto the hospital's shelves under a contract that had ended** —
+which is the one thing a consignment agreement exists to get right, because this is the arrangement where
+*possession and ownership come apart*.
+
+### Status alone was never enough, and that is the whole point
+
+`ConsignmentAgreementStatus.Expired` exists and **nothing writes it.** Its only two occurrences in the
+codebase are *reads* — in `AddLine` and `RemoveLine`, both `if (Status is Terminated or Expired)` — so
+those guards can only ever trip on `Terminated`. **There is no `Expire()` transition on the entity at
+all**, and `Activate` accepts only `Draft` or `Suspended`. So an agreement past its `EffectiveTo`
+stays `Active` for ever, and two places decided "can this take stock?" on status alone:
+
+1. **the consign-stock path** — checked `Status != Active` and then called `lot.MarkConsigned(...)`;
+2. **the VMI replenishment report** — filtered `Status == Active && Model == VendorManagedInventory` with no
+   date bound, so it proposed ordering against ended agreements.
+
+### The correct predicate was already written, with zero callers
+
+`ConsignmentAgreement.AcceptsDeliveriesOn(DateOnly)` is exactly right —
+`Status == Active && date >= EffectiveFrom && (EffectiveTo is null || date <= EffectiveTo)` — and documented
+*"True when the agreement can take new consigned deliveries on the given date."* **It had no callers in
+`src` or `tests`.** It now has a production one.
+
+**Both checks are kept on the consign path, in order, and that is deliberate.** A suspended agreement and
+an expired one are different problems with different remedies, so the status refusal keeps its own message
+and code (`Consignment.NotActive`) and the new one is `Consignment.OutsideTerm`, naming the date asked
+for and the term that was in force. Folding them together would have told a storekeeper only that the
+answer is no.
+
+**The query inlines the same rule rather than calling it**, because the method is on the entity and EF
+cannot translate it — and loading every Active VMI agreement to filter in memory would trade a wrong answer
+for a slow one. The three inlined clauses are the method's three clauses in its order, and a test compares
+the two over five dates either side of both boundaries, so the copy cannot quietly drift.
+
+### What this deliberately does NOT do
+
+No `Expire()` transition and no sweep. With both reads date-bounded, the stored `Expired` member stays an
+unused vestige, which is harmless — and **introducing a second source of truth for "has the term ended" is
+the very failure this task exists to prevent.** The date is the authority, exactly as HIS-210 settled it for
+prescriptions.
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Features/Inventory/Consignment/ConsignmentFeature.cs` — the term
+  check on `MarkLotConsignedCommandHandler`, the date bound on `GetConsignmentReplenishmentQueryHandler`;
+  both gained `IDateTimeProvider`.
+- `backend/tests/GreenLand.Application.Tests/Features/Inventory/Consignment/ConsignmentTermTests.cs` (new, 10
+  tests, on a **fixed** clock — the file next door uses `FakeDateTimeProvider`, which returns the real
+  current time, and a boundary test written against the real date changes its own meaning every day).
+- `backend/tests/.../Consignment/ConsignmentTests.cs` — four constructor call sites take the clock.
+
+No migration, no entity change, no new status. `AddLine`/`RemoveLine` are untouched: their guards are
+about editing an agreement rather than accepting stock under it.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the task's filter → **36 passed, 0
+failed, 0 skipped** (26 before). **Checked by mutation**: removing both date bounds fails **3 of the 10** new
+tests — the three that assert the new refusals, while the seven controls and boundaries pass either way by
+design, which is what makes them controls. Restored and re-run green.
+
 ## HIS-223 · The same inventory cost cannot reach the general ledger twice · 2026-09-25
 
 **A crash between two saves posted a duplicate into a hospital's general ledger.**
