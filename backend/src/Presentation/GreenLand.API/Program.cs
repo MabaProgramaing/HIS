@@ -271,6 +271,10 @@ try
         // Billing notification engine (spec §100-101): early morning, so the day's alerts are in the inbox when people arrive.
         recurringJobManager.AddOrUpdate<GreenLand.Application.Features.Billing.Notifications.BillingNotificationJob>(
             "billing-notifications", job => job.RunAsync(CancellationToken.None), Cron.Daily(6));
+        // Recurring journals (spec §82, §177): before the working day, so the day's rent/subscription entries are waiting
+        // for review. Safe to re-run -- each occurrence is generated once (spec §164).
+        recurringJobManager.AddOrUpdate<GreenLand.Application.Features.Billing.RecurringJournals.RecurringJournalJob>(
+            "billing-recurring-journals", job => job.RunAsync(CancellationToken.None), Cron.Daily(2));
 
         // Webhook delivery-history cleanup (spec §98): keeps the table bounded once a delivery is old enough that
         // nobody would still be looking at it.

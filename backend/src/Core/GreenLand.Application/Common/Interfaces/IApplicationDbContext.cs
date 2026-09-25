@@ -769,6 +769,12 @@ public interface IApplicationDbContext
 
     DbSet<RoundingPolicy> RoundingPolicies { get; }
 
+    DbSet<RecurringJournalTemplate> RecurringJournalTemplates { get; }
+
+    DbSet<RecurringJournalTemplateLine> RecurringJournalTemplateLines { get; }
+
+    DbSet<RecurringJournalRun> RecurringJournalRuns { get; }
+
     DbSet<LandedCostAllocation> LandedCostAllocations { get; }
 
     DbSet<LandedCostReceiptLine> LandedCostReceiptLines { get; }

@@ -614,7 +614,10 @@ public static class IdentitySeeder
         ("billing:margin:view", "See gross profit and gross margin (spec §61 View Gross Profit)."),
         ("billing:net-profit:view", "See net profit / net income and net margin (spec §61 View Net Profit)."),
         ("billing:bank-balance:view", "See cash and bank balances and the positions derived from them (spec §61 View Bank Balance)."),
-        ("billing:reports:export", "Download billing lists and reports as files (spec §199) -- separate from being able to view them.")
+        ("billing:reports:export", "Download billing lists and reports as files (spec §199) -- separate from being able to view them."),
+        ("billing:recurring-journals:read", "View journal templates, their schedules and the entries they generated."),
+        ("billing:recurring-journals:write", "Create journal templates and schedules, and pause or resume them."),
+        ("billing:recurring-journals:run", "Generate the recurring journals that are due now instead of waiting for the nightly run.")
     ];
 
     /// <summary>

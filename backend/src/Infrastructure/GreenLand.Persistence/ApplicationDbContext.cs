@@ -760,6 +760,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<RoundingPolicy> RoundingPolicies => Set<RoundingPolicy>();
 
+    public DbSet<RecurringJournalTemplate> RecurringJournalTemplates => Set<RecurringJournalTemplate>();
+
+    public DbSet<RecurringJournalTemplateLine> RecurringJournalTemplateLines => Set<RecurringJournalTemplateLine>();
+
+    public DbSet<RecurringJournalRun> RecurringJournalRuns => Set<RecurringJournalRun>();
+
     public DbSet<LandedCostAllocation> LandedCostAllocations => Set<LandedCostAllocation>();
 
     public DbSet<LandedCostReceiptLine> LandedCostReceiptLines => Set<LandedCostReceiptLine>();

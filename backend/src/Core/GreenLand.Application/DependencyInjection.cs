@@ -86,6 +86,8 @@ public static class DependencyInjection
         services.AddScoped<CredentialExpiryNotificationJob>();
         services.AddScoped<ContractExpiryNotificationJob>();
         services.AddScoped<GreenLand.Application.Features.Billing.Notifications.BillingNotificationJob>();
+        services.AddScoped<GreenLand.Application.Features.Billing.RecurringJournals.RecurringJournalGenerator>();
+        services.AddScoped<GreenLand.Application.Features.Billing.RecurringJournals.RecurringJournalJob>();
         services.AddScoped<ProbationEndingNotificationJob>();
         services.AddScoped<ComplianceExceptionExpiryJob>();
         services.AddScoped<WorkAuthorizationExpiryNotificationJob>();
