@@ -3,6 +3,65 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-213 · A termination date is when the person left, not when their record was last edited · 2026-09-25
+
+**Any later edit to a terminated employee's record moved their reported termination date to the edit date.**
+A name correction, a document upload, a bulk touch by a migration — the Terminations listing showed the wrong
+date, period filters put the leaver in the wrong month, and attrition rates moved when nothing about the
+employment had changed.
+
+**And it failed in one direction only, which is what made it hard to notice.** `UpdatedAt` can only ever
+move *later*, so leavers slowly migrated into recent periods and turnover looked more recent than it was. A
+report that is wrong in one direction does not look broken. **It looks like a trend.**
+
+### The code said so about itself, and the precondition had been met
+
+`GetEmployeeReportQueryHandler` documented that Terminations *"uses `AuditableEntity.UpdatedAt` as the
+termination-date signal **since no dedicated termination-date field exists yet** (Offboarding is a later
+phase, per the roadmap)"*, and `WorkforcePlanningCalculator` repeated it — *"the only termination-date
+signal this build records"*.
+
+**The Offboarding module ships**, 64 files of it, and `OffboardingCase` carries exactly the missing field:
+`LastWorkingDate`. The assumption had an expiry date and nothing checked it.
+
+### The fallback, and why it falls back rather than excluding
+
+Employees terminated before Offboarding existed have **no `OffboardingCase` row**, so the proxy cannot
+simply be deleted. `TerminationDateOf` takes `LastWorkingDate` when there is one and the audit column
+only otherwise.
+
+**Excluding them instead would change the *number* of terminations, not just their dates** — turnover would
+fall, the listing would lose its whole history, and neither change would look like an error. An approximate
+date for a real leaver is a smaller lie than no leaver at all, and the column is already labelled *"Terminated
+Around"*, which is honest about exactly that row.
+
+**One honest limitation, named rather than left to be discovered:** `UpdatedAt` is null until a row is
+modified at least once, so a legacy leaver with no case *and* no edit since creation still has no signal and is
+left out — **exactly as before**, since the previous filter also required `UpdatedAt is not null`. A test
+states that.
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Features/Hr/Reports/Queries/GetEmployeeReport/GetEmployeeReportQueryHandler.cs`
+- `backend/src/Core/GreenLand.Application/Features/Hr/WorkforcePlanning/WorkforcePlanningCalculator.cs`
+- `backend/tests/GreenLand.Application.Tests/Features/Hr/Reports/EmployeeReportTerminationDateTests.cs` (new,
+  10 tests — **first coverage of either the Terminations report or the turnover calculation**, which is why
+  this survived)
+
+**Both comments are corrected in the same change**, because leaving them would re-seed the belief that the
+field does not exist — and a third file, `TurnoverAnalyticsCalculator`, turns out to have the same defect and
+is recorded as a follow-up rather than changed here (see the LOG: the task looked for it under
+`PredictiveAnalytics`, which is not where it lives).
+
+**No migration.** `OffboardingCase.LastWorkingDate` already exists, is already mapped, and
+`OffboardingCases.EmployeeId` is already indexed — so the schema needed nothing. The migration folder stands
+at **455,205 lines across 15 files, unchanged**, and the squash trigger is **not** crossed by this task.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the task's filter → **21 passed, 0
+failed, 0 skipped** (11 before). **The defect is asserted directly**: against the pre-change code **7 of the 10**
+new tests fail, including *"Expected: 3/20/2026"* against the edit date, and *"the leaver was not counted in
+their own period (rate 0)"*.
+
 ## HIS-211 · Stock cannot be consigned under an agreement whose term has ended · 2026-09-25
 
 **Supplier-owned stock could be accepted onto the hospital's shelves under a contract that had ended** —
