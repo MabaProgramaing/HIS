@@ -1,6 +1,8 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ButtonModule } from 'primeng/button';
+import { BillingExportService } from '../shared/billing-export.service';
 import { AppShellLayoutComponent } from '@greenland/his-shared';
 import { CardModule } from 'primeng/card';
 import { SelectModule } from 'primeng/select';
@@ -15,7 +17,7 @@ import { TrialBalanceService } from './trial-balance.service';
 @Component({
   selector: 'his-billing-trial-balance-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, CardModule, SelectModule, TableModule, TagModule],
+  imports: [AppShellLayoutComponent, BillingNavComponent, ButtonModule, DecimalPipe, FormsModule, CardModule, SelectModule, TableModule, TagModule],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -28,6 +30,9 @@ import { TrialBalanceService } from './trial-balance.service';
             <h1>Trial Balance</h1>
             <p class="tb-page__subtitle">Cumulative debit/credit totals per account since inception through the selected period -- carrying forward across fiscal-year boundaries, for every account with any Posted or Reversed activity (spec §6 Financial Statements). Always balances -- total debits equal total credits, or something upstream is wrong.</p>
           </div>
+          @if (exporter.canExport()) {
+            <p-button label="Export CSV" icon="pi pi-download" severity="secondary" [loading]="exporter.exporting()" [disabled]="selectedFiscalPeriodId() === null" (onClick)="exportCsv()" />
+          }
         </header>
 
         <p-card>
@@ -103,6 +108,12 @@ import { TrialBalanceService } from './trial-balance.service';
 export class TrialBalancePage {
   private readonly trialBalanceService = inject(TrialBalanceService);
   private readonly fiscalYearService = inject(FiscalYearService);
+
+  protected readonly exporter = inject(BillingExportService);
+
+  protected exportCsv(): void {
+    this.exporter.download('/billing/reports/trial-balance', { fiscalPeriodId: this.selectedFiscalPeriodId() ?? undefined }, 'trial-balance');
+  }
 
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);

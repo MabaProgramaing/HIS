@@ -11,4 +11,4 @@ public sealed record IncomeStatementDto(
     decimal TotalRevenue,
     IReadOnlyList<IncomeStatementLineDto> Expenses,
     decimal TotalExpenses,
-    decimal NetIncome);
+    decimal? NetIncome);

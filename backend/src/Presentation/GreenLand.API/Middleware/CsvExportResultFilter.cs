@@ -5,6 +5,7 @@ using System.Text;
 using GreenLand.Application.Common.Constants;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Security;
 using GreenLand.Infrastructure.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -12,7 +13,9 @@ using Microsoft.AspNetCore.Mvc.Filters;
 namespace GreenLand.API.Middleware;
 
 /// <summary>
-/// Turns any inventory list response into a CSV file when the request says <c>?format=csv</c>.
+/// Turns any inventory or billing list response into a CSV file when the request says <c>?format=csv</c>.
+/// A billing report shaped as a header with <c>Lines</c> exports those lines. Billing exports additionally need
+/// <c>billing:reports:export</c> (spec §199): being able to see a report is not the right to take a copy away.
 ///
 /// The action runs exactly as it does for the screen -- same query, same permission, same facility
 /// scope -- and <c>ExportCollectBehavior</c> has already widened a cursor-paged result to the whole
@@ -28,12 +31,30 @@ public sealed class CsvExportResultFilter(IAuditService auditService, ICurrentUs
     {
         var request = context.HttpContext.Request;
 
+        var module = request.Path.Value?.Contains("/inventory/", StringComparison.OrdinalIgnoreCase) == true ? "inventory"
+            : request.Path.Value?.Contains("/billing/", StringComparison.OrdinalIgnoreCase) == true ? "billing"
+            : null;
+
         if (!string.Equals(request.Query[ExportModeAccessor.FormatParameter], ExportModeAccessor.CsvFormat, StringComparison.OrdinalIgnoreCase)
             || !request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)
-            || !request.Path.Value!.Contains("/inventory/", StringComparison.OrdinalIgnoreCase)
+            || module is null
             || context.Result is not ObjectResult { Value: { } value } objectResult
             || objectResult.StatusCode is >= 400)
         {
+            await next();
+            return;
+        }
+
+        if (module == "billing" && !currentUser.HasPermission(SensitiveFinancialPermissions.ExportFinancialData))
+        {
+            context.Result = new ObjectResult(new ProblemDetails
+            {
+                Status = StatusCodes.Status403Forbidden,
+                Title = "Export.Forbidden",
+                Detail = "Exporting billing data needs the Export Financial Data permission.",
+            })
+            { StatusCode = StatusCodes.Status403Forbidden };
+
             await next();
             return;
         }
@@ -46,10 +67,10 @@ public sealed class CsvExportResultFilter(IAuditService auditService, ICurrentUs
             return;
         }
 
-        var (name, csv) = Serialise(rows, request.Path.Value!);
+        var (name, csv) = Serialise(rows, request.Path.Value!, module);
 
         await auditService.RecordAsync(
-            AuditEventTypes.InventoryExport, AuditResults.Success,
+            module == "billing" ? AuditEventTypes.BillingExport : AuditEventTypes.InventoryExport, AuditResults.Success,
             actorUserId: currentUser.UserId,
             ipAddress: context.HttpContext.Connection.RemoteIpAddress?.ToString(),
             metadata: $"{{\"path\":\"{request.Path.Value}\",\"query\":\"{request.QueryString.Value}\",\"rows\":{rows.Count}}}",
@@ -77,13 +98,17 @@ public sealed class CsvExportResultFilter(IAuditService auditService, ICurrentUs
         if (value is IEnumerable enumerable and not IDictionary)
             return enumerable.Cast<object>().ToList();
 
+        // A report is a header plus its rows; the rows are what a spreadsheet wants.
+        if (type.GetProperty("Lines")?.GetValue(value) is IEnumerable lines and not string)
+            return lines.Cast<object>().ToList();
+
         return null;
     }
 
-    private static (string Name, string Csv) Serialise(IReadOnlyList<object> rows, string path)
+    private static (string Name, string Csv) Serialise(IReadOnlyList<object> rows, string path, string module)
     {
         var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        var name = segments.SkipWhile(s => !s.Equals("inventory", StringComparison.OrdinalIgnoreCase)).Skip(1).FirstOrDefault() ?? "export";
+        var name = segments.SkipWhile(s => !s.Equals(module, StringComparison.OrdinalIgnoreCase)).Skip(1).FirstOrDefault() ?? "export";
 
         var builder = new StringBuilder();
         var rowType = rows.FirstOrDefault()?.GetType();

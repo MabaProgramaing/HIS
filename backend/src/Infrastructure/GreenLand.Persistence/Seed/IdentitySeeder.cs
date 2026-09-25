@@ -609,7 +609,12 @@ public static class IdentitySeeder
         ("billing:credit:request", "Send a sales order or invoice that is over its customer's credit limit to the credit approval workflow."),
         ("billing:credit:override", "Confirm a sales order or post an invoice past the customer's credit limit without approval -- a high-trust grant; every use is recorded."),
         ("billing:rounding-policy:read", "View the rounding rules (price, line, invoice, tax, exchange-rate and currency rounding)."),
-        ("billing:rounding-policy:write", "Change the rounding rules -- changes every figure priced from then on, so it is an administrator grant.")
+        ("billing:rounding-policy:write", "Change the rounding rules -- changes every figure priced from then on, so it is an administrator grant."),
+        ("billing:cost:view", "See cost of sales and the figures derived from it (spec §61 View Cost) on dashboards and reports."),
+        ("billing:margin:view", "See gross profit and gross margin (spec §61 View Gross Profit)."),
+        ("billing:net-profit:view", "See net profit / net income and net margin (spec §61 View Net Profit)."),
+        ("billing:bank-balance:view", "See cash and bank balances and the positions derived from them (spec §61 View Bank Balance)."),
+        ("billing:reports:export", "Download billing lists and reports as files (spec §199) -- separate from being able to view them.")
     ];
 
     /// <summary>

@@ -13,11 +13,13 @@ public sealed record CashForecastBucketDto(decimal Overdue, decimal Due0To30, de
 /// far out to forecast reliably here.</summary>
 public sealed record ProjectedCashPositionDto(decimal After30Days, decimal After60Days, decimal After90Days);
 
+/// <summary>The cash position, bank positions and projection are null/empty for a caller without View Bank
+/// Balance (spec §61); the scheduled receipts and payments come from invoices and stay visible.</summary>
 public sealed record CashForecastDto(
     DateOnly AsOfDate,
-    decimal CurrentCashPosition,
+    decimal? CurrentCashPosition,
     IReadOnlyList<BankAccountPositionDto> BankPositions,
     CashForecastBucketDto ScheduledReceipts,
     CashForecastBucketDto ScheduledPayments,
     CashForecastBucketDto NetCashFlow,
-    ProjectedCashPositionDto Projected);
+    ProjectedCashPositionDto? Projected);

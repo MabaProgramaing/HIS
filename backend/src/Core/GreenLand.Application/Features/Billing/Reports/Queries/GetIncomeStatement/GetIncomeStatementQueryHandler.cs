@@ -1,13 +1,15 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Billing.Reports.DTOs;
+using GreenLand.Application.Features.Billing.Security;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Billing.Reports.Queries.GetIncomeStatement;
 
-public sealed class GetIncomeStatementQueryHandler(IApplicationDbContext dbContext)
+/// <summary>Net income is withheld (null) from a caller without View Net Profit (spec §61).</summary>
+public sealed class GetIncomeStatementQueryHandler(IApplicationDbContext dbContext, ICurrentUserService currentUser)
     : IRequestHandler<GetIncomeStatementQuery, Result<IncomeStatementDto>>
 {
     public async Task<Result<IncomeStatementDto>> Handle(GetIncomeStatementQuery request, CancellationToken cancellationToken)
@@ -30,7 +32,8 @@ public sealed class GetIncomeStatementQueryHandler(IApplicationDbContext dbConte
 
         var dto = new IncomeStatementDto(
             activity.FiscalYear.Id, activity.FiscalYear.Name, activity.Period.Id, activity.Period.Name,
-            revenue, totalRevenue, expenses, totalExpenses, totalRevenue - totalExpenses);
+            revenue, totalRevenue, expenses, totalExpenses,
+            currentUser.HasPermission(SensitiveFinancialPermissions.ViewNetProfit) ? totalRevenue - totalExpenses : null);
 
         return Result.Success(dto);
     }

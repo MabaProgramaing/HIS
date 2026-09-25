@@ -35,7 +35,9 @@ public class GetIncomeStatementQueryHandlerTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
     }
 
-    private GetIncomeStatementQueryHandler CreateHandler() => new(_fixture.DbContext);
+    private readonly FakeCurrentUserService _user = new();
+
+    private GetIncomeStatementQueryHandler CreateHandler() => new(_fixture.DbContext, _user);
 
     [Fact]
     public async Task Handle_RevenueAndExpense_ComputesNetIncomeCorrectly()
@@ -84,6 +86,17 @@ public class GetIncomeStatementQueryHandlerTests : IDisposable
 
         Assert.True(result.IsFailure);
         Assert.Equal("IncomeStatement.PeriodNotFound", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Handle_WithoutViewNetProfit_WithholdsNetIncome()
+    {
+        _user.GrantedPermissions = ["billing:journal-entries:read"];
+
+        var result = await CreateHandler().Handle(new GetIncomeStatementQuery(_januaryId), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(result.Value.NetIncome);
     }
 
     public void Dispose() => _fixture.Dispose();

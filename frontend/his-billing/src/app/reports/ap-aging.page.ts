@@ -1,6 +1,8 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ButtonModule } from 'primeng/button';
+import { BillingExportService } from '../shared/billing-export.service';
 import { AppShellLayoutComponent } from '@greenland/his-shared';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
@@ -15,7 +17,7 @@ function today(): string {
 @Component({
   selector: 'his-billing-ap-aging-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, CardModule, InputTextModule],
+  imports: [AppShellLayoutComponent, BillingNavComponent, ButtonModule, DecimalPipe, FormsModule, CardModule, InputTextModule],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -28,6 +30,9 @@ function today(): string {
             <h1>AP Aging</h1>
             <p class="ag-page__subtitle">Every Posted/PartiallyPaid Purchase Invoice's remaining balance owed to a supplier, bucketed by how many days past its due date (invoice date + the supplier's payment terms) it is as of the date below -- a snapshot, not tied to a fiscal period.</p>
           </div>
+          @if (exporter.canExport()) {
+            <p-button label="Export CSV" icon="pi pi-download" severity="secondary" [loading]="exporter.exporting()" [disabled]="false" (onClick)="exportCsv()" />
+          }
         </header>
 
         <p-card>
@@ -97,6 +102,12 @@ function today(): string {
 })
 export class ApAgingPage {
   private readonly apAgingService = inject(ApAgingService);
+
+  protected readonly exporter = inject(BillingExportService);
+
+  protected exportCsv(): void {
+    this.exporter.download('/billing/reports/ap-aging', { asOfDate: this.asOfDate() }, 'ap-aging');
+  }
 
   protected readonly asOfDate = signal(today());
   protected readonly report = signal<ApAgingReport | null>(null);

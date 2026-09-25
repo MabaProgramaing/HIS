@@ -14,5 +14,6 @@ export interface IncomeStatement {
   totalRevenue: number;
   expenses: IncomeStatementLine[];
   totalExpenses: number;
-  netIncome: number;
+  /** Null when the viewer is not granted View Net Profit (spec §61). */
+  netIncome: number | null;
 }

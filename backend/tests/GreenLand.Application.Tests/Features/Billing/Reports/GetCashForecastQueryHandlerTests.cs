@@ -47,7 +47,9 @@ public class GetCashForecastQueryHandlerTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
     }
 
-    private GetCashForecastQueryHandler CreateHandler() => new(_fixture.DbContext, new FakeDateTimeProvider());
+    private readonly FakeCurrentUserService _user = new();
+
+    private GetCashForecastQueryHandler CreateHandler() => new(_fixture.DbContext, new FakeDateTimeProvider(), _user);
 
     private void PostEntry(DateOnly entryDate, Action<JournalEntry> addLines)
     {
@@ -126,9 +128,9 @@ public class GetCashForecastQueryHandlerTests : IDisposable
         Assert.Equal(450m, dto.NetCashFlow.Total); // 800 - 350
 
         // Projected after 30 days: 10000 + 300 (overdue net) + 150 (0-30 net) = 10450.
-        Assert.Equal(10450m, dto.Projected.After30Days);
-        Assert.Equal(10450m, dto.Projected.After60Days); // nothing due in 31-60
-        Assert.Equal(10450m, dto.Projected.After90Days); // nothing due in 61-90
+        Assert.Equal(10450m, dto.Projected!.After30Days);
+        Assert.Equal(10450m, dto.Projected!.After60Days); // nothing due in 31-60
+        Assert.Equal(10450m, dto.Projected!.After90Days); // nothing due in 61-90
     }
 
     [Fact]
@@ -152,6 +154,19 @@ public class GetCashForecastQueryHandlerTests : IDisposable
         Assert.True(result.IsSuccess);
         Assert.Equal(0m, result.Value.ScheduledReceipts.Total);
         Assert.Equal(0m, result.Value.CurrentCashPosition);
+        Assert.Empty(result.Value.BankPositions);
+    }
+
+    [Fact]
+    public async Task Handle_WithoutViewBankBalance_WithholdsBalancesButKeepsScheduledFlows()
+    {
+        _user.GrantedPermissions = ["billing:bank-accounts:read"];
+
+        var result = await CreateHandler().Handle(new GetCashForecastQuery(new DateOnly(2026, 2, 1)), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(result.Value.CurrentCashPosition);
+        Assert.Null(result.Value.Projected);
         Assert.Empty(result.Value.BankPositions);
     }
 

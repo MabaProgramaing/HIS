@@ -22,10 +22,11 @@ export interface ProjectedCashPosition {
 
 export interface CashForecast {
   asOfDate: string;
-  currentCashPosition: number;
+  /** Null (and bank positions empty, projection null) without View Bank Balance (spec §61). */
+  currentCashPosition: number | null;
   bankPositions: BankAccountPosition[];
   scheduledReceipts: CashForecastBuckets;
   scheduledPayments: CashForecastBuckets;
   netCashFlow: CashForecastBuckets;
-  projected: ProjectedCashPosition;
+  projected: ProjectedCashPosition | null;
 }
