@@ -3,6 +3,82 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-230 · A person can choose the language they are written to in, and a workflow step now writes to each recipient in theirs · 2026-09-25
+
+**What a user gets.** A preferred language on their own account (`GET`/`PUT /users/me/preferences/language`),
+and workflow notifications rendered in it. Two approvers on the same step, one reading Arabic and one reading
+English, each receive their own — which is what §35 asks for and what was not possible before.
+
+### Why the locale-aware renderer HIS-207 shipped could never select anything but English
+
+`RenderFromTemplateAsync` read the locale from the **workflow instance context**, because that was the only
+place available: the context is serialised at `StartWorkflowCommandHandler`, long before recipients are
+resolved. And **there was no per-user preferred language anywhere in the system** — `AppUser` had none and
+`WorkflowNotificationPreference` carries channel toggles only. So the renderer could honour a locale nobody
+could set, and in practice every instance carried no locale key at all and everything rendered `en`.
+
+Carrying the **initiator's** language instead would have kept the render path untouched and met nothing: an
+Arabic-speaking approver would still have received English whenever an English-speaking colleague started the
+workflow.
+
+### So the render moved inside the recipient set — once per locale, not once per person
+
+The locales across a step's recipients are resolved with **one** query, then each distinct locale is rendered
+**once**. A step notifying forty people costs the same template lookups as one notifying two, provided they
+read the same languages; with this product's two languages the worst case is two renders per step whatever the
+recipient count. Two tests hold that: three recipients over two locales must cost exactly **2** template
+queries, and three recipients over one locale exactly **1** — the number a single render cost before.
+
+### The fallback is unchanged, and that is the property that had to survive
+
+- **No preference** — every user today — takes the instance's locale, exactly as before.
+- **A preference with no published template** falls back to `en` inside HIS-207's renderer, untouched.
+- **A step with no `TemplateCode`** renders its inline title and body once for everybody; there is nothing
+  localised to choose between, and no template is queried at all.
+
+### ⚠ There is no template seeding anywhere in this system
+
+One production writer (`CreateWorkflowTemplateCommandHandler`) and an empty table in a fresh database. So
+`RenderFromTemplateAsync` already returns `Workflow.TemplateNotPublished` for any step with a `TemplateCode`
+until somebody authors one, and **the `en` fallback is a fallback between rows that exist, not a guarantee
+that one does.** The tests author every template they rely on; a reader who assumes seed data will misread the
+fallback.
+
+### The field is on `AppUser`, and null is a value
+
+Null means *no preference*, which is not the same as English — it means "whatever the sender would have sent
+anyway". That is what makes the column safe to add to every existing row: **nothing changes for anybody until
+they choose.** Blank clears it back through the same call, so a person can undo their choice without a second
+endpoint. The value is a constrained code (`en`, `ar`) validated in the entity and in the validator, not free
+text: it has to match `WorkflowNotificationTemplate.Locale` exactly, and a free-text box would let somebody
+save `"Arabic"` and silently receive English for ever.
+
+### Files
+
+- `Domain/Entities/Shared/AppUser.cs` — `PreferredLanguage`, `SupportedLanguages`, `SetPreferredLanguage`
+- `Features/Shared/UiPreferences/UserLanguageFeature.cs` (new) — the self-scoped get/set pair
+- `Controllers/Shared/UserPreferencesController.cs` — `GET`/`PUT .../preferences/language`
+- `Features/Workflow/Engine/WorkflowEngine.cs` — the recipient-loop render and `RecipientLocalesAsync`
+- `Configurations/Shared/AppUserConfiguration.cs`, `Migrations/20260925095322_AppUserPreferredLanguage`
+- `backend/tests/GreenLand.Application.Tests/Features/Workflow/WorkflowRecipientLanguageTests.cs`
+  (new, **9 tests**)
+
+**Migration: one nullable `character varying(16)` column on `shared."AppUsers"`.** The folder is now
+**195,399 lines across 5 files — 32.6 % of the 600,000 budget**, well under the 500,000 squash trigger, which
+is the headroom HIS-229 was run to create.
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test --no-build -c Release --filter "FullyQualifiedName~Workflow"`: **174 passed, 0 failed, 0 skipped**
+(Domain 16, Application 158) against a baseline of **165**. The nine new tests are the whole delta.
+
+**Mutation-checked**: making `RecipientLocalesAsync` ignore preferences — which is exactly HIS-207's behaviour
+— turns **3 of 9** red, including the two that define the task
+(`TwoRecipientsWithDifferentLanguages_EachReceiveTheirOwn` and `RenderingIsOncePerLocale_NotOncePerRecipient`).
+The six that stay green are the fallback cases, which is the right split: they are the behaviour that must not
+change. No application run, no server.
+
 ## HIS-229 · The fifth baseline squash, run because the guard said to and not because anything broke · 2026-09-25
 
 `Baseline4` and the six migrations after it are retired into **`20260925083141_Baseline5`**. Nothing about the

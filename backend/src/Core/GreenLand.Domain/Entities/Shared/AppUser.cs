@@ -16,6 +16,56 @@ public sealed class AppUser : AuditableEntity
 
     public bool IsActive { get; private set; }
 
+    /// <summary>
+    /// The locale this person wants to be written to in (HIS-230, spec §35).
+    ///
+    /// <para>
+    /// <b>Null means "no preference", and that is a real state rather than a missing value.</b> A user who
+    /// has never chosen gets whatever the sender would have sent anyway — for a workflow notification, the
+    /// instance's locale and then <c>en</c>. So adding this field changes nothing for anybody until they
+    /// choose, which is the property that makes it safe to add to every existing row.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>Why a constrained code and not free text.</b> It has to match
+    /// <c>WorkflowNotificationTemplate.Locale</c> exactly for a template to be found, and that is stored
+    /// trimmed and lower-cased; a free-text box would let somebody save <c>"Arabic"</c> and silently receive
+    /// English for ever. The allowed set is the two languages this product is built in.
+    /// </para>
+    /// </summary>
+    public string? PreferredLanguage { get; private set; }
+
+    public const string LanguageEnglish = "en";
+
+    public const string LanguageArabic = "ar";
+
+    /// <summary>The locales a person may choose, matching the product's own bilingual Ar/En surface.</summary>
+    public static readonly IReadOnlyList<string> SupportedLanguages = [LanguageEnglish, LanguageArabic];
+
+    /// <summary>True for a value that may be stored; null and blank are allowed and mean "no preference".</summary>
+    public static bool IsSupportedLanguage(string? value) =>
+        string.IsNullOrWhiteSpace(value) || SupportedLanguages.Contains(value.Trim().ToLowerInvariant());
+
+    /// <summary>
+    /// Sets or clears the preference. Blank clears it, so a person can go back to "no preference" through
+    /// the same call they set it with rather than needing a second endpoint for the empty case.
+    /// </summary>
+    public void SetPreferredLanguage(string? language)
+    {
+        if (string.IsNullOrWhiteSpace(language))
+        {
+            PreferredLanguage = null;
+            return;
+        }
+
+        var normalised = language.Trim().ToLowerInvariant();
+
+        if (!SupportedLanguages.Contains(normalised))
+            throw new ArgumentException($"'{language}' is not one of: {string.Join(", ", SupportedLanguages)}.", nameof(language));
+
+        PreferredLanguage = normalised;
+    }
+
     private readonly List<Role> _roles = [];
 
     public IReadOnlyCollection<Role> Roles => _roles;
