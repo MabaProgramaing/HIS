@@ -3,6 +3,100 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-239 · Two people creating the same numbering sequence at once no longer both succeed · 2026-09-25
+
+`NumberingSequenceConfiguration` said a unique index **"cannot enforce"** one-active-sequence-per-type, because
+Postgres treats NULL `FacilityId` values as distinct. `CreateNumberingSequenceCommandHandler` repeated the claim
+and cited that file; the file cited the handler's shape. **So the wrong conclusion was written twice and each
+copy pointed at the other as its authority** — and `BudgetLineConfiguration`, four files away, states the same
+subtlety and solves it with a pair of filtered unique indexes.
+
+The premise is true. The conclusion does not follow.
+
+### What it cost, which is not tidy data
+
+`NumberingSequenceResolver` resolves with `FirstOrDefaultAsync`. With two rows present, the number a new
+**employee**, **requisition** or **payroll bank batch** receives depends on which row Postgres happened to
+return — and each row then advances **its own** `NextValue`, so the same number goes out twice and lands on
+`Employee.EmployeeNumber`, `RecruitmentRequisition.RequisitionNumber` or `PayrollBankBatch.BatchNumber`, each of
+which carries its own unique index. A read-decide-write with no constraint underneath cannot see a second
+caller between its read and its write.
+
+### The index, and the two preconditions MEASURED rather than assumed
+
+```
+CREATE UNIQUE INDEX "IX_NumberingSequences_SequenceType_FacilityId" ON hr."NumberingSequences"
+    USING btree ("SequenceType", "FacilityId") NULLS NOT DISTINCT WHERE ("IsDeleted" = false)
+```
+
+Read back out of `pg_indexes` by the test, not quoted from the source. **PostgreSQL 18.6** (`docker-compose.yml`
+and `ci.yml` both pin `postgres:18`) and **Npgsql.EntityFrameworkCore.PostgreSQL 10.0.3.0**, which does emit
+`AreNullsDistinct(false)` as real DDL. Another product compiling that call would have proved nothing about this
+build, so `NumberingSequenceUniquenessTests` asserts both and will say so if either stops holding. The
+`BudgetLineConfiguration` pair remains the fallback for an estate that cannot assume 15+.
+
+**Filtered on `IsDeleted`, and that is a decision rather than a copied habit.** Every `AuditableEntity` carries a
+global soft-delete query filter, so the handler's pre-check cannot see a retired row. An unfiltered unique index
+can — and the two would then disagree about which rows exist: the handler would allow the create and the
+database would refuse it, so a retired sequence could never be replaced. 152 of this estate's 275 unique indexes
+already pair `IsUnique` with this filter.
+
+**It replaces the plain `(SequenceType, FacilityId)` index rather than joining it, and that was measured too.** A
+partial index only serves a query whose predicate Postgres can prove implies the filter, and EF emits
+`NOT "IsDeleted"` where the index says `"IsDeleted" = false`. With sequential scans off, the resolver's own query
+plans as `Index Scan using "IX_NumberingSequences_SequenceType_FacilityId"`, with only `IsActive` left as a
+filter — so no second non-unique index is needed.
+
+### The pre-check stays, and the race now answers the same way
+
+The handler's pre-check is kept: it answers the ordinary case with a sentence naming company-wide versus
+facility, before any write is attempted. A unique-violation catch now answers the case it cannot see, returning
+the **same** `NumberingSequence.AlreadyExists` rather than `GlobalExceptionHandler`'s generic 409
+`Record.DuplicateValue`. Both refusals build their message in one place, so they cannot drift.
+
+### The duplicate count, and the deploy path
+
+**Zero duplicate groups on every database reachable from here**, and the only production writer is this one
+handler (the seeder adds a missing type and nothing else). A deployed database that once lost the race would
+still fail `CREATE UNIQUE INDEX` and take the deployment with it, so the migration merges first: for each
+`(SequenceType, FacilityId)` group it keeps the row with the **highest `NextValue`** — the high-water mark of
+numbers already issued, since keeping a lower one would re-issue numbers that already exist — and soft-deletes
+the rest with `DeletedBy = 'HIS-239 duplicate merge'`. `PARTITION BY` groups the NULLs together, which is the
+exact inverse of the index's NULL rule and the reason both are commented.
+
+The statement is one constant so the migration and its test cannot drift. The test **drops the index, plants
+three duplicates, runs that exact statement, and re-creates the index** — the only way to prove the deploy works
+on a database that has the problem, because once the index exists duplicates can no longer be created to test
+with.
+
+### Files
+
+- `…/Configurations/Hr/NumberingSequenceConfiguration.cs` — the index, and the corrected note
+- `…/Features/Hr/NumberingSequences/…/CreateNumberingSequenceCommandHandler.cs` — the catch, and its corrected note
+- `…/Migrations/NumberingSequenceDuplicateMerge.cs` (new) — the merge statement, shared with its test
+- `…/Migrations/20260925155945_NumberingSequenceUniqueness.cs` (+ Designer, snapshot) — **one migration**
+- `backend/tests/…/Features/Hr/NumberingSequences/NumberingSequenceUniquenessTests.cs` (new, **7 tests**)
+
+**One migration.** The folder is now 247,476 lines across 8 files — 49.5 % of the 500,000 at which the standing
+rule says to squash again, roughly five migrations away.
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test --no-build -c Release --filter "FullyQualifiedName~NumberingSequence|FullyQualifiedName~Budget|FullyQualifiedName~MigrationBaseline"`:
+**68 passed, 0 failed, 0 skipped** (Domain 20, Application 48) against a baseline of **61**. `Skipped: 0` is the
+evidence that the PostgreSQL-backed tests ran rather than quietly opting out — including
+`MigrationBaselineTests`, which applies the whole chain from zero, so the new migration is proven as SQL and not
+only as a model.
+
+**Seen red first:** `TwoRacingCreates_LeaveOneCompanyWideSequence_AndTheLoserIsToldWhy` failed with
+**`Expected: 1, Actual: 2`** — two company-wide `EmployeeNumber` sequences, both committed, nothing reporting it
+— and the DDL assertions failed against a table whose index list had no `NULLS NOT DISTINCT` in it.
+
+Every test here needs a real server, and that is not laziness: SQLite treats NULLs as distinct in a unique index
+with no way to say otherwise, so a SQLite-backed test would insert the duplicate happily and **assert the defect
+instead of the fix**.
+
 ## HIS-238 · A blank text field is a 400 with the reason, not a 500 saying "An unexpected error occurred." · 2026-09-25
 
 `AmendDischargeSummaryCommand` had no validator, so a blank amendment reached `DischargeSummary.Amend`, which

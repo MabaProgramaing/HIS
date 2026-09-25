@@ -17288,7 +17288,11 @@ namespace GreenLand.Persistence.Migrations
                     b.HasIndex("IsDeleted")
                         .HasFilter("\"IsDeleted\" = false");
 
-                    b.HasIndex("SequenceType", "FacilityId");
+                    b.HasIndex("SequenceType", "FacilityId")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("SequenceType", "FacilityId"), false);
 
                     b.ToTable("NumberingSequences", "hr");
                 });
