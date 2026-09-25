@@ -1,4 +1,5 @@
 using FluentValidation;
+using GreenLand.Application.Common.Constants;
 using GreenLand.Application.Common.Events;
 using GreenLand.Application.Common.Integration;
 using GreenLand.Application.Common.Interfaces;
@@ -224,7 +225,13 @@ public sealed class CredentialExpiredPharmacyHandler(
 {
     internal const string InboxSource = "hr";
 
-    internal const string InboxMessageType = "CredentialExpired";
+    // The catalogue supplies the word rather than a copy of it. This label is written to
+    // InboxMessages.MessageType and shown on the pharmacy governance screen next to the
+    // OutboxMessages.EventType that HR writes for the same event, so the two halves of one story
+    // read the same even if the vocabulary changes. Note what this is NOT: the subscription is by
+    // domain-event type in the interface above, so renaming the constant is a compile error here
+    // and could never have silently unsubscribed pharmacy from anything.
+    internal const string InboxMessageType = IntegrationEventTypes.CredentialExpired;
 
     public async Task Handle(
         DomainEventNotification<CredentialExpiredDomainEvent> notification, CancellationToken cancellationToken)
@@ -280,7 +287,8 @@ public sealed class EmployeeTerminatedPharmacyHandler(
 {
     internal const string InboxSource = "hr";
 
-    internal const string InboxMessageType = "EmployeeTerminated";
+    // The catalogue supplies the word, for the reason given on the handler above.
+    internal const string InboxMessageType = IntegrationEventTypes.EmployeeTerminated;
 
     public async Task Handle(
         DomainEventNotification<EmployeeTerminatedDomainEvent> notification, CancellationToken cancellationToken)

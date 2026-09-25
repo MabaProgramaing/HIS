@@ -3,6 +3,68 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-226 · The pharmacy inbox labels its rows with HR's own word, and the reason it could never have silently unsubscribed is now written down · 2026-09-25
+
+The two HR-sourced pharmacy inbox consumers re-declared the strings `"CredentialExpired"` and
+`"EmployeeTerminated"` beside an `IntegrationEventTypes` catalogue that already declares both. They now
+reference the catalogue, so the two places that name one event agree by symbol rather than by spelling, and
+each literal appears **exactly once in the whole backend** — in the catalogue.
+
+### ⚠ What this does not fix, because the feared failure does not exist
+
+The task was raised on the premise that renaming the constant would leave the compiler silent while *"the
+pharmacy credential path simply stops receiving"*. **Read against the code, that cannot happen.**
+`CredentialExpiredIntegrationEventHandler` (HR, writes the outbox) and `CredentialExpiredPharmacyHandler`
+(pharmacy, suspends the dispenser) are **siblings**: both are
+`INotificationHandler<DomainEventNotification<CredentialExpiredDomainEvent>>`, so MediatR fans one in-process
+domain event out to both. Pharmacy never reads the outbox, never read the constant, and `IInboxGuard` dedupes
+on `(messageId, source)` — the message type is a **descriptive column**, not a matching key. The binding that
+carries delivery is the generic type parameter, which was already a compile-time symbol.
+
+So no clinical-safety path was at risk, and the change is worth making for a smaller and real reason: the
+pharmacy governance screen shows the last `InboxMessages.MessageType` per source next to the
+`OutboxMessages.EventType` HR writes for the same event, and a change to the vocabulary would have made **the
+two halves of one story read differently** on that screen. `ThePublisherAndTheConsumerAreSiblingsOnOneDomainEvent`
+now asserts the real binding, so the next reader does not have to re-derive it.
+
+### The other five inbox consumers, surveyed rather than changed
+
+| consumer | source | label | binds to |
+|---|---|---|---|
+| `CredentialExpiredPharmacyHandler` | `hr` | `CredentialExpired` | **the catalogue, as of this change** |
+| `EmployeeTerminatedPharmacyHandler` | `hr` | `EmployeeTerminated` | **the catalogue, as of this change** |
+| `DischargeMedicationFeature` | `emr` | `DischargeSummaryFinalized` | nothing — the string occurs once in the backend |
+| `DoseDispositionFeature` | `emr` | `MedicationAdministrationRecorded` | nothing — occurs once |
+| `PharmacyOrderIntake` | `emr` | `MedicationOrderEvent` | nothing — occurs once |
+| `PharmacyReconciliationFeature` | `emr` | `MedicationReconciliationPerformed` | nothing — occurs once |
+| `PharmacyAuthorizationWorkflowHandlers` | `workflow` | `PharmacyAuthorizationOutcome` | its own `PharmacyAuthorizationWorkflowCodes` constant, by symbol |
+
+**The five `emr`/`workflow` labels are not the same defect and were deliberately left alone:** there is no EMR
+event catalogue for them to agree with, so their labels are self-describing and have nothing to diverge from.
+The `workflow` one already binds to a symbol.
+
+### Files
+
+- `…/Features/Pharmacy/Credentials/PharmacyCredentialFeature.cs` — two labels, one `using`, and a comment at
+  each site saying what the binding is *not*.
+- `backend/tests/GreenLand.Application.Tests/Features/Pharmacy/PharmacyCredentialInboxBindingTests.cs`
+  (new, **4 tests**)
+
+**No migration** — the migrations folder is unchanged at 455,205 lines across 15 files.
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test --no-build -c Release --filter "FullyQualifiedName~Integration|FullyQualifiedName~PharmacyCredential|FullyQualifiedName~Inbox"`:
+**119 passed** against a baseline of **115** (measured, by holding the new file out of the build). The new
+tests use the **real** `InboxGuard` rather than `FakeInboxGuard`, which discards the message type — which is
+why no existing test could ever have seen this label. Mutation-checked: restoring the literal and altering one
+character turns **2 of 4** red —
+
+> `Assert.Equal() Failure: Strings differ` · Expected `"CredentialExpired"` · Actual `"CredentialExpiredd"`
+
+No database.
+
 ## HIS-225 · A mistyped vital sign is refused instead of raising a false deterioration alarm · 2026-09-25
 
 **Of the ten numeric fields on the vitals command, exactly one was bounded — `PainScore`, the one measurement
