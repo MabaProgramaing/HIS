@@ -19,7 +19,8 @@ the branch's build spec.
 > (same day) added the Discount Engine (§42-43): named discount rule sets priced through a configurable
 > Line → Item → Invoice calculation order with a tax-before/after-discount switch. What still caps the
 > document side: no multi-currency on the invoice. Phase 3 (2026-09-25) added the Order-to-Cash documents
-> (Quotation → Sales Order → Reservation → Delivery Note → Sales Invoice). Treat the percentages below as real, not rounded up.
+> (Quotation → Sales Order → Reservation → Delivery Note → Sales Invoice). Phase 4 (same day) added Landed Cost
+> allocation (§131-132) against goods receipts. Treat the percentages below as real, not rounded up.
 
 ---
 
@@ -36,7 +37,7 @@ the branch's build spec.
 | **Accounts Payable** (§14-15) | 🟡 Partial | `Supplier`, `SupplierPayment` + allocation/refund, `SupplierDebitNote`, supplier procurement status. `PurchaseInvoice` is multi-line the same way, with the same Discount Engine (supplier, contract, item, volume discounts); posting = Dr Expense/GRNI per account / Dr Input Tax / Cr AP + `TaxTransaction`s; GRNI linking repoints every line; 3-way match compares the net (pre-tax) total. **Remaining**: single-currency; debit notes don't reverse tax; matching is per invoice, not per line |
 | **Sales workflow (Quote→Order→Deliver→Invoice)** (§16-19, §126, §187) | 🟡 Mostly done | `Quotation` (Draft→Sent→Accepted/Rejected/Expired, numbered revisions → Superseded, Accepted→Converted), `SalesOrder` (Draft→Submitted→PendingApproval→Confirmed→Reserved→PartiallyDelivered→Delivered→Invoiced, Cancelled; status derived from per-line reserved/delivered/invoiced quantities), `DeliveryNote` (shipped vs ordered per line). All three share one priced line shape with `SalesInvoiceLine` (`PricedSalesLine` base) and are priced by the same Discount Engine. Confirmation creates Inventory's own hard `StockReservation`s (new type `SalesOrder`, per lot/location bucket, FEFO) moving stock Available→Reserved; deliveries issue from the reservation first, then Available, raising the normal inventory→GL cost bridge. "Invoice from Delivery" and "Direct Invoice" (services) draft a `SalesInvoice` through the same drafting path as a hand-keyed one, carrying price/discount choice/tax/account over (fixed discounts prorated to the part billed) and refusing when today's rules would price a line differently from what was agreed unless explicitly accepted; cancelling/voiding the invoice hands quantities back. Sales order approval uses the generic Workflow engine exactly as purchase orders do (definition `billing-sales-order-approval`, optional). On Hand/Reserved/Available/Incoming query. Pages: Quotations, Sales Orders, Delivery Notes. **Remaining**: no credit-limit check at order confirmation (still only at invoice posting), no quotation approval workflow, no delivery-note void / sales returns, delivered goods cost to the Consumption Expense posting map (no distinct COGS purpose), no sales price-list lookup when keying lines |
 | **Purchasing (Requisition→RFQ→PO→GRN→3-way match)** (§20-21) | 🟢 Done (in Inventory module) | `PurchaseRequisition`, `RequestForQuotation`, `SupplierQuotation`, `PurchaseOrder`, `GoodsReceipt` all exist under `Entities/Inventory`; billing has 3-way match + GRNI clearing (commits: "enforce the three-way match", "clear GRNI liability by linking purchase invoices to goods receipts") |
-| **Inventory** (§22-27, incl. costing) | 🟢 Done (separate module) | Full warehouse/lot/serial/valuation module exists under `his-inventory`/`Entities/Inventory`, including `InventoryCostLayer` (FIFO layers, §130). **Gap**: no dedicated Landed Cost entity found (§131) |
+| **Inventory** (§22-27, incl. costing) | 🟢 Done (separate module) | Full warehouse/lot/serial/valuation module exists under `his-inventory`/`Entities/Inventory`, including `InventoryCostLayer` (FIFO layers, §130), now raised by posted landed costs (§131, see below) |
 | **Expenses / Petty Cash** (§28-29) | 🟢 Done | `PettyCashFund`, `PettyCashTransaction` |
 | **Cash & Bank** (§30-31) | 🟢 Done | `BankAccount`, `BankTransaction`, cash flow category |
 | **Cheques** (§33) | 🟢 Done | `Cheque` full lifecycle: Deposit → Clear / Bounce / Cancel, with reversal journal linkage |
@@ -62,7 +63,7 @@ the branch's build spec.
 | **Financial Events / Event-Driven Posting** (§85-87) | 🟢 Done | Domain events under `Entities/Events/Billing`; inventory→accounting bridge posts as system entries with replay support (commit "post inventory bridge entries as system entries; replay skipped events") |
 | **Accruals / Prepayments** (§118-121) | 🟢 Done | `Accrual`, `AccrualType`, `AccrualStatus`, `PrepaidSchedule`/`PrepaidScheduleLine` |
 | **Period-End Closing Checklist** (§116) | 🟢 Done | `PeriodClosingChecklist`, `PeriodClosingChecklistItem`, `PeriodClosingTaskType` (commit `spec §116`) |
-| **Landed Cost / Additional Charges** (§131-132) | 🔴 Not started | No landed-cost allocation entity found in Inventory or Billing |
+| **Landed Cost / Additional Charges** (§131-132) | 🟢 Done | `LandedCostAllocation` (Draft→Posted/Cancelled, may span several goods receipts) bundling `LandedCostCharge`s (Shipping/Customs/Insurance/Handling/Service fee; Inventory Cost vs Expense; billed by the goods supplier or a named third-party `Supplier`; optional tax code with recoverable/unrecoverable tax -- unrecoverable tax is part of the cost) and the `LandedCostReceiptLine`s they are spread over (shipped weight/volume/custom factor captured per line). Each inventory-cost charge is allocated on its own basis -- Quantity, Weight, Value, Volume or Custom -- rounded to 4 dp with the remainder on the largest line, so shares always sum exactly to the charge. Posting raises `GoodsReceiptLine.LandedCostPerUnit` (supplier `UnitCost` kept intact for 3-way match), the batch's own FIFO `InventoryCostLayer` (now linked to its receipt line) and the `ItemCostState` average, so later issues/COGS carry the landed price; the share belonging to units already issued goes to Consumption Expense instead of stock. Journal: Dr Inventory Asset (+ Dr Consumption for the issued share) / Dr expense account (charge's own or the `LandedCostPosted` posting rule's debit) for expense charges; Cr GRNI for goods-supplier charges (cleared by their linked purchase invoice), Cr the `LandedCostPosted` rule's credit accrual for third-party charges -- never AP directly, so the AP subledger stays = posted invoices. A receipt carrying landed cost can no longer be voided. Maker-checker permissions `billing:landed-costs:read/write/post`. Preview endpoint + page `/landed-costs` (receipt picker, charge editor, per-line cost impact preview, post/cancel); goods receipt detail shows the landed unit cost. **Remaining**: no reversal of a posted allocation; the third-party supplier's purchase invoice is not linked to the accrual automatically (it is coded to the accrual account by hand); base currency only; weight/volume are entered per shipment, not read from item master data |
 | **Procurement Controls** (§122, §21) | 🟢 Done | Per-supplier purchase limits (commit `spec §122`), 3-way match |
 | **Segregation of Duties / Fraud Controls** (§102-104) | 🟢 Done | Duplicate payment-reference and duplicate supplier-invoice detection both explicitly implemented (commit `spec §102`, two separate commits) |
 | **Notifications** (§100-101) | 🟢 Done | `BillingNotification`, `BillingNotificationPreference`/`Profile`, multi-channel (commit `spec §100-101`), plus an in-app alert feed |
@@ -100,7 +101,8 @@ the branch's build spec.
 2. ~~No Sales Order / Quotation / Delivery Note.~~ **Done 2026-09-25** (Phase 3) -- see the Sales workflow
    row for what remains (credit check at confirmation, sales returns, COGS mapping).
 3. ~~No Discount Engine (§42-43).~~ **Done 2026-09-24** (Phase 2).
-4. **No Landed Cost allocation** (§131) despite Purchase Orders and Goods Receipts existing.
+4. ~~No Landed Cost allocation (§131).~~ **Done 2026-09-25** (Phase 4) -- see the Landed Cost row for what remains
+   (no reversal of a posted allocation, third-party invoices not auto-linked to the accrual).
 5. **No multi-tenancy** (§141-142) — architecturally this is Company/Branch multi-org, not SaaS
    tenant-isolated. Retrofitting a `Tenant` layer later is exactly the kind of rework the spec's
    "Sequence of Implementation" (§229) and "No Simplification Rule" (§231) were meant to prevent.
@@ -125,7 +127,7 @@ individually, since many are sub-bullets of the modules above):
 | AR / AP (document side: actual invoices) | **~65%** (multi-line, per-line tax, Discount Engine, balanced multi-line posting; no multi-currency, notes not tax-aware) |
 | Sales (order-to-cash workflow) | ~75% (quote/order/reserve/deliver/invoice done; no returns, credit check at order, price-list lookup) |
 | Purchasing (requisition-to-pay) | ~75% (strong, lives in Inventory module) |
-| Inventory costing | ~70% (cost layers yes, landed cost no) |
+| Inventory costing | ~85% (cost layers and landed cost allocation; no landed-cost reversal) |
 | Multi-currency (GL level) | ~70% |
 | Multi-currency (document level) | 0% |
 | Multi-tenancy / SaaS | 0% |
