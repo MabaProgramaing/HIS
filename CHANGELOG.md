@@ -3,6 +3,80 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-223 · The same inventory cost cannot reach the general ledger twice · 2026-09-25
+
+**A crash between two saves posted a duplicate into a hospital's general ledger.**
+`InventoryCostToJournalHandler` commits its journal entry in one transaction and marks the inbox row in a
+*separate* save — a seam its own doc comment explains and defends. A crash, kill or cancelled token between
+the two left the posting made and the message unmarked, and a re-drive posted it again.
+
+**And the duplicate was invisible by eye.** The description is `"Inventory {direction}: item {ItemId}"`,
+identical for the same item moving the same way on the same day, so the second entry looked exactly like a
+legitimate one and surfaced at reconciliation weeks later rather than at the time.
+
+### The key was already there
+
+HIS-182 moved this handler onto `CreateSystemJournalEntryCommand` and passed `SourceId: message.EventId` —
+the outbox event id, a natural idempotency key, **stored on every system-derived entry**. And
+`JournalEntryConfiguration` indexed the pair: `HasIndex(e => new { e.SourceType, e.SourceId })`.
+
+**Indexed, not unique**, in a file whose previous line is `HasIndex(e => e.Number).IsUnique()`. So the
+duplicate was **detectable after the fact and not prevented** — the worst of the three states, because the
+index makes it look handled.
+
+### The filter has two clauses, and the second one is why this was not a one-line change
+
+`SourceType IS NOT NULL` spelled out rather than leaning on NULL semantics: PostgreSQL permits repeated
+NULLs in a unique index, so `IsUnique()` alone would happen to work, but *"any number of hand-written
+entries are allowed because of how this provider treats NULL"* is a rule nobody can read off the line.
+
+`ReversalOfJournalEntryId IS NULL` because **a reversal deliberately reuses the original's source
+reference.** `JournalEntry.CreateReversal` copies `original.SourceType` and `original.SourceId` — spec
+§158 wants the reversing entry traceable to the same business document — so an original and its reversal
+legitimately share the pair. The first version of this constraint omitted that clause and **broke cancelling
+a supplier payment, a customer payment, a credit note and a debit note.** Those four handlers have tests, and
+the tests are what caught it.
+
+So what is enforced is **at most one *original* posting per source**, which is the rule that actually stops a
+double post. A test now states that shape where the reasoning lives, rather than leaving it to four cancel
+tests in four other folders.
+
+### The handler, and the one path a duplicate must not take
+
+`CreateSystemJournalEntryCommandHandler` now refuses a source reference it has already used, with a **named**
+error — `JournalEntry.DuplicateSourceReference` — and `InventoryCostToJournalHandler` treats that one
+refusal as *"already posted, mark the message done"*.
+
+**The naming matters.** The existing failure path deliberately does **not** mark the message, so a genuine
+rejection stays re-drivable; a duplicate taking that path would be refused and re-driven forever and never
+marked. The duplicate branch therefore sits in front of it, and a test asserts a genuine rejection is still
+not marked.
+
+Checked with a read rather than by catching the constraint, for two reasons: it answers with something the
+caller can act on instead of a `DbUpdateException` that would leave the refused entry tracked as `Added`
+and break the caller's *next* save; and it costs one read on an index that is now unique. **The index remains
+the real guarantee** — the read cannot close the race between two dispatchers, and is not trying to.
+
+### Files
+
+- `backend/src/Infrastructure/GreenLand.Persistence/Configurations/Billing/JournalEntryConfiguration.cs`
+- `backend/src/Core/GreenLand.Application/Features/Billing/JournalEntries/Commands/CreateSystemJournalEntry/CreateSystemJournalEntryCommandHandler.cs`
+- `backend/src/Core/GreenLand.Application/Features/Billing/InventoryPosting/InventoryCostToJournalHandler.cs`
+- `backend/tests/GreenLand.Application.Tests/Features/Billing/InventoryPosting/InventoryCostToJournalIdempotencyTests.cs` (new, 8 tests)
+
+**Migration:** `20260925003458_JournalEntrySourceReferenceUnique` — drops the plain index and recreates it
+unique and filtered, with a `Down` that restores the plain one. **Migration folder: 403,218 → 455,205 lines
+across 13 → 15 files (+51,987), 75.9 % of the 600,000 budget, headroom 144,795. The next migration crosses
+the 500,000 squash trigger** — HIS-173's routine is the reference.
+
+**The two-transaction seam is deliberately left open.** The doc comment explaining why the save must be
+separate is sound; this change makes the seam **harmless** rather than closing it.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the task's filter → **124 passed, 0
+failed, 0 skipped** (116 before). **The tests were seen red first**: against the pre-change tree three fail,
+the sharpest being *"Assert.Single() Failure: The collection contained 2 items"* on the re-drive — two journal
+entries for one inventory movement, which is the defect itself.
+
 ## HIS-222 · Every employee can reach their own workflow inbox · 2026-09-25
 
 **An employee could not list their pending approvals, decide one, claim a task, complete it, comment on it,

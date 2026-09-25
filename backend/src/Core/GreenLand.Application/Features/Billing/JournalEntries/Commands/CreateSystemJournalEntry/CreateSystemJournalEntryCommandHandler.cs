@@ -20,10 +20,58 @@ public sealed class CreateSystemJournalEntryCommandHandler(
     IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<CreateSystemJournalEntryCommand, Result<Guid>>
 {
+    /// <summary>
+    /// Named because a caller has to be able to tell "already posted" from every other refusal (HIS-223).
+    /// <c>InventoryCostToJournalHandler</c> must mark a duplicate processed, and must NOT mark a genuine
+    /// rejection -- that path is deliberately re-drivable, and a duplicate taking it would come back
+    /// forever.
+    /// </summary>
+    public const string DuplicateSourceReferenceErrorCode = "JournalEntry.DuplicateSourceReference";
+
     public async Task<Result<Guid>> Handle(CreateSystemJournalEntryCommand request, CancellationToken cancellationToken)
     {
         if (request.Lines.Count == 0)
             return Result.Failure<Guid>(Error.Validation("JournalEntry.NoLines", "A journal entry must have at least one line."));
+
+        // A source reference is an idempotency key, so this refuses to use one twice (HIS-223). The pair
+        // was carried, stored and indexed for lookup, and nothing enforced it: InventoryCostToJournalHandler
+        // commits its entry in one transaction and marks the inbox row in a separate save -- a seam its own
+        // doc comment explains and defends -- so a crash between the two left the posting made and the
+        // message unmarked, and a re-drive posted the same inventory cost to a hospital general ledger a
+        // second time. The duplicate was indistinguishable by eye: the description this builds is
+        // "Inventory {direction}: item {id}", identical for the same item moving the same way on the same
+        // day, so it surfaced at reconciliation weeks later rather than at the time.
+        //
+        // Checked here rather than left to the unique index alone, for two reasons. It answers with a named
+        // error the caller can act on -- "already posted, mark the message done" -- instead of a
+        // DbUpdateException that would leave the refused entry tracked as Added and blow up the caller's
+        // NEXT save. And it costs one indexed read on the pair that is now unique. The index remains the
+        // real guarantee: this read cannot close the race between two dispatchers, and it is not trying to.
+        //
+        // Trimmed, because JournalEntry.Create trims what it stores, and an untrimmed comparison would miss
+        // the row it is looking for.
+        var sourceType = request.SourceType?.Trim();
+
+        if (!string.IsNullOrEmpty(sourceType) && request.SourceId is { } sourceId)
+        {
+            // ReversalOfJournalEntryId == null mirrors the index's own second clause, so the read and the
+            // constraint cannot disagree about what "already posted" means. A reversal carries the
+            // original's source reference on purpose (spec §158), and counting it here would refuse a
+            // legitimate posting on the grounds that its own undo exists.
+            var alreadyPosted = await dbContext.JournalEntries.AsNoTracking()
+                .AnyAsync(
+                    e => e.SourceType == sourceType
+                         && e.SourceId == sourceId
+                         && e.ReversalOfJournalEntryId == null,
+                    cancellationToken);
+
+            if (alreadyPosted)
+            {
+                return Result.Failure<Guid>(Error.Conflict(
+                    DuplicateSourceReferenceErrorCode,
+                    $"A journal entry for source '{sourceType}' {sourceId} already exists."));
+            }
+        }
 
         var fiscalPeriodExists = await dbContext.FiscalPeriods.AsNoTracking()
             .AnyAsync(p => p.Id == request.FiscalPeriodId, cancellationToken);

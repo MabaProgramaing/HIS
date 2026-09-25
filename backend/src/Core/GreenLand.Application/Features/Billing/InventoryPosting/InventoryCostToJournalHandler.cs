@@ -185,6 +185,24 @@ public sealed class InventoryCostToJournalHandler(
                 SourceId: message.EventId),
             cancellationToken);
 
+        // Already posted, so this is a re-drive of an event whose entry committed and whose inbox row did
+        // not (HIS-223). The two saves are separate by necessity -- see MarkDoneAsync below -- so a crash,
+        // kill or cancellation between them is a state the system has to be able to leave, and the only way
+        // out is to recognise the posting that is already there and finish the marking.
+        //
+        // This MUST come before the failure path below. That path deliberately does not mark, so a genuine
+        // rejection stays re-drivable; a duplicate taking it would be re-driven forever, refused forever,
+        // and never marked.
+        if (result.IsFailure && result.FirstError.Code == CreateSystemJournalEntryCommandHandler.DuplicateSourceReferenceErrorCode)
+        {
+            logger.LogInformation(
+                "Inventory event {EventId} was already journalled; marking it processed rather than posting again.",
+                message.EventId);
+
+            await MarkDoneAsync(messageId, message.EventType, cancellationToken);
+            return;
+        }
+
         if (result.IsFailure)
         {
             logger.LogWarning(
