@@ -18,7 +18,8 @@ the branch's build spec.
 > Entry plus a `TaxTransaction` per taxed line — the Tax Engine now receives real invoice data. Phase 2
 > (same day) added the Discount Engine (§42-43): named discount rule sets priced through a configurable
 > Line → Item → Invoice calculation order with a tax-before/after-discount switch. What still caps the
-> document side: no multi-currency on the invoice, no Order-to-Cash documents. Treat the percentages below as real, not rounded up.
+> document side: no multi-currency on the invoice. Phase 3 (2026-09-25) added the Order-to-Cash documents
+> (Quotation → Sales Order → Reservation → Delivery Note → Sales Invoice). Treat the percentages below as real, not rounded up.
 
 ---
 
@@ -33,7 +34,7 @@ the branch's build spec.
 | **Cost/Profit Centers** (§8-9) | 🟢 Done | `CostCenter`, `ProfitCenter` entities + controllers |
 | **Accounts Receivable** (§10-13) | 🟡 Partial | `Customer` (credit limit, terms, aging), `CustomerPayment` + allocation/refund/credit-application, `CustomerCreditNote`. `SalesInvoice` is multi-line (`SalesInvoiceLine`: Inventory `Item` or service description, qty, price, fixed/% discount or a picked discount rule, revenue account, tax code or group) plus an invoice-wide discount and optional `Contract`, priced by the Discount Engine; posting = Dr AR / Cr Revenue per account (net of discount) / Cr Output Tax + `TaxTransaction`s. `CustomerGroup` added for group discounts. **Remaining**: single-currency; credit notes don't reverse tax proportionally; discounts post net (no separate Sales Discount contra-revenue account) |
 | **Accounts Payable** (§14-15) | 🟡 Partial | `Supplier`, `SupplierPayment` + allocation/refund, `SupplierDebitNote`, supplier procurement status. `PurchaseInvoice` is multi-line the same way, with the same Discount Engine (supplier, contract, item, volume discounts); posting = Dr Expense/GRNI per account / Dr Input Tax / Cr AP + `TaxTransaction`s; GRNI linking repoints every line; 3-way match compares the net (pre-tax) total. **Remaining**: single-currency; debit notes don't reverse tax; matching is per invoice, not per line |
-| **Sales workflow (Quote→Order→Deliver→Invoice)** (§16-19) | 🔴 Not started | No `SalesOrder`, `Quotation`, or `DeliveryNote` entities anywhere in the codebase. Sales team/territory/salesperson/commission entities exist, but the order-to-cash pipeline itself doesn't |
+| **Sales workflow (Quote→Order→Deliver→Invoice)** (§16-19, §126, §187) | 🟡 Mostly done | `Quotation` (Draft→Sent→Accepted/Rejected/Expired, numbered revisions → Superseded, Accepted→Converted), `SalesOrder` (Draft→Submitted→PendingApproval→Confirmed→Reserved→PartiallyDelivered→Delivered→Invoiced, Cancelled; status derived from per-line reserved/delivered/invoiced quantities), `DeliveryNote` (shipped vs ordered per line). All three share one priced line shape with `SalesInvoiceLine` (`PricedSalesLine` base) and are priced by the same Discount Engine. Confirmation creates Inventory's own hard `StockReservation`s (new type `SalesOrder`, per lot/location bucket, FEFO) moving stock Available→Reserved; deliveries issue from the reservation first, then Available, raising the normal inventory→GL cost bridge. "Invoice from Delivery" and "Direct Invoice" (services) draft a `SalesInvoice` through the same drafting path as a hand-keyed one, carrying price/discount choice/tax/account over (fixed discounts prorated to the part billed) and refusing when today's rules would price a line differently from what was agreed unless explicitly accepted; cancelling/voiding the invoice hands quantities back. Sales order approval uses the generic Workflow engine exactly as purchase orders do (definition `billing-sales-order-approval`, optional). On Hand/Reserved/Available/Incoming query. Pages: Quotations, Sales Orders, Delivery Notes. **Remaining**: no credit-limit check at order confirmation (still only at invoice posting), no quotation approval workflow, no delivery-note void / sales returns, delivered goods cost to the Consumption Expense posting map (no distinct COGS purpose), no sales price-list lookup when keying lines |
 | **Purchasing (Requisition→RFQ→PO→GRN→3-way match)** (§20-21) | 🟢 Done (in Inventory module) | `PurchaseRequisition`, `RequestForQuotation`, `SupplierQuotation`, `PurchaseOrder`, `GoodsReceipt` all exist under `Entities/Inventory`; billing has 3-way match + GRNI clearing (commits: "enforce the three-way match", "clear GRNI liability by linking purchase invoices to goods receipts") |
 | **Inventory** (§22-27, incl. costing) | 🟢 Done (separate module) | Full warehouse/lot/serial/valuation module exists under `his-inventory`/`Entities/Inventory`, including `InventoryCostLayer` (FIFO layers, §130). **Gap**: no dedicated Landed Cost entity found (§131) |
 | **Expenses / Petty Cash** (§28-29) | 🟢 Done | `PettyCashFund`, `PettyCashTransaction` |
@@ -96,8 +97,8 @@ the branch's build spec.
 1. **Sales/Purchase invoices — line items, per-line tax and the Discount Engine done (2026-09-24);
    multi-currency is not.** The invoice itself is base-currency only; credit/debit notes still reduce the
    balance without reversing any tax.
-2. **No Sales Order / Quotation / Delivery Note.** The Order-to-Cash pipeline (§16, §187) doesn't exist;
-   only direct invoicing does.
+2. ~~No Sales Order / Quotation / Delivery Note.~~ **Done 2026-09-25** (Phase 3) -- see the Sales workflow
+   row for what remains (credit check at confirmation, sales returns, COGS mapping).
 3. ~~No Discount Engine (§42-43).~~ **Done 2026-09-24** (Phase 2).
 4. **No Landed Cost allocation** (§131) despite Purchase Orders and Goods Receipts existing.
 5. **No multi-tenancy** (§141-142) — architecturally this is Company/Branch multi-org, not SaaS
@@ -122,7 +123,7 @@ individually, since many are sub-bullets of the modules above):
 | Workflow / Approval / Audit / Security basics | ~75% |
 | AR / AP (subledger side: customers, suppliers, payments) | ~60% |
 | AR / AP (document side: actual invoices) | **~65%** (multi-line, per-line tax, Discount Engine, balanced multi-line posting; no multi-currency, notes not tax-aware) |
-| Sales (order-to-cash workflow) | ~10% (invoicing only, no quote/order/delivery) |
+| Sales (order-to-cash workflow) | ~75% (quote/order/reserve/deliver/invoice done; no returns, credit check at order, price-list lookup) |
 | Purchasing (requisition-to-pay) | ~75% (strong, lives in Inventory module) |
 | Inventory costing | ~70% (cost layers yes, landed cost no) |
 | Multi-currency (GL level) | ~70% |
@@ -146,7 +147,8 @@ live — real invoices with lines, tax, discount, multi-currency), the honest nu
 2. ~~Add a real Discount Engine (§42-43) — fixed/percentage, item/invoice-level, calculation order config.~~
    **Done 2026-09-24** (migration `AddDiscountEngine` backfills every existing line's discount as its
    manual Line-stage discount and its taxable amount as its net).
-3. Add `SalesOrder`/`Quotation`/`DeliveryNote` to complete Order-to-Cash.
+3. ~~Add `SalesOrder`/`Quotation`/`DeliveryNote` to complete Order-to-Cash.~~ **Done 2026-09-25** (migration
+   `AddSalesOrderToCash`: six new tables plus three nullable source-link columns on sales invoices and lines).
 4. Add Landed Cost allocation on Goods Receipt.
 5. Decide multi-tenancy now, not later — introducing a `Tenant` layer above `Company` after hundreds of
    entities already reference `CompanyId` directly is exactly the "rewrite the financial core" scenario
