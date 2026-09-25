@@ -24,6 +24,17 @@ public sealed class CompleteOnboardingTaskCommandHandler(
         if (task.Status is not (OnboardingTaskStatus.Pending or OnboardingTaskStatus.InProgress))
             return Result.Failure(Error.Conflict("OnboardingTask.InvalidState", "Only a pending or in-progress task can be completed."));
 
+        // Prechecked as a NAMED failure mirroring the entity guard (HIS-235). RequiredEvidence names what
+        // the template demanded -- a signed policy, a copy of a licence -- and nothing checked it, so the
+        // field was documentation rather than a rule. The message repeats what is required, because a bare
+        // "evidence is required" leaves the caller guessing which evidence.
+        if (!string.IsNullOrWhiteSpace(task.RequiredEvidence) && string.IsNullOrWhiteSpace(request.EvidenceNote))
+        {
+            return Result.Failure(Error.Validation(
+                "OnboardingTask.EvidenceRequired",
+                $"This task requires evidence ({task.RequiredEvidence})."));
+        }
+
         var completedBy = currentUser.Username ?? "system";
         var now = dateTimeProvider.UtcNow;
 

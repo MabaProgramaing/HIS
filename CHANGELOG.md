@@ -3,6 +3,98 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-235 · A mandatory onboarding task may be skipped and has to say why; a task that demands evidence cannot be closed without it · 2026-09-25
+
+`EmployeeActivationGate` refuses activation while a mandatory onboarding task is `Pending` or `InProgress` —
+and **`OnboardingTaskStatus` has four members, so a `Skipped` mandatory task satisfied it.** Skipping was
+unguarded at all three layers: the entity never looked at `IsMandatory`, the handler checked only existence and
+status, and the validator's two rules left the reason **optional**. So **a mandatory task could be skipped with
+no reason recorded at all, and the employee then activated** — and since both handlers count `Skipped` as done
+when computing `allDone`, skipping everything reported the onboarding `Completed`.
+
+### A port, and the shape is not the obvious one
+
+`PreparationSafetyCheck` states the same hazard one module over and was read first:
+
+> *"'Not applicable' on a mandatory containment control is how a control gets skipped quietly; **it has to say
+> why**."*
+
+It enforces a reason rather than forbidding the act, and that is right here too: **forbidding the skip would be
+wrong**, because an internal transfer genuinely does not need a new ID badge — which is why `Skip` exists. It
+may be skipped, and it must say why.
+
+### Three guards, each with a named failure
+
+| rule | entity | handler code |
+|---|---|---|
+| a mandatory task needs a reason to be skipped | `OnboardingTaskInstance.Skip` | `OnboardingTask.MandatorySkipNeedsReason` |
+| a task naming `RequiredEvidence` needs evidence to be completed | `OnboardingTaskInstance.Complete` | `OnboardingTask.EvidenceRequired` |
+
+`RequiredEvidence` is declared on the template task **and** the instance and carried into two DTOs, and
+`Complete` never looked at it — **the field was documentation rather than a rule.** The message repeats what is
+required (*"This task requires evidence (Signed policy acknowledgement)"*), because a bare *"evidence is
+required"* leaves the caller guessing which. Both guards throw from the entity and are prechecked in the
+handler as a named `Result.Failure`, the pattern `FileGrievanceCommandHandler` documents.
+
+### The gate decision: `Skipped` still satisfies it — and now on purpose
+
+**This was the part to reason about rather than patch.** The answer is unchanged behaviour with a changed
+status: it was true *by what the predicate's list left out*, and it is now stated.
+
+**`Skipped` satisfies the gate, and it is defensible only because of the guard added above.** A skipped
+mandatory task is now a recorded, justified act — a reason, an actor and a timestamp, by somebody holding
+`hr:onboarding:write`. Before this change it was a silent waiver, and "skipped counts as done" was
+indefensible. The gate exists to stop an employee going active while onboarding work is **unattended**; it is
+not an override of a documented decision and should not become one.
+
+**What blocking on a skip would have cost:** `Skip` would be unusable for exactly the tasks it was written for,
+leaving a false `Complete` as the only route — trading a recorded exception for a lie.
+
+So *"mandatory"* here means **somebody must deal with this and say what they did**, not *this can never be
+waived*. The doc comment now says that, and says that if the reason requirement is ever removed this decision
+must be revisited with it. `EmployeeActivationGate.IsStillOpen` names the open statuses so the two the gate
+ignores are visibly excluded rather than merely absent, and a test walks every enum member against both it and
+the inline SQL predicate — so **a fifth status would force a decision instead of silently inheriting
+"closed"**.
+
+### The completion stamps on a skip: kept, and recorded as a decision
+
+`Skip` writes `CompletedAt`, `CompletedBy` and overwrites `EvidenceNote` with the reason — so a skipped task
+carries completion stamps and the evidence field holds the reason it was *not* completed. **Kept:** one
+timeline pair for *"when this task stopped being open, and who closed it"* is more useful than two nullable
+pairs a reader has to combine, and `Status` travels beside them in `OnboardingTaskInstanceDto`, so nothing can
+mistake a skip for a completion. The naming is the cost; splitting the fields is a migration and is banked
+rather than smuggled in.
+
+### Files
+
+- `Domain/Entities/Hr/OnboardingTaskInstance.cs` — both guards, and the stamps decision written down
+- `…/Hr/Employees/EmployeeActivationGate.cs` — `IsStillOpen`, and the decision in the doc comment
+- `…/Hr/Onboarding/Commands/SkipOnboardingTask/SkipOnboardingTaskCommandHandler.cs`
+- `…/Hr/Onboarding/Commands/CompleteOnboardingTask/CompleteOnboardingTaskCommandHandler.cs`
+- `backend/tests/GreenLand.Domain.Tests/Entities/Hr/OnboardingSkipGuardTests.cs` (new, **8 tests**)
+- `backend/tests/GreenLand.Application.Tests/Features/Hr/Onboarding/OnboardingSkipAndEvidenceTests.cs`
+  (new, **2 tests**)
+
+**No migration.** The gate's structure and its two callers are untouched, as are `StartOnboarding` and the
+template model.
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test --no-build -c Release --filter "FullyQualifiedName~Onboarding|FullyQualifiedName~SetEmployeeActive"`:
+**15 passed, 0 failed, 0 skipped** (Domain 8, Application 7) against a baseline of **5** (Application only —
+**this area had no domain coverage at all**, so the eight domain tests are its first).
+
+**The block's own filter was corrected before use, and the correction checks out**: `~EmployeeActivation`
+matches **zero** test files, while `~SetEmployeeActive` reaches `SetEmployeeActiveOnboardingGateTests` — the
+gate's own coverage. Counts above are for the corrected filter.
+
+**Seen red first**: with the entity reverted and the tests in place, **4 of 8** fail — the mandatory skip with
+no reason, both whitespace-only reasons, and the evidence case — each with `Assert.Throws() Failure: No
+exception was thrown`. The four that pass either way are the controls: a non-mandatory skip with no reason, a
+mandatory skip with one, and completion with and without evidence where none is demanded. No database.
+
 ## HIS-234 · A grievance is not investigated by the person it is filed against, nor by the person who filed it · 2026-09-25
 
 `AssignInvestigator` checked two things — the grievance was `Filed`, and the id was non-empty — and **nothing
