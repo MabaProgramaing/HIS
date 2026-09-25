@@ -3,6 +3,100 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-234 · A grievance is not investigated by the person it is filed against, nor by the person who filed it · 2026-09-25
+
+`AssignInvestigator` checked two things — the grievance was `Filed`, and the id was non-empty — and **nothing
+anywhere compared the investigator to `AgainstEmployeeId`**. So a grievance filed against somebody could be
+assigned to that same person to investigate, and because `Resolve` and `Dismiss` sit behind the same blanket
+`hr:grievances:write`, they could close it too.
+
+### A port, not a proposal
+
+This codebase states the rule three times, each time thrown from the entity:
+
+- `PharmacyBreakGlassAccess.Review()` — *"Break-glass access is not reviewed by the person who opened it."*
+- `OnCallAssignment` — *"An employee cannot be their own backup."*
+- `WorkflowDelegation` — *"A user cannot delegate to themselves."*
+
+The break-glass one is the shape copied: an `ArgumentException` naming the parameter, from the layer that
+cannot be bypassed. The handler then **prechecks the same comparisons and returns a named failure**, which is
+the pattern `FileGrievanceCommandHandler` already documents for `Grievance.Create`'s throws — so a conflict is
+a 400 with a code (`Grievance.InvestigatorIsTheAccused`, `Grievance.InvestigatorIsTheComplainant`) instead of
+an unhandled exception and *"An unexpected error occurred."*
+
+### The complainant is barred too, and that was a decision
+
+The task left it open. **Yes** — `EmployeeId` is refused as well, because all three precedents say the same
+thing in different words: *the actor may not be the subject of their own review*. The complainant is as
+interested a party as the accused; a grievance whose outcome is recorded by the person who raised it is not an
+investigation. And the case it would leave open is real: an Employee Relations User who files a grievance is
+exactly the person with the access to investigate it.
+
+### Both ids are nullable, and the guard is built around that
+
+- **A grievance against no named person** (`AgainstEmployeeId == null`) — about a rota or a process — can be
+  assigned to anyone.
+- **An anonymous grievance** (`EmployeeId == null` by construction; `Create` throws otherwise) can be assigned
+  to anyone.
+
+Comparing a `Guid` to a null `Guid?` is false, so neither is blocked. Both have their own test, because a
+guard that refused a whole category of grievance to fix one case would be worse than the defect.
+
+### The exposure, not inflated
+
+Only **two** seeded roles hold `hr:grievances:write` — Employee Relations User and HR Auditor/Read Only — and
+`hr:grievances` sits in `RestrictedFromAdministratorPermissionPrefixes`, so even Administrator is excluded.
+**This is not "any manager can bury a complaint about themselves."** It is a grievance filed against an
+Employee Relations User, investigated and closed by that same user — which is precisely the complaint a
+grievance process has to handle, since complaints about Employee Relations land in Employee Relations.
+
+### ⚠ `Resolve` and `Dismiss`: reported, not fixed — and the hole is a different shape
+
+Neither takes an actor. `Resolve(outcome, notes, resolvedAt)` and `Dismiss(reason, dismissedAt)` record the
+outcome and the time, and their handlers do not inject `ICurrentUserService` at all. So:
+
+- **The conflict-of-interest rule cannot be enforced there today**, because there is no actor to compare
+  against. This is not the same defect with a second instance; it is the absence of the input the defect needs.
+- **Who closed a grievance is only recoverable from `AuditableEntity.UpdatedBy`**, a mutable username string.
+  HIS-157 settled that this is unsuitable for a control — it is why `JournalEntry.CreatedByUserId` became a
+  typed `Guid`. The same argument applies here.
+
+Closing that needs a typed actor column, a migration, and a decision about whether closing a grievance is a
+maker-checker action at all. **Left for planning, with the evidence above.**
+
+### Files
+
+- `Domain/Entities/Hr/Grievance.cs` — two guards in `AssignInvestigator`
+- `…/Hr/GrievanceManagement/Commands/AssignGrievanceInvestigator/AssignGrievanceInvestigatorCommandHandler.cs`
+  — the two named prechecks
+- `backend/tests/GreenLand.Domain.Tests/Entities/Hr/GrievanceInvestigatorConflictTests.cs` (new, **6 tests**)
+- `backend/tests/GreenLand.Application.Tests/Features/Hr/GrievanceManagement/AssignGrievanceInvestigatorConflictTests.cs`
+  (new, **4 tests**)
+
+**No migration** — a domain guard and a handler precheck; no schema change.
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test --no-build -c Release --filter "FullyQualifiedName~Grievance"`: **35 passed, 0 failed, 0 skipped**
+(Domain 23, Application 12) against a baseline of **25** (Domain 17, Application 8). The ten new tests are the
+whole delta.
+
+**Seen red first, in both layers.** With both files reverted and the tests in place:
+
+> ```
+> Domain       ThePersonItIsFiledAgainst_CannotInvestigate   Assert.Throws() Failure: No exception was thrown
+> Domain       ThePersonWhoFiledIt_CannotInvestigate         Assert.Throws() Failure: No exception was thrown
+>              Failed: 2, Passed: 21, Total: 23
+> Application  AssigningTheAccused_IsANamedValidationFailure      Assert.True() Failure  Expected: True
+> Application  AssigningTheComplainant_IsANamedValidationFailure  Assert.True() Failure  Expected: True
+>              Failed: 2, Passed: 10, Total: 12
+> ```
+
+`Expected: True` on `result.IsFailure` is the defect in one line: **assigning the accused as investigator
+succeeded.** The six that pass either way are the controls — the two null cases, the uninvolved employee, the
+empty guid keeping its own message, and the unknown employee keeping its own code. No database.
+
 ## HIS-233 · A fixed-term contract that has run out is no longer paid, and no longer sets end-of-service · 2026-09-25
 
 **Nothing in this system sets `ContractStatus.Expired`.** `EmploymentContract.MarkExpired()` is defined and has
