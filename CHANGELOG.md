@@ -3,6 +3,87 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-236 · The idempotency key now includes the caller, so two users sharing an `Idempotency-Key` no longer share one response · 2026-09-25
+
+`IdempotentAttribute` built its cache key as `idempotency:{path}:{header}` — **no caller identity anywhere** —
+and `CacheService` adds none of its own (*"keys are stored as-is"*). On a hit it returns the cached body
+**without executing the action**.
+
+**So two authenticated users who sent the same `Idempotency-Key` to the same path within 24 hours: the second
+user's request never reached the handler and came back 2xx carrying the first user's response.** In this product
+that is a medication order, an expense claim or an HR document that **reported success and did not happen**. The
+cross-user disclosure of the replayed body is real and is the *second* consequence.
+
+**No attacker is required.** Any client deriving its key deterministically — a sequence number, a payload hash,
+a date — collides **systematically** across users, and nothing constrained the header's format. The attribute is
+applied **371** times.
+
+### The key, before and after
+
+```
+before:  idempotency:{path}:{header}
+after:   idempotency:{userId}:{path}:{header}
+```
+
+The user id goes **first** so `RemoveByPrefixAsync("idempotency:")` still matches everything, and per-user
+eviction becomes expressible.
+
+### The user id alone — not the facility
+
+A user belongs to one identity whichever facility they are acting in, so the id is **already narrower than any
+tenant key**. Adding a facility would narrow it *further* and break a legitimate replay: the same user retrying
+after their facility context changed would execute the command twice, which is the exact failure the filter
+exists to prevent. Stated rather than left implicit.
+
+### No identity means no caching, by decision
+
+Every `[Idempotent]` endpoint sits behind `[Authorize]`, so a null `UserId` should be unreachable. If it ever
+happens the filter **runs the action and caches nothing**. It must never fall back to the old shared key — that
+is the defect. Executing is the safe direction: the request is performed exactly once and no entry is written
+that another caller could collide with. The only cost is that such a caller gets no replay, which is already
+what a request with no header gets.
+
+### The header is now bounded at 256 characters, and an over-long one is refused
+
+Seven times a GUID, so no real client reaches it. **Refused (`Idempotency.KeyTooLong`, 400) rather than silently
+ignored**, because a client that asked for a replay guarantee and quietly did not get one is the same class of
+bug as the shared key. **The risk is stated plainly: any existing client sending more than 256 characters will
+start getting 400s** — I cannot measure client behaviour from here, which is why the bound is deliberately
+generous. **No charset bound was added**: clients may legitimately use arbitrary opaque strings, and guessing at
+a permitted alphabet is a bigger compatibility risk than an unbounded alphabet is a defect.
+
+### Entries already cached under the old shape
+
+They **age out within 24 hours** and are never read again, because every lookup now uses the new key. Nothing
+needs purging. During that window a stale entry is simply unreachable — which is the correct outcome, since it
+is the entry that could have been served to the wrong caller.
+
+### Files
+
+- `…/GreenLand.API/Middleware/IdempotentAttribute.cs`
+- `backend/tests/GreenLand.API.Tests/Middleware/IdempotentAttributeTests.cs` — **5 new tests** (11 total)
+
+**No migration.** One middleware file; the cache implementation and which endpoints carry the attribute are
+both untouched.
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test --no-build -c Release --filter "FullyQualifiedName~Idempot|FullyQualifiedName~Cache"`:
+**49 passed, 0 failed, 0 skipped** (API 11, Domain 5, Application 33) against a baseline of **44** (API 6).
+
+**Seen red first**: with the filter reverted and the tests in place, **3 of 11** fail —
+
+> ```
+> A_second_user_with_the_same_key_on_the_same_path_runs_its_own_command   Assert.Equal() Failure  Expected: 1
+> A_caller_with_no_identity_runs_the_action_and_caches_nothing            Assert.Equal() Failure  Expected: 1
+> An_absurdly_long_key_is_refused_rather_than_ignored                    Assert.Equal() Failure  Expected: 0
+> ```
+
+`Expected: 1` on the invocation count is the defect in one line: **the second user's command ran zero times.**
+The eight that pass either way are the six pre-existing tests plus the two controls — the same user retrying
+still replays (**the feature**), and a key at exactly 256 characters is still honoured. No database.
+
 ## HIS-235 · A mandatory onboarding task may be skipped and has to say why; a task that demands evidence cannot be closed without it · 2026-09-25
 
 `EmployeeActivationGate` refuses activation while a mandatory onboarding task is `Pending` or `InProgress` —
