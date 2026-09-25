@@ -21,6 +21,7 @@ import { PRICING_CHANGED_CODES, SalesItemAvailability, SalesOrder, SalesOrderSta
 import { SalesDocumentLinesComponent } from './sales-document-lines.component';
 import { ISO_DATE_PATTERN, SalesDocumentLookups, today } from './sales-document-lookups';
 import { SalesOrderService } from './sales-order.service';
+import { CreditBreachService } from '../credit/credit-breach.service';
 
 const FULFILLING: SalesOrderStatus[] = ['Confirmed', 'Reserved', 'PartiallyDelivered'];
 
@@ -212,6 +213,7 @@ const FULFILLING: SalesOrderStatus[] = ['Confirmed', 'Reserved', 'PartiallyDeliv
 export class SalesOrderListPage {
   private readonly service = inject(SalesOrderService);
   private readonly toastService = inject(ToastService);
+  private readonly creditBreach = inject(CreditBreachService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
   protected readonly lookups = inject(SalesDocumentLookups);
@@ -367,7 +369,14 @@ export class SalesOrderListPage {
         this.toastService.success(`Sales order ${order.number} updated.`);
         this.load();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to update sales order.'),
+      error: async (err) => {
+        const handled = await this.creditBreach.resolve(
+          err, 'SalesOrder', order.id, () => this.service.changeOrder(order.id, action, true), () => this.load());
+
+        if (!handled) {
+          this.toastService.error(err?.error?.detail ?? 'Failed to update sales order.');
+        }
+      },
     });
   }
 

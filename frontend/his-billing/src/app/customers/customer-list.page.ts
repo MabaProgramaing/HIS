@@ -1,6 +1,7 @@
+import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, AuthService, ConfirmDialogService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -9,6 +10,8 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { BillingNavComponent } from '../shared/billing-nav.component';
+import { CREDIT_LIMIT_ACTION_OPTIONS, CreditExposure, CreditLimitAction } from '../credit/credit.models';
+import { CreditService } from '../credit/credit.service';
 import { Customer, CustomerGroup } from './customer.models';
 import { CustomerService } from './customer.service';
 
@@ -17,6 +20,7 @@ import { CustomerService } from './customer.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DecimalPipe,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -38,7 +42,7 @@ import { CustomerService } from './customer.service';
         <header class="cust-page__header">
           <div>
             <h1>Customers</h1>
-            <p class="cust-page__subtitle">AR customer accounts. Credit management (limit checks/blocking) is not built yet -- the limit is captured as reference data only.</p>
+            <p class="cust-page__subtitle">AR customer accounts. Credit limits are enforced on sales orders and invoice posting (spec §13) -- see Credit Exposure below.</p>
           </div>
         </header>
 
@@ -133,6 +137,111 @@ import { CustomerService } from './customer.service';
           </p-card>
         </div>
 
+        @if (canReadCredit()) {
+          <p-card>
+            <ng-template #header>
+              <div class="cust-page__card-header">
+                <span class="cust-page__card-title">Credit Exposure</span>
+                <label class="cust-page__toggle">
+                  When a limit is exceeded
+                  <p-select
+                    [options]="actionOptions"
+                    optionLabel="label"
+                    optionValue="value"
+                    [ngModel]="policyAction()"
+                    (ngModelChange)="setPolicy($event)"
+                    [disabled]="!canManageCredit()"
+                    [ngModelOptions]="{ standalone: true }"
+                    ariaLabel="System-wide credit limit action"
+                  />
+                </label>
+              </div>
+            </ng-template>
+            <p class="cust-page__subtitle">
+              Exposure = outstanding invoices + confirmed sales orders not yet invoiced. Overdue is the part of outstanding already past
+              its payment terms. A limit of 0 means no limit. A customer's own action wins over the system-wide one.
+            </p>
+            @if (exposures().length === 0) {
+              <div class="cust-page__empty">
+                <p class="billing-empty__subtitle">No customers yet.</p>
+              </div>
+            } @else {
+              <p-table [value]="exposures()" dataKey="customerId" styleClass="billing-table">
+                <ng-template #header>
+                  <tr>
+                    <th>Customer</th>
+                    <th class="cust-page__num">Credit Limit</th>
+                    <th class="cust-page__num">Outstanding</th>
+                    <th class="cust-page__num">Overdue</th>
+                    <th class="cust-page__num">Open Orders</th>
+                    <th class="cust-page__num">Exposure</th>
+                    <th class="cust-page__num">Available</th>
+                    <th>On Breach</th>
+                    @if (canManageCredit()) {
+                      <th class="cust-page__actions-col">Actions</th>
+                    }
+                  </tr>
+                </ng-template>
+                <ng-template #body let-row>
+                  <tr>
+                    <td><span class="cust-page__code">{{ row.customerCode }}</span> {{ row.customerName }}</td>
+                    <td class="cust-page__num">
+                      @if (canManageCredit()) {
+                        <input
+                          pInputText
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          class="cust-page__limit-input"
+                          [ngModel]="draftLimit(row)"
+                          (ngModelChange)="setDraftLimit(row, $event)"
+                          [ngModelOptions]="{ standalone: true }"
+                          [attr.aria-label]="'Credit limit of ' + row.customerName"
+                        />
+                      } @else {
+                        {{ row.hasLimit ? (row.creditLimit | number: '1.2-2') : 'None' }}
+                      }
+                    </td>
+                    <td class="cust-page__num">{{ row.outstandingInvoices | number: '1.2-2' }}</td>
+                    <td class="cust-page__num">{{ row.overdueAmount | number: '1.2-2' }}</td>
+                    <td class="cust-page__num">{{ row.openOrders | number: '1.2-2' }}</td>
+                    <td class="cust-page__num">{{ row.exposure | number: '1.2-2' }}</td>
+                    <td class="cust-page__num">
+                      @if (row.availableCredit === null) {
+                        <span>Unlimited</span>
+                      } @else {
+                        <p-tag [severity]="row.isOverLimit ? 'danger' : 'success'" [value]="(row.availableCredit | number: '1.2-2') ?? ''" />
+                      }
+                    </td>
+                    <td>
+                      @if (canManageCredit()) {
+                        <p-select
+                          [options]="actionOptions"
+                          optionLabel="label"
+                          optionValue="value"
+                          placeholder="Policy default"
+                          [showClear]="true"
+                          [ngModel]="draftAction(row)"
+                          (ngModelChange)="setDraftAction(row, $event)"
+                          [ngModelOptions]="{ standalone: true }"
+                          [ariaLabel]="'Credit limit action of ' + row.customerName"
+                        />
+                      } @else {
+                        {{ actionLabel(row.effectiveAction) }}{{ row.customerAction ? '' : ' (policy)' }}
+                      }
+                    </td>
+                    @if (canManageCredit()) {
+                      <td class="cust-page__actions-col">
+                        <p-button severity="secondary" [text]="true" label="Save" [disabled]="!isDirty(row)" (onClick)="saveTerms(row)" />
+                      </td>
+                    }
+                  </tr>
+                </ng-template>
+              </p-table>
+            }
+          </p-card>
+        }
+
         <div class="cust-page__grid">
           <p-card header="New Customer Group">
             <p class="cust-page__subtitle">A classification such as Wholesale or Corporate that discounts can be granted to as a whole (spec §42 Customer Group Discount).</p>
@@ -198,6 +307,15 @@ export class CustomerListPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly creditService = inject(CreditService);
+  private readonly authService = inject(AuthService);
+
+  protected readonly actionOptions = CREDIT_LIMIT_ACTION_OPTIONS;
+  protected readonly canReadCredit = computed(() => this.hasPermission('billing:credit:read'));
+  protected readonly canManageCredit = computed(() => this.hasPermission('billing:credit:manage'));
+  protected readonly exposures = signal<CreditExposure[]>([]);
+  protected readonly policyAction = signal<CreditLimitAction>('Block');
+  private readonly drafts = signal<Record<string, { limit: number; action: CreditLimitAction | null }>>({});
 
   protected readonly customers = signal<Customer[]>([]);
   protected readonly creating = signal(false);
@@ -223,6 +341,78 @@ export class CustomerListPage {
   constructor() {
     this.loadCustomers();
     this.loadGroups();
+    this.loadCredit();
+  }
+
+  protected actionLabel(action: CreditLimitAction): string {
+    return this.actionOptions.find((o) => o.value === action)?.label ?? action;
+  }
+
+  protected draftLimit(row: CreditExposure): number {
+    return this.drafts()[row.customerId]?.limit ?? row.creditLimit;
+  }
+
+  protected draftAction(row: CreditExposure): CreditLimitAction | null {
+    const draft = this.drafts()[row.customerId];
+    return draft ? draft.action : row.customerAction;
+  }
+
+  protected setDraftLimit(row: CreditExposure, limit: number | string | null): void {
+    this.drafts.update((all) => ({ ...all, [row.customerId]: { limit: Number(limit) || 0, action: this.draftAction(row) } }));
+  }
+
+  protected setDraftAction(row: CreditExposure, action: CreditLimitAction | null): void {
+    this.drafts.update((all) => ({ ...all, [row.customerId]: { limit: this.draftLimit(row), action: action ?? null } }));
+  }
+
+  protected isDirty(row: CreditExposure): boolean {
+    const draft = this.drafts()[row.customerId];
+    return !!draft && (draft.limit !== row.creditLimit || draft.action !== row.customerAction);
+  }
+
+  protected saveTerms(row: CreditExposure): void {
+    const limit = this.draftLimit(row);
+
+    if (limit < 0) {
+      this.toastService.error('A credit limit cannot be negative.');
+      return;
+    }
+
+    this.creditService.setTerms(row.customerId, limit, this.draftAction(row)).subscribe({
+      next: () => {
+        this.toastService.success(`Credit terms of ${row.customerName} saved.`);
+        this.drafts.update((all) => {
+          const { [row.customerId]: _saved, ...rest } = all;
+          return rest;
+        });
+        this.loadCredit();
+        this.loadCustomers();
+      },
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to save credit terms.'),
+    });
+  }
+
+  protected setPolicy(action: CreditLimitAction): void {
+    this.creditService.setPolicy(action).subscribe({
+      next: () => {
+        this.toastService.success('Credit policy saved.');
+        this.loadCredit();
+      },
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to save the credit policy.'),
+    });
+  }
+
+  private hasPermission(code: string): boolean {
+    return this.authService.currentUser()?.permissions.includes(code) ?? false;
+  }
+
+  private loadCredit(): void {
+    if (!this.canReadCredit()) {
+      return;
+    }
+
+    this.creditService.policy().subscribe((policy) => this.policyAction.set(policy.limitAction));
+    this.creditService.exposures(this.showInactive()).subscribe((rows) => this.exposures.set(rows));
   }
 
   protected assignGroup(customer: Customer, customerGroupId: string | null): void {
@@ -271,6 +461,7 @@ export class CustomerListPage {
   protected toggleShowInactive(): void {
     this.showInactive.update((value) => !value);
     this.loadCustomers();
+    this.loadCredit();
   }
 
   protected save(): void {
@@ -287,6 +478,7 @@ export class CustomerListPage {
         this.form.reset({ creditLimit: 0, paymentTermsDays: 30 });
         this.creating.set(false);
         this.loadCustomers();
+        this.loadCredit();
       },
       error: () => {
         this.toastService.error('Failed to create customer.');

@@ -763,6 +763,10 @@ public interface IApplicationDbContext
 
     DbSet<DiscountCalculationPolicy> DiscountCalculationPolicies { get; }
 
+    DbSet<CreditControlPolicy> CreditControlPolicies { get; }
+
+    DbSet<CreditLimitApproval> CreditLimitApprovals { get; }
+
     DbSet<LandedCostAllocation> LandedCostAllocations { get; }
 
     DbSet<LandedCostReceiptLine> LandedCostReceiptLines { get; }

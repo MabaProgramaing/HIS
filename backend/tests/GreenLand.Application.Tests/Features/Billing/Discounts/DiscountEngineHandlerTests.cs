@@ -77,7 +77,7 @@ public class DiscountEngineHandlerTests : IDisposable
     private CreateDiscountRuleSetCommandHandler CreateSetHandler() => new(_fixture.UnitOfWork, _fixture.DbContext);
     private AddDiscountRuleCommandHandler AddRuleHandler() => new(_fixture.DbContext, _fixture.UnitOfWork);
     private CreateSalesInvoiceCommandHandler CreateSalesHandler() => new(_fixture.UnitOfWork, _fixture.DbContext);
-    private PostSalesInvoiceCommandHandler PostSalesHandler() => new(_fixture.DbContext, _fixture.UnitOfWork, new FakeDateTimeProvider());
+    private PostSalesInvoiceCommandHandler PostSalesHandler() => new(_fixture.DbContext, _fixture.UnitOfWork, new FakeDateTimeProvider(), new FakeCurrentUserService());
 
     private CreateSalesInvoiceCommand SalesInvoice(params SalesInvoiceLineInput[] lines) =>
         new(_customerId, _fiscalPeriodId, InvoiceDate, _receivableAccountId, _revenueAccountId, _taxPayableAccountId, null, lines);

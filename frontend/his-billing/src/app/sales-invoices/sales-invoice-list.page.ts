@@ -35,6 +35,7 @@ import { TaxCode, TaxGroup } from '../tax/tax.models';
 import { TaxService } from '../tax/tax.service';
 import { CustomerCreditNote, SalesInvoice, SalesInvoiceLine, SalesInvoiceStatus } from './sales-invoice.models';
 import { SalesInvoiceService } from './sales-invoice.service';
+import { CreditBreachService } from '../credit/credit-breach.service';
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -286,6 +287,7 @@ export class SalesInvoiceListPage {
   private readonly discountService = inject(DiscountService);
   private readonly itemLookupService = inject(ItemLookupService);
   private readonly toastService = inject(ToastService);
+  private readonly creditBreach = inject(CreditBreachService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
 
@@ -479,7 +481,14 @@ export class SalesInvoiceListPage {
         this.toastService.success('Invoice posted.');
         this.loadInvoices();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to post invoice.'),
+      error: async (err) => {
+        const handled = await this.creditBreach.resolve(
+          err, 'SalesInvoice', invoice.id, () => this.salesInvoiceService.post(invoice.id, true), () => this.loadInvoices());
+
+        if (!handled) {
+          this.toastService.error(err?.error?.detail ?? 'Failed to post invoice.');
+        }
+      },
     });
   }
 

@@ -55,16 +55,16 @@ public sealed class SalesOrdersController(ISender sender) : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    public async Task<IActionResult> Submit(Guid id, CancellationToken cancellationToken) =>
-        (await sender.Send(new SubmitSalesOrderCommand(id), cancellationToken)).ToActionResult(this);
+    public async Task<IActionResult> Submit(Guid id, [FromQuery] bool overrideCreditLimit, CancellationToken cancellationToken) =>
+        (await sender.Send(new SubmitSalesOrderCommand(id, overrideCreditLimit), cancellationToken)).ToActionResult(this);
 
     /// <summary>Confirms a Submitted order and reserves as much of its goods as is available.</summary>
     [HttpPut("{id:guid}/confirm")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    public async Task<IActionResult> Confirm(Guid id, CancellationToken cancellationToken) =>
-        (await sender.Send(new ConfirmSalesOrderCommand(id), cancellationToken)).ToActionResult(this);
+    public async Task<IActionResult> Confirm(Guid id, [FromQuery] bool overrideCreditLimit, CancellationToken cancellationToken) =>
+        (await sender.Send(new ConfirmSalesOrderCommand(id, overrideCreditLimit), cancellationToken)).ToActionResult(this);
 
     /// <summary>Reserves whatever of the order's goods is still unheld and now available.</summary>
     [HttpPut("{id:guid}/reserve")]

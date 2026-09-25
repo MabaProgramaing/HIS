@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Credit;
 using GreenLand.Application.Features.Billing.Discounts;
 using GreenLand.Application.Features.Billing.Tax;
 using GreenLand.Domain.Entities.Billing;
@@ -16,7 +17,8 @@ namespace GreenLand.Application.Features.Billing.SalesInvoices.Commands.PostSale
 /// Like a reversal, it doesn't need separate human review before posting -- it's the accounting
 /// mechanics of an already-decided business event (issuing the invoice), so this drives it straight
 /// through Submit/Approve/Post in one call.</summary>
-public sealed class PostSalesInvoiceCommandHandler(IApplicationDbContext dbContext, IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider)
+public sealed class PostSalesInvoiceCommandHandler(
+    IApplicationDbContext dbContext, IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider, ICurrentUserService currentUser)
     : IRequestHandler<PostSalesInvoiceCommand, Result>
 {
     public async Task<Result> Handle(PostSalesInvoiceCommand request, CancellationToken cancellationToken)
@@ -28,24 +30,14 @@ public sealed class PostSalesInvoiceCommandHandler(IApplicationDbContext dbConte
         if (invoice is null)
             return Result.Failure(Error.NotFound("SalesInvoice.NotFound", $"Sales invoice '{request.Id}' was not found."));
 
-        var customer = await dbContext.Customers.AsNoTracking()
-            .FirstAsync(c => c.Id == invoice.CustomerId, cancellationToken);
-
-        if (customer.CreditLimit > 0)
+        if (invoice.Status == SalesInvoiceStatus.Draft)
         {
-            var outstandingBalance = await dbContext.SalesInvoices.AsNoTracking()
-                .Where(i => i.CustomerId == invoice.CustomerId
-                    && i.Id != invoice.Id
-                    && (i.Status == SalesInvoiceStatus.Posted || i.Status == SalesInvoiceStatus.PartiallyPaid))
-                .Select(i => i.Amount - i.AmountPaid)
-                .ToListAsync(cancellationToken);
+            var credit = await new CreditControl(dbContext, currentUser, dateTimeProvider).EnforceAsync(
+                invoice.CustomerId, CreditDocumentType.SalesInvoice, invoice.Id, invoice.Number, invoice.Amount,
+                request.OverrideCreditLimit, "SalesInvoice", cancellationToken);
 
-            var projectedBalance = outstandingBalance.Sum() + invoice.Amount;
-
-            if (projectedBalance > customer.CreditLimit)
-                return Result.Failure(Error.Validation(
-                    "SalesInvoice.CreditLimitExceeded",
-                    $"Posting invoice '{invoice.Number}' would bring {customer.Name}'s outstanding balance to {projectedBalance}, exceeding their credit limit of {customer.CreditLimit}."));
+            if (credit.IsFailure)
+                return credit;
         }
 
         var baseCurrency = await dbContext.Currencies.AsNoTracking()

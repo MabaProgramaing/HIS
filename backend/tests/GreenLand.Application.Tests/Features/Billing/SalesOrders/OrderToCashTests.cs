@@ -98,7 +98,7 @@ public class OrderToCashTests : IDisposable
             CancellationToken.None);
         Assert.True(created.IsSuccess, created.IsFailure ? created.FirstError.Message : null);
 
-        var submitted = await new SubmitSalesOrderCommandHandler(_fixture.UnitOfWork, _fixture.DbContext)
+        var submitted = await new SubmitSalesOrderCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _user, _clock)
             .Handle(new SubmitSalesOrderCommand(created.Value), CancellationToken.None);
         Assert.True(submitted.IsSuccess, submitted.IsFailure ? submitted.FirstError.Message : null);
 

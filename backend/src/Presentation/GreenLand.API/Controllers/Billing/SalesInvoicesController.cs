@@ -53,9 +53,9 @@ public sealed class SalesInvoicesController(ISender sender) : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    public async Task<IActionResult> Post(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Post(Guid id, [FromQuery] bool overrideCreditLimit, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new PostSalesInvoiceCommand(id), cancellationToken);
+        var result = await sender.Send(new PostSalesInvoiceCommand(id, overrideCreditLimit), cancellationToken);
         return result.ToActionResult(this);
     }
 

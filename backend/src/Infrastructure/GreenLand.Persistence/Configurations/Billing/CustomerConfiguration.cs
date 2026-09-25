@@ -17,6 +17,7 @@ public sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         builder.Property(c => c.Email).HasMaxLength(256);
         builder.Property(c => c.CreditLimit).HasPrecision(18, 4).IsRequired();
         builder.Property(c => c.PaymentTermsDays).IsRequired();
+        builder.Property(c => c.CreditAction).HasConversion<string>().HasMaxLength(24);
         builder.Property(c => c.IsActive).IsRequired();
 
         builder.Property(c => c.CreatedAt).IsRequired();

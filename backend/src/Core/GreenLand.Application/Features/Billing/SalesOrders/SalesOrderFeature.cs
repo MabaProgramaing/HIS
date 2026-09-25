@@ -2,6 +2,7 @@ using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Credit;
 using GreenLand.Application.Features.Billing.Numbering;
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.CreateSalesInvoice;
 using GreenLand.Domain.Entities.Billing;
@@ -237,25 +238,52 @@ internal static class SalesOrderDrafting
 
 /// <summary>Hands the order over for approval. With a published <c>billing-sales-order-approval</c> workflow
 /// the platform takes the decision (the order waits in PendingApproval); without one it waits for an inline
-/// <see cref="ConfirmSalesOrderCommand"/> -- the same optional-approval policy purchase orders follow.</summary>
-public sealed record SubmitSalesOrderCommand(Guid Id) : ICommand<Result>, IRequirePermission
+/// <see cref="ConfirmSalesOrderCommand"/> -- the same optional-approval policy purchase orders follow.
+/// Credit is checked here as well as at confirmation (spec §13 "Block Sales Order"), so an order the customer
+/// cannot afford never reaches an approver who would be deciding on something the limit already rules out.</summary>
+public sealed record SubmitSalesOrderCommand(Guid Id, bool OverrideCreditLimit = false) : ICommand<Result>, IRequirePermission
 {
     public string PermissionCode => "billing:sales-orders:write";
 }
 
-public sealed class SubmitSalesOrderCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
+public sealed class SubmitSalesOrderCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ICurrentUserService currentUser, IDateTimeProvider clock)
     : IRequestHandler<SubmitSalesOrderCommand, Result>
 {
-    public Task<Result> Handle(SubmitSalesOrderCommand request, CancellationToken cancellationToken) =>
-        SalesOrderMutation.ApplyAsync(unitOfWork, dbContext, request.Id, order => order.Submit(), cancellationToken);
+    public async Task<Result> Handle(SubmitSalesOrderCommand request, CancellationToken cancellationToken)
+    {
+        var order = await dbContext.SalesOrders.Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == request.Id, cancellationToken);
+
+        if (order is null)
+            return SalesOrderMutation.NotFound(request.Id);
+
+        if (order.Status == SalesOrderStatus.Draft)
+        {
+            var credit = await SalesOrderCredit.EnforceAsync(dbContext, currentUser, clock, order, request.OverrideCreditLimit, cancellationToken);
+
+            if (credit.IsFailure)
+                return credit;
+        }
+
+        return await SalesOrderMutation.ApplyAsync(unitOfWork, order, o => o.Submit(), cancellationToken);
+    }
+}
+
+internal static class SalesOrderCredit
+{
+    public static Task<Result> EnforceAsync(
+        IApplicationDbContext dbContext, ICurrentUserService currentUser, IDateTimeProvider clock, SalesOrder order, bool overrideLimit,
+        CancellationToken cancellationToken) =>
+        new CreditControl(dbContext, currentUser, clock).EnforceAsync(
+            order.CustomerId, CreditDocumentType.SalesOrder, order.Id, order.Number, order.Total, overrideLimit, "SalesOrder", cancellationToken);
 }
 
 /// <summary>
 /// Confirms a submitted order (spec §16 "Order Confirmation") and reserves its goods straight away (spec
 /// §126) -- a separate permission from drafting, so the person who takes an order is not the one who commits
 /// the business to it (spec §58). An order waiting on a workflow is confirmed by that workflow's outcome, not here.
+/// Credit is checked again because other orders and invoices may have used the customer's room since submission.
 /// </summary>
-public sealed record ConfirmSalesOrderCommand(Guid Id) : ICommand<Result>, IRequirePermission
+public sealed record ConfirmSalesOrderCommand(Guid Id, bool OverrideCreditLimit = false) : ICommand<Result>, IRequirePermission
 {
     public string PermissionCode => "billing:sales-orders:approve";
 }
@@ -278,6 +306,14 @@ public sealed class ConfirmSalesOrderCommandHandler(
 
         if (order.Status == SalesOrderStatus.PendingApproval)
             return Result.Failure(Error.Validation("SalesOrder.AwaitingWorkflow", "This order is waiting on its approval workflow, which will confirm or reject it."));
+
+        if (order.Status == SalesOrderStatus.Submitted)
+        {
+            var credit = await SalesOrderCredit.EnforceAsync(dbContext, currentUser, clock, order, request.OverrideCreditLimit, cancellationToken);
+
+            if (credit.IsFailure)
+                return credit;
+        }
 
         try
         {

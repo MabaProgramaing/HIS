@@ -43,7 +43,7 @@ public class PostSalesInvoiceCommandHandlerTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
     }
 
-    private PostSalesInvoiceCommandHandler CreateHandler() => new(_fixture.DbContext, _fixture.UnitOfWork, new FakeDateTimeProvider());
+    private PostSalesInvoiceCommandHandler CreateHandler() => new(_fixture.DbContext, _fixture.UnitOfWork, new FakeDateTimeProvider(), new FakeCurrentUserService());
 
     [Fact]
     public async Task Handle_DraftInvoice_PostsAndCreatesBalancedJournalEntry()

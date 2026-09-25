@@ -80,3 +80,13 @@
   font-variant-numeric: tabular-nums;
   color: var(--gl-color-text-muted);
 }
+
+.cust-page__num {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.cust-page__limit-input {
+  width: 8rem;
+  text-align: end;
+}

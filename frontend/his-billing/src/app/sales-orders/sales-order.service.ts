@@ -49,8 +49,9 @@ export class SalesOrderService {
     return this.apiClient.post<{ id: string }>('/billing/sales-orders', request, idempotencyKey);
   }
 
-  changeOrder(id: string, action: 'submit' | 'confirm' | 'reserve' | 'cancel'): Observable<void> {
-    return this.apiClient.put<void>(`/billing/sales-orders/${id}/${action}`, {});
+  changeOrder(id: string, action: 'submit' | 'confirm' | 'reserve' | 'cancel', overrideCreditLimit = false): Observable<void> {
+    const query = overrideCreditLimit ? '?overrideCreditLimit=true' : '';
+    return this.apiClient.put<void>(`/billing/sales-orders/${id}/${action}${query}`, {});
   }
 
   availability(itemId: string, warehouseId: string): Observable<SalesItemAvailability> {

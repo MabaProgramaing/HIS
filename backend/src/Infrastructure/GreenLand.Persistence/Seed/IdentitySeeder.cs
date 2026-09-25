@@ -603,7 +603,11 @@ public static class IdentitySeeder
         ("billing:accruals:read", "View recorded accruals."),
         ("billing:accruals:write", "Record an Expense or Revenue accrual -- posts its own journal entry immediately -- and reverse it once the real invoice arrives."),
         ("billing:prepaid-schedules:read", "View prepaid expense/deferred revenue schedules and their recognition lines."),
-        ("billing:prepaid-schedules:write", "Create a prepaid expense/deferred revenue schedule and recognize its schedule lines -- each recognition posts its own journal entry.")
+        ("billing:prepaid-schedules:write", "Create a prepaid expense/deferred revenue schedule and recognize its schedule lines -- each recognition posts its own journal entry."),
+        ("billing:credit:read", "View customers' credit exposure (outstanding, overdue, open orders, available credit), the credit policy and credit approvals."),
+        ("billing:credit:manage", "Set customers' credit limits and breach action, and the system-wide credit policy (Warn / Block / Require Approval)."),
+        ("billing:credit:request", "Send a sales order or invoice that is over its customer's credit limit to the credit approval workflow."),
+        ("billing:credit:override", "Confirm a sales order or post an invoice past the customer's credit limit without approval -- a high-trust grant; every use is recorded.")
     ];
 
     /// <summary>
