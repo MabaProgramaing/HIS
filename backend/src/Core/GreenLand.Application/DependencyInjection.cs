@@ -249,6 +249,13 @@ public static class DependencyInjection
         services.AddScoped<ComplianceExceptionExpiryJob>();
         services.AddScoped<WorkAuthorizationExpiryNotificationJob>();
 
+        // HIS-212: the TWO MarkExpired stored twins that earned a job -- out of seven declarations, and that
+        // ratio is the finding. ComplianceException already had one and Credential is deliberately manual;
+        // EmploymentContract, PrivilegeHistory and SupplierQuotation are each recorded as needing NO job,
+        // for three different reasons. See the HIS-212 LOG entry for the per-entity table.
+        services.AddScoped<Features.Hr.WorkAuthorizations.Jobs.WorkAuthorizationExpiryJob>();
+        services.AddScoped<Features.Hr.Offers.Jobs.OfferExpiryJob>();
+
         services.AddScoped<WorkflowEngine>();
         services.AddScoped<WorkflowTimerProcessor>();
         services.AddScoped<WorkflowEmailDispatcher>();

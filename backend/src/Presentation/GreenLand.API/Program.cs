@@ -316,6 +316,20 @@ try
         recurringJobManager.AddOrUpdate<ComplianceExceptionExpiryJob>(
             "hr-compliance-exception-expiry", job => job.RunAsync(CancellationToken.None), Cron.Daily());
 
+        // HIS-212: the same automatic-expiry path as the job above, for the TWO other MarkExpired stored
+        // twins that earned one. Daily for the same reason it is: each window closes on a date boundary, so a
+        // shorter interval could not find anything the previous run missed.
+        //
+        // A lapsed work permit read as Active silently passed the compliance-dashboard check that exists to
+        // catch it, and an offer past its expiry date could still be accepted. EmploymentContract,
+        // PrivilegeHistory and SupplierQuotation deliberately get NO job, for three different reasons -- see
+        // the HIS-212 LOG entry for the per-entity table.
+        recurringJobManager.AddOrUpdate<GreenLand.Application.Features.Hr.WorkAuthorizations.Jobs.WorkAuthorizationExpiryJob>(
+            "hr-work-authorization-expiry", job => job.RunAsync(CancellationToken.None), Cron.Daily());
+
+        recurringJobManager.AddOrUpdate<GreenLand.Application.Features.Hr.Offers.Jobs.OfferExpiryJob>(
+            "hr-offer-expiry", job => job.RunAsync(CancellationToken.None), Cron.Daily());
+
         // P1 gap-analysis finding: a future-dated hire now starts PreHire (see HireEmployeeCommandHandler)
         // -- this is what actually brings them onto Active once the hire date arrives, gated by the same
         // mandatory-onboarding check every other activation goes through.

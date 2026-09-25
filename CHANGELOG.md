@@ -3,6 +3,83 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-212 · Two of seven stored expiry twins get a sweep, and the other three are told why not · 2026-09-25
+
+`MarkExpired` is declared on **seven** entities and exactly one had an automatic caller. **The tempting fix
+is five more jobs. Two were right, and three would have been wrong — one of them dangerously so.**
+
+The question that decides it is narrower than "is there a stored twin of a date condition": **does anything
+*query* the stored value — and a query on its complement counts.** A `Where(x => x.Status == Active)` asks
+that question just as much as `== Expired` does, and counting occurrences of the `Expired` member will
+never show it.
+
+### The two that earned a sweep
+
+**A lapsed work permit stopped reading as `Active`.** `GetDataQualityDashboard` counts employees who have
+**no** current authorization with `Status == Active`, as a compliance finding — so while a lapsed permit kept
+reading `Active`, **that check silently passed for someone whose right to work had expired**, which is the one
+thing it exists to catch. And nothing downstream is harmed by the flip: `RenewWorkAuthorization` already
+accepts a prior authorization that is `Active or Expired`, and both expiring-soon reads bound by a forward
+date window.
+
+**An offer past its expiry date could still be accepted.** `Offer.ExpiryDate` was validated on creation and
+then **never compared to a date anywhere** — carried into DTOs and displayed, read as a rule by nothing —
+while `AcceptOfferCommandHandler` gates on `Status == Sent` alone. **And the domain requires the expiry
+date to fall on or after the joining date**, so an expired offer is one whose intended *start date* has also
+passed: accepting it would hire somebody with a start date in the past.
+
+One sweep fixes several things at once, because once the status moves the existing `Status == Sent` guards in
+`AcceptOffer`, `DeclineOffer`, `ReviseOffer` and `WithdrawOffer` all start giving the right answer with
+no change to any of them, and the recruitment-analytics response rate stops counting an offer nobody ever
+answered as still open.
+
+### The three that did not, for three different reasons
+
+**`EmploymentContract` — a sweep here would stop somebody's pay.** `GetDataQualityDashboard`'s own doc
+comment calls a contract past its `EndDate` that is still `Active` *"a real data-integrity smell … a
+contract that has already lapsed **without anyone updating its status**"* — the status is meant to be advanced
+by a person, and that dashboard exists to find the ones nobody has acted on. **An automatic sweep would empty
+the check by construction** and the HR officer would never learn the contract had lapsed. Worse:
+`PayrollCalculationRunner` reads `Status == ContractStatus.Active` to find the contract whose `BaseSalary`
+it pays.
+
+**`PrivilegeHistory` — the sweep was written and then deleted, because it could never match a row.**
+`IPhysicianClinicalStatusProvider`'s doc comment reads like a specification for one: *"an Active grant whose
+EffectiveTo has already passed is reported as Expired — nothing in this codebase yet flips that status
+automatically via a background job (see PrivilegeHistory.MarkExpired, which is currently dead: no command
+calls it)"*. But `EffectiveTo` is written by **exactly two methods, `Revoke` and `MarkExpired`, and both
+are terminal.** `Create` takes no end date and the only production creator cannot supply one, so **for every
+grant that is Active or Suspended, `EffectiveTo` is necessarily null** — and the read-time workaround that
+comment describes can never fire either. The real gap is that a clinical privilege has no expiry at all,
+which is a re-credentialing decision rather than anything a sweep can fix.
+
+**`SupplierQuotation` — the read-time approach is already fully adopted.** The status is never *compared*
+anywhere in production outside its own entity, only projected to a string for display. What consumers read is
+`IsExpiredAsOf`, which has four production callers including the procurement wizard, where it **excludes
+expired quotations from award candidates**. A job would change a column nothing reads.
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Features/Hr/WorkAuthorizations/Jobs/WorkAuthorizationExpiryJob.cs` (new)
+- `backend/src/Core/GreenLand.Application/Features/Hr/Offers/Jobs/OfferExpiryJob.cs` (new)
+- `backend/src/Core/GreenLand.Application/DependencyInjection.cs`, `backend/src/Presentation/GreenLand.API/Program.cs`
+  — two `Cron.Daily()` registrations, daily because each window closes on a date boundary.
+- `backend/tests/GreenLand.Application.Tests/Features/Hr/Jobs/StoredExpiryTwinTests.cs` (new, 14 tests)
+
+Both jobs are ported from `ComplianceExceptionExpiryJob`, the estate's worked example — one bounded query,
+one save, a count in the log and a `try/catch` so a sweep failure never takes the host down. **The three
+refusals each have an executable test** (`NoJob_…`) asserting the fact the decision rests on, so a later
+reader cannot conclude that three jobs were simply forgotten. The read-time workaround in
+`PhysicianClinicalStatusProvider` is untouched. No migration.
+
+Verified with **the whole suite, not a filter** — the task widened its own Verify for this reason, citing
+HIS-208, whose 245-test filtered run passed with a regression in place. `dotnet build GreenLand.slnx -c
+Release` → **0 errors**; `dotnet test --no-build -c Release` → **5,210 passed, 2 failed, 0 skipped** of
+5,212 (54 m 12 s). Neither failure is from this task: one is the standing `FacilityScopeCoverageTests`
+escalation, and the other is a HIS-221 plan-table row the run caught and which is repaired in the next commit.
+Filters: `FullyQualifiedName~Expir` → **106 passed** (92 before); the new file → **14**, of which a mutation
+disabling both `MarkExpired` calls kills **5**.
+
 ## HIS-213 · A termination date is when the person left, not when their record was last edited · 2026-09-25
 
 **Any later edit to a terminated employee's record moved their reported termination date to the edit date.**
