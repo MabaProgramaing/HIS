@@ -30,7 +30,18 @@ public sealed record ReportDescriptorDto(
     string PermissionCode,
     bool SupportsPrint);
 
-/// <summary>The catalogue itself: static, because a report is code, not data. Filtered per caller by permission.</summary>
+/// <summary>
+/// The catalogue itself: static, because a report is code, not data. Filtered per caller by permission.
+///
+/// <para>
+/// <b>Where a descriptor has an <c>ExportPath</c>, its <c>PermissionCode</c> must be the code the query
+/// behind that path enforces</b> (HIS-227). The catalogue decides what a user SEES; the query decides what a
+/// user can GET, and for four of the eight exports the two used to disagree -- so the hub was not an
+/// inventory of what anyone could extract. <c>ReportCatalogExportPermissionTests</c> holds them together, and
+/// the query side is authoritative: a disagreement is fixed by changing the descriptor, never by widening the
+/// query. The code is also read by <c>SaveReportFilterCommandHandler</c>, so it gates saving a filter too.
+/// </para>
+/// </summary>
 public static class ReportCatalog
 {
     public static readonly IReadOnlyList<ReportDescriptorDto> All =
@@ -53,7 +64,7 @@ public static class ReportCatalog
             "/inventory/ledger", "/inventory/ledger/transactions", "inventory:ledger:read", true),
         new("inventory.issues", "inventory", "stock", "Issues", "الصرف",
             "Stock issued out to consumption, by item and destination.", "المخزون المصروف للاستهلاك حسب الصنف والوجهة.",
-            "/inventory/issues", "/inventory/ledger/issues", "inventory:ledger:read", true),
+            "/inventory/issues", "/inventory/ledger/issues", "inventory:issues:read", true),
         new("inventory.consumption", "inventory", "stock", "Consumption report", "تقرير الاستهلاك",
             "Consumption by department and period.", "الاستهلاك حسب القسم والفترة.",
             "/inventory/consumption-report", null, "inventory:reports:read", true),
@@ -78,13 +89,13 @@ public static class ReportCatalog
             "/inventory/supplier-scorecards", null, "inventory:suppliers:scorecard", true),
         new("inventory.cycle-counts", "inventory", "control", "Cycle counts", "الجرد الدوري",
             "Counts and their variances.", "عمليات الجرد وفروقاتها.",
-            "/inventory/cycle-counts", "/inventory/cycle-counts", "inventory:reports:read", true),
+            "/inventory/cycle-counts", "/inventory/cycle-counts", "inventory:cycle-counts:read", true),
         new("inventory.adjustments", "inventory", "control", "Adjustments", "التسويات",
             "Stock adjustments and their value impact.", "تسويات المخزون وأثرها على القيمة.",
-            "/inventory/adjustments", "/inventory/adjustments", "inventory:ledger:read", true),
+            "/inventory/adjustments", "/inventory/adjustments", "inventory:adjustments:read", true),
         new("inventory.recalls", "inventory", "control", "Recalls", "الاستدعاءات",
             "Product recalls and the lots they block.", "استدعاءات المنتجات والدفعات المحظورة.",
-            "/inventory/recalls", "/inventory/recalls", "inventory:items:read", true),
+            "/inventory/recalls", "/inventory/recalls", "inventory:recalls:read", true),
         new("inventory.spec-reports", "inventory", "control", "Specification reports", "تقارير المواصفات",
             "The BRD's fixed report set.", "مجموعة التقارير الثابتة في متطلبات العمل.",
             "/inventory/spec-reports", null, "inventory:reports:read", true),

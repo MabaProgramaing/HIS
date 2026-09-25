@@ -3,6 +3,87 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-227 · The report hub now advertises the permission the export actually enforces — and it was four of eight, not three of seven · 2026-09-25
+
+`ReportCatalog` is a catalogue, not an export engine: 33 descriptors, each with a `Route`, an optional
+`ExportPath` and a `PermissionCode`. `ListReportsQueryHandler` filters it by the descriptor's code, so **the
+catalogue decides what a user sees**; the query behind `ExportPath` carries its own `IRequirePermission`, so
+**the query decides what a user can get**. Nothing held the two together.
+
+### ⚠ Four of the eight exports disagreed, not three of seven
+
+| report | `ExportPath` | catalogue said | the query enforces | now |
+|---|---|---|---|---|
+| `inventory.issues` | `/inventory/ledger/issues` | `inventory:ledger:read` | `GetIssuesListQuery` → `inventory:issues:read` | **changed** |
+| `inventory.cycle-counts` | `/inventory/cycle-counts` | `inventory:reports:read` | `ListCycleCountsQuery` → `inventory:cycle-counts:read` | **changed** |
+| `inventory.recalls` | `/inventory/recalls` | `inventory:items:read` | `ListProductRecallsQuery` → `inventory:recalls:read` | **changed** |
+| `inventory.adjustments` | `/inventory/adjustments` | `inventory:ledger:read` | `ListInventoryAdjustmentsQuery` → `inventory:adjustments:read` | **changed** |
+
+The fourth was thought to be an export path pointing at nothing. It is live:
+`InventoryAdjustmentsController.cs:30` sends `ListInventoryAdjustmentsQuery`. The earlier search looked for
+inventory list queries with *Adjustment* in the name and found only HR's, because this one lives inside
+`InventoryAdjustmentFeature.cs` rather than in a folder named after itself. **Nothing was removed; a fourth
+mismatch was found.** The other four exports agreed already and are untouched.
+
+### This was not a privilege escalation, and the fix direction is not arbitrary
+
+The query's permission was always authoritative and always enforced, so **nobody could read data they were not
+entitled to**. What was broken is the catalogue's usefulness: a user holding the query's code but not the
+descriptor's could **export a report they never saw listed**, so the hub was not an inventory of what anyone
+could extract. Every change is therefore **catalogue → query's code**; widening a query to match a descriptor
+would have turned a broken affordance into a real disclosure.
+
+### ⚠ The same code also gates saving a report filter, so some roles lose that
+
+`SaveReportFilterCommandHandler` checks `HasPermission(report.PermissionCode)`, so narrowing a descriptor
+narrows who may save a filter for it. Per changed report, the seeded roles that could save a filter before and
+cannot now (Administrator holds every code and is unaffected):
+
+- **Issues** — **Purchasing Officer** and **Inventory Controller** lose it (both hold `inventory:ledger:read`,
+  neither holds `inventory:issues:read`). Storekeeper keeps it.
+- **Cycle counts** — **Purchasing Officer**, **Purchasing Manager**, **Receiving & QA Inspector** and
+  **Department Requester** lose it (all hold `inventory:reports:read`, none holds
+  `inventory:cycle-counts:read`). Storekeeper and Inventory Controller keep it.
+- **Recalls** — **Storekeeper**, **Purchasing Officer**, **Purchasing Manager** and **Department Requester**
+  lose it. Receiving & QA Inspector and Inventory Controller keep it.
+- **Adjustments** — **Purchasing Officer** loses it. Storekeeper and Inventory Controller keep it.
+
+In every case the role losing the filter **could not export the report anyway** — the query would have refused
+it — so what goes away is the ability to save a filter for a CSV they could never download. No role gains
+anything it could not already do.
+
+
+### Files
+
+- `…/Features/Reports/ReportsHub.cs` — four descriptors, plus the invariant written on `ReportCatalog`.
+- `backend/tests/GreenLand.Application.Tests/Features/Reports/ReportCatalogExportPermissionTests.cs`
+  (new, **3 tests**)
+- `backend/tests/GreenLand.Application.Tests/Features/Shared/ReportsHubTests.cs` — **one existing assertion was
+  pinning the defect**: it asserted that a caller holding only `inventory:items:read` sees the **recalls**
+  report listed. It now asserts the narrower list, and that recalls comes back for a caller holding
+  `inventory:recalls:read`.
+
+**No migration** — the migrations folder is unchanged at 455,205 lines across 15 files.
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test --no-build -c Release --filter "FullyQualifiedName~Report|FullyQualifiedName~Permission|FullyQualifiedName~Inventory"`:
+**1,676 passed, 0 failed, 0 skipped** (Domain 445, API 6, Application 1,225) against a measured baseline of
+**1,673** (Application 1,222). The three new tests are the whole delta.
+
+**Seen red first**: with the old codes in place the guard fails naming all four mismatches in one message —
+
+> ```
+> inventory.issues (/inventory/ledger/issues): catalogue says inventory:ledger:read, GetIssuesListQuery enforces inventory:issues:read
+> inventory.cycle-counts (/inventory/cycle-counts): catalogue says inventory:reports:read, ListCycleCountsQuery enforces inventory:cycle-counts:read
+> inventory.adjustments (/inventory/adjustments): catalogue says inventory:ledger:read, ListInventoryAdjustmentsQuery enforces inventory:adjustments:read
+> inventory.recalls (/inventory/recalls): catalogue says inventory:items:read, ListProductRecallsQuery enforces inventory:recalls:read
+> ```
+
+The guard covers **8 descriptors with a non-null `ExportPath`** out of 33 reports, and a ninth export path
+fails until somebody resolves it to a query. No database.
+
 ## HIS-226 · The pharmacy inbox labels its rows with HR's own word, and the reason it could never have silently unsubscribed is now written down · 2026-09-25
 
 The two HR-sourced pharmacy inbox consumers re-declared the strings `"CredentialExpired"` and

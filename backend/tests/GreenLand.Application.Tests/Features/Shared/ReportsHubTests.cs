@@ -20,8 +20,18 @@ public class ReportsHubTests : IDisposable
         _currentUser.GrantedPermissions = ["inventory:items:read", "pharmacy:analytics:read"];
 
         var inventory = (await new ListReportsQueryHandler(_currentUser).Handle(new ListReportsQuery("inventory"), CancellationToken.None)).Value;
-        Assert.Equal(["inventory.items", "inventory.recalls"], inventory.Select(r => r.Key).OrderBy(k => k));
 
+        // Only the item register. Recalls used to be listed here as well, because its descriptor
+        // advertised inventory:items:read while the export behind it enforces inventory:recalls:read --
+        // so this assertion was pinning the mismatch HIS-227 closed rather than the intended behaviour.
+        Assert.Equal(["inventory.items"], inventory.Select(r => r.Key).OrderBy(k => k));
+
+        // And it is listed for somebody holding the code the export actually demands.
+        _currentUser.GrantedPermissions = ["inventory:items:read", "inventory:recalls:read"];
+        var withRecalls = (await new ListReportsQueryHandler(_currentUser).Handle(new ListReportsQuery("inventory"), CancellationToken.None)).Value;
+        Assert.Equal(["inventory.items", "inventory.recalls"], withRecalls.Select(r => r.Key).OrderBy(k => k));
+
+        _currentUser.GrantedPermissions = ["inventory:items:read", "pharmacy:analytics:read"];
         var all = (await new ListReportsQueryHandler(_currentUser).Handle(new ListReportsQuery(), CancellationToken.None)).Value;
         Assert.Contains(all, r => r.Key == "pharmacy.analytics");
         Assert.DoesNotContain(all, r => r.Key == "inventory.stock-valuation");
