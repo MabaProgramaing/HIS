@@ -3,6 +3,67 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-222 · Every employee can reach their own workflow inbox · 2026-09-25
+
+**An employee could not list their pending approvals, decide one, claim a task, complete it, comment on it,
+or delegate.** The two roles every employee with a linked account receives — `Employee` and `Manager` —
+granted `hr:workflows:access`, declared as *"decide workflow steps assigned to you, delegate your approvals,
+and view your pending approvals"*. **That code was enforced nowhere.** Every capability it described is
+enforced on `workflow:*`, and **no seeded role granted a single one of those** — the only role holding any
+`workflow:*` code at all was Technical Administrator, and it gets the two *definition-authoring* codes.
+
+**This was a lockout, not an escalation.** Nobody gained anything they should not have. But the workflow
+engine's entire human-task surface was unreachable for every non-administrator — precisely the audience it
+was built for. The `hr-payroll-run-approval` definition resolves its maker/checker stages to real payroll
+staff, and those staff could not act on what was assigned to them. An administrator, who holds every code by
+construction, saw a working inbox and nobody else did.
+
+### Why nothing caught it
+
+**Declared, granted and enforced are three registries, and only the first two were ever compared.**
+`hr:workflows:access` *was* in the catalogue, so the grant referenced a declared code, the role seeded
+cleanly, the permissions list rendered it, and an administrator reading the role editor saw a plausible
+sentence describing exactly the capability the user did not have. The failure was **a namespace migration
+that updated enforcement and left the grants behind.**
+
+So the fix ships the third comparison: a test asserting **every code in every `BaselineRoles` entry is
+referenced somewhere outside the seeder** — 296 grants across 24 roles, checked against 6,900-odd backend and
+frontend source files. **The frontend has to be in scope, and that is a finding rather than a convenience:**
+the `module:*` codes are enforced by Angular route guards and by nothing in the backend at all, so a
+backend-only search would report five false lockouts and bury the one real one.
+
+### Retiring a code is not the same as deleting a line
+
+`IdentitySeeder` only ever **adds** what is missing, so dropping the two entries from `HrPermissions`
+would change nothing for any database a previous startup had touched: the rows would stay, and so would every
+`RolePermissions` link — **a code granted by a role and findable in no catalogue, which is worse than the
+promise it replaced.**
+
+So retirement is explicit, following the `IsRestrictedFromAdministrator` self-correction the seeder already
+uses. Role links go **first** (the permission is the principal end of the many-to-many), across **every** role
+and not only the seeded ones, because the role editor can grant any catalogue code to a role an administrator
+invented. Five tests cover it against the in-memory fixture, including a bespoke role and a double re-seed.
+
+### Files
+
+- `backend/src/Infrastructure/GreenLand.Persistence/Seed/IdentitySeeder.cs` — the two baseline roles now grant
+  `workflow:tasks:read`, `workflow:tasks:act`, `workflow:delegations:manage` and
+  `workflow:notifications:read`; `hr:workflows:manage` and `hr:workflows:access` leave the catalogue; a
+  `RetiredPermissionCodes` list and an idempotent removal block.
+- `backend/tests/GreenLand.Application.Tests/Features/Roles/IdentitySeederGrantCoverageTests.cs` (new, 3 tests)
+- `backend/tests/GreenLand.Application.Tests/Features/Roles/IdentitySeederRetiredPermissionsTests.cs` (new, 5 tests)
+
+**Deliberately not granted:** `workflow:instances:*` and any `definitions` code. Those are authoring and
+administrative — starting or cancelling an instance, publishing a definition — and the retired code never
+claimed them. A test asserts their absence, so "self-service" does not quietly widen later.
+
+**No migration**: the `Permissions` and `RolePermissions` rows are seed data, reconciled at startup.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the task's two-sided filter → **177
+passed, 0 failed, 0 skipped** (169 before — the eight new tests are the whole delta). **The coverage test was
+seen red before it was trusted**: against the pre-fix seeder it fails with *"Employee grants
+hr:workflows:access / Manager grants hr:workflows:access"*, naming both roles and the code.
+
 ## HIS-221 · Seventeen pharmacy controllers answer at the URL their clients actually call · 2026-09-25
 
 **126 endpoints were unreachable.** Every HIS frontend sends `api/v1` — **8 of 8 environment files, one
