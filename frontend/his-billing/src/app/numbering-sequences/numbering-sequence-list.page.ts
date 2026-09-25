@@ -16,6 +16,9 @@ import { NumberingSequenceService } from './numbering-sequence.service';
 const DOCUMENT_TYPES: { label: string; value: NumberingDocumentType }[] = [
   { label: 'Sales Invoice', value: 'SalesInvoice' },
   { label: 'Purchase Invoice', value: 'PurchaseInvoice' },
+  { label: 'Quotation', value: 'Quotation' },
+  { label: 'Sales Order', value: 'SalesOrder' },
+  { label: 'Delivery Note', value: 'DeliveryNote' },
 ];
 
 @Component({

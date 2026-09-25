@@ -20,7 +20,10 @@ internal static class DocumentNumberGenerator
     private static readonly Dictionary<NumberingDocumentType, string> DefaultPrefixes = new()
     {
         [NumberingDocumentType.SalesInvoice] = "INV",
-        [NumberingDocumentType.PurchaseInvoice] = "PINV"
+        [NumberingDocumentType.PurchaseInvoice] = "PINV",
+        [NumberingDocumentType.Quotation] = "QT",
+        [NumberingDocumentType.SalesOrder] = "SO",
+        [NumberingDocumentType.DeliveryNote] = "DN"
     };
 
     /// <param name="IsNewSequence">True when this call just created the fiscal year's own sequence
@@ -50,5 +53,22 @@ internal static class DocumentNumberGenerator
         var number = sequence.GenerateNext();
 
         return Result.Success(new Resolution(number, sequence, isNew));
+    }
+
+    /// <summary>For documents that carry a date rather than a fiscal period (quotations, orders,
+    /// deliveries): numbered in the sequence of the fiscal year the date falls in.</summary>
+    public static async Task<Result<Resolution>> GenerateNextForDateAsync(
+        IApplicationDbContext dbContext, NumberingDocumentType documentType, DateOnly documentDate, CancellationToken cancellationToken)
+    {
+        var fiscalYearId = await dbContext.FiscalYears.AsNoTracking()
+            .Where(y => y.StartDate <= documentDate && y.EndDate >= documentDate)
+            .Select(y => (Guid?)y.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (fiscalYearId is null)
+            return Result.Failure<Resolution>(Error.Validation(
+                "NumberingSequence.NoFiscalYear", $"No fiscal year covers {documentDate:yyyy-MM-dd}, so the document cannot be numbered."));
+
+        return await GenerateNextAsync(dbContext, documentType, fiscalYearId.Value, cancellationToken);
     }
 }

@@ -52,6 +52,10 @@ public sealed record InvoiceLineDraft(Guid? ItemId, string? Description, decimal
     public decimal DiscountValue { get; init; }
 
     public DiscountRuleSet? DiscountRuleSet { get; init; }
+
+    /// <summary>The earlier document's line this one is carried over from (a Sales Order line, for an
+    /// invoice raised from an order or its delivery) -- not used in pricing, only to keep the trail.</summary>
+    public Guid? SourceLineId { get; init; }
 }
 
 /// <summary>Everything about discounts an invoice is priced under apart from its lines: the calculation

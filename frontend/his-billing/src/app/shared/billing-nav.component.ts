@@ -35,6 +35,9 @@ export class BillingNavComponent {
     { label: 'Posting Rules', icon: 'pi-cog', routerLink: '/posting-rules' },
 
     { label: 'Customers', icon: 'pi-users', routerLink: '/customers', group: 'Receivables' },
+    { label: 'Quotations', icon: 'pi-file-edit', routerLink: '/quotations' },
+    { label: 'Sales Orders', icon: 'pi-shopping-cart', routerLink: '/sales-orders' },
+    { label: 'Delivery Notes', icon: 'pi-truck', routerLink: '/delivery-notes' },
     { label: 'Sales Invoices', icon: 'pi-file', routerLink: '/sales-invoices' },
     { label: 'Customer Payments', icon: 'pi-wallet', routerLink: '/customer-payments' },
     { label: 'Price Lists', icon: 'pi-tags', routerLink: '/price-lists' },

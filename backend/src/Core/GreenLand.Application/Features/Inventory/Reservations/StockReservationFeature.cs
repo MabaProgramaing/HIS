@@ -127,6 +127,11 @@ public sealed class CreateStockReservationCommandHandler(
         if (request.Quantity <= 0)
             return Result.Failure<Guid>(Error.Validation("Reservation.InvalidQuantity", "Reserved quantity must be positive."));
 
+        // A sales-order hold belongs to its order line: made on confirmation, drawn down on delivery. One
+        // keyed here would point at no line and could never be delivered against.
+        if (request.Type == ReservationType.SalesOrder)
+            return Result.Failure<Guid>(Error.Validation("Reservation.SalesOrderManaged", "Sales order reservations are made by confirming the sales order."));
+
         if (request.ExpiresAt is { } expiry && expiry <= dateTimeProvider.UtcNow)
             return Result.Failure<Guid>(Error.Validation("Reservation.ExpiryInPast", "The expiry must be in the future."));
 

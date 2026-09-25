@@ -79,6 +79,13 @@ public sealed class SalesInvoice : AuditableEntity
     /// usually gets decided after the fact, not at creation time.</summary>
     public Guid? SalespersonId { get; private set; }
 
+    /// <summary>The Sales Order this invoice bills, when it was raised from one (spec §16, §187) -- directly
+    /// for services, or through <see cref="DeliveryNoteId"/> for delivered goods. Kept so cancelling or
+    /// voiding the invoice can hand the quantities back to the order for invoicing again.</summary>
+    public Guid? SalesOrderId { get; private set; }
+
+    public Guid? DeliveryNoteId { get; private set; }
+
     private readonly List<SalesInvoiceLine> _lines = [];
 
     public IReadOnlyCollection<SalesInvoiceLine> Lines => _lines.AsReadOnly();
@@ -136,6 +143,23 @@ public sealed class SalesInvoice : AuditableEntity
         invoice.Number = number.Trim();
 
         return invoice;
+    }
+
+    /// <summary>Records the order (and delivery) this draft bills. Only before its lines are set, since
+    /// the lines are what carry the order's quantities over.</summary>
+    public void RaiseFrom(Guid salesOrderId, Guid? deliveryNoteId)
+    {
+        if (salesOrderId == Guid.Empty)
+            throw new ArgumentException("Sales order is required.", nameof(salesOrderId));
+
+        if (deliveryNoteId == Guid.Empty)
+            throw new ArgumentException("Delivery note cannot be an empty id.", nameof(deliveryNoteId));
+
+        if (Status != SalesInvoiceStatus.Draft || _lines.Count > 0)
+            throw new InvalidOperationException("An invoice's source order can only be set on a new draft, before its lines.");
+
+        SalesOrderId = salesOrderId;
+        DeliveryNoteId = deliveryNoteId;
     }
 
     /// <summary>The parties and date discounts are matched against. The customer's group is not part of

@@ -1,4 +1,5 @@
-export type ReservationType = 'Patient' | 'Procedure' | 'DepartmentRequest' | 'PlannedKit' | 'EmergencyAllocation';
+/** SalesOrder reservations are made and released by Billing sales orders, never created here. */
+export type ReservationType = 'Patient' | 'Procedure' | 'DepartmentRequest' | 'PlannedKit' | 'EmergencyAllocation' | 'SalesOrder';
 
 /** Hard holds withhold the stock; soft records intent without blocking anyone else. */
 export type ReservationStrength = 'Soft' | 'Hard';

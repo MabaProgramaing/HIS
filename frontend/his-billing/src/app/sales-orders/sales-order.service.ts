@@ -1,0 +1,79 @@
+import { Injectable, inject } from '@angular/core';
+import { ApiClient } from '@greenland/his-shared';
+import { Observable } from 'rxjs';
+import {
+  ConvertToOrderRequest,
+  CreateDeliveryNoteRequest,
+  CreateQuotationRequest,
+  CreateSalesOrderRequest,
+  DeliveryNote,
+  Quotation,
+  QuotationAction,
+  RaiseInvoiceRequest,
+  SalesItemAvailability,
+  SalesOrder,
+  WarehouseLookup,
+} from './sales-order.models';
+
+/** Quotations, sales orders and delivery notes -- the order-to-cash documents before the invoice (spec §16, §187). */
+@Injectable({ providedIn: 'root' })
+export class SalesOrderService {
+  private readonly apiClient = inject(ApiClient);
+
+  listQuotations(): Observable<Quotation[]> {
+    return this.apiClient.get<Quotation[]>('/billing/quotations');
+  }
+
+  createQuotation(request: CreateQuotationRequest, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>('/billing/quotations', request, idempotencyKey);
+  }
+
+  /** Re-offers the same lines as the next revision, priced at the new date. */
+  reviseQuotation(id: string, quotationDate: string, validUntil: string, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>(`/billing/quotations/${id}/revise`, { quotationDate, validUntil }, idempotencyKey);
+  }
+
+  changeQuotation(id: string, action: QuotationAction): Observable<void> {
+    return this.apiClient.put<void>(`/billing/quotations/${id}/${action}`, {});
+  }
+
+  convertToOrder(id: string, request: ConvertToOrderRequest, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>(`/billing/quotations/${id}/convert-to-order`, request, idempotencyKey);
+  }
+
+  listOrders(): Observable<SalesOrder[]> {
+    return this.apiClient.get<SalesOrder[]>('/billing/sales-orders');
+  }
+
+  createOrder(request: CreateSalesOrderRequest, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>('/billing/sales-orders', request, idempotencyKey);
+  }
+
+  changeOrder(id: string, action: 'submit' | 'confirm' | 'reserve' | 'cancel'): Observable<void> {
+    return this.apiClient.put<void>(`/billing/sales-orders/${id}/${action}`, {});
+  }
+
+  availability(itemId: string, warehouseId: string): Observable<SalesItemAvailability> {
+    return this.apiClient.get<SalesItemAvailability>('/billing/sales-orders/availability', { itemId, warehouseId });
+  }
+
+  directInvoice(orderId: string, request: RaiseInvoiceRequest, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>(`/billing/sales-orders/${orderId}/direct-invoice`, request, idempotencyKey);
+  }
+
+  listDeliveryNotes(salesOrderId: string | null = null): Observable<DeliveryNote[]> {
+    return this.apiClient.get<DeliveryNote[]>('/billing/delivery-notes', { salesOrderId: salesOrderId ?? undefined });
+  }
+
+  createDeliveryNote(request: CreateDeliveryNoteRequest, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>('/billing/delivery-notes', request, idempotencyKey);
+  }
+
+  invoiceDelivery(deliveryNoteId: string, request: RaiseInvoiceRequest, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>(`/billing/delivery-notes/${deliveryNoteId}/invoice`, request, idempotencyKey);
+  }
+
+  listWarehouses(): Observable<WarehouseLookup[]> {
+    return this.apiClient.get<WarehouseLookup[]>('/inventory/warehouses', { includeInactive: false });
+  }
+}

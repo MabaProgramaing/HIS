@@ -35,6 +35,8 @@ public sealed class SalesInvoiceConfiguration : IEntityTypeConfiguration<SalesIn
         builder.HasOne<Salesperson>().WithMany().HasForeignKey(i => i.SalespersonId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Contract>().WithMany().HasForeignKey(i => i.ContractId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<DiscountRuleSet>().WithMany().HasForeignKey(i => i.DiscountRuleSetId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<SalesOrder>().WithMany().HasForeignKey(i => i.SalesOrderId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<DeliveryNote>().WithMany().HasForeignKey(i => i.DeliveryNoteId).OnDelete(DeleteBehavior.Restrict);
 
         builder.Property(i => i.HeaderDiscountType).HasConversion<string>().HasMaxLength(16);
         builder.Property(i => i.HeaderDiscountValue).HasPrecision(18, 4).IsRequired();
@@ -52,5 +54,7 @@ public sealed class SalesInvoiceConfiguration : IEntityTypeConfiguration<SalesIn
         builder.HasIndex(i => i.CustomerId);
         builder.HasIndex(i => i.FiscalPeriodId);
         builder.HasIndex(i => i.SalespersonId);
+        builder.HasIndex(i => i.SalesOrderId);
+        builder.HasIndex(i => i.DeliveryNoteId);
     }
 }
