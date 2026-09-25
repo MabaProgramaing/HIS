@@ -49,6 +49,12 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: postgres
+        # A BARE container port on purpose (HIS-240). This publishes 5432 to a RANDOM host port, which
+        # every reference below reads back through job.services.postgres.ports[5432]. It is not "5432:5432"
+        # because this is a self-hosted runner that also runs PostgreSQL natively: a fixed bind either
+        # fails outright or -- far worse -- succeeds and points the tests at the box's own server, so the
+        # fixture builds template databases somewhere real and the suite passes against the wrong one.
+        # A loud failure would have become a silent one.
         ports:
           - 5432
         options: >-
@@ -59,7 +65,7 @@ jobs:
     env:
       # What PostgresFixture reads (TestDoubles/PostgresFixture.cs); [RequiresPostgresFact] tests
       # skip instead of failing when this server is unreachable, so a red job here is a real failure.
-      GREENLAND_TEST_POSTGRES: 'Host=localhost;Port=5432;Username=postgres;Password=postgres;Include Error Detail=true'
+      GREENLAND_TEST_POSTGRES: 'Host=localhost;Port=${{ job.services.postgres.ports[''5432''] }};Username=postgres;Password=postgres;Include Error Detail=true'
     defaults:
       run:
         working-directory: backend
@@ -84,13 +90,13 @@ jobs:
       - name: Require the Postgres service
         run: |
           for i in $(seq 1 30); do
-            if pg_isready -h localhost -p 5432 -U postgres >/dev/null 2>&1; then
+            if pg_isready -h localhost -p ${{ job.services.postgres.ports['5432'] }} -U postgres >/dev/null 2>&1; then
               echo "Postgres is accepting connections."
               exit 0
             fi
             sleep 2
           done
-          echo "::error::the Postgres service container never became reachable on localhost:5432; the Postgres-backed tests would have skipped silently"
+          echo "::error::the Postgres service container never became reachable on localhost:${{ job.services.postgres.ports['5432'] }}; the Postgres-backed tests would have skipped silently"
           exit 1
 
       - name: Restore

@@ -3,6 +3,46 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-240 · CI was red on every push before it built anything: the Postgres service publishes a random host port · 2026-09-25
+
+`.github/workflows/ci.yml` declared the service port as a **bare container port**, `ports: - 5432`, which
+publishes the container's 5432 to a **random ephemeral host port** — `5432/tcp -> 0.0.0.0:32862` on the run
+that exposed it. Three places then assumed the host port was 5432: the readiness check, the connection string
+`PostgresFixture` reads, and the error message. So the readiness loop polled a port nothing was listening on,
+ran its full 30 × 2 s, and the job died after exactly 60 seconds. **Nothing after it ran — no build, no
+tests, on every push.**
+
+All three now read `job.services.postgres.ports['5432']`.
+
+### The guard was right and is untouched
+
+That readiness step exists because `[RequiresPostgresFact]` tests **skip** when the server is unreachable, so
+a service container that never came up would have turned the job **green while proving nothing**. It caught a
+real misconfiguration and refused to continue. Its retry count, its timeout and its `exit 1` are unchanged;
+only the port it probes moved, and the error message now names the port actually probed rather than a
+hard-coded 5432 that was never listening.
+
+### Why not `ports: - 5432:5432`, which is the shorter fix
+
+**Because this is a self-hosted runner that also runs PostgreSQL natively.** A fixed bind either fails
+outright, or — far worse — succeeds and `Host=localhost;Port=5432` silently connects the tests to the box's
+own PostgreSQL instead of the throwaway container. `PostgresFixture` builds template databases and copies
+them per test, so that work would land on a real server and the suite would pass **against the wrong one**.
+A loud failure would have become a silent one. The reasoning is now a comment beside `ports:` so the next
+person to see the odd bare form does not "fix" it.
+
+### Files
+
+- `.github/workflows/ci.yml` — three port references, the error message, and the comment explaining the form.
+  **Nothing in `backend/` changed.**
+
+### Verified
+
+**The real verification is the CI run itself**, and this entry does not pretend otherwise. Locally: the YAML
+parses and all three references resolve (checked with `js-yaml`, not by eye), and
+`dotnet test --no-build -c Release --filter "FullyQualifiedName~Persistence"` is **34 passed, 0 failed,
+0 skipped** — unchanged, as it must be, since no backend file was touched.
+
 ## HIS-231 · A payroll account mapping now has to name a real, active, postable account · 2026-09-25
 
 `CreatePayrollAccountMappingCommandHandler` resolved the payroll component and the cost centre, refused either
