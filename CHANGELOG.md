@@ -3,6 +3,103 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-242 · CI had produced no verdict all day, and the log the owner sent contains no build error · 2026-09-25
+
+Run **218** (job *"Images · api + frontend build as the deploy does"*, commit `148d4973`) ends in
+`##[error]The operation was canceled.` — and that is the only `##[error]` in 1,300 lines. **The API image built
+cleanly**: `#20 Exit status: 0`, image exported and imported. `timeout-minutes: 45` is not implicated either; the
+job died at **8 minutes**. Nothing in the C# is wrong and HIS-240's Postgres work is not involved — `images`
+carries `needs: [backend, frontend]`, so both had already passed for that commit.
+
+**What killed it was arithmetic.** One self-hosted box runs jobs serially:
+
+| | measured from the owner's log |
+|---|---|
+| `backend` + `frontend` before `images` could start | **~33 min** (14:36Z push → 15:09:01Z) |
+| API image | **6m57s**, of which `dotnet publish` **296.8 s** and a **46 s** pull of the 189.60 MB SDK layer |
+| frontend image | killed **60 s into `npm ci`** |
+| a full run | **≈48 min** |
+| interval between the day's 14 pushes | 3, 35, 25, 24, 29, 36, 16, 17, 13, 13, 22, 18, 40 — **median ≈ 22 min** |
+
+`cancel-in-progress: true` is correct: a superseded run should die. **The defect is that no run fits inside one
+commit interval**, so every run was cancelled by the next push and the counter reached 218 with no verdict
+produced at all.
+
+### The comment claimed a cache the configuration destroyed
+
+`ci.yml` said, immediately above `setup-buildx-action`: *"The box's daemon builds these; its layer cache persists
+between runs."* **It does not.** `docker/setup-buildx-action@v3` with no `driver:` creates a throwaway
+`docker-container` builder per job, and the log shows both ends of its life —
+`buildx create --name builder-e45d3cb4-… --driver docker-container` at **15:09:13** and `buildx rm` at
+**15:17:07**. BuildKit's cache lives *inside* that container, there is no `cache-from`/`cache-to` to carry it
+out, and the log shows the bill three times: the SDK layer pulled in full, `dotnet restore` in full,
+`dotnet publish` in full.
+
+Now `driver: docker`, which really does build on the box's daemon and reuse its persistent layer cache — **and
+which is also how `deploy.yml` builds these same two images** (plain `docker build`, no buildx at all, lines
+56–57). So a job whose name is *"as the deploy does"* now actually matches the path it exists to check. Nothing
+here needs `docker-container`: no `platforms:` key anywhere in the file, and no cache export. Both build steps
+also say `provenance: false` outright, because the docker driver has no exporter that can attach attestations
+and relying on the action to infer that from the driver is how the frontend step would have broken instead.
+
+### `images` is no longer a per-commit gate
+
+```yaml
+if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+```
+
+**What a push to `inventory` checks afterwards:** the Release build of the whole backend solution with the Domain
+and Inventory test suites against a real Postgres service container, plus lint/test/build of the two
+inventory-facing frontend projects. **What it no longer checks:** that the two Docker images still build, and
+that the API image refuses to start without configuration. Those run on `main`, on a pull request and on
+`workflow_dispatch`. This is a **policy default the owner can overrule.**
+
+⚠ **The `pull_request` arm is inert today**, because this workflow has no `pull_request:` trigger — and adding
+one would be actively harmful here: a push to a PR branch would start **two** runs on one serial box, which is
+the opposite of the point. It is written for the day a `pull_request:` trigger is added deliberately.
+
+### Honest about what this does not fix
+
+Removing `images` takes a feature-branch run from **≈48 min to ≈33** (estimate — only a real run can confirm it,
+and this change does not claim to have proved anything about one). **33 is still above the ~22-minute median, so
+cancellation is reduced, not eliminated.** The remaining 33 minutes is `backend` + `frontend`, which neither half
+of this task touches — the backend job compiles with `dotnet`, not Docker, so the layer cache does nothing for
+it. A second caveat on the cache: `deploy.yml` runs `docker builder prune -f` at the start of every deploy, so
+the first `images` build after a deploy to `main` still pays full price.
+
+The four `-maxcpucount:1 -p:UseSharedCompilation=false -p:BuildInParallel=false --disable-build-servers` flags
+are **untouched**. The log shows 273 % CPU on 8 cores, 15.11 GiB total memory and 33 containers already running;
+those read as a deliberate memory-pressure mitigation, and relaxing them is a separate decision.
+
+### Files
+
+- `.github/workflows/ci.yml` — the driver, the two `provenance: false` lines, the job condition, and three
+  comments that now match the configuration
+- `backend/tests/…/Common/WorkflowRunnerGuardBuildCacheTests.cs` (new, **2 tests**)
+
+**No migration, no C# behaviour change.**
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test --no-build -c Release --filter "FullyQualifiedName~WorkflowRunnerGuard"`: **4 passed, 0 failed, 0
+skipped**, against a measured baseline of **2**. `EveryJob_RunsOnTheSelfHostedRunner` stays green.
+
+**Seen red first, against the pre-change file** (restored with `git checkout HEAD --`, then put back):
+
+```
+EveryBuildxSetup_ChoosesItsDriver_BecauseTheDefaultThrowsTheCacheAway  → Offending steps: ci.yml:319
+TheImagesJob_IsNotAPerCommitGate  → Assert.Contains() Failure  String: "if: always()"
+```
+
+That second failure line is worth keeping: the first version of the guard read the *last* `if:` in the job block
+and found the cleanup step's `if: always()`, which would have failed a correctly configured job. It now reads
+job-level indentation only, and asserts the condition names `refs/heads/main` and `workflow_dispatch` rather
+than merely existing — an always-true `if:` would otherwise pass while putting the 15-minute job back on every
+push.
+
+**No CI run is treated as the verification.** The next real run is the owner's to observe.
+
 ## HIS-239 · Two people creating the same numbering sequence at once no longer both succeed · 2026-09-25
 
 `NumberingSequenceConfiguration` said a unique index **"cannot enforce"** one-active-sequence-per-type, because
