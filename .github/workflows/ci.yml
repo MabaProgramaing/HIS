@@ -173,14 +173,36 @@ jobs:
       #
       # It needs no database -- it compares the model to the migrations, both of which are in the
       # build output -- so it is deliberately not behind the Postgres-backed or manual-only steps.
-      # UPDATE, not INSTALL (HIS-240, second defect). "dotnet tool install --version X" REFUSES when the
-      # runner already has a newer one: "The requested version 10.0.11 is lower than existing version
-      # 10.0.12." On a self-hosted runner the global tool store persists between runs, so a box that has
-      # ever installed a newer dotnet-ef fails this step for ever. "update --version" sets exactly that
-      # version whether the current one is older, newer or absent, which is what a pinned tool wants.
-      # The pin itself stays: it is the version MigrationBaselineTests asserts in the adopt scripts.
+      # ACCEPT WHAT THE RUNNER HAS, WHEN IT IS NEW ENOUGH (HIS-240, second defect).
+      #
+      # "dotnet tool install --version X" and "dotnet tool update --version X" BOTH refuse to move to an
+      # older version: "The requested version 10.0.11 is lower than existing version 10.0.12." On a
+      # self-hosted runner the global tool store persists between runs, so a box that has ever installed a
+      # newer dotnet-ef failed this step for ever -- and the migration-drift check behind it never ran.
+      #
+      # Forcing the pin with --allow-downgrade would work and would be wrong: this box is shared, and a
+      # step that downgrades a global tool fights whatever else uses it. The pin is also not the thing that
+      # has to match. MigrationBaselineTests asserts ProductInfo.GetVersion() -- the EF Core RUNTIME version
+      # stamped into the adopt scripts -- not the version of the CLI that reads the model. Any 10.x CLI
+      # reads a 10.0.11 model, so a newer tool is accepted and said so out loud.
       - name: Install dotnet-ef
-        run: dotnet tool update --global dotnet-ef --version 10.0.11
+        run: |
+          pin=10.0.11
+          have=$(dotnet tool list --global | awk '$1 == "dotnet-ef" { print $2 }')
+
+          if [ -z "$have" ]; then
+            echo "dotnet-ef is not installed; installing the pinned $pin."
+            dotnet tool install --global dotnet-ef --version "$pin"
+          elif [ "$have" = "$pin" ]; then
+            echo "dotnet-ef $have is already the pinned version."
+          elif [ "$(printf '%s\n%s\n' "$have" "$pin" | sort -V | tail -1)" = "$have" ]; then
+            echo "dotnet-ef $have is newer than the pin ($pin); using it. Any 10.x CLI reads this model."
+          else
+            echo "dotnet-ef $have is older than the pin ($pin); updating."
+            dotnet tool update --global dotnet-ef --version "$pin"
+          fi
+
+          dotnet ef --version
 
       - name: Migration drift (ApplicationDbContext)
         run: |
