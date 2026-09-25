@@ -31,6 +31,19 @@ them per test, so that work would land on a real server and the suite would pass
 A loud failure would have become a silent one. The reasoning is now a comment beside `ports:` so the next
 person to see the odd bare form does not "fix" it.
 
+
+### ⚠ The first attempt was wrong in a way that only CI could show
+
+Putting the expression in the job-level `env:` block **stopped the workflow compiling**. The `job` context
+that carries the assigned host port is **not available in `jobs.<job_id>.env`** — only inside steps. The
+symptom is distinctive and worth recognising: the run appears with **zero jobs** and the **file path**
+`.github/workflows/ci.yml` where the workflow name should be. The YAML was valid; the workflow was not.
+
+So the connection string is now composed in the readiness step and exported through `$GITHUB_ENV` for the
+Restore/Build/Test steps, with the port resolved once into a step-level `env:` entry. The readiness probe and
+the error message read the same shell variable, so **there is one source for the port** rather than three
+copies of one expression.
+
 ### Files
 
 - `.github/workflows/ci.yml` — three port references, the error message, and the comment explaining the form.

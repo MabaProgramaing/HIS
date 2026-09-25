@@ -62,10 +62,10 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
-    env:
-      # What PostgresFixture reads (TestDoubles/PostgresFixture.cs); [RequiresPostgresFact] tests
-      # skip instead of failing when this server is unreachable, so a red job here is a real failure.
-      GREENLAND_TEST_POSTGRES: 'Host=localhost;Port=${{ job.services.postgres.ports[''5432''] }};Username=postgres;Password=postgres;Include Error Detail=true'
+    # NOTE (HIS-240): GREENLAND_TEST_POSTGRES is composed in the "Require the Postgres service" step
+    # below, not here. The job context that carries the service container's assigned host port is not
+    # available in jobs.<job_id>.env -- a workflow that references it there fails to COMPILE, which
+    # shows up as a run with zero jobs and the file path where the workflow name should be.
     defaults:
       run:
         working-directory: backend
@@ -87,16 +87,23 @@ jobs:
 
       # [RequiresPostgresFact] tests SKIP when the server is unreachable, so a service container that
       # never came up would turn this job green while proving nothing. Fail here instead, loudly.
+      #
+      # This step also composes GREENLAND_TEST_POSTGRES (what PostgresFixture reads) and exports it
+      # through $GITHUB_ENV for the Restore/Build/Test steps: the assigned host port is only knowable
+      # from the job context, and that context can only be read inside a step.
       - name: Require the Postgres service
+        env:
+          POSTGRES_HOST_PORT: ${{ job.services.postgres.ports['5432'] }}
         run: |
           for i in $(seq 1 30); do
-            if pg_isready -h localhost -p ${{ job.services.postgres.ports['5432'] }} -U postgres >/dev/null 2>&1; then
-              echo "Postgres is accepting connections."
+            if pg_isready -h localhost -p "$POSTGRES_HOST_PORT" -U postgres >/dev/null 2>&1; then
+              echo "Postgres is accepting connections on localhost:$POSTGRES_HOST_PORT."
+              echo "GREENLAND_TEST_POSTGRES=Host=localhost;Port=$POSTGRES_HOST_PORT;Username=postgres;Password=postgres;Include Error Detail=true" >> "$GITHUB_ENV"
               exit 0
             fi
             sleep 2
           done
-          echo "::error::the Postgres service container never became reachable on localhost:${{ job.services.postgres.ports['5432'] }}; the Postgres-backed tests would have skipped silently"
+          echo "::error::the Postgres service container never became reachable on localhost:$POSTGRES_HOST_PORT; the Postgres-backed tests would have skipped silently"
           exit 1
 
       - name: Restore
