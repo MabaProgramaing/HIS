@@ -3,6 +3,87 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-231 · A payroll account mapping now has to name a real, active, postable account · 2026-09-25
+
+`CreatePayrollAccountMappingCommandHandler` resolved the payroll component and the cost centre, refused either
+if missing — and accepted `AccountCode`, the field the mapping exists for, as **any non-empty string**. It now
+resolves the code against `Billing.Accounts` and refuses three cases, each by name.
+
+### Why the check was never written: a comment that was true when it was written
+
+`PayrollAccountMapping`'s own summary said *"no Chart of Accounts entity exists anywhere in this build to
+foreign-key against, so this stays an HR-editable reference table a human keys real account codes into."* That
+was accurate once. `Billing.Account` has since shipped with `Code`, `IsActive` and `IsPostingAccount`, and the
+GL's own posting path checks all three before money touches an account. **The comment outlived its truth and
+became the standing reason not to look.** Both stale comments are corrected — see below.
+
+### What it cost
+
+`GeneratePayrollJournalEntryCommandHandler` resolves each payroll component through this mapping, builds a
+balanced double-entry journal, and takes a **SHA-256 checksum over the sorted lines**. A typo'd or header
+account code was accepted silently, **checksummed as if correct**, and surfaced only when a human keyed the
+export into whatever system receives it — at which point the integrity hash certifies the wrong thing
+faithfully. The journal balanced; it just named an account that could not receive a posting.
+
+### Three refusals, named separately
+
+| case | code | message |
+|---|---|---|
+| the code does not exist | `PayrollAccountMapping.AccountNotFound` | *Account '9999' does not exist in the chart of accounts.* |
+| the account is inactive | `PayrollAccountMapping.AccountInactive` | *Account '5199' is inactive and cannot be mapped.* |
+| the account is a header | `PayrollAccountMapping.NotPostingAccount` | *Account '5000' is a header account and cannot receive postings.* |
+
+The estate has both shapes — `AddBudgetLine` folds all three into *"must be an active posting account"*,
+`CreateSystemJournalEntryCommandHandler` names the header case on its own. **Separate here** because a typo, a
+retired account and a header are three different corrections for whoever is keying a chart of accounts, and one
+combined message makes them guess. The header wording is reused **verbatim** from the GL so one rule is not
+described two ways.
+
+### `AccountName` is now taken from the chart, not from the request
+
+**Stated because it is a behaviour change**: the request still carries `AccountName` and the API shape is
+unchanged, but what gets stored is the resolved account's name. Two sources for one fact drift — a mapping
+created today with a correct label keeps it after the account is renamed tomorrow, and nothing reconciles them.
+The name is only ever read by a human reading the export, so the chart is the better authority. A caller who
+sends a different name is not refused; their value is simply not the one persisted.
+
+### The update path: there is none, and that is the finding
+
+`SetPayrollAccountMappingActive` is the only other command, and it toggles `IsActive` only. `PayrollAccountMapping`
+exposes no method that changes `AccountCode` or `AccountName` after creation. **So the create-only guard is
+complete rather than partial** — there is no second site to miss. Changing a mapping's account means
+deactivating the row and creating another.
+
+### The two stale comments
+
+`PayrollAccountMapping` — *"no Chart of Accounts entity exists anywhere in this build to foreign-key against"* —
+and `PayrollJournalEntry` — *"no GL/accounting system exists anywhere in this build to post into"* — both now
+state the correct position: **a ledger exists; whether payroll should post into it is undecided and tracked.**
+Neither class's behaviour changed. Nothing posts anything.
+
+### Files
+
+- `…/Hr/PayrollAccounting/Commands/CreatePayrollAccountMapping/CreatePayrollAccountMappingCommandHandler.cs`
+- `Domain/Entities/Hr/PayrollAccountMapping.cs`, `Domain/Entities/Hr/PayrollJournalEntry.cs` (comments only)
+- `backend/tests/GreenLand.Application.Tests/Features/Hr/PayrollAccountMappingAccountGuardTests.cs`
+  (new, **6 tests**)
+
+**No migration.** A foreign key from `PayrollAccountMapping` to `Accounts` was out of scope and is banked as a
+follow-up — and it is now **affordable**, which it was not when this task was written: HIS-229's squash left
+the folder at 195,399 lines across 5 files, 32.6 % of budget.
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors), then
+`dotnet test --no-build -c Release --filter "FullyQualifiedName~Payroll|FullyQualifiedName~Account"`:
+**178 passed, 0 failed, 0 skipped** (Domain 45, Application 133) against a baseline of **172**. The six new
+tests are the whole delta.
+
+**Seen red first**: with the three guards disabled and the name taken from the request — the behaviour exactly
+as it shipped — **4 of 6** fail, the three refusals and the name test. The two that pass either way are the
+controls: a valid posting account is still accepted, and a code with surrounding space still resolves. No
+database, no server.
+
 ## HIS-230 · A person can choose the language they are written to in, and a workflow step now writes to each recipient in theirs · 2026-09-25
 
 **What a user gets.** A preferred language on their own account (`GET`/`PUT /users/me/preferences/language`),
