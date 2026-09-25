@@ -95,17 +95,45 @@ jobs:
         env:
           POSTGRES_HOST_PORT: ${{ job.services.postgres.ports['5432'] }}
         run: |
+          if [ -z "${POSTGRES_HOST_PORT:-}" ]; then
+            echo "::error::the runner published no host port for the container's 5432; job.services.postgres.ports is empty"
+            exit 1
+          fi
+
+          # WHY NOT JUST pg_isready (HIS-240). It is the better probe and it is a postgresql-client
+          # binary, which a self-hosted runner need not have -- and with its output discarded, a missing
+          # binary looks exactly like an unreachable server: the loop simply never succeeds. That is what
+          # the first attempt at this fix hit, on a run where the port was already correct and the
+          # container was reported healthy.
+          #
+          # A bash TCP connect needs nothing installed and answers the question this step actually has to
+          # answer. The container carries its own --health-cmd pg_isready gate and GitHub waits for
+          # "healthy" before any step runs, so the server is already accepting connections; what is left
+          # to establish is that the PUBLISHED port is reachable from the host, which is where the tests
+          # connect from. Use pg_isready when it exists -- it proves more -- and fall back otherwise.
+          if command -v pg_isready >/dev/null 2>&1; then
+            echo "Probing with pg_isready."
+            probe() { pg_isready -h localhost -p "$POSTGRES_HOST_PORT" -U postgres; }
+          else
+            echo "note: pg_isready is not installed on this runner; probing the published port over TCP instead."
+            probe() { (exec 3<>"/dev/tcp/127.0.0.1/$POSTGRES_HOST_PORT") && exec 3<&- && exec 3>&-; }
+          fi
+
           for i in $(seq 1 30); do
-            if pg_isready -h localhost -p "$POSTGRES_HOST_PORT" -U postgres >/dev/null 2>&1; then
-              echo "Postgres is accepting connections on localhost:$POSTGRES_HOST_PORT."
+            if probe >/dev/null 2>&1; then
+              echo "Postgres is reachable on localhost:$POSTGRES_HOST_PORT."
               echo "GREENLAND_TEST_POSTGRES=Host=localhost;Port=$POSTGRES_HOST_PORT;Username=postgres;Password=postgres;Include Error Detail=true" >> "$GITHUB_ENV"
               exit 0
             fi
             sleep 2
           done
+
+          # The last attempt with its output kept, so a future failure says WHY rather than only that it
+          # happened -- the mistake this step made for two runs in a row.
+          echo "The last probe, with its output:"
+          probe || true
           echo "::error::the Postgres service container never became reachable on localhost:$POSTGRES_HOST_PORT; the Postgres-backed tests would have skipped silently"
           exit 1
-
       - name: Restore
         run: dotnet restore GreenLand.slnx
 
