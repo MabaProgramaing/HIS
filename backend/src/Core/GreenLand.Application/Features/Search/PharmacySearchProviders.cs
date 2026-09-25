@@ -158,6 +158,22 @@ public sealed class PharmacyOrderSearchProvider(IApplicationDbContext dbContext,
 /// The third patient read path, and the one a partial fix forgets (HIS-149): it is reached under
 /// <c>pharmacy:orders:read</c>, not an EMR permission at all, so a confidentiality check written only
 /// into the EMR feature folder would never have covered it.
+///
+/// <para>
+/// <b>And it is the one a partial fix forgot AGAIN, on a different axis (HIS-219).</b> The feature's own
+/// class comment promises the palette is <i>"facility-scoped … so a restricted storekeeper's palette is as
+/// narrow as their lists"</i>, and <see cref="PharmacyOrderSearchProvider"/> seventy lines above honours
+/// that. This provider did not: it kept any patient for whom <b>any</b> pharmacy order existed, anywhere.
+/// So a pharmacist without <c>pharmacy:orders:cross-facility:read</c> got a palette whose ORDERS were
+/// correctly narrowed and whose PATIENTS were not — three letters returned the names and MRNs of patients
+/// whose only pharmacy order was at another facility.
+/// </para>
+///
+/// <para>
+/// <b>Confidentiality was never the missing control here, and that is the point.</b> HIS-176's redaction
+/// worked throughout: a restricted patient came back as a placeholder. But confidentiality level and
+/// facility are <b>different axes</b>, and an ordinary patient at another facility was disclosed in full.
+/// </para>
 /// </summary>
 public sealed class PatientMedicationProfileSearchProvider(IApplicationDbContext dbContext, ICurrentUserService currentUser) : ISearchProvider
 {
@@ -171,11 +187,30 @@ public sealed class PatientMedicationProfileSearchProvider(IApplicationDbContext
     {
         var pattern = SearchScoring.Pattern(term);
 
+        // The set of orders that count as "pharmacy has seen this patient", narrowed to the caller's
+        // facility when they have one (HIS-219). Composed once and used inside the existence check below,
+        // rather than written twice, so the scoped and unscoped paths cannot drift apart.
+        //
+        // The expression is PharmacyOrderSearchProvider's, deliberately -- warehouse to facility, and an
+        // order with a NULL PharmacyLocationId kept. A verified order that has not been routed to a
+        // location yet belongs to no facility, and dropping those would hide unrouted work from everybody
+        // rather than narrow anything. Two providers answering the same question differently is how the
+        // palette came to disagree with itself in the first place.
+        var orders = dbContext.PharmacyOrders.AsNoTracking();
+
+        if (facilityId is { } id)
+        {
+            var locationIds = dbContext.PharmacyLocations
+                .Where(l => dbContext.Warehouses.Any(w => w.Id == l.WarehouseId && w.FacilityId == id))
+                .Select(l => (Guid?)l.Id);
+            orders = orders.Where(o => o.PharmacyLocationId == null || locationIds.Contains(o.PharmacyLocationId));
+        }
+
         // Only patients pharmacy has an order for: the palette is not a patient index.
         var rows = await dbContext.Patients.AsNoTracking()
             .Where(p => EF.Functions.Like(p.Mrn.ToLower(), pattern, "\\")
                         || EF.Functions.Like(p.Name.LastName.ToLower(), pattern, "\\"))
-            .Where(p => dbContext.PharmacyOrders.Any(o => o.PatientId == p.Id))
+            .Where(p => orders.Any(o => o.PatientId == p.Id))
             .Take(limit * 3)
             .Select(p => new { p.Id, p.Mrn, p.Name.FirstName, p.Name.LastName, p.ConfidentialityLevel })
             .ToListAsync(cancellationToken);

@@ -3,6 +3,56 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-219 · The palette stops disclosing another facility's patients · 2026-09-25
+
+**A pharmacist without the cross-facility permission got a command palette whose ORDERS were correctly
+narrowed to their facility and whose PATIENTS were not.** Typing three letters returned the names and MRNs
+of patients whose only pharmacy order was at another facility.
+
+### The feature promised this in its own class comment
+
+*"Facility-scoped through the module's own cross-facility permission so **a restricted storekeeper's palette
+is as narrow as their lists**."* And the scope is a real server-side control, not a client hint:
+`SearchController` never accepts a facility from the caller, so `GlobalSearchQuery.FacilityId` is set by
+the pipeline from the user's permissions and handed to every provider.
+
+Eight providers receive it. `PharmacyOrderSearchProvider` narrows correctly.
+`PatientMedicationProfileSearchProvider`, **seventy lines below in the same file**, kept any patient for whom
+**any** pharmacy order existed anywhere — an unscoped existence check over every facility's orders.
+
+### Confidentiality was never the missing control, which is why this survived HIS-176
+
+That redaction worked throughout: a restricted patient came back as a placeholder. But **confidentiality level
+and facility are different axes**, and an ordinary patient at another facility was disclosed in full. Both
+controls now apply independently, and two tests pin the composition — a confidential patient at the caller's
+own facility is still **redacted rather than filtered**, and one at another facility is **filtered**, so not
+even a placeholder appears to confirm that somebody matching the term exists elsewhere.
+
+### The fix reuses the sibling's expression rather than inventing a second convention
+
+Warehouse to facility, exactly as `PharmacyOrderSearchProvider` does it — **including keeping an order whose
+`PharmacyLocationId` is null.** A verified order not yet routed to a location belongs to no facility, and
+dropping those would hide unrouted work from everybody rather than narrow anything; the file's own header
+already records that reading as deliberate (*"unrouted orders visible everywhere — the same reading as the
+queue board"*). The facility clause is composed **once** onto the order set and used inside the existence
+check, so the scoped and unscoped paths cannot drift apart. **Two providers answering the same question
+differently is how the palette came to disagree with itself.**
+
+### Files
+
+- `backend/src/Core/GreenLand.Application/Features/Search/PharmacySearchProviders.cs`
+- `backend/tests/GreenLand.Application.Tests/Features/Shared/GlobalSearchPatientFacilityScopeTests.cs` (new, 7
+  tests)
+
+Untouched: HIS-176's redaction and its no-audit-per-keystroke decision, `PharmacyOrderSearchProvider`, and
+the three catalogue providers — `Item`, `Supplier` and `MedicationConcept` **carry no `FacilityId` at
+all**, so there is nothing for them to narrow by and ignoring the parameter is correct. No migration.
+
+Verified: `dotnet build GreenLand.slnx -c Release` → **0 errors**; the area filter → **39 passed, 0 failed, 0
+skipped** (32 before). **Seen red before it was trusted**: against the pre-fix provider **3 of the 7** new
+tests fail, including the two-axis case where a confidential patient at another facility was merely redacted
+instead of filtered.
+
 ## HIS-216 · A newborn can be linked to its own patient chart · 2026-09-25
 
 **After a birth, the delivery record's newborn entry could not be tied to the baby's own patient chart.**
