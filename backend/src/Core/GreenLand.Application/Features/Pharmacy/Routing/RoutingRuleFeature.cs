@@ -26,6 +26,8 @@ public sealed record RoutingRuleDto(
     bool RequiresTargetOpen,
     bool IsActive,
     string? Notes);
+[CrossFacilityByDesign(
+    "FacilityId selects WHOSE policy to read, not which rows of a shared list to show. A pharmacist opening another site's configuration is doing configuration, gated by the same permission as the save alongside it.")]
 
 public sealed record RoutingRulesQuery(Guid? FacilityId = null, bool ActiveOnly = true)
     : IQuery<Result<IReadOnlyList<RoutingRuleDto>>>, IRequirePermission
@@ -62,6 +64,8 @@ public sealed class RoutingRulesQueryHandler(IApplicationDbContext dbContext)
         return Result.Success<IReadOnlyList<RoutingRuleDto>>(rows.OrderBy(r => r.Sequence).ToList());
     }
 }
+[CrossFacilityByDesign(
+    "FacilityId names the facility this record is written FOR, not a filter on a read. Scoping it would silently redirect the write to the caller's own site rather than narrow a result set, which is a different and worse failure than over-disclosure. Who may write for another facility is answered by the permission on this request.")]
 
 public sealed record SaveRoutingRuleCommand(
     int Sequence,
@@ -181,6 +185,8 @@ public sealed class DeactivateRoutingRuleCommandHandler(IUnitOfWork unitOfWork, 
 /// trusts and one they are afraid of: a person who can see that rule 20 would have sent this to the
 /// theatre satellite will write rule 20. One who has to find out by dispensing will not.
 /// </summary>
+[CrossFacilityByDesign(
+    "FacilityId selects WHOSE policy to read, not which rows of a shared list to show. A pharmacist opening another site's configuration is doing configuration, gated by the same permission as the save alongside it.")]
 public sealed record TestRoutingQuery(
     EncounterType? EncounterType = null,
     OrderPriority Priority = OrderPriority.Routine,

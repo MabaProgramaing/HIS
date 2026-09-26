@@ -236,6 +236,7 @@ public static class DependencyInjection
             GreenLand.Application.Features.Pharmacy.Dispensing.IPharmacyReservationService,
             GreenLand.Application.Features.Pharmacy.Dispensing.PharmacyReservationService>();
         services.AddScoped<GreenLand.Application.Features.Pharmacy.Dispensing.ReleaseExpiredPharmacyReservationsJob>();
+        services.AddScoped<GreenLand.Application.Features.Pharmacy.Outpatient.ExpireOutpatientPrescriptionsJob>();
 
         services.AddSingleton<IBankStatementParser, CsvBankStatementParser>();
 
@@ -248,10 +249,26 @@ public static class DependencyInjection
         services.AddScoped<ComplianceExceptionExpiryJob>();
         services.AddScoped<WorkAuthorizationExpiryNotificationJob>();
 
+        // HIS-212: the TWO MarkExpired stored twins that earned a job -- out of seven declarations, and that
+        // ratio is the finding. ComplianceException already had one and Credential is deliberately manual;
+        // EmploymentContract, PrivilegeHistory and SupplierQuotation are each recorded as needing NO job,
+        // for three different reasons. See the HIS-212 LOG entry for the per-entity table.
+        services.AddScoped<Features.Hr.WorkAuthorizations.Jobs.WorkAuthorizationExpiryJob>();
+        services.AddScoped<Features.Hr.Offers.Jobs.OfferExpiryJob>();
+
         services.AddScoped<WorkflowEngine>();
         services.AddScoped<WorkflowTimerProcessor>();
         services.AddScoped<WorkflowEmailDispatcher>();
         services.AddScoped<OutboxDispatcher>();
+
+        // The one derivation of "which stock movements were never journalled" (HIS-156), shared by the
+        // list query, the count and the tests so the number and the list cannot disagree.
+        services.AddScoped<Features.Billing.InventoryPosting.UnpostedInventoryMovementReader>();
+
+        // The one derivation of "can this recall honestly be closed" (HIS-158), shared by pharmacy's
+        // reconciliation query and inventory's close handler so the number that bars closure is the same
+        // number in both places.
+        services.AddScoped<Features.Pharmacy.Recalls.RecallReconciliationReader>();
 
         return services;
     }

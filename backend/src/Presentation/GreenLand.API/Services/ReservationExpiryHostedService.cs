@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.HealthChecks;
 using GreenLand.Application.Features.Inventory.Reservations;
 using MediatR;
 
@@ -12,9 +13,12 @@ namespace GreenLand.API.Services;
 /// </summary>
 public sealed class ReservationExpiryHostedService(
     IServiceScopeFactory scopeFactory,
+    IWorkflowHeartbeat heartbeat,
     ILogger<ReservationExpiryHostedService> logger) : BackgroundService
 {
-    private static readonly TimeSpan PollInterval = TimeSpan.FromMinutes(5);
+    // The cadence lives on the health check (HIS-165), so the check cannot end up judging this sweep
+    // against an interval the sweep no longer keeps.
+    private static readonly TimeSpan PollInterval = ReservationExpiryHeartbeatHealthCheck.Interval;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -30,6 +34,9 @@ public sealed class ReservationExpiryHostedService(
                 using var scope = scopeFactory.CreateScope();
                 var sender = scope.ServiceProvider.GetRequiredService<ISender>();
                 var result = await sender.Send(new ExpireStaleReservationsCommand(), stoppingToken);
+
+                if (result.IsSuccess)
+                    heartbeat.RecordSuccess(ReservationExpiryHeartbeatHealthCheck.JobName);
 
                 if (result.IsSuccess && result.Value > 0)
                     logger.LogInformation("Released {Count} expired stock reservation(s).", result.Value);

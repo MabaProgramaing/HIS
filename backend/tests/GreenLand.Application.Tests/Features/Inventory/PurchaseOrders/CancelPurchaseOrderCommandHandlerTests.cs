@@ -45,11 +45,11 @@ public class CancelPurchaseOrderCommandHandlerTests : IDisposable
                 break;
             case PurchaseOrderStatus.Approved:
                 po.Submit();
-                po.Approve();
+                po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
                 break;
             case PurchaseOrderStatus.Received:
                 po.Submit();
-                po.Approve();
+                po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
                 po.RecordReceipt(po.Lines.First().Id, 5m);
                 break;
             case PurchaseOrderStatus.Cancelled:

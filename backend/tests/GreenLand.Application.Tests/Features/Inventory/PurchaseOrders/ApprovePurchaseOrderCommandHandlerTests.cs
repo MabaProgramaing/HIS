@@ -33,7 +33,10 @@ public class ApprovePurchaseOrderCommandHandlerTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
     }
 
-    private ApprovePurchaseOrderCommandHandler CreateHandler() => new(_fixture.DbContext, _fixture.UnitOfWork);
+    // The approver is assigned from the caller since HIS-180, so the handler needs one; which user it is
+    // does not matter to these tests, and ApprovalAttributionTests is where that is asserted.
+    private ApprovePurchaseOrderCommandHandler CreateHandler() =>
+        new(_fixture.DbContext, _fixture.UnitOfWork, new FakeDateTimeProvider(), new FakeCurrentUserService { UserId = Guid.NewGuid() });
 
     private PurchaseOrder CreateSubmittedPurchaseOrder(string number = "PO-1")
     {

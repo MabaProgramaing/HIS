@@ -13,7 +13,7 @@ namespace GreenLand.API.Controllers.Pharmacy;
 /// </summary>
 [ApiController]
 [Authorize]
-[Route("api/pharmacy/attachments")]
+[Route("api/v{version:apiVersion}/pharmacy/attachments")]
 public sealed class PharmacyAttachmentsController(ISender sender) : ControllerBase
 {
     /// <summary>What is attached to one record. Classifications the caller may not see are left out.</summary>

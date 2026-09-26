@@ -126,6 +126,8 @@ public sealed record UpdateStockParLevelCommand(
 
     public string EntityName => "StockParLevel";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockParLevel;
@@ -164,6 +166,8 @@ public sealed record DeactivateStockParLevelCommand(Guid Id) : ICommand<Result>,
     public string PermissionCode => "inventory:parlevels:write";
 
     public string EntityName => "StockParLevel";
+
+    public string? EntityId => Id.ToString();
 
     public Guid DocumentId => Id;
 
@@ -331,6 +335,8 @@ public sealed record EmptyKanbanBinCommand(Guid Id) : ICommand<Result>, IRequire
 
     public string EntityName => "KanbanBin";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.KanbanBin;
@@ -379,6 +385,8 @@ public sealed record MarkKanbanBinReplenishingCommand(Guid Id, Guid? Requisition
 
     public string EntityName => "KanbanBin";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.KanbanBin;
@@ -414,6 +422,8 @@ public sealed record RefillKanbanBinCommand(Guid Id) : ICommand<Result>, IRequir
     public string PermissionCode => "inventory:kanban:signal";
 
     public string EntityName => "KanbanBin";
+
+    public string? EntityId => Id.ToString();
 
     public Guid DocumentId => Id;
 

@@ -262,19 +262,49 @@ public sealed record GetRecallReconciliationQuery(Guid ProductRecallId)
     public string PermissionCode => "pharmacy:recalls:read";
 }
 
-public sealed class GetRecallReconciliationQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetRecallReconciliationQueryHandler(RecallReconciliationReader reader)
     : IRequestHandler<GetRecallReconciliationQuery, Result<RecallReconciliationDto>>
 {
     public async Task<Result<RecallReconciliationDto>> Handle(
-        GetRecallReconciliationQuery request, CancellationToken cancellationToken)
+        GetRecallReconciliationQuery request, CancellationToken cancellationToken) =>
+        Result.Success(await reader.ReadAsync(request.ProductRecallId, cancellationToken));
+}
+
+/// <summary>
+/// The one derivation of "can this recall honestly be closed" (HIS-158).
+///
+/// <para>
+/// <b>Why this was extracted.</b> The numbers were computed here and the recall record lives in
+/// Inventory, so <c>QuantityUnaccounted</c> — documented as <i>"This is what bars closure"</i> — was
+/// produced by one module and <b>never asked for by the other</b>.
+/// <c>CloseProductRecallCommandHandler</c> called <c>recall.Close(...)</c>, which is a lifecycle guard
+/// (is this recall in a closable state), not an accounting one.
+/// </para>
+///
+/// <para>
+/// <b>The contradiction that removed:</b> a closed recall and its open follow-ups were <b>both true and
+/// they contradicted each other</b> — the record said the recall had run its course while doses were
+/// still unchased. Closure is now refused, or overridden with a recorded reason.
+/// </para>
+///
+/// <para>
+/// A reader rather than a cross-module <c>ISender</c> call on purpose: sending
+/// <see cref="GetRecallReconciliationQuery"/> would put <c>pharmacy:recalls:read</c> in front of an
+/// inventory user closing an inventory record, so closure would fail for the wrong reason. Same shape as
+/// <c>UnpostedInventoryMovementReader</c> (HIS-156).
+/// </para>
+/// </summary>
+public sealed class RecallReconciliationReader(IApplicationDbContext dbContext)
+{
+    public async Task<RecallReconciliationDto> ReadAsync(Guid productRecallId, CancellationToken cancellationToken)
     {
         var followUps = await dbContext.RecallFollowUps.AsNoTracking()
-            .Where(f => f.ProductRecallId == request.ProductRecallId)
+            .Where(f => f.ProductRecallId == productRecallId)
             .Select(f => new { f.Status, f.Quantity, f.RetrievedQuantity })
             .ToListAsync(cancellationToken);
 
         var lots = await dbContext.ProductRecallLots.AsNoTracking()
-            .Where(l => l.ProductRecallId == request.ProductRecallId)
+            .Where(l => l.ProductRecallId == productRecallId)
             .Select(l => new { l.QuantityBlocked, l.QuantityQuarantined })
             .ToListAsync(cancellationToken);
 
@@ -296,8 +326,8 @@ public sealed class GetRecallReconciliationQueryHandler(IApplicationDbContext db
         var quarantined = lots.Sum(l => l.QuantityQuarantined);
         var unaccounted = RecallClosureRules.Unaccounted(distributed, returned, destroyed, notRetrievable);
 
-        return Result.Success(new RecallReconciliationDto(
-            request.ProductRecallId,
+        return new RecallReconciliationDto(
+            productRecallId,
             followUps.Count,
             open,
             distributed,
@@ -309,7 +339,7 @@ public sealed class GetRecallReconciliationQueryHandler(IApplicationDbContext db
             RecallClosureRules.QuarantineShortfall(blocked, quarantined),
             unaccounted,
             RecallClosureRules.CanClose(open, unaccounted),
-            open == 0));
+            open == 0);
     }
 }
 

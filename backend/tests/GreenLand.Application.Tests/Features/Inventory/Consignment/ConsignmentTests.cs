@@ -59,7 +59,7 @@ public class ConsignmentTests : IDisposable
         new(_fixture.UnitOfWork, _fixture.DbContext, _clock);
 
     private MarkLotConsignedCommandHandler ConsignLotHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext);
+        new(_fixture.UnitOfWork, _fixture.DbContext, _clock);
 
     private RecordConsignmentConsumptionCommandHandler ConsumeHandler() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, _clock);
@@ -389,7 +389,7 @@ public class ConsignmentTests : IDisposable
             model: ConsignmentModel.VendorManagedInventory, reorderPoint: 8m, targetQuantity: 20m);
         await ReceiveConsignedLotAsync(agreementId, "LOT-A", 5m);
 
-        var result = await new GetConsignmentReplenishmentQueryHandler(_fixture.DbContext)
+        var result = await new GetConsignmentReplenishmentQueryHandler(_fixture.DbContext, _clock)
             .Handle(new GetConsignmentReplenishmentQuery(), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -407,7 +407,7 @@ public class ConsignmentTests : IDisposable
             model: ConsignmentModel.Consignment, reorderPoint: 8m, targetQuantity: 20m);
         await ReceiveConsignedLotAsync(agreementId, "LOT-A", 5m);
 
-        var result = await new GetConsignmentReplenishmentQueryHandler(_fixture.DbContext)
+        var result = await new GetConsignmentReplenishmentQueryHandler(_fixture.DbContext, _clock)
             .Handle(new GetConsignmentReplenishmentQuery(), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -421,7 +421,7 @@ public class ConsignmentTests : IDisposable
             model: ConsignmentModel.VendorManagedInventory, reorderPoint: 3m, targetQuantity: 20m);
         await ReceiveConsignedLotAsync(agreementId, "LOT-A", 10m);
 
-        var result = await new GetConsignmentReplenishmentQueryHandler(_fixture.DbContext)
+        var result = await new GetConsignmentReplenishmentQueryHandler(_fixture.DbContext, _clock)
             .Handle(new GetConsignmentReplenishmentQuery(), CancellationToken.None);
 
         Assert.True(result.IsSuccess);

@@ -15,6 +15,8 @@ public sealed record ResolveReceiptDiscrepancyCommand(
 
     public string EntityName => "ReceiptDiscrepancy";
 
+    public string? EntityId => DiscrepancyId.ToString();
+
     public Guid DocumentId => GoodsReceiptId;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.GoodsReceipt;

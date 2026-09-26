@@ -186,6 +186,26 @@ public sealed class AddDestructionLineCommandValidator : AbstractValidator<AddDe
 public sealed class AddDestructionLineCommandHandler(IApplicationDbContext dbContext, IUnitOfWork unitOfWork)
     : IRequestHandler<AddDestructionLineCommand, Result<Guid>>
 {
+    /// <summary>
+    /// Appending a child row does not make EF write the parent, so the parent's <c>RowVersion</c> never
+    /// rotates and there is nothing for the optimistic token to compare (HIS-128 pinned this; HIS-159
+    /// closes it). The aggregate's own status check runs against <b>the state this writer loaded</b>,
+    /// not the state on disk, so a writer holding an open parent could append to one somebody else had
+    /// already closed.
+    ///
+    /// <para>
+    /// <b>Why this is a conditional touch and not a token rotation.</b> Marking the parent modified would
+    /// rotate its token on every insert — and then two runners appending two <em>different</em> lines
+    /// would conflict, which is the wrong answer: those are two legitimate lines, not a lost edit. This
+    /// instead issues one <c>UPDATE</c> against the parent <b>predicated on the state that makes the
+    /// append legal</b>. Two appenders both match and both succeed; an appender whose parent has moved on
+    /// matches nothing and is refused. It is the difference between "has anyone touched this row" and
+    /// "is this row still something I may append to", and only the second is the question being asked.
+    /// </para>
+    /// </summary>
+    private const string StillAppendable = "the parent must still be Draft when the line lands";
+
+
     public async Task<Result<Guid>> Handle(AddDestructionLineCommand request, CancellationToken cancellationToken)
     {
         var batch = await dbContext.DestructionBatches
@@ -251,9 +271,27 @@ public sealed class AddDestructionLineCommandHandler(IApplicationDbContext dbCon
         // and the insert becomes an UPDATE of a row that was never written (HIS-104).
         dbContext.DestructionBatchLines.Add(line);
 
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return await unitOfWork.ExecuteInTransactionAsync(
+            async token =>
+            {
+                // The parent is touched here, conditionally on still being Draft -- see the note at the
+                // top of this handler for why this is not a plain token rotation.
+                var stillDraft = await dbContext.DestructionBatches
+                    .Where(b => b.Id == request.BatchId && b.Status == DestructionBatchStatus.Draft)
+                    .ExecuteUpdateAsync(b => b.SetProperty(x => x.UpdatedAt, DateTimeOffset.UtcNow), token);
 
-        return Result.Success(line.Id);
+                if (stillDraft == 0)
+                {
+                    return Result.Failure<Guid>(Error.Conflict(
+                        "Destruction.WrongStatus",
+                        "That destruction batch was authorised or posted by someone else while this line was being added."));
+                }
+
+                await unitOfWork.SaveChangesAsync(token);
+
+                return Result.Success(line.Id);
+            },
+            cancellationToken);
     }
 }
 

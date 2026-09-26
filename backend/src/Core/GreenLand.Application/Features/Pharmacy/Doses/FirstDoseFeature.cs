@@ -315,8 +315,27 @@ internal static class PatientLookup
 /// <c>ExpireStaleReservationsCommand</c> is: it is then idempotent, callable on demand, and testable
 /// without starting a host. Running it twice in the same minute changes nothing the second time.
 /// </para>
+///
+/// <para>
+/// <b>It is <see cref="ISystemDispatchedRequest"/>, and the alternative would have been a silent off
+/// switch (HIS-174).</b> The sweep is sent from <c>FirstDoseSweepHostedService</c> inside a
+/// <c>BackgroundService</c> scope, where there is no <c>HttpContext</c>: <c>CurrentUserService</c>
+/// reports unauthenticated, and <c>AuthorizationBehavior</c> returns <c>Auth.Unauthenticated</c>
+/// <em>before</em> any permission is examined. So giving this command an <see cref="IRequirePermission"/>
+/// would make it fail on every tick, turn the coverage guard green, and stop a clinical safety sweep
+/// with nothing reporting it.
+/// </para>
+///
+/// <para>
+/// <b>"Callable on demand" above means callable by a test or another server-side caller, not by a
+/// request.</b> Nothing routes this command today — the only non-test sender is the hosted service —
+/// and if a pharmacist should ever be able to force a sweep, the pattern is a second, permission-gated
+/// command that delegates to this one, as <c>RequestReservationExpirySweepCommand</c> does for
+/// <c>ExpireStaleReservationsCommand</c>. <b>Adding an endpoint is not the same decision as declaring
+/// this marker, and this marker does not authorise one.</b>
+/// </para>
 /// </summary>
-public sealed record SweepFirstDosesCommand : ICommand<Result<FirstDoseSweepDto>>;
+public sealed record SweepFirstDosesCommand : ICommand<Result<FirstDoseSweepDto>>, ISystemDispatchedRequest;
 
 public sealed record FirstDoseSweepDto(int Evaluated, int Administered, int ClosedWithoutDose, int NewlyBreached, int Escalated);
 

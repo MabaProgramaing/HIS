@@ -91,10 +91,8 @@ public sealed class PharmacyWriteConcurrencyTests : IDisposable
     private ApplicationDbContext CreateContext() =>
         new(new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlite(_connection)
-            .AddInterceptors(
-                new ChildInsertGuardInterceptor(),
-                new AuditableEntitySaveChangesInterceptor(new FakeCurrentUserService(), new FakeDateTimeProvider()),
-                new DispatchDomainEventsInterceptor(new NoOpPublisher()))
+            // The production roster (HIS-228).
+            .AddInterceptors(InterceptorRoster.Production())
             .Options)
         ;
 
@@ -200,27 +198,28 @@ public sealed class PharmacyWriteConcurrencyTests : IDisposable
     }
 
     /// <summary>
-    /// The one thing the token cannot do, pinned so it is not mistaken for coverage.
+    /// <b>This test was HIS-128's pin on the gap and is now HIS-159's assertion that it is closed.</b>
+    /// It is updated rather than deleted, because what it protects has not changed: two runners adding
+    /// two <em>different</em> lines must still both succeed.
     ///
     /// <para>
-    /// <c>IssueToCase</c> and <c>AddDestructionLine</c> both <b>add a child row</b>. Inserting a child
-    /// does not mark the parent row modified, so the parent's <c>RowVersion</c> never rotates and
-    /// there is nothing for the token to compare. Two runners issuing two different products to one
-    /// case are two legitimate lines, not a lost edit -- so far so good. What the token also cannot
-    /// catch is the other shape: a writer holding the parent as it was, adding a line while somebody
-    /// else moves that parent on. Only the aggregate's own status check stands there, and it is
-    /// reading the state the writer loaded, not the state on disk.
+    /// <c>IssueToCase</c> and <c>AddDestructionLine</c> both <b>add a child row</b>, and inserting a
+    /// child does not make EF write the parent — so the parent's <c>RowVersion</c> never rotated and
+    /// there was nothing for the token to compare. That is harmless for two appenders. It was not
+    /// harmless for the other shape: a writer holding the parent as it was, appending while somebody
+    /// else closed it, checked against <b>the state it had loaded</b> and sailed through.
     /// </para>
     ///
     /// <para>
-    /// This test asserts today's behaviour rather than the behaviour we might want, so that changing
-    /// it is a deliberate act with a failing test attached. The gap itself is recorded as a follow-up;
-    /// closing it means making a child insert touch its parent, which is a design change and not this
-    /// task's to make.
+    /// HIS-159 closes that with a <b>conditional</b> touch of the parent rather than a token rotation —
+    /// one <c>UPDATE</c> predicated on the parent still being in the state that makes the append legal.
+    /// Two appenders both match it, so this test still passes unchanged in its assertions; a stale
+    /// appender matches nothing, which is
+    /// <see cref="AppendingALine_ToAParentSomebodyElseHasClosed_IsRefused"/>.
     /// </para>
     /// </summary>
     [Fact]
-    public async Task AddingAChildRow_DoesNotRotateTheParentsToken_SoTwoCollectorsBothSucceed()
+    public async Task TwoRunnersAddingDifferentLines_BothSucceed_BecauseThoseAreNotALostEdit()
     {
         var world = await BuildWorldAsync();
         var (supplyId, _) = await OpenAndIssueAsync(world);
@@ -236,10 +235,42 @@ public sealed class PharmacyWriteConcurrencyTests : IDisposable
         var b = await new IssueToCaseCommandHandler(second, Work(second)).Handle(
             new IssueToCaseCommand(supplyId, world.ProductId, 3m), CancellationToken.None);
 
-        // Both succeed, and for an added line that is right -- but it is the token doing nothing,
-        // not the token protecting anything. Read the summary above before relying on this.
+        // Still both succeed -- but now because the condition they are checked against is "is this
+        // record still Open", which they both satisfy, rather than because nothing was checked at all.
         Assert.True(a.IsSuccess, a.IsFailure ? a.FirstError.Message : null);
         Assert.True(b.IsSuccess, b.IsFailure ? b.FirstError.Message : null);
+    }
+
+    /// <summary>
+    /// The shape HIS-128 could not catch: a writer holding an open parent, appending a line after
+    /// somebody else has closed it. Before HIS-159 this succeeded silently and the line landed on a
+    /// closed record.
+    /// </summary>
+    [Fact]
+    public async Task AppendingALine_ToAParentSomebodyElseHasClosed_IsRefused()
+    {
+        var world = await BuildWorldAsync();
+        var (supplyId, lineId) = await OpenAndIssueAsync(world);
+
+        await using var appender = CreateContext();
+
+        // The appender loads the PARENT while it is still Open and holds it -- deliberately without
+        // its lines, so the handler loads those fresh and the only stale thing in play is the parent's
+        // status. Pre-loading the lines too would make a line conflict fire first and this test would
+        // pass for the wrong reason.
+        await appender.CaseSupplies.FirstAsync(s => s.Id == supplyId);
+
+        // Somebody else moves it on underneath, through the ordinary handlers and their own contexts.
+        // Reconciling is enough: it takes the record out of Open, which is the state that makes an
+        // append legal.
+        await AccountAsync(supplyId, lineId);
+        await ReconcileAsync(supplyId);
+
+        var result = await new IssueToCaseCommandHandler(appender, Work(appender)).Handle(
+            new IssueToCaseCommand(supplyId, world.ProductId, 2m), CancellationToken.None);
+
+        Assert.True(result.IsFailure, "the line landed on a record that had already been closed");
+        Assert.Equal("CaseSupply.WrongStatus", result.FirstError.Code);
     }
 
     // ---- 5-8: the queue, the clarification, the dispense and the verification ---------------------

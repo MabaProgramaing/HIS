@@ -8,10 +8,17 @@ using GreenLand.Domain.ValueObjects;
 namespace GreenLand.Application.Tests.Features.Pharmacy;
 
 /// <summary>
-/// The eMAR correction rule (HIS-127), tested on its own because it is the piece every later reader
-/// of administrations has to copy. A recorded outcome is never rewritten, so a correction is a new
-/// row, and the rows carry no linkage column -- the slot <c>(MedicationOrderId, ScheduledAt)</c> is
-/// what identifies them as the same administration.
+/// The eMAR correction rule (HIS-127, extended by HIS-160), tested on its own because it is the piece
+/// every later reader of administrations has to copy. A recorded outcome is never rewritten, so a
+/// correction is a new row.
+///
+/// <para>
+/// <b>Since HIS-160 the link comes first.</b> <c>MedicationAdministration.CorrectsAdministrationId</c>
+/// exists and mirrors <c>LaboratoryResult.CorrectsResultId</c>, so a correction written through
+/// <c>CreateCorrection</c> says what it corrects. The slot <c>(MedicationOrderId, ScheduledAt)</c>
+/// remains the fallback for rows carrying no link — every row written before that column existed —
+/// which is why the inference tests below are unchanged and must stay so.
+/// </para>
 /// </summary>
 public class MedicationProfileCorrectionRuleTests
 {
@@ -96,6 +103,145 @@ public class MedicationProfileCorrectionRuleTests
 
         Assert.Equal(2, AdministrationCorrections.Collapse([one, other]).Count);
     }
+
+    // ---- HIS-160: the link is followed, and the inference above is untouched ----------------------
+
+    [Fact]
+    public void ACorrectionThatSaysWhatItCorrects_IsFollowedByTheLink()
+    {
+        var original = Fact(MedicationAdministrationStatus.Held, At(8, 5));
+        var correction = Linked(original, MedicationAdministrationStatus.Given, At(8, 30));
+
+        var only = Assert.Single(AdministrationCorrections.Collapse([original, correction]));
+
+        Assert.Equal(correction.Id, only.Effective.Id);
+        Assert.True(only.WasCorrected);
+        Assert.Equal(original.Id, Assert.Single(only.Superseded).Id);
+    }
+
+    [Fact]
+    public void ALinkedCorrectionIsFollowed_EvenWhenTheSlotDisagrees()
+    {
+        // The link has to win outright, not merely agree. A correction very often moves the scheduled
+        // time as well -- the slot inference would put these in two different groups, and the dose would
+        // be counted twice.
+        var original = Fact(MedicationAdministrationStatus.Given, At(8, 5), administeredAt: At(8, 0));
+        var correction = Linked(
+            original, MedicationAdministrationStatus.Given, At(9, 0),
+            scheduledAt: new DateTimeOffset(2026, 6, 10, 9, 0, 0, TimeSpan.Zero));
+
+        var only = Assert.Single(AdministrationCorrections.Collapse([original, correction]));
+
+        Assert.Equal(correction.Id, only.Effective.Id);
+        Assert.Equal(1, AdministrationCorrections.DosesGiven([only]));
+    }
+
+    [Fact]
+    public void ACorrectionOfACorrection_ResolvesToOneEvent()
+    {
+        var original = Fact(MedicationAdministrationStatus.Held, At(8, 5));
+        var first = Linked(original, MedicationAdministrationStatus.Given, At(8, 30));
+        var second = Linked(first, MedicationAdministrationStatus.Refused, At(9, 15));
+
+        var only = Assert.Single(AdministrationCorrections.Collapse([original, first, second]));
+
+        Assert.Equal(second.Id, only.Effective.Id);
+        Assert.Equal(2, only.Superseded.Count);
+    }
+
+    [Fact]
+    public void TwoSameInstantDosesWithNoLink_StillCollapse_ExactlyAsBefore()
+    {
+        // The documented trade, preserved for historical rows: two genuinely separate doses booked on one
+        // order at the identical instant, neither saying anything about the other, are still read as one.
+        // Over-counting doses is the dangerous direction, and nothing about HIS-160 changes that for data
+        // written before it.
+        var one = Fact(MedicationAdministrationStatus.Given, At(8, 5), administeredAt: At(8, 0));
+        var other = Fact(MedicationAdministrationStatus.Given, At(8, 6), administeredAt: At(8, 1));
+
+        var only = Assert.Single(AdministrationCorrections.Collapse([one, other]));
+
+        Assert.Equal(1, AdministrationCorrections.DosesGiven([only]));
+    }
+
+    [Fact]
+    public void ADoseAndACorrectionThatLandOnTheSameSlot_StayTwoEvents_BecauseTheLinkSaysSo()
+    {
+        // The half the link buys, and the case the inference could never get right.
+        //
+        // Two doses on one order at different slots: 08:00 and 09:00. The 08:00 one is then corrected,
+        // and the correction moves its scheduled time to 09:00 -- which is routine, because a correction
+        // is usually raised precisely to fix the time. The corrected dose and the genuine 09:00 dose now
+        // occupy the same slot on the same order.
+        //
+        // The slot inference would read those as one administration and count ONE dose given where two
+        // were. The link keeps them apart: the correction belongs to the 08:00 chain, whatever its
+        // scheduled time now says.
+        var eightOClock = Fact(
+            MedicationAdministrationStatus.Given, At(8, 5),
+            administeredAt: At(8, 0), scheduledAt: At(8, 0));
+
+        var nineOClock = Fact(
+            MedicationAdministrationStatus.Given, At(9, 5),
+            administeredAt: At(9, 0), scheduledAt: At(9, 0));
+
+        var correctionOfEight = Linked(
+            eightOClock, MedicationAdministrationStatus.Given, At(9, 30),
+            administeredAt: At(8, 10), scheduledAt: At(9, 0));
+
+        var events = AdministrationCorrections.Collapse([eightOClock, nineOClock, correctionOfEight]);
+
+        Assert.Equal(2, events.Count);
+        Assert.Equal(2, AdministrationCorrections.DosesGiven(events));
+
+        // And the correction, not the original, is the effective row of its own event.
+        var corrected = Assert.Single(events, e => e.Effective.Id == correctionOfEight.Id);
+        Assert.True(corrected.WasCorrected);
+        Assert.Equal(eightOClock.Id, Assert.Single(corrected.Superseded).Id);
+    }
+
+    [Fact]
+    public void TwoUnlinkedChainRootsAtOneSlot_StillCollapse_WhichIsTheDocumentedTrade()
+    {
+        // Deliberately asserting the limit of the fix rather than hiding it. If two rows that say nothing
+        // about each other share a slot, they still read as one administration -- and so do any
+        // corrections hanging off them, because the chain resolves to a root that is itself unlinked and
+        // therefore identified by its slot. The link only separates what actually carries one.
+        var one = Fact(MedicationAdministrationStatus.Held, At(7, 55));
+        var other = Fact(MedicationAdministrationStatus.Held, At(7, 56));
+
+        var a = Linked(one, MedicationAdministrationStatus.Given, At(8, 5));
+        var b = Linked(other, MedicationAdministrationStatus.Given, At(8, 6));
+
+        var only = Assert.Single(AdministrationCorrections.Collapse([one, other, a, b]));
+
+        Assert.Equal(1, AdministrationCorrections.DosesGiven([only]));
+    }
+
+    [Fact]
+    public void TheOrderingRuleIsUnchanged_LatestByAuditTimeNotByAdministeredTime()
+    {
+        // HIS-127's rule, re-asserted because HIS-160 must not disturb it: a correction very often
+        // BACK-DATES the administration time, which is usually why it was raised. Ordering by
+        // AdministeredAt would make the original win.
+        var original = Fact(MedicationAdministrationStatus.Given, At(8, 5), administeredAt: At(8, 0));
+        var correction = Linked(original, MedicationAdministrationStatus.Given, At(9, 0), administeredAt: At(7, 30));
+
+        var only = Assert.Single(AdministrationCorrections.Collapse([original, correction]));
+
+        Assert.Equal(correction.Id, only.Effective.Id);
+        Assert.Equal(At(7, 30), only.Effective.AdministeredAt);
+    }
+
+    private static DateTimeOffset At(int hour, int minute) => new(2026, 6, 10, hour, minute, 0, TimeSpan.Zero);
+
+    /// <summary>A correction that says what it corrects — the shape <c>CreateCorrection</c> produces.</summary>
+    private static AdministrationFact Linked(
+        AdministrationFact corrects, MedicationAdministrationStatus status, DateTimeOffset recordedAt,
+        DateTimeOffset? administeredAt = null, DateTimeOffset? scheduledAt = null) =>
+        new(Guid.NewGuid(), corrects.MedicationOrderId, corrects.MedicationName, corrects.Dose, corrects.Route,
+            scheduledAt ?? corrects.ScheduledAt, administeredAt, Guid.NewGuid(), status, null, recordedAt,
+            corrects.Id);
 }
 
 /// <summary>

@@ -35,6 +35,26 @@ public sealed class MedicationAdministration : AuditableEntity
 
     public string? Notes { get; private set; }
 
+    /// <summary>
+    /// The administration row this one corrects (HIS-160), mirroring
+    /// <see cref="LaboratoryResult.CorrectsResultId"/>.
+    ///
+    /// <para>
+    /// <b>Why this had to exist.</b> A recorded outcome is never rewritten — <c>EnsurePending</c> throws
+    /// once a row has one — so a correction is a <b>new row</b>, and until this column existed the eMAR
+    /// had <b>no linkage of any kind</b>. A correction could only be <em>inferred</em>, from the pair
+    /// <c>(MedicationOrderId, ScheduledAt)</c>, which nothing enforces as unique. The lab result carried
+    /// its link all along; the eMAR guessed.
+    /// </para>
+    ///
+    /// <para>
+    /// Null for every row written before HIS-160 and for an original administration, which corrects
+    /// nothing. <c>AdministrationCorrections</c> prefers the link where it is present and falls back to
+    /// the slot inference where it is not, so historical charts read exactly as they did.
+    /// </para>
+    /// </summary>
+    public Guid? CorrectsAdministrationId { get; private set; }
+
     private MedicationAdministration()
     {
     }
@@ -61,6 +81,44 @@ public sealed class MedicationAdministration : AuditableEntity
             Route = string.IsNullOrWhiteSpace(route) ? null : route.Trim(),
             ScheduledAt = scheduledAt,
             Status = MedicationAdministrationStatus.Scheduled,
+        };
+    }
+
+    /// <summary>
+    /// A correction of this administration: a new row that says so, rather than a second row in the same
+    /// slot that has to be recognised by coincidence (HIS-160). Mirrors
+    /// <c>LaboratoryResult.CreateCorrection</c>.
+    ///
+    /// <para>
+    /// The new row starts <c>Scheduled</c> and carries the same order, medication and slot, so the caller
+    /// records its outcome through the ordinary <see cref="RecordGiven"/> / <see cref="RecordNotGiven"/>
+    /// path. That keeps one way of recording an outcome rather than a second, weaker one — and it is why
+    /// this factory does not take an outcome.
+    /// </para>
+    ///
+    /// <para>
+    /// The chain is followed transitively: a correction of a correction points at the row it directly
+    /// supersedes, and <c>AdministrationCorrections</c> walks to the root.
+    /// </para>
+    /// </summary>
+    public MedicationAdministration CreateCorrection()
+    {
+        if (Status is MedicationAdministrationStatus.Scheduled)
+        {
+            throw new InvalidOperationException(
+                "A scheduled administration has no recorded outcome to correct; record it instead.");
+        }
+
+        return new MedicationAdministration
+        {
+            PatientId = PatientId,
+            MedicationOrderId = MedicationOrderId,
+            MedicationName = MedicationName,
+            Dose = Dose,
+            Route = Route,
+            ScheduledAt = ScheduledAt,
+            Status = MedicationAdministrationStatus.Scheduled,
+            CorrectsAdministrationId = Id,
         };
     }
 

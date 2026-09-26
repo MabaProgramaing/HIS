@@ -13,7 +13,7 @@ namespace GreenLand.API.Controllers.Pharmacy;
 /// </summary>
 [ApiController]
 [Authorize]
-[Route("api/pharmacy/break-glass")]
+[Route("api/v{version:apiVersion}/pharmacy/break-glass")]
 public sealed class PharmacyBreakGlassController(ISender sender) : ControllerBase
 {
     /// <summary>The accesses waiting for somebody to read the reason.</summary>
@@ -53,7 +53,7 @@ public sealed class PharmacyBreakGlassController(ISender sender) : ControllerBas
 /// <summary>Whether pharmacy's messages are moving (spec §51; HIS-099).</summary>
 [ApiController]
 [Authorize]
-[Route("api/pharmacy/diagnostics")]
+[Route("api/v{version:apiVersion}/pharmacy/diagnostics")]
 public sealed class PharmacyDiagnosticsController(ISender sender) : ControllerBase
 {
     [HttpGet]

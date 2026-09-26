@@ -16,7 +16,7 @@ public sealed class ListStaffingPoolsQueryHandler(IApplicationDbContext dbContex
         if (request.IsActive is not null)
             query = query.Where(p => p.IsActive == request.IsActive);
 
-        query = query.OrderBy(p => p.Name);
+        query = query.OrderBy(p => p.Name).ThenBy(p => p.Id);
 
         var totalCount = await query.CountAsync(cancellationToken);
 

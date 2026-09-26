@@ -237,14 +237,25 @@ public sealed class GetDispenseLabelsQueryHandler(
             .Select(l => l.NameEn)
             .FirstOrDefaultAsync(cancellationToken) ?? string.Empty;
 
-        // A compounded item's beyond-use date lives on the released preparation for the same order;
-        // the latest by id (v7, time-ordered), since SQLite cannot order by the timestamp.
-        var beyondUseDate = await dbContext.CompoundedPreparations.AsNoTracking()
+        // A compounded item's beyond-use date lives on the released preparation for the same order, and
+        // this takes the latest one.
+        //
+        // Ordered by PREPARED-AT since HIS-188, not by id. The comment this replaces was right that
+        // UUIDv7 is time-ordered and that SQLite cannot ORDER BY the timestamp -- but the resolution is
+        // one MILLISECOND, and two preparations released for the same order inside one millisecond have
+        // no defined relative order. Where that ordering renders a list it is cosmetic; here it picks the
+        // BEYOND-USE DATE PRINTED ON A MEDICATION LABEL, so the wrong row is a wrong expiry on a dose.
+        //
+        // Sorted in memory, which is the same answer the line ordering below already uses in this file:
+        // the candidate set is the released preparations of one order.
+        var beyondUseDate = (await dbContext.CompoundedPreparations.AsNoTracking()
             .Where(p => p.Status == PreparationStatus.Released
                         && dbContext.CompoundingOrders.Any(o => o.Id == p.CompoundingOrderId && o.PharmacyOrderId == dispense.PharmacyOrderId))
-            .OrderByDescending(p => p.Id)
+            .Select(p => new { p.PreparedAt, p.BeyondUseDate })
+            .ToListAsync(cancellationToken))
+            .OrderByDescending(p => p.PreparedAt)
             .Select(p => p.BeyondUseDate)
-            .FirstOrDefaultAsync(cancellationToken);
+            .FirstOrDefault();
 
         // Every line, in a stable order, so the ordinal on the label is the same each time it is printed.
         // Ordered here by the id's text: .NET compares GUID fields, the databases compare bytes, and the

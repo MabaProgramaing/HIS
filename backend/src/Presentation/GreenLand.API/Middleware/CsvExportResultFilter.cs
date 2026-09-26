@@ -147,7 +147,17 @@ public sealed class CsvExportResultFilter(IAuditService auditService, ICurrentUs
         _ => value.ToString() ?? string.Empty,
     };
 
-    /// <summary>RFC 4180: quote when the value carries a comma, a quote or a line break; double the quotes inside.</summary>
-    public static string Quote(string value) =>
-        value.IndexOfAny([',', '"', '\r', '\n']) >= 0 ? '"' + value.Replace("\"", "\"\"") + '"' : value;
+    /// <summary>
+    /// One cell of the unmapped path, quoted by <see cref="CsvExportWriter.Quote"/>.
+    ///
+    /// <para>
+    /// <b>It delegates rather than implementing the rule again (HIS-193).</b> This method used to be a second
+    /// copy of the RFC 4180 logic, identical to the writer's down to its doc comment -- two copies of a rule
+    /// held together by two comments that happened to match. Both are reached from this same filter:
+    /// <see cref="Serialise"/> hands a row type that has a column map to <see cref="CsvExportWriter.Write"/>,
+    /// and falls back to this path for one that does not. So a fix applied to either alone would have left
+    /// half the export surface emitting unneutralised formulas.
+    /// </para>
+    /// </summary>
+    public static string Quote(string value) => CsvExportWriter.Quote(value);
 }

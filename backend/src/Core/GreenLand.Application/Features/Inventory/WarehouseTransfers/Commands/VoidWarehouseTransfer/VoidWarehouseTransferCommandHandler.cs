@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -83,18 +84,17 @@ public sealed class VoidWarehouseTransferCommandHandler(
         unitOfWork.Repository<WarehouseTransfer>().Update(transfer);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        var lockPairs = itemIds
-            .SelectMany(itemId => new[]
+        // Every lock this void needs, up front and in the fixed order, before any reversal leg is
+        // posted -- via the one shared implementation of the protocol (HIS-162). This handler and the
+        // create path each spelled the sort out by hand; a third handler that did not sort is what
+        // made copying it a fourth time the wrong answer.
+        await concurrencyLock.AcquireAllAsync(
+            itemIds.SelectMany(itemId => new[]
             {
-                (WarehouseId: transfer.SourceWarehouseId, ItemId: itemId),
-                (WarehouseId: transfer.DestinationWarehouseId, ItemId: itemId)
-            })
-            .OrderBy(p => p.WarehouseId)
-            .ThenBy(p => p.ItemId)
-            .ToList();
-
-        foreach (var pair in lockPairs)
-            await concurrencyLock.AcquireAsync(pair.ItemId, pair.WarehouseId, cancellationToken);
+                (ItemId: itemId, WarehouseId: transfer.SourceWarehouseId),
+                (ItemId: itemId, WarehouseId: transfer.DestinationWarehouseId)
+            }),
+            cancellationToken);
 
         foreach (var line in transfer.Lines)
         {

@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { PermissionService, ToastService } from '@greenland/his-shared';
+import { LocationService } from '../locations/location.service';
 import { TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { ShortageBoardPage } from './shortage-board.page';
@@ -58,7 +59,13 @@ describe('ShortageBoardPage (cover columns, HIS-052)', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: ShortageService, useValue: { board: () => of(rows.map((r) => ({ ...r }))) } },
+        {
+          provide: ShortageService,
+          // The projection is a second table on this page now (HIS-170) and needs a location before it
+          // asks for anything; these tests are about the declared-shortage board above it.
+          useValue: { board: () => of(rows.map((r) => ({ ...r }))), projection: () => of(null) },
+        },
+        { provide: LocationService, useValue: { list: () => of([]) } },
         { provide: MedicationService, useValue: { search: () => of([]) } },
         { provide: PermissionService, useValue: { hasPermission: () => true } },
         { provide: ToastService, useValue: { error: jest.fn(), success: jest.fn() } },

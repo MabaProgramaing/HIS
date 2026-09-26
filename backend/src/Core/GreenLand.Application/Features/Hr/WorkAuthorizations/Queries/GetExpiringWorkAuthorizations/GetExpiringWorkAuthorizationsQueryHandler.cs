@@ -22,7 +22,7 @@ public sealed class GetExpiringWorkAuthorizationsQueryHandler(IApplicationDbCont
         var joined =
             from w in query
             join e in dbContext.Employees.AsNoTracking() on w.EmployeeId equals e.Id
-            orderby w.ExpirationDate
+            orderby w.ExpirationDate, w.Id
             select new { w, e };
 
         var totalCount = await joined.CountAsync(cancellationToken);

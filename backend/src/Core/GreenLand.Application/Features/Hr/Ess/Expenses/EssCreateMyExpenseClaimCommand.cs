@@ -22,7 +22,11 @@ public sealed class EssCreateMyExpenseClaimCommandValidator : AbstractValidator<
     }
 }
 
-public sealed class EssCreateMyExpenseClaimCommandHandler(ICurrentEmployeeResolver employeeResolver, IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
+public sealed class EssCreateMyExpenseClaimCommandHandler(
+    ICurrentEmployeeResolver employeeResolver,
+    IUnitOfWork unitOfWork,
+    IApplicationDbContext dbContext,
+    IDocumentNumberGenerator documentNumbers)
     : IRequestHandler<EssCreateMyExpenseClaimCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(EssCreateMyExpenseClaimCommand request, CancellationToken cancellationToken)
@@ -32,8 +36,13 @@ public sealed class EssCreateMyExpenseClaimCommandHandler(ICurrentEmployeeResolv
         if (employeeResult.IsFailure)
             return Result.Failure<Guid>(employeeResult.FirstError);
 
-        var sequence = await dbContext.ExpenseClaims.IgnoreQueryFilters().CountAsync(cancellationToken) + 1;
-        var claimNumber = $"EXP-{sequence:D6}";
+        // Was: ExpenseClaims.IgnoreQueryFilters().CountAsync() + 1, formatted "EXP-{n:D6}" (HIS-224).
+        // Counting rows is worse than the read-then-write IDocumentNumberGenerator was built to replace: two
+        // concurrent claims both count N and both compute N+1, and a soft-deleted row changes the count
+        // without changing the last number issued -- which is why IgnoreQueryFilters was there, and why it
+        // still did not make the number right. The generator increments atomically in one
+        // UPDATE ... RETURNING, and 52 other call sites already use it.
+        var claimNumber = await documentNumbers.GenerateAsync("EXP", cancellationToken);
 
         var command = new CreateExpenseClaimCommand(employeeResult.Value.Id, claimNumber, request.Currency, request.CostCenterId);
 

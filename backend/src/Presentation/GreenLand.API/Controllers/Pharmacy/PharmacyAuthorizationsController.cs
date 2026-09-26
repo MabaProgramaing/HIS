@@ -13,7 +13,7 @@ namespace GreenLand.API.Controllers.Pharmacy;
 /// </summary>
 [ApiController]
 [Authorize]
-[Route("api/pharmacy/authorizations")]
+[Route("api/v{version:apiVersion}/pharmacy/authorizations")]
 public sealed class PharmacyAuthorizationsController(ISender sender) : ControllerBase
 {
     /// <summary>Requests for one order, or the ones the current user raised.</summary>
@@ -44,6 +44,37 @@ public sealed class PharmacyAuthorizationsController(ISender sender) : Controlle
         var result = await sender.Send(new SubmitPharmacyAuthorizationRequestCommand(id), cancellationToken);
         return result.ToActionResult(this);
     }
+
+    /// <summary>
+    /// Sends a submitted request back to the requester for more information. The request stays open and
+    /// can be resubmitted, which makes it a new version.
+    /// </summary>
+    [HttpPost("{id:guid}/return")]
+    public async Task<IActionResult> Return(
+        Guid id, ReturnPharmacyAuthorizationRequestBody body, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new ReturnPharmacyAuthorizationRequestCommand(id, body.Reason), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>The reason the request is going back -- what the requester has to add.</summary>
+    public sealed record ReturnPharmacyAuthorizationRequestBody(string Reason);
+
+    /// <summary>
+    /// Withdraws a request the caller raised. Only the requester may; a reviewer rejects instead.
+    /// </summary>
+    [HttpPost("{id:guid}/cancel")]
+    public async Task<IActionResult> Cancel(
+        Guid id, CancelPharmacyAuthorizationRequestBody body, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new CancelPharmacyAuthorizationRequestCommand(id, body.Reason), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Why the request is being withdrawn -- a cancelled authorization has to be explicable.</summary>
+    public sealed record CancelPharmacyAuthorizationRequestBody(string Reason);
 
     /// <summary>Sets a restriction aside now; the review is raised behind it.</summary>
     [HttpPost("emergency-override")]

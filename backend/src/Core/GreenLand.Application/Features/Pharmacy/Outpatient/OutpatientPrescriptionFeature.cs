@@ -53,6 +53,8 @@ public sealed class OutpatientDispensingPolicyResolver(IApplicationDbContext dbC
             row.FacilityId is null ? "Enterprise" : "Facility");
     }
 }
+[CrossFacilityByDesign(
+    "FacilityId selects WHOSE policy to read, not which rows of a shared list to show. A pharmacist opening another site's configuration is doing configuration, gated by the same permission as the save alongside it.")]
 
 public sealed record GetOutpatientDispensingPolicyQuery(Guid? FacilityId = null)
     : IQuery<Result<OutpatientDispensingPolicyDto>>, IRequirePermission
@@ -67,6 +69,8 @@ public sealed class GetOutpatientDispensingPolicyQueryHandler(IOutpatientDispens
         GetOutpatientDispensingPolicyQuery request, CancellationToken cancellationToken) =>
         Result.Success(await resolver.ResolveAsync(request.FacilityId, cancellationToken));
 }
+[CrossFacilityByDesign(
+    "FacilityId names the facility this record is written FOR, not a filter on a read. Scoping it would silently redirect the write to the caller's own site rather than narrow a result set, which is a different and worse failure than over-disclosure. Who may write for another facility is answered by the permission on this request.")]
 
 public sealed record SaveOutpatientDispensingPolicyCommand(
     Guid? FacilityId,
@@ -291,6 +295,9 @@ internal static class OutpatientPrescriptionReader
 /// Prescriptions for a patient, or the one on an order. The refill history rides along on each, so
 /// the profile screen (HIS-065) needs one call rather than one per prescription.
 /// </summary>
+[CrossFacilityByDesign(
+    "NOT SETTLED (HIS-150). This reads across facilities today and nobody has decided that it should. It is an ordinary read over people, money or analytics, so the likely correct answer is IFacilityScopedReportQuery -- but making that change alters behaviour and is the follow-on, not this classification pass. Counted by FacilityScopeCoverageTests so it cannot be quietly forgotten.",
+    Pending = true)]
 public sealed record OutpatientPrescriptionsQuery(
     Guid? PatientId = null,
     Guid? PharmacyOrderId = null,
@@ -312,7 +319,7 @@ public sealed class OutpatientPrescriptionsQueryValidator : AbstractValidator<Ou
 }
 
 public sealed class OutpatientPrescriptionsQueryHandler(
-    IApplicationDbContext dbContext, IOutpatientDispensingPolicyResolver policies)
+    IApplicationDbContext dbContext, IOutpatientDispensingPolicyResolver policies, IDateTimeProvider clock)
     : IRequestHandler<OutpatientPrescriptionsQuery, Result<IReadOnlyList<OutpatientPrescriptionDto>>>
 {
     public async Task<Result<IReadOnlyList<OutpatientPrescriptionDto>>> Handle(
@@ -329,7 +336,19 @@ public sealed class OutpatientPrescriptionsQueryHandler(
             query = query.Where(p => p.PharmacyOrderId == orderId);
 
         if (request.OpenOnly)
-            query = query.Where(p => p.Status == OutpatientPrescriptionStatus.Active);
+        {
+            // Bounded by the date as well as the status (HIS-210). The sweep advances Active -> Expired
+            // daily, so between runs a prescription whose window closed at midnight would still read
+            // Active and appear here -- an entry guaranteed to refuse at the counter.
+            //
+            // This does NOT make the status a second authority on whether a fill is allowed; it makes the
+            // LIST agree with the authority that already decides that. RefillBlock checks
+            // today > validUntil before it looks at the status at all, so a prescription excluded here
+            // is exactly one the counter would have refused.
+            var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+
+            query = query.Where(p => p.Status == OutpatientPrescriptionStatus.Active && p.ValidUntil >= today);
+        }
 
         // Newest first by validity, then by id: SQLite cannot order by a DateTimeOffset, and
         // ValidFrom is a DateOnly, so this ordering holds on both providers.

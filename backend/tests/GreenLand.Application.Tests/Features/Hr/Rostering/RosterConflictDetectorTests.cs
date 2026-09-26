@@ -145,6 +145,27 @@ public sealed class RosterConflictDetectorTests : IDisposable
         return credential.Id;
     }
 
+    /// <summary>
+    /// A credential whose status is <see cref="CredentialVerificationStatus.Verified"/> and whose expiry date
+    /// is whatever the caller says — including the past. <see cref="CreateCredentialWithStatus"/> cannot
+    /// express that: it hardcodes an expiry of 2030-01-01, which is exactly why nothing covered a lapsed
+    /// credential that still says Verified until HIS-241.
+    /// </summary>
+    private Guid CreateVerifiedCredentialExpiringOn(Guid employeeId, DateOnly expiry)
+    {
+        var credential = Credential.Create(
+            employeeId, CredentialCategory.ProfessionalLicense, $"LIC-{Guid.NewGuid():N}", "Ministry of Health",
+            null, expiry.AddYears(-2), expiry, null, null);
+
+        credential.SubmitForVerification();
+        credential.MarkVerified("QA Officer", DateTimeOffset.UtcNow, "Manual", "Registry", true);
+
+        _fixture.DbContext.Credentials.Add(credential);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+        return credential.Id;
+    }
+
     private Guid CreateEmployeeCompetencyWithStatus(Guid employeeId, CompetencyAssessmentResult status)
     {
         var competency = Competency.Create("VENT", "Ventilator Management", null, CompetencyType.Clinical);
@@ -525,6 +546,64 @@ public sealed class RosterConflictDetectorTests : IDisposable
         var conflicts = await DetectAndGetConflictsOfTypeAsync(periodId, RosterConflictType.InvalidCredential);
 
         Assert.Empty(conflicts);
+    }
+
+    [Fact]
+    public async Task DetectAsync_CredentialLapsedByDateWhileStillSayingVerified_RaisesTheInformationalConflict()
+    {
+        // HIS-241, scope 2. The informational branch listed credentials whose STATUS was
+        // Expired/Suspended/Revoked and never compared ExpiryDate -- so it reported the credentials somebody
+        // had already noticed and pressed a button about, and stayed silent about the ones nobody had.
+        // CredentialVerificationStatus.Expired is only ever set by hand from CredentialsController.
+        var orgUnitId = CreateOrgUnit("OU-CRED-LAPSED");
+        var shiftId = CreateShift("DAY", new TimeOnly(8, 0), new TimeOnly(16, 0), false);
+
+        var date = new DateOnly(2026, 3, 2);
+        var periodId = CreateRosterPeriod(orgUnitId, date, date);
+        var employeeId = CreateEmployee("EMP-CRED-LAPSED", orgUnitId);
+        CreateRosterEntry(periodId, employeeId, shiftId, date);
+
+        CreateVerifiedCredentialExpiringOn(employeeId, DateOnly.FromDateTime(DateTime.UtcNow.Date).AddDays(-30));
+
+        var conflicts = await DetectAndGetConflictsOfTypeAsync(periodId, RosterConflictType.InvalidCredential);
+
+        var conflict = Assert.Single(conflicts);
+
+        // Informational, not blocking: this credential is not mandatory for the job, and the severity
+        // boundary is untouched by HIS-241.
+        Assert.Equal(RosterConflictSeverity.Information, conflict.Severity);
+
+        // The message names WHICH of the two kinds it is, and the second half is HR's cue to mark it
+        // expired -- the only way that status ever changes.
+        Assert.Contains("expired on", conflict.Description, StringComparison.Ordinal);
+        Assert.Contains("still recorded as Verified", conflict.Description, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task DetectAsync_MandatoryCredentialLapsedByDate_IsBlockingOnly_AndNeverAlsoInformational()
+    {
+        // The reason the widening above is safe, and the comment that made it worth checking: the
+        // informational branch "excludes categories already reported above to avoid a contradictory
+        // Blocking+Information pair for the same underlying gap". That exclusion is by CATEGORY across every
+        // required category of the employee, so a date-lapsed MANDATORY credential is skipped there and
+        // reported once, as Blocking -- which is what this asserts. Widening the query by date could have
+        // reintroduced exactly the pair the comment guards against, and does not.
+        CreateJobCredentialRequirementRule("ICU-RN", CredentialCategory.ProfessionalLicense);
+
+        var orgUnitId = CreateOrgUnit("OU-CRED-LAPSED-MANDATORY");
+        var shiftId = CreateShift("DAY", new TimeOnly(8, 0), new TimeOnly(16, 0), false);
+
+        var date = new DateOnly(2026, 3, 2);
+        var periodId = CreateRosterPeriod(orgUnitId, date, date);
+        var employeeId = CreateEmployee("EMP-CRED-LAPSED-MANDATORY", orgUnitId);
+        CreateRosterEntry(periodId, employeeId, shiftId, date);
+
+        CreateVerifiedCredentialExpiringOn(employeeId, DateOnly.FromDateTime(DateTime.UtcNow.Date).AddDays(-1));
+
+        var conflicts = await DetectAndGetConflictsOfTypeAsync(periodId, RosterConflictType.InvalidCredential);
+
+        var conflict = Assert.Single(conflicts);
+        Assert.Equal(RosterConflictSeverity.Blocking, conflict.Severity);
     }
 
     public void Dispose() => _fixture.Dispose();

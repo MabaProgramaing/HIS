@@ -1,0 +1,44 @@
+@use '../shared/pharmacy-page' as page;
+
+.supply {
+  @include page.card;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  min-width: 0;
+  padding: var(--gl-space-4);
+}
+
+.supply__title {
+  margin: 0;
+  font-size: var(--gl-font-size-lg);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.supply__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+}
+
+.supply__row {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+}
+
+// The lead cell takes the slack so the tags stay together at the end of the row.
+.supply__lead {
+  flex: 1;
+  min-width: 8rem;
+  font-weight: var(--gl-font-weight-medium);
+}
+
+.supply__muted {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}

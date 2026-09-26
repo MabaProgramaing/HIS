@@ -179,6 +179,8 @@ public sealed record CompleteSupplierReturnCommand(Guid Id) : ICommand<Result>, 
 
     public string EntityName => "SupplierReturn";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.SupplierReturn;
@@ -214,8 +216,12 @@ public sealed class CompleteSupplierReturnCommandHandler(
 
         // Check every line against the bucket it claims to leave before moving any of them: a return
         // that half-ships would leave the paperwork saying one thing and the ledger another.
-        foreach (var line in supplierReturn.Lines)
+        foreach (var line in supplierReturn.Lines.InLockOrder(l => (l.ItemId, supplierReturn.WarehouseId)))
         {
+            // Locks are taken in the one canonical order (HIS-183): one warehouse here, so the order is by item. Two concurrent callers
+            // walking the same lines in different sequences could otherwise each hold the lock the
+            // other needs. Transaction-scoped locks are never released mid-loop, so a fixed sequence
+            // is all that is required -- the acquisition stays where it was.
             await concurrencyLock.AcquireAsync(line.ItemId, supplierReturn.WarehouseId, cancellationToken);
 
             var held = await dbContext.StockBalances.AsNoTracking()
@@ -282,6 +288,8 @@ public sealed record CancelSupplierReturnCommand(Guid Id) : ICommand<Result>, IR
     public string PermissionCode => "inventory:supplier-returns:write";
 
     public string EntityName => "SupplierReturn";
+
+    public string? EntityId => Id.ToString();
 
     public Guid DocumentId => Id;
 

@@ -68,10 +68,9 @@ public sealed class PharmacyOutboxInSameTransactionTests : IDisposable
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
         services.AddDbContext<ApplicationDbContext>((sp, options) => options
             .UseSqlite(_connection)
-            .AddInterceptors(
-                sp.GetRequiredService<OutboxSavingChangesInterceptor>(),
-                _saves,
-                sp.GetRequiredService<DispatchDomainEventsInterceptor>()));
+            // The production roster (HIS-228), from this container. The counter is appended last: it records
+            // what the outbox interceptor staged.
+            .AddInterceptors(InterceptorRoster.Production(sp).And(_saves)));
         AddOutboxHandlers(services);
 
         _provider = services.BuildServiceProvider();
@@ -123,6 +122,11 @@ public sealed class PharmacyOutboxInSameTransactionTests : IDisposable
         db.AddRange(concept, product);
         db.SaveChanges();
         var line = DispenseLine.Create(earlier.Id, concept.Id, product.Id, item.Id, 10m, lot.Id);
+
+        // HIS-228: the whole 10 from the one lot. This line named a lot and allocated nothing, which
+        // DispenseLineAllocationGuardInterceptor refuses outright -- the fixture only ever saved it because
+        // it ran without that guard. A single lot is one share.
+        line.AllocateLots([new LotShare(lot.Id, 10m, 1, "LOT-A", new DateOnly(2027, 1, 31))]);
         db.Add(line);
 
         var recall = ProductRecall.Create(_ => "REC-1", item.Id, RecallSource.Supplier, RecallClassification.ClassII, "Contamination", DateTimeOffset.UtcNow);

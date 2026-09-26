@@ -56,7 +56,7 @@ public static class IdentitySeeder
         ("admin:audit:read", "Read the security audit trail.")
     ];
 
-    private static readonly (string Code, string Description)[] EmrPermissions =
+    internal static readonly (string Code, string Description)[] EmrPermissions =
     [
         ("emr:reference-data:read", "Use clinical reference lookups (autocomplete) in EMR forms."),
         ("emr:reference-data:manage", "Administer clinical catalogs and definition masters."),
@@ -98,6 +98,7 @@ public static class IdentitySeeder
         ("emr:patient-merge:review", "Approve or reject patient merge requests."),
         ("emr:patient-merge:execute", "Execute an approved patient merge."),
         ("emr:patients:read", "View patient demographics and search patients."),
+        ("emr:patients:restricted:read", "Open the chart of a patient classified Sensitive or Restricted, and see their details in patient search and the command palette -- a separate tier from the blanket emr:patients:read (HIS-149). Without it those patients still appear, redacted, rather than vanishing from search."),
         ("emr:patients:write", "Create and update patient demographics."),
         ("emr:encounters:read", "View clinical encounters."),
         ("emr:encounters:write", "Open, complete, and cancel clinical encounters."),
@@ -331,8 +332,6 @@ public static class IdentitySeeder
         ("hr:compliance-exceptions:write", "Create and revoke compliance exceptions."),
         ("hr:service-breaks:read", "View an employee's recorded service breaks."),
         ("hr:service-breaks:write", "Record and close an employee's service breaks."),
-        ("hr:workflows:manage", "Configure Generic Workflow Engine definitions, reassign steps, and trigger SLA evaluation."),
-        ("hr:workflows:access", "Decide workflow steps assigned to you, delegate your approvals, and view your pending approvals."),
         ("hr:business-rules:manage", "Configure Business Rule Engine definitions."),
         ("hr:integration-hub:read", "View the Integration Hub message log (event-driven HR integration audit trail, spec §137)."),
         ("hr:facility-bank-accounts:read", "View facility bank accounts (spec §129 multi-hospital bank account variance)."),
@@ -640,6 +639,7 @@ public static class IdentitySeeder
         ("pharmacy:authorizations:read", "View non-formulary, restricted-medication, formulary-change and emergency-override requests and where they stand."),
         ("pharmacy:authorizations:request", "Raise a request for a decision outside pharmacy -- a non-formulary medicine, a restricted one, or a change to the formulary."),
         ("pharmacy:authorizations:emergency-override", "Set a medication restriction aside now, with a mandatory reason and a review raised after the fact."),
+        ("pharmacy:authorizations:return", "Send an authorization request back to the requester for more information. Not a denial: the request stays open and is resubmitted as a new version."),
         ("pharmacy:pickup:read", "View the outpatient pickup queue: who is waiting, for what, and what is ready."),
         ("pharmacy:pickup:board", "Read the waiting-area board -- ticket numbers and readiness only, no patient details."),
         ("pharmacy:pickup:manage", "Issue and call pickup ticket numbers."),
@@ -701,8 +701,23 @@ public static class IdentitySeeder
     /// </summary>
     internal static readonly (string Name, string Description, string[] PermissionCodes)[] BaselineRoles =
     [
-        ("Employee", "Baseline self-service access for every employee with a linked account.", ["module:hr", "hr:ess:access", "hr:workflows:access"]),
-        ("Manager", "Adds Manager Self-Service access on top of the baseline Employee role.", ["module:hr", "hr:ess:access", "hr:mss:access", "hr:workflows:access"]),
+        // The four workflow codes are the ones the personal-inbox handlers actually require, and they
+        // replace "hr:workflows:access" (HIS-222). That code described exactly these capabilities --
+        // "decide workflow steps assigned to you, delegate your approvals, and view your pending
+        // approvals" -- and was enforced NOWHERE, while every handler behind those words is gated on
+        // workflow:*. So both baseline roles read as though they granted the inbox and granted nothing:
+        // no seeded role held a single workflow:tasks code, and only Administrator (who holds everything
+        // by construction) could list, claim, decide, complete or comment on a task assigned to them.
+        //
+        // Deliberately NOT included: workflow:instances:* and any definitions code. Those are authoring
+        // and administrative -- starting or cancelling an instance, publishing a definition -- and the
+        // retired code never claimed them. Self-service means acting on what is assigned to you.
+        ("Employee", "Baseline self-service access for every employee with a linked account.",
+            ["module:hr", "hr:ess:access",
+             "workflow:tasks:read", "workflow:tasks:act", "workflow:delegations:manage", "workflow:notifications:read"]),
+        ("Manager", "Adds Manager Self-Service access on top of the baseline Employee role.",
+            ["module:hr", "hr:ess:access", "hr:mss:access",
+             "workflow:tasks:read", "workflow:tasks:act", "workflow:delegations:manage", "workflow:notifications:read"]),
 
         // Not automatically granted to anyone (spec §90 role model, §51 representative role list): these
         // exist only so an administrator can assign them to real payroll/finance staff, which is what lets
@@ -907,7 +922,7 @@ public static class IdentitySeeder
              "pharmacy:pickup:read", "pharmacy:pickup:board", "pharmacy:pickup:manage", "pharmacy:pickup:handover",
              "pharmacy:counseling:read", "pharmacy:counseling:record",
              "pharmacy:authorizations:read", "pharmacy:authorizations:request",
-             "pharmacy:authorizations:emergency-override",
+             "pharmacy:authorizations:emergency-override", "pharmacy:authorizations:return",
              "pharmacy:high-alert:read", "pharmacy:cds:read",
              "pharmacy:dose-calculations:read", "pharmacy:dose-calculations:record",
              "pharmacy:stewardship:read", "pharmacy:stewardship:record",
@@ -1001,6 +1016,7 @@ public static class IdentitySeeder
              "pharmacy:pickup:read", "pharmacy:pickup:board",
              "pharmacy:counseling:read", "pharmacy:counseling:govern",
              "pharmacy:authorizations:read", "pharmacy:authorizations:request",
+             "pharmacy:authorizations:return",
              "pharmacy:high-alert:read", "pharmacy:high-alert:govern",
              "pharmacy:cds:read", "pharmacy:cds:govern",
              "pharmacy:dose-calculations:read", "pharmacy:parameter-policy:govern",
@@ -1029,6 +1045,22 @@ public static class IdentitySeeder
     /// PharmacyRoleModelTests asserts every pharmacy code is either reachable from a baseline role
     /// or listed here.
     /// </summary>
+    /// <summary>
+    /// Every permission this seeder creates, in one place so it can be checked (HIS-202).
+    ///
+    /// <para>
+    /// It was an inline <c>Concat</c> chain inside the seeding method, which meant a guard asserting that
+    /// every demanded permission exists would have had to write the chain out a second time -- and a second
+    /// copy of a list is a list that can disagree with the first. <c>GetPharmacyStatusForPatientQuery</c>
+    /// demanded <c>emr:medication-orders:read</c>, a code nothing here creates, and was therefore 403 for
+    /// every user including Administrator; <c>DemandedPermissionCodeSeedingTests</c> is what makes that
+    /// impossible to merge again, and it reads this property.
+    /// </para>
+    /// </summary>
+    internal static IEnumerable<(string Code, string Description)> PermissionCatalog =>
+        ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions).Concat(HrPermissions).Concat(InventoryPermissions)
+            .Concat(BillingPermissions).Concat(AuditLogPermissions).Concat(WorkflowPermissions).Concat(PharmacyPermissions);
+
     internal static readonly string[] IntentionallyUnassignedPharmacyPermissions =
     [
         // Verifying an order although a required patient parameter is stale (HIS-055): a documented
@@ -1144,6 +1176,32 @@ public static class IdentitySeeder
     private static bool IsRestrictedFromAdministrator(string permissionCode) =>
         RestrictedFromAdministratorPermissionPrefixes.Any(prefix => permissionCode.StartsWith(prefix + ":", StringComparison.Ordinal));
 
+    /// <summary>
+    /// Codes this seeder once declared and no longer does. **Dropping an entry from the catalogue arrays
+    /// does not, on its own, undo anything** -- this seeder only ever adds what is missing, so a database
+    /// any previous startup touched keeps the row and every <c>RolePermissions</c> link pointing at it.
+    /// The result would be a permission nobody can find in the catalogue still being granted by a role,
+    /// which is worse than the promise it replaced.
+    ///
+    /// <para>
+    /// So retirement is explicit, and the list is deliberately a list rather than "anything not in
+    /// <c>PermissionCatalog</c>": that rule would delete a code a future array has not been merged in yet,
+    /// and it would give no reader any idea why a row vanished.
+    /// </para>
+    /// </summary>
+    // internal, not private, for consistency with PermissionCatalog and BaselineRoles beside it (HIS-215):
+    // the two InternalsVisibleTo projects can read every other seeded array, and a retirement list that
+    // only the seeder can see is the one piece of the catalogue no guard could ever assert against.
+    internal static readonly string[] RetiredPermissionCodes =
+    [
+        // HIS-222. Both were declared in HrPermissions and enforced in no backend handler, no controller
+        // and no frontend route -- a namespace migration moved enforcement onto workflow:* and left the
+        // grants behind. "hr:workflows:access" was granted to Employee and Manager, which is the lockout
+        // this task fixes; "hr:workflows:manage" was granted to no role at all and so was wholly inert.
+        "hr:workflows:access",
+        "hr:workflows:manage",
+    ];
+
     public static async Task SeedAsync(
         ApplicationDbContext dbContext,
         IPasswordHasher passwordHasher,
@@ -1152,10 +1210,8 @@ public static class IdentitySeeder
         CancellationToken cancellationToken = default)
     {
         var existingCodes = await dbContext.Permissions.Select(p => p.Code).ToListAsync(cancellationToken);
-        var catalog = ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions).Concat(HrPermissions).Concat(InventoryPermissions)
-            .Concat(BillingPermissions).Concat(AuditLogPermissions).Concat(WorkflowPermissions).Concat(PharmacyPermissions);
 
-        var missingPermissions = catalog
+        var missingPermissions = PermissionCatalog
             .Where(p => !existingCodes.Contains(p.Code))
             .Select(p => Permission.Create(p.Code, p.Description))
             .ToList();
@@ -1188,6 +1244,39 @@ public static class IdentitySeeder
         // codes from Administrator, not just stop adding new ones.
         foreach (var permission in administrator.Permissions.Where(p => IsRestrictedFromAdministrator(p.Code)).ToList())
             administrator.RemovePermission(permission.Id);
+
+        // Idempotent retirement, the same self-correction shape as the IsRestrictedFromAdministrator loop
+        // just above: the seeder runs on every startup, so a database seeded before a code was retired
+        // must actually lose it here. The role links go first -- the permission row is the principal end
+        // of the many-to-many, and removing it while a link still points at it is a foreign-key error,
+        // not a silent no-op.
+        var retiredPermissions = allPermissions
+            .Where(p => RetiredPermissionCodes.Contains(p.Code, StringComparer.Ordinal))
+            .ToList();
+
+        if (retiredPermissions.Count > 0)
+        {
+            var retiredIds = retiredPermissions.Select(p => p.Id).ToHashSet();
+
+            // Every role, not only the baseline ones: an administrator may have assigned a retired code
+            // to a role of their own through the role editor, and that link has to go too.
+            var rolesHoldingRetired = await dbContext.Roles
+                .Include(r => r.Permissions)
+                .ToListAsync(cancellationToken);
+
+            foreach (var role in rolesHoldingRetired)
+            {
+                foreach (var retiredId in retiredIds)
+                    role.RemovePermission(retiredId);
+            }
+
+            // Remove, not delete: AuditableEntitySaveChangesInterceptor turns this into IsDeleted = true
+            // and the global soft-delete filter hides it from every query, including the existingCodes
+            // read at the top of the next startup -- so nothing re-adds it either.
+            dbContext.Permissions.RemoveRange(retiredPermissions);
+
+            allPermissions = allPermissions.Except(retiredPermissions).ToList();
+        }
 
         var permissionsByCode = allPermissions.ToDictionary(p => p.Code);
 

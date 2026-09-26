@@ -250,7 +250,7 @@ const FORMULARY_STATUSES: FormularyStatus[] = [
               <td>{{ entry.effectiveFrom }}</td>
               <td>{{ entry.reviewDate || '—' }}</td>
               <td>
-                <p-button icon="pi pi-history" [text]="true" (onClick)="showHistory(entry)" />
+                <p-button icon="pi pi-history" [text]="true" [ariaLabel]="'formulary.historyTitle' | translate" (onClick)="showHistory(entry)" />
               </td>
             </tr>
           </ng-template>

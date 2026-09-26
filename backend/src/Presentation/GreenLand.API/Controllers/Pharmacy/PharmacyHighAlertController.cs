@@ -14,7 +14,7 @@ namespace GreenLand.API.Controllers.Pharmacy;
 /// </summary>
 [ApiController]
 [Authorize]
-[Route("api/pharmacy/high-alert")]
+[Route("api/v{version:apiVersion}/pharmacy/high-alert")]
 public sealed class PharmacyHighAlertController(ISender sender) : ControllerBase
 {
     [HttpGet("policies")]

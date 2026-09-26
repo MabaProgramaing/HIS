@@ -1,5 +1,6 @@
 using System.Reflection;
 using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Models;
 using GreenLand.Domain.Common;
 using GreenLand.Domain.Entities.Billing;
 using GreenLand.Domain.Entities.Emr;
@@ -11,6 +12,7 @@ using GreenLand.Domain.Entities.Shared;
 using GreenLand.Domain.Entities.Workflow;
 using GreenLand.Persistence.Interceptors;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace GreenLand.Persistence;
 
@@ -1094,8 +1096,85 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
         }
     }
 
+    // The interface path goes through the override below, not straight to base: translating in one place
+    // and bypassing it in the other is how half a codebase ends up reporting 500s.
     async Task<int> IApplicationDbContext.SaveChangesAsync(CancellationToken cancellationToken) =>
-        await base.SaveChangesAsync(cancellationToken);
+        await SaveChangesAsync(cancellationToken);
 
     void IApplicationDbContext.DetachAllTracked() => ChangeTracker.Clear();
+
+    /// <summary>
+    /// Turns a provider unique violation into <see cref="UniqueConstraintViolationException"/> (HIS-224).
+    ///
+    /// <para>
+    /// <b>Here rather than in a handler</b>, because every write goes through it: two endpoints numbered
+    /// documents by counting rows, and when that produced a duplicate the caller got a raw
+    /// <c>DbUpdateException</c> and a 500. Fixing the numbering without fixing the reporting would have left
+    /// the next duplicate — a hand-entered claim number, a re-used code — just as silent.
+    /// </para>
+    ///
+    /// <para>
+    /// Both save paths are covered. The synchronous one is what most test seeding uses, and a duplicate is a
+    /// duplicate whichever way it was written.
+    /// </para>
+    /// </summary>
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await base.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (IsUniqueViolation(exception))
+        {
+            throw new UniqueConstraintViolationException(exception);
+        }
+    }
+
+    public override int SaveChanges()
+    {
+        try
+        {
+            return base.SaveChanges();
+        }
+        catch (DbUpdateException exception) when (IsUniqueViolation(exception))
+        {
+            throw new UniqueConstraintViolationException(exception);
+        }
+    }
+
+    /// <summary>
+    /// <b>EF Core exposes no portable "this was a unique violation" signal</b>, so this reads the provider
+    /// exception underneath — and the two arms are deliberately unlike each other.
+    ///
+    /// <para>
+    /// PostgreSQL is a <b>typed</b> check: Npgsql is a real reference of this project, so
+    /// <c>PostgresException.SqlState</c> against <c>23505</c> is exact and needs no string matching.
+    /// </para>
+    ///
+    /// <para>
+    /// SQLite is matched by <b>type name and message</b>, because <c>Microsoft.Data.Sqlite</c> is a test-only
+    /// dependency that production deliberately does not reference — adding it to ship a type check would pull
+    /// a second database driver into the deployed application to serve a test fixture. Its wording
+    /// (<c>"UNIQUE constraint failed"</c>) is fixed in SQLite's own C source and is not localised, which is
+    /// what makes the match safe enough to rely on. HIS-223 met the same two-provider problem and chose a
+    /// read over a caught exception precisely to avoid this; here there is nothing to read, so the honest
+    /// option is to match and say so.
+    /// </para>
+    /// </summary>
+    private static bool IsUniqueViolation(DbUpdateException exception)
+    {
+        for (var inner = exception.InnerException; inner is not null; inner = inner.InnerException)
+        {
+            if (inner is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+                return true;
+
+            if (inner.GetType().FullName == "Microsoft.Data.Sqlite.SqliteException"
+                && inner.Message.Contains("UNIQUE constraint failed", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

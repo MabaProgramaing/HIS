@@ -31,7 +31,10 @@ public sealed record AdministrationFact(
     Guid? AdministeredBy,
     MedicationAdministrationStatus Status,
     string? NotGivenReason,
-    DateTimeOffset RecordedAt);
+    DateTimeOffset RecordedAt,
+    /// <summary>The row this one corrects, when it says so (HIS-160). Null for originals and for every
+    /// row written before that column existed.</summary>
+    Guid? CorrectsAdministrationId = null);
 
 /// <summary>One administration event: the row that counts, and the rows it superseded.</summary>
 public sealed record AdministrationEvent(AdministrationFact Effective, IReadOnlyList<AdministrationFact> Superseded)
@@ -50,28 +53,64 @@ public sealed record AdministrationEvent(AdministrationFact Effective, IReadOnly
 /// </para>
 ///
 /// <para>
-/// <b>How the correction is identified, and the honest limitation:</b> unlike
-/// <see cref="LaboratoryResult"/>, which carries an explicit <c>CorrectsResultId</c>, the eMAR row has
-/// <b>no linkage column at all</b>. So the correction cannot be followed by a pointer and is instead
-/// identified by the administration event it belongs to -- the pair
-/// <c>(MedicationOrderId, ScheduledAt)</c>, which is the scheduled dose slot the rows are both about.
-/// Nothing in the schema enforces that pair as unique, which is precisely how the second row is
-/// representable. Within a slot the <b>latest row that carries an outcome</b> wins; if none has an
-/// outcome yet the slot is simply still scheduled.
+/// <b>How the correction is identified, since HIS-160: the link first, the slot only as a fallback.</b>
+/// <see cref="MedicationAdministration.CorrectsAdministrationId"/> now exists and mirrors
+/// <see cref="LaboratoryResult.CorrectsResultId"/>, so a correction written through
+/// <c>CreateCorrection</c> <b>says</b> what it corrects and is followed by a pointer, transitively —
+/// a correction of a correction resolves to the same root.
 /// </para>
 ///
 /// <para>
-/// A consequence worth stating out loud: two genuinely separate doses scheduled at the identical
-/// instant on the same order would be collapsed into one. That is the deliberate trade -- a schedule
-/// that books one order twice at the same second is not a thing the eMAR produces, whereas
-/// corrections are routine, and over-counting doses in a medication profile is the dangerous
-/// direction of the two errors.
+/// <b>The inference is kept for rows that carry no link</b>, which is every row written before HIS-160.
+/// Those are still identified by the pair <c>(MedicationOrderId, ScheduledAt)</c> — the scheduled dose
+/// slot both rows are about. Nothing in the schema enforces that pair as unique, which is precisely how
+/// the second row was representable in the first place. Within a group the <b>latest row that carries an
+/// outcome</b> wins; if none has an outcome yet the slot is simply still scheduled.
+/// </para>
+///
+/// <para>
+/// <b>The trade the inference makes, now confined to unlinked rows:</b> two genuinely separate doses
+/// scheduled at the identical instant on the same order are collapsed into one. That remains the
+/// deliberate choice for historical data — a schedule that books one order twice at the same second is
+/// not a thing the eMAR produces, whereas corrections are routine, and over-counting doses in a
+/// medication profile is the dangerous direction of the two errors. **Two such doses that each carry a
+/// distinct link are no longer collapsed**, because they now say they are separate.
+/// </para>
+///
+/// <para>
+/// The ordering rule is unchanged and must stay so: the latest row is the latest by <b>audit
+/// <c>CreatedAt</c></b>, deliberately not by <c>AdministeredAt</c>, because a correction very often
+/// back-dates the administration time — which is usually why it was raised.
 /// </para>
 /// </summary>
 public static class AdministrationCorrections
 {
-    public static IReadOnlyList<AdministrationEvent> Collapse(IEnumerable<AdministrationFact> rows) =>
-        rows.GroupBy(r => (r.MedicationOrderId, r.ScheduledAt))
+    public static IReadOnlyList<AdministrationEvent> Collapse(IEnumerable<AdministrationFact> rows)
+    {
+        var all = rows as IReadOnlyList<AdministrationFact> ?? rows.ToList();
+        var byId = all.ToDictionary(r => r.Id);
+
+        // A row that says what it corrects is grouped with what it corrects, following the chain to its
+        // root; a row that says nothing falls back to its dose slot. The visited set is not paranoia --
+        // a cycle would otherwise hang the medication profile, and nothing in the schema prevents one.
+        object KeyOf(AdministrationFact row)
+        {
+            var current = row;
+            var visited = new HashSet<Guid> { current.Id };
+
+            while (current.CorrectsAdministrationId is { } parentId
+                   && byId.TryGetValue(parentId, out var parent)
+                   && visited.Add(parentId))
+            {
+                current = parent;
+            }
+
+            return current.CorrectsAdministrationId is null
+                ? (current.MedicationOrderId, current.ScheduledAt)
+                : current.Id;
+        }
+
+        return all.GroupBy(KeyOf)
             .Select(slot =>
             {
                 var newestFirst = slot
@@ -88,6 +127,7 @@ public static class AdministrationCorrections
             })
             .OrderByDescending(e => e.Effective.ScheduledAt)
             .ToList();
+    }
 
     /// <summary>Doses actually given -- counted from the effective rows, never from the row count.</summary>
     public static int DosesGiven(IEnumerable<AdministrationEvent> events) =>
@@ -325,6 +365,7 @@ public sealed class GetMedicationProfileCompletenessQueryHandler(
             {
                 a.Id, a.MedicationOrderId, a.MedicationName, a.Dose, a.Route, a.ScheduledAt,
                 a.AdministeredAt, a.AdministeredBy, a.Status, a.NotGivenReason, a.CreatedAt,
+                a.CorrectsAdministrationId,
                 Nurse = dbContext.AppUsers.Where(u => u.Id == a.AdministeredBy)
                     .Select(u => u.Name.FirstName + " " + u.Name.LastName).FirstOrDefault(),
             })
@@ -337,7 +378,8 @@ public sealed class GetMedicationProfileCompletenessQueryHandler(
 
         var events = AdministrationCorrections.Collapse(administrationRows.Select(a => new AdministrationFact(
             a.Id, a.MedicationOrderId, a.MedicationName, a.Dose, a.Route, a.ScheduledAt,
-            a.AdministeredAt, a.AdministeredBy, a.Status, a.NotGivenReason, a.CreatedAt)));
+            a.AdministeredAt, a.AdministeredBy, a.Status, a.NotGivenReason, a.CreatedAt,
+            a.CorrectsAdministrationId)));
 
         var administrations = events.Select(e => new ProfileAdministrationDto(
             e.Effective.Id, e.Effective.MedicationOrderId, e.Effective.MedicationName, e.Effective.Dose, e.Effective.Route,

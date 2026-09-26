@@ -4,6 +4,8 @@ using GreenLand.Application.Features.Hr.CostCenters.DTOs;
 
 namespace GreenLand.Application.Features.Hr.CostCenters.Queries.ListCostCenters;
 
+[CrossFacilityByDesign(
+    "Admin-managed master data keyed by facility. An HR administrator configuring the estate needs to see every site's, and FacilityId is the selector for which site is being configured rather than a filter concealing the others.")]
 public sealed record ListCostCentersQuery(
     Guid? FacilityId = null,
     string? Search = null,

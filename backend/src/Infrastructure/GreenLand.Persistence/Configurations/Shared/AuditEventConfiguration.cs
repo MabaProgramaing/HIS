@@ -25,5 +25,10 @@ public sealed class AuditEventConfiguration : IEntityTypeConfiguration<AuditEven
         builder.HasIndex(e => e.ActorUserId);
         builder.HasIndex(e => e.SubjectUserId);
         builder.HasIndex(e => e.PatientId);
+
+        // Indexed because the question it answers is a lookup, not a scan: "what else happened in
+        // this session" is the first thing asked after a suspicious row, and revoking the session is
+        // the action that follows (HIS-153).
+        builder.HasIndex(e => e.SessionId);
     }
 }

@@ -30,7 +30,7 @@ public sealed class ListStaffingStandardsQueryHandler(IApplicationDbContext dbCo
             from s in query
             join u in dbContext.OrgUnits.AsNoTracking() on s.OrgUnitId equals u.Id
             join j in dbContext.Jobs.AsNoTracking() on s.JobId equals j.Id
-            orderby u.Name, j.Name
+            orderby u.Name, j.Name, s.Id
             select new StaffingStandardDto(
                 s.Id, s.OrgUnitId, u.Name, s.JobId, j.Name, s.MetricType.ToString(), s.WorkloadUnitsPerStaff,
                 s.EffectiveFrom, s.EffectiveTo, s.IsActive, s.CreatedAt);

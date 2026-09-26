@@ -40,7 +40,7 @@ public class ListGoodsReceiptsQueryHandlerTests : IDisposable
         var po = PurchaseOrder.Create(poNumber, _supplierId, _warehouseId);
         po.AddLine(_itemId, quantity);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
 
         _fixture.DbContext.PurchaseOrders.Add(po);
         _fixture.DbContext.SaveChanges();

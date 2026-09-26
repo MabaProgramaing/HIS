@@ -31,6 +31,23 @@ public sealed class UserPreferencesController(ISender sender) : ControllerBase
         var result = await sender.Send(new SetMyUiPreferencesCommand(request.Theme, request.Density), cancellationToken);
         return result.ToActionResult(this);
     }
+
+    /// <summary>The caller's own preferred language (HIS-230). Blank clears it back to no preference.</summary>
+    [HttpGet("language")]
+    public async Task<IActionResult> GetLanguage(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetMyPreferredLanguageQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("language")]
+    public async Task<IActionResult> SetLanguage([FromBody] SetUserLanguageRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SetMyPreferredLanguageCommand(request.PreferredLanguage), cancellationToken);
+        return result.ToActionResult(this);
+    }
 }
 
 public sealed record SetUiPreferencesRequest(string Theme, string Density);
+
+public sealed record SetUserLanguageRequest(string? PreferredLanguage);

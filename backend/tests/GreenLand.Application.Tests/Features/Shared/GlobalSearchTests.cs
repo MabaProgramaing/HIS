@@ -26,8 +26,8 @@ public class GlobalSearchTests : IDisposable
             new GoodsReceiptSearchProvider(_fixture.DbContext),
             new SupplierSearchProvider(_fixture.DbContext),
             new MedicationSearchProvider(_fixture.DbContext),
-            new PharmacyOrderSearchProvider(_fixture.DbContext),
-            new PatientMedicationProfileSearchProvider(_fixture.DbContext),
+            new PharmacyOrderSearchProvider(_fixture.DbContext, new FakeCurrentUserService()),
+            new PatientMedicationProfileSearchProvider(_fixture.DbContext, new FakeCurrentUserService()),
         ],
         _currentUser);
 

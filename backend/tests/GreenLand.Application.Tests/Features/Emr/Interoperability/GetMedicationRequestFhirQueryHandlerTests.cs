@@ -28,7 +28,7 @@ public class GetMedicationRequestFhirQueryHandlerTests : IDisposable
         _fixture.DbContext.MedicationOrders.Add(order);
         _fixture.DbContext.SaveChanges();
 
-        var handler = new GetMedicationRequestFhirQueryHandler(_fixture.DbContext);
+        var handler = new GetMedicationRequestFhirQueryHandler(_fixture.DbContext, new FakeAuditService(), new FakeCurrentUserService());
         var result = await handler.Handle(new GetMedicationRequestFhirQuery(order.Id), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -43,7 +43,7 @@ public class GetMedicationRequestFhirQueryHandlerTests : IDisposable
     [Fact]
     public async Task Handle_WithUnknownOrder_ReturnsNotFound()
     {
-        var handler = new GetMedicationRequestFhirQueryHandler(_fixture.DbContext);
+        var handler = new GetMedicationRequestFhirQueryHandler(_fixture.DbContext, new FakeAuditService(), new FakeCurrentUserService());
         var result = await handler.Handle(new GetMedicationRequestFhirQuery(Guid.NewGuid()), CancellationToken.None);
 
         Assert.True(result.IsFailure);

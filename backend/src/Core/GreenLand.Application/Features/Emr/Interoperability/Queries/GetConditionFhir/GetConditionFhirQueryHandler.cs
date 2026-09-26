@@ -15,7 +15,9 @@ namespace GreenLand.Application.Features.Emr.Interoperability.Queries.GetConditi
 /// than a new subsystem. Every Diagnosis in this system is encounter-scoped (unlike Problem),
 /// so `category` is always "encounter-diagnosis".
 /// </summary>
-public sealed class GetConditionFhirQueryHandler(IApplicationDbContext dbContext) : IRequestHandler<GetConditionFhirQuery, Result<FhirCondition>>
+public sealed class GetConditionFhirQueryHandler(
+    IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
+    : IRequestHandler<GetConditionFhirQuery, Result<FhirCondition>>
 {
     private const string ConditionCategorySystem = "http://terminology.hl7.org/CodeSystem/condition-category";
     private const string ConditionClinicalSystem = "http://terminology.hl7.org/CodeSystem/condition-clinical";
@@ -37,6 +39,10 @@ public sealed class GetConditionFhirQueryHandler(IApplicationDbContext dbContext
                 CodeValue = d.Code.Code,
                 CodeDisplay = d.Code.Display,
                 CodeVersion = d.Code.SystemVersion,
+                ConfidentialityLevel = dbContext.Patients
+                    .Where(p => p.Id == d.PatientId)
+                    .Select(p => p.ConfidentialityLevel)
+                    .FirstOrDefault(),
             })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -52,6 +58,18 @@ public sealed class GetConditionFhirQueryHandler(IApplicationDbContext dbContext
             new FhirReference($"Patient/{diagnosis.PatientId}"),
             new FhirReference($"Encounter/{diagnosis.EncounterId}"),
             diagnosis.DiagnosedAt.ToString("O"));
+
+        // Gated since HIS-187, through the same call that records the export: a confidential patient is
+        // refused here exactly as they are at the internal door, and the refusal is audited against
+        // this door by name. The resource above is built and discarded on a refusal -- nothing is
+        // disclosed, and the alternative (checking before mapping) would put the decision in a
+        // different place in each handler.
+        if (await FhirChartAccessAudit.GateAndRecordAsync(
+            auditService, currentUser, diagnosis.PatientId, diagnosis.ConfidentialityLevel,
+            nameof(Diagnosis), diagnosis.Id, "Condition", cancellationToken) is { } denied)
+        {
+            return Result.Failure<FhirCondition>(denied);
+        }
 
         return Result.Success(resource);
     }

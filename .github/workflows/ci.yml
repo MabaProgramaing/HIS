@@ -1,8 +1,15 @@
 # Build and test on every push, so a commit on any branch carries a green (or red) check instead
 # of only a LOG line from a 30–50 minute local run. Three jobs: the backend against a real Postgres
 # service container (PostgresFixture creates one database per test from a template), the two
-# inventory-facing frontend projects, and -- once both are green -- the two images the deploy ships,
-# built as deploy.yml builds them and thrown away. `deploy.yml` (push to main) is untouched by this file.
+# inventory-facing frontend projects, and the two images the deploy ships, built as deploy.yml
+# builds them and thrown away. `deploy.yml` (push to main) is untouched by this file.
+#
+# The images job is NOT a per-commit gate any more (HIS-242). One box runs jobs serially: backend +
+# frontend took 33 minutes on run 218 and the images job another ~15, while commits arrived every
+# ~22 minutes (median of 14 pushes that day), so `cancel-in-progress` killed every run before it
+# could finish and the counter reached 218 with no verdict produced at all. A push to a feature
+# branch now runs backend + frontend and stops there; the images build runs on main, on a pull
+# request, and on workflow_dispatch. This is a policy default the owner can overrule.
 #
 # Every job runs on the self-hosted runner (HIS-101, owner R-017). GitHub-hosted minutes are the
 # billing that has been refused since 2026-09-12, so a hosted job is a job that never runs -- it
@@ -49,6 +56,12 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: postgres
+        # A BARE container port on purpose (HIS-240). This publishes 5432 to a RANDOM host port, which
+        # every reference below reads back through job.services.postgres.ports[5432]. It is not "5432:5432"
+        # because this is a self-hosted runner that also runs PostgreSQL natively: a fixed bind either
+        # fails outright or -- far worse -- succeeds and points the tests at the box's own server, so the
+        # fixture builds template databases somewhere real and the suite passes against the wrong one.
+        # A loud failure would have become a silent one.
         ports:
           - 5432
         options: >-
@@ -56,10 +69,10 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
-    env:
-      # What PostgresFixture reads (TestDoubles/PostgresFixture.cs); [RequiresPostgresFact] tests
-      # skip instead of failing when this server is unreachable, so a red job here is a real failure.
-      GREENLAND_TEST_POSTGRES: 'Host=localhost;Port=5432;Username=postgres;Password=postgres;Include Error Detail=true'
+    # NOTE (HIS-240): GREENLAND_TEST_POSTGRES is composed in the "Require the Postgres service" step
+    # below, not here. The job context that carries the service container's assigned host port is not
+    # available in jobs.<job_id>.env -- a workflow that references it there fails to COMPILE, which
+    # shows up as a run with zero jobs and the file path where the workflow name should be.
     defaults:
       run:
         working-directory: backend
@@ -81,16 +94,52 @@ jobs:
 
       # [RequiresPostgresFact] tests SKIP when the server is unreachable, so a service container that
       # never came up would turn this job green while proving nothing. Fail here instead, loudly.
+      #
+      # This step also composes GREENLAND_TEST_POSTGRES (what PostgresFixture reads) and exports it
+      # through $GITHUB_ENV for the Restore/Build/Test steps: the assigned host port is only knowable
+      # from the job context, and that context can only be read inside a step.
       - name: Require the Postgres service
+        env:
+          POSTGRES_HOST_PORT: ${{ job.services.postgres.ports['5432'] }}
         run: |
+          if [ -z "${POSTGRES_HOST_PORT:-}" ]; then
+            echo "::error::the runner published no host port for the container's 5432; job.services.postgres.ports is empty"
+            exit 1
+          fi
+
+          # WHY NOT JUST pg_isready (HIS-240). It is the better probe and it is a postgresql-client
+          # binary, which a self-hosted runner need not have -- and with its output discarded, a missing
+          # binary looks exactly like an unreachable server: the loop simply never succeeds. That is what
+          # the first attempt at this fix hit, on a run where the port was already correct and the
+          # container was reported healthy.
+          #
+          # A bash TCP connect needs nothing installed and answers the question this step actually has to
+          # answer. The container carries its own --health-cmd pg_isready gate and GitHub waits for
+          # "healthy" before any step runs, so the server is already accepting connections; what is left
+          # to establish is that the PUBLISHED port is reachable from the host, which is where the tests
+          # connect from. Use pg_isready when it exists -- it proves more -- and fall back otherwise.
+          if command -v pg_isready >/dev/null 2>&1; then
+            echo "Probing with pg_isready."
+            probe() { pg_isready -h localhost -p "$POSTGRES_HOST_PORT" -U postgres; }
+          else
+            echo "note: pg_isready is not installed on this runner; probing the published port over TCP instead."
+            probe() { (exec 3<>"/dev/tcp/127.0.0.1/$POSTGRES_HOST_PORT") && exec 3<&- && exec 3>&-; }
+          fi
+
           for i in $(seq 1 30); do
-            if pg_isready -h localhost -p 5432 -U postgres >/dev/null 2>&1; then
-              echo "Postgres is accepting connections."
+            if probe >/dev/null 2>&1; then
+              echo "Postgres is reachable on localhost:$POSTGRES_HOST_PORT."
+              echo "GREENLAND_TEST_POSTGRES=Host=localhost;Port=$POSTGRES_HOST_PORT;Username=postgres;Password=postgres;Include Error Detail=true" >> "$GITHUB_ENV"
               exit 0
             fi
             sleep 2
           done
-          echo "::error::the Postgres service container never became reachable on localhost:5432; the Postgres-backed tests would have skipped silently"
+
+          # The last attempt with its output kept, so a future failure says WHY rather than only that it
+          # happened -- the mistake this step made for two runs in a row.
+          echo "The last probe, with its output:"
+          probe || true
+          echo "::error::the Postgres service container never became reachable on localhost:$POSTGRES_HOST_PORT; the Postgres-backed tests would have skipped silently"
           exit 1
 
       - name: Restore
@@ -131,8 +180,48 @@ jobs:
       #
       # It needs no database -- it compares the model to the migrations, both of which are in the
       # build output -- so it is deliberately not behind the Postgres-backed or manual-only steps.
+      # THE GLOBAL TOOL STORE IS NOT ON PATH ON THIS RUNNER (HIS-240, and this is the cause that was
+      # hiding behind the other two).
+      #
+      # GitHub-hosted images put ~/.dotnet/tools on PATH; this self-hosted box does not. So even a
+      # SUCCESSFUL install left "dotnet ef" unusable in every later step -- the run that finally got here
+      # printed "dotnet-ef 10.0.12 is newer than the pin; using it" and then "a dotnet-prefixed executable
+      # with this name could not be found on the PATH". The version refusals were real and blocked the
+      # step, but fixing them alone would have moved the failure one line down.
+      #
+      # Two version rules, because "install --version X" and "update --version X" BOTH refuse to move to
+      # an older version ("The requested version 10.0.11 is lower than existing version 10.0.12"):
+      #   * absent or older -> install/update to the pin;
+      #   * newer           -> accept it, and say so.
+      # Forcing the pin with --allow-downgrade would work and would be wrong on a shared box, and the pin
+      # is not the thing that has to match: MigrationBaselineTests asserts ProductInfo.GetVersion(), the EF
+      # Core RUNTIME version stamped into the adopt scripts, not the version of the CLI that reads the
+      # model. Any 10.x CLI reads a 10.0.11 model.
       - name: Install dotnet-ef
-        run: dotnet tool install --global dotnet-ef --version 10.0.11
+        run: |
+          pin=10.0.11
+          tools="$HOME/.dotnet/tools"
+
+          have=$(dotnet tool list --global | awk '$1 == "dotnet-ef" { print $2 }')
+
+          if [ -z "$have" ]; then
+            echo "dotnet-ef is not installed; installing the pinned $pin."
+            dotnet tool install --global dotnet-ef --version "$pin"
+          elif [ "$have" = "$pin" ]; then
+            echo "dotnet-ef $have is already the pinned version."
+          elif [ "$(printf '%s\n%s\n' "$have" "$pin" | sort -V | tail -1)" = "$have" ]; then
+            echo "dotnet-ef $have is newer than the pin ($pin); using it. Any 10.x CLI reads this model."
+          else
+            echo "dotnet-ef $have is older than the pin ($pin); updating."
+            dotnet tool update --global dotnet-ef --version "$pin"
+          fi
+
+          # $GITHUB_PATH reaches the LATER steps (the drift check); export reaches THIS one, for the
+          # version print below that proves the tool is actually runnable rather than merely listed.
+          echo "$tools" >> "$GITHUB_PATH"
+          export PATH="$tools:$PATH"
+
+          dotnet ef --version
 
       - name: Migration drift (ApplicationDbContext)
         run: |
@@ -222,6 +311,12 @@ jobs:
     name: Images · api + frontend build as the deploy does
     runs-on: self-hosted
     needs: [backend, frontend]
+    # Not on an ordinary push to a feature branch (HIS-242): this is a deploy-shape check, and on a
+    # serial box it spends ~15 minutes after waiting ~33 for the two jobs it needs -- which is what
+    # put a full run past the interval between commits, so no run ever finished. The pull_request arm
+    # is inert today because this workflow has no `pull_request:` trigger, and adding one would make
+    # a push to a PR branch start TWO runs on one serial box, which is the opposite of the point.
+    if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -232,9 +327,23 @@ jobs:
         working-directory: frontend
         run: grep -rl 'his.greenland.com' --include=environment.ts . | xargs -r sed -i "s#his.greenland.com#ci.example.invalid#g"
 
-      # The box's daemon builds these; its layer cache persists between runs, which is why the
-      # hosted-only GitHub Actions cache backend (type=gha) is not used here any more.
+      # `driver: docker` is load-bearing, not a default restated. Without it this action creates a
+      # throwaway `docker-container` builder for every job -- run 218's log shows both ends of its
+      # life, `buildx create --name builder-e45d3cb4-… --driver docker-container` at 15:09:13 and
+      # `buildx rm` at 15:17:07 -- and BuildKit's cache lives INSIDE that container, so it is created
+      # and destroyed with the job. There is no `cache-from`/`cache-to` here to carry it out, and the
+      # log shows the price three times: the 189.60 MB SDK layer pulled in full, `dotnet restore` in
+      # full, `dotnet publish` in full at 296.8 s. The comment that used to stand here claimed the
+      # box's daemon built these and that its cache persisted; the configuration did the opposite.
+      #
+      # The docker driver really does build on the box's daemon and really does reuse its persistent
+      # layer cache -- and it is also how deploy.yml builds these same two images (plain
+      # `docker build`, no buildx at all), so this job now matches the path it exists to check. What
+      # the docker driver cannot do is export a cache (type=gha, type=local) or build multi-platform;
+      # neither is used here and there is no `platforms:` key anywhere in this file.
       - uses: docker/setup-buildx-action@v3
+        with:
+          driver: docker
 
       - name: Build the API image
         uses: docker/build-push-action@v6
@@ -244,6 +353,9 @@ jobs:
           tags: greenland-his-api:ci
           push: false
           load: true
+          # The docker driver has no exporter that can attach attestations, so this says so rather
+          # than leaving the action to infer it from the driver it finds.
+          provenance: false
 
       - name: Build the frontend image
         uses: docker/build-push-action@v6
@@ -251,7 +363,11 @@ jobs:
           context: frontend
           tags: greenland-his-frontend:ci
           push: false
-          load: false
+          # Explicit under the docker driver, where a build lands in the box's daemon either way, so
+          # this states the output instead of relying on a default and costs nothing: there is no
+          # exported image to import.
+          load: true
+          provenance: false
 
       # Startup validation must run inside the image: with no connection string the API has to
       # stop on its own with the configuration error, not hang, and not serve. (Program.cs logs the

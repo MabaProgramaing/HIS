@@ -34,11 +34,11 @@ public class GetItemMovementAnalysisQueryHandlerTests : IDisposable
 
     private async Task PostAsync(InventoryTransactionType type, decimal quantity)
     {
-        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
-
-        var result = await handler.Handle(
-            new PostInventoryTransactionCommand(type, _itemId, _warehouseId, quantity, null, null, null),
-            CancellationToken.None);
+        // Through PostLedgerTransactionAsync, which wraps the post in a transaction the way
+        // TransactionBehavior does in production (HIS-181). Called directly, the handler took the
+        // inventory advisory lock outside a transaction and it protected nothing.
+        var result = await _fixture.PostLedgerTransactionAsync(
+            new PostInventoryTransactionCommand(type, _itemId, _warehouseId, quantity, null, null, null));
 
         Assert.True(result.IsSuccess);
     }
@@ -134,10 +134,8 @@ public class GetItemMovementAnalysisQueryHandlerTests : IDisposable
 
         await PostAsync(InventoryTransactionType.Receipt, 20m);
 
-        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
-        await handler.Handle(
-            new PostInventoryTransactionCommand(InventoryTransactionType.Receipt, _itemId, otherWarehouse.Id, 15m, null, null, null),
-            CancellationToken.None);
+        await _fixture.PostLedgerTransactionAsync(
+            new PostInventoryTransactionCommand(InventoryTransactionType.Receipt, _itemId, otherWarehouse.Id, 15m, null, null, null));
 
         var result = await CreateHandler().Handle(new GetItemMovementAnalysisQuery(_itemId), CancellationToken.None);
 

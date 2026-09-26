@@ -143,6 +143,23 @@ export const appRoutes: Route[] = [
         path: 'recalls',
         loadComponent: () => import('./recalls/recalls.page').then((m) => m.RecallsPage),
       },
+      // Waste and destruction beyond controlled drugs (HIS-167). Two routes, not one: the waste report
+      // is what a regulator asks for, and a report folded into a register as a tab is how it ends up
+      // half-built.
+      {
+        path: 'destruction',
+        loadComponent: () => import('./destruction/destruction.page').then((m) => m.DestructionPage),
+      },
+      // Alert fatigue and the demotion proposals raised from it (HIS-168), beside the rule catalogue
+      // it governs rather than under reports: the numbers exist to be acted on.
+      {
+        path: 'cds/alert-fatigue',
+        loadComponent: () => import('./cds/alert-fatigue.page').then((m) => m.AlertFatiguePage),
+      },
+      {
+        path: 'destruction/waste-report',
+        loadComponent: () => import('./destruction/waste-report.page').then((m) => m.WasteReportPage),
+      },
       {
         path: 'medications',
         loadComponent: () => import('./medications/medication-list.page').then((m) => m.MedicationListPage),

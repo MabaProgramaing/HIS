@@ -60,6 +60,8 @@ public sealed record ProcedureTemplateSummaryDto(
     int VersionCount);
 
 // ---- Template CRUD ------------------------------------------------------------------------------
+[CrossFacilityByDesign(
+    "FacilityId names the facility this record is written FOR, not a filter on a read. Scoping it would silently redirect the write to the caller's own site rather than narrow a result set, which is a different and worse failure than over-disclosure. Who may write for another facility is answered by the permission on this request.")]
 
 public sealed record CreateProcedureTemplateCommand(
     string ProcedureCode,
@@ -232,6 +234,8 @@ public sealed record RemoveProcedureBomLineCommand(Guid TemplateId, int VersionN
     public string PermissionCode => "inventory:procedure-templates:write";
 
     public string EntityName => "ProcedureBomLine";
+
+    public string? EntityId => LineId.ToString();
 }
 
 public sealed class RemoveProcedureBomLineCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -273,6 +277,8 @@ public sealed record PublishProcedureTemplateVersionCommand(Guid TemplateId, int
     public string PermissionCode => "inventory:procedure-templates:publish";
 
     public string EntityName => "ProcedureTemplateVersion";
+
+    public string? EntityId => TemplateId.ToString();
 }
 
 /// <summary>

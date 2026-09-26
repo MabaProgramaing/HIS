@@ -336,7 +336,7 @@ interface DayRow {
                 <td class="protocols__num">{{ row.band.plannedDose }} {{ row.band.unitName ?? '' }}</td>
                 <td class="protocols__num">{{ row.band.minimumDose ?? '—' }}–{{ row.band.maximumDose ?? '—' }}</td>
                 <td>
-                  <p-button icon="pi pi-times" [text]="true" severity="danger" (onClick)="removeBand(row.dayNumber, row.band.medicationConceptId)" />
+                  <p-button icon="pi pi-times" [text]="true" severity="danger" [ariaLabel]="'common.remove' | translate" (onClick)="removeBand(row.dayNumber, row.band.medicationConceptId)" />
                 </td>
               </tr>
             </ng-template>

@@ -25,10 +25,14 @@ namespace GreenLand.Application.Features.Hr.WorkforcePlanning;
 ///    period; Required FTE is left null -- WorkforceEstablishment tracks approved headcount and a budgeted
 ///    salary total, never an FTE figure, so fabricating one (e.g. assuming 1.0 per head) would misrepresent
 ///    real part-time establishments.
-///  - Turnover Rate divides terminations in the period (Employees whose EmploymentStatus is Terminated and
-///    whose audit UpdatedAt -- the only termination-date signal this build records -- falls in the period)
-///    by current headcount, not a true start/end-of-period average, since no historical headcount snapshot
-///    exists to average against. Retention Rate is its complement (100 - Turnover Rate).
+///  - Turnover Rate divides terminations in the period (Employees whose EmploymentStatus is Terminated,
+///    Retired or Deceased and whose termination date falls in the period) by current headcount, not a true
+///    start/end-of-period average, since no historical headcount snapshot exists to average against.
+///    Retention Rate is its complement (100 - Turnover Rate). The termination date is the employee's
+///    OffboardingCase.LastWorkingDate (HIS-213); it used to be the audit UpdatedAt column, on the grounds
+///    that nothing better existed, and that stopped being true when the Offboarding module shipped. The
+///    audit column remains the fallback for employees who left before Offboarding existed and so have no
+///    case row -- see GetEmployeeReportQueryHandler.TerminationDateOf for why that beats excluding them.
 ///  - Absence Rate excludes <see cref="AbsenceType.ApprovedLeave"/> (that is authorized time off, not
 ///    absenteeism) and divides unexcused absence days by (current headcount x calendar days in period) --
 ///    not working days net of holidays, to avoid a speculative per-facility working-calendar join here.
@@ -99,12 +103,10 @@ public static class WorkforcePlanningCalculator
             .ToDictionaryAsync(x => x.OrgUnitId, x => x.RequiredHeadcount, cancellationToken);
 
         // Terminations in period, attributed to the org unit of the employee's last known position. The
-        // date-range half of this filter runs client-side -- same reason as AttendanceRecalculationRunner's
-        // own window filter: SQLite (this codebase's in-memory test fixture) cannot translate a
-        // DateTimeOffset </> comparison server-side and refuses to run one rather than risk a silently wrong
-        // answer, so the enum-status half stays server-side and the date range is applied after fetching.
-        var periodStartInstant = new DateTimeOffset(periodStart.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        var periodEndInstant = new DateTimeOffset(periodEnd.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
+        // date-range half of this filter runs client-side, and the reason changed with HIS-213: it used to be
+        // that SQLite cannot translate a DateTimeOffset </> comparison, and it is now simply that the real
+        // termination date lives on a different table and the newest case per employee has to be chosen
+        // before the period can be applied. Both halves of the OLD comparison are gone with the column.
 
         var separatedEmployees = await (
             from e in dbContext.Employees.AsNoTracking()
@@ -112,11 +114,26 @@ public static class WorkforcePlanningCalculator
                 || e.EmploymentStatus == EmploymentStatus.Deceased
             join p in dbContext.Positions.AsNoTracking() on e.CurrentPositionId equals p.Id
             where orgUnitIds.Contains(p.OrgUnitId)
-            select new { p.OrgUnitId, e.UpdatedAt })
+            select new { EmployeeId = e.Id, p.OrgUnitId, e.UpdatedAt })
             .ToListAsync(cancellationToken);
 
+        // The real dates (HIS-213), newest case per employee, in one query rather than one per leaver.
+        // Max in memory because SQLite will not translate an aggregate over DateOnly.
+        var lastWorkingDateByEmployee = (await dbContext.OffboardingCases.AsNoTracking()
+                .Select(c => new { c.EmployeeId, c.LastWorkingDate })
+                .ToListAsync(cancellationToken))
+            .GroupBy(c => c.EmployeeId)
+            .ToDictionary(g => g.Key, g => g.Max(c => c.LastWorkingDate));
+
         var terminationsByOrgUnit = separatedEmployees
-            .Where(e => e.UpdatedAt is not null && e.UpdatedAt >= periodStartInstant && e.UpdatedAt <= periodEndInstant)
+            .Select(e => new
+            {
+                e.OrgUnitId,
+                TerminationDate = lastWorkingDateByEmployee.TryGetValue(e.EmployeeId, out var lastWorkingDate)
+                    ? lastWorkingDate
+                    : e.UpdatedAt is { } updatedAt ? DateOnly.FromDateTime(updatedAt.UtcDateTime) : (DateOnly?)null,
+            })
+            .Where(e => e.TerminationDate >= periodStart && e.TerminationDate <= periodEnd)
             .GroupBy(e => e.OrgUnitId)
             .ToDictionary(g => g.Key, g => g.Count());
 

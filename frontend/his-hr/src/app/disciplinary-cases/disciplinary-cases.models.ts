@@ -76,7 +76,10 @@ export interface DisciplinaryAction {
   suspensionStartDate: string | null;
   suspensionEndDate: string | null;
   status: string;
+  /** Historical only — the typed name, for actions approved before HIS-179. */
   hrApprovedBy: string | null;
+  /** The approving user, for actions approved since HIS-179. */
+  hrApprovedByUserId: string | null;
   hrApprovedAt: string | null;
   hrRejectionReason: string | null;
   issuedAt: string | null;

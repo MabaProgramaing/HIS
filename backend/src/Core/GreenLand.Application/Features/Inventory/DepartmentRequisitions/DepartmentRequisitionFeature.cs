@@ -169,6 +169,8 @@ public sealed record SubmitDepartmentRequisitionCommand(Guid Id) : ICommand<Resu
 
     public string EntityName => "DepartmentRequisition";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DepartmentRequisition;
@@ -209,6 +211,8 @@ public sealed record ApproveDepartmentRequisitionCommand(Guid Id, bool Approved)
 
     public string EntityName => "DepartmentRequisition";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DepartmentRequisition;
@@ -246,6 +250,8 @@ public sealed record RecordUnfulfilledQuantityCommand(Guid Id, Guid LineId, deci
     public string PermissionCode => "inventory:department-requisitions:write";
 
     public string EntityName => "DepartmentRequisition";
+
+    public string? EntityId => Id.ToString();
 
     public Guid DocumentId => Id;
 
@@ -296,6 +302,8 @@ public sealed record CloseDepartmentRequisitionCommand(Guid Id, string? Explanat
 
     public string EntityName => "DepartmentRequisition";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DepartmentRequisition;
@@ -334,6 +342,8 @@ public sealed record CancelDepartmentRequisitionCommand(Guid Id) : ICommand<Resu
     public string PermissionCode => "inventory:department-requisitions:write";
 
     public string EntityName => "DepartmentRequisition";
+
+    public string? EntityId => Id.ToString();
 
     public Guid DocumentId => Id;
 

@@ -47,7 +47,7 @@ public class ReportQueryShapeTests : IDisposable
             var po = PurchaseOrder.Create($"PO-{cost:0}", supplier.Id, warehouse.Id);
             po.AddLine(item.Id, 10m);
             po.Submit();
-            po.Approve();
+            po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
             _fixture.DbContext.PurchaseOrders.Add(po);
             _fixture.DbContext.SaveChanges();
 

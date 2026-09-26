@@ -25,7 +25,7 @@ public sealed class ListCommitteeDecisionsQueryHandler(IApplicationDbContext dbC
         var joined =
             from d in query
             join e in dbContext.Employees.AsNoTracking() on d.RecordedByEmployeeId equals e.Id
-            orderby d.DecidedAt descending
+            orderby d.DecidedAt descending, d.Id
             select new { d, e };
 
         var totalCount = await joined.CountAsync(cancellationToken);

@@ -29,7 +29,7 @@ public sealed class ListApplicationsQueryHandler(IApplicationDbContext dbContext
             from a in query
             join c in dbContext.Candidates.AsNoTracking() on a.CandidateId equals c.Id
             join r in dbContext.RecruitmentRequisitions.AsNoTracking() on a.RequisitionId equals r.Id
-            orderby a.CreatedAt descending
+            orderby a.CreatedAt descending, a.Id
             select new { a, c, r };
 
         var totalCount = await joined.CountAsync(cancellationToken);

@@ -39,15 +39,11 @@ public sealed class DisciplinaryCasesController(ISender sender) : ControllerBase
     public sealed record ActionRequest(
         DisciplinaryActionType ActionType, string Description, DateOnly? SuspensionStartDate, DateOnly? SuspensionEndDate);
 
-    public sealed record ApproveActionRequest(string ApprovedBy);
-
     public sealed record RejectActionRequest(string Reason);
 
     public sealed record AppealActionRequest(string Reason);
 
     public sealed record ResolveAppealRequest(DisciplinaryAppealOutcome Outcome, string? Notes);
-
-    public sealed record AcknowledgeActionRequest(string AcknowledgedBy);
 
     [HttpGet]
     public async Task<IActionResult> List(
@@ -117,10 +113,15 @@ public sealed class DisciplinaryCasesController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// HR sign-off. Takes no body (HIS-179): the approver is the authenticated caller, and the
+    /// <c>ApproveActionRequest(string ApprovedBy)</c> this route used to accept let the caller name somebody
+    /// else as the approver of a disciplinary action.
+    /// </summary>
     [HttpPut("actions/{actionId:guid}/approve")]
-    public async Task<IActionResult> ApproveAction(Guid actionId, [FromBody] ApproveActionRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> ApproveAction(Guid actionId, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new ApproveDisciplinaryActionByHrCommand(actionId, request.ApprovedBy), cancellationToken);
+        var result = await sender.Send(new ApproveDisciplinaryActionByHrCommand(actionId), cancellationToken);
         return result.ToActionResult(this);
     }
 
@@ -152,10 +153,14 @@ public sealed class DisciplinaryCasesController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>
+    /// Records the employee's acknowledgement. Takes no body (HIS-189): who signed is the employee the
+    /// case is about, and who recorded it is the authenticated caller -- neither is the caller's to name.
+    /// </summary>
     [HttpPut("actions/{actionId:guid}/acknowledge")]
-    public async Task<IActionResult> AcknowledgeAction(Guid actionId, [FromBody] AcknowledgeActionRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> AcknowledgeAction(Guid actionId, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new AcknowledgeDisciplinaryActionCommand(actionId, request.AcknowledgedBy), cancellationToken);
+        var result = await sender.Send(new AcknowledgeDisciplinaryActionCommand(actionId), cancellationToken);
         return result.ToActionResult(this);
     }
 }

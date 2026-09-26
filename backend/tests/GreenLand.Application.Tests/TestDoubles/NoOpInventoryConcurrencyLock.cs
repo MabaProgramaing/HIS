@@ -7,4 +7,7 @@ public sealed class NoOpInventoryConcurrencyLock : IInventoryConcurrencyLock
 {
     public Task AcquireAsync(Guid itemId, Guid warehouseId, CancellationToken cancellationToken = default) =>
         Task.CompletedTask;
+
+    public Task AcquireAsync(Guid recordId, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
 }

@@ -40,7 +40,7 @@ public sealed class ListEmployeesQueryHandler(IApplicationDbContext dbContext, I
         if (request.OrgUnitId is not null)
             joined = joined.Where(x => x.p.OrgUnitId == request.OrgUnitId);
 
-        joined = joined.OrderBy(x => x.e.Name.LastName).ThenBy(x => x.e.Name.FirstName);
+        joined = joined.OrderBy(x => x.e.Name.LastName).ThenBy(x => x.e.Name.FirstName).ThenBy(x => x.e.Id);
 
         var totalCount = await joined.CountAsync(cancellationToken);
 

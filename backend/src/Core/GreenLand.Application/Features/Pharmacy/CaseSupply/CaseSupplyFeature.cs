@@ -160,6 +160,26 @@ public sealed class IssueToCaseCommandValidator : AbstractValidator<IssueToCaseC
 public sealed class IssueToCaseCommandHandler(IApplicationDbContext dbContext, IUnitOfWork unitOfWork)
     : IRequestHandler<IssueToCaseCommand, Result<Guid>>
 {
+    /// <summary>
+    /// Appending a child row does not make EF write the parent, so the parent's <c>RowVersion</c> never
+    /// rotates and there is nothing for the optimistic token to compare (HIS-128 pinned this; HIS-159
+    /// closes it). The aggregate's own status check runs against <b>the state this writer loaded</b>,
+    /// not the state on disk, so a writer holding an open parent could append to one somebody else had
+    /// already closed.
+    ///
+    /// <para>
+    /// <b>Why this is a conditional touch and not a token rotation.</b> Marking the parent modified would
+    /// rotate its token on every insert — and then two runners appending two <em>different</em> lines
+    /// would conflict, which is the wrong answer: those are two legitimate lines, not a lost edit. This
+    /// instead issues one <c>UPDATE</c> against the parent <b>predicated on the state that makes the
+    /// append legal</b>. Two appenders both match and both succeed; an appender whose parent has moved on
+    /// matches nothing and is refused. It is the difference between "has anyone touched this row" and
+    /// "is this row still something I may append to", and only the second is the question being asked.
+    /// </para>
+    /// </summary>
+    private const string StillAppendable = "the parent must still be Open when the line lands";
+
+
     public async Task<Result<Guid>> Handle(IssueToCaseCommand request, CancellationToken cancellationToken)
     {
         var supply = await dbContext.CaseSupplies
@@ -215,9 +235,27 @@ public sealed class IssueToCaseCommandHandler(IApplicationDbContext dbContext, I
         if (!existingIds.Contains(line.Id))
             dbContext.CaseSupplyLines.Add(line);
 
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return await unitOfWork.ExecuteInTransactionAsync(
+            async token =>
+            {
+                // The parent is touched here, conditionally on still being Open -- see the note on
+                // StillAppendable below for why this is not a plain token rotation.
+                var stillOpen = await dbContext.CaseSupplies
+                    .Where(s => s.Id == request.CaseSupplyId && s.Status == CaseSupplyStatus.Open)
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.UpdatedAt, DateTimeOffset.UtcNow), token);
 
-        return Result.Success(line.Id);
+                if (stillOpen == 0)
+                {
+                    return Result.Failure<Guid>(Error.Conflict(
+                        "CaseSupply.WrongStatus",
+                        "That case supply record was closed by someone else while this line was being added."));
+                }
+
+                await unitOfWork.SaveChangesAsync(token);
+
+                return Result.Success(line.Id);
+            },
+            cancellationToken);
     }
 }
 

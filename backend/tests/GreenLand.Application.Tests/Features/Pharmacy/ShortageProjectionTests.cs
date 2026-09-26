@@ -255,19 +255,31 @@ public class ShortageProjectionQueryTests : IDisposable
         var gateway = new InventoryStockGateway(
             _fixture.DbContext, _fixture.ConcurrencyLock, _clock, _fixture.DocumentNumberGenerator);
 
-        var reserved = await gateway.ReserveAsync(
-            new StockReservationRequest(
-                // Deliberately short: the gateway builds the reservation Number as "RSV-" + this key
-                // into a varchar(32), so a long key overflows on Postgres. See the HIS-125 follow-up —
-                // production’s own key is 46 characters and has never been run against Postgres.
-                world.ItemId, world.WarehouseId, quantity, orderId.ToString("N")[..20],
-                SourceReferenceId: orderId,
-                SourceReferenceType: "PharmacyOrder"),
+        // Inside a transaction, the way TransactionBehavior wraps the command in production: the gateway
+        // takes the inventory advisory lock, and HIS-181 made that a precondition instead of a comment.
+        // This helper used to call it outside one, so the lock was released inside its own statement.
+        var reserved = await _fixture.UnitOfWork.ExecuteInTransactionAsync(
+            async ct =>
+            {
+                var result = await gateway.ReserveAsync(
+                    new StockReservationRequest(
+                        // Deliberately short: the gateway builds the reservation Number as "RSV-" + this
+                        // key into a varchar(32), so a long key overflows on Postgres. See the HIS-125
+                        // follow-up — production’s own key is 46 characters and has never been run
+                        // against Postgres.
+                        world.ItemId, world.WarehouseId, quantity, orderId.ToString("N")[..20],
+                        SourceReferenceId: orderId,
+                        SourceReferenceType: "PharmacyOrder"),
+                    ct);
+
+                await _fixture.DbContext.SaveChangesAsync(ct);
+
+                return result;
+            },
             CancellationToken.None);
 
         Assert.True(reserved.IsSuccess, reserved.IsFailure ? reserved.FirstError.Message : null);
 
-        await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
     }
 

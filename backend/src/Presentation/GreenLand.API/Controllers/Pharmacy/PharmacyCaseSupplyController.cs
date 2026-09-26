@@ -18,7 +18,7 @@ namespace GreenLand.API.Controllers.Pharmacy;
 /// </summary>
 [ApiController]
 [Authorize]
-[Route("api/pharmacy/case-supply")]
+[Route("api/v{version:apiVersion}/pharmacy/case-supply")]
 public sealed class PharmacyCaseSupplyController(ISender sender) : ControllerBase
 {
     /// <summary>The supply record for a case, its lines, and anything given but never issued.</summary>

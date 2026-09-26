@@ -19,6 +19,7 @@ public class PharmacySegregationOfDutiesTests
 {
     private static readonly Guid Alice = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid Bob = Guid.Parse("22222222-2222-2222-2222-222222222222");
+    private static readonly Guid Carol = Guid.Parse("33333333-3333-3333-3333-333333333333");
 
     [Fact]
     public void Preparer_IsNotTheReleaser()
@@ -49,14 +50,25 @@ public class PharmacySegregationOfDutiesTests
     [Fact]
     public void Destroyer_IsNotTheDestructionWitness()
     {
+        // Alice collected it, Bob watched her do it.
         var custody = ControlledDestruction.Collect(
             Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 10m, DateTimeOffset.UtcNow, Alice, Bob);
 
+        // Alice cannot witness her own destruction.
         Assert.Throws<ArgumentException>(() =>
             custody.Destroy(DateTimeOffset.UtcNow, Alice, Alice, null, "CERT-1"));
 
-        custody.Destroy(DateTimeOffset.UtcNow, Alice, Bob, null, "CERT-1");
+        // Nor can Bob, and THIS is what HIS-151 added: before it, Bob signing both ends of the chain was
+        // accepted here, and this test passed while doing exactly that. A destruction the same pair of
+        // people both collected and destroyed is one signature twice, which is what the two-person rule
+        // on a controlled drug exists to prevent.
+        Assert.Throws<ArgumentException>(() =>
+            custody.Destroy(DateTimeOffset.UtcNow, Alice, Bob, null, "CERT-1"));
+
+        // Carol was in neither half of the chain, so she can witness the destruction.
+        custody.Destroy(DateTimeOffset.UtcNow, Alice, Carol, null, "CERT-1");
         Assert.Equal(ControlledDestructionStatus.Destroyed, custody.Status);
+        Assert.True(custody.IsWitnessedEndToEnd);
     }
 
     [Fact]

@@ -25,7 +25,7 @@ public sealed class ListCoursesQueryHandler(IApplicationDbContext dbContext)
         var totalCount = await query.CountAsync(cancellationToken);
 
         var items = await query
-            .OrderBy(c => c.Name)
+            .OrderBy(c => c.Name).ThenBy(c => c.Id)
             .Skip((request.PageNumber - 1) * request.PageSize)
             .Take(request.PageSize)
             .Select(c => new TrainingCourseDto(

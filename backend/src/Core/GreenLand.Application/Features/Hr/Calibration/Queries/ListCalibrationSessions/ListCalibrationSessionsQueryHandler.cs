@@ -23,7 +23,7 @@ public sealed class ListCalibrationSessionsQueryHandler(IApplicationDbContext db
             from s in query
             join c in dbContext.PerformanceReviewCycles.AsNoTracking() on s.CycleId equals c.Id
             join e in dbContext.Employees.AsNoTracking() on s.CalibratorId equals e.Id
-            orderby s.OpenedAt descending
+            orderby s.OpenedAt descending, s.Id
             select new { s, c, e };
 
         var totalCount = await joined.CountAsync(cancellationToken);

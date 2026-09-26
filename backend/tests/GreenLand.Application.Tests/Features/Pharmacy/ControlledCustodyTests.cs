@@ -41,7 +41,8 @@ public class ControlledCustodyTests : IDisposable
             _fixture.DocumentNumberGenerator, _currentUser, _clock,
             new PharmacyUnitConversionService(_fixture.DbContext),
             LotSelection(), PharmacyTestData.Reservations(_fixture, _clock),
-            PharmacyTestData.RefillGate(_fixture, _clock), PharmacyTestData.HighAlertPolicies(_fixture));
+            PharmacyTestData.RefillGate(_fixture, _clock), PharmacyTestData.HighAlertPolicies(_fixture),
+            _fixture.ConcurrencyLock);
 
     private CollectForDestructionCommandHandler CollectHandler() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Gateway());
@@ -188,8 +189,18 @@ public class ControlledCustodyTests : IDisposable
         Assert.True(selfWitnessed.IsFailure);
         Assert.Equal("ControlledDestruction.WitnessIsCollector", selfWitnessed.FirstError.Code);
 
+        // Nor can the person who watched it leave the shelf (HIS-151). This assertion is the reason this
+        // test's name was previously untrue: it passed world.WitnessId -- the COLLECTION witness -- as the
+        // destruction witness below, so "two different witnesses" was one person signing both ends.
+        var sameWitnessTwice = await DestroyHandler().Handle(
+            new DestroyControlledStockCommand(collected.Value, world.WitnessId, world.MethodItemId, "CERT-1"),
+            CancellationToken.None);
+
+        Assert.True(sameWitnessTwice.IsFailure);
+        Assert.Equal("ControlledDestruction.WitnessIsCollectionWitness", sameWitnessTwice.FirstError.Code);
+
         var destroyed = await DestroyHandler().Handle(
-            new DestroyControlledStockCommand(collected.Value, world.WitnessId, world.MethodItemId, "CERT-2026-014"),
+            new DestroyControlledStockCommand(collected.Value, world.SecondWitnessId, world.MethodItemId, "CERT-2026-014"),
             CancellationToken.None);
 
         Assert.True(destroyed.IsSuccess, destroyed.IsFailure ? destroyed.FirstError.Message : null);
@@ -209,7 +220,7 @@ public class ControlledCustodyTests : IDisposable
 
         // Destroyed once, destroyed for good.
         var again = await DestroyHandler().Handle(
-            new DestroyControlledStockCommand(record.Id, world.WitnessId, world.MethodItemId, "CERT-2"),
+            new DestroyControlledStockCommand(record.Id, world.SecondWitnessId, world.MethodItemId, "CERT-2"),
             CancellationToken.None);
 
         Assert.True(again.IsFailure);
@@ -340,6 +351,10 @@ public class ControlledCustodyTests : IDisposable
         Guid LocationId,
         Guid LotId,
         Guid WitnessId,
+        /// <summary>A third person, in neither half of the chain. HIS-151 made a destruction witness
+        /// have to be one: before it, this suite reused <c>WitnessId</c> for the collection AND the
+        /// destruction, so the test named "...AndTakesTwoDifferentWitnesses" took one.</summary>
+        Guid SecondWitnessId,
         Guid PatientId,
         Guid WasteReasonId,
         Guid MethodItemId,
@@ -364,7 +379,9 @@ public class ControlledCustodyTests : IDisposable
             "pharmacist", "hash", PersonName.Create("Pat", "Pharm"), ContactInfo.Create("pharmacist@example.test"));
         var witness = AppUser.Create(
             "witness", "hash", PersonName.Create("Wit", "Ness"), ContactInfo.Create("witness@example.test"));
-        db.AppUsers.AddRange(pharmacist, witness);
+        var secondWitness = AppUser.Create(
+            "witness-2", "hash", PersonName.Create("Seco", "Ndwitness"), ContactInfo.Create("witness2@example.test"));
+        db.AppUsers.AddRange(pharmacist, witness, secondWitness);
         _currentUser.UserId = pharmacist.Id;
 
         var patient = Patient.Create(PersonName.Create("Test", "Patient"), new DateOnly(1990, 1, 1), BiologicalSex.Male);
@@ -420,7 +437,7 @@ public class ControlledCustodyTests : IDisposable
         db.ChangeTracker.Clear();
 
         return new World(
-            order.Id, product.Id, location.Id, lot.Id, witness.Id, patient.Id,
+            order.Id, product.Id, location.Id, lot.Id, witness.Id, secondWitness.Id, patient.Id,
             wasteReason.Id, method.Id, catalogs.ControlledCategoryId);
     }
 

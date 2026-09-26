@@ -76,6 +76,9 @@ public sealed record StewardshipAgentUseDto(
 // ---- Worklist -----------------------------------------------------------------------------------
 
 /// <param name="WardId">One ward, or every ward the pharmacy serves when null.</param>
+[CrossFacilityByDesign(
+    "NOT SETTLED (HIS-150). This reads across facilities today and nobody has decided that it should. It is an ordinary read over people, money or analytics, so the likely correct answer is IFacilityScopedReportQuery -- but making that change alters behaviour and is the follow-on, not this classification pass. Counted by FacilityScopeCoverageTests so it cannot be quietly forgotten.",
+    Pending = true)]
 public sealed record StewardshipWorklistQuery(Guid? WardId = null, Guid? FacilityId = null)
     : IQuery<Result<IReadOnlyList<StewardshipWorklistRowDto>>>, IRequirePermission
 {
@@ -252,6 +255,9 @@ public sealed class StewardshipWorklistQueryHandler(
 // ---- Dashboard ----------------------------------------------------------------------------------
 
 /// <param name="Days">How far back the window runs from today; 30 unless asked otherwise.</param>
+[CrossFacilityByDesign(
+    "NOT SETTLED (HIS-150). This reads across facilities today and nobody has decided that it should. It is an ordinary read over people, money or analytics, so the likely correct answer is IFacilityScopedReportQuery -- but making that change alters behaviour and is the follow-on, not this classification pass. Counted by FacilityScopeCoverageTests so it cannot be quietly forgotten.",
+    Pending = true)]
 public sealed record StewardshipDashboardQuery(int Days = 30, Guid? FacilityId = null)
     : IQuery<Result<StewardshipDashboardDto>>, IRequirePermission
 {

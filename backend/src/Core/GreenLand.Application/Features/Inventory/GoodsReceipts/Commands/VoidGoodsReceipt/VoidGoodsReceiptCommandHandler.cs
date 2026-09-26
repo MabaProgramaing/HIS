@@ -143,11 +143,15 @@ public sealed class VoidGoodsReceiptCommandHandler(
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
+        // The same protocol as the create path (HIS-162): all the locks first, in the fixed order.
+        // A void reverses whatever the receipt contained, so the sequence here follows the receipt's own
+        // line order -- which is the client-submitted order of whoever created it.
+        await concurrencyLock.AcquireAllAsync(
+            reversals.Select(reversal => (reversal.Line.ItemId, warehouseId)), cancellationToken);
+
         foreach (var reversal in reversals)
         {
             var line = reversal.Line;
-
-            await concurrencyLock.AcquireAsync(line.ItemId, warehouseId, cancellationToken);
 
             var transaction = InventoryTransaction.Create(
                 InventoryTransactionType.Issue,

@@ -20,7 +20,7 @@ public sealed class GetExpiringVaccinationsQueryHandler(IApplicationDbContext db
         var joined =
             from v in query
             join e in dbContext.Employees.AsNoTracking() on v.EmployeeId equals e.Id
-            orderby v.BoosterDueDate
+            orderby v.BoosterDueDate, v.Id
             select new { v, e };
 
         var totalCount = await joined.CountAsync(cancellationToken);

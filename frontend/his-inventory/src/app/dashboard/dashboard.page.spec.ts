@@ -78,9 +78,9 @@ describe('DashboardPage', () => {
     jest.clearAllMocks();
     service.getOverview.mockReturnValue(of(OVERVIEW));
     service.getCoverHeatmap.mockReturnValue(of(HEATMAP));
-    service.getTopConsumedItems.mockReturnValue(of({ items: [] }));
-    service.getConsumptionTrend.mockReturnValue(of({ monthlyTrend: [] }));
-    service.getStockMovementByWarehouse.mockReturnValue(of({ warehouses: [] }));
+    service.getTopConsumedItems.mockReturnValue(of({ monthsBack: 3, warehouseId: null, items: [] }));
+    service.getConsumptionTrend.mockReturnValue(of({ monthsBack: 12, itemId: null, warehouseId: null, monthlyTrend: [] }));
+    service.getStockMovementByWarehouse.mockReturnValue(of({ monthsBack: 3, warehouses: [] }));
   });
 
   it('loads the overview once and reads the tiles in urgency order with in-app routes', () => {
@@ -121,6 +121,53 @@ describe('DashboardPage', () => {
     expect(page.heatmapLoading()).toBe(false);
     expect(page.heatmapView()?.rows).toHaveLength(1);
     expect(page.heatmapView()?.cells[0]).toMatchObject({ value: 12, tone: 'warning' });
+  });
+
+  /**
+   * HIS-194. The caption used to be a sentence in two locale files naming 10, 3 and 12, while all three
+   * are request parameters. These assert the value handed to the caption is the one the response
+   * carried -- the catalogue half is guarded in dashboard-caption-window.spec.ts.
+   */
+  it('reads each chart window from the response, not from a number of its own', () => {
+    service.getTopConsumedItems.mockReturnValue(of({ monthsBack: 6, warehouseId: null, items: [{ rank: 1 }, { rank: 2 }] }));
+    service.getConsumptionTrend.mockReturnValue(of({ monthsBack: 24, itemId: null, warehouseId: null, monthlyTrend: [] }));
+    service.getStockMovementByWarehouse.mockReturnValue(of({ monthsBack: 6, warehouses: [] }));
+
+    const page = create() as unknown as {
+      topConsumedItemsMonths: () => number | null;
+      topConsumedItemsCount: () => number;
+      consumptionTrendMonths: () => number | null;
+      stockMovementMonths: () => number | null;
+    };
+
+    // A caller asking for six months used to read a caption that said three.
+    expect(page.topConsumedItemsMonths()).toBe(6);
+    expect(page.consumptionTrendMonths()).toBe(24);
+    expect(page.stockMovementMonths()).toBe(6);
+
+    // "Top N" is the bars on screen, since the server reports the window but not the limit.
+    expect(page.topConsumedItemsCount()).toBe(2);
+  });
+
+  it('asks for no window at all, so the server owns the default', () => {
+    // The client used to retype 10, 3 and 12 -- defaults that agreed with the handler's clamp by
+    // coincidence. Sending nothing is what keeps one default instead of two.
+    create();
+
+    expect(service.getTopConsumedItems).toHaveBeenCalledWith();
+    expect(service.getConsumptionTrend).toHaveBeenCalledWith();
+    expect(service.getStockMovementByWarehouse).toHaveBeenCalledWith();
+  });
+
+  it('has no window to state before its report arrives, and says nothing rather than guessing', () => {
+    service.getTopConsumedItems.mockReturnValue(throwError(() => new Error('boom')));
+
+    const page = create() as unknown as { topConsumedItemsMonths: () => number | null; topConsumedItemsCount: () => number };
+
+    // The template hides the caption on null -- a sentence with a blank where the number goes would be
+    // worse than no sentence, and a fallback number would be the third copy this task removed.
+    expect(page.topConsumedItemsMonths()).toBeNull();
+    expect(page.topConsumedItemsCount()).toBe(0);
   });
 
   it('opens replenishment for the warehouse behind a selected heatmap cell', () => {

@@ -30,7 +30,7 @@ public sealed class ListHrTicketsQueryHandler(IApplicationDbContext dbContext)
             join e in dbContext.Employees.AsNoTracking() on t.EmployeeId equals e.Id
             join a in dbContext.Employees.AsNoTracking() on t.AssignedAgentEmployeeId equals a.Id into agentJoin
             from a in agentJoin.DefaultIfEmpty()
-            orderby t.CreatedAt descending
+            orderby t.CreatedAt descending, t.Id
             select new { t, e, a };
 
         var totalCount = await joined.CountAsync(cancellationToken);

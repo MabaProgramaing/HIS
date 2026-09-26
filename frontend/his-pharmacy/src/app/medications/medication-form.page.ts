@@ -301,7 +301,7 @@ interface SynonymRow {
                     appendTo="body"
                   />
                 </label>
-                <p-button icon="pi pi-trash" severity="danger" [text]="true" [disabled]="!canWrite()" (onClick)="removeSynonym($index)" />
+                <p-button icon="pi pi-trash" severity="danger" [text]="true" [disabled]="!canWrite()" [ariaLabel]="'common.remove' | translate" (onClick)="removeSynonym($index)" />
               </div>
             }
             <p-button

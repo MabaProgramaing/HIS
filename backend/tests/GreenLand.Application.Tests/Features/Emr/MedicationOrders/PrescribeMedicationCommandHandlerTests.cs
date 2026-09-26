@@ -35,7 +35,7 @@ public class PrescribeMedicationCommandHandlerTests : IDisposable
     public async Task Handle_WithValidRequest_PrescribesMedication()
     {
         var currentUser = new FakeCurrentUserService { UserId = _prescriberId };
-        var handler = new PrescribeMedicationCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, currentUser);
+        var handler = new PrescribeMedicationCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, currentUser, new FakeCurrentEmployeeResolver(), new FakePhysicianClinicalStatusProvider());
 
         var command = new PrescribeMedicationCommand(
             _patientId, _encounterId, "Amoxicillin", "500mg", MedicationRoute.Oral, "Three times daily", new DateOnly(2026, 1, 1),
@@ -60,7 +60,7 @@ public class PrescribeMedicationCommandHandlerTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
 
         var currentUser = new FakeCurrentUserService { UserId = _prescriberId };
-        var handler = new PrescribeMedicationCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, currentUser);
+        var handler = new PrescribeMedicationCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, currentUser, new FakeCurrentEmployeeResolver(), new FakePhysicianClinicalStatusProvider());
 
         var command = new PrescribeMedicationCommand(
             otherPatient.Id, _encounterId, "Amoxicillin", "500mg", MedicationRoute.Oral, "Three times daily", new DateOnly(2026, 1, 1),
@@ -76,7 +76,7 @@ public class PrescribeMedicationCommandHandlerTests : IDisposable
     public async Task Handle_WithoutAuthenticatedUser_FailsUnauthorized()
     {
         var currentUser = new FakeCurrentUserService { UserId = null };
-        var handler = new PrescribeMedicationCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, currentUser);
+        var handler = new PrescribeMedicationCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, currentUser, new FakeCurrentEmployeeResolver(), new FakePhysicianClinicalStatusProvider());
 
         var command = new PrescribeMedicationCommand(
             _patientId, _encounterId, "Amoxicillin", "500mg", MedicationRoute.Oral, "Three times daily", new DateOnly(2026, 1, 1),

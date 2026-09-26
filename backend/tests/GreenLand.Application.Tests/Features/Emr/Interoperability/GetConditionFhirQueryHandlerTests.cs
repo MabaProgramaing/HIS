@@ -23,7 +23,7 @@ public class GetConditionFhirQueryHandlerTests : IDisposable
         _fixture.DbContext.Diagnoses.Add(diagnosis);
         _fixture.DbContext.SaveChanges();
 
-        var handler = new GetConditionFhirQueryHandler(_fixture.DbContext);
+        var handler = new GetConditionFhirQueryHandler(_fixture.DbContext, new FakeAuditService(), new FakeCurrentUserService());
         var result = await handler.Handle(new GetConditionFhirQuery(diagnosis.Id), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -39,7 +39,7 @@ public class GetConditionFhirQueryHandlerTests : IDisposable
     [Fact]
     public async Task Handle_WithUnknownDiagnosis_ReturnsNotFound()
     {
-        var handler = new GetConditionFhirQueryHandler(_fixture.DbContext);
+        var handler = new GetConditionFhirQueryHandler(_fixture.DbContext, new FakeAuditService(), new FakeCurrentUserService());
         var result = await handler.Handle(new GetConditionFhirQuery(Guid.NewGuid()), CancellationToken.None);
 
         Assert.True(result.IsFailure);

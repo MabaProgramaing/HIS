@@ -13,7 +13,7 @@ namespace GreenLand.API.Controllers.Pharmacy;
 /// </summary>
 [ApiController]
 [Authorize]
-[Route("api/pharmacy/cds")]
+[Route("api/v{version:apiVersion}/pharmacy/cds")]
 public sealed class PharmacyCdsController(ISender sender) : ControllerBase
 {
     /// <summary>The rules in force: facility row, then enterprise, then the built-in defaults.</summary>

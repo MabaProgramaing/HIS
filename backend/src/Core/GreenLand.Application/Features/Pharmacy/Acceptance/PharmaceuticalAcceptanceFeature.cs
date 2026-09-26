@@ -98,6 +98,8 @@ public sealed class PharmaceuticalAcceptancePolicyResolver(IApplicationDbContext
             : (policy.Scope, policy.RequireColdChainEvidence, policy.RequireCertificateOfAnalysis);
     }
 }
+[CrossFacilityByDesign(
+    "FacilityId selects WHOSE policy to read, not which rows of a shared list to show. A pharmacist opening another site's configuration is doing configuration, gated by the same permission as the save alongside it.")]
 
 public sealed record GetPharmaceuticalAcceptancePolicyQuery(Guid? FacilityId = null)
     : IQuery<Result<PharmaceuticalAcceptancePolicyDto>>, IRequirePermission
@@ -135,6 +137,8 @@ public sealed class GetPharmaceuticalAcceptancePolicyQueryHandler(IApplicationDb
             own is not null ? "Facility" : "Enterprise"));
     }
 }
+[CrossFacilityByDesign(
+    "FacilityId names the facility this record is written FOR, not a filter on a read. Scoping it would silently redirect the write to the caller's own site rather than narrow a result set, which is a different and worse failure than over-disclosure. Who may write for another facility is answered by the permission on this request.")]
 
 public sealed record SavePharmaceuticalAcceptancePolicyCommand(
     Guid? FacilityId,

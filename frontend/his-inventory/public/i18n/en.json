@@ -934,17 +934,17 @@
     "analytics": "Analytics",
     "charts": {
       "topConsumedItems": "Top Consumed Items",
-      "topConsumedItemsCaption": "Top 10 items by quantity issued, last 3 months.",
+      "topConsumedItemsCaption": "Top {{top}} items by quantity issued, last {{months}} months.",
       "quantityIssued": "Quantity Issued",
-      "topConsumedItemsAriaLabel": "Top consumed items over the last 3 months",
+      "topConsumedItemsAriaLabel": "Top consumed items over the last {{months}} months",
       "noConsumptionYet": "No consumption yet",
-      "noConsumption3Months": "No issue transactions were posted in the last 3 months.",
+      "noConsumptionInWindow": "No issue transactions were posted in the last {{months}} months.",
       "consumptionTrend": "Consumption Trend",
-      "consumptionTrendCaption": "Total quantity issued per month, last 12 months.",
-      "consumptionTrendAriaLabel": "Consumption trend over the last 12 months",
-      "noConsumption12Months": "No issue transactions were posted in the last 12 months.",
+      "consumptionTrendCaption": "Total quantity issued per month, last {{months}} months.",
+      "consumptionTrendAriaLabel": "Consumption trend over the last {{months}} months",
+      "noTrendInWindow": "No issue transactions were posted in the last {{months}} months.",
       "stockMovementByWarehouse": "Stock Movement by Warehouse",
-      "stockMovementCaption": "Total inbound and outbound quantity per warehouse, last 3 months.",
+      "stockMovementCaption": "Total inbound and outbound quantity per warehouse, last {{months}} months.",
       "inbound": "Inbound",
       "inboundQuantity": "Inbound Quantity",
       "inboundAriaLabel": "Inbound stock movement per warehouse",
@@ -952,7 +952,7 @@
       "outboundQuantity": "Outbound Quantity",
       "outboundAriaLabel": "Outbound stock movement per warehouse",
       "noStockMovementYet": "No stock movement yet",
-      "noStockMovementDetail": "No inbound or outbound transactions were posted in the last 3 months."
+      "noStockMovementDetail": "No inbound or outbound transactions were posted in the last {{months}} months."
     },
     "reportsAndViews": "Reports & Views",
     "links": {

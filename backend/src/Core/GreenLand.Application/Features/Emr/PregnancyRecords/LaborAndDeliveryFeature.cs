@@ -122,6 +122,32 @@ public sealed record RecordDeliveryCommand(
     public string PermissionCode => "emr:pregnancy:write";
 }
 
+/// <summary>
+/// Ties one newborn on a delivery record to the baby's own patient chart (HIS-216).
+///
+/// <para>
+/// <b>Separate from <c>RecordDeliveryCommand</c> on purpose, and the entity is what says so.</b>
+/// <c>NewbornRecord.Create</c> takes birth order, sex, outcome, weights, three Apgar scores, resuscitation
+/// and notes — and no patient id. The link is a later step with its own method, <c>LinkNewbornChart</c>,
+/// which guards with <i>"This newborn is already linked to a patient chart"</i>. That sequencing is right:
+/// a baby is registered as a patient <i>after</i> the delivery is recorded, so requiring the chart at the
+/// moment of delivery would be the wrong order. <b>So this adds a command, not a parameter.</b>
+/// </para>
+///
+/// <para>
+/// <b>What was wrong.</b> <c>LinkNewbornChart</c> had <b>zero callers</b> in <c>src</c> and <c>tests</c>, and
+/// it is the only writer of <c>NewbornPatientId</c>. But the field <i>is</i> read — it sits on
+/// <see cref="NewbornDto"/> and is projected into every delivery response — so <b>every delivery reported a
+/// newborn-chart link that was permanently null</b>. Nobody reading a delivery could reach the baby's
+/// record, and nobody auditing the baby's record could reach the delivery that produced it.
+/// </para>
+/// </summary>
+public sealed record LinkNewbornChartCommand(Guid NewbornRecordId, Guid NewbornPatientId)
+    : ICommand<Result>, IRequirePermission
+{
+    public string PermissionCode => "emr:pregnancy:write";
+}
+
 public sealed record GetLaborWorkspaceQuery(Guid PatientId)
     : IQuery<Result<IReadOnlyList<LaborEpisodeDto>>>, IRequirePermission
 {
@@ -291,6 +317,47 @@ public sealed class CancelLaborCommandHandler(IApplicationDbContext dbContext)
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
             return Result.Failure(Error.Conflict("Labor.Cancel", ex.Message));
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+}
+
+public sealed class LinkNewbornChartCommandHandler(IApplicationDbContext dbContext)
+    : IRequestHandler<LinkNewbornChartCommand, Result>
+{
+    public async Task<Result> Handle(LinkNewbornChartCommand request, CancellationToken cancellationToken)
+    {
+        var newborn = await dbContext.NewbornRecords
+            .FirstOrDefaultAsync(n => n.Id == request.NewbornRecordId, cancellationToken);
+
+        if (newborn is null)
+            return Result.Failure(Error.NotFound("Newborn.NotFound", "The newborn record was not found."));
+
+        // The chart has to exist. NewbornPatientId carries NO foreign key (see NewbornRecordConfiguration),
+        // so nothing at the database level would stop a dangling id -- and a link that points at no chart is
+        // the same defect this task fixes, one step along: a field the response reports and nobody can
+        // follow. Checked before the domain call so the caller gets a named error rather than a stored lie.
+        var chartExists = await dbContext.Patients.AsNoTracking()
+            .AnyAsync(p => p.Id == request.NewbornPatientId, cancellationToken);
+
+        if (!chartExists)
+        {
+            return Result.Failure(Error.Validation(
+                "Newborn.ChartNotFound", "The patient chart to link does not exist."));
+        }
+
+        try
+        {
+            newborn.LinkNewbornChart(request.NewbornPatientId);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            // The entity owns both refusals -- an empty id and an already-linked newborn -- and keeps its own
+            // messages, the same shape CancelLaborCommandHandler above uses.
+            return Result.Failure(Error.Conflict("Newborn.LinkChart", ex.Message));
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);

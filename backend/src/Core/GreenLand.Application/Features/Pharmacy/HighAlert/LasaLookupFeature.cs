@@ -125,6 +125,8 @@ public sealed class LasaAdvisoryReader(IApplicationDbContext dbContext) : ILasaA
 /// <summary>
 /// The advisories for a set of medicines, for a search result list or a product picker (spec §21).
 /// </summary>
+[CrossFacilityByDesign(
+    "FacilityId selects WHOSE policy to read, not which rows of a shared list to show. A pharmacist opening another site's configuration is doing configuration, gated by the same permission as the save alongside it.")]
 public sealed record LasaAdvisoriesQuery(IReadOnlyList<Guid> MedicationConceptIds, Guid? FacilityId = null)
     : IQuery<Result<IReadOnlyList<LasaAdvisoryDto>>>, IRequirePermission
 {

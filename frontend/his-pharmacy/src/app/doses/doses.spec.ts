@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
@@ -74,7 +75,20 @@ describe('DosesPage (HIS-094)', () => {
         provideHttpClientTesting(),
         {
           provide: DosesService,
-          useValue: { toReconcile, recordDisposition, summary: () => of(null) },
+          // The board reads three lists now (HIS-170); these tests are about the reconciliation one.
+          useValue: {
+            toReconcile,
+            recordDisposition,
+            summary: () => of(null),
+            firstDose: () => of([]),
+            missed: () => of([]),
+          },
+        },
+        {
+          // No query parameters: the board opens on the reconciliation list, which is what these
+          // tests exercise. The deep-link cases live in the HIS-170 spec beside this one.
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: convertToParamMap({}) } },
         },
         { provide: PermissionService, useValue: { hasPermission: () => canReconcile } },
         { provide: ToastService, useValue: { success: jest.fn(), error: jest.fn(), warning } },

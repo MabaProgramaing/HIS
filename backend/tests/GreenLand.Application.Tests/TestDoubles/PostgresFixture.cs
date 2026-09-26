@@ -297,12 +297,8 @@ public sealed class PostgresFixture : IAsyncDisposable, IDisposable
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseNpgsql(ConnectionString)
-            .AddInterceptors(
-                QueryCounter,
-                new ChildInsertGuardInterceptor(),
-                new DispenseLineAllocationGuardInterceptor(),
-                new AuditableEntitySaveChangesInterceptor(new FakeCurrentUserService(), new FakeDateTimeProvider()),
-                new DispatchDomainEventsInterceptor(new NoOpPublisher()))
+            // The production roster, composed in one place (HIS-228) -- see SqliteInMemoryFixture.
+            .AddInterceptors([QueryCounter, .. InterceptorRoster.Production()])
             .Options;
 
         var context = new ApplicationDbContext(options);

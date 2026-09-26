@@ -32,7 +32,7 @@ public sealed class ListSafetyIncidentsQueryHandler(IApplicationDbContext dbCont
             from ie in ieJoin.DefaultIfEmpty()
             join inv in dbContext.Employees.AsNoTracking() on s.InvestigatorId equals inv.Id into invJoin
             from inv in invJoin.DefaultIfEmpty()
-            orderby s.IncidentDateTime descending
+            orderby s.IncidentDateTime descending, s.Id
             select new { s, f, ou, rb, ie, inv };
 
         var totalCount = await joined.CountAsync(cancellationToken);

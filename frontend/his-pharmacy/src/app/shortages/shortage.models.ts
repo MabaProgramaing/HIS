@@ -96,3 +96,62 @@ export interface UpdateShortageRequest {
   source: string | null;
   guidance: string | null;
 }
+
+// ---- The projection: what will bite and when (spec §9; HIS-125, screen by HIS-170) ----------------
+
+/**
+ * How urgent a projected shortage is.
+ *
+ * <b>`Unknown` is not a mild grade.</b> It means there is no measured rate of consumption to project
+ * from, so the item is unranked rather than safe — and it is counted separately for that reason.
+ */
+export type ShortageProjectionGrade = 'AlreadyShort' | 'Imminent' | 'Soon' | 'Covered' | 'Unknown';
+
+export interface ProjectedShortageRow {
+  medicationConceptId: string;
+  medicationName: string;
+  inventoryItemId: string;
+  warehouseId: string;
+  availableQuantity: number;
+  reservedQuantity: number;
+  openDemandQuantity: number;
+  unreservedDemandQuantity: number;
+  openInboundQuantity: number;
+  projectedSupply: number;
+  averageDailyConsumption: number;
+  /**
+   * Days until supply runs out at the measured rate, or null when there is no rate to project from —
+   * <b>never a large number standing in for "never"</b>, because a sort by time-to-shortage would then
+   * bury a real risk under an item nobody has touched.
+   */
+  daysUntilShortage: number | null;
+  grade: ShortageProjectionGrade;
+  /** Whether a shortage has also been DECLARED for this item. A governance fact, not a stock reading. */
+  hasDeclaredShortage: boolean;
+  /** The server's own words for why the row is graded as it is. Shown, never re-derived. */
+  explanation: string;
+}
+
+export interface ProjectedShortage {
+  pharmacyLocationId: string;
+  horizonDays: number;
+  alreadyShortCount: number;
+  imminentCount: number;
+  soonCount: number;
+  unknownCount: number;
+  rows: ProjectedShortageRow[];
+}
+
+export function projectionTone(grade: ShortageProjectionGrade): 'success' | 'danger' | 'warn' | 'secondary' {
+  switch (grade) {
+    case 'AlreadyShort':
+      return 'danger';
+    case 'Imminent':
+      return 'warn';
+    case 'Covered':
+      return 'success';
+    default:
+      // Soon and Unknown are both "not yet, and not safe either".
+      return 'secondary';
+  }
+}

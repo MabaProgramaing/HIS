@@ -14,7 +14,10 @@ namespace GreenLand.Application.Features.Hr.ServiceDesk.Commands.CreateHrTicket;
 /// capped at 3 days regardless of the chosen priority -- these are quick standard asks -- and Complaints
 /// are capped at 2 days, since a complaint should never sit on a "Low" priority pick.
 /// </summary>
-public sealed class CreateHrTicketCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
+public sealed class CreateHrTicketCommandHandler(
+    IUnitOfWork unitOfWork,
+    IDateTimeProvider dateTimeProvider,
+    IDocumentNumberGenerator documentNumbers)
     : IRequestHandler<CreateHrTicketCommand, Result<Guid>>
 {
     private static readonly Dictionary<TicketPriority, int> BaseSlaDays = new()
@@ -33,8 +36,10 @@ public sealed class CreateHrTicketCommandHandler(IUnitOfWork unitOfWork, IApplic
         var today = DateOnly.FromDateTime(dateTimeProvider.UtcNow.Date);
         var dueBy = today.AddDays(ComputeSlaDays(request.Priority, request.Category));
 
-        var sequence = await dbContext.HrTickets.IgnoreQueryFilters().CountAsync(cancellationToken) + 1;
-        var ticketNumber = $"TCK-{sequence:D6}";
+        // Was: HrTickets.IgnoreQueryFilters().CountAsync() + 1, formatted "TCK-{n:D6}" (HIS-224). See the
+        // sibling note in EssCreateMyExpenseClaimCommand: these two were the only Count() + 1 numbers in the
+        // backend, and IDocumentNumberGenerator's own summary names the race they could not avoid.
+        var ticketNumber = await documentNumbers.GenerateAsync("TCK", cancellationToken);
 
         var ticket = HrTicket.Create(
             ticketNumber, request.EmployeeId, request.Category, request.Priority, request.Subject, request.Description, dueBy);

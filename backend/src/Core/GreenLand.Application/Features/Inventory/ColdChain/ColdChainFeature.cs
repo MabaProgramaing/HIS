@@ -197,6 +197,8 @@ public sealed record ReviewTemperatureExcursionCommand(Guid Id, bool StockIsUsab
 
     public string EntityName => "TemperatureExcursion";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.TemperatureExcursion;

@@ -195,6 +195,8 @@ public sealed record DismissReplenishmentSuggestionCommand(Guid Id, string Reaso
 
     public string EntityName => "ReplenishmentSuggestion";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ReplenishmentSuggestion;

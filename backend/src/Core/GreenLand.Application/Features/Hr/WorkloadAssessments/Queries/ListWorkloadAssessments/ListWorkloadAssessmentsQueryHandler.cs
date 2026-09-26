@@ -26,7 +26,7 @@ public sealed class ListWorkloadAssessmentsQueryHandler(IApplicationDbContext db
         var joined =
             from w in query
             join u in dbContext.OrgUnits.AsNoTracking() on w.OrgUnitId equals u.Id
-            orderby w.PeriodStart descending
+            orderby w.PeriodStart descending, w.Id
             select new WorkloadAssessmentDto(
                 w.Id, w.OrgUnitId, u.Name, w.PeriodStart, w.PeriodEnd, w.PatientVolume, w.BedOccupancy, w.Admissions,
                 w.ErVisits, w.Surgeries, w.Procedures, w.LabTests, w.ImagingStudies, w.NursingHours,

@@ -125,6 +125,8 @@ public sealed record RemoveKitComponentCommand(Guid KitId, Guid ComponentId)
     public string PermissionCode => "inventory:procedure-templates:write";
 
     public string EntityName => "KitComponent";
+
+    public string? EntityId => ComponentId.ToString();
 }
 
 public sealed class RemoveKitComponentCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)

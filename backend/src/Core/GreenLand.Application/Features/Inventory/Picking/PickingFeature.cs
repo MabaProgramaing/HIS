@@ -147,6 +147,8 @@ public sealed record ConfirmPickCommand(
 
     public string EntityName => "PickLine";
 
+    public string? EntityId => LineId.ToString();
+
     public Guid DocumentId => PickListId;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PickList;
@@ -248,6 +250,8 @@ public sealed record MarkPickLineUnavailableCommand(Guid PickListId, Guid LineId
 
     public string EntityName => "PickLine";
 
+    public string? EntityId => LineId.ToString();
+
     public Guid DocumentId => PickListId;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PickList;
@@ -293,6 +297,8 @@ public sealed record CompletePickAndIssueCommand(Guid PickListId)
     public string PermissionCode => "inventory:picking:issue";
 
     public string EntityName => "PickList";
+
+    public string? EntityId => PickListId.ToString();
 
     public Guid DocumentId => PickListId;
 
@@ -342,8 +348,12 @@ public sealed class CompletePickAndIssueCommandHandler(
 
         // Check every line before moving any of them: a half-issued requisition would leave the
         // paperwork and the ledger telling different stories about what left the store.
-        foreach (var line in pickedLines)
+        foreach (var line in pickedLines.InLockOrder(l => (l.ItemId, pickList.SupplyingWarehouseId)))
         {
+            // Locks are taken in the one canonical order (HIS-183): one warehouse here, so the order is by item. Two concurrent callers
+            // walking the same lines in different sequences could otherwise each hold the lock the
+            // other needs. Transaction-scoped locks are never released mid-loop, so a fixed sequence
+            // is all that is required -- the acquisition stays where it was.
             await concurrencyLock.AcquireAsync(line.ItemId, pickList.SupplyingWarehouseId, cancellationToken);
 
             var available = await dbContext.StockBalances.AsNoTracking()
@@ -433,6 +443,8 @@ public sealed record ConfirmRequisitionReceiptCommand(Guid DepartmentRequisition
 
     public string EntityName => "DepartmentRequisition";
 
+    public string? EntityId => DepartmentRequisitionId.ToString();
+
     public Guid DocumentId => DepartmentRequisitionId;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DepartmentRequisition;
@@ -488,8 +500,12 @@ public sealed class ConfirmRequisitionReceiptCommandHandler(
 
         var lotNumbers = await LotNumbersAsync(dbContext, relevant.Select(b => b.StockLotId), cancellationToken);
 
-        foreach (var balance in relevant)
+        foreach (var balance in relevant.InLockOrder(b => (b.ItemId, requisition.RequestingWarehouseId)))
         {
+            // Locks are taken in the one canonical order (HIS-183): one warehouse here, so the order is by item. Two concurrent callers
+            // walking the same lines in different sequences could otherwise each hold the lock the
+            // other needs. Transaction-scoped locks are never released mid-loop, so a fixed sequence
+            // is all that is required -- the acquisition stays where it was.
             await concurrencyLock.AcquireAsync(balance.ItemId, requisition.RequestingWarehouseId, cancellationToken);
 
             var lotNumber = balance.StockLotId is { } lotId ? lotNumbers.GetValueOrDefault(lotId) : null;

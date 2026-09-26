@@ -184,6 +184,8 @@ public sealed record ConfirmFloorStockReceiptCommand(
     public string PermissionCode => "pharmacy:floor-stock:replenish";
 
     public string EntityName => "FloorStockReplenishment";
+
+    public string? EntityId => ReplenishmentId.ToString();
 }
 
 /// <summary>

@@ -13,7 +13,19 @@ public sealed class FakeCacheService : ICacheService
         if (!_store.TryGetValue(key, out var entry) || entry.ExpiresAt <= DateTimeOffset.UtcNow)
             return Task.FromResult(default(T));
 
-        return Task.FromResult(JsonSerializer.Deserialize<T>(entry.Json));
+        try
+        {
+            return Task.FromResult(JsonSerializer.Deserialize<T>(entry.Json));
+        }
+        catch (Exception exception) when (exception is JsonException or NotSupportedException)
+        {
+            // An entry this reader cannot use is a miss, exactly as the real CacheService now answers
+            // (HIS-164). The point of this double is to behave like the thing it stands in for -- one that
+            // threw where production returns null would hand a test the wrong answer about production.
+            _store.Remove(key);
+
+            return Task.FromResult(default(T));
+        }
     }
 
     public Task SetAsync<T>(string key, T value, TimeSpan? expiration = null, CancellationToken cancellationToken = default)

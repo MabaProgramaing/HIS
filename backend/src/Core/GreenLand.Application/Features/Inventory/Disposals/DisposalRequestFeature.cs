@@ -148,6 +148,8 @@ public sealed record SubmitDisposalRequestCommand(Guid Id) : ICommand<Result>, I
 
     public string EntityName => "DisposalRequest";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DisposalRequest;
@@ -187,6 +189,8 @@ public sealed record ApproveDisposalRequestCommand(Guid Id) : ICommand<Result>, 
 
     public string EntityName => "DisposalRequest";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.DisposalRequest;
@@ -211,9 +215,32 @@ public sealed class ApproveDisposalRequestCommandHandler(
         if (disposal is null)
             return Result.Failure(Error.NotFound("Disposal.NotFound", $"Disposal request '{request.Id}' was not found."));
 
+        // HIS-180: the approver was already assigned from the caller here rather than taken from the
+        // request -- this command was in the census's "no approver" group because the COMMAND has no
+        // approver field, which is the correct shape, not the defect. What was missing is this refusal:
+        // DisposalRequest.Approve takes a Guid?, so an unauthenticated caller silently authorized an
+        // irreversible destruction with nobody recorded against it.
+        if (currentUserService.UserId is not { } approverUserId)
+        {
+            return Result.Failure(Error.Unauthorized(
+                "Disposal.ApproverUnknown",
+                "Authorizing a disposal must be recorded against an authenticated user."));
+        }
+
+        // Asked here so the caller gets a NAMED refusal rather than the generic Disposal.CannotApprove the
+        // catch below produces (HIS-190). The rule itself is the entity's -- this asks its predicate rather
+        // than re-implementing the comparison, so the handler and the invariant cannot disagree about who
+        // the requester was.
+        if (disposal.IsRequestedBy(approverUserId))
+        {
+            return Result.Failure(Error.Forbidden(
+                "Disposal.CannotApproveOwnRequest",
+                "You cannot approve a disposal you requested; destruction needs a second person."));
+        }
+
         try
         {
-            disposal.Approve(currentUserService.UserId, dateTimeProvider.UtcNow);
+            disposal.Approve(approverUserId, dateTimeProvider.UtcNow);
         }
         catch (InvalidOperationException ex)
         {
@@ -233,6 +260,8 @@ public sealed record RejectDisposalRequestCommand(Guid Id, string? Reason)
     public string PermissionCode => "inventory:disposals:approve";
 
     public string EntityName => "DisposalRequest";
+
+    public string? EntityId => Id.ToString();
 
     public Guid DocumentId => Id;
 
@@ -276,6 +305,8 @@ public sealed record RecordDisposalCommand(
     public string PermissionCode => "inventory:disposals:dispose";
 
     public string EntityName => "DisposalRequest";
+
+    public string? EntityId => Id.ToString();
 
     public Guid DocumentId => Id;
 
@@ -377,6 +408,8 @@ public sealed record CancelDisposalRequestCommand(Guid Id) : ICommand<Result>, I
     public string PermissionCode => "inventory:disposals:write";
 
     public string EntityName => "DisposalRequest";
+
+    public string? EntityId => Id.ToString();
 
     public Guid DocumentId => Id;
 

@@ -22,7 +22,7 @@ public sealed class GetExpiringContractsQueryHandler(IApplicationDbContext dbCon
             from c in query
             join e in dbContext.Employees.AsNoTracking() on c.EmployeeId equals e.Id
             join p in dbContext.Positions.AsNoTracking() on c.PositionId equals p.Id
-            orderby c.EndDate
+            orderby c.EndDate, c.Id
             select new { c, e, p };
 
         var totalCount = await joined.CountAsync(cancellationToken);

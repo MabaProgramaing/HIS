@@ -175,6 +175,8 @@ public sealed record PostReturnCommand(Guid Id) : ICommand<Result>, IRequirePerm
 
     public string EntityName => "ReturnTransaction";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ReturnTransaction;
@@ -220,6 +222,8 @@ public sealed record CancelReturnCommand(Guid Id) : ICommand<Result>, IRequirePe
     public string PermissionCode => "inventory:returns:write";
 
     public string EntityName => "ReturnTransaction";
+
+    public string? EntityId => Id.ToString();
 
     public Guid DocumentId => Id;
 

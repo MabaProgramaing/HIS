@@ -47,7 +47,12 @@ public sealed record MedicationProductDto(
     string? SubstitutionGroupNameAr,
     string? MarketAuthorizationNumber,
     DateOnly? MarketAuthorizationExpiry,
-    bool IsActive)
+    bool IsActive,
+    // The three safety fields (HIS-199). Production has always read them; until now nothing could write
+    // them, so every product answered with the default and a screen could not show otherwise.
+    bool IsReturnable,
+    SubstitutionAcceptability SubstitutionAcceptability,
+    SupplyPriority SupplyPriority)
 {
     /// <summary>Facilities where this product is the concept's preferred one; attached after the row query, so not a constructor parameter.</summary>
     public IReadOnlyList<Guid> PreferredFacilityIds { get; init; } = [];
@@ -134,7 +139,10 @@ internal static class MedicationProductProjection
             substitutionGroup != null ? substitutionGroup.NameAr : null,
             product.MarketAuthorizationNumber,
             product.MarketAuthorizationExpiry,
-            product.IsActive);
+            product.IsActive,
+            product.IsReturnable,
+            product.SubstitutionAcceptability,
+            product.SupplyPriority);
 
     internal static async Task<List<MedicationProductDto>> WithFacilityPreferencesAsync(
         IApplicationDbContext dbContext, List<MedicationProductDto> rows, CancellationToken cancellationToken)
@@ -241,6 +249,8 @@ public sealed class GetMedicationProductQueryHandler(IApplicationDbContext dbCon
 /// facility's own choice when it has one, else the enterprise default, else nothing -- never an
 /// arbitrary active product, because "we had no preference" must stay visible to the pharmacist.
 /// </summary>
+[CrossFacilityByDesign(
+    "FacilityId selects WHOSE policy to read, not which rows of a shared list to show. A pharmacist opening another site's configuration is doing configuration, gated by the same permission as the save alongside it.")]
 public sealed record GetPreferredMedicationProductQuery(Guid MedicationConceptId, Guid? FacilityId = null)
     : IQuery<Result<MedicationProductDto?>>, IRequirePermission
 {
@@ -374,7 +384,26 @@ public sealed record SaveMedicationProductCommand(
     DateOnly? MarketAuthorizationExpiry,
     Guid? AdministrationUnitOfMeasureId = null,
     decimal? AdministrationUnitsPerDispensingUnit = null,
-    IReadOnlyList<Guid>? PreferredFacilityIds = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    IReadOnlyList<Guid>? PreferredFacilityIds = null,
+    // HIS-199. SetReturnable had ZERO callers anywhere -- not production, not tests -- and
+    // SetSupplyConstraints had one, in tests/. So all three fields sat at their defaults on every product
+    // that has ever existed:
+    //
+    //   * IsReturnable defaults true and gates HIS-093's per-product return rule, which was therefore
+    //     permanently open: no product could ever be declared one the hospital will not restock.
+    //   * SubstitutionAcceptability defaults AnyEquivalent and flows onto EVERY replenishment requisition
+    //     line -- the wrong answer for a narrow-therapeutic-index product, and precisely what the field
+    //     exists to say.
+    //   * SupplyPriority defaults Routine. This one is BOUNDED and not overstated: PriorityFor raises it
+    //     by shortage severity and by controlled/high-alert status with Math.Max, so escalation always
+    //     worked; only the product's own baseline was unsettable.
+    //
+    // Null means LEAVE AS IS, as elsewhere in this catalogue: this is a full-save command a form posts in
+    // its entirety, so a caller that does not yet send these must not reset a product somebody has
+    // deliberately marked non-returnable back to returnable.
+    bool? IsReturnable = null,
+    SubstitutionAcceptability? SubstitutionAcceptability = null,
+    SupplyPriority? SupplyPriority = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "pharmacy:products:write";
 
@@ -412,6 +441,10 @@ public sealed class SaveMedicationProductCommandValidator : AbstractValidator<Sa
         RuleFor(x => x.ManufacturerProductCode).MaximumLength(64);
         RuleFor(x => x.MarketAuthorizationNumber).MaximumLength(64);
         RuleForEach(x => x.PreferredFacilityIds).NotEmpty().When(x => x.PreferredFacilityIds is not null);
+        // Enum members, not arbitrary integers: a cast from an out-of-range number would otherwise be
+        // stored and then read back as a substitution rule nobody wrote.
+        RuleFor(x => x.SubstitutionAcceptability).IsInEnum().When(x => x.SubstitutionAcceptability is not null);
+        RuleFor(x => x.SupplyPriority).IsInEnum().When(x => x.SupplyPriority is not null);
     }
 }
 
@@ -562,6 +595,8 @@ public sealed class SaveMedicationProductCommandHandler(IUnitOfWork unitOfWork, 
                 await unitOfWork.Repository<MedicationProduct>().AddAsync(product, cancellationToken);
             }
 
+            ApplySafetyFields(product, request);
+
             if (request.IsPreferred)
                 await DemoteOtherPreferredAsync(request.MedicationConceptId, product.Id, cancellationToken);
 
@@ -574,6 +609,30 @@ public sealed class SaveMedicationProductCommandHandler(IUnitOfWork unitOfWork, 
         catch (ArgumentException ex)
         {
             return Result.Failure<Guid>(Error.Validation("MedicationProduct.InvalidRequest", ex.Message));
+        }
+    }
+
+    /// <summary>
+    /// The two HIS-093/HIS-076 setters, called the way <c>SetPreferred</c> already is a few lines below
+    /// (HIS-199). Each field is applied only when the caller supplied it, so a save that does not mention
+    /// them leaves the product as it was.
+    ///
+    /// <para>
+    /// <c>SetSupplyConstraints</c> takes both of its fields together, so the one the caller did not supply
+    /// is carried through from the product rather than defaulted -- otherwise renaming a product would
+    /// reset its substitution rule to <c>AnyEquivalent</c>.
+    /// </para>
+    /// </summary>
+    private static void ApplySafetyFields(MedicationProduct product, SaveMedicationProductCommand request)
+    {
+        if (request.IsReturnable is { } isReturnable)
+            product.SetReturnable(isReturnable);
+
+        if (request.SubstitutionAcceptability is not null || request.SupplyPriority is not null)
+        {
+            product.SetSupplyConstraints(
+                request.SubstitutionAcceptability ?? product.SubstitutionAcceptability,
+                request.SupplyPriority ?? product.SupplyPriority);
         }
     }
 

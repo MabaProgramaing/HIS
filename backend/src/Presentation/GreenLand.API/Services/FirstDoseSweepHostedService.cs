@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.HealthChecks;
 using GreenLand.Application.Features.Pharmacy.Doses;
 using MediatR;
 
@@ -22,9 +23,11 @@ namespace GreenLand.API.Services;
 /// </summary>
 public sealed class FirstDoseSweepHostedService(
     IServiceScopeFactory scopeFactory,
+    IWorkflowHeartbeat heartbeat,
     ILogger<FirstDoseSweepHostedService> logger) : BackgroundService
 {
-    private static readonly TimeSpan PollInterval = TimeSpan.FromMinutes(5);
+    // The cadence lives on the health check (HIS-165), so the two cannot drift apart.
+    private static readonly TimeSpan PollInterval = FirstDoseSweepHeartbeatHealthCheck.Interval;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -40,6 +43,9 @@ public sealed class FirstDoseSweepHostedService(
                 using var scope = scopeFactory.CreateScope();
                 var sender = scope.ServiceProvider.GetRequiredService<ISender>();
                 var result = await sender.Send(new SweepFirstDosesCommand(), stoppingToken);
+
+                if (result.IsSuccess)
+                    heartbeat.RecordSuccess(FirstDoseSweepHeartbeatHealthCheck.JobName);
 
                 if (result.IsSuccess && result.Value.Escalated > 0)
                 {

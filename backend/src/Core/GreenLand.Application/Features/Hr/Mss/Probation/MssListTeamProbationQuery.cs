@@ -29,7 +29,7 @@ public sealed class MssListTeamProbationQueryHandler(ICurrentEmployeeResolver em
             from r in dbContext.ProbationRecords.AsNoTracking()
             where teamIds.Contains(r.EmployeeId)
             join e in dbContext.Employees.AsNoTracking() on r.EmployeeId equals e.Id
-            orderby r.CreatedAt descending
+            orderby r.CreatedAt descending, r.Id
             select new { r, e };
 
         var totalCount = await joined.CountAsync(cancellationToken);

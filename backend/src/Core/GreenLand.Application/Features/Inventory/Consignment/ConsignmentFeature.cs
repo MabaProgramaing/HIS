@@ -200,6 +200,8 @@ public sealed record RemoveConsignmentLineCommand(Guid AgreementId, Guid LineId)
 
     public string EntityName => "ConsignmentAgreement";
 
+    public string? EntityId => AgreementId.ToString();
+
     public Guid DocumentId => AgreementId;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ConsignmentAgreement;
@@ -246,6 +248,8 @@ public sealed record ActivateConsignmentAgreementCommand(Guid Id)
 
     public string EntityName => "ConsignmentAgreement";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ConsignmentAgreement;
@@ -285,6 +289,8 @@ public sealed record SuspendConsignmentAgreementCommand(Guid Id)
 
     public string EntityName => "ConsignmentAgreement";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ConsignmentAgreement;
@@ -320,6 +326,8 @@ public sealed record TerminateConsignmentAgreementCommand(Guid Id, string? Reaso
     public string PermissionCode => "inventory:consignment:write";
 
     public string EntityName => "ConsignmentAgreement";
+
+    public string? EntityId => Id.ToString();
 
     public Guid DocumentId => Id;
 
@@ -373,6 +381,8 @@ public sealed record MarkLotConsignedCommand(Guid StockLotId, Guid AgreementId)
 
     public string EntityName => "StockLot";
 
+    public string? EntityId => StockLotId.ToString();
+
     public Guid DocumentId => AgreementId;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ConsignmentAgreement;
@@ -383,7 +393,8 @@ public sealed record MarkLotConsignedCommand(Guid StockLotId, Guid AgreementId)
 /// balance row because a batch arrives whole under one agreement, and because ownership must survive
 /// the stock moving between statuses and locations.
 /// </summary>
-public sealed class MarkLotConsignedCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
+public sealed class MarkLotConsignedCommandHandler(
+    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider clock)
     : IRequestHandler<MarkLotConsignedCommand, Result>
 {
     public async Task<Result> Handle(MarkLotConsignedCommand request, CancellationToken cancellationToken)
@@ -398,6 +409,33 @@ public sealed class MarkLotConsignedCommandHandler(IUnitOfWork unitOfWork, IAppl
 
         if (agreement.Status != ConsignmentAgreementStatus.Active)
             return Result.Failure(Error.Conflict("Consignment.NotActive", $"Cannot consign stock under an agreement in {agreement.Status} status."));
+
+        // The status check above is not enough, and this is the whole of HIS-211. An agreement past its
+        // EffectiveTo stays Active for ever: ConsignmentAgreementStatus.Expired exists but NOTHING WRITES
+        // IT -- its only two occurrences in the codebase are reads in AddLine and RemoveLine, and there is
+        // no Expire() transition at all, since Activate accepts only Draft or Suspended. So without a date
+        // bound here, supplier-owned stock is accepted onto the hospital's shelves under a contract that
+        // has ended, which is the one thing this entity exists to get right.
+        //
+        // AcceptsDeliveriesOn is the correct predicate and it was already written -- Status == Active and
+        // the date inside the term -- with ZERO callers in src or tests. This is its first production one.
+        // Deliberately NOT reimplemented here: a second copy of the rule is how the two answers drift.
+        //
+        // Both checks are kept, in this order, because they say different things to the caller. A suspended
+        // agreement and an expired one are different problems with different remedies, and folding them
+        // into one message would tell a storekeeper only that the answer is no.
+        var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+
+        if (!agreement.AcceptsDeliveriesOn(today))
+        {
+            var term = agreement.EffectiveTo is { } endsOn
+                ? $"{agreement.EffectiveFrom:yyyy-MM-dd} to {endsOn:yyyy-MM-dd}"
+                : $"{agreement.EffectiveFrom:yyyy-MM-dd} onwards";
+
+            return Result.Failure(Error.Conflict(
+                "Consignment.OutsideTerm",
+                $"Agreement '{agreement.Number}' does not accept deliveries on {today:yyyy-MM-dd}: its term runs {term}."));
+        }
 
         var lot = await dbContext.StockLots.FirstOrDefaultAsync(l => l.Id == request.StockLotId, cancellationToken);
         if (lot is null)
@@ -494,6 +532,8 @@ public sealed record InvoiceConsignmentConsumptionCommand(Guid Id, string Suppli
 
     public string EntityName => "ConsignmentConsumption";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ConsignmentConsumption;
@@ -534,6 +574,8 @@ public sealed record SettleConsignmentConsumptionCommand(Guid Id)
 
     public string EntityName => "ConsignmentConsumption";
 
+    public string? EntityId => Id.ToString();
+
     public Guid DocumentId => Id;
 
     public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ConsignmentConsumption;
@@ -570,6 +612,8 @@ public sealed record DisputeConsignmentConsumptionCommand(Guid Id, string Reason
     public string PermissionCode => "inventory:consignment:settle";
 
     public string EntityName => "ConsignmentConsumption";
+
+    public string? EntityId => Id.ToString();
 
     public Guid DocumentId => Id;
 
@@ -810,14 +854,26 @@ public sealed record GetConsignmentReplenishmentQuery(Guid? AgreementId = null)
 /// command. Restricted to VMI agreements: under plain consignment the hospital orders, and issuing
 /// replenishment advice for those would misstate whose job it is.
 /// </summary>
-public sealed class GetConsignmentReplenishmentQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetConsignmentReplenishmentQueryHandler(IApplicationDbContext dbContext, IDateTimeProvider clock)
     : IRequestHandler<GetConsignmentReplenishmentQuery, Result<IReadOnlyList<ConsignmentReplenishmentDto>>>
 {
     public async Task<Result<IReadOnlyList<ConsignmentReplenishmentDto>>> Handle(
         GetConsignmentReplenishmentQuery request, CancellationToken cancellationToken)
     {
+        // The same rule as AcceptsDeliveriesOn, inlined rather than called (HIS-211). The method is on the
+        // entity, so EF cannot translate it, and loading every Active VMI agreement to filter them in memory
+        // would trade a wrong answer for a slow one. The three clauses below are the method's three clauses,
+        // in its order, so the pair can be compared line by line -- and a test asserts the two agree on the
+        // EffectiveTo boundary, which is the only place an inlined copy is likely to drift.
+        //
+        // Without the date bound this report proposed ordering against ended agreements: status alone is
+        // never enough here, because an agreement past EffectiveTo stays Active for ever.
+        var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+
         var agreements = await dbContext.ConsignmentAgreements.AsNoTracking()
             .Where(a => a.Status == ConsignmentAgreementStatus.Active
+                        && a.EffectiveFrom <= today
+                        && (a.EffectiveTo == null || a.EffectiveTo >= today)
                         && a.Model == ConsignmentModel.VendorManagedInventory
                         && (request.AgreementId == null || a.Id == request.AgreementId))
             .Select(a => new { a.Id, a.Number })

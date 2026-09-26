@@ -107,7 +107,7 @@ public class ScorecardFoldParityTests : IAsyncLifetime
         var po = PurchaseOrder.Create($"PO-{Guid.CreateVersion7().ToString()[^6..]}", supplierId, _warehouseId);
         po.AddLine(_itemId, ordered);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
         var line = po.Lines.First();
 
         if (due is { } dueDate)

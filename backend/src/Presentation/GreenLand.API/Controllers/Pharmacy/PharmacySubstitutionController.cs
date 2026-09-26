@@ -13,7 +13,7 @@ namespace GreenLand.API.Controllers.Pharmacy;
 /// </summary>
 [ApiController]
 [Authorize]
-[Route("api/pharmacy/substitution")]
+[Route("api/v{version:apiVersion}/pharmacy/substitution")]
 public sealed class PharmacySubstitutionController(ISender sender) : ControllerBase
 {
     /// <summary>The hospital's rules, most specific first.</summary>

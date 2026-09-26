@@ -60,7 +60,7 @@ public class InventoryKpiTests : IAsyncLifetime
         var po = PurchaseOrder.Create($"PO-{Guid.CreateVersion7().ToString()[^6..]}", _supplierId, _warehouseId);
         po.AddLine(itemId, quantity);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
         _fixture.DbContext.PurchaseOrders.Add(po);
         await _fixture.DbContext.SaveChangesAsync();
 

@@ -47,6 +47,10 @@ public sealed record MedicationDoseRuleDto(
     decimal? MinSingleDose,
     decimal? MaxSingleDose,
     decimal? MaxSingleDosePerKg,
+    // The paediatric ceilings (HIS-200). They are shown beside the others because a rule whose limit
+    // cannot be read back is a rule nobody can check -- and until this task nothing could set them.
+    decimal? MaxDosePerKgPerDay,
+    decimal? MaxSingleDosePerBsa,
     Guid? DoseUnitItemId,
     string DoseUnitLabel,
     string Source,
@@ -111,7 +115,21 @@ public sealed record CreateMedicationDoseRuleCommand(
     int? MaxAgeYears = null,
     decimal? MinSingleDose = null,
     decimal? MaxSingleDose = null,
-    decimal? MaxSingleDosePerKg = null) : ICommand<Result<Guid>>, IRequirePermission
+    decimal? MaxSingleDosePerKg = null,
+    // HIS-200. The dose calculator has always taken the strictest of four ceilings, but two of them
+    // could only be set from a test: MedicationDoseRule.SetPaediatricLimits had no production caller,
+    // so MaxDosePerKgPerDay and MaxSingleDosePerBsa were null on every rule that has ever existed and
+    // two of the four clauses in the check were dead code.
+    //
+    // They arrive here as optional, and the entity's own reason for keeping them out of Create is
+    // preserved: a rule still has to set one of the single-dose limits to exist at all. These narrow a
+    // rule that already exists; they cannot make one out of nothing.
+    //
+    // No default value is supplied for either, deliberately. What counts as a safe daily or
+    // body-surface-area ceiling is a pharmacy decision per medicine, and shipping an invented number
+    // would be worse than shipping none: a wrong limit that fires looks like a checked limit.
+    decimal? MaxDosePerKgPerDay = null,
+    decimal? MaxSingleDosePerBsa = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "emr:decision-support:manage";
 }
@@ -160,6 +178,8 @@ public sealed class CreateMedicationDoseRuleCommandValidator : AbstractValidator
         RuleFor(x => x.MinSingleDose).GreaterThan(0).When(x => x.MinSingleDose is not null);
         RuleFor(x => x.MaxSingleDose).GreaterThan(0).When(x => x.MaxSingleDose is not null);
         RuleFor(x => x.MaxSingleDosePerKg).GreaterThan(0).When(x => x.MaxSingleDosePerKg is not null);
+        RuleFor(x => x.MaxDosePerKgPerDay).GreaterThan(0).When(x => x.MaxDosePerKgPerDay is not null);
+        RuleFor(x => x.MaxSingleDosePerBsa).GreaterThan(0).When(x => x.MaxSingleDosePerBsa is not null);
     }
 }
 
@@ -191,7 +211,8 @@ public sealed class ListDecisionSupportRulesQueryHandler(IApplicationDbContext d
                 rule.Id, rule.MedicationDefinitionId, rule.MedicationLabel,
                 rule.Route == null ? null : rule.Route.ToString(),
                 rule.MinAgeYears, rule.MaxAgeYears, rule.MinSingleDose, rule.MaxSingleDose,
-                rule.MaxSingleDosePerKg, rule.DoseUnitItemId, rule.DoseUnitLabel, rule.Source, rule.IsActive))
+                rule.MaxSingleDosePerKg, rule.MaxDosePerKgPerDay, rule.MaxSingleDosePerBsa,
+                rule.DoseUnitItemId, rule.DoseUnitLabel, rule.Source, rule.IsActive))
             .ToListAsync(cancellationToken);
 
         var totalMedications = await dbContext.MedicationDefinitions.AsNoTracking()
@@ -275,6 +296,13 @@ public sealed class CreateMedicationDoseRuleCommandHandler(IUnitOfWork unitOfWor
                 request.MedicationDefinitionId, request.MedicationLabel, request.DoseUnitLabel, request.Source,
                 request.DoseUnitItemId, request.Route, request.MinAgeYears, request.MaxAgeYears,
                 request.MinSingleDose, request.MaxSingleDose, request.MaxSingleDosePerKg);
+
+            // The wiring this task existed to add (HIS-200). Called only when one of them is given, so
+            // a rule that sets neither is untouched rather than written with two explicit nulls.
+            // ArgumentOutOfRangeException derives from ArgumentException, so the catch below already
+            // covers the setter's own guards against a non-positive limit.
+            if (request.MaxDosePerKgPerDay is not null || request.MaxSingleDosePerBsa is not null)
+                rule.SetPaediatricLimits(request.MaxDosePerKgPerDay, request.MaxSingleDosePerBsa);
         }
         catch (ArgumentException exception)
         {
