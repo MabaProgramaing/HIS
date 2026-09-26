@@ -1,0 +1,34 @@
+.dose-recon {
+  background: var(--gl-color-surface);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-3);
+}
+
+.dose-recon h2 {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.dose-recon__figures {
+  display: grid;
+  gap: var(--gl-space-2);
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  margin: 0;
+}
+
+.dose-recon__figures dt {
+  color: var(--gl-color-text-muted);
+  font-size: 0.8rem;
+}
+
+.dose-recon__figures dd {
+  align-items: center;
+  display: flex;
+  font-size: 1.1rem;
+  gap: var(--gl-space-1);
+  margin: 0;
+}

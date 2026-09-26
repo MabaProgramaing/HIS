@@ -1,0 +1,35 @@
+using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Reports;
+using GreenLand.Application.Features.Billing.Tax.DTOs;
+using GreenLand.Domain.Entities.Billing;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLand.Application.Features.Billing.Tax.Queries.GetTaxSummary;
+
+public sealed class GetTaxSummaryQueryHandler(IApplicationDbContext dbContext) : IRequestHandler<GetTaxSummaryQuery, Result<TaxSummaryDto>>
+{
+    public async Task<Result<TaxSummaryDto>> Handle(GetTaxSummaryQuery request, CancellationToken cancellationToken)
+    {
+        var resolution = await PeriodToDateActivity.ResolvePeriodAsync(dbContext, request.FiscalPeriodId, cancellationToken);
+
+        if (resolution is null)
+            return Result.Failure<TaxSummaryDto>(Error.Validation("TaxSummary.PeriodNotFound", $"Fiscal period '{request.FiscalPeriodId}' was not found."));
+
+        var periodIdsInYearToDate = await dbContext.FiscalPeriods.AsNoTracking()
+            .Where(p => p.FiscalYearId == resolution.FiscalYear.Id && p.EndDate <= resolution.Period.EndDate)
+            .Select(p => p.Id)
+            .ToListAsync(cancellationToken);
+
+        var transactions = await dbContext.TaxTransactions.AsNoTracking()
+            .Where(t => periodIdsInYearToDate.Contains(t.FiscalPeriodId))
+            .Select(t => new { t.Direction, t.TaxAmount })
+            .ToListAsync(cancellationToken);
+
+        var totalOutputTax = transactions.Where(t => t.Direction == TaxDirection.Output).Sum(t => t.TaxAmount);
+        var totalInputTax = transactions.Where(t => t.Direction == TaxDirection.Input).Sum(t => t.TaxAmount);
+
+        return Result.Success(new TaxSummaryDto(totalOutputTax, totalInputTax, totalOutputTax - totalInputTax));
+    }
+}

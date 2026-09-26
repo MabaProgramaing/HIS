@@ -1,0 +1,17 @@
+@use '../shared/inventory-page' as page;
+
+// A superseded price stays listed so an order raised under it can still be explained, but it is
+// dimmed so the price actually in force is the one that reads first.
+.contract-detail__superseded {
+  opacity: 0.6;
+}
+
+.contract-detail__breaks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}

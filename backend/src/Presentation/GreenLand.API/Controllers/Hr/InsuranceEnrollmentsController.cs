@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.Insurance.Commands.AddInsuranceEnrollmentDependent;
 using GreenLand.Application.Features.Hr.Insurance.Commands.ApproveInsuranceEnrollment;
 using GreenLand.Application.Features.Hr.Insurance.Commands.CreateInsuranceEnrollment;
@@ -48,6 +49,7 @@ public sealed class InsuranceEnrollmentsController(ISender sender) : ControllerB
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Create(CreateInsuranceEnrollmentCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

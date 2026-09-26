@@ -30,7 +30,16 @@ public sealed class RunDepreciationCommandHandler(IApplicationDbContext dbContex
             .Select(e => e.Amount)
             .SumAsync(cancellationToken);
 
-        var remainingDepreciable = asset.AcquisitionCost - asset.ResidualValue - accumulatedSoFar;
+        var accumulatedImpairment = await dbContext.AssetImpairments.AsNoTracking()
+            .Where(e => e.FixedAssetId == request.FixedAssetId)
+            .Select(e => e.Amount)
+            .SumAsync(cancellationToken);
+
+        // An impairment already wrote part of the book value off outside the systematic depreciation
+        // schedule, so it counts against the same remaining-depreciable ceiling as depreciation
+        // already run -- otherwise depreciation could keep charging past the asset's real net book
+        // value down toward (or below) its residual value.
+        var remainingDepreciable = asset.AcquisitionCost - asset.ResidualValue - accumulatedSoFar - accumulatedImpairment;
 
         if (remainingDepreciable <= 0)
             return Result.Failure<Guid>(Error.Validation("Depreciation.FullyDepreciated", $"Asset '{asset.Code}' is already fully depreciated down to its residual value."));
@@ -83,6 +92,6 @@ public sealed class RunDepreciationCommandHandler(IApplicationDbContext dbContex
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result.Success(entry.Id);
+        return Result.Success(journalEntry.Id);
     }
 }

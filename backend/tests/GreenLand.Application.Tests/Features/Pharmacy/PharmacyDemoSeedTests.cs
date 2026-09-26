@@ -1,0 +1,172 @@
+using GreenLand.Application.Tests.TestDoubles;
+using GreenLand.Domain.Entities.Inventory;
+using GreenLand.Domain.Entities.Pharmacy;
+using GreenLand.Persistence;
+using GreenLand.Persistence.Seed;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLand.Application.Tests.Features.Pharmacy;
+
+/// <summary>
+/// The pharmacy demonstration seeder (HIS-131): activity, not reference data.
+///
+/// <para>
+/// Two properties matter and both are asserted here rather than assumed. It must be <b>idempotent</b>
+/// -- it runs on every development boot, so a second pass has to change nothing. And it must
+/// <b>refuse Production</b>: it writes invented patients, invented controlled-drug movements and an
+/// invented recall, none of which may ever reach a live hospital.
+/// </para>
+///
+/// <para>
+/// It also must not duplicate reference data. <see cref="PharmacyReferenceSeeder"/> owns the
+/// vocabularies; this seeder looks them up and, when they are absent, does nothing rather than
+/// inventing a second definition of a governed concept. That is asserted too, because "seeds
+/// nothing" and "seeds a duplicate vocabulary" look identical from the outside until you check.
+/// </para>
+/// </summary>
+public class PharmacyDemoSeedTests : IDisposable
+{
+    private readonly SqliteInMemoryFixture _fixture = new();
+
+    private ApplicationDbContext Db => _fixture.DbContext;
+
+    [Fact]
+    public async Task TheSeeder_RefusesProduction_WhateverTheCallSiteDoes()
+    {
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => PharmacyDemoSeeder.SeedAsync(Db, "Production", CancellationToken.None));
+
+        Assert.Contains("live hospital", refused.Message, StringComparison.OrdinalIgnoreCase);
+
+        // And nothing was written on the way to refusing.
+        Assert.Empty(await Db.PharmacyLocations.ToListAsync());
+    }
+
+    [Theory]
+    [InlineData("production")]
+    [InlineData("PRODUCTION")]
+    public async Task TheRefusal_IsNotDefeatedByCasing(string environment)
+    {
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => PharmacyDemoSeeder.SeedAsync(Db, environment, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task WithoutTheReferenceVocabularies_ItSeedsNothingRatherThanInventingThem()
+    {
+        // The reference seeders have not run. A dose form or route invented here would be a second
+        // definition of a governed concept, which is the one thing this seeder must never do.
+        await PharmacyDemoSeeder.SeedAsync(Db, "Development", CancellationToken.None);
+
+        Assert.Empty(await Db.MedicationConcepts.ToListAsync());
+        Assert.Empty(await Db.ClinicalCatalogs.ToListAsync());
+        Assert.Empty(await Db.PharmacyLocations.ToListAsync());
+    }
+
+    [Fact]
+    public async Task ItSeedsABelievableDay_OnceTheVocabulariesAreThere()
+    {
+        await ReferenceDataAsync();
+
+        await PharmacyDemoSeeder.SeedAsync(Db, "Development", CancellationToken.None);
+        Db.ChangeTracker.Clear();
+
+        // The boards this exists to fill: somewhere to dispense from, something on the shelf, a
+        // ward list, a kit, a queue and a recall.
+        Assert.NotEmpty(await Db.PharmacyLocations.ToListAsync());
+        Assert.NotEmpty(await Db.MedicationProducts.ToListAsync());
+        Assert.NotEmpty(await Db.StockLots.ToListAsync());
+        Assert.NotEmpty(await Db.FloorStockLists.ToListAsync());
+        Assert.NotEmpty(await Db.MedicationKits.ToListAsync());
+        Assert.NotEmpty(await Db.ProductRecalls.ToListAsync());
+
+        // One controlled medication, so the register has something in it.
+        Assert.Contains(await Db.MedicationConcepts.ToListAsync(), c => c.IsControlled);
+    }
+
+    [Fact]
+    public async Task RunningItTwice_ChangesNothingTheSecondTime()
+    {
+        await ReferenceDataAsync();
+
+        await PharmacyDemoSeeder.SeedAsync(Db, "Development", CancellationToken.None);
+        Db.ChangeTracker.Clear();
+
+        var first = await CountsAsync();
+
+        await PharmacyDemoSeeder.SeedAsync(Db, "Development", CancellationToken.None);
+        Db.ChangeTracker.Clear();
+
+        var second = await CountsAsync();
+
+        // This runs on every development boot. A second pass that adds a row would double the
+        // demo data every restart, which is how a seeder stops being safe to leave switched on.
+        Assert.Equal(first, second);
+    }
+
+    [Fact]
+    public async Task ItLeavesAnExistingRowAlone_RatherThanOverwritingIt()
+    {
+        await ReferenceDataAsync();
+
+        await PharmacyDemoSeeder.SeedAsync(Db, "Development", CancellationToken.None);
+        Db.ChangeTracker.Clear();
+
+        // Somebody renames a demo location, the way a hospital would while trying the module out.
+        var location = await Db.PharmacyLocations.FirstAsync(l => l.Code == "PH-DEMO-MAIN");
+        location.Update(
+            "Renamed By The Hospital", location.NameAr, location.ServiceType, location.WarehouseId,
+            location.WarehouseLocationId, location.ResponsiblePharmacistUserId, location.OperatesAroundTheClock,
+            location.OpensAt, location.ClosesAt, location.AllowsControlledDrugs, location.AllowsHazardous,
+            location.AllowsCompounding, location.FulfillmentPriority);
+        await Db.SaveChangesAsync();
+        Db.ChangeTracker.Clear();
+
+        await PharmacyDemoSeeder.SeedAsync(Db, "Development", CancellationToken.None);
+        Db.ChangeTracker.Clear();
+
+        var after = await Db.PharmacyLocations.FirstAsync(l => l.Code == "PH-DEMO-MAIN");
+        Assert.Equal("Renamed By The Hospital", after.NameEn);
+    }
+
+    /// <summary>
+    /// Everything the demo seeder depends on and refuses to invent, in the order <c>Program.cs</c>
+    /// provides it.
+    ///
+    /// <para>
+    /// Three sources, which is the point worth knowing. Dose forms are pharmacy's own. The
+    /// <b>route</b> vocabulary is shared clinical data owned by <see cref="ClinicalReferenceSeeder"/>
+    /// -- on purpose, so a route means the same thing to the prescriber and to the pharmacist. And
+    /// the item category and unit of measure belong to <b>Inventory</b>: in the running application
+    /// <c>InventorySeeder</c> has just created them inside the same Development-only block, but it
+    /// cannot run here because its replenishment read does not translate on SQLite, so the two rows
+    /// it would have provided are created directly.
+    /// </para>
+    /// </summary>
+    private async Task ReferenceDataAsync()
+    {
+        await ClinicalReferenceSeeder.SeedAsync(Db, CancellationToken.None);
+        await PharmacyReferenceSeeder.SeedAsync(Db, CancellationToken.None);
+
+        Db.ItemCategories.Add(ItemCategory.Create("MED", "Medications"));
+        Db.UnitsOfMeasure.Add(UnitOfMeasure.Create("EA", "Each"));
+
+        await Db.SaveChangesAsync();
+        Db.ChangeTracker.Clear();
+    }
+
+    private async Task<(int Locations, int Products, int Lots, int Lists, int Kits, int Orders, int Register, int Recalls, int Patients)> CountsAsync() =>
+    (
+        await Db.PharmacyLocations.CountAsync(),
+        await Db.MedicationProducts.CountAsync(),
+        await Db.StockLots.CountAsync(),
+        await Db.FloorStockLists.CountAsync(),
+        await Db.MedicationKits.CountAsync(),
+        await Db.PharmacyOrders.CountAsync(),
+        await Db.ControlledDrugRegisterEntries.CountAsync(),
+        await Db.ProductRecalls.CountAsync(),
+        await Db.Patients.CountAsync()
+    );
+
+    public void Dispose() => _fixture.Dispose();
+}

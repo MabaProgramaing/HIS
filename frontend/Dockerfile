@@ -7,7 +7,12 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npx nx run-many --target=build --all --configuration=production
+# Built one at a time. Nx defaults to three concurrent tasks, and three simultaneous Angular
+# production builds exhaust a standard CI runner's memory -- the build gets SIGKILLed part-way with
+# no error of its own, which reads as a mysterious "failed to execute bake: signal: killed". Serial
+# is slower but finishes; the heap ceiling covers the largest single app.
+ENV NODE_OPTIONS=--max-old-space-size=4096
+RUN npx nx run-many --target=build --all --configuration=production --parallel=1
 
 FROM nginx:alpine AS runtime
 COPY --from=build /src/dist/his-shell/browser /usr/share/nginx/html

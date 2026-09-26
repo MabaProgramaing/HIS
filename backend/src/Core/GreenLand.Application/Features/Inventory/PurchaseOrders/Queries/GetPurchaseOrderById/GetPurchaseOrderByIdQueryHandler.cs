@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.PurchaseOrders.DTOs;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +15,7 @@ public sealed class GetPurchaseOrderByIdQueryHandler(IApplicationDbContext dbCon
         var purchaseOrder = await dbContext.PurchaseOrders
             .AsNoTracking()
             .Where(p => p.Id == request.Id)
+            .InFacility(dbContext, request.FacilityId, p => p.WarehouseId)
             .Select(p => new
             {
                 p.Id,

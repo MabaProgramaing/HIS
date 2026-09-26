@@ -64,6 +64,23 @@ export interface Warehouse {
   facilityId: string | null;
 }
 
+
+/**
+ * A candidate location for a putaway, already ranked by the server. `categoryMatches` is the first
+ * sort key, so a location restricted to this item's category outranks a bigger one that is not.
+ */
+export interface PutawaySuggestion {
+  locationId: string;
+  code: string;
+  name: string;
+  locationType: StorageLocationType;
+  level: StorageLocationLevel;
+  capacity: number | null;
+  currentQuantity: number;
+  remainingCapacity: number | null;
+  categoryMatches: boolean;
+}
+
 export interface WarehouseLocation {
   id: string;
   warehouseId: string;

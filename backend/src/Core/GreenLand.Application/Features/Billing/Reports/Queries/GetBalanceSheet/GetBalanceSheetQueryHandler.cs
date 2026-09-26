@@ -12,22 +12,43 @@ public sealed class GetBalanceSheetQueryHandler(IApplicationDbContext dbContext)
 {
     public async Task<Result<BalanceSheetDto>> Handle(GetBalanceSheetQuery request, CancellationToken cancellationToken)
     {
-        var activity = await PeriodToDateActivity.ComputeAsync(dbContext, request.FiscalPeriodId, cancellationToken);
+        // Asset/Liability/Equity are permanent accounts -- their balance carries forward regardless
+        // of the fiscal-year boundary, so they need the since-inception figure (the same reasoning
+        // behind Cash Flow Statement's own BeginningCash fix), not ComputeAsync's fiscal-year-scoped
+        // one, which would otherwise silently reset every account to zero at each fiscal year's start.
+        var sinceInception = await PeriodToDateActivity.ComputeSinceInceptionAsync(dbContext, request.FiscalPeriodId, cancellationToken);
 
-        if (activity is null)
+        if (sinceInception is null)
             return Result.Failure<BalanceSheetDto>(Error.NotFound("BalanceSheet.PeriodNotFound", $"Fiscal period '{request.FiscalPeriodId}' was not found."));
 
-        var accountIds = activity.Totals.Select(t => t.AccountId).ToList();
+        var accountIds = sinceInception.Totals.Select(t => t.AccountId).ToList();
         var accountsById = await dbContext.Accounts.AsNoTracking()
             .Where(a => accountIds.Contains(a.Id))
             .ToDictionaryAsync(a => a.Id, cancellationToken);
 
-        var assets = BuildSection(activity.Totals, accountsById, AccountType.Asset, creditNormal: false);
-        var liabilities = BuildSection(activity.Totals, accountsById, AccountType.Liability, creditNormal: true);
-        var equity = BuildSection(activity.Totals, accountsById, AccountType.Equity, creditNormal: true);
+        var assets = BuildSection(sinceInception.Totals, accountsById, AccountType.Asset, creditNormal: false);
+        var liabilities = BuildSection(sinceInception.Totals, accountsById, AccountType.Liability, creditNormal: true);
+        var equity = BuildSection(sinceInception.Totals, accountsById, AccountType.Equity, creditNormal: true);
+
+        // Revenue/Expense reset every fiscal year in principle, but only for real once
+        // CloseFiscalYearCommand actually posts its Closing Journal Entry (spec §117) -- so what
+        // belongs here is every Revenue/Expense account's own since-inception balance too (not just
+        // the selected fiscal year's own activity): a still-Open year's own not-yet-closed income sits
+        // in these accounts exactly like any other unclosed balance, and a real closing entry zeroes
+        // them the moment it posts. Using the same sinceInception.Totals as the permanent accounts
+        // above, rather than a fiscal-year-scoped figure, means this line correctly reads zero once
+        // every fiscal year up through the selected period has been closed, and correctly still shows
+        // an earlier, still-Open year's own leftover income even when viewed from a later fiscal
+        // year's own report -- with no branching on any fiscal year's status needed anywhere.
+        var totalRevenue = sinceInception.Totals.Where(t => accountsById[t.AccountId].Type == AccountType.Revenue).Sum(t => t.TotalCredit - t.TotalDebit);
+        var totalExpenses = sinceInception.Totals.Where(t => accountsById[t.AccountId].Type == AccountType.Expense).Sum(t => t.TotalDebit - t.TotalCredit);
+        var currentYearEarnings = totalRevenue - totalExpenses;
+
+        if (currentYearEarnings != 0)
+            equity = [.. equity, new BalanceSheetLineDto(Guid.Empty, string.Empty, "Current Year Earnings", currentYearEarnings)];
 
         var dto = new BalanceSheetDto(
-            activity.FiscalYear.Id, activity.FiscalYear.Name, activity.Period.Id, activity.Period.Name,
+            sinceInception.FiscalYear.Id, sinceInception.FiscalYear.Name, sinceInception.Period.Id, sinceInception.Period.Name,
             assets, assets.Sum(l => l.Balance),
             liabilities, liabilities.Sum(l => l.Balance),
             equity, equity.Sum(l => l.Balance));

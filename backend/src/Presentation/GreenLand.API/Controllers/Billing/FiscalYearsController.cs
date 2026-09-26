@@ -49,16 +49,21 @@ public sealed class FiscalYearsController(ISender sender) : ControllerBase
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
     }
 
-    /// <summary>Closes a fiscal year, blocking new postings against any of its periods.</summary>
+    /// <summary>Closes a fiscal year (spec §117 Year-End Closing). If the year has any Revenue or
+    /// Expense activity, first posts one Closing Journal Entry -- Dr every Revenue account/Cr every
+    /// Expense account to zero them, and a Dr/Cr plug against the caller-chosen Retained Earnings
+    /// account for the difference -- before blocking new postings against any of its periods.</summary>
     [HttpPut("{id:guid}/close")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    public async Task<IActionResult> Close(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Close(Guid id, [FromBody] CloseFiscalYearRequest request, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new CloseFiscalYearCommand(id), cancellationToken);
+        var result = await sender.Send(new CloseFiscalYearCommand(id, request.RetainedEarningsAccountId, request.ClosingEntryDate), cancellationToken);
         return result.ToActionResult(this);
     }
+
+    public sealed record CloseFiscalYearRequest(Guid RetainedEarningsAccountId, DateOnly ClosingEntryDate);
 
     /// <summary>Locks a closed fiscal year, permanently preventing it from being reopened.</summary>
     [HttpPut("{id:guid}/lock")]

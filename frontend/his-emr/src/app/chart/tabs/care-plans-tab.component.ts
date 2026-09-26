@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
@@ -6,6 +7,9 @@ import { TableModule } from 'primeng/table';
 import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { CARE_PLAN_CLOSE_STATUS_OPTIONS, CarePlan, CarePlanStatus } from '../../care-plans/care-plan.models';
 import { CarePlanService } from '../../care-plans/care-plan.service';
+import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
+import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
@@ -13,45 +17,53 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-care-plans-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [ClinicalLookupComponent, TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="care-plans-tab">
-      <his-emr-section heading="Active care plans" [count]="loading() ? null : activePlans().length">
+      <his-emr-section [heading]="'emr.s.activeCarePlans' | translate" [count]="loading() ? null : activePlans().length">
         @if (canWrite()) {
           <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
-            {{ formOpen() ? 'Cancel' : 'Create care plan' }}
+            {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.createCarePlan2' | translate) }}
           </gl-button>
         }
 
         @if (formOpen()) {
         <form class="care-plans-tab__inline-form" [formGroup]="form" (ngSubmit)="create()">
-          <gl-input label="Problem" formControlName="problemDescription" />
-          <gl-input label="Goal" formControlName="goal" />
-          <gl-input label="Target" formControlName="target" />
-          <gl-input label="Intervention" formControlName="intervention" />
-          <gl-input label="Responsible Team" formControlName="responsibleTeam" />
+          <gl-input [label]="'emr.s.problem' | translate" formControlName="problemDescription" />
+          <gl-input [label]="'emr.s.goal' | translate" formControlName="goal" />
+          <gl-input [label]="'emr.s.target' | translate" formControlName="target" />
+          <gl-input [label]="'emr.s.intervention' | translate" formControlName="intervention" />
+          <his-emr-clinical-lookup
+            [source]="teamSource"
+            [label]="'emr.s.responsibleTeam' | translate"
+            [item]="responsibleTeam()"
+            (itemChange)="responsibleTeam.set($event)"
+          />
+          @if (!responsibleTeam()) {
+            <gl-input [label]="'emr.s.responsibleTeamOtherNotInCatalog' | translate" formControlName="responsibleTeam" />
+          }
 
           <label class="care-plans-tab__field">
-            Planned Date
+            {{ 'emr.s.plannedDate' | translate }}
             <input pInputText type="date" formControlName="plannedDate" />
           </label>
 
           <label class="care-plans-tab__field">
-            Review Date
+            {{ 'emr.s.reviewDate' | translate }}
             <input pInputText type="date" formControlName="reviewDate" />
           </label>
 
-          <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">Create Care Plan</gl-button>
+          <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'emr.s.createCarePlan' | translate }}</gl-button>
         </form>
         }
 
         @if (loading() && carePlans().length === 0) {
-          <p class="care-plans-tab__meta">Loading care plans…</p>
+          <p class="care-plans-tab__meta">{{ 'emr.s.loadingCarePlans' | translate }}</p>
         } @else if (activePlans().length === 0) {
           <his-emr-empty
-            message="No active care plan."
+            [message]="'emr.s.noActiveCarePlan' | translate"
             hint="A care plan carries the nursing problem, its goal, the interventions and how progress is evaluated."
-            [actionLabel]="canWrite() && !formOpen() ? 'Create care plan' : null"
+            [actionLabel]="canWrite() && !formOpen() ? ('emr.s.createCarePlan2' | translate) : null"
             (action)="formOpen.set(true)"
           />
         } @else {
@@ -72,8 +84,8 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
               </dl>
               @if (canWrite()) {
                 <div class="care-plans-tab__actions">
-                  <gl-button variant="secondary" (pressed)="openProgressForm(carePlan)">Record progress</gl-button>
-                  <gl-button variant="danger" (pressed)="openCloseForm(carePlan)">Close plan</gl-button>
+                  <gl-button variant="secondary" (pressed)="openProgressForm(carePlan)">{{ 'emr.s.recordProgress' | translate }}</gl-button>
+                  <gl-button variant="danger" (pressed)="openCloseForm(carePlan)">{{ 'emr.s.closePlan' | translate }}</gl-button>
                 </div>
               }
             </article>
@@ -82,14 +94,14 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       </his-emr-section>
 
       @if (closedPlans().length > 0) {
-        <his-emr-section heading="Closed care plans" [count]="closedPlans().length">
+        <his-emr-section [heading]="'emr.s.closedCarePlans' | translate" [count]="closedPlans().length">
           <p-table [value]="closedPlans()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Problem</th>
-                <th>Goal</th>
-                <th>Outcome</th>
-                <th>Status</th>
+                <th>{{ 'emr.s.problem' | translate }}</th>
+                <th>{{ 'emr.s.goal' | translate }}</th>
+                <th>{{ 'emr.s.outcome' | translate }}</th>
+                <th>{{ 'emr.s.status' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-carePlan>
@@ -102,7 +114,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             </ng-template>
           </p-table>
           @if (hasMore()) {
-            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older plans</gl-button>
+            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">{{ 'emr.s.loadOlderPlans' | translate }}</gl-button>
           }
         </his-emr-section>
       }
@@ -110,9 +122,9 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       @if (recordingProgressFor(); as carePlan) {
         <his-emr-section [heading]="'Record progress — ' + carePlan.problemDescription">
           <form class="care-plans-tab__inline-form" [formGroup]="progressForm" (ngSubmit)="submitProgress(carePlan.id)">
-            <gl-input label="Progress" formControlName="progress" />
-            <gl-button [loading]="transitioning()" [disabled]="progressForm.invalid" (pressed)="submitProgress(carePlan.id)">Submit</gl-button>
-            <gl-button variant="secondary" (pressed)="recordingProgressFor.set(null)">Cancel</gl-button>
+            <gl-input [label]="'emr.s.progress' | translate" formControlName="progress" />
+            <gl-button [loading]="transitioning()" [disabled]="progressForm.invalid" (pressed)="submitProgress(carePlan.id)">{{ 'emr.s.submit' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="recordingProgressFor.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
           </form>
         </his-emr-section>
       }
@@ -121,12 +133,12 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         <his-emr-section [heading]="'Close care plan — ' + carePlan.problemDescription">
           <form class="care-plans-tab__inline-form" [formGroup]="closeForm" (ngSubmit)="submitClose(carePlan.id)">
             <label class="care-plans-tab__field" for="care-plans-tab-close-status">
-              Status
+              {{ 'emr.s.status' | translate }}
               <p-select inputId="care-plans-tab-close-status" formControlName="status" [options]="closeStatusOptions" />
             </label>
-            <gl-input label="Outcome" formControlName="outcome" />
-            <gl-button [loading]="transitioning()" (pressed)="submitClose(carePlan.id)">Submit</gl-button>
-            <gl-button variant="secondary" (pressed)="closingPlan.set(null)">Cancel</gl-button>
+            <gl-input [label]="'emr.s.outcome' | translate" formControlName="outcome" />
+            <gl-button [loading]="transitioning()" (pressed)="submitClose(carePlan.id)">{{ 'emr.s.submit' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="closingPlan.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
           </form>
         </his-emr-section>
       }
@@ -140,6 +152,9 @@ export class CarePlansTabComponent implements OnInit {
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
+
+  protected readonly responsibleTeam = signal<ClinicalLookupItem | null>(null);
+  protected readonly teamSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'department' };
 
   protected readonly carePlans = signal<CarePlan[]>([]);
   protected readonly loading = signal(false);
@@ -203,7 +218,8 @@ export class CarePlansTabComponent implements OnInit {
         encounterId: null,
         target: value.target || null,
         responsiblePersonId: null,
-        responsibleTeam: value.responsibleTeam || null,
+        responsibleTeam: this.responsibleTeam()?.nameEn ?? (value.responsibleTeam || null),
+        responsibleTeamItemId: this.responsibleTeam()?.id ?? null,
         plannedDate: value.plannedDate || null,
         reviewDate: value.reviewDate || null,
       })

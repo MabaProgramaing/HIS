@@ -34,7 +34,8 @@ public sealed class CreateCarePlanCommandHandler(IUnitOfWork unitOfWork, IApplic
                 request.ResponsiblePersonId,
                 request.ResponsibleTeam,
                 request.PlannedDate,
-                request.ReviewDate);
+                request.ReviewDate,
+                request.ResponsibleTeamItemId);
         }
         catch (ArgumentException ex)
         {

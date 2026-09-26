@@ -389,16 +389,427 @@ withdrawn, open vs answered consultations and referrals, and so on).
   and tiles are real buttons or focusable rows with visible focus rings; the search box is a form
   so Enter submits natively.
 
+## Screens added after the redesign — closing the documented gaps
+
+The four gaps documented under §94 during the redesign have since been built, domain first and then
+screen. Each is reported here in the same §93 format.
+
+### Order sets and clinician favourites (§23)
+
+**Screens.** `/order-sets` (administration) and the *Order sets and favourites* panel inside the
+Orders tab.
+
+**What it does.** Administration drafts a set, adds catalog-resolved items to it, and publishes it.
+A published set is immutable — clinicians have ordered from it, so rewriting it would rewrite what
+those orders meant. Changing one means *revising* it, which copies it into a draft at the next
+version number and leaves the published version exactly as it was until the new one is published.
+At the bedside the clinician picks a set, unticks whatever does not apply, and the chosen members
+land in the ordinary order basket, where they are reviewed and adjusted like any other order rather
+than firing off as a batch. A single orderable can be saved as a personal favourite from the order
+entry form and added to the basket from there.
+
+**Permissions.** Authoring is `emr:order-sets:manage`; using a set or keeping favourites is
+`emr:orders:write`. The administration entry disappears from the module menu without the manage
+permission.
+
+**API.** `/emr/order-sets` (list, get, create, update, add/remove item, publish, retire, revise) and
+`/emr/order-sets/favourites`.
+
+**Verification.** PASS — build, lint, tests green; `OrderSetLifecycleTests` (4) cover
+draft → publish → revise and the immutability of a published set.
+
+### Operative workspace (§29)
+
+**Screens.** The Surgery tab under Procedures, plus the cross-patient `/theatre-list`.
+
+**What it does.** A surgical case is not one form: it is booked, prepared, performed, recovered and
+finally signed, by different people at different times. The workspace therefore shows only the
+stage the case has actually reached — pre-operative, in theatre, recovery, or the closed record —
+and each transition is gated on the thing that makes it safe. The operation cannot be started
+without both a recorded consent and a completed safety checklist, and starting it asks the surgeon
+to confirm patient, procedure and side. The case cannot be closed until an operative report is
+written, and signing it makes the report permanent. The theatre list shows every booked case in
+scheduled order and names which of consent or checklist is still outstanding, rather than leaving
+that to be discovered in the anaesthetic room.
+
+**Structured data.** Planned and performed procedure, pre- and post-operative diagnosis, surgical
+site and ASA physical status all resolve against masters. Three catalogs were seeded for this:
+`asa-classification`, `airway-assessment` and `anatomical-site`.
+
+**Permissions.** `emr:surgery:read` / `:write`; signing the operative report needs
+`emr:surgery:sign`.
+
+**Verification.** PASS — `SurgeryCaseWorkflowTests` (5) cover the stage order, the consent and
+checklist gate, and the refusal to sign an unwritten report.
+
+### Anaesthetic record (§30)
+
+**Screen.** The Anaesthesia panel inside an open surgical case.
+
+**What it does.** Three stages: the pre-operative assessment (type, ASA, airway, fasting, plan,
+risks), the intra-operative chart, and the recovery handover with an Aldrete score. The middle
+stage is a timeline, not a form — induction, airway secured, drugs, fluids, observations, incidents
+and emergence are each stamped with the time they happened, because that sequence *is* the record.
+Incidents are visually distinct in the timeline. Completing the record closes it to further events.
+
+**Permissions.** `emr:anaesthesia:read` / `:write`. A case with no anaesthetic record yet is the
+normal starting state and is shown as an empty state, not an error.
+
+**Verification.** PASS.
+
+### Discharge summary review and amendment (§49)
+
+**Screen.** The Discharge tab.
+
+**What it does.** The summary now moves Draft → In review → Final, and Final → Amended. Sending it
+for review freezes the text while a second clinician reads it; the reviewer either approves and
+finalises, or returns it with a reason, which is shown to the author when they reopen it. Once
+finalised the text is never rewritten — an amendment is appended underneath it with a coded reason
+from the `reason-amendment` catalog, and the original wording stays exactly as it was signed.
+
+**Verification.** PASS — `DischargeSummaryReviewTests` (5) cover the freeze under review, the
+required return reason, and additive amendment of a signed summary.
+
+---
+
+## Second gap-closure pass
+
+The remaining gaps recorded in the module status report, addressed in the same §93 format.
+
+### Emergency department board (§44)
+
+**Screen.** `/ed-board`.
+
+**What it does.** Triage already recorded acuity and isolation; nobody could see the department as a
+whole. Every open emergency encounter now appears with its triage, ordered sickest first then
+longest waiting. A patient who has never been triaged sits mid-board rather than sorted out of
+sight, and any wait over four hours is flagged whatever the acuity, because a long wait is itself a
+clinical risk. Each row carries isolation, unacknowledged critical results, active alerts, allergies
+and open orders, and opens the chart at the triage tab.
+
+**API.** `GET /emr/triage/ed-board`. No new domain — this is a read over data that already existed.
+
+**Verification.** PASS — 3 handler tests cover the ordering, the untriaged case, and the exclusion
+of closed and non-emergency encounters.
+
+### Nursing shift handover (§37)
+
+**Screen.** `/handover`.
+
+**What it does.** Handover is the moment care is transferred, and until now it lived in notes
+written for another purpose. It is now an SBAR record per patient per shift, and it is
+*acknowledged* by the incoming nurse rather than merely written — until that happens the bed is
+outstanding, and the board says how many still are. Once acknowledged the narrative is frozen,
+because a handover that can be edited afterwards is not a handover. The safety counts beside each
+bed come from live data, not from what the outgoing nurse remembered to type.
+
+**Domain.** `NursingHandover` (SBAR + watch items + acknowledgement), `NursingShift`.
+
+**Permissions.** `emr:handover:read` / `:write`.
+
+**Verification.** PASS — 6 domain tests on the freeze and single-acknowledgement rules, 2 handler
+tests on the board.
+
+### Access log (§86)
+
+**Screen.** The Access Log tab under Notes & Documents.
+
+**What it does.** The audit trail has always been written — chart views, sensitive-record access,
+break-glass — and nobody inside the EMR could read it, which makes the deterrent value of auditing
+close to zero. Break-glass and sensitive access are separated out at the top because those are the
+entries a privacy officer is looking for; the rest is a filterable history with a refused-attempts
+filter. Reading it is itself an audited chart access.
+
+**Permissions.** `emr:audit:read`, separate from the admin-wide `admin:audit:read`.
+
+**Verification.** PASS — 1 handler test on scoping, ordering and the sensitive flag.
+
+### Record corrections (§87)
+
+**Screens.** The Corrections tab on the chart, and `/record-corrections` for review.
+
+**What it does.** A signed record is never quietly edited, so a clinician who spots an error raises
+a request — what is wrong, what it should say, and a coded reason — which a second clinician
+approves or rejects. Nobody can review their own request, a rejection must say why, and a decision
+is final. Approval *authorises* the correction; the change is still made through the owning record's
+own amendment path, with this decision as its justification.
+
+**Verification.** PASS — 6 domain tests.
+
+### Positive patient identification (§85)
+
+**Where.** The eMAR dose confirmation and the surgery start.
+
+**What it does.** "Right patient" is the first of the five rights, and a confirmation dialog only
+proves someone read a name off a screen. Both actions now ask for the identifier on the patient's
+wristband and stay disabled until it matches. A barcode scanner is a keyboard — it types the MRN and
+presses Enter — so scanning and typing are the same input and no scanner hardware is needed. It is
+deliberately overridable: a nurse can state the band is absent and proceed, because a check that
+cannot be overridden at the bedside gets worked around instead. The override is explicit, not silent.
+
+### Clinical decision support (§61, §62)
+
+**Screen.** `/decision-support`.
+
+**What changed.** The two original rules matched drug names as text. Real checking needs knowledge,
+and that knowledge is not something this system may invent, so it is modelled as reference data the
+hospital pharmacy owns: drug interaction rules (medication-to-medication or class-to-class), allergy
+cross-reactivity rules, and dose limits with optional route, age band and weight-based ceiling.
+Every rule records its source; rules are retired rather than deleted so a rule that once fired still
+explains an alert someone acted on.
+
+Five checks now run at prescribing. Two are structural and always work — an exact duplicate, and a
+second drug from the same therapeutic class. Three consult the knowledge base and produce nothing
+when it is empty. **That silence is deliberate and is stated on both the admin page and the alerts
+tab, so it is never read as clearance.** Medications gained a therapeutic class from a new seeded
+catalog, which is what lets class-level rules match; the admin page reports how many medications are
+still unclassified.
+
+**Verification.** PASS — 8 handler tests, including one asserting that nothing is invented when the
+knowledge base is empty.
+
+### Initial bundle size
+
+The per-tab SCSS loop emitted 38 near-identical copies of the same rules. They are now expressed
+once, by shape, with attribute selectors — 98 kB of duplicated CSS removed (171.9 kB to 73.9 kB)
+with no change in behaviour. The initial bundle is 681 kB raw / 148 kB over the wire. The remaining
+raw size is Angular plus PrimeNG plus the shared library, all needed at boot; going under the 500 kB
+raw budget would be a framework-level decision, not a tweak, so the budget is left warning rather
+than quietly raised.
+
+---
+
 ## Documented backend gaps (§94)
 
 Nothing on these screens is faked. Where the UI would have needed data the domain does not hold,
 the screen says so instead:
 
-1. **Order sets and clinician favourites** (§23) — no domain model; CPOE offers a basket and
-   repeat-past-order instead.
-2. **Discharge summary review state** (§49) — the domain has Draft → Final only.
-3. **Surgery / operative and anaesthesia workspaces** (§29, §30) — no domain model yet; carried
-   over from the deferred list in the structured-data phase.
-4. **Provider names on some clinical records** — added for encounters, admissions, medication
+1. **Provider names on some clinical records** — added for encounters, admissions, medication
    orders, vitals, notes and consultations; other record types still expose only the provider id
    and therefore do not show a provider column.
+2. **Clinician pickers** — there is no user-directory lookup in the EMR, so the surgeon on a
+   booking and the consultant on a consultation are entered as user ids (the surgeon defaults to
+   the signed-in user). This is a known gap, not a design choice.
+3. **The decision-support knowledge base ships empty.** The engine is real; the pharmacology is not
+   supplied, because inventing it would be worse than having none. The hospital loads its own rules.
+
+## Completion pass (2026-08-29)
+
+### EMR ↔ Pharmacy: one connected medication pathway (§86)
+
+**What changed.** Prescribing in the EMR was blind: every safety verdict arrived AFTER signing, and
+the formulary said nothing until a pharmacist bounced the order. The pathway now runs connected in
+both directions:
+
+- **Prescribing preflight** (`GET /emr/medications/prescribing-preflight`): as the prescriber picks
+  a medication and types a dose, the form shows — before signing — the decision-support findings
+  (interactions, cross-reactivity, dose range, duplicates, same-class), pharmacy's formulary status
+  and restrictions, any active shortage with its guidance, and the stocked alternatives. An
+  unmapped medication says plainly that pharmacy will queue it unresolved. Advisory, not blocking.
+- **One evaluator, two moments.** The checks were extracted into `PrescribingCheckEvaluator`,
+  shared by the preflight and the chart-alert handler: what the prescriber saw while typing and
+  what landed on the chart can never disagree.
+- **MAR knows what pharmacy did.** Every MAR row carries the pharmacy pipeline status and the
+  dispensed quantity. Recording a dose pharmacy never dispensed still works — ward stock exists —
+  but the confirm dialog says so in capitals, so it happens knowingly. This closes the loop the
+  wristband check opened: right patient, right drug, AND actually from pharmacy.
+- The rest of the pathway already existed on the pharmacy side (verification queue, dispense with
+  stock commit, eMAR reconciliation reading the MAR, ward returns) and is untouched.
+
+**Verification.** PASS — 4 preflight handler tests including the shared-evaluator and
+effective-dated-formulary cases.
+
+### Knowledge base loading dock (§61, §62)
+
+Import/export for the decision-support rules: JSON round-trip plus per-section CSV, rows referencing
+medications and catalog items by CODE (what a pharmacy spreadsheet actually carries), resolved
+server-side, all-or-nothing with row-level errors — half a safety knowledge base is worse than none.
+Every load records a batch (file, source, mode, counts, who, when); Replace retires prior content;
+retiring a batch switches off exactly the rules it loaded. Rules keep batch provenance so an alert
+that fired last March can still say which knowledge it fired from. **The content itself still ships
+empty by design** — licensed pharmacology is loaded, never invented.
+
+**Verification.** PASS — 3 import tests (resolution, all-or-nothing, replace + batch retirement).
+
+### Clinician directory (§80)
+
+`GET /emr/reference/lookup-users` serves the same autocomplete shape as every clinical lookup;
+`{ kind: 'users' }` was added to `ClinicalLookupSource`. The raw user-id inputs are gone: the
+surgeon on a booking (defaults to the signed-in surgeon) and the consultant on an acceptance are
+picked by name.
+
+### Critical-care board (§45)
+
+`Ward` gained a structured `CareLevel` (General / HighDependency / IntensiveCare), settable in
+Wards & Beds. `/icu-board` shows every occupied ICU/HDU bed with what an intensivist rounds on:
+latest observations and HOW STALE they are (the board sorts stalest-first — that is who the round
+goes to see), today's fluid balance from I/O records, devices in place, the latest reading of each
+assessment instrument, active IV infusions, unacknowledged criticals and alerts. Density over new
+capture: everything shown was already being recorded.
+
+### Paediatric growth charts (§46)
+
+`GrowthReferences` stores percentile curves (P3/P15/P50/P85/P97 by sex, measure, age-month) loaded
+from the standard the hospital adopts — WHO or national, imported as CSV under Growth References,
+validated (crossing percentiles reject the file), superseding per-series on re-import, and **never
+hardcoded**: a wrong percentile curve misclassifies every child at once. The Growth chart tab plots
+the child's weight/height/BMI from recorded vitals against the loaded curves as an inline SVG; with
+no reference loaded it plots the child's own trajectory and says the curves are missing.
+
+**Verification.** PASS — 3 tests (validation, per-series supersession, honest empty-reference chart).
+
+### Physical patient merge (§3)
+
+Detection existed; the merge now does. Request (from the duplicates panel, carrying the match
+evidence) → second-person review (nobody approves their own; rejection says why) → explicit
+execution. Execution repoints every clinical record in one transaction — tables are discovered from
+the EF model (any entity with a Guid PatientId, owned types and audit events excluded), so next
+month's clinical domain merges correctly without anyone remembering the merge exists. The duplicate
+chart survives deactivated with `MergedIntoPatientId`; the request keeps a per-table receipt of what
+moved. AuditEvents are deliberately NOT repointed: they are the append-only record of what actually
+happened at the time.
+
+**Verification.** PASS — 6 domain tests + 2 execution tests (records move, receipt written, source
+deactivated; unapproved merge refuses).
+
+### PACS seam (§41)
+
+`PacsConfigurations`: one admin-managed row — URL template with `{reference}`, display name,
+enabled flag — plus a settings page. The imaging tab renders "Open in <PACS>" for studies whose
+external reference is a bare accession number. **The embedded DICOM viewer stays deferred: there is
+no PACS in this deployment to integrate with. The seam is the deliverable.**
+
+### Browser QA pass (first one)
+
+The completion pass ended with the first real browser session over the module: local API on a
+fresh PostgreSQL (full migration chain from zero), seeded admin, `nx serve`, and the in-app
+browser driving the screens with live data. Verified rendering + live API round-trips on: the
+dashboard, the critical-care board (QA bed with observations and staleness), the growth tab (SVG
+percentile curves from an imported reference), the prescribing preflight (typing a duplicate
+medication produced the warning before signing), the ED board, shift handover, patient merges,
+growth references, PACS settings, decision support and the theatre list. The EMR→pharmacy intake
+was observed live: a prescription written in the chart appeared in the pharmacy queue as
+`Received` with the MAR row showing "not yet dispensed".
+
+**One real defect found and fixed**: both PACS frontend call sites used
+`/emr/imaging/pacs-configuration`; the controller lives at `/emr/imaging-studies/…`. Exactly the
+class of bug only a browser pass catches. QA database and fixtures were dropped afterwards.
+
+## Labour & delivery workspace (2026-08-29, follow-up pass)
+
+**What changed.** The pregnancy tab was an episode register (G/P, EDD, conclude) — labour itself had
+nowhere to live. It now carries the full workspace, inside the existing tab, per active pregnancy:
+
+- **Labour record** (`POST /emr/pregnancy-records/{id}/labor`): one active labour per pregnancy,
+  opened only under an Active pregnancy; closes by delivery or by explicit cancellation with a
+  reason (false labour, transfer) — never silently. Membrane-rupture time is recorded once,
+  separately, because ROM-to-delivery duration drives infection risk.
+- **Partograph** (`POST …/labor/{id}/observations`): structured examination rows — dilation (0–10),
+  descent in fifths, FHR, contractions ×duration, liquor (enum), moulding (0–3), maternal
+  pulse/BP/temp — every field range-validated in the domain, and a row must carry at least one
+  clinical value. The chart is a two-panel SVG: FHR above, cervical dilation against hours below,
+  with the WHO alert line (1 cm/h from the first ≥4 cm examination) and the action line 4 h behind
+  it, plus a ROM marker. The lines are the standard WHO chart construct, clearly labelled; they
+  colour nothing and block nothing — the midwife reads the chart.
+- **Delivery** (`POST …/labor/{id}/delivery`): mode, perineum outcome, placenta, EBL (all
+  enums/numbers), and **each newborn as a row** — birth order, sex, outcome, weight, Apgar 1'/5'/10'
+  (0–10, a stillbirth cannot carry a positive Apgar), resuscitation flag — so twins are first-class
+  data. Recording the delivery closes the labour record and concludes the pregnancy record with a
+  generated outcome summary in one transaction.
+
+Tables `emr.LaborRecords` / `LaborObservations` / `DeliveryRecords` / `NewbornRecords`
+(migration `LaborAndDelivery`), reusing the existing `emr:pregnancy:read/write` permissions.
+14 new tests (8 domain, 6 handler).
+
+## Clinical form designer (2026-08-29, follow-up pass)
+
+**What changed.** Publishing a template version meant hand-typing a JSON array into a textarea —
+an admin screen that only a developer could safely use. The Note Templates page now carries a
+field **designer**: fields are composed as rows (label, type from the seven the notes tab renders,
+required flag, comma-separated choices for Dropdown/Radio), reordered with arrows, optionally
+seeded from the active version. Field ids are derived from labels for new fields and preserved for
+fields carried over from the previous version, so values line up across versions. The server no
+longer accepts any well-formed JSON array: the publish validator enforces the full schema contract
+(unique non-empty ids, labels, supported types, ≥2 options where the type needs them) with
+row-precise error messages — 8 validator tests. Notes already written keep the immutable version
+they were authored under, unchanged.
+
+## Interoperability, early warning and reconciliation compare (2026-08-29, follow-up pass)
+
+**FHIR export: 5 → 11 resource types.** Observation (a vitals set exports as the LOINC-coded
+vital-signs panel; a laboratory result with value, unit, interpretation and reference range),
+Immunization, Procedure, DiagnosticReport (pathology and imaging), MedicationAdministration
+(actioned doses only — a scheduled dose is not an event and refuses to export), DocumentReference,
+and `Patient/{id}/summary`: one Bundle assembling patient, recent encounters, diagnoses,
+allergies, medication orders, immunizations, procedures, latest vitals and recent labs. The
+bundle reuses the single-resource queries, so every underlying read permission still gates it.
+The FHIR tab offers the bundle as its first action.
+
+**Early-warning score over loaded bands.** The same discipline as growth references: the adopted
+standard (NEWS2 or national) is imported under Early Warning Bands as CSV — numeric parameters
+band on ranges, consciousness bands on the hospital's own recorded level text — and until a
+standard is loaded, no score is shown anywhere. The calculator reports what it could not score
+("RespiratoryRate (not recorded)") instead of silently zeroing, because an understated score is
+how deterioration hides. Latest score + trend on the vitals tab; a score chip per bed on the
+critical-care board.
+
+**Medication reconciliation: the compare view.** Home/prior medication against active inpatient
+orders, matched by name, side by side — home-only rows with no recorded decision are highlighted
+as exactly the rows reconciliation exists to catch. Built entirely over data the tab already
+loads; each row's Reconcile button prefills the existing decision form.
+
+## Visual design pass + sidebar scroll fix (2026-08-30)
+
+**Sidebar**: a long menu now scrolls inside itself (sticky, `max-height: 100vh`,
+`overflow-y: auto`) instead of stretching the page — fixed in the shared shell, so every module
+benefits.
+
+**EMR design layer**: an appended, token-driven restyle of the existing blocks — tinted app canvas
+behind elevated white cards, a brand gradient line across the header with the module name as a
+pill, section cards with an accent bar before each heading and hover elevation, a patient banner
+with stronger name hierarchy and monospace MRN/blood chips on a soft gradient card, chart tabs as
+solid-primary pills, dashboard stat tiles with gradient numerals and hover lift, dense tables with
+sticky uppercase headers and row hover, board cards sharing the elevated-card language, thin
+scrollbars. New tokens: card shadows, canvas tint, primary-soft wash; Segoe UI Variable preferred
+on Windows 11 clients.
+
+**Bug found by the visual pass**: the patient-search page crashed (NG01352 — `ngModel` inside the
+search `<form>` without `standalone`); fixed with `[ngModelOptions]="{standalone: true}"`.
+
+## Full Arabic/English translation (2026-08-30)
+
+**What changed.** The EMR now switches live between English and Arabic (with RTL) like the other
+modules: `public/i18n/{en,ar}.json` catalogs (1,114 keys each, Arabic fully authored), the shared
+language toggle drives it, and a converter script swept every structured template pattern —
+section headings, page titles, table headers, buttons (including toggle ternaries and
+actionLabels), form labels, placeholders, empty states and hint paragraphs — into ngx-translate
+keys shared by identical text. Labels that live in code (module nav, nav groups, the 46 chart
+tab/group labels, dashboard tiles) translate at render through a deterministic label→key helper
+with an English fallback, so a missing entry can never leak a raw key onto a screen.
+
+**Still English by design/for later**: interpolation-mixed sentences ("Loaded {{n}} rule(s) …"),
+code-side select option arrays, and enum/status data values (status badges show the recorded
+value). These are a follow-up layer, not blockers — the working UI reads Arabic end to end.
+
+## Patient form: structured everywhere it can be (2026-08-31)
+
+**What changed.** The registration/demographics screen keeps free text only for genuinely textual
+identity data (names, national ID, passport, email, address detail): sex and gender are ONE field
+now, restricted to Male/Female (a legacy Unknown/Other loads unset and must be picked; the stored
+gender mirrors the chosen sex); every phone field (primary, secondary, emergency contact,
+guardian) is a structured pair — a searchable country-code autocomplete over the full ISO country
+list (bilingual names) beside the local number, stored/parsed as one international string with
+longest-dial-prefix matching; city moved from a free-text box to the existing city-catalog
+autocomplete; country became a searchable bilingual country autocomplete. New shared pieces:
+`shared/countries.ts` (ISO 3166 + dialling codes, EN/AR) and the `PhoneInputComponent` CVA.
+
+## Still open
+
+1. **Embedded DICOM viewing** — deferred as above; the seam is configured, the viewer needs a PACS.
+2. ~~Obstetrics remains a pregnancy record~~ — **closed 2026-08-29**: partograph, labour record and
+   delivery/newborn capture shipped (see above). Antenatal-visit documentation continues to use the
+   common Encounter/Assessment/ClinicalNote entities by design (spec §67 blueprint).
+3. **Decision-support and growth-reference CONTENT** — the hospital loads its licensed/adopted
+   data; both engines are complete and empty, and both screens say so.
+4. **§108+ of the specification has not been received** — recorded in the tracker as pending, not
+   invented.

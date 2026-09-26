@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
@@ -24,88 +25,88 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-referrals-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="referrals-tab">
-      <his-emr-section heading="Open referrals" [count]="loading() ? null : openReferrals().length">
+      <his-emr-section [heading]="'emr.s.openReferrals' | translate" [count]="loading() ? null : openReferrals().length">
         @if (canWrite()) {
           <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
-            {{ formOpen() ? 'Cancel' : 'Create referral' }}
+            {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.createReferral2' | translate) }}
           </gl-button>
         }
 
         @if (formOpen()) {
         @if (encounters().length === 0) {
           <p class="referrals-tab__gap-notice">
-            A referral belongs to an encounter. Open an encounter for this patient first.
+            {{ 'emr.s.aReferralBelongsToAnEncounterOpenAnEncounter' | translate }}
           </p>
         } @else {
           <form class="referrals-tab__inline-form" [formGroup]="form" (ngSubmit)="create()">
             <label class="referrals-tab__field" for="referrals-tab-encounter">
-              Encounter
+              {{ 'emr.s.encounter' | translate }}
               <p-select
                 inputId="referrals-tab-encounter"
                 formControlName="encounterId"
                 [options]="encounterOptions()"
                 optionLabel="label"
                 optionValue="value"
-                placeholder="Select encounter..."
+                [placeholder]="'emr.s.selectEncounter' | translate"
               />
             </label>
 
-            <his-emr-clinical-lookup [source]="specialtySource" label="Specialty" [required]="true"
+            <his-emr-clinical-lookup [source]="specialtySource" [label]="'emr.s.specialty' | translate" [required]="true"
               [item]="specialtyItem()" (itemChange)="specialtyItem.set($event)" />
             @if (!specialtyItem()) {
-              <gl-input label="Specialty (other — free text)" formControlName="specialty" />
+              <gl-input [label]="'emr.s.specialtyOtherFreeText' | translate" formControlName="specialty" />
             }
-            <his-emr-clinical-lookup [source]="reasonSource" label="Reason" [required]="true"
+            <his-emr-clinical-lookup [source]="reasonSource" [label]="'emr.s.reason' | translate" [required]="true"
               [item]="reasonItem()" (itemChange)="reasonItem.set($event)" />
             @if (!reasonItem()) {
-              <gl-input label="Reason (other — free text)" formControlName="reason" />
+              <gl-input [label]="'emr.s.reasonOtherFreeText' | translate" formControlName="reason" />
             }
 
             <label class="referrals-tab__field" for="referrals-tab-urgency">
-              Urgency
+              {{ 'emr.s.urgency' | translate }}
               <p-select inputId="referrals-tab-urgency" formControlName="urgency" [options]="urgencyOptions" />
             </label>
 
             <label class="referrals-tab__field" for="referrals-tab-type">
-              Type
+              {{ 'emr.s.type' | translate }}
               <p-select inputId="referrals-tab-type" formControlName="referralType" [options]="typeOptions" />
             </label>
 
             <label class="referrals-tab__field" for="referrals-tab-direction">
-              Direction
+              {{ 'emr.s.direction' | translate }}
               <p-select inputId="referrals-tab-direction" formControlName="direction" [options]="directionOptions" />
             </label>
 
-            <gl-input label="Supporting Notes" formControlName="supportingNotes" />
+            <gl-input [label]="'emr.s.supportingNotes' | translate" formControlName="supportingNotes" />
 
-            <gl-button [loading]="creating()" [disabled]="!canCreate()" (pressed)="create()">Create Referral</gl-button>
+            <gl-button [loading]="creating()" [disabled]="!canCreate()" (pressed)="create()">{{ 'emr.s.createReferral' | translate }}</gl-button>
           </form>
         }
         }
 
         @if (loading() && referrals().length === 0) {
-          <p class="referrals-tab__meta">Loading referrals…</p>
+          <p class="referrals-tab__meta">{{ 'emr.s.loadingReferrals' | translate }}</p>
         } @else if (openReferrals().length === 0) {
           <his-emr-empty
-            message="No open referrals."
+            [message]="'emr.s.noOpenReferrals' | translate"
             hint="A referral hands this patient's care to another specialty or facility — it stays open until it is answered."
-            [actionLabel]="canWrite() && !formOpen() ? 'Create referral' : null"
+            [actionLabel]="canWrite() && !formOpen() ? ('emr.s.createReferral2' | translate) : null"
             (action)="formOpen.set(true)"
           />
         } @else {
           <p-table [value]="openReferrals()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Specialty</th>
-                <th>Reason</th>
-                <th>Type</th>
-                <th>Direction</th>
-                <th>Urgency</th>
-                <th>Status</th>
-                <th class="referrals-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.specialty' | translate }}</th>
+                <th>{{ 'emr.s.reason' | translate }}</th>
+                <th>{{ 'emr.s.type' | translate }}</th>
+                <th>{{ 'emr.s.direction' | translate }}</th>
+                <th>{{ 'emr.s.urgency' | translate }}</th>
+                <th>{{ 'emr.s.status' | translate }}</th>
+                <th class="referrals-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-referral>
@@ -119,11 +120,11 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <td class="referrals-tab__actions-col">
                   @if (canWrite()) {
                     @if (referral.status === 'Pending') {
-                      <gl-button variant="secondary" (pressed)="accept(referral)">Accept</gl-button>
-                      <gl-button variant="danger" (pressed)="openReasonForm(referral, 'decline')">Decline</gl-button>
+                      <gl-button variant="secondary" (pressed)="accept(referral)">{{ 'emr.s.accept' | translate }}</gl-button>
+                      <gl-button variant="danger" (pressed)="openReasonForm(referral, 'decline')">{{ 'emr.s.decline' | translate }}</gl-button>
                     }
-                    <gl-button variant="secondary" (pressed)="openCompleteForm(referral)">Complete</gl-button>
-                    <gl-button variant="danger" (pressed)="openReasonForm(referral, 'cancel')">Cancel</gl-button>
+                    <gl-button variant="secondary" (pressed)="openCompleteForm(referral)">{{ 'emr.s.complete' | translate }}</gl-button>
+                    <gl-button variant="danger" (pressed)="openReasonForm(referral, 'cancel')">{{ 'emr.s.cancel' | translate }}</gl-button>
                   }
                 </td>
               </tr>
@@ -133,14 +134,14 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       </his-emr-section>
 
       @if (closedReferrals().length > 0) {
-        <his-emr-section heading="Referral history" [count]="closedReferrals().length">
+        <his-emr-section [heading]="'emr.s.referralHistory' | translate" [count]="closedReferrals().length">
           <p-table [value]="closedReferrals()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Specialty</th>
-                <th>Reason</th>
-                <th>Status</th>
-                <th>Outcome</th>
+                <th>{{ 'emr.s.specialty' | translate }}</th>
+                <th>{{ 'emr.s.reason' | translate }}</th>
+                <th>{{ 'emr.s.status' | translate }}</th>
+                <th>{{ 'emr.s.outcome' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-referral>
@@ -153,7 +154,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             </ng-template>
           </p-table>
           @if (hasMore()) {
-            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older referrals</gl-button>
+            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">{{ 'emr.s.loadOlderReferrals' | translate }}</gl-button>
           }
         </his-emr-section>
       }
@@ -163,13 +164,13 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           [heading]="(reasonAction() === 'decline' ? 'Decline referral — ' : 'Cancel referral — ') + target.specialty"
         >
           <form class="referrals-tab__inline-form" [formGroup]="reasonForm" (ngSubmit)="submitReason(target.id)">
-            <his-emr-clinical-lookup [source]="rejectionReasonSource" label="Reason" [required]="true"
+            <his-emr-clinical-lookup [source]="rejectionReasonSource" [label]="'emr.s.reason' | translate" [required]="true"
               [item]="rejectionReasonItem()" (itemChange)="rejectionReasonItem.set($event)" />
             @if (!rejectionReasonItem()) {
-              <gl-input label="Reason (other — free text)" formControlName="reason" />
+              <gl-input [label]="'emr.s.reasonOtherFreeText' | translate" formControlName="reason" />
             }
-            <gl-button [loading]="submittingReason()" [disabled]="!canSubmitReason()" (pressed)="submitReason(target.id)">Submit</gl-button>
-            <gl-button variant="secondary" (pressed)="reasonTarget.set(null)">Cancel</gl-button>
+            <gl-button [loading]="submittingReason()" [disabled]="!canSubmitReason()" (pressed)="submitReason(target.id)">{{ 'emr.s.submit' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="reasonTarget.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
           </form>
         </his-emr-section>
       }
@@ -177,11 +178,9 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       @if (completingReferral(); as referral) {
         <his-emr-section [heading]="'Complete referral — ' + referral.specialty">
           <form class="referrals-tab__inline-form" [formGroup]="completeForm" (ngSubmit)="submitComplete(referral.id)">
-            <gl-input label="Outcome" formControlName="outcome" />
-            <gl-button [loading]="completing()" [disabled]="completeForm.invalid" (pressed)="submitComplete(referral.id)">
-              Submit
-            </gl-button>
-            <gl-button variant="secondary" (pressed)="completingReferral.set(null)">Cancel</gl-button>
+            <gl-input [label]="'emr.s.outcome' | translate" formControlName="outcome" />
+            <gl-button [loading]="completing()" [disabled]="completeForm.invalid" (pressed)="submitComplete(referral.id)">{{ 'emr.s.submit' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="completingReferral.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
           </form>
         </his-emr-section>
       }

@@ -1,0 +1,16 @@
+@use '../shared/inventory-page' as page;
+
+.goods-receipt-detail__resolution-note {
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-color-text-muted);
+}
+
+.goods-receipt-detail__resolve-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}

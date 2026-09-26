@@ -18,7 +18,7 @@ public sealed class ListWardsQueryHandler(IApplicationDbContext dbContext)
             query = query.Where(w => w.IsActive);
 
         var wards = await query.OrderBy(w => w.Code)
-            .Select(w => new WardDto(w.Id, w.Code, w.NameEn, w.NameAr, w.IsActive))
+            .Select(w => new WardDto(w.Id, w.Code, w.NameEn, w.NameAr, w.IsActive, w.CareLevel.ToString()))
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<WardDto>>(wards);

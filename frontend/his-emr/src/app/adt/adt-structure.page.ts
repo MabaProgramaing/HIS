@@ -1,5 +1,7 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { EmrNavComponent } from '../shared/emr-nav.component';
@@ -13,7 +15,7 @@ import { AdtService } from './adt.service';
 @Component({
   selector: 'his-emr-adt-structure-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, TableModule, AppShellLayoutComponent, EmrNavComponent],
+  imports: [TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, AppShellLayoutComponent, EmrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -25,50 +27,54 @@ import { AdtService } from './adt.service';
 
         <div class="adt-structure__columns">
           <section class="adt-structure__column">
-            <h2>Wards</h2>
+            <h2>{{ 'emr.s.wards' | translate }}</h2>
             <p-table [value]="wards()" selectionMode="single" (onRowSelect)="selectWard($any($event.data))">
               <ng-template #header>
-                <tr><th>Code</th><th>Name</th><th>Active</th></tr>
+                <tr><th>{{ 'emr.s.code' | translate }}</th><th>{{ 'emr.s.name' | translate }}</th><th>{{ 'emr.s.active' | translate }}</th></tr>
               </ng-template>
               <ng-template #body let-ward>
                 <tr [pSelectableRow]="ward" [class.adt-structure__row--selected]="ward.id === selectedWard()?.id">
                   <td>{{ ward.code }}</td>
                   <td>{{ ward.nameEn }}{{ ward.nameAr ? ' · ' + ward.nameAr : '' }}</td>
-                  <td>{{ ward.isActive ? 'Yes' : 'No' }}</td>
+                  <td>{{ ward.isActive ? ('emr.s.yes' | translate) : ('emr.s.no' | translate) }}</td>
                 </tr>
               </ng-template>
             </p-table>
 
             <form [formGroup]="wardForm" (ngSubmit)="createWard()" class="adt-structure__form">
-              <gl-input label="Code" formControlName="code" />
-              <gl-input label="Name (English)" formControlName="nameEn" />
-              <gl-input label="Name (Arabic)" formControlName="nameAr" />
-              <gl-button [loading]="saving()" [disabled]="wardForm.invalid" (pressed)="createWard()">Add Ward</gl-button>
+              <gl-input [label]="'emr.s.code' | translate" formControlName="code" />
+              <gl-input [label]="'emr.s.nameEnglish' | translate" formControlName="nameEn" />
+              <gl-input [label]="'emr.s.nameArabic' | translate" formControlName="nameAr" />
+              <label class="adt-structure__field" for="adt-ward-care-level">
+                {{ 'emr.s.careLevel' | translate }}
+                <p-select inputId="adt-ward-care-level" formControlName="careLevel" [options]="careLevels" />
+              </label>
+              <gl-button [loading]="saving()" [disabled]="wardForm.invalid" (pressed)="createWard()">{{ 'emr.s.addWard' | translate }}</gl-button>
             </form>
           </section>
 
           <section class="adt-structure__column">
             <h2>Rooms {{ selectedWard() ? '— ' + selectedWard()!.nameEn : '' }}</h2>
             @if (!selectedWard()) {
-              <p class="adt-structure__empty">Select a ward.</p>
+              <p class="adt-structure__empty">{{ 'emr.s.selectAWard' | translate }}</p>
             } @else {
               <p-table [value]="rooms()" selectionMode="single" (onRowSelect)="selectRoom($any($event.data))">
                 <ng-template #header>
-                  <tr><th>Code</th><th>Name</th><th>Active</th></tr>
+                  <tr><th>{{ 'emr.s.code' | translate }}</th><th>{{ 'emr.s.name' | translate }}</th><th>{{ 'emr.s.active' | translate }}</th></tr>
                 </ng-template>
                 <ng-template #body let-room>
                   <tr [pSelectableRow]="room" [class.adt-structure__row--selected]="room.id === selectedRoom()?.id">
                     <td>{{ room.code }}</td>
                     <td>{{ room.nameEn ?? '—' }}</td>
-                    <td>{{ room.isActive ? 'Yes' : 'No' }}</td>
+                    <td>{{ room.isActive ? ('emr.s.yes' | translate) : ('emr.s.no' | translate) }}</td>
                   </tr>
                 </ng-template>
               </p-table>
 
               <form [formGroup]="roomForm" (ngSubmit)="createRoom()" class="adt-structure__form">
-                <gl-input label="Code" formControlName="code" />
-                <gl-input label="Name" formControlName="nameEn" />
-                <gl-button [loading]="saving()" [disabled]="roomForm.invalid" (pressed)="createRoom()">Add Room</gl-button>
+                <gl-input [label]="'emr.s.code' | translate" formControlName="code" />
+                <gl-input [label]="'emr.s.name' | translate" formControlName="nameEn" />
+                <gl-button [loading]="saving()" [disabled]="roomForm.invalid" (pressed)="createRoom()">{{ 'emr.s.addRoom' | translate }}</gl-button>
               </form>
             }
           </section>
@@ -76,11 +82,11 @@ import { AdtService } from './adt.service';
           <section class="adt-structure__column">
             <h2>Beds {{ selectedRoom() ? '— Room ' + selectedRoom()!.code : '' }}</h2>
             @if (!selectedRoom()) {
-              <p class="adt-structure__empty">Select a room.</p>
+              <p class="adt-structure__empty">{{ 'emr.s.selectARoom' | translate }}</p>
             } @else {
               <p-table [value]="beds()">
                 <ng-template #header>
-                  <tr><th>Code</th><th>Status</th><th>Actions</th></tr>
+                  <tr><th>{{ 'emr.s.code' | translate }}</th><th>{{ 'emr.s.status' | translate }}</th><th>{{ 'emr.s.actions' | translate }}</th></tr>
                 </ng-template>
                 <ng-template #body let-bed>
                   <tr>
@@ -88,9 +94,9 @@ import { AdtService } from './adt.service';
                     <td>{{ bed.status }}</td>
                     <td>
                       @if (bed.status === 'Available') {
-                        <gl-button variant="ghost" (pressed)="setBedService(bed, false)">Out of Service</gl-button>
+                        <gl-button variant="ghost" (pressed)="setBedService(bed, false)">{{ 'emr.s.outOfService' | translate }}</gl-button>
                       } @else if (bed.status === 'OutOfService') {
-                        <gl-button variant="ghost" (pressed)="setBedService(bed, true)">Return to Service</gl-button>
+                        <gl-button variant="ghost" (pressed)="setBedService(bed, true)">{{ 'emr.s.returnToService' | translate }}</gl-button>
                       }
                     </td>
                   </tr>
@@ -98,8 +104,8 @@ import { AdtService } from './adt.service';
               </p-table>
 
               <form [formGroup]="bedForm" (ngSubmit)="createBed()" class="adt-structure__form">
-                <gl-input label="Code" formControlName="code" />
-                <gl-button [loading]="saving()" [disabled]="bedForm.invalid" (pressed)="createBed()">Add Bed</gl-button>
+                <gl-input [label]="'emr.s.code' | translate" formControlName="code" />
+                <gl-button [loading]="saving()" [disabled]="bedForm.invalid" (pressed)="createBed()">{{ 'emr.s.addBed' | translate }}</gl-button>
               </form>
             }
           </section>
@@ -124,7 +130,10 @@ export class AdtStructurePage implements OnInit {
     code: ['', Validators.required],
     nameEn: ['', Validators.required],
     nameAr: [''],
+    careLevel: ['General'],
   });
+
+  protected readonly careLevels = ['General', 'HighDependency', 'IntensiveCare'];
 
   protected readonly roomForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
@@ -159,7 +168,7 @@ export class AdtStructurePage implements OnInit {
     const value = this.wardForm.getRawValue();
     this.saving.set(true);
 
-    this.adtService.createWard(value.code, value.nameEn, value.nameAr || null).subscribe({
+    this.adtService.createWard(value.code, value.nameEn, value.nameAr || null, value.careLevel).subscribe({
       next: () => {
         this.toastService.success('Ward created.');
         this.wardForm.reset({ code: '', nameEn: '', nameAr: '' });

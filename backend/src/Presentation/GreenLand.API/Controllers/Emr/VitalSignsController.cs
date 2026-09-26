@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.Application.Features.Emr.Vitals;
 using GreenLand.Application.Features.Emr.Vitals.Commands.RecordVitalSigns;
 using GreenLand.Application.Features.Emr.Vitals.Commands.UpdateVitalSigns;
 using GreenLand.Application.Features.Emr.Vitals.Queries.GetLatestVitalSignsForPatient;
@@ -43,6 +44,27 @@ public sealed class VitalSignsController(ISender sender) : ControllerBase
             return BadRequest();
 
         var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("early-warning-bands")]
+    public async Task<IActionResult> GetEarlyWarningBands(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetEarlyWarningBandsQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("early-warning-bands/import")]
+    public async Task<IActionResult> ImportEarlyWarningBands(ImportEarlyWarningBandsCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("early-warning/{patientId:guid}/trend")]
+    public async Task<IActionResult> GetEarlyWarningTrend(Guid patientId, [FromQuery] int take, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetPatientEarlyWarningTrendQuery(patientId, take == 0 ? 20 : take), cancellationToken);
         return result.ToActionResult(this);
     }
 }

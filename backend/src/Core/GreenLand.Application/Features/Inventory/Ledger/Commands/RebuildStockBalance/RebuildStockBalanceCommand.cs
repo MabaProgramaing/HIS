@@ -12,9 +12,15 @@ namespace GreenLand.Application.Features.Inventory.Ledger.Commands.RebuildStockB
 /// whole table when both are null. Used for reconciliation and after a bulk import.
 /// </summary>
 public sealed record RebuildStockBalanceCommand(Guid? ItemId = null, Guid? WarehouseId = null)
-    : ICommand<Result<int>>, IRequirePermission
+    : ICommand<Result<int>>, IRequirePermission, IWarehouseScopedCommand, IAuditableAction
 {
     public string PermissionCode => "inventory:ledger:write";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
+
+    public string EntityName => "StockBalance";
+
+    public string? Summary => $"Stock balances rebuilt from the ledger (item {ItemId?.ToString() ?? "all"}, warehouse {WarehouseId?.ToString() ?? "all"})";
 }
 
 public sealed class RebuildStockBalanceCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)

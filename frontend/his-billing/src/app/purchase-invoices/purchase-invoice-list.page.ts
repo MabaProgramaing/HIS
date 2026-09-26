@@ -1,7 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ConfirmDialogService, ToastService, type AppError } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
@@ -15,7 +15,7 @@ import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { Supplier } from '../suppliers/supplier.models';
 import { SupplierService } from '../suppliers/supplier.service';
-import { PurchaseInvoice, PurchaseInvoiceStatus, SupplierDebitNote } from './purchase-invoice.models';
+import { PurchaseInvoice, PurchaseInvoiceStatus, SupplierDebitNote, UnlinkedPurchaseInvoiceReference } from './purchase-invoice.models';
 import { PurchaseInvoiceService } from './purchase-invoice.service';
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -180,6 +180,7 @@ function today(): string {
                   <th>Amount</th>
                   <th>Balance</th>
                   <th>Status</th>
+                  <th>Goods Receipt</th>
                   <th class="pinv-page__actions-col">Actions</th>
                 </tr>
               </ng-template>
@@ -191,6 +192,33 @@ function today(): string {
                   <td>{{ invoice.amount | number: '1.2-2' }}</td>
                   <td>{{ invoice.balance | number: '1.2-2' }}</td>
                   <td><p-tag [severity]="statusSeverity(invoice.status)" [value]="invoice.status" /></td>
+                  <td>
+                    @if (invoice.purchaseInvoiceReferenceId) {
+                      <p-tag severity="info" value="Linked" />
+                    } @else if (invoice.status === 'Draft') {
+                      <div class="pinv-page__goods-receipt-link">
+                        <p-select
+                          [options]="unlinkedGoodsReceipts()"
+                          optionLabel="supplierInvoiceNumber"
+                          optionValue="id"
+                          placeholder="Select goods receipt..."
+                          [ngModel]="selectedReferenceIdFor(invoice.id)"
+                          (ngModelChange)="setReferenceSelection(invoice.id, $event)"
+                          [ngModelOptions]="{ standalone: true }"
+                        >
+                          <ng-template #item let-option>{{ referenceLabel(option) }}</ng-template>
+                        </p-select>
+                        <p-button
+                          [text]="true"
+                          label="Link"
+                          [disabled]="!selectedReferenceIdFor(invoice.id)"
+                          (onClick)="linkGoodsReceipt(invoice)"
+                        />
+                      </div>
+                    } @else {
+                      <span>—</span>
+                    }
+                  </td>
                   <td class="pinv-page__actions-col">
                     @if (invoice.status === 'Draft') {
                       <p-button severity="secondary" [text]="true" label="Post" (onClick)="post(invoice)" />
@@ -235,6 +263,9 @@ export class PurchaseInvoiceListPage {
   protected readonly issuingDebitNote = signal(false);
   protected readonly selectedInvoiceDebitNotes = signal<SupplierDebitNote[]>([]);
 
+  protected readonly unlinkedGoodsReceipts = signal<UnlinkedPurchaseInvoiceReference[]>([]);
+  private readonly pendingReferenceSelections = signal<Record<string, string>>({});
+
   protected readonly debitNoteForm = this.formBuilder.nonNullable.group({
     invoiceId: [null as string | null, Validators.required],
     amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
@@ -256,8 +287,46 @@ export class PurchaseInvoiceListPage {
     this.supplierService.list(false).subscribe((suppliers) => this.suppliers.set(suppliers));
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
+    this.loadUnlinkedGoodsReceipts();
 
     this.debitNoteForm.controls.invoiceId.valueChanges.subscribe((invoiceId) => this.loadDebitNotesFor(invoiceId));
+  }
+
+  protected referenceLabel(reference: UnlinkedPurchaseInvoiceReference | undefined): string {
+    return reference ? `${reference.supplierInvoiceNumber} -- ${reference.invoicedAmount.toFixed(2)} (${reference.matchStatus})` : '';
+  }
+
+  protected selectedReferenceIdFor(invoiceId: string): string | null {
+    return this.pendingReferenceSelections()[invoiceId] ?? null;
+  }
+
+  protected setReferenceSelection(invoiceId: string, referenceId: string | null): void {
+    this.pendingReferenceSelections.update((selections) => ({ ...selections, [invoiceId]: referenceId ?? '' }));
+  }
+
+  protected linkGoodsReceipt(invoice: PurchaseInvoice): void {
+    const referenceId = this.selectedReferenceIdFor(invoice.id);
+
+    if (!referenceId) {
+      return;
+    }
+
+    this.purchaseInvoiceService.linkGoodsReceipt(invoice.id, { purchaseInvoiceReferenceId: referenceId }).subscribe({
+      next: () => {
+        this.toastService.success('Invoice linked to goods receipt.');
+        this.pendingReferenceSelections.update((selections) => {
+          const { [invoice.id]: _removed, ...rest } = selections;
+          return rest;
+        });
+        this.loadInvoices();
+        this.loadUnlinkedGoodsReceipts();
+      },
+      error: (err: AppError) => this.toastService.error(err.detail),
+    });
+  }
+
+  private loadUnlinkedGoodsReceipts(): void {
+    this.purchaseInvoiceService.listUnlinkedGoodsReceipts().subscribe((references) => this.unlinkedGoodsReceipts.set(references));
   }
 
   private loadDebitNotesFor(invoiceId: string | null): void {
@@ -329,8 +398,8 @@ export class PurchaseInvoiceListPage {
           this.creating.set(false);
           this.loadInvoices();
         },
-        error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to create invoice.');
+        error: (err: AppError) => {
+          this.toastService.error(err.detail);
           this.creating.set(false);
         },
       });
@@ -342,7 +411,7 @@ export class PurchaseInvoiceListPage {
         this.toastService.success('Invoice posted.');
         this.loadInvoices();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to post invoice.'),
+      error: (err: AppError) => this.toastService.error(err.detail),
     });
   }
 
@@ -363,7 +432,7 @@ export class PurchaseInvoiceListPage {
         this.toastService.success('Invoice voided.');
         this.loadInvoices();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to void invoice.'),
+      error: (err: AppError) => this.toastService.error(err.detail),
     });
   }
 
@@ -416,8 +485,8 @@ export class PurchaseInvoiceListPage {
           this.issuingDebitNote.set(false);
           this.loadInvoices();
         },
-        error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to issue debit note.');
+        error: (err: AppError) => {
+          this.toastService.error(err.detail);
           this.issuingDebitNote.set(false);
         },
       });
@@ -450,7 +519,7 @@ export class PurchaseInvoiceListPage {
           this.loadInvoices();
           this.loadDebitNotesFor(note.purchaseInvoiceId);
         },
-        error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to cancel debit note.'),
+        error: (err: AppError) => this.toastService.error(err.detail),
       });
   }
 

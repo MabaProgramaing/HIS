@@ -36,6 +36,54 @@ public static class ClinicalReferenceResolver
     }
 
     /// <summary>
+    /// Resolves whichever orderable-definition id was submitted into its display-name snapshot
+    /// (policy §12). Exactly one of the three definition ids may be set; the caller decides whether
+    /// a null result (nothing submitted) is acceptable for its order type.
+    /// </summary>
+    public static async Task<Result<string?>> ResolveOrderableNameAsync(
+        IApplicationDbContext dbContext,
+        Guid? labTestDefinitionId,
+        Guid? radiologyStudyDefinitionId,
+        Guid? procedureDefinitionId,
+        CancellationToken cancellationToken)
+    {
+        if (labTestDefinitionId is { } labTestId)
+        {
+            var name = await dbContext.LabTestDefinitions.AsNoTracking()
+                .Where(d => d.Id == labTestId && d.IsActive).Select(d => d.NameEn)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            return name is null
+                ? Result.Failure<string?>(Error.Validation("ClinicalOrder.InvalidOrderable", "The selected lab test is not an active catalog entry."))
+                : Result.Success<string?>(name);
+        }
+
+        if (radiologyStudyDefinitionId is { } studyId)
+        {
+            var name = await dbContext.RadiologyStudyDefinitions.AsNoTracking()
+                .Where(d => d.Id == studyId && d.IsActive).Select(d => d.NameEn)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            return name is null
+                ? Result.Failure<string?>(Error.Validation("ClinicalOrder.InvalidOrderable", "The selected radiology study is not an active catalog entry."))
+                : Result.Success<string?>(name);
+        }
+
+        if (procedureDefinitionId is { } procedureId)
+        {
+            var name = await dbContext.ProcedureDefinitions.AsNoTracking()
+                .Where(d => d.Id == procedureId && d.IsActive).Select(d => d.NameEn)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            return name is null
+                ? Result.Failure<string?>(Error.Validation("ClinicalOrder.InvalidOrderable", "The selected procedure is not an active catalog entry."))
+                : Result.Success<string?>(name);
+        }
+
+        return Result.Success<string?>(null);
+    }
+
+    /// <summary>
     /// Resolves a DiagnosisDefinition into the ClinicalCode terminology snapshot the diagnosis-
     /// shaped entities embed (system/code/display/version captured at recording time, spec §72).
     /// </summary>

@@ -38,6 +38,7 @@ public sealed class AuditLoggingBehaviorThroughPipelineTests : IDisposable
         services.AddSingleton<IUnitOfWork>(_fixture.UnitOfWork);
         services.AddSingleton<IApplicationDbContext>(_fixture.DbContext);
         services.AddSingleton<IInventoryConcurrencyLock>(_fixture.ConcurrencyLock);
+        services.AddSingleton<IDateTimeProvider>(new FakeDateTimeProvider());
         services.AddSingleton<ICurrentUserService>(_currentUser);
         services.AddSingleton(typeof(Microsoft.Extensions.Logging.ILogger<>), typeof(NullLogger<>));
         services.AddMediatR(cfg =>

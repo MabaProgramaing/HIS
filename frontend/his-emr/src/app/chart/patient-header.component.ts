@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -20,7 +21,7 @@ import { lengthOfStayDays, PatientChartContext } from './patient-chart-context.m
 @Component({
   selector: 'his-emr-patient-header',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, FormsModule, ButtonComponent, InputComponent, StatusBadgeComponent],
+  imports: [TranslatePipe, RouterLink, FormsModule, ButtonComponent, InputComponent, StatusBadgeComponent],
   template: `
     @if (patient(); as p) {
       <header class="patient-banner" [class.patient-banner--deceased]="p.isDeceased">
@@ -78,8 +79,8 @@ import { lengthOfStayDays, PatientChartContext } from './patient-chart-context.m
               </button>
             } @else {
               <span class="patient-banner__chip patient-banner__chip--muted">
-                <span class="patient-banner__chip-label">Not admitted</span>
-                <span class="patient-banner__chip-value">Outpatient</span>
+                <span class="patient-banner__chip-label">{{ 'emr.s.notAdmitted' | translate }}</span>
+                <span class="patient-banner__chip-value">{{ 'emr.s.outpatient' | translate }}</span>
               </span>
             }
 
@@ -103,24 +104,24 @@ import { lengthOfStayDays, PatientChartContext } from './patient-chart-context.m
               </button>
             } @else {
               <span class="patient-banner__chip patient-banner__chip--muted">
-                <span class="patient-banner__chip-label">No open encounter</span>
-                <span class="patient-banner__chip-value">Historical chart view</span>
+                <span class="patient-banner__chip-label">{{ 'emr.s.noOpenEncounter2' | translate }}</span>
+                <span class="patient-banner__chip-value">{{ 'emr.s.historicalChartView' | translate }}</span>
               </span>
             }
 
             <button type="button" class="patient-banner__chip" [class]="allergyChipClass()" (click)="openTab.emit('allergies')">
               <span class="patient-banner__chip-label">
                 @if (ctx.activeAllergies.length === 0) {
-                  No known allergies
+                  {{ 'emr.s.noKnownAllergies' | translate }}
                 } @else {
-                  Allergies ({{ ctx.activeAllergies.length }})
+                  {{ 'emr.s.allergies' | translate }} ({{ ctx.activeAllergies.length }})
                 }
               </span>
               @if (ctx.activeAllergies.length > 0) {
                 <span class="patient-banner__chip-value">{{ allergenSummary() }}</span>
                 <span class="patient-banner__chip-meta">{{ worstAllergySeverity() }}</span>
               } @else {
-                <span class="patient-banner__chip-value">No allergy recorded on this chart</span>
+                <span class="patient-banner__chip-value">{{ 'emr.s.noAllergyRecordedOnThisChart' | translate }}</span>
               }
             </button>
 
@@ -137,7 +138,7 @@ import { lengthOfStayDays, PatientChartContext } from './patient-chart-context.m
                   @if (ctx.criticalAlertCount > 0) {
                     {{ ctx.criticalAlertCount }} critical
                   } @else {
-                    None critical
+                    {{ 'emr.s.noneCritical' | translate }}
                   }
                 </span>
               </button>
@@ -145,7 +146,7 @@ import { lengthOfStayDays, PatientChartContext } from './patient-chart-context.m
 
             @if (ctx.isolationRequired) {
               <span class="patient-banner__chip patient-banner__chip--critical">
-                <span class="patient-banner__chip-label">Isolation required</span>
+                <span class="patient-banner__chip-label">{{ 'emr.s.isolationRequired' | translate }}</span>
                 <span class="patient-banner__chip-value">{{ ctx.isolationReason || 'Precautions in place' }}</span>
               </span>
             }
@@ -157,7 +158,7 @@ import { lengthOfStayDays, PatientChartContext } from './patient-chart-context.m
                 (click)="openTab.emit('triage')"
               >
                 <span class="patient-banner__chip-label">Triage acuity {{ ctx.latestTriageAcuity }}</span>
-                <span class="patient-banner__chip-value">High-acuity presentation</span>
+                <span class="patient-banner__chip-value">{{ 'emr.s.highAcuityPresentation' | translate }}</span>
               </button>
             }
 
@@ -167,7 +168,7 @@ import { lengthOfStayDays, PatientChartContext } from './patient-chart-context.m
                 class="patient-banner__chip patient-banner__chip--critical"
                 (click)="openTab.emit('labResults')"
               >
-                <span class="patient-banner__chip-label">Critical results</span>
+                <span class="patient-banner__chip-label">{{ 'emr.s.criticalResults' | translate }}</span>
                 <span class="patient-banner__chip-value">
                   {{ ctx.unacknowledgedCriticalResultCount }} awaiting acknowledgement
                 </span>
@@ -179,9 +180,9 @@ import { lengthOfStayDays, PatientChartContext } from './patient-chart-context.m
         </div>
 
         <div class="patient-banner__actions">
-          <a class="patient-banner__link" [routerLink]="['/patients', p.id, 'edit']">Demographics</a>
+          <a class="patient-banner__link" [routerLink]="['/patients', p.id, 'edit']">{{ 'emr.s.demographics' | translate }}</a>
           @if (p.confidentialityLevel !== 'Normal' && !breakGlassOpen()) {
-            <gl-button variant="secondary" (pressed)="breakGlassOpen.set(true)">Break-glass access</gl-button>
+            <gl-button variant="secondary" (pressed)="breakGlassOpen.set(true)">{{ 'emr.s.breakGlassAccess' | translate }}</gl-button>
           }
         </div>
       </header>
@@ -193,19 +194,17 @@ import { lengthOfStayDays, PatientChartContext } from './patient-chart-context.m
             user account and reviewed.
           </p>
           <gl-input
-            label="Reason for break-glass access (recorded on the audit trail)"
+            [label]="'emr.s.reasonForBreakGlassAccessRecordedOnTheAuditT' | translate"
             [(ngModel)]="breakGlassReason"
             [required]="true"
           />
           <div class="patient-banner__break-glass-actions">
-            <gl-button variant="secondary" (pressed)="cancelBreakGlass()">Cancel</gl-button>
+            <gl-button variant="secondary" (pressed)="cancelBreakGlass()">{{ 'emr.s.cancel' | translate }}</gl-button>
             <gl-button
               [disabled]="!breakGlassReason.trim()"
               [loading]="recordingBreakGlass()"
               (pressed)="recordBreakGlassAccess(p.id)"
-            >
-              Record Access
-            </gl-button>
+            >{{ 'emr.s.recordAccess' | translate }}</gl-button>
           </div>
         </div>
       }

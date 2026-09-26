@@ -1,83 +1,8 @@
-@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
-@use '../shared/inventory-page' as page;
-
-.supplier-page {
-  @include page.shell;
-
-  h1 {
-    margin: 0;
-    font-size: var(--gl-font-size-xl);
-  }
-}
-
-.supplier-page__header {
-  @include page.page-header;
-}
-
-.supplier-page__subtitle {
-  @include page.page-subtitle;
-}
-
-.supplier-page__card-header {
-  @include layout.card-header;
-}
-
-.supplier-page__card-title {
-  @include layout.card-title;
-}
-
-.supplier-page__toggle {
-  @include layout.toggle-label;
-}
-
-.supplier-page__hint {
-  margin: 0 0 var(--gl-space-4);
-  font-size: var(--gl-font-size-sm);
-  color: var(--gl-color-text-muted);
-}
-
-.supplier-page__form {
-  @include layout.form-stack;
-}
-
-.supplier-page__field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-1);
-  font-size: var(--gl-font-size-sm);
-  font-weight: 600;
-  color: var(--gl-color-text);
-
-  input {
-    width: 100%;
-  }
-}
-
-.supplier-page__required {
-  color: var(--gl-color-danger);
-  margin-left: 0.15em;
-}
-
-.supplier-page__form-actions {
-  @include layout.form-actions;
-}
-
-.supplier-page__code {
-  @include layout.code-cell;
-}
-
-.supplier-page__actions-col {
-  @include layout.actions-col;
-}
-
-.supplier-page__empty {
-  @include page.empty-state;
-}
-
+// The search field takes the room the inactive toggle does not. The list template owns the bar, so
+// the old bottom margin is gone -- the bar's own gap spaces it now.
 .supplier-page__search {
-  display: block;
-  width: 100%;
-  margin-bottom: var(--gl-space-3);
+  flex: 1;
+  min-width: 16rem;
 
   input {
     width: 100%;

@@ -22,7 +22,7 @@ public sealed class ListOrganizationsQueryHandler(IApplicationDbContext dbContex
             query = query.Where(o => o.Code.Contains(search) || o.Name.Contains(search));
         }
 
-        query = query.OrderBy(o => o.Name);
+        query = query.OrderBy(o => o.Name).ThenBy(o => o.Id);
 
         var totalCount = await query.CountAsync(cancellationToken);
 

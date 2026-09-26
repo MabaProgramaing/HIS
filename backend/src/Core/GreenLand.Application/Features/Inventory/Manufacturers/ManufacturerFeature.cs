@@ -2,6 +2,7 @@ using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -15,9 +16,13 @@ public sealed record ManufacturerDto(Guid Id, string Code, string Name, string? 
 // ---- Create ------------------------------------------------------------------------------------
 
 public sealed record CreateManufacturerCommand(string Code, string Name, string? ArabicName = null, string? Country = null)
-    : ICommand<Result<Guid>>, IRequirePermission
+    : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:manufacturers:write";
+
+    public string EntityName => "Manufacturer";
+
+    public string? Summary => $"Manufacturer {Code} created";
 }
 
 public sealed class CreateManufacturerCommandValidator : AbstractValidator<CreateManufacturerCommand>
@@ -50,9 +55,15 @@ public sealed class CreateManufacturerCommandHandler(IUnitOfWork unitOfWork, IAp
 // ---- Update ------------------------------------------------------------------------------------
 
 public sealed record UpdateManufacturerCommand(Guid Id, string Name, string? ArabicName = null, string? Country = null)
-    : ICommand<Result>, IRequirePermission
+    : ICommand<Result>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:manufacturers:write";
+
+    public string EntityName => "Manufacturer";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Manufacturer {Id} updated";
 }
 
 public sealed class UpdateManufacturerCommandValidator : AbstractValidator<UpdateManufacturerCommand>
@@ -85,9 +96,15 @@ public sealed class UpdateManufacturerCommandHandler(IUnitOfWork unitOfWork)
 
 // ---- SetActive --------------------------------------------------------------------------------
 
-public sealed record SetManufacturerActiveCommand(Guid Id, bool IsActive) : ICommand<Result>, IRequirePermission
+public sealed record SetManufacturerActiveCommand(Guid Id, bool IsActive) : ICommand<Result>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:manufacturers:write";
+
+    public string EntityName => "Manufacturer";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Manufacturer {Id} {(IsActive ? "activated" : "deactivated")}";
 }
 
 public sealed class SetManufacturerActiveCommandHandler(IUnitOfWork unitOfWork)
@@ -110,7 +127,7 @@ public sealed class SetManufacturerActiveCommandHandler(IUnitOfWork unitOfWork)
 // ---- List --------------------------------------------------------------------------------------
 
 public sealed record ListManufacturersQuery(bool IncludeInactive = false, string? Search = null)
-    : IQuery<Result<IReadOnlyList<ManufacturerDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<ManufacturerDto>>>, IRequirePermission, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:manufacturers:read";
 }

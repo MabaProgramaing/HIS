@@ -27,10 +27,10 @@ public sealed class GetCashFlowStatementQueryHandler(IApplicationDbContext dbCon
             .Where(a => accountIds.Contains(a.Id))
             .ToDictionaryAsync(a => a.Id, cancellationToken);
 
-        // The ending cash balance is just every cash-account line's net debit, cumulative since
-        // fiscal-year start -- the same figure the Balance Sheet's Cash line shows, independent of
-        // how any of it gets classified into Operating/Investing/Financing below.
-        var endingCash = lines
+        // Every cash-account line's net debit, cumulative since fiscal-year start through the
+        // selected period -- the net change in cash for the fiscal year to date, independent of how
+        // any of it gets classified into Operating/Investing/Financing below.
+        var netChangeInCash = lines
             .Where(l => accountsById[l.AccountId].IsCashAccount)
             .Sum(l => l.BaseCurrencyDebitAmount - l.BaseCurrencyCreditAmount);
 
@@ -62,7 +62,16 @@ public sealed class GetCashFlowStatementQueryHandler(IApplicationDbContext dbCon
         var financing = Section(CashFlowCategory.Financing);
         var uncategorized = Section(null);
 
-        const decimal beginningCash = 0m;
+        // The true cash balance as of the instant before this fiscal year started -- every prior
+        // fiscal year's own cash movement, computed the exact same live-derived way as everything
+        // else in this handler rather than a stored opening balance (spec §5).
+        var priorTotals = await PeriodToDateActivity.ComputeTotalsBeforeDateAsync(dbContext, resolution.FiscalYear.StartDate, cancellationToken);
+        var priorAccountIds = priorTotals.Select(t => t.AccountId).ToList();
+        var priorAccountsById = priorAccountIds.Count == 0
+            ? new Dictionary<Guid, Account>()
+            : await dbContext.Accounts.AsNoTracking().Where(a => priorAccountIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, cancellationToken);
+        var beginningCash = priorTotals.Where(t => priorAccountsById[t.AccountId].IsCashAccount).Sum(t => t.TotalDebit - t.TotalCredit);
+        var endingCash = beginningCash + netChangeInCash;
 
         var dto = new CashFlowStatementDto(
             resolution.FiscalYear.Id, resolution.FiscalYear.Name, resolution.Period.Id, resolution.Period.Name,
@@ -70,7 +79,7 @@ public sealed class GetCashFlowStatementQueryHandler(IApplicationDbContext dbCon
             investing, investing.Sum(l => l.Amount),
             financing, financing.Sum(l => l.Amount),
             uncategorized, uncategorized.Sum(l => l.Amount),
-            endingCash - beginningCash, beginningCash, endingCash);
+            netChangeInCash, beginningCash, endingCash);
 
         return Result.Success(dto);
     }

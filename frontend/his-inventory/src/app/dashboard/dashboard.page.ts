@@ -1,75 +1,47 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { AuthService, AppShellLayoutComponent, SimpleChartComponent, SimpleChartDatum } from '@greenland/his-shared';
+import { Router, RouterLink } from '@angular/router';
+import {
+  AuthService,
+  HeatmapCell,
+  HeatmapComponent,
+  SimpleChartComponent,
+  SimpleChartDatum,
+  SkeletonComponent,
+  StatTileComponent,
+  ThemeService,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
-import { ItemService } from '../items/item.service';
-import { LedgerService } from '../ledger/ledger.service';
-import { CycleCountService } from '../cycle-counts/cycle-count.service';
-import { PurchaseOrderService } from '../purchase-orders/purchase-order.service';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { DashboardService } from './dashboard.service';
-import { ConsumptionTrendReport, StockMovementByWarehouseReport, TopConsumedItemsReport } from './dashboard.models';
+import {
+  ConsumptionTrendReport,
+  CoverHeatmap,
+  DashboardAlert,
+  DashboardOverview,
+  DashboardTile,
+  StockMovementByWarehouseReport,
+  TopConsumedItemsReport,
+} from './dashboard.models';
+import { HeatmapView, TILE_PRESENTATION, orderTiles, toAppRoute, toHeatmapView } from './dashboard-overview';
 
-interface ActionTile {
-  labelKey: string;
-  descriptionKey: string;
-  icon: string;
-  routerLink: string;
+/**
+ * Resolves the brand tokens to concrete colours for chart.js. Falls back to the document's own
+ * computed text colour if a variable is missing, so a chart never renders colourless and this file
+ * never names a colour of its own (HIS-070: every colour comes from tokens.scss).
+ */
+function readChartColors(): { primary: string; success: string; inbound: string; outbound: string } {
+  const styles = getComputedStyle(document.documentElement);
+  const read = (name: string) => styles.getPropertyValue(name).trim() || styles.color;
+
+  return {
+    primary: read('--gl-color-primary'),
+    success: read('--gl-color-success-fg'),
+    inbound: read('--gl-color-info-fg'),
+    outbound: read('--gl-color-warning-fg'),
+  };
 }
-
-interface QuickLink {
-  labelKey: string;
-  descriptionKey: string;
-  icon: string;
-  routerLink: string;
-}
-
-const QUICK_ACTIONS: ActionTile[] = [
-  { labelKey: 'dashboard.actions.postIssue', descriptionKey: 'dashboard.actions.postIssueDescription', icon: 'pi-upload', routerLink: '/issues/new' },
-  {
-    labelKey: 'dashboard.actions.receiveGoods',
-    descriptionKey: 'dashboard.actions.receiveGoodsDescription',
-    icon: 'pi-inbox',
-    routerLink: '/purchase-orders',
-  },
-  {
-    labelKey: 'dashboard.actions.startCycleCount',
-    descriptionKey: 'dashboard.actions.startCycleCountDescription',
-    icon: 'pi-list-check',
-    routerLink: '/cycle-counts/new',
-  },
-  {
-    labelKey: 'dashboard.actions.createTransfer',
-    descriptionKey: 'dashboard.actions.createTransferDescription',
-    icon: 'pi-arrow-right-arrow-left',
-    routerLink: '/warehouse-transfers/new',
-  },
-];
-
-const QUICK_LINKS: QuickLink[] = [
-  { labelKey: 'nav.items', descriptionKey: 'dashboard.links.itemsDescription', icon: 'pi-box', routerLink: '/items' },
-  {
-    labelKey: 'nav.purchaseOrders',
-    descriptionKey: 'dashboard.links.purchaseOrdersDescription',
-    icon: 'pi-shopping-cart',
-    routerLink: '/purchase-orders',
-  },
-  {
-    labelKey: 'nav.warehouseShortages',
-    descriptionKey: 'dashboard.links.warehouseShortagesDescription',
-    icon: 'pi-exclamation-triangle',
-    routerLink: '/warehouse-shortages',
-  },
-  {
-    labelKey: 'nav.cycleCounts',
-    descriptionKey: 'dashboard.links.cycleCountsDescription',
-    icon: 'pi-clipboard',
-    routerLink: '/cycle-counts',
-  },
-  { labelKey: 'nav.stockOverview', descriptionKey: 'dashboard.links.stockOverviewDescription', icon: 'pi-chart-bar', routerLink: '/stock-overview' },
-  { labelKey: 'nav.ledger', descriptionKey: 'dashboard.links.ledgerDescription', icon: 'pi-book', routerLink: '/ledger' },
-];
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -79,12 +51,13 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
  * explicit sizing note that a full role-scoped dashboard system would be over-scoping. Gated only by
  * the existing route-level `module:inventory` permission guard, same as every other page here.
  *
- * KPI tiles are non-financial counts only (no cost/value figures) per the plan. Each tile is computed
- * from one page of its underlying cursor-paginated list endpoint (pageSize capped high enough to be
- * accurate at current data volumes) -- there is no dedicated aggregate-count endpoint for any of these
- * resources, the same documented limitation already called out for the Purchase Orders KPI bar in
- * doc.md's Known Gaps. If the catalog grows past a single page, these undercount until a real
- * aggregate endpoint is built.
+ * HIS-061 rebuilt the top of the page around one question -- "what needs me today": seven
+ * gl-stat-tiles from GetDashboardOverviewQuery (three grouped reads, one request), each opening the
+ * filtered list behind its number; a warehouse × category heatmap of days of cover from
+ * GetCoverHeatmapQuery (the HIS-052 figure, grouped); and the caller's last inventory alerts
+ * (HIS-041) with their deep links. The counts used to be one page of each list endpoint, which
+ * undercounted past a page and cost five requests; they are real aggregates now, and facility
+ * context (HIS-031) applies to all of them because the queries are facility-scoped.
  *
  * Phase 21 adds three real chart widgets backed by Phase 20's dedicated dashboard analytics
  * endpoints (GetTopConsumedItemsQuery / GetConsumptionTrendQuery / GetStockMovementByWarehouseQuery),
@@ -98,13 +71,19 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
 @Component({
   selector: 'his-inventory-dashboard-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, RouterLink, InventoryNavComponent, ButtonModule, SimpleChartComponent, TranslatePipe],
+  imports: [
+    DatePipe,
+    RouterLink,
+    InventoryPageComponent,
+    ButtonModule,
+    SimpleChartComponent,
+    SkeletonComponent,
+    StatTileComponent,
+    HeatmapComponent,
+    TranslatePipe,
+  ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       <div class="dashboard">
         <header class="dashboard__header">
           <div>
@@ -119,34 +98,6 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
           </div>
         </header>
 
-        @if (!loading() && !bannerDismissed() && (shortageCount() > 0 || expiringStockCount() > 0)) {
-          <div
-            role="alert"
-            style="display: flex; gap: 0.75rem; padding: 1rem; border-radius: 8px; background: #fef3c7; color: #92400e"
-          >
-            <i class="pi pi-bell" aria-hidden="true"></i>
-            <div style="flex: 1; min-width: 0">
-              @if (shortageCount() > 0) {
-                <p style="margin: 0">
-                  <a style="color: inherit" [routerLink]="['/warehouse-shortages']">{{ shortageCount() }} {{ 'dashboard.banner.itemsAtOrBelowReorder' | translate }}</a>
-                </p>
-              }
-              @if (expiringStockCount() > 0) {
-                <p style="margin: 0">
-                  <a style="color: inherit" [routerLink]="['/expiring-stock']">{{ expiringStockCount() }} {{ 'dashboard.banner.lotsExpiring90Days' | translate }}</a>
-                </p>
-              }
-            </div>
-            <p-button
-              severity="secondary"
-              [text]="true"
-              icon="pi pi-times"
-              [ariaLabel]="'dashboard.banner.dismiss' | translate"
-              (onClick)="bannerDismissed.set(true)"
-            />
-          </div>
-        }
-
         @if (loadError()) {
           <div class="inventory-empty">
             <span class="inventory-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
@@ -156,100 +107,166 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
           </div>
         }
 
-        <div class="inventory-kpi-grid">
-          <div class="inventory-kpi-card">
-            <span class="inventory-kpi-card__label">
-              <span class="inventory-kpi-card__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
-              {{ 'dashboard.kpi.activeItems' | translate }}
-            </span>
-            <span class="inventory-kpi-card__value">{{ loading() ? '—' : activeItemCount() }}</span>
+        <!-- What needs me today: every tile is the way into the filtered list behind its number, and
+             a tile shows a skeleton rather than a zero until its count has arrived. -->
+        <section class="dashboard__tiles" aria-labelledby="dashboard-tiles-title">
+          <div class="dashboard__tiles-head">
+            <h2 class="inventory-section-title" id="dashboard-tiles-title">{{ 'dashboard.triage.needsAttention' | translate }}</h2>
+            <a class="dashboard__wizard-link" routerLink="/procurement/wizard"><i class="pi pi-compass" aria-hidden="true"></i> {{ 'dashboard.startProcurement' | translate }}</a>
           </div>
-          <div class="inventory-kpi-card inventory-kpi-card--danger">
-            <span class="inventory-kpi-card__label">
-              <span class="inventory-kpi-card__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
-              {{ 'dashboard.kpi.openShortages' | translate }}
-            </span>
-            <span class="inventory-kpi-card__value">{{ loading() ? '—' : shortageCount() }}</span>
+          <div class="dashboard__tile-grid">
+            @for (tile of tiles(); track tile.key) {
+              <gl-stat-tile
+                [label]="tileLabel(tile) | translate: { days: expiringWithinDays() }"
+                [count]="tile.count"
+                [icon]="tilePresentation(tile).icon"
+                [tone]="tilePresentation(tile).tone"
+                [route]="tileRoute(tile)"
+                [queryParams]="tile.queryParams"
+              />
+            }
           </div>
-          <div class="inventory-kpi-card inventory-kpi-card--warning">
-            <span class="inventory-kpi-card__label">
-              <span class="inventory-kpi-card__icon"><i class="pi pi-list-check" aria-hidden="true"></i></span>
-              {{ 'dashboard.kpi.pendingCycleCounts' | translate }}
-            </span>
-            <span class="inventory-kpi-card__value">{{ loading() ? '—' : pendingCycleCountCount() }}</span>
-          </div>
-          <div class="inventory-kpi-card">
-            <span class="inventory-kpi-card__label">
-              <span class="inventory-kpi-card__icon"><i class="pi pi-shopping-cart" aria-hidden="true"></i></span>
-              {{ 'dashboard.kpi.posAwaitingApproval' | translate }}
-            </span>
-            <span class="inventory-kpi-card__value">{{ loading() ? '—' : posAwaitingApprovalCount() }}</span>
-          </div>
-        </div>
-
-        <div class="dashboard__section-title">{{ 'dashboard.quickActions' | translate }}</div>
-
-        <div class="dashboard__actions-grid">
-          @for (action of quickActions; track action.routerLink) {
-            <a class="dashboard__action-tile" [routerLink]="action.routerLink">
-              <span class="dashboard__action-icon"><i [class]="'pi ' + action.icon" aria-hidden="true"></i></span>
-              <span class="dashboard__action-label">{{ action.labelKey | translate }}</span>
-              <span class="dashboard__action-description">{{ action.descriptionKey | translate }}</span>
-              <span class="dashboard__action-arrow"><i class="pi pi-arrow-right" aria-hidden="true"></i></span>
-            </a>
+          @if (allClear()) {
+            <p class="dashboard__all-clear">
+              <i class="pi pi-check-circle" aria-hidden="true"></i>
+              <span>
+                <strong>{{ 'dashboard.triage.allClear' | translate }}</strong>
+                <span class="dashboard__all-clear-hint">{{ 'dashboard.triage.allClearHint' | translate }}</span>
+              </span>
+            </p>
           }
+        </section>
+
+        <div class="dashboard__two-up">
+          <!-- Days of cover per warehouse and category: the HIS-052 figure folded so a site can see
+               which shelf runs out first without opening the replenishment page. -->
+          <section class="dashboard__panel" aria-labelledby="dashboard-heatmap-title">
+            <h2 class="inventory-section-title" id="dashboard-heatmap-title">{{ 'dashboard.heatmap.title' | translate }}</h2>
+            <p class="dashboard__chart-caption">{{ 'dashboard.heatmap.caption' | translate: { days: heatmapWindowDays() } }}</p>
+            @if (heatmapLoading()) {
+              <gl-skeleton height="8rem" />
+            } @else if (heatmapView(); as view) {
+              @if (view.rows.length && view.columns.length) {
+                <gl-heatmap
+                  [rows]="view.rows"
+                  [columns]="view.columns"
+                  [cells]="view.cells"
+                  [cornerLabel]="'dashboard.heatmap.corner' | translate"
+                  [ariaLabel]="'dashboard.heatmap.title' | translate"
+                  [emptyText]="'dashboard.heatmap.noConsumption' | translate"
+                  (cellSelected)="openCoverCell($event)"
+                />
+                <p class="dashboard__legend" aria-hidden="true">
+                  <span class="dashboard__legend-item dashboard__legend-item--danger">{{ 'dashboard.heatmap.short' | translate }}</span>
+                  <span class="dashboard__legend-item dashboard__legend-item--warning">{{ 'dashboard.heatmap.tight' | translate }}</span>
+                  <span class="dashboard__legend-item dashboard__legend-item--success">{{ 'dashboard.heatmap.covered' | translate }}</span>
+                  <span class="dashboard__legend-item dashboard__legend-item--neutral">{{ 'dashboard.heatmap.unknown' | translate }}</span>
+                </p>
+              } @else {
+                <div class="inventory-empty inventory-empty--compact">
+                  <span class="inventory-empty__icon"><i class="pi pi-th-large" aria-hidden="true"></i></span>
+                  <p class="inventory-empty__title">{{ 'dashboard.heatmap.empty' | translate }}</p>
+                </div>
+              }
+            }
+          </section>
+
+          <!-- The last inventory alerts addressed to this person (HIS-041), newest first, each a way
+               to the screen the alert is about. -->
+          <section class="dashboard__panel" aria-labelledby="dashboard-alerts-title">
+            <h2 class="inventory-section-title" id="dashboard-alerts-title">{{ 'dashboard.alerts.title' | translate }}</h2>
+            @if (loading()) {
+              <gl-skeleton height="8rem" />
+            } @else if (alerts().length) {
+              <ul class="dashboard__alert-feed">
+                @for (alert of alerts(); track alert.id) {
+                  <li class="dashboard__alert-item" [class.dashboard__alert-item--unread]="!alert.readAt">
+                    @if (alertRoute(alert); as route) {
+                      <a class="dashboard__alert-link" [routerLink]="route">{{ alert.title }}</a>
+                    } @else if (alert.deepLink) {
+                      <a class="dashboard__alert-link" [href]="alert.deepLink">{{ alert.title }}</a>
+                    } @else {
+                      <span class="dashboard__alert-link">{{ alert.title }}</span>
+                    }
+                    <span class="dashboard__alert-body">{{ alert.body }}</span>
+                    <time class="dashboard__alert-time" [attr.datetime]="alert.createdAt">{{ alert.createdAt | date: 'medium' }}</time>
+                  </li>
+                }
+              </ul>
+              <a class="dashboard__alert-rules" routerLink="/alert-rules">{{ 'dashboard.alerts.manageRules' | translate }}</a>
+            } @else {
+              <div class="inventory-empty inventory-empty--compact">
+                <span class="inventory-empty__icon"><i class="pi pi-bell" aria-hidden="true"></i></span>
+                <p class="inventory-empty__title">{{ 'dashboard.alerts.empty' | translate }}</p>
+                <p class="inventory-empty__subtitle">{{ 'dashboard.alerts.emptyHint' | translate }}</p>
+              </div>
+            }
+          </section>
         </div>
 
-        <div class="dashboard__section-title">{{ 'dashboard.analytics' | translate }}</div>
+        <h2 class="inventory-section-title">{{ 'dashboard.analytics' | translate }}</h2>
 
         <div class="dashboard__charts-grid">
           <div class="dashboard__chart-card">
             <h2 class="dashboard__chart-title">{{ 'dashboard.charts.topConsumedItems' | translate }}</h2>
-            <p class="dashboard__chart-caption">{{ 'dashboard.charts.topConsumedItemsCaption' | translate }}</p>
+            @if (topConsumedItemsCount() > 0) {
+              <p class="dashboard__chart-caption">
+                {{ 'dashboard.charts.topConsumedItemsCaption' | translate: { top: topConsumedItemsCount(), months: topConsumedItemsMonths() } }}
+              </p>
+            }
+            <div class="dashboard__chart-slot">
             @if (!topConsumedItemsLoading() && topConsumedItemsData().length > 0) {
               <div class="dashboard__chart-canvas-wrap">
                 <gl-simple-chart
                   type="bar"
                   [data]="topConsumedItemsData()"
                   [label]="'dashboard.charts.quantityIssued' | translate"
-                  [ariaLabel]="'dashboard.charts.topConsumedItemsAriaLabel' | translate"
-                  color="#3b82f6"
+                  [ariaLabel]="'dashboard.charts.topConsumedItemsAriaLabel' | translate: { months: topConsumedItemsMonths() }"
+                  [color]="chartColors().primary"
                 />
               </div>
             } @else if (!topConsumedItemsLoading()) {
               <div class="inventory-empty inventory-empty--compact">
                 <span class="inventory-empty__icon"><i class="pi pi-chart-bar" aria-hidden="true"></i></span>
                 <p class="inventory-empty__title">{{ 'dashboard.charts.noConsumptionYet' | translate }}</p>
-                <p class="inventory-empty__subtitle">{{ 'dashboard.charts.noConsumption3Months' | translate }}</p>
+                <p class="inventory-empty__subtitle">{{ 'dashboard.charts.noConsumptionInWindow' | translate: { months: topConsumedItemsMonths() } }}</p>
               </div>
             }
+            </div>
           </div>
 
           <div class="dashboard__chart-card">
             <h2 class="dashboard__chart-title">{{ 'dashboard.charts.consumptionTrend' | translate }}</h2>
-            <p class="dashboard__chart-caption">{{ 'dashboard.charts.consumptionTrendCaption' | translate }}</p>
+            @if (consumptionTrendMonths(); as months) {
+              <p class="dashboard__chart-caption">{{ 'dashboard.charts.consumptionTrendCaption' | translate: { months } }}</p>
+            }
+            <div class="dashboard__chart-slot">
             @if (!consumptionTrendLoading() && consumptionTrendData().length > 0) {
               <div class="dashboard__chart-canvas-wrap">
                 <gl-simple-chart
                   type="line"
                   [data]="consumptionTrendData()"
                   [label]="'dashboard.charts.quantityIssued' | translate"
-                  [ariaLabel]="'dashboard.charts.consumptionTrendAriaLabel' | translate"
-                  color="#059669"
+                  [ariaLabel]="'dashboard.charts.consumptionTrendAriaLabel' | translate: { months: consumptionTrendMonths() }"
+                  [color]="chartColors().success"
                 />
               </div>
             } @else if (!consumptionTrendLoading()) {
               <div class="inventory-empty inventory-empty--compact">
                 <span class="inventory-empty__icon"><i class="pi pi-chart-line" aria-hidden="true"></i></span>
                 <p class="inventory-empty__title">{{ 'dashboard.charts.noConsumptionYet' | translate }}</p>
-                <p class="inventory-empty__subtitle">{{ 'dashboard.charts.noConsumption12Months' | translate }}</p>
+                <p class="inventory-empty__subtitle">{{ 'dashboard.charts.noTrendInWindow' | translate: { months: consumptionTrendMonths() } }}</p>
               </div>
             }
+            </div>
           </div>
 
           <div class="dashboard__chart-card dashboard__chart-card--wide">
             <h2 class="dashboard__chart-title">{{ 'dashboard.charts.stockMovementByWarehouse' | translate }}</h2>
-            <p class="dashboard__chart-caption">{{ 'dashboard.charts.stockMovementCaption' | translate }}</p>
+            @if (stockMovementMonths(); as months) {
+              <p class="dashboard__chart-caption">{{ 'dashboard.charts.stockMovementCaption' | translate: { months } }}</p>
+            }
+            <div class="dashboard__chart-slot dashboard__chart-slot--split">
             @if (!stockMovementLoading() && stockMovementInboundData().length > 0) {
               <div class="dashboard__chart-split">
                 <div>
@@ -260,7 +277,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
                       [data]="stockMovementInboundData()"
                       [label]="'dashboard.charts.inboundQuantity' | translate"
                       [ariaLabel]="'dashboard.charts.inboundAriaLabel' | translate"
-                      color="#0ea5e9"
+                      [color]="chartColors().inbound"
                     />
                   </div>
                 </div>
@@ -272,7 +289,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
                       [data]="stockMovementOutboundData()"
                       [label]="'dashboard.charts.outboundQuantity' | translate"
                       [ariaLabel]="'dashboard.charts.outboundAriaLabel' | translate"
-                      color="#f97316"
+                      [color]="chartColors().outbound"
                     />
                   </div>
                 </div>
@@ -281,48 +298,65 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
               <div class="inventory-empty inventory-empty--compact">
                 <span class="inventory-empty__icon"><i class="pi pi-warehouse" aria-hidden="true"></i></span>
                 <p class="inventory-empty__title">{{ 'dashboard.charts.noStockMovementYet' | translate }}</p>
-                <p class="inventory-empty__subtitle">{{ 'dashboard.charts.noStockMovementDetail' | translate }}</p>
+                <p class="inventory-empty__subtitle">{{ 'dashboard.charts.noStockMovementDetail' | translate: { months: stockMovementMonths() } }}</p>
               </div>
             }
+            </div>
           </div>
         </div>
 
-        <div class="dashboard__section-title">{{ 'dashboard.reportsAndViews' | translate }}</div>
-
-        <div class="dashboard__links-grid">
-          @for (link of quickLinks; track link.routerLink) {
-            <a class="dashboard__link-card" [routerLink]="link.routerLink">
-              <span class="dashboard__link-icon"><i [class]="'pi ' + link.icon" aria-hidden="true"></i></span>
-              <span class="dashboard__link-label">{{ link.labelKey | translate }}</span>
-              <span class="dashboard__link-description">{{ link.descriptionKey | translate }}</span>
-            </a>
-          }
-        </div>
       </div>
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
   styleUrl: './dashboard.page.scss',
 })
 export class DashboardPage {
   private readonly authService = inject(AuthService);
-  private readonly itemService = inject(ItemService);
-  private readonly ledgerService = inject(LedgerService);
-  private readonly cycleCountService = inject(CycleCountService);
-  private readonly purchaseOrderService = inject(PurchaseOrderService);
+  private readonly router = inject(Router);
   private readonly dashboardService = inject(DashboardService);
   private readonly translate = inject(TranslateService);
 
-  protected readonly quickActions = QUICK_ACTIONS;
-  protected readonly quickLinks = QUICK_LINKS;
+  private readonly themeService = inject(ThemeService);
+
+  /**
+   * Chart.js paints onto a canvas, so it needs resolved colours -- it cannot read a CSS variable.
+   * These are read from the computed styles rather than hardcoded, and re-read when the theme
+   * flips (the root effect that writes data-theme runs before this view is checked), so the charts
+   * follow the theme instead of sitting outside it as four unrelated hex values did before.
+   */
+  protected readonly chartColors = computed(() => {
+    this.themeService.theme();
+    return readChartColors();
+  });
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
-  protected readonly activeItemCount = signal(0);
-  protected readonly shortageCount = signal(0);
-  protected readonly expiringStockCount = signal(0);
-  protected readonly pendingCycleCountCount = signal(0);
-  protected readonly posAwaitingApprovalCount = signal(0);
-  protected readonly bannerDismissed = signal(false);
+  protected readonly overview = signal<DashboardOverview | null>(null);
+  protected readonly heatmapLoading = signal(true);
+  protected readonly heatmap = signal<CoverHeatmap | null>(null);
+
+  protected readonly tiles = computed<DashboardTile[]>(() => orderTiles(this.overview()?.tiles ?? []));
+  protected readonly alerts = computed<DashboardAlert[]>(() => this.overview()?.alerts ?? []);
+  protected readonly expiringWithinDays = computed(() => this.overview()?.expiringWithinDays ?? 30);
+  protected readonly heatmapWindowDays = computed(() => this.heatmap()?.windowDays ?? 30);
+  /** Everything loaded and every tile at zero: the calm state, said out loud rather than left as a row of zeros. */
+  protected readonly allClear = computed(() => {
+    const overview = this.overview();
+    return !!overview && !this.loadError() && overview.tiles.every((t) => t.count === 0);
+  });
+
+  protected readonly heatmapView = computed<HeatmapView | null>(() => {
+    const heatmap = this.heatmap();
+    if (!heatmap) {
+      return null;
+    }
+    const arabic = this.translate.currentLang() === 'ar';
+    return toHeatmapView(
+      heatmap,
+      (code, name, arabicName) => `${code} — ${arabic && arabicName ? arabicName : name}`,
+      this.translate.instant('dashboard.heatmap.dayUnit'),
+    );
+  });
 
   protected readonly topConsumedItemsLoading = signal(true);
   protected readonly consumptionTrendLoading = signal(true);
@@ -330,6 +364,24 @@ export class DashboardPage {
   protected readonly topConsumedItems = signal<TopConsumedItemsReport | null>(null);
   protected readonly consumptionTrend = signal<ConsumptionTrendReport | null>(null);
   protected readonly stockMovement = signal<StockMovementByWarehouseReport | null>(null);
+
+  /**
+   * What the three chart captions say, taken from the response rather than written into a sentence
+   * (HIS-194).
+   *
+   * Each report carries the `monthsBack` the handler actually used -- after its own clamp, so a request
+   * for 48 months reports the 3 it was reduced to. The captions used to state 10, 3 and 12 as literals in
+   * two locale files, which made them right only while nobody passed a different window; the clamp made
+   * that failure intermittent rather than constant, since an out-of-range request lands back on the
+   * number the caption happened to name.
+   *
+   * `topConsumedItemsCount` is the rows on screen, not the requested top: the server reports the window
+   * but not the limit, and "Top 7 items" is true of a chart with seven bars whatever was asked for.
+   */
+  protected readonly topConsumedItemsMonths = computed<number | null>(() => this.topConsumedItems()?.monthsBack ?? null);
+  protected readonly topConsumedItemsCount = computed(() => this.topConsumedItems()?.items.length ?? 0);
+  protected readonly consumptionTrendMonths = computed<number | null>(() => this.consumptionTrend()?.monthsBack ?? null);
+  protected readonly stockMovementMonths = computed<number | null>(() => this.stockMovement()?.monthsBack ?? null);
 
   protected readonly topConsumedItemsData = computed<SimpleChartDatum[]>(() =>
     (this.topConsumedItems()?.items ?? []).map((item) => ({
@@ -369,86 +421,47 @@ export class DashboardPage {
   protected load(): void {
     this.loading.set(true);
     this.loadError.set(null);
-    this.bannerDismissed.set(false);
+    this.heatmapLoading.set(true);
 
-    let failures = 0;
-    const finish = () => {
-      this.loading.set(false);
-      if (failures > 0) {
+    this.dashboardService.getOverview().subscribe({
+      next: (overview) => {
+        this.overview.set(overview);
+        this.loading.set(false);
+      },
+      error: () => {
         this.loadError.set(this.translate.instant('dashboard.partialDataError'));
-      }
-    };
-
-    let remaining = 5;
-    const done = () => {
-      remaining -= 1;
-      if (remaining === 0) {
-        finish();
-      }
-    };
-
-    this.itemService.list(null, null, 200).subscribe({
-      next: (page) => {
-        this.activeItemCount.set(page.items.filter((item) => item.isActive).length);
-        done();
-      },
-      error: () => {
-        failures += 1;
-        done();
+        this.loading.set(false);
       },
     });
 
-    this.ledgerService.getWarehouseShortages(null, null).subscribe({
-      next: (report) => {
-        this.shortageCount.set(report.summary.totalRows);
-        done();
+    this.dashboardService.getCoverHeatmap().subscribe({
+      next: (heatmap) => {
+        this.heatmap.set(heatmap);
+        this.heatmapLoading.set(false);
       },
-      error: () => {
-        failures += 1;
-        done();
-      },
+      error: () => this.heatmapLoading.set(false),
     });
+  }
 
-    this.ledgerService.getExpiringStock(null, 90, null).subscribe({
-      next: (report) => {
-        this.expiringStockCount.set(report.totalRows);
-        done();
-      },
-      error: () => {
-        failures += 1;
-        done();
-      },
-    });
+  protected tilePresentation(tile: DashboardTile) {
+    return TILE_PRESENTATION[tile.key];
+  }
 
-    this.cycleCountService.list(null, 'Planned', null, null).subscribe({
-      next: (planned) => {
-        this.cycleCountService.list(null, 'InProgress', null, null).subscribe({
-          next: (inProgress) => {
-            this.pendingCycleCountCount.set(planned.items.length + inProgress.items.length);
-            done();
-          },
-          error: () => {
-            failures += 1;
-            done();
-          },
-        });
-      },
-      error: () => {
-        failures += 1;
-        done();
-      },
-    });
+  protected tileLabel(tile: DashboardTile): string {
+    return TILE_PRESENTATION[tile.key].labelKey;
+  }
 
-    this.purchaseOrderService.list('Submitted', null).subscribe({
-      next: (page) => {
-        this.posAwaitingApprovalCount.set(page.items.length);
-        done();
-      },
-      error: () => {
-        failures += 1;
-        done();
-      },
-    });
+  protected tileRoute(tile: DashboardTile): string | null {
+    return toAppRoute(tile.route);
+  }
+
+  protected alertRoute(alert: DashboardAlert): string | null {
+    return alert.deepLink ? toAppRoute(alert.deepLink) : null;
+  }
+
+  /** A heatmap cell opens the replenishment page for that warehouse: the list behind the colour. */
+  protected openCoverCell(cell: HeatmapCell): void {
+    void this.router.navigate(['/replenishment'], { queryParams: { warehouseId: cell.rowId, categoryId: cell.columnId } });
   }
 
   protected loadCharts(): void {
@@ -456,7 +469,9 @@ export class DashboardPage {
     this.consumptionTrendLoading.set(true);
     this.stockMovementLoading.set(true);
 
-    this.dashboardService.getTopConsumedItems(10, 3).subscribe({
+    // No window arguments: the handler's own defaults are the only ones, and the response says which
+    // window it used (HIS-194).
+    this.dashboardService.getTopConsumedItems().subscribe({
       next: (report) => {
         this.topConsumedItems.set(report);
         this.topConsumedItemsLoading.set(false);
@@ -464,7 +479,7 @@ export class DashboardPage {
       error: () => this.topConsumedItemsLoading.set(false),
     });
 
-    this.dashboardService.getConsumptionTrend(12).subscribe({
+    this.dashboardService.getConsumptionTrend().subscribe({
       next: (report) => {
         this.consumptionTrend.set(report);
         this.consumptionTrendLoading.set(false);
@@ -472,7 +487,7 @@ export class DashboardPage {
       error: () => this.consumptionTrendLoading.set(false),
     });
 
-    this.dashboardService.getStockMovementByWarehouse(3).subscribe({
+    this.dashboardService.getStockMovementByWarehouse().subscribe({
       next: (report) => {
         this.stockMovement.set(report);
         this.stockMovementLoading.set(false);

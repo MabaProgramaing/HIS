@@ -25,7 +25,7 @@ public sealed class ListOnboardingTemplatesQueryHandler(IApplicationDbContext db
             from u in orgUnits.DefaultIfEmpty()
             join f in dbContext.Facilities.AsNoTracking() on t.FacilityId equals f.Id into facilities
             from f in facilities.DefaultIfEmpty()
-            orderby t.Name
+            orderby t.Name, t.Id
             select new { t, j, u, f };
 
         var totalCount = await joined.CountAsync(cancellationToken);

@@ -32,7 +32,10 @@ public sealed class CancelPayrollRunCommandHandler(IUnitOfWork unitOfWork)
         var payslipRepository = unitOfWork.Repository<Payslip>();
         var payslips = await payslipRepository.ListAsync(new PayslipsByRunSpec(run.Id), cancellationToken);
 
-        foreach (var payslip in payslips)
+        // Only the ones still standing: Payslip.Void refuses an already voided or reversed slip, and a
+        // run can reach cancellation with either of those in it (a payslip can be voided on its own).
+        // Voiding the whole list unfiltered would throw and fail the cancellation outright.
+        foreach (var payslip in payslips.Where(p => p.Status is PayslipStatus.Calculated or PayslipStatus.Locked))
         {
             payslip.Void($"Payroll run '{run.PayrollRunNumber}' was cancelled.");
             payslipRepository.Update(payslip);

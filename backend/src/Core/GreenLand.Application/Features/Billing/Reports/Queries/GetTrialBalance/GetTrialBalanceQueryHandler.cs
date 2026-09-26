@@ -11,7 +11,14 @@ public sealed class GetTrialBalanceQueryHandler(IApplicationDbContext dbContext)
 {
     public async Task<Result<TrialBalanceDto>> Handle(GetTrialBalanceQuery request, CancellationToken cancellationToken)
     {
-        var activity = await PeriodToDateActivity.ComputeAsync(dbContext, request.FiscalPeriodId, cancellationToken);
+        // A Trial Balance's whole purpose is proving total debits equal total credits, which requires
+        // every account -- Asset/Liability/Equity and Revenue/Expense alike -- to be summed over the
+        // exact same set of posted entries; a per-account-type scope (as Balance Sheet needs) would
+        // silently drop one side of an out-of-range entry's own lines and falsely appear unbalanced.
+        // Since-inception is what makes each account's own reported balance real too, the same
+        // reasoning as Balance Sheet's own fix, just applied uniformly here instead of only to the
+        // permanent accounts.
+        var activity = await PeriodToDateActivity.ComputeSinceInceptionAsync(dbContext, request.FiscalPeriodId, cancellationToken);
 
         if (activity is null)
             return Result.Failure<TrialBalanceDto>(Error.NotFound("TrialBalance.PeriodNotFound", $"Fiscal period '{request.FiscalPeriodId}' was not found."));

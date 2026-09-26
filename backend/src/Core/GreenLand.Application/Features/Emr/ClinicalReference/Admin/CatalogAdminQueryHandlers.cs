@@ -13,7 +13,7 @@ public sealed class ListClinicalCatalogsQueryHandler(IApplicationDbContext dbCon
         ListClinicalCatalogsQuery request, CancellationToken cancellationToken)
     {
         var catalogs = await dbContext.ClinicalCatalogs.AsNoTracking()
-            .OrderBy(c => c.NameEn)
+            .OrderBy(c => c.NameEn).ThenBy(c => c.Id)
             .ToListAsync(cancellationToken);
 
         var counts = await dbContext.ClinicalCatalogItems.AsNoTracking()
@@ -53,7 +53,7 @@ public sealed class ListClinicalCatalogItemsQueryHandler(IApplicationDbContext d
         var totalCount = await query.CountAsync(cancellationToken);
 
         var items = await query
-            .OrderBy(i => i.DisplayOrder).ThenBy(i => i.NameEn)
+            .OrderBy(i => i.DisplayOrder).ThenBy(i => i.NameEn).ThenBy(i => i.Id)
             .Skip((request.PageNumber - 1) * request.PageSize)
             .Take(request.PageSize)
             .Select(i => new ClinicalCatalogItemDto(

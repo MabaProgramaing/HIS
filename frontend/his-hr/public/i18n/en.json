@@ -169,6 +169,11 @@
     "workflowDefinitions": "Workflow Definitions",
     "businessRules": "Business Rules"
   },
+  "navSearch": {
+    "placeholder": "Search the menu…",
+    "noResults": "Nothing in the menu matches.",
+    "clear": "Clear search"
+  },
   "orgs": {
     "list": {
       "title": "Organizations",
@@ -5314,7 +5319,7 @@
       "rejected": "Rejected",
       "appeal": "Appeal",
       "appealOutcome": "Appeal Outcome",
-      "approvedBy": "Approved By",
+      "approveAsSignedIn": "You will be recorded as the HR approver.",
       "confirm": "Confirm",
       "reason": "Reason",
       "appealReason": "Appeal Reason",

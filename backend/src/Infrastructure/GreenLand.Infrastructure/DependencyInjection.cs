@@ -33,6 +33,8 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
         services.AddScoped<ICurrentUserService, CurrentUserService>();
+        services.AddScoped<IRequestedFacilityAccessor, RequestedFacilityAccessor>();
+        services.AddScoped<IExportModeAccessor, ExportModeAccessor>();
         services.AddScoped<ICorrelationContext, CorrelationContext>();
         services.AddScoped<IClientNetworkContextResolver, ClientNetworkContextResolver>();
         services.AddSingleton<ISessionSecurityPolicy, SessionSecurityPolicy>();
@@ -42,6 +44,13 @@ public static class DependencyInjection
         services.AddScoped<IFileStorageService, LocalFileStorageService>();
         services.AddScoped<IDocumentTextExtractor, DocumentTextExtractor>();
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
+
+        // The HTTP pharmacy device adapter (HIS-115). Registered against the same
+        // IPharmacyDeviceAdapter set the dispatcher resolves by transport.
+        services.AddHttpClient<HttpPharmacyDeviceAdapter>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Devices.IPharmacyDeviceAdapter>(
+                sp => sp.GetRequiredService<HttpPharmacyDeviceAdapter>());
 
         services.AddHttpClient<IHrInsightsAiService, OpenAiHrInsightsService>(client =>
         {

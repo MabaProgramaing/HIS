@@ -1,0 +1,15 @@
+// The nurse taking the batch, named once under the lines; the field is as tall as a row so a
+// thumb finds it without looking.
+.delivery__receiver {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  margin-top: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+  font-weight: var(--gl-font-weight-semibold);
+
+  ::ng-deep .p-autocomplete-input {
+    min-height: 3.25rem;
+    font-size: var(--gl-font-size-base);
+  }
+}

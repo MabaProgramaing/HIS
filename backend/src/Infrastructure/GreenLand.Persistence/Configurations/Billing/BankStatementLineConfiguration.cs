@@ -20,8 +20,19 @@ public sealed class BankStatementLineConfiguration : IEntityTypeConfiguration<Ba
         builder.Property(l => l.CreatedAt).IsRequired();
         builder.Property(l => l.RowVersion).IsConcurrencyToken();
 
-        builder.HasOne<BankTransaction>().WithMany().HasForeignKey(l => l.MatchedBankTransactionId).OnDelete(DeleteBehavior.Restrict);
+        // Cascade (unlike every other child collection in this codebase, which uses Restrict) is
+        // what makes Unmatch()'s in-memory _matches.Clear() actually take effect: EF only marks an
+        // orphaned child of a required relationship for deletion when the relationship allows it, and
+        // AuditableEntitySaveChangesInterceptor turns that into the same soft-delete every other
+        // deletion in this codebase already gets -- nothing is ever physically removed at the SQL
+        // level regardless of this setting, so Cascade is safe here.
+        builder.HasMany(l => l.Matches)
+            .WithOne()
+            .HasForeignKey(m => m.BankStatementLineId)
+            .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasIndex(l => l.MatchedBankTransactionId).IsUnique().HasFilter("\"MatchedBankTransactionId\" IS NOT NULL");
+        builder.Navigation(l => l.Matches)
+            .HasField("_matches")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

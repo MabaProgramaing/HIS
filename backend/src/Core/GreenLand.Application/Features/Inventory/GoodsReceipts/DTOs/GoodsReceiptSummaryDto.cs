@@ -13,4 +13,8 @@ public sealed record GoodsReceiptSummaryDto(
     string? WarehouseArabicName,
     DateTimeOffset ReceivedAt,
     string? ReferenceNumber,
-    GoodsReceiptStatus Status);
+    GoodsReceiptStatus Status,
+    string? DeliveryNoteNumber,
+    PackageCondition PackageCondition,
+    int LineCount,
+    int OpenDiscrepancyCount);

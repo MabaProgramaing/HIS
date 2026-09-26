@@ -1,8 +1,14 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, LanguageService, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AbstractControl,
+  FormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
+import {LanguageService, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { forkJoin, Observable, of } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -11,7 +17,9 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { TableModule } from 'primeng/table';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryFormPageComponent } from '../shared/inventory-form-page.component';
 import {
   ItemCategory,
   ItemTag,
@@ -21,88 +29,175 @@ import {
   UnitConversionType,
   UNIT_CONVERSION_TYPES,
   UnitOfMeasure,
+  UdiIssuingAgency,
+  UDI_ISSUING_AGENCIES,
+  UDI_REQUIRED_ITEM_TYPES,
 } from './item.models';
+import { gtinValidator, normaliseGtin } from './gtin.validator';
 import { ItemService } from './item.service';
+
+/**
+ * A UDI device identifier and its issuing agency are entered together or not at all — the identifier
+ * cannot be decoded without knowing whose scheme it follows, so half of one is a record that looks
+ * populated and is not usable. Mirrors the same rule in `Item.SetGlobalIdentifiers`.
+ */
+function udiPairValidator(control: AbstractControl): ValidationErrors | null {
+  const deviceIdentifier = (control.get('udiDeviceIdentifier')?.value as string | null)?.trim();
+  const agency = control.get('udiIssuingAgency')?.value as UdiIssuingAgency | null;
+
+  return !!deviceIdentifier === !!agency ? null : { udiIncomplete: true };
+}
 
 @Component({
   selector: 'his-inventory-item-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     ReactiveFormsModule,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
+    InventoryFormPageComponent,
     ButtonModule,
     CardModule,
     CheckboxModule,
     InputTextModule,
     MultiSelectModule,
     SelectModule,
+    TableModule,
     DatePipe,
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
+    <his-inventory-page bare>
+      <his-inventory-form-page
+        [title]="headTitle()"
+        [subtitle]="headSubtitle()"
+        backLink="/items"
+        [backLabel]="'items.form.backToItems' | translate"
+        [saving]="saving()"
+        [submitDisabled]="form.invalid || !permissionService.hasPermission('inventory:items:write')"
+        (submitted)="save()"
+        (cancelled)="cancel()"
+      >
+        <!-- Secondary actions sit between cancel and save so the primary keeps the trailing edge.
+             Deactivate is destructive and outlined; movement analysis is a navigation. -->
+        <ng-container secondary-actions>
+          @if (isEditMode()) {
+            <p-button
+              severity="secondary"
+              [text]="true"
+              icon="pi pi-chart-line"
+              [label]="'items.form.viewMovementAnalysis' | translate"
+              [routerLink]="['/items', itemIdForLink(), 'movement-analysis']"
+            />
+          }
+          @if (isEditMode() && permissionService.hasPermission('inventory:items:write')) {
+            <p-button
+              severity="danger"
+              [outlined]="true"
+              [loading]="togglingActive()"
+              [label]="(isActive() ? 'items.form.deactivate' : 'items.form.activate') | translate"
+              (onClick)="toggleActive()"
+            />
+          }
+        </ng-container>
 
-      <div class="item-form">
-        <header class="item-form__header">
-          <p-button
-            severity="secondary"
-            [text]="true"
-            icon="pi pi-arrow-left"
-            [label]="'items.form.backToItems' | translate"
-            routerLink="/items"
-          />
-          <h1>{{ (isEditMode() ? 'items.form.titleEdit' : 'items.form.titleNew') | translate }}</h1>
-          <p class="item-form__subtitle">
-            {{ (isEditMode() ? 'items.form.subtitleEdit' : 'items.form.subtitleNew') | translate }}
-          </p>
-        </header>
-
-        <p-card>
-          <form [formGroup]="form" (ngSubmit)="save()" class="item-form__form">
-            <div class="item-form__section-title">{{ 'items.form.sectionIdentification' | translate }}</div>
+          <form [formGroup]="form" class="item-form__form">
+            <h2 class="inventory-section-title">{{ 'items.form.sectionIdentification' | translate }}</h2>
             <p class="item-form__section-hint">{{ 'items.form.identificationHint' | translate }}</p>
 
             <div class="item-form__row">
               @if (!isEditMode()) {
-                <label class="item-form__field">
+                <label class="inventory-field">
                   {{ 'items.form.codeLabel' | translate }} <span class="item-form__required" aria-hidden="true">*</span>
                   <input pInputText formControlName="code" [placeholder]="'items.form.codePlaceholder' | translate" />
                 </label>
               }
-              <label class="item-form__field">
+              <label class="inventory-field">
                 {{ 'items.form.nameEnLabel' | translate }} <span class="item-form__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="name" [placeholder]="'items.form.namePlaceholder' | translate" />
               </label>
             </div>
 
             <div class="item-form__row">
-              <label class="item-form__field">
+              <label class="inventory-field">
                 {{ 'items.form.nameArLabel' | translate }}
                 <input pInputText formControlName="arabicName" class="gl-rtl-field" [placeholder]="'items.form.nameArPlaceholder' | translate" />
               </label>
-              <label class="item-form__field">
+              <label class="inventory-field">
                 {{ 'items.form.descriptionLabel' | translate }}
                 <input pInputText formControlName="description" [placeholder]="'items.form.descriptionPlaceholder' | translate" />
               </label>
             </div>
 
             <div class="item-form__row">
-              <label class="item-form__field">
+              <label class="inventory-field">
                 {{ 'items.form.barcodeLabel' | translate }}
                 <input pInputText formControlName="barcode" [placeholder]="'items.form.barcodePlaceholder' | translate" />
               </label>
             </div>
 
-            <div class="item-form__section-title">{{ 'items.form.sectionClassification' | translate }}</div>
+            <h2 class="inventory-section-title">{{ 'items.form.sectionIdentifiers' | translate }}</h2>
+            <p class="item-form__section-hint">{{ 'items.form.identifiersHint' | translate }}</p>
+
+            <div class="item-form__row">
+              <label class="inventory-field">
+                {{ 'items.form.gtinLabel' | translate }}
+                <input
+                  pInputText
+                  formControlName="gtin"
+                  inputmode="numeric"
+                  [placeholder]="'items.form.gtinPlaceholder' | translate"
+                />
+                @if (form.controls.gtin.touched && form.controls.gtin.hasError('gtin')) {
+                  <small class="item-form__error">{{ 'items.form.gtinInvalid' | translate }}</small>
+                } @else if (normalisedGtin(); as normalised) {
+                  <small class="item-form__hint">{{ 'items.form.gtinNormalised' | translate: { gtin: normalised } }}</small>
+                }
+              </label>
+            </div>
+
+            <div class="item-form__row">
+              <label class="inventory-field">
+                {{ 'items.form.udiDeviceIdentifierLabel' | translate }}
+                @if (udiExpected()) {
+                  <span class="item-form__required" aria-hidden="true">*</span>
+                }
+                <input
+                  pInputText
+                  formControlName="udiDeviceIdentifier"
+                  [placeholder]="'items.form.udiDeviceIdentifierPlaceholder' | translate"
+                />
+              </label>
+
+              <label class="inventory-field" for="item-form-udi-agency">
+                {{ 'items.form.udiIssuingAgencyLabel' | translate }}
+                @if (udiExpected()) {
+                  <span class="item-form__required" aria-hidden="true">*</span>
+                }
+                <p-select
+                  inputId="item-form-udi-agency"
+                  formControlName="udiIssuingAgency"
+                  [options]="udiIssuingAgencies"
+                  [showClear]="true"
+                  [placeholder]="'items.form.udiIssuingAgencyPlaceholder' | translate"
+                >
+                  <ng-template #selectedItem let-option>{{ 'items.udiAgency.' + option | translate }}</ng-template>
+                  <ng-template #item let-option>{{ 'items.udiAgency.' + option | translate }}</ng-template>
+                </p-select>
+              </label>
+            </div>
+
+            @if (form.hasError('udiIncomplete')) {
+              <p class="item-form__error">{{ 'items.form.udiIncomplete' | translate }}</p>
+            } @else if (udiExpected() && !hasUdi()) {
+              <p class="item-form__hint">{{ 'items.form.udiExpected' | translate }}</p>
+            }
+
+            <h2 class="inventory-section-title">{{ 'items.form.sectionClassification' | translate }}</h2>
             <p class="item-form__section-hint">{{ 'items.form.classificationHint' | translate }}</p>
 
             <div class="item-form__row">
-              <label class="item-form__field" for="item-form-category">
+              <label class="inventory-field" for="item-form-category">
                 {{ 'items.form.categoryLabel' | translate }} <span class="item-form__required" aria-hidden="true">*</span>
                 <p-select
                   inputId="item-form-category"
@@ -117,7 +212,7 @@ import { ItemService } from './item.service';
                 </p-select>
               </label>
 
-              <label class="item-form__field" for="item-form-type">
+              <label class="inventory-field" for="item-form-type">
                 {{ 'items.form.typeLabel' | translate }} <span class="item-form__required" aria-hidden="true">*</span>
                 <p-select
                   inputId="item-form-type"
@@ -130,7 +225,7 @@ import { ItemService } from './item.service';
                 </p-select>
               </label>
 
-              <label class="item-form__field" for="item-form-uom">
+              <label class="inventory-field" for="item-form-uom">
                 {{ 'items.form.uomLabel' | translate }} <span class="item-form__required" aria-hidden="true">*</span>
                 <p-select
                   inputId="item-form-uom"
@@ -146,13 +241,13 @@ import { ItemService } from './item.service';
               </label>
             </div>
 
-            <div class="item-form__section-title">{{ 'items.form.sectionTags' | translate }}</div>
+            <h2 class="inventory-section-title">{{ 'items.form.sectionTags' | translate }}</h2>
             <p class="item-form__section-hint">
               {{ 'items.form.tagsHint' | translate }}
             </p>
 
             <div class="item-form__row">
-              <label class="item-form__field" for="item-form-tags">
+              <label class="inventory-field" for="item-form-tags">
                 {{ 'items.form.tagsLabel' | translate }}
                 <p-multiselect
                   inputId="item-form-tags"
@@ -169,45 +264,45 @@ import { ItemService } from './item.service';
               </label>
             </div>
 
-            <div class="item-form__section-title">{{ 'items.form.sectionTracking' | translate }}</div>
+            <h2 class="inventory-section-title">{{ 'items.form.sectionTracking' | translate }}</h2>
             <p class="item-form__section-hint">{{ 'items.form.trackingHint' | translate }}</p>
 
             <div class="item-form__checkbox-row">
-              <label class="item-form__checkbox" for="item-form-lot-tracking">
+              <label class="inventory-checkbox" for="item-form-lot-tracking">
                 <p-checkbox inputId="item-form-lot-tracking" formControlName="lotTrackingRequired" [binary]="true" />
                 {{ 'items.form.lotTrackingLabel' | translate }}
               </label>
 
-              <label class="item-form__checkbox" for="item-form-expiry-tracking">
+              <label class="inventory-checkbox" for="item-form-expiry-tracking">
                 <p-checkbox inputId="item-form-expiry-tracking" formControlName="expiryTrackingRequired" [binary]="true" />
                 {{ 'items.form.expiryTrackingLabel' | translate }}
               </label>
 
-              <label class="item-form__checkbox" for="item-form-serial-tracking">
+              <label class="inventory-checkbox" for="item-form-serial-tracking">
                 <p-checkbox inputId="item-form-serial-tracking" formControlName="serialTrackingRequired" [binary]="true" />
                 {{ 'items.form.serialTrackingLabel' | translate }}
               </label>
             </div>
 
-            <div class="item-form__section-title">{{ 'items.form.sectionReorderPoint' | translate }}</div>
+            <h2 class="inventory-section-title">{{ 'items.form.sectionReorderPoint' | translate }}</h2>
             <p class="item-form__section-hint">
               {{ 'items.form.reorderPointHint' | translate }}
             </p>
 
             <div class="item-form__row">
-              <label class="item-form__field">
+              <label class="inventory-field">
                 {{ 'items.form.minQuantityLabel' | translate }}
                 <input pInputText type="number" min="0" formControlName="minQuantity" [placeholder]="'items.form.minQuantityPlaceholder' | translate" />
               </label>
             </div>
 
-            <div class="item-form__section-title">{{ 'items.form.sectionCartonPackaging' | translate }}</div>
+            <h2 class="inventory-section-title">{{ 'items.form.sectionCartonPackaging' | translate }}</h2>
             <p class="item-form__section-hint">
               {{ 'items.form.cartonPackagingHint' | translate }}
             </p>
 
             <div class="item-form__row">
-              <label class="item-form__field">
+              <label class="inventory-field">
                 {{ 'items.form.unitsPerCartonLabel' | translate }}
                 <input
                   pInputText
@@ -221,11 +316,11 @@ import { ItemService } from './item.service';
             </div>
 
             @if (isEditMode()) {
-              <div class="item-form__section-title">{{ 'items.form.sectionUnitConversions' | translate }}</div>
+              <h2 class="inventory-section-title">{{ 'items.form.sectionUnitConversions' | translate }}</h2>
               <p class="item-form__section-hint">{{ 'items.form.unitConversionsHint' | translate }}</p>
 
-              <table class="item-form__conversions">
-                <thead>
+              <p-table [value]="conversions()" dataKey="id" styleClass="inventory-table" class="item-form__conversions">
+                <ng-template #header>
                   <tr>
                     <th>{{ 'itemUnitConversions.from' | translate }}</th>
                     <th>{{ 'itemUnitConversions.to' | translate }}</th>
@@ -234,32 +329,30 @@ import { ItemService } from './item.service';
                     <th>{{ 'itemUnitConversions.effectiveDate' | translate }}</th>
                     <th></th>
                   </tr>
-                </thead>
-                <tbody>
-                  @for (c of conversions(); track c.id) {
-                    <tr>
-                      <td>{{ c.fromUomCode }}</td>
-                      <td>{{ c.toUomCode }}</td>
-                      <td>{{ c.factor }}</td>
-                      <td>{{ 'unitConversionType.' + c.conversionType | translate }}</td>
-                      <td>{{ c.effectiveDate | date: 'yyyy-MM-dd' }}</td>
-                      <td>
-                        @if (permissionService.hasPermission('inventory:unit-conversions:write')) {
-                          <p-button severity="danger" [text]="true" icon="pi pi-trash" (onClick)="removeConversion(c.id)" />
-                        }
-                      </td>
-                    </tr>
-                  }
-                  @if (conversions().length === 0) {
-                    <tr>
-                      <td colspan="6" class="item-form__conversions-empty">{{ 'itemUnitConversions.empty' | translate }}</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
+                </ng-template>
+                <ng-template #body let-c>
+                  <tr>
+                    <td>{{ c.fromUomCode }}</td>
+                    <td>{{ c.toUomCode }}</td>
+                    <td>{{ c.factor }}</td>
+                    <td>{{ 'unitConversionType.' + c.conversionType | translate }}</td>
+                    <td>{{ c.effectiveDate | date: 'yyyy-MM-dd' }}</td>
+                    <td class="item-form__conversion-actions">
+                      @if (permissionService.hasPermission('inventory:unit-conversions:write')) {
+                        <p-button severity="danger" [text]="true" icon="pi pi-trash" (onClick)="removeConversion(c.id)" />
+                      }
+                    </td>
+                  </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                  <tr>
+                    <td colspan="6" class="item-form__conversions-empty">{{ 'itemUnitConversions.empty' | translate }}</td>
+                  </tr>
+                </ng-template>
+              </p-table>
 
               @if (permissionService.hasPermission('inventory:unit-conversions:write')) {
-                <form [formGroup]="conversionForm" (ngSubmit)="addConversion()" class="item-form__conversion-add">
+                <div [formGroup]="conversionForm" class="item-form__conversion-add">
                   <p-select
                     formControlName="fromUomId"
                     [options]="unitsOfMeasure()"
@@ -279,39 +372,14 @@ import { ItemService } from './item.service';
                     <ng-template #selectedItem let-v>{{ 'unitConversionType.' + v | translate }}</ng-template>
                     <ng-template #item let-v>{{ 'unitConversionType.' + v | translate }}</ng-template>
                   </p-select>
-                  <p-button type="submit" [disabled]="conversionForm.invalid" icon="pi pi-plus" [label]="'itemUnitConversions.add' | translate" />
-                </form>
+                  <p-button type="button" [disabled]="conversionForm.invalid" icon="pi pi-plus" [label]="'itemUnitConversions.add' | translate" (onClick)="addConversion()" />
+                </div>
               }
             }
 
-            <div class="item-form__actions">
-              @if (isEditMode()) {
-                <p-button
-                  severity="secondary"
-                  [text]="true"
-                  icon="pi pi-chart-line"
-                  [label]="'items.form.viewMovementAnalysis' | translate"
-                  [routerLink]="['/items', itemIdForLink(), 'movement-analysis']"
-                />
-              }
-              <p-button severity="secondary" [outlined]="true" [label]="'common.cancel' | translate" (onClick)="cancel()" />
-              @if (isEditMode() && permissionService.hasPermission('inventory:items:write')) {
-                <p-button
-                  severity="danger"
-                  [outlined]="true"
-                  [loading]="togglingActive()"
-                  [label]="(isActive() ? 'items.form.deactivate' : 'items.form.activate') | translate"
-                  (onClick)="toggleActive()"
-                />
-              }
-              @if (permissionService.hasPermission('inventory:items:write')) {
-                <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" [label]="'common.save' | translate" />
-              }
-            </div>
           </form>
-        </p-card>
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-form-page>
+    </his-inventory-page>
   `,
   styleUrl: './item-form.page.scss',
 })
@@ -335,10 +403,21 @@ export class ItemFormPage {
   protected readonly tags = signal<ItemTag[]>([]);
   protected readonly saving = signal(false);
   protected readonly isEditMode = signal(false);
+
+  // The frame takes plain strings, so the new-versus-edit choice is made once here rather than
+  // twice in the template -- deciding a title in two places is how the two halves drift apart.
+  protected readonly headTitle = computed(() =>
+    this.translate.instant(this.isEditMode() ? 'items.form.titleEdit' : 'items.form.titleNew'),
+  );
+
+  protected readonly headSubtitle = computed(() =>
+    this.translate.instant(this.isEditMode() ? 'items.form.subtitleEdit' : 'items.form.subtitleNew'),
+  );
   protected readonly isActive = signal(true);
   protected readonly togglingActive = signal(false);
   protected readonly conversions = signal<ItemUnitConversion[]>([]);
   protected readonly itemTypes = ITEM_TYPES;
+  protected readonly udiIssuingAgencies = UDI_ISSUING_AGENCIES;
   protected readonly conversionTypes = UNIT_CONVERSION_TYPES;
 
   private itemId: string | null = null;
@@ -357,6 +436,9 @@ export class ItemFormPage {
     arabicName: [''],
     description: [''],
     barcode: [''],
+    gtin: ['', gtinValidator()],
+    udiDeviceIdentifier: [''],
+    udiIssuingAgency: [null as UdiIssuingAgency | null],
     categoryId: [null as string | null, Validators.required],
     baseUomId: [null as string | null, Validators.required],
     type: ['Consumable' as ItemType, Validators.required],
@@ -366,7 +448,7 @@ export class ItemFormPage {
     minQuantity: [null as number | null, [Validators.min(0)]],
     unitsPerCarton: [null as number | null, [Validators.min(0.01)]],
     tagIds: [[] as string[]],
-  });
+  }, { validators: udiPairValidator });
 
   constructor() {
     this.itemService.listCategories().subscribe((categories) => this.categories.set(categories));
@@ -390,6 +472,9 @@ export class ItemFormPage {
           arabicName: item.arabicName ?? '',
           description: item.description ?? '',
           barcode: item.barcode ?? '',
+          gtin: item.gtin ?? '',
+          udiDeviceIdentifier: item.udiDeviceIdentifier ?? '',
+          udiIssuingAgency: item.udiIssuingAgency,
           categoryId: item.categoryId,
           baseUomId: item.baseUomId,
           type: item.type,
@@ -457,6 +542,24 @@ export class ItemFormPage {
     });
   }
 
+  /**
+   * The 14-digit form the backend will actually store, shown back while typing so a GTIN entered as
+   * an EAN-13 is visibly the same key as the one in the supplier catalogue rather than looking like
+   * a different number that happened to be accepted.
+   */
+  protected normalisedGtin(): string | null {
+    return normaliseGtin(this.form.controls.gtin.value);
+  }
+
+  /** Regulated devices carry a UDI by law, so the asterisk appears for those item types only. */
+  protected udiExpected(): boolean {
+    return UDI_REQUIRED_ITEM_TYPES.includes(this.form.controls.type.value);
+  }
+
+  protected hasUdi(): boolean {
+    return !!this.form.controls.udiDeviceIdentifier.value.trim();
+  }
+
   protected itemIdForLink(): string {
     return this.itemId ?? '';
   }
@@ -509,6 +612,9 @@ export class ItemFormPage {
           arabicName: value.arabicName || null,
           description: value.description || null,
           barcode: value.barcode || null,
+          gtin: value.gtin || null,
+          udiDeviceIdentifier: value.udiDeviceIdentifier || null,
+          udiIssuingAgency: value.udiIssuingAgency,
           type: value.type,
           lotTrackingRequired: value.lotTrackingRequired,
           serialTrackingRequired: value.serialTrackingRequired,
@@ -526,6 +632,9 @@ export class ItemFormPage {
             arabicName: value.arabicName || null,
             description: value.description || null,
             barcode: value.barcode || null,
+            gtin: value.gtin || null,
+            udiDeviceIdentifier: value.udiDeviceIdentifier || null,
+            udiIssuingAgency: value.udiIssuingAgency,
             type: value.type,
             lotTrackingRequired: value.lotTrackingRequired,
             serialTrackingRequired: value.serialTrackingRequired,

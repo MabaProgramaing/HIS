@@ -1,0 +1,82 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/inventory-page' as page;
+
+.requisition-list__back {
+  font-size: 0.875rem;
+}
+
+.requisition-list__header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.requisition-list__search {
+  flex: 1;
+  min-width: 16rem;
+
+  input {
+    width: 100%;
+  }
+}
+
+.requisition-list__row {
+  @include layout.clickable-row;
+}
+
+.requisition-list__row-actions {
+  display: flex;
+  gap: var(--gl-space-1);
+}
+
+.requisition-list__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: var(--gl-space-4);
+}
+
+.requisition-list__meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--gl-space-2) 1rem;
+  margin: 0;
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.requisition-list__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.requisition-list__target,
+.requisition-list__write-off-target {
+  margin: 0;
+  font-weight: 600;
+}
+
+.requisition-list__reason,
+.requisition-list__expiry,
+.requisition-list__movement-hint {
+  font-size: 0.8125rem;
+  opacity: 0.75;
+}
+
+.requisition-list__movement-line {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  padding-block: var(--gl-space-2);
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}

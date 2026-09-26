@@ -393,6 +393,62 @@ public static class WorkflowDefinitionSeeder
         }
         """;
 
+    /// <summary>
+    /// Disposal approval (spec §21.2). Unlike the purchase-order and quarantine seams this one is
+    /// seeded published, because destruction is irreversible: the safe default is that someone other
+    /// than the requester signs it off, not that it goes through unchecked. Self-approval is
+    /// disallowed for the same reason. Quantity, reason, method and estimated value are all in the
+    /// start context so a facility can later branch on spend or on regulated waste streams without a
+    /// contract change.
+    /// </summary>
+    private const string DisposalApprovalSteps = """
+        {
+          "start": "approval",
+          "steps": [
+            {
+              "key": "approval",
+              "type": "Approval",
+              "name": "Disposal approval",
+              "taskTitle": "Authorize disposal {{number}}",
+              "assignee": { "resolver": "ContextUser", "contextKey": "requesterUserId" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 48,
+              "reminderAtPercent": 50,
+              "next": "done"
+            },
+            { "key": "done", "type": "Terminal", "outcome": "Completed" }
+          ]
+        }
+        """;
+
+    /// <summary>
+    /// Purchase order approval (spec §6.5). Optional by policy — many facilities approve the
+    /// requisition and treat the resulting order as already authorized, so leaving this definition
+    /// unpublished lets orders be approved inline. The order value and currency are placed in the
+    /// start context so a future graph can branch on spend thresholds.
+    /// </summary>
+    private const string PurchaseOrderApprovalSteps = """
+        {
+          "start": "approval",
+          "steps": [
+            {
+              "key": "approval",
+              "type": "Approval",
+              "name": "Purchase order approval",
+              "taskTitle": "Approve purchase order {{number}}",
+              "assignee": { "resolver": "ContextUser", "contextKey": "submitterUserId" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 24,
+              "reminderAtPercent": 50,
+              "next": "done"
+            },
+            { "key": "done", "type": "Terminal", "outcome": "Completed" }
+          ]
+        }
+        """;
+
     public static async Task SeedAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken = default)
     {
         await SeedEntityTypesAsync(dbContext, cancellationToken);
@@ -459,7 +515,149 @@ public static class WorkflowDefinitionSeeder
             "inventory-purchase-requisition-approval", "Purchase Requisition Approval", "inventory", "PurchaseRequisition",
             "Routes a submitted purchase requisition to the requestor's supervisor for approval before sourcing begins.",
             PurchaseRequisitionApprovalSteps, cancellationToken);
+
+        await SeedDefinitionAsync(
+            dbContext, publisher.Value,
+            "inventory-disposal-approval", "Disposal Approval", "inventory", "DisposalRequest",
+            "Routes a submitted disposal request for authorization. Approval permits the destruction; the goods are destroyed and the write-off posted in a separate, separately permissioned step.",
+            DisposalApprovalSteps, cancellationToken);
+
+        // Pharmacy's four authorization definitions (spec §3.3, §6; HIS-085). Sensible defaults: the
+        // routing is the platform admin's to re-cut, and a hospital that leaves them alone still gets
+        // a decision on the record rather than nothing at all.
+        await SeedDefinitionAsync(
+            dbContext, publisher.Value,
+            "pharmacy-non-formulary-request", "Non-Formulary Medication Request", "pharmacy", "PharmacyAuthorizationRequest",
+            "Routes a request for a medicine that is not on the formulary, for one patient, to a pharmacy manager. Approval authorizes that order only.",
+            PharmacyNonFormularySteps, cancellationToken);
+
+        await SeedDefinitionAsync(
+            dbContext, publisher.Value,
+            "pharmacy-restricted-medication-authorization", "Restricted Medication Authorization", "pharmacy", "PharmacyAuthorizationRequest",
+            "Routes a request to use a restricted formulary medicine for one patient. Approval satisfies the restriction for that order.",
+            PharmacyRestrictedMedicationSteps, cancellationToken);
+
+        await SeedDefinitionAsync(
+            dbContext, publisher.Value,
+            "pharmacy-formulary-change-request", "Formulary Change Request", "pharmacy", "PharmacyAuthorizationRequest",
+            "Routes a request to add, remove or re-restrict a formulary entry through pharmacy review and then the formulary committee. Approval records the decision on the entry.",
+            PharmacyFormularyChangeSteps, cancellationToken);
+
+        await SeedDefinitionAsync(
+            dbContext, publisher.Value,
+            "pharmacy-emergency-override-review", "Emergency Override Review", "pharmacy", "PharmacyAuthorizationRequest",
+            "Reviews an override of a medication restriction that has already been taken. The supply has gone; this decides whether it should have.",
+            PharmacyEmergencyOverrideReviewSteps, cancellationToken);
     }
+
+    /// <summary>
+    /// A non-formulary medicine for one patient (spec §3.3). One clinical-pharmacist signature: this
+    /// decision is usually needed within the hour, and a committee ladder would make it useless.
+    /// </summary>
+    private const string PharmacyNonFormularySteps = """
+        {
+          "start": "pharmacistReview",
+          "steps": [
+            {
+              "key": "pharmacistReview",
+              "type": "Approval",
+              "name": "Clinical pharmacist review",
+              "taskTitle": "Non-formulary medication request",
+              "assignee": { "resolver": "Role", "roleName": "Pharmacy Manager" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 4,
+              "reminderAtPercent": 50,
+              "next": "done"
+            },
+            { "key": "done", "type": "Terminal", "outcome": "Completed" }
+          ]
+        }
+        """;
+
+    /// <summary>Authorization to use a restricted formulary medicine (spec §3.3, §6).</summary>
+    private const string PharmacyRestrictedMedicationSteps = """
+        {
+          "start": "authorization",
+          "steps": [
+            {
+              "key": "authorization",
+              "type": "Approval",
+              "name": "Restricted medication authorization",
+              "taskTitle": "Authorize a restricted medication",
+              "assignee": { "resolver": "Role", "roleName": "Pharmacy Manager" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 4,
+              "reminderAtPercent": 50,
+              "next": "done"
+            },
+            { "key": "done", "type": "Terminal", "outcome": "Completed" }
+          ]
+        }
+        """;
+
+    /// <summary>
+    /// A change to the formulary itself (spec §6). Two steps, because a committee decision that one
+    /// person can make alone is not a committee decision.
+    /// </summary>
+    private const string PharmacyFormularyChangeSteps = """
+        {
+          "start": "pharmacyReview",
+          "steps": [
+            {
+              "key": "pharmacyReview",
+              "type": "Approval",
+              "name": "Pharmacy review",
+              "taskTitle": "Review a formulary change request",
+              "assignee": { "resolver": "Role", "roleName": "Pharmacy Manager" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 72,
+              "reminderAtPercent": 50,
+              "next": "committee"
+            },
+            {
+              "key": "committee",
+              "type": "Approval",
+              "name": "Formulary committee decision",
+              "taskTitle": "Formulary committee decision",
+              "assignee": { "resolver": "Role", "roleName": "Medical Director" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 336,
+              "reminderAtPercent": 75,
+              "next": "done"
+            },
+            { "key": "done", "type": "Terminal", "outcome": "Completed" }
+          ]
+        }
+        """;
+
+    /// <summary>
+    /// The review of an override already taken (spec §6). The medicine has gone; what is decided is
+    /// whether it should have, so this is a judgement on the record rather than a gate on the supply.
+    /// </summary>
+    private const string PharmacyEmergencyOverrideReviewSteps = """
+        {
+          "start": "review",
+          "steps": [
+            {
+              "key": "review",
+              "type": "Approval",
+              "name": "Emergency override review",
+              "taskTitle": "Review an emergency override of a medication restriction",
+              "assignee": { "resolver": "Role", "roleName": "Pharmacy Manager" },
+              "policy": "Any",
+              "disallowSelfApproval": true,
+              "slaHours": 24,
+              "reminderAtPercent": 50,
+              "next": "done"
+            },
+            { "key": "done", "type": "Terminal", "outcome": "Completed" }
+          ]
+        }
+        """;
 
     private static async Task SeedDefinitionAsync(
         ApplicationDbContext dbContext, Guid publisher, string code, string name, string module, string entityType,
@@ -500,6 +698,7 @@ public static class WorkflowDefinitionSeeder
             ("inventory", "QuarantineRelease", "Quarantine Release"),
             ("inventory", "DisposalRequest", "Disposal Request"),
             ("emr", "RecordCorrection", "Record Correction"),
+            ("pharmacy", "PharmacyAuthorizationRequest", "Pharmacy Authorization Request"),
         ];
 
         var existing = await dbContext.WorkflowEntityTypes.AsNoTracking()

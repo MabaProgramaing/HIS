@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { TableModule } from 'primeng/table';
@@ -20,25 +21,27 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 @Component({
   selector: 'his-emr-fhir-export-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonComponent, SlicePipe, TableModule, SectionCardComponent],
+  imports: [TranslatePipe, ButtonComponent, SlicePipe, TableModule, SectionCardComponent],
   template: `
     <div class="fhir-export-tab">
-      <his-emr-section heading="Patient record">
+      <his-emr-section [heading]="'emr.s.patientRecord' | translate">
         <p class="fhir-export-tab__hint">
-          Export this chart's data as FHIR R4 resources. Available mappings: Patient, Encounter, Condition (diagnoses),
-          AllergyIntolerance, and MedicationRequest.
+          Export this chart's data as FHIR R4 resources. Mapped: Patient, Encounter, Condition, AllergyIntolerance,
+          MedicationRequest, Observation (vitals &amp; laboratory), Immunization, Procedure, DiagnosticReport
+          (pathology &amp; imaging), MedicationAdministration and DocumentReference. The summary bundle assembles the
+          chart into one FHIR Bundle: patient, recent encounters, diagnoses, allergies, medication orders,
+          immunizations, procedures, latest vitals and recent laboratory results.
         </p>
         <div class="fhir-export-tab__actions">
-          <gl-button variant="secondary" (pressed)="exportResource('Patient', patientId, 'Patient record')">
-            Export Patient Resource
-          </gl-button>
+          <gl-button (pressed)="exportSummaryBundle()">{{ 'emr.s.exportSummaryBundle' | translate }}</gl-button>
+          <gl-button variant="secondary" (pressed)="exportResource('Patient', patientId, 'Patient record')">{{ 'emr.s.exportPatientResource' | translate }}</gl-button>
         </div>
       </his-emr-section>
 
-      <his-emr-section heading="Encounters">
+      <his-emr-section [heading]="'emr.s.encounters' | translate">
         <p-table [value]="encounters()" styleClass="gl-dense" [rowHover]="true">
           <ng-template #header>
-            <tr><th>Date</th><th>Type</th><th>Reason</th><th>Actions</th></tr>
+            <tr><th>{{ 'emr.s.date' | translate }}</th><th>{{ 'emr.s.type' | translate }}</th><th>{{ 'emr.s.reason' | translate }}</th><th>{{ 'emr.s.actions' | translate }}</th></tr>
           </ng-template>
           <ng-template #body let-encounter>
             <tr>
@@ -46,7 +49,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
               <td>{{ encounter.encounterType }}</td>
               <td>{{ encounter.reason }}</td>
               <td>
-                <gl-button variant="ghost" (pressed)="exportResource('Encounter', encounter.id, encounter.reason)">Export FHIR</gl-button>
+                <gl-button variant="ghost" (pressed)="exportResource('Encounter', encounter.id, encounter.reason)">{{ 'emr.s.exportFhir' | translate }}</gl-button>
               </td>
             </tr>
           </ng-template>
@@ -56,10 +59,10 @@ import { SectionCardComponent } from '../../shared/section-card.component';
         </p-table>
       </his-emr-section>
 
-      <his-emr-section heading="Diagnoses (Condition)">
+      <his-emr-section [heading]="'emr.s.diagnosesCondition' | translate">
         <p-table [value]="diagnoses()" styleClass="gl-dense" [rowHover]="true">
           <ng-template #header>
-            <tr><th>Date</th><th>Code</th><th>Description</th><th>Actions</th></tr>
+            <tr><th>{{ 'emr.s.date' | translate }}</th><th>{{ 'emr.s.code' | translate }}</th><th>{{ 'emr.s.description' | translate }}</th><th>{{ 'emr.s.actions' | translate }}</th></tr>
           </ng-template>
           <ng-template #body let-diagnosis>
             <tr>
@@ -67,7 +70,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
               <td>{{ diagnosis.code }}</td>
               <td>{{ diagnosis.codeDisplay }}</td>
               <td>
-                <gl-button variant="ghost" (pressed)="exportResource('Condition', diagnosis.id, diagnosis.codeDisplay)">Export FHIR</gl-button>
+                <gl-button variant="ghost" (pressed)="exportResource('Condition', diagnosis.id, diagnosis.codeDisplay)">{{ 'emr.s.exportFhir' | translate }}</gl-button>
               </td>
             </tr>
           </ng-template>
@@ -77,10 +80,10 @@ import { SectionCardComponent } from '../../shared/section-card.component';
         </p-table>
       </his-emr-section>
 
-      <his-emr-section heading="Allergies (AllergyIntolerance)">
+      <his-emr-section [heading]="'emr.s.allergiesAllergyintolerance' | translate">
         <p-table [value]="allergies()" styleClass="gl-dense" [rowHover]="true">
           <ng-template #header>
-            <tr><th>Allergen</th><th>Severity</th><th>Status</th><th>Actions</th></tr>
+            <tr><th>{{ 'emr.s.allergen' | translate }}</th><th>{{ 'emr.s.severity' | translate }}</th><th>{{ 'emr.s.status' | translate }}</th><th>{{ 'emr.s.actions' | translate }}</th></tr>
           </ng-template>
           <ng-template #body let-allergy>
             <tr>
@@ -88,7 +91,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
               <td>{{ allergy.severity }}</td>
               <td>{{ allergy.status }}</td>
               <td>
-                <gl-button variant="ghost" (pressed)="exportResource('AllergyIntolerance', allergy.id, allergy.allergen)">Export FHIR</gl-button>
+                <gl-button variant="ghost" (pressed)="exportResource('AllergyIntolerance', allergy.id, allergy.allergen)">{{ 'emr.s.exportFhir' | translate }}</gl-button>
               </td>
             </tr>
           </ng-template>
@@ -98,10 +101,10 @@ import { SectionCardComponent } from '../../shared/section-card.component';
         </p-table>
       </his-emr-section>
 
-      <his-emr-section heading="Medications (MedicationRequest)">
+      <his-emr-section [heading]="'emr.s.medicationsMedicationrequest' | translate">
         <p-table [value]="medications()" styleClass="gl-dense" [rowHover]="true">
           <ng-template #header>
-            <tr><th>Medication</th><th>Dose</th><th>Status</th><th>Actions</th></tr>
+            <tr><th>{{ 'emr.s.medication' | translate }}</th><th>{{ 'emr.s.dose' | translate }}</th><th>{{ 'emr.s.status' | translate }}</th><th>{{ 'emr.s.actions' | translate }}</th></tr>
           </ng-template>
           <ng-template #body let-medication>
             <tr>
@@ -109,9 +112,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
               <td>{{ medication.dose }}, {{ medication.frequency }}</td>
               <td>{{ medication.status }}</td>
               <td>
-                <gl-button variant="ghost" (pressed)="exportResource('MedicationRequest', medication.id, medication.medicationName)">
-                  Export FHIR
-                </gl-button>
+                <gl-button variant="ghost" (pressed)="exportResource('MedicationRequest', medication.id, medication.medicationName)">{{ 'emr.s.exportFhir' | translate }}</gl-button>
               </td>
             </tr>
           </ng-template>
@@ -124,8 +125,8 @@ import { SectionCardComponent } from '../../shared/section-card.component';
       @if (exportedJson(); as json) {
         <his-emr-section [heading]="exportedTitle()">
           <div class="fhir-export-tab__actions">
-            <gl-button variant="secondary" (pressed)="copyJson()">Copy JSON</gl-button>
-            <gl-button variant="secondary" (pressed)="downloadJson()">Download</gl-button>
+            <gl-button variant="secondary" (pressed)="copyJson()">{{ 'emr.s.copyJson' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="downloadJson()">{{ 'emr.s.download' | translate }}</gl-button>
           </div>
           <pre class="fhir-export-tab__json">{{ json }}</pre>
         </his-emr-section>
@@ -157,6 +158,18 @@ export class FhirExportTabComponent implements OnInit {
     this.diagnosisService.listForPatient(this.patientId, null, 20).subscribe((page) => this.diagnoses.set([...page.items]));
     this.allergyService.listForPatient(this.patientId).subscribe((allergies) => this.allergies.set(allergies));
     this.medicationOrderService.listForPatient(this.patientId, null, 20).subscribe((page) => this.medications.set([...page.items]));
+  }
+
+  protected exportSummaryBundle(): void {
+    this.fhirExportService.summaryBundle(this.patientId).subscribe({
+      next: (bundle) => {
+        this.exportedJson.set(JSON.stringify(bundle, null, 2));
+        this.exportedTitle.set('FHIR Bundle — patient summary');
+        this.exportedFileName = `fhir-bundle-${this.patientId}.json`;
+      },
+      error: () =>
+        this.toastService.error('Failed to export the summary bundle. It needs read permission on every included resource type.'),
+    });
   }
 
   protected exportResource(resourceType: FhirResourceType, id: string, label: string): void {

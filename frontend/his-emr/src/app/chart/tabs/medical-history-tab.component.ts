@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
@@ -13,13 +14,13 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-medical-history-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
+  imports: [TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
   template: `
     <div class="medical-history-tab">
-      <his-emr-section heading="Past Medical History" [count]="history()?.pastMedicalHistory?.length ?? null">
+      <his-emr-section [heading]="'emr.s.pastMedicalHistory' | translate" [count]="history()?.pastMedicalHistory?.length ?? null">
         @if (history(); as h) {
           @if (h.pastMedicalHistory.length === 0) {
-            <his-emr-empty message="No past medical history recorded." />
+            <his-emr-empty [message]="'emr.s.noPastMedicalHistoryRecorded' | translate" />
           } @else {
             <ul class="medical-history-tab__list">
               @for (entry of h.pastMedicalHistory; track entry.id) {
@@ -29,25 +30,23 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           }
         }
         <form [formGroup]="pastMedicalForm" (ngSubmit)="addPastMedical()" class="medical-history-tab__form">
-          <his-emr-clinical-lookup [source]="diagnosisSource" label="Condition (ICD diagnosis)" [required]="true"
+          <his-emr-clinical-lookup [source]="diagnosisSource" [label]="'emr.s.conditionIcdDiagnosis' | translate" [required]="true"
             [item]="pastConditionItem()" (itemChange)="pastConditionItem.set($event)" />
           @if (!pastConditionItem()) {
-            <gl-input label="Condition (other — not in catalog)" formControlName="condition" />
+            <gl-input [label]="'emr.s.conditionOtherNotInCatalog' | translate" formControlName="condition" />
           }
           <label class="medical-history-tab__field">
-            Onset Date
+            {{ 'emr.s.onsetDate' | translate }}
             <input pInputText type="date" formControlName="onsetDate" />
           </label>
-          <gl-button [loading]="addingPastMedical()" [disabled]="!canAddPastMedical()" (pressed)="addPastMedical()">
-            Add
-          </gl-button>
+          <gl-button [loading]="addingPastMedical()" [disabled]="!canAddPastMedical()" (pressed)="addPastMedical()">{{ 'emr.s.add' | translate }}</gl-button>
         </form>
       </his-emr-section>
 
-      <his-emr-section heading="Family History" [count]="history()?.familyHistory?.length ?? null">
+      <his-emr-section [heading]="'emr.s.familyHistory' | translate" [count]="history()?.familyHistory?.length ?? null">
         @if (history(); as h) {
           @if (h.familyHistory.length === 0) {
-            <his-emr-empty message="No family history recorded." />
+            <his-emr-empty [message]="'emr.s.noFamilyHistoryRecorded' | translate" />
           } @else {
             <ul class="medical-history-tab__list">
               @for (entry of h.familyHistory; track entry.id) {
@@ -57,24 +56,24 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           }
         }
         <form [formGroup]="familyForm" (ngSubmit)="addFamily()" class="medical-history-tab__form">
-          <his-emr-clinical-lookup [source]="relationshipSource" label="Relationship" [required]="true"
+          <his-emr-clinical-lookup [source]="relationshipSource" [label]="'emr.s.relationship' | translate" [required]="true"
             [item]="relationshipItem()" (itemChange)="relationshipItem.set($event)" />
           @if (!relationshipItem()) {
-            <gl-input label="Relationship (other — free text)" formControlName="relationship" />
+            <gl-input [label]="'emr.s.relationshipOtherFreeText' | translate" formControlName="relationship" />
           }
-          <his-emr-clinical-lookup [source]="diagnosisSource" label="Condition (ICD diagnosis)" [required]="true"
+          <his-emr-clinical-lookup [source]="diagnosisSource" [label]="'emr.s.conditionIcdDiagnosis' | translate" [required]="true"
             [item]="familyConditionItem()" (itemChange)="familyConditionItem.set($event)" />
           @if (!familyConditionItem()) {
-            <gl-input label="Condition (other — not in catalog)" formControlName="condition" />
+            <gl-input [label]="'emr.s.conditionOtherNotInCatalog' | translate" formControlName="condition" />
           }
-          <gl-button [loading]="addingFamily()" [disabled]="!canAddFamily()" (pressed)="addFamily()">Add</gl-button>
+          <gl-button [loading]="addingFamily()" [disabled]="!canAddFamily()" (pressed)="addFamily()">{{ 'emr.s.add' | translate }}</gl-button>
         </form>
       </his-emr-section>
 
-      <his-emr-section heading="Social History" [count]="history()?.socialHistory?.length ?? null">
+      <his-emr-section [heading]="'emr.s.socialHistory' | translate" [count]="history()?.socialHistory?.length ?? null">
         @if (history(); as h) {
           @if (h.socialHistory.length === 0) {
-            <his-emr-empty message="No social history recorded." />
+            <his-emr-empty [message]="'emr.s.noSocialHistoryRecorded' | translate" />
           } @else {
             <ul class="medical-history-tab__list">
               @for (entry of h.socialHistory; track entry.id) {
@@ -85,11 +84,11 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         }
         <form [formGroup]="socialForm" (ngSubmit)="addSocial()" class="medical-history-tab__form">
           <label class="medical-history-tab__field" for="medical-history-tab-category">
-            Category
+            {{ 'emr.s.category' | translate }}
             <p-select inputId="medical-history-tab-category" formControlName="category" [options]="socialCategoryOptions" />
           </label>
-          <gl-input label="Detail" formControlName="detail" />
-          <gl-button [loading]="addingSocial()" [disabled]="socialForm.invalid" (pressed)="addSocial()">Add</gl-button>
+          <gl-input [label]="'emr.s.detail' | translate" formControlName="detail" />
+          <gl-button [loading]="addingSocial()" [disabled]="socialForm.invalid" (pressed)="addSocial()">{{ 'emr.s.add' | translate }}</gl-button>
         </form>
       </his-emr-section>
     </div>

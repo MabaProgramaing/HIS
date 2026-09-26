@@ -1,6 +1,8 @@
 @use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../shared/inventory-page' as page;
 
+// This page is `bare` because its screen content sits inside a no-print wrapper, alongside a
+// print-only receipt document -- so it renders its own header rather than the frame's.
 .goods-receipt-list {
   @include page.shell;
 }
@@ -13,9 +15,6 @@
   @include page.page-subtitle;
 }
 
-.goods-receipt-list__filters {
-  @include page.filter-bar;
-}
 
 .goods-receipt-list__search {
   flex: 1;
@@ -26,11 +25,6 @@
   }
 }
 
-.goods-receipt-list__card {
-  @include page.card;
-  overflow: hidden;
-}
-
 .goods-receipt-list__row {
   @include layout.clickable-row;
 }
@@ -39,11 +33,8 @@
   @include page.empty-state;
 }
 
-.goods-receipt-list__load-more {
-  display: flex;
-  justify-content: center;
-}
-
+// Print styles use fixed colours rather than theme tokens on purpose: paper has no theme,
+// and a token tuned for a screen background is not the right ink on a printed sheet.
 .goods-receipt-list__print-meta {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -51,7 +42,7 @@
   margin: 0 0 var(--gl-space-4);
 
   dt {
-    color: #475569;
+    color: var(--gl-color-text-muted);
   }
 
   dd {
@@ -63,7 +54,7 @@
 .goods-receipt-list__print-table {
   th,
   td {
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--gl-color-border-strong);
     padding: var(--gl-space-2);
     text-align: start;
   }
@@ -72,5 +63,5 @@
 .goods-receipt-list__print-note {
   margin-top: var(--gl-space-3);
   font-size: var(--gl-font-size-sm);
-  color: #475569;
+  color: var(--gl-color-text-muted);
 }

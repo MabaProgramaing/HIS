@@ -169,6 +169,11 @@
     "workflowDefinitions": "تعريفات سير العمل",
     "businessRules": "قواعد العمل"
   },
+  "navSearch": {
+    "placeholder": "ابحث في القائمة…",
+    "noResults": "لا يوجد في القائمة ما يطابق البحث.",
+    "clear": "مسح البحث"
+  },
   "orgs": {
     "list": {
       "title": "المؤسسات",
@@ -5314,7 +5319,7 @@
       "rejected": "مرفوض",
       "appeal": "استئناف",
       "appealOutcome": "نتيجة الاستئناف",
-      "approvedBy": "معتمد من قبل",
+      "approveAsSignedIn": "سيتم تسجيلك كمعتمد الموارد البشرية.",
       "confirm": "تأكيد",
       "reason": "السبب",
       "appealReason": "سبب الاستئناف",

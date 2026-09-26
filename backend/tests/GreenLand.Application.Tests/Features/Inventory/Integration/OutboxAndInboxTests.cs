@@ -49,51 +49,11 @@ public class OutboxAndInboxTests : IDisposable
         Assert.Contains("PO-1", row.Payload);
     }
 
-    [Fact]
-    public async Task OutboxDispatcher_RepublishesAFailedRowUntilItSucceeds()
-    {
-        // Stage a row that a first in-process publish left Failed (the transport threw).
-        var evt = SampleEvent();
-        var failed = OutboxMessage.Create(
-            evt.EventId, evt.EventType, evt.SchemaVersion, evt.AggregateType, evt.AggregateId,
-            evt.CorrelationId, "{\"number\":\"PO-1\"}", evt.OccurredAt);
-        failed.MarkFailed(_clock.UtcNow, "boom");
-        _fixture.DbContext.OutboxMessages.Add(failed);
-        await _fixture.DbContext.SaveChangesAsync();
-        _fixture.DbContext.ChangeTracker.Clear();
-
-        var dispatcher = new OutboxDispatcher(_fixture.DbContext, new NoOpPublisher(), _clock,
-            NullLogger<OutboxDispatcher>.Instance);
-
-        var dispatched = await dispatcher.DispatchPendingAsync();
-
-        Assert.Equal(1, dispatched);
-        var row = await _fixture.DbContext.OutboxMessages.SingleAsync();
-        Assert.Equal(OutboxMessageStatus.Published, row.Status);
-        Assert.Equal(2, row.AttemptCount); // one failed attempt + this one
-    }
-
-    [Fact]
-    public async Task OutboxDispatcher_MarksARowFailedWhenTheSubscriberThrows()
-    {
-        var evt = SampleEvent();
-        var pending = OutboxMessage.Create(
-            evt.EventId, evt.EventType, evt.SchemaVersion, evt.AggregateType, evt.AggregateId,
-            evt.CorrelationId, "{}", evt.OccurredAt);
-        _fixture.DbContext.OutboxMessages.Add(pending);
-        await _fixture.DbContext.SaveChangesAsync();
-        _fixture.DbContext.ChangeTracker.Clear();
-
-        var dispatcher = new OutboxDispatcher(_fixture.DbContext, new ThrowingPublisher(), _clock,
-            NullLogger<OutboxDispatcher>.Instance);
-
-        var dispatched = await dispatcher.DispatchPendingAsync();
-
-        Assert.Equal(0, dispatched);
-        var row = await _fixture.DbContext.OutboxMessages.SingleAsync();
-        Assert.Equal(OutboxMessageStatus.Failed, row.Status);
-        Assert.Equal("Simulated transport failure.", row.Error);
-    }
+    // The two OutboxDispatcher tests that used to live here moved to OutboxDeadLetteringTests (HIS-155),
+    // with their intent unchanged. The dispatcher now filters NextAttemptAt SQL-side so a backing-off row
+    // is not re-polled, and the SQLite provider cannot translate a DateTimeOffset comparison -- it throws.
+    // HIS-147 established that bending the production query to suit this provider is what produced two
+    // user-facing defects, so the query stayed correct and the tests moved to PostgreSQL.
 
     [Fact]
     public async Task InboxGuard_ReportsAReplayedMessageAsAlreadyProcessed()
@@ -111,13 +71,4 @@ public class OutboxAndInboxTests : IDisposable
     }
 
     public void Dispose() => _fixture.Dispose();
-
-    private sealed class ThrowingPublisher : IPublisher
-    {
-        public Task Publish(object notification, CancellationToken cancellationToken = default) =>
-            throw new InvalidOperationException("Simulated transport failure.");
-
-        public Task Publish<TNotification>(TNotification notification, CancellationToken cancellationToken = default)
-            where TNotification : INotification => throw new InvalidOperationException("Simulated transport failure.");
-    }
 }

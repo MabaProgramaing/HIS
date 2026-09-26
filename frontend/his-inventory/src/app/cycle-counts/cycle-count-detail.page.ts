@@ -1,15 +1,29 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, LocalizedNamePipe, PermissionService, PrintableDocumentComponent, ToastService } from '@greenland/his-shared';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import {
+  LocalizedNamePipe,
+  PermissionService,
+  PrintableDocumentComponent,
+  SelectComponent,
+  ToastService,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
+import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
+import { MessageModule } from 'primeng/message';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
-import { CycleCount, CycleCountLine, CycleCountStatus } from './cycle-count.models';
+import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
+import { RecordActionsComponent } from '../shared/record-actions.component';
+import { RecordActions } from '../shared/record-actions';
+import { WarehouseLocation } from '../warehouses/warehouse.models';
+import { WarehouseService } from '../warehouses/warehouse.service';
+import { CycleCount, CycleCountLine, CycleCountStatus, RfidSeedResult } from './cycle-count.models';
 import { CycleCountService } from './cycle-count.service';
 
 const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'danger'> = {
@@ -23,12 +37,17 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
   selector: 'his-inventory-cycle-count-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
-    RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
+    InventoryDetailPageComponent,
+    InventoryFormDialogComponent,
+    RecordActionsComponent,
+    SelectComponent,
+    MessageModule,
     DatePipe,
     FormsModule,
+    ReactiveFormsModule,
     ButtonModule,
+    DatePickerModule,
     InputTextModule,
     TableModule,
     TagModule,
@@ -37,112 +56,152 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav class="no-print">
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       @if (cycleCount(); as cycleCount) {
         <div class="cycle-count-detail no-print">
-          <p-button
-            severity="secondary"
-            [text]="true"
-            icon="pi pi-arrow-left"
-            [label]="'cycleCounts.form.back' | translate"
-            routerLink="/cycle-counts"
-          />
+          <his-inventory-detail-page
+            [title]="cycleCount.number"
+            backLink="/cycle-counts"
+            [backLabel]="'cycleCounts.form.back' | translate"
+          >
+            <p-tag detail-status [severity]="statusSeverity(cycleCount.status)" [value]="statusLabel(cycleCount.status)" />
 
-          <header class="cycle-count-detail__header">
-            <div class="cycle-count-detail__title-row">
-              <h1>{{ cycleCount.number }}</h1>
-              <p-tag class="cycle-count-detail__status" [severity]="statusSeverity(cycleCount.status)" [value]="statusLabel(cycleCount.status)" />
-            </div>
+            <his-inventory-record-actions detail-actions [actions]="actions()" />
 
-            <dl class="cycle-count-detail__meta">
-              <dt>{{ 'common.warehouse' | translate }}</dt>
-              <dd>{{ cycleCount.warehouseName | localizedName: cycleCount.warehouseArabicName }}</dd>
-              <dt>{{ 'cycleCounts.form.scheduledDate' | translate }}</dt>
-              <dd>{{ cycleCount.scheduledDate | date: 'mediumDate' }}</dd>
-              <dt>{{ 'cycleCounts.form.notes' | translate }}</dt>
-              <dd>{{ cycleCount.notes || '—' }}</dd>
-              <dt>{{ 'warehouseTransfers.detail.created' | translate }}</dt>
-              <dd>{{ cycleCount.createdAt | date: 'medium' }}</dd>
-            </dl>
-
-            <div class="cycle-count-detail__actions">
-              <p-button
-                severity="secondary"
-                [outlined]="true"
-                icon="pi pi-print"
-                [label]="'cycleCounts.detail.printCountSheet' | translate"
-                (onClick)="print()"
-              />
-              @if (cycleCount.status === 'Planned' && permissionService.hasPermission('inventory:cycle-counts:write')) {
-                <p-button icon="pi pi-play" [label]="'cycleCounts.detail.startCount' | translate" [loading]="actionInFlight()" (onClick)="start()" />
-                <p-button severity="danger" [outlined]="true" icon="pi pi-times" [label]="'common.cancel' | translate" [loading]="actionInFlight()" (onClick)="cancel()" />
+            <ng-container detail-facts>
+              <div class="inventory-facts__item">
+                <span class="inventory-facts__label">{{ 'common.warehouse' | translate }}</span>
+                <span class="inventory-facts__value">
+                  {{ cycleCount.warehouseName | localizedName: cycleCount.warehouseArabicName }}
+                </span>
+              </div>
+              <div class="inventory-facts__item">
+                <span class="inventory-facts__label">{{ 'cycleCounts.form.scheduledDate' | translate }}</span>
+                <span class="inventory-facts__value">{{ cycleCount.scheduledDate | date: 'mediumDate' }}</span>
+              </div>
+              <div class="inventory-facts__item">
+                <span class="inventory-facts__label">{{ 'warehouseTransfers.detail.created' | translate }}</span>
+                <span class="inventory-facts__value">{{ cycleCount.createdAt | date: 'medium' }}</span>
+              </div>
+              <div class="inventory-facts__item">
+                <span class="inventory-facts__label">{{ 'cycleCounts.detail.countSheet' | translate }}</span>
+                <span class="inventory-facts__value">{{ countedCount() }} / {{ lineRows().length }}</span>
+              </div>
+              @if (cycleCount.notes) {
+                <div class="inventory-facts__item">
+                  <span class="inventory-facts__label">{{ 'cycleCounts.form.notes' | translate }}</span>
+                  <span class="inventory-facts__value">{{ cycleCount.notes }}</span>
+                </div>
               }
-              @if (cycleCount.status === 'InProgress' && permissionService.hasPermission('inventory:cycle-counts:write')) {
-                <p-button
-                  icon="pi pi-save"
-                  [label]="'cycleCounts.detail.saveCounts' | translate"
-                  [loading]="actionInFlight()"
-                  [disabled]="!hasUnsavedChanges()"
-                  (onClick)="saveCounts()"
-                />
-                <p-button
-                  severity="success"
-                  icon="pi pi-check"
-                  [label]="'cycleCounts.detail.completeCount' | translate"
-                  [loading]="actionInFlight()"
-                  [disabled]="!allLinesCounted()"
-                  (onClick)="complete()"
-                />
-                <p-button severity="danger" [outlined]="true" icon="pi pi-times" [label]="'common.cancel' | translate" [loading]="actionInFlight()" (onClick)="cancel()" />
-              }
-            </div>
+            </ng-container>
 
-            @if (cycleCount.status === 'InProgress' && !allLinesCounted()) {
-              <p class="cycle-count-detail__hint">{{ 'cycleCounts.detail.allLinesRequiredHint' | translate }}</p>
+            <!-- Why the primary is disabled, said out loud. Previously the button simply sat greyed
+                 with the explanation in muted text three elements away. -->
+            <ng-container detail-banners>
+              @if (cycleCount.status === 'InProgress' && !allLinesCounted()) {
+                <p-message severity="info" [closable]="false">
+                  {{ 'cycleCounts.detail.allLinesRequiredHint' | translate }}
+                </p-message>
+              }
+            </ng-container>
+
+            @if (rfidSeedResult(); as seed) {
+              <!-- What the portal session did to the sheet, kept on screen until the next load: the
+                   exceptions are the counter's worklist, and a toast would be gone before they read it. -->
+              <section class="inventory-section">
+                <h2 class="inventory-section-title">{{ 'cycleCounts.rfid.resultTitle' | translate }}</h2>
+
+                <p-message [severity]="seed.exceptions.length ? 'warn' : 'success'" [closable]="false">
+                  {{
+                    'cycleCounts.rfid.resultSummary'
+                      | translate
+                        : {
+                            reads: seed.readsInWindow,
+                            tags: seed.tagsMatched,
+                            updated: seed.linesUpdated,
+                            added: seed.linesAdded,
+                            exceptions: seed.exceptions.length
+                          }
+                  }}
+                </p-message>
+
+                @if (seed.exceptions.length) {
+                  <p-table [value]="seed.exceptions" dataKey="epc" styleClass="inventory-table">
+                    <ng-template #header>
+                      <tr>
+                        <th>{{ 'rfid.epc' | translate }}</th>
+                        <th>{{ 'cycleCounts.rfid.exceptionReason' | translate }}</th>
+                        <th class="inventory-numeric">{{ 'cycleCounts.rfid.readCount' | translate }}</th>
+                        <th>{{ 'cycleCounts.rfid.lastReadAt' | translate }}</th>
+                      </tr>
+                    </ng-template>
+                    <ng-template #body let-exception>
+                      <tr>
+                        <td><code class="cycle-count-detail__epc">{{ exception.epc }}</code></td>
+                        <td>{{ 'cycleCounts.rfid.reason.' + exception.reason | translate }}</td>
+                        <td class="inventory-numeric">{{ exception.readCount }}</td>
+                        <td>{{ exception.lastReadAt | date: 'short' }}</td>
+                      </tr>
+                    </ng-template>
+                  </p-table>
+                }
+              </section>
             }
-          </header>
 
-          <div class="cycle-count-detail__section-title">{{ 'cycleCounts.detail.countSheet' | translate }}</div>
+            <section class="inventory-section">
+              <h2 class="inventory-section-title">{{ 'cycleCounts.detail.countSheet' | translate }}</h2>
 
-          <div class="cycle-count-detail__card">
-            <p-table [value]="lineRows()" dataKey="id" styleClass="inventory-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.item' | translate }}</th>
-                  <th>{{ 'cycleCounts.detail.expectedQuantity' | translate }}</th>
-                  <th>{{ 'cycleCounts.detail.countedQuantity' | translate }}</th>
-                  <th>{{ 'cycleCounts.detail.variance' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-line>
-                <tr>
-                  <td>{{ line.itemCode }} — {{ line.itemName | localizedName: line.itemArabicName }}</td>
-                  <td>{{ line.expectedQuantity }}</td>
-                  <td>
-                    @if (cycleCount.status === 'InProgress' && permissionService.hasPermission('inventory:cycle-counts:write')) {
-                      <input
-                        pInputText
-                        type="number"
-                        class="cycle-count-detail__counted-input"
-                        [ngModel]="countedInputs()[line.id]"
-                        (ngModelChange)="onCountedChange(line.id, $event)"
-                        [ngModelOptions]="{ standalone: true }"
-                      />
-                    } @else {
-                      {{ line.countedQuantity ?? '—' }}
-                    }
-                  </td>
-                  <td [class.cycle-count-detail__variance--positive]="(line.variance ?? 0) > 0" [class.cycle-count-detail__variance--negative]="(line.variance ?? 0) < 0">
-                    {{ line.variance ?? '—' }}
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          </div>
+              <p-table [value]="lineRows()" dataKey="id" styleClass="inventory-table">
+                <ng-template #header>
+                  <tr>
+                    <th>{{ 'common.item' | translate }}</th>
+                    <th class="inventory-numeric">{{ 'cycleCounts.detail.expectedQuantity' | translate }}</th>
+                    <th class="inventory-numeric">{{ 'cycleCounts.detail.countedQuantity' | translate }}</th>
+                    <th class="inventory-numeric">{{ 'cycleCounts.detail.variance' | translate }}</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-line>
+                  <tr>
+                    <td>
+                      <div class="inventory-identity">
+                        <span class="inventory-identity__primary">{{ line.itemCode }}</span>
+                        <span class="inventory-identity__secondary">{{ line.itemName | localizedName: line.itemArabicName }}</span>
+                        @if (line.lotNumber || line.serialNumber) {
+                          <span class="inventory-identity__secondary">
+                            @if (line.lotNumber) { {{ 'recalls.lotNumber' | translate }} {{ line.lotNumber }} }
+                            @if (line.serialNumber) { {{ 'barcodes.serial' | translate }} {{ line.serialNumber }} }
+                          </span>
+                        }
+                      </div>
+                    </td>
+                    <td class="inventory-numeric">{{ line.expectedQuantity }}</td>
+                    <td class="inventory-numeric">
+                      @if (cycleCount.status === 'InProgress' && permissionService.hasPermission('inventory:cycle-counts:write')) {
+                        <input
+                          pInputText
+                          type="number"
+                          class="cycle-count-detail__counted-input"
+                          [attr.aria-label]="'cycleCounts.detail.countedQuantity' | translate"
+                          [ngModel]="countedInputs()[line.id]"
+                          (ngModelChange)="onCountedChange(line.id, $event)"
+                          [ngModelOptions]="{ standalone: true }"
+                        />
+                      } @else {
+                        {{ line.countedQuantity ?? '&mdash;' }}
+                      }
+                    </td>
+                    <td
+                      class="inventory-numeric"
+                      [class.cycle-count-detail__variance--positive]="(line.variance ?? 0) > 0"
+                      [class.cycle-count-detail__variance--negative]="(line.variance ?? 0) < 0"
+                    >
+                      {{ line.variance ?? '&mdash;' }}
+                    </td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            </section>
+          </his-inventory-detail-page>
         </div>
 
         <div class="print-only">
@@ -191,14 +250,55 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
       } @else {
         <p>{{ 'common.loading' | translate }}</p>
       }
-    </gl-app-shell-layout>
+    </his-inventory-page>
+
+    <!-- Seeding turns a portal session into counted quantities. The location narrows the reads to
+         one reader's shelf; without it every read in the warehouse inside the window counts. -->
+    <his-inventory-form-dialog
+      [(visible)]="seedOpen"
+      [header]="'cycleCounts.rfid.seedTitle' | translate"
+      [saving]="actionInFlight()"
+      [submitDisabled]="seedForm.invalid"
+      [submitLabel]="'cycleCounts.rfid.seedSubmit' | translate"
+      [error]="seedError()"
+      (submitted)="submitSeed()"
+    >
+      <div [formGroup]="seedForm" class="cycle-count-detail__seed-form">
+        <p class="cycle-count-detail__hint">{{ 'cycleCounts.rfid.seedHint' | translate }}</p>
+
+        <gl-select
+          formControlName="locationId"
+          [label]="'cycleCounts.rfid.location' | translate"
+          [options]="locationOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [filter]="true"
+          filterBy="label"
+          [showClear]="true"
+          [placeholder]="'cycleCounts.rfid.wholeWarehouse' | translate"
+        />
+
+        <label class="inventory-field" for="cycle-count-seed-from">
+          {{ 'cycleCounts.rfid.windowFrom' | translate }} <span aria-hidden="true">*</span>
+          <p-datepicker inputId="cycle-count-seed-from" formControlName="from" [showTime]="true" [showIcon]="true" dateFormat="yy-mm-dd" />
+        </label>
+
+        <label class="inventory-field" for="cycle-count-seed-to">
+          {{ 'cycleCounts.rfid.windowTo' | translate }} <span aria-hidden="true">*</span>
+          <p-datepicker inputId="cycle-count-seed-to" formControlName="to" [showTime]="true" [showIcon]="true" dateFormat="yy-mm-dd" />
+        </label>
+      </div>
+    </his-inventory-form-dialog>
   `,
   styleUrl: './cycle-count-detail.page.scss',
 })
 export class CycleCountDetailPage {
   private readonly cycleCountService = inject(CycleCountService);
+  private readonly warehouseService = inject(WarehouseService);
+  private readonly formBuilder = inject(FormBuilder);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
 
@@ -213,6 +313,21 @@ export class CycleCountDetailPage {
   protected readonly loadError = signal<string | null>(null);
   protected readonly actionInFlight = signal(false);
   protected readonly countedInputs = signal<Record<string, number | null>>({});
+
+  protected readonly seedOpen = signal(false);
+  protected readonly seedError = signal<string | null>(null);
+  protected readonly rfidSeedResult = signal<RfidSeedResult | null>(null);
+  private readonly locations = signal<WarehouseLocation[]>([]);
+
+  protected readonly locationOptions = computed(() =>
+    this.locations().map((location) => ({ value: location.id, label: `${location.code} — ${location.name}` })),
+  );
+
+  protected readonly seedForm = this.formBuilder.group({
+    locationId: this.formBuilder.control<string | null>(null),
+    from: this.formBuilder.control<Date | null>(null, Validators.required),
+    to: this.formBuilder.control<Date | null>(null, Validators.required),
+  });
 
   protected readonly lineRows = computed<CycleCountLine[]>(() => this.cycleCount()?.lines ?? []);
 
@@ -248,8 +363,133 @@ export class CycleCountDetailPage {
     return `${this.translate.instant('cycleCounts.detail.printTitlePrefix')} ${cycleCount.number}`;
   }
 
+  /** How much of the sheet is done, so the header can say so rather than only the disabled button. */
+  protected readonly countedCount = computed(
+    () => this.lineRows().filter((line) => line.countedQuantity !== null && line.countedQuantity !== undefined).length,
+  );
+
+  /**
+   * Counting has one shape: start it, save as you go, complete when every line is done.
+   *
+   * The page previously showed five buttons at once on an in-progress count, two of them filled --
+   * a primary Save and a green Complete -- so the two most consequential actions on the screen
+   * competed with each other, with Cancel beside them. Save is the thing a counter does repeatedly
+   * and Complete is the thing they do once, so Save is the secondary and Complete the primary.
+   */
+  protected readonly actions = computed<RecordActions>(() => {
+    const cycleCount = this.cycleCount();
+
+    if (!cycleCount) {
+      return { primary: null, overflow: [] };
+    }
+
+    const busy = this.actionInFlight();
+    const canWrite = this.permissionService.hasPermission('inventory:cycle-counts:write');
+
+    const print = {
+      label: this.translate.instant('cycleCounts.detail.printCountSheet'),
+      icon: 'pi pi-print',
+      command: () => this.print(),
+    };
+
+    const cancel = {
+      label: this.translate.instant('common.cancel'),
+      icon: 'pi pi-times',
+      styleClass: 'inventory-menu-item--danger',
+      command: () => this.cancel(),
+    };
+
+    if (cycleCount.status === 'Planned' && canWrite) {
+      return {
+        primary: { labelKey: 'cycleCounts.detail.startCount', icon: 'pi pi-play', busy, run: () => this.start() },
+        overflow: [print, cancel],
+      };
+    }
+
+    if (cycleCount.status === 'InProgress' && canWrite) {
+      const seedFromRfid = {
+        label: this.translate.instant('cycleCounts.rfid.seedAction'),
+        icon: 'pi pi-wifi',
+        command: () => this.openSeed(),
+      };
+
+      // The handheld layout of this sheet: scan every unit on the shelf (HIS-038).
+      const countWithScanner = {
+        label: this.translate.instant('scanner.openCount'),
+        icon: 'pi pi-barcode',
+        command: () => this.router.navigate(['/cycle-counts', cycleCount.id, 'scan']),
+      };
+
+      return {
+        primary: this.allLinesCounted()
+          ? { labelKey: 'cycleCounts.detail.completeCount', icon: 'pi pi-check', busy, run: () => this.complete() }
+          : null,
+        secondary: this.hasUnsavedChanges()
+          ? { labelKey: 'cycleCounts.detail.saveCounts', icon: 'pi pi-save', busy, run: () => this.saveCounts() }
+          : undefined,
+        overflow: [countWithScanner, seedFromRfid, print, cancel],
+      };
+    }
+
+    return { primary: null, overflow: [print] };
+  });
+
   protected print(): void {
     window.print();
+  }
+
+  protected openSeed(): void {
+    const cycleCount = this.cycleCount();
+
+    if (!cycleCount) {
+      return;
+    }
+
+    // Default to the last hour: a portal session is short, and a window that starts last week
+    // would count trolley traffic that has since left the room.
+    const now = new Date();
+    this.seedForm.reset({ locationId: null, from: new Date(now.getTime() - 60 * 60 * 1000), to: now });
+    this.seedError.set(null);
+    this.seedOpen.set(true);
+
+    if (this.locations().length === 0) {
+      this.warehouseService.listLocations(cycleCount.warehouseId).subscribe({
+        next: (locations) => this.locations.set(locations),
+        error: () => this.locations.set([]),
+      });
+    }
+  }
+
+  protected submitSeed(): void {
+    const id = this.id;
+    const { locationId, from, to } = this.seedForm.getRawValue();
+
+    if (!id || this.seedForm.invalid || !from || !to) {
+      return;
+    }
+
+    if (to <= from) {
+      this.seedError.set(this.translate.instant('cycleCounts.rfid.windowOrderError'));
+      return;
+    }
+
+    this.actionInFlight.set(true);
+    this.seedError.set(null);
+
+    this.cycleCountService.seedFromRfidReads(id, { locationId, from: from.toISOString(), to: to.toISOString() }).subscribe({
+      next: (result) => {
+        this.rfidSeedResult.set(result);
+        this.seedOpen.set(false);
+        this.toastService.success(
+          this.translate.instant('cycleCounts.rfid.seededToast', { tags: result.tagsMatched, exceptions: result.exceptions.length }),
+        );
+        this.load(id);
+      },
+      error: (error: { error?: { detail?: string } }) => {
+        this.seedError.set(error.error?.detail ?? this.translate.instant('cycleCounts.rfid.seedError'));
+        this.actionInFlight.set(false);
+      },
+    });
   }
 
   protected retry(): void {

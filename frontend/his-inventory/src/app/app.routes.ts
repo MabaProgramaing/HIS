@@ -8,152 +8,325 @@ export const appRoutes: Route[] = [
     data: { permission: 'module:inventory' },
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
-      { path: 'dashboard', loadComponent: () => import('./dashboard/dashboard.page').then((m) => m.DashboardPage) },
-      { path: 'items', loadComponent: () => import('./items/item-list.page').then((m) => m.ItemListPage) },
-      { path: 'items/new', loadComponent: () => import('./items/item-form.page').then((m) => m.ItemFormPage) },
-      { path: 'items/:id', loadComponent: () => import('./items/item-form.page').then((m) => m.ItemFormPage) },
       {
-        path: 'items/:itemId/movement-analysis',
-        loadComponent: () =>
-          import('./item-movement-analysis/item-movement-analysis.page').then((m) => m.ItemMovementAnalysisPage),
+        path: 'dashboard',
+        loadChildren: () =>
+          import('./routes/dashboard.routes').then((m) => m.DASHBOARD_ROUTES),
+      },
+      {
+        path: 'items',
+        loadChildren: () =>
+          import('./routes/items.routes').then((m) => m.ITEMS_ROUTES),
       },
       {
         path: 'item-master-data',
-        loadComponent: () => import('./item-master-data/item-master-data.page').then((m) => m.ItemMasterDataPage),
+        loadChildren: () =>
+          import('./routes/item-master-data.routes').then(
+            (m) => m.ITEM_MASTER_DATA_ROUTES,
+          ),
       },
       {
         path: 'warehouses',
-        loadComponent: () => import('./warehouses/warehouse-list.page').then((m) => m.WarehouseListPage),
+        loadChildren: () =>
+          import('./routes/warehouses.routes').then((m) => m.WAREHOUSES_ROUTES),
       },
-      { path: 'ledger', loadComponent: () => import('./ledger/ledger.page').then((m) => m.LedgerPage) },
-      { path: 'issues', loadComponent: () => import('./issues/issues-list.page').then((m) => m.IssuesListPage) },
       {
-        path: 'issues/new',
-        loadComponent: () => import('./issues/issue-stock-form.page').then((m) => m.IssueStockFormPage),
+        path: 'ledger',
+        loadChildren: () =>
+          import('./routes/ledger.routes').then((m) => m.LEDGER_ROUTES),
+      },
+      {
+        path: 'issues',
+        loadChildren: () =>
+          import('./routes/issues.routes').then((m) => m.ISSUES_ROUTES),
       },
       {
         path: 'stock-overview',
-        loadComponent: () => import('./stock-overview/stock-overview.page').then((m) => m.StockOverviewPage),
+        loadChildren: () =>
+          import('./routes/stock-overview.routes').then(
+            (m) => m.STOCK_OVERVIEW_ROUTES,
+          ),
       },
       {
         path: 'warehouse-shortages',
-        loadComponent: () =>
-          import('./warehouse-shortages/warehouse-shortages.page').then((m) => m.WarehouseShortagesPage),
+        loadChildren: () =>
+          import('./routes/warehouse-shortages.routes').then(
+            (m) => m.WAREHOUSE_SHORTAGES_ROUTES,
+          ),
       },
       {
         path: 'expiring-stock',
-        loadComponent: () =>
-          import('./expiring-stock/expiring-stock.page').then((m) => m.ExpiringStockPage),
+        loadChildren: () =>
+          import('./routes/expiring-stock.routes').then(
+            (m) => m.EXPIRING_STOCK_ROUTES,
+          ),
       },
       {
         path: 'stock-valuation',
-        loadComponent: () =>
-          import('./stock-valuation/stock-valuation.page').then((m) => m.StockValuationPage),
+        loadChildren: () =>
+          import('./routes/stock-valuation.routes').then(
+            (m) => m.STOCK_VALUATION_ROUTES,
+          ),
       },
       {
         path: 'goods-receipts',
-        loadComponent: () =>
-          import('./goods-receipts/goods-receipt-list.page').then((m) => m.GoodsReceiptListPage),
+        loadChildren: () =>
+          import('./routes/goods-receipts.routes').then(
+            (m) => m.GOODS_RECEIPTS_ROUTES,
+          ),
+      },
+      {
+        path: 'quality-inspections',
+        loadChildren: () =>
+          import('./routes/quality-inspections.routes').then(
+            (m) => m.QUALITY_INSPECTIONS_ROUTES,
+          ),
+      },
+      {
+        path: 'quarantine',
+        loadChildren: () =>
+          import('./routes/quarantine.routes').then((m) => m.QUARANTINE_ROUTES),
+      },
+      {
+        path: 'supplier-returns',
+        loadChildren: () =>
+          import('./routes/supplier-returns.routes').then(
+            (m) => m.SUPPLIER_RETURNS_ROUTES,
+          ),
+      },
+      {
+        path: 'department-requisitions',
+        loadChildren: () =>
+          import('./routes/department-requisitions.routes').then(
+            (m) => m.DEPARTMENT_REQUISITIONS_ROUTES,
+          ),
+      },
+      {
+        path: 'pick-lists',
+        loadChildren: () =>
+          import('./routes/pick-lists.routes').then((m) => m.PICK_LISTS_ROUTES),
+      },
+      {
+        path: 'consumption-report',
+        loadChildren: () =>
+          import('./routes/consumption-report.routes').then(
+            (m) => m.CONSUMPTION_REPORT_ROUTES,
+          ),
+      },
+      {
+        path: 'trace',
+        loadChildren: () =>
+          import('./routes/trace.routes').then((m) => m.TRACE_ROUTES),
+      },
+      {
+        path: 'procedure-templates',
+        loadChildren: () =>
+          import('./routes/procedure-templates.routes').then(
+            (m) => m.PROCEDURE_TEMPLATES_ROUTES,
+          ),
+      },
+      {
+        path: 'picking-policies',
+        loadChildren: () =>
+          import('./routes/picking-policies.routes').then(
+            (m) => m.PICKING_POLICIES_ROUTES,
+          ),
+      },
+      {
+        path: 'stock-transfers',
+        loadChildren: () =>
+          import('./routes/stock-transfers.routes').then(
+            (m) => m.STOCK_TRANSFERS_ROUTES,
+          ),
+      },
+      {
+        path: 'reservations',
+        loadChildren: () =>
+          import('./routes/reservations.routes').then(
+            (m) => m.RESERVATIONS_ROUTES,
+          ),
+      },
+      {
+        path: 'invoice-matching',
+        loadChildren: () =>
+          import('./routes/invoice-matching.routes').then(
+            (m) => m.INVOICE_MATCHING_ROUTES,
+          ),
       },
       {
         path: 'suppliers',
-        loadComponent: () => import('./suppliers/supplier-list.page').then((m) => m.SupplierListPage),
-      },
-      {
-        path: 'suppliers/:id/scorecard',
-        loadComponent: () => import('./suppliers/supplier-scorecard.page').then((m) => m.SupplierScorecardPage),
-      },
-      {
-        path: 'suppliers/:id/catalog',
-        loadComponent: () => import('./suppliers/supplier-catalog.page').then((m) => m.SupplierCatalogPage),
+        loadChildren: () =>
+          import('./routes/suppliers.routes').then((m) => m.SUPPLIERS_ROUTES),
       },
       {
         path: 'purchase-orders',
-        loadComponent: () =>
-          import('./purchase-orders/purchase-order-list.page').then((m) => m.PurchaseOrderListPage),
-      },
-      {
-        path: 'purchase-orders/new',
-        loadComponent: () =>
-          import('./purchase-orders/purchase-order-form.page').then((m) => m.PurchaseOrderFormPage),
-      },
-      {
-        path: 'purchase-orders/:id/edit',
-        loadComponent: () =>
-          import('./purchase-orders/purchase-order-form.page').then((m) => m.PurchaseOrderFormPage),
-      },
-      {
-        path: 'purchase-orders/:id',
-        loadComponent: () =>
-          import('./purchase-orders/purchase-order-detail.page').then((m) => m.PurchaseOrderDetailPage),
+        loadChildren: () =>
+          import('./routes/purchase-orders.routes').then(
+            (m) => m.PURCHASE_ORDERS_ROUTES,
+          ),
       },
       {
         path: 'warehouse-transfers',
-        loadComponent: () =>
-          import('./warehouse-transfers/warehouse-transfer-list.page').then((m) => m.WarehouseTransferListPage),
-      },
-      {
-        path: 'warehouse-transfers/new',
-        loadComponent: () =>
-          import('./warehouse-transfers/warehouse-transfer-form.page').then((m) => m.WarehouseTransferFormPage),
-      },
-      {
-        path: 'warehouse-transfers/:id',
-        loadComponent: () =>
-          import('./warehouse-transfers/warehouse-transfer-detail.page').then((m) => m.WarehouseTransferDetailPage),
+        loadChildren: () =>
+          import('./routes/warehouse-transfers.routes').then(
+            (m) => m.WAREHOUSE_TRANSFERS_ROUTES,
+          ),
       },
       {
         path: 'cycle-counts',
-        loadComponent: () => import('./cycle-counts/cycle-count-list.page').then((m) => m.CycleCountListPage),
-      },
-      {
-        path: 'cycle-counts/new',
-        loadComponent: () => import('./cycle-counts/cycle-count-form.page').then((m) => m.CycleCountFormPage),
-      },
-      {
-        path: 'cycle-counts/:id',
-        loadComponent: () => import('./cycle-counts/cycle-count-detail.page').then((m) => m.CycleCountDetailPage),
+        loadChildren: () =>
+          import('./routes/cycle-counts.routes').then(
+            (m) => m.CYCLE_COUNTS_ROUTES,
+          ),
       },
       {
         path: 'audit-log',
-        canActivate: [permissionGuard],
-        data: { permission: 'audit:log:read' },
-        loadComponent: () => import('./audit-log/audit-log.page').then((m) => m.AuditLogPage),
+        loadChildren: () =>
+          import('./routes/audit-log.routes').then((m) => m.AUDIT_LOG_ROUTES),
       },
       {
         path: 'integration',
-        canActivate: [permissionGuard],
-        data: { permission: 'inventory:integration:read' },
-        loadComponent: () =>
-          import('./integration/integration-diagnostics.page').then((m) => m.IntegrationDiagnosticsPage),
+        loadChildren: () =>
+          import('./routes/integration.routes').then(
+            (m) => m.INTEGRATION_ROUTES,
+          ),
       },
       {
         path: 'manufacturers',
-        loadComponent: () => import('./manufacturers/manufacturer-list.page').then((m) => m.ManufacturerListPage),
+        loadChildren: () =>
+          import('./routes/manufacturers.routes').then(
+            (m) => m.MANUFACTURERS_ROUTES,
+          ),
+      },
+      {
+        path: 'procurement/wizard',
+        canActivate: [permissionGuard],
+        data: { permission: 'inventory:rfqs:write' },
+        loadComponent: () => import('./procurement/procurement-wizard.page').then((m) => m.ProcurementWizardPage),
+      },
+      {
+        path: 'reports',
+        loadComponent: () => import('./reports/reports-hub.page').then((m) => m.ReportsHubPage),
+      },
+      {
+        path: 'notification-settings',
+        loadComponent: () =>
+          import('./notification-settings/notification-settings.page').then((m) => m.NotificationSettingsPage),
+      },
+      {
+        path: 'alert-rules',
+        loadChildren: () =>
+          import('./routes/alert-rules.routes').then(
+            (m) => m.ALERT_RULES_ROUTES,
+          ),
       },
       {
         path: 'adjustments',
-        loadComponent: () => import('./adjustments/adjustment-list.page').then((m) => m.AdjustmentListPage),
-      },
-      {
-        path: 'adjustments/new',
-        loadComponent: () => import('./adjustments/adjustment-form.page').then((m) => m.AdjustmentFormPage),
-      },
-      {
-        path: 'adjustments/:id',
-        loadComponent: () => import('./adjustments/adjustment-detail.page').then((m) => m.AdjustmentDetailPage),
+        loadChildren: () =>
+          import('./routes/adjustments.routes').then(
+            (m) => m.ADJUSTMENTS_ROUTES,
+          ),
       },
       {
         path: 'requisitions',
-        loadComponent: () => import('./requisitions/requisition-list.page').then((m) => m.RequisitionListPage),
+        loadChildren: () =>
+          import('./routes/requisitions.routes').then(
+            (m) => m.REQUISITIONS_ROUTES,
+          ),
       },
       {
-        path: 'requisitions/new',
-        loadComponent: () => import('./requisitions/requisition-form.page').then((m) => m.RequisitionFormPage),
+        path: 'returns',
+        loadChildren: () =>
+          import('./routes/returns.routes').then((m) => m.RETURNS_ROUTES),
       },
       {
-        path: 'requisitions/:id',
-        loadComponent: () => import('./requisitions/requisition-detail.page').then((m) => m.RequisitionDetailPage),
+        path: 'asns',
+        loadChildren: () =>
+          import('./routes/asns.routes').then((m) => m.ASNS_ROUTES),
+      },
+      {
+        path: 'disposals',
+        loadChildren: () =>
+          import('./routes/disposals.routes').then((m) => m.DISPOSALS_ROUTES),
+      },
+      {
+        path: 'recalls',
+        loadChildren: () =>
+          import('./routes/recalls.routes').then((m) => m.RECALLS_ROUTES),
+      },
+      {
+        path: 'consignment',
+        loadChildren: () =>
+          import('./routes/consignment.routes').then(
+            (m) => m.CONSIGNMENT_ROUTES,
+          ),
+      },
+      {
+        path: 'replenishment',
+        loadChildren: () =>
+          import('./routes/replenishment.routes').then(
+            (m) => m.REPLENISHMENT_ROUTES,
+          ),
+      },
+      {
+        path: 'classification',
+        loadChildren: () =>
+          import('./routes/classification.routes').then(
+            (m) => m.CLASSIFICATION_ROUTES,
+          ),
+      },
+      {
+        path: 'supplier-contracts',
+        loadChildren: () =>
+          import('./routes/supplier-contracts.routes').then(
+            (m) => m.SUPPLIER_CONTRACTS_ROUTES,
+          ),
+      },
+      {
+        path: 'supplier-scorecards',
+        loadChildren: () =>
+          import('./routes/supplier-scorecards.routes').then(
+            (m) => m.SUPPLIER_SCORECARDS_ROUTES,
+          ),
+      },
+      {
+        path: 'spec-reports',
+        loadChildren: () =>
+          import('./routes/spec-reports.routes').then(
+            (m) => m.SPEC_REPORTS_ROUTES,
+          ),
+      },
+      {
+        path: 'analytics',
+        loadChildren: () =>
+          import('./routes/analytics.routes').then((m) => m.ANALYTICS_ROUTES),
+      },
+      {
+        path: 'barcodes',
+        loadChildren: () =>
+          import('./routes/barcodes.routes').then((m) => m.BARCODES_ROUTES),
+      },
+      {
+        path: 'rfid',
+        loadChildren: () =>
+          import('./routes/rfid.routes').then((m) => m.RFID_ROUTES),
+      },
+      {
+        path: 'cold-chain',
+        loadChildren: () =>
+          import('./routes/cold-chain.routes').then((m) => m.COLD_CHAIN_ROUTES),
+      },
+      {
+        path: 'rfqs',
+        loadChildren: () =>
+          import('./routes/rfqs.routes').then((m) => m.RFQS_ROUTES),
+      },
+      {
+        // Last, and inside the module frame: a wrong URL should still show the nav it was typed
+        // into, rather than a blank page that reads as a screen which failed to load.
+        path: '**',
+        loadComponent: () =>
+          import('./shared/not-found.page').then((m) => m.NotFoundPage),
       },
     ],
   },

@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -26,7 +27,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-encounters-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     ReactiveFormsModule,
     ButtonComponent,
     InputComponent,
@@ -40,34 +41,55 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
   ],
   template: `
     <div class="encounters-tab">
-      <his-emr-section heading="Current encounter">
+      <his-emr-section [heading]="'emr.s.currentEncounter' | translate">
         @if (canWrite()) {
           <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
-            {{ formOpen() ? 'Cancel' : 'Open encounter' }}
+            {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.openEncounter2' | translate) }}
           </gl-button>
         }
 
         @if (formOpen()) {
           <form class="encounters-tab__inline-form" [formGroup]="form" (ngSubmit)="openEncounter()">
             <label class="encounters-tab__field" for="encounters-tab-type">
-              Type
+              {{ 'emr.s.type' | translate }}
               <p-select inputId="encounters-tab-type" formControlName="encounterType" [options]="encounterTypeOptions" />
             </label>
-            <gl-input label="Reason" formControlName="reason" />
-            <gl-input label="Chief Complaint" formControlName="chiefComplaint" />
-            <gl-input label="Facility" formControlName="facility" />
-            <gl-input label="Department" formControlName="department" />
-            <gl-button [loading]="opening()" [disabled]="form.invalid" (pressed)="openEncounter()">Open Encounter</gl-button>
+            <his-emr-clinical-lookup
+              [source]="departmentSource"
+              [label]="'emr.s.department' | translate"
+              [item]="department()"
+              (itemChange)="changeDepartment($event)"
+            />
+            @if (reasonSource(); as source) {
+              <his-emr-clinical-lookup
+                [source]="source"
+                [label]="'emr.s.reason' | translate"
+                [required]="true"
+                [item]="reason()"
+                (itemChange)="reason.set($event)"
+              />
+            } @else {
+              <p class="encounters-tab__meta">{{ 'emr.s.chooseDepartmentFirst' | translate }}</p>
+            }
+            <his-emr-clinical-lookup
+              [source]="facilitySource"
+              [label]="'emr.s.facility' | translate"
+              [required]="true"
+              [item]="facility()"
+              (itemChange)="facility.set($event)"
+            />
+            <gl-input [label]="'emr.s.chiefComplaint' | translate" formControlName="chiefComplaint" />
+            <gl-button [loading]="opening()" [disabled]="!canOpen()" (pressed)="openEncounter()">{{ 'emr.s.openEncounter' | translate }}</gl-button>
           </form>
         }
 
         @if (loading() && encounters().length === 0) {
-          <p class="encounters-tab__meta">Loading encounters…</p>
+          <p class="encounters-tab__meta">{{ 'emr.s.loadingEncounters' | translate }}</p>
         } @else if (openEncounters().length === 0) {
           <his-emr-empty
-            message="No open encounter."
+            [message]="'emr.s.noOpenEncounter' | translate"
             hint="Clinical documentation, orders and prescriptions all attach to an encounter — open one before documenting."
-            [actionLabel]="canWrite() && !formOpen() ? 'Open encounter' : null"
+            [actionLabel]="canWrite() && !formOpen() ? ('emr.s.openEncounter2' | translate) : null"
             (action)="formOpen.set(true)"
           />
         } @else {
@@ -87,11 +109,11 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
               </dl>
               @if (canWrite()) {
                 <div class="encounters-tab__actions">
-                  <gl-button variant="secondary" (pressed)="complete(encounter)">Complete</gl-button>
+                  <gl-button variant="secondary" (pressed)="complete(encounter)">{{ 'emr.s.complete' | translate }}</gl-button>
                   @if (encounter.encounterType === 'Inpatient') {
-                    <gl-button variant="secondary" (pressed)="openTransferForm(encounter)">Transfer</gl-button>
+                    <gl-button variant="secondary" (pressed)="openTransferForm(encounter)">{{ 'emr.s.transfer' | translate }}</gl-button>
                   }
-                  <gl-button variant="danger" (pressed)="openCancelForm(encounter)">Cancel</gl-button>
+                  <gl-button variant="danger" (pressed)="openCancelForm(encounter)">{{ 'emr.s.cancel' | translate }}</gl-button>
                 </div>
               }
             </div>
@@ -99,21 +121,21 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         }
       </his-emr-section>
 
-      <his-emr-section heading="Encounter history" [count]="pastEncounters().length">
+      <his-emr-section [heading]="'emr.s.encounterHistory' | translate" [count]="pastEncounters().length">
         @if (pastEncounters().length === 0) {
-          <his-emr-empty message="No previous encounters recorded." />
+          <his-emr-empty [message]="'emr.s.noPreviousEncountersRecorded' | translate" />
         } @else {
           <p-table [value]="pastEncounters()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Date</th>
-                <th>Type</th>
-                <th>Department</th>
-                <th>Provider</th>
-                <th>Reason</th>
-                <th>Chief complaint</th>
-                <th>Disposition</th>
-                <th>Status</th>
+                <th>{{ 'emr.s.date' | translate }}</th>
+                <th>{{ 'emr.s.type' | translate }}</th>
+                <th>{{ 'emr.s.department' | translate }}</th>
+                <th>{{ 'emr.s.provider' | translate }}</th>
+                <th>{{ 'emr.s.reason' | translate }}</th>
+                <th>{{ 'emr.s.chiefComplaint2' | translate }}</th>
+                <th>{{ 'emr.s.disposition' | translate }}</th>
+                <th>{{ 'emr.s.status' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-encounter>
@@ -130,7 +152,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             </ng-template>
           </p-table>
           @if (hasMore()) {
-            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older encounters</gl-button>
+            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">{{ 'emr.s.loadOlderEncounters' | translate }}</gl-button>
           }
         }
       </his-emr-section>
@@ -140,18 +162,16 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           <form class="encounters-tab__inline-form" [formGroup]="cancelForm" (ngSubmit)="submitCancel(encounter.id)">
             <his-emr-clinical-lookup
               [source]="cancelReasonSource"
-              label="Reason"
+              [label]="'emr.s.reason' | translate"
               [required]="true"
               [item]="cancelReasonItem()"
               (itemChange)="cancelReasonItem.set($event)"
             />
             @if (!cancelReasonItem()) {
-              <gl-input label="Reason (other — free text)" formControlName="reason" />
+              <gl-input [label]="'emr.s.reasonOtherFreeText' | translate" formControlName="reason" />
             }
-            <gl-button variant="danger" [loading]="cancelling()" [disabled]="!canCancel()" (pressed)="submitCancel(encounter.id)">
-              Cancel encounter
-            </gl-button>
-            <gl-button variant="secondary" (pressed)="cancellingEncounter.set(null)">Keep encounter</gl-button>
+            <gl-button variant="danger" [loading]="cancelling()" [disabled]="!canCancel()" (pressed)="submitCancel(encounter.id)">{{ 'emr.s.cancelEncounter' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="cancellingEncounter.set(null)">{{ 'emr.s.keepEncounter' | translate }}</gl-button>
           </form>
         </his-emr-section>
       }
@@ -162,13 +182,11 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           [subtitle]="(encounter.department || 'Unassigned') + ' / ' + (encounter.location || 'Unassigned')"
         >
           <form class="encounters-tab__inline-form" [formGroup]="transferForm" (ngSubmit)="submitTransfer(encounter.id)">
-            <gl-input label="New Department" formControlName="department" />
-            <gl-input label="New Location" formControlName="location" />
-            <gl-input label="Reason" formControlName="reason" />
-            <gl-button [loading]="transferring()" [disabled]="transferForm.invalid" (pressed)="submitTransfer(encounter.id)">
-              Transfer
-            </gl-button>
-            <gl-button variant="secondary" (pressed)="transferringEncounter.set(null)">Cancel</gl-button>
+            <gl-input [label]="'emr.s.newDepartment' | translate" formControlName="department" />
+            <gl-input [label]="'emr.s.newLocation' | translate" formControlName="location" />
+            <gl-input [label]="'emr.s.reason' | translate" formControlName="reason" />
+            <gl-button [loading]="transferring()" [disabled]="transferForm.invalid" (pressed)="submitTransfer(encounter.id)">{{ 'emr.s.transfer' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="transferringEncounter.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
           </form>
         </his-emr-section>
       }
@@ -177,12 +195,12 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         <his-emr-section [heading]="'Complete encounter — ' + encounter.reason">
           <form class="encounters-tab__inline-form" [formGroup]="completeForm" (ngSubmit)="submitComplete(encounter.id)">
             <label class="encounters-tab__field" for="encounters-tab-disposition">
-              Disposition
+              {{ 'emr.s.disposition' | translate }}
               <p-select inputId="encounters-tab-disposition" formControlName="disposition" [options]="dispositionOptions" />
             </label>
-            <gl-input label="Disposition Notes" formControlName="dispositionNotes" />
-            <gl-button [loading]="completing()" (pressed)="submitComplete(encounter.id)">Complete Encounter</gl-button>
-            <gl-button variant="secondary" (pressed)="completingEncounter.set(null)">Cancel</gl-button>
+            <gl-input [label]="'emr.s.dispositionNotes' | translate" formControlName="dispositionNotes" />
+            <gl-button [loading]="completing()" (pressed)="submitComplete(encounter.id)">{{ 'emr.s.completeEncounter' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="completingEncounter.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
           </form>
         </his-emr-section>
       }
@@ -228,11 +246,34 @@ export class EncountersTabComponent implements OnInit {
 
   protected readonly form = this.formBuilder.nonNullable.group({
     encounterType: ['Outpatient' as EncounterType, Validators.required],
-    reason: ['', Validators.required],
     chiefComplaint: [''],
-    facility: ['', Validators.required],
-    department: [''],
   });
+
+  protected readonly department = signal<ClinicalLookupItem | null>(null);
+  protected readonly facility = signal<ClinicalLookupItem | null>(null);
+  protected readonly reason = signal<ClinicalLookupItem | null>(null);
+
+  protected readonly departmentSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'department' };
+  protected readonly facilitySource: ClinicalLookupSource = { kind: 'catalog', catalog: 'facility' };
+
+  /** Reasons for the chosen department only; there is no meaningful list before one is picked. */
+  protected readonly reasonSource = computed<ClinicalLookupSource | null>(() => {
+    const departmentCode = this.department()?.code;
+
+    return departmentCode
+      ? { kind: 'catalog', catalog: 'visit-reason', parentCode: departmentCode }
+      : null;
+  });
+
+  protected canOpen(): boolean {
+    return this.form.valid && this.facility() !== null && this.reason() !== null;
+  }
+
+  /** A reason belongs to one department, so it cannot survive a change of department. */
+  protected changeDepartment(department: ClinicalLookupItem | null): void {
+    this.department.set(department);
+    this.reason.set(null);
+  }
 
   protected readonly cancelForm = this.formBuilder.nonNullable.group({
     reason: [''],
@@ -258,7 +299,7 @@ export class EncountersTabComponent implements OnInit {
   }
 
   protected openEncounter(): void {
-    if (this.form.invalid) {
+    if (!this.canOpen()) {
       return;
     }
 
@@ -269,17 +310,24 @@ export class EncountersTabComponent implements OnInit {
       .open({
         patientId: this.patientId,
         encounterType: value.encounterType,
-        reason: value.reason,
-        facility: value.facility,
+        // Derived from the chosen catalog entry rather than typed, so the wording is controlled
+        // even while the encounter still stores the reason as text.
+        reason: this.reason()?.nameEn ?? '',
+        facility: this.facility()?.nameEn ?? '',
         chiefComplaint: value.chiefComplaint || null,
-        department: value.department || null,
+        facilityItemId: this.facility()?.id ?? null,
+        department: null,
+        departmentItemId: this.department()?.id ?? null,
         providerId: null,
         location: null,
       })
       .subscribe({
         next: () => {
           this.toastService.success('Encounter opened.');
-          this.form.reset({ encounterType: 'Outpatient', reason: '', chiefComplaint: '', facility: value.facility, department: '' });
+          // Facility and department are kept: the next encounter opened from this chart is almost
+          // always in the same place. The reason is not -- it is what changes per visit.
+          this.form.reset({ encounterType: 'Outpatient', chiefComplaint: '' });
+          this.reason.set(null);
           this.opening.set(false);
           this.formOpen.set(false);
           this.load(true);

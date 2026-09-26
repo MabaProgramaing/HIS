@@ -1,68 +1,68 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { ModuleNavComponent, ModuleNavItem } from '@greenland/his-shared';
+import { ModuleNavComponent, ModuleNavItem, PermissionService } from '@greenland/his-shared';
 import { TranslateService } from '@ngx-translate/core';
-import { InventoryAlertsService } from './inventory-alerts.service';
+import { INVENTORY_NAV_SECTIONS } from './inventory-nav.data';
+import { NavBadgeService } from './nav-badge.service';
 
 /**
- * Phase 36: Warehouse Shortages and Expiring Stock carry a live count badge sourced from
- * InventoryAlertsService (itself backed by the existing on-demand reports' cheap totalRows fields --
- * no new backend endpoint). The service fetches once per app session; this component just reads its
- * signals, so navigating between the ~27 pages that render this nav does not re-fetch each time.
+ * The inventory sidebar. The links and their sections live in `inventory-nav.data.ts`; this turns
+ * them into what `gl-module-nav` renders -- translated, permission-filtered, badged.
  *
- * Phase 39: nav labels are resolved via TranslateService.instant() rather than the `| translate`
- * pipe -- ModuleNavItem (shared with his-hr) takes a plain `label: string`, so the translation has
- * to happen here, in the `computed`, which re-runs whenever TranslateService's `currentLang` signal
- * changes (read via `.instant()` inside the computed body keeps it reactive to language switches).
+ * Badges come from NavBadgeService, one endpoint polled once a minute for the whole app, so a
+ * count is current rather than whatever it was at start-up, and the ~30 pages that render this
+ * nav do not each fetch anything.
+ *
+ * Labels are resolved via TranslateService.instant() rather than the `| translate` pipe --
+ * ModuleNavItem (shared with the other apps) takes a plain `label: string`, so the translation has
+ * to happen here, in the `computed`, which re-runs whenever `currentLang` changes.
  */
 @Component({
   selector: 'his-inventory-nav',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ModuleNavComponent],
-  template: `<gl-module-nav [items]="items()" />`,
+  template: `
+    <gl-module-nav
+      [items]="items()"
+      [searchPlaceholder]="searchText().placeholder"
+      [noResultsLabel]="searchText().noResults"
+      [clearLabel]="searchText().clear"
+    />
+  `,
 })
 export class InventoryNavComponent {
-  private readonly alertsService = inject(InventoryAlertsService);
+  private readonly badges = inject(NavBadgeService);
   private readonly translate = inject(TranslateService);
+  private readonly permissionService = inject(PermissionService);
 
-  private readonly staticItems: { key: string; icon: string; routerLink: string }[] = [
-    { key: 'nav.dashboard', icon: 'pi-home', routerLink: '/dashboard' },
-    { key: 'nav.items', icon: 'pi-box', routerLink: '/items' },
-    { key: 'nav.categoriesAndUom', icon: 'pi-tags', routerLink: '/item-master-data' },
-    { key: 'nav.warehouses', icon: 'pi-warehouse', routerLink: '/warehouses' },
-    { key: 'nav.suppliers', icon: 'pi-truck', routerLink: '/suppliers' },
-    { key: 'nav.manufacturers', icon: 'pi-building', routerLink: '/manufacturers' },
-    { key: 'nav.requisitions', icon: 'pi-file-edit', routerLink: '/requisitions' },
-    { key: 'nav.purchaseOrders', icon: 'pi-shopping-cart', routerLink: '/purchase-orders' },
-    { key: 'nav.goodsReceipts', icon: 'pi-inbox', routerLink: '/goods-receipts' },
-    { key: 'nav.warehouseTransfers', icon: 'pi-arrow-right-arrow-left', routerLink: '/warehouse-transfers' },
-    { key: 'nav.cycleCounts', icon: 'pi-list-check', routerLink: '/cycle-counts' },
-    { key: 'nav.adjustments', icon: 'pi-sliders-h', routerLink: '/adjustments' },
-    { key: 'nav.issues', icon: 'pi-arrow-up-right', routerLink: '/issues' },
-    { key: 'nav.stockOverview', icon: 'pi-chart-bar', routerLink: '/stock-overview' },
-    { key: 'nav.warehouseShortages', icon: 'pi-exclamation-triangle', routerLink: '/warehouse-shortages' },
-    { key: 'nav.expiringStock', icon: 'pi-calendar-times', routerLink: '/expiring-stock' },
-    { key: 'nav.stockValuation', icon: 'pi-wallet', routerLink: '/stock-valuation' },
-    { key: 'nav.ledger', icon: 'pi-book', routerLink: '/ledger' },
-    { key: 'nav.activityLog', icon: 'pi-history', routerLink: '/audit-log' },
-    { key: 'nav.integration', icon: 'pi-sync', routerLink: '/integration' },
-  ];
+  protected readonly searchText = computed(() => {
+    this.translate.currentLang();
+    return {
+      placeholder: this.translate.instant('nav.searchPlaceholder'),
+      noResults: this.translate.instant('nav.noResults'),
+      clear: this.translate.instant('nav.clearSearch'),
+    };
+  });
 
   protected readonly items = computed<ModuleNavItem[]>(() => {
-    // Reading currentLang() makes this computed re-run on language switch.
     this.translate.currentLang();
-    return this.staticItems.map((item) => {
-      const label = this.translate.instant(item.key);
-      if (item.routerLink === '/warehouse-shortages') {
-        return { label, icon: item.icon, routerLink: item.routerLink, badge: this.alertsService.shortageCount() || undefined };
-      }
-      if (item.routerLink === '/expiring-stock') {
-        return { label, icon: item.icon, routerLink: item.routerLink, badge: this.alertsService.expiringStockCount() || undefined };
-      }
-      return { label, icon: item.icon, routerLink: item.routerLink };
+    this.badges.counts();
+
+    // A section is filtered as a unit: the heading lands on whichever of its entries survives
+    // first, and a section whose entries are all hidden renders no heading at all.
+    return INVENTORY_NAV_SECTIONS.flatMap((section) => {
+      const visible = section.items.filter((item) => this.permissionService.hasPermission(item.permission));
+
+      return visible.map((item, index) => ({
+        label: this.translate.instant(item.key),
+        icon: item.icon,
+        routerLink: item.routerLink,
+        group: index === 0 ? this.translate.instant(section.groupKey) : undefined,
+        badge: item.badge ? this.badges.badge(item.badge) : undefined,
+      }));
     });
   });
 
   constructor() {
-    this.alertsService.ensureLoaded();
+    this.badges.ensurePolling();
   }
 }

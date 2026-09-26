@@ -1,0 +1,79 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/inventory-page' as page;
+
+// This folder had no stylesheet at all, so its three pages rendered unstyled.
+
+.rfqs__code {
+  font-weight: 600;
+}
+
+.rfqs__row {
+  @include layout.clickable-row;
+}
+
+.rfqs__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.rfq-form h1 {
+  margin: 0;
+  font-size: var(--gl-font-size-2xl);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.rfq-form__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.rfq-form__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+// Each line is its own bordered row: without it the line fields run into the ones above and below
+// and there is no way to see where one requested item ends and the next begins.
+.rfq-form__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-4);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+}
+
+.rfq-form__warning {
+  margin: 0;
+  color: var(--gl-color-warning);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 400;
+}
+
+.rfq-detail__comparison {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+}
+
+.rfq-detail__comparison-row {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+}
+
+
+// The per-line price cell in the capture-quotation dialog. Narrow on purpose: it holds a price, and
+// a full-width input in a table cell reads as a text field rather than a figure.
+.rfq-detail__price-input {
+  width: 8rem;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}

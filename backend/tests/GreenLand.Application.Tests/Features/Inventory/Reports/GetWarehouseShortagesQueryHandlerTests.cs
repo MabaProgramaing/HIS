@@ -8,7 +8,9 @@ namespace GreenLand.Application.Tests.Features.Inventory.Reports;
 
 public class GetWarehouseShortagesQueryHandlerTests : IDisposable
 {
-    private readonly SqliteInMemoryFixture _fixture = new();
+    // Postgres, not SQLite: the supplier-history fold takes MAX(CreatedAt), a DateTimeOffset aggregate the
+    // SQLite provider refuses to translate (HIS-036, the same move HIS-025 made for the RFID list).
+    private readonly PostgresFixture _fixture = new();
     private readonly Guid _categoryId;
     private readonly Guid _uomId;
     private readonly Guid _warehouseId;
@@ -37,16 +39,16 @@ public class GetWarehouseShortagesQueryHandlerTests : IDisposable
 
     private async Task PostReceiptAsync(Guid itemId, decimal quantity)
     {
-        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
-
-        var result = await handler.Handle(
-            new PostInventoryTransactionCommand(InventoryTransactionType.Receipt, itemId, _warehouseId, quantity, null, null, null),
-            CancellationToken.None);
+        // Through PostLedgerTransactionAsync, which wraps the post in a transaction the way
+        // TransactionBehavior does in production (HIS-181). Called directly, the handler took the
+        // inventory advisory lock outside a transaction and it protected nothing.
+        var result = await _fixture.PostLedgerTransactionAsync(
+            new PostInventoryTransactionCommand(InventoryTransactionType.Receipt, itemId, _warehouseId, quantity, null, null, null));
 
         Assert.True(result.IsSuccess);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_ItemBelowMinQuantity_ReportsShortage()
     {
         var item = Item.Create("LOW1", "Low Stock Item", _categoryId, _uomId, minQuantity: 10m);
@@ -67,7 +69,7 @@ public class GetWarehouseShortagesQueryHandlerTests : IDisposable
         Assert.Equal(7m, line.ShortageQuantity);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_ItemAboveMinQuantity_IsExcluded()
     {
         var item = Item.Create("OK1", "Well Stocked Item", _categoryId, _uomId, minQuantity: 10m);
@@ -82,7 +84,7 @@ public class GetWarehouseShortagesQueryHandlerTests : IDisposable
         Assert.Empty(result.Value.Lines);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_ItemWithoutMinQuantity_IsNeverReported()
     {
         var item = Item.Create("NOTHRESHOLD1", "No Threshold Item", _categoryId, _uomId);
@@ -95,7 +97,7 @@ public class GetWarehouseShortagesQueryHandlerTests : IDisposable
         Assert.Empty(result.Value.Lines);
     }
 
-    [Theory]
+    [RequiresPostgresTheory]
     [InlineData(0, ShortageSeverity.Critical)]
     [InlineData(2, ShortageSeverity.High)]
     [InlineData(4, ShortageSeverity.Medium)]
@@ -115,7 +117,7 @@ public class GetWarehouseShortagesQueryHandlerTests : IDisposable
         Assert.Equal(expectedSeverity, result.Value.Lines[0].Severity);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_SuggestsSupplierFromPurchaseHistory_MostRecentIsPrimary()
     {
         var item = Item.Create("SUG1", "Suggested Supplier Item", _categoryId, _uomId, minQuantity: 10m);
@@ -139,7 +141,7 @@ public class GetWarehouseShortagesQueryHandlerTests : IDisposable
         Assert.Equal(20m, suggestions[0].TotalQuantityOrdered);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_FilterByWarehouseId_OnlyReportsThatWarehouse()
     {
         var otherWarehouse = Warehouse.Create("WH2", "Warehouse Two");
@@ -158,7 +160,7 @@ public class GetWarehouseShortagesQueryHandlerTests : IDisposable
         Assert.Equal(_warehouseId, result.Value.Lines[0].WarehouseId);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_ItemWithThresholdAndNoTransactionsEver_ReportsAsCriticalInEveryActiveWarehouse()
     {
         var otherWarehouse = Warehouse.Create("WH2", "Warehouse Two");
@@ -179,7 +181,7 @@ public class GetWarehouseShortagesQueryHandlerTests : IDisposable
         });
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_ItemWithThresholdAndNoTransactionsEver_IgnoresInactiveWarehouses()
     {
         var inactiveWarehouse = Warehouse.Create("WH2", "Inactive Warehouse");
@@ -197,7 +199,7 @@ public class GetWarehouseShortagesQueryHandlerTests : IDisposable
         Assert.Equal(_warehouseId, result.Value.Lines[0].WarehouseId);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_SummaryCountsMatchLineSeverities()
     {
         var criticalItem = Item.Create("CRIT1", "Critical Item", _categoryId, _uomId, minQuantity: 10m);

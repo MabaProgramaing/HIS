@@ -22,7 +22,7 @@ public class SearchPatientsQueryHandlerTests : IDisposable
     [Fact]
     public async Task Handle_WithNoSearch_ReturnsAllPatients()
     {
-        var handler = new SearchPatientsQueryHandler(_fixture.DbContext);
+        var handler = new SearchPatientsQueryHandler(_fixture.DbContext, new FakeCurrentUserService(), new FakeAuditService());
 
         var result = await handler.Handle(new SearchPatientsQuery(null, null), CancellationToken.None);
 
@@ -33,7 +33,7 @@ public class SearchPatientsQueryHandlerTests : IDisposable
     [Fact]
     public async Task Handle_FiltersByLastName()
     {
-        var handler = new SearchPatientsQueryHandler(_fixture.DbContext);
+        var handler = new SearchPatientsQueryHandler(_fixture.DbContext, new FakeCurrentUserService(), new FakeAuditService());
 
         var result = await handler.Handle(new SearchPatientsQuery("Haddad", null), CancellationToken.None);
 
@@ -45,7 +45,7 @@ public class SearchPatientsQueryHandlerTests : IDisposable
     [Fact]
     public async Task Handle_WithPageSizeSmallerThanResults_SetsHasMoreAndCursor()
     {
-        var handler = new SearchPatientsQueryHandler(_fixture.DbContext);
+        var handler = new SearchPatientsQueryHandler(_fixture.DbContext, new FakeCurrentUserService(), new FakeAuditService());
 
         var result = await handler.Handle(new SearchPatientsQuery(null, null, PageSize: 2), CancellationToken.None);
 
@@ -58,7 +58,7 @@ public class SearchPatientsQueryHandlerTests : IDisposable
     [Fact]
     public async Task Handle_MatchesOnDateOfBirth()
     {
-        var handler = new SearchPatientsQueryHandler(_fixture.DbContext);
+        var handler = new SearchPatientsQueryHandler(_fixture.DbContext, new FakeCurrentUserService(), new FakeAuditService());
 
         var result = await handler.Handle(new SearchPatientsQuery("1988-01-01", null), CancellationToken.None);
 
@@ -89,7 +89,7 @@ public class SearchPatientsQueryHandlerTests : IDisposable
         _fixture.DbContext.SaveChanges();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var handler = new SearchPatientsQueryHandler(_fixture.DbContext);
+        var handler = new SearchPatientsQueryHandler(_fixture.DbContext, new FakeCurrentUserService(), new FakeAuditService());
 
         var result = await handler.Handle(new SearchPatientsQuery("Salim", null), CancellationToken.None);
 

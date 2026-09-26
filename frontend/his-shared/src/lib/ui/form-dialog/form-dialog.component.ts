@@ -12,7 +12,7 @@ import { ButtonComponent } from '../button/button.component';
  * Cancel/Save buttons, and the width the dialog opens at.
  *
  *   <gl-form-dialog [(visible)]="showCreate" header="New Cost Center" [saveDisabled]="form.invalid"
- *                    [saving]="creating()" (save)="onSave()" (cancel)="showCreate.set(false)">
+ *                    [saving]="creating()" (save)="onSave()" (cancelled)="showCreate.set(false)">
  *     <gl-input label="Code" ... />
  *     ...
  *   </gl-form-dialog>
@@ -56,17 +56,17 @@ export class FormDialogComponent {
 
   readonly visibleChange = output<boolean>();
   readonly save = output<void>();
-  readonly cancel = output<void>();
+  readonly cancelled = output<void>();
 
   protected onVisibleChange(value: boolean): void {
     this.visibleChange.emit(value);
     if (!value) {
-      this.cancel.emit();
+      this.cancelled.emit();
     }
   }
 
   protected onCancel(): void {
     this.visibleChange.emit(false);
-    this.cancel.emit();
+    this.cancelled.emit();
   }
 }

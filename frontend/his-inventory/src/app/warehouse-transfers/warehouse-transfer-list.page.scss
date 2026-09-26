@@ -1,43 +1,8 @@
 @use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../shared/inventory-page' as page;
 
-.warehouse-transfer-list {
-  @include page.shell;
-}
-
-.warehouse-transfer-list__header {
-  @include page.page-header;
-}
-
-.warehouse-transfer-list__subtitle {
-  @include page.page-subtitle;
-}
-
-.warehouse-transfer-list__filters {
-  @include page.filter-bar;
-
-  .warehouse-transfer-list__search {
-    flex: 1;
-    min-width: 16rem;
-
-    input {
-      width: 100%;
-    }
-  }
-}
-
-.warehouse-transfer-list__card {
-  @include page.card;
-  overflow: hidden;
-}
-
 .warehouse-transfer-list__row {
   @include layout.clickable-row;
-}
-
-.warehouse-transfer-list__load-more {
-  display: flex;
-  justify-content: center;
 }
 
 .inventory-empty {

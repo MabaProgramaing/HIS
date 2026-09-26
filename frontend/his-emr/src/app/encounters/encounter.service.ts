@@ -7,8 +7,10 @@ import { OpenEncounterBoardItem, Encounter, EncounterDispositionType, OpenEncoun
 export class EncounterService {
   private readonly apiClient = inject(ApiClient);
 
-  getOpenBoard(): Observable<OpenEncounterBoardItem[]> {
-    return this.apiClient.get<OpenEncounterBoardItem[]>('/emr/encounters/open-board');
+  getOpenBoard(departmentItemId: string | null = null): Observable<OpenEncounterBoardItem[]> {
+    return this.apiClient.get<OpenEncounterBoardItem[]>('/emr/encounters/open-board', {
+      departmentItemId: departmentItemId ?? undefined,
+    });
   }
 
   listForPatient(patientId: string, afterId: string | null, pageSize = 20): Observable<PaginatedResponse<Encounter>> {

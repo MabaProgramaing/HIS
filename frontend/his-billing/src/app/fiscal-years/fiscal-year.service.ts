@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { CreateFiscalPeriodRequest, CreateFiscalYearRequest, FiscalPeriod, FiscalYear } from './fiscal-year.models';
+import { CloseFiscalYearRequest, CreateFiscalPeriodRequest, CreateFiscalYearRequest, FiscalPeriod, FiscalYear } from './fiscal-year.models';
 
 @Injectable({ providedIn: 'root' })
 export class FiscalYearService {
@@ -15,8 +15,8 @@ export class FiscalYearService {
     return this.apiClient.post<{ id: string }>('/billing/fiscal-years', request, idempotencyKey);
   }
 
-  close(id: string): Observable<void> {
-    return this.apiClient.put<void>(`/billing/fiscal-years/${id}/close`, {});
+  close(id: string, request: CloseFiscalYearRequest): Observable<void> {
+    return this.apiClient.put<void>(`/billing/fiscal-years/${id}/close`, request);
   }
 
   lock(id: string): Observable<void> {

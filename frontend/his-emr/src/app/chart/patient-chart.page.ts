@@ -1,3 +1,5 @@
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { translateLabel } from '../shared/i18n.util';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -22,7 +24,8 @@ import { VitalSigns } from '../vital-signs/vital-signs.models';
 import { VitalSignsService } from '../vital-signs/vital-signs.service';
 import { PatientHeaderComponent } from './patient-header.component';
 import { PatientChartContext } from './patient-chart-context.models';
-import { CHART_GROUPS, ChartTab, groupForTab, isChartTab } from './chart-navigation';
+import { CHART_GROUPS, ChartTab, groupForTab, isChartTab, tabAppliesToSex } from './chart-navigation';
+import { clinicalAreaProfileFor } from './clinical-area-profile';
 import { OverviewTabComponent } from './tabs/overview-tab.component';
 import { EncountersTabComponent } from './tabs/encounters-tab.component';
 import { ProblemsTabComponent } from './tabs/problems-tab.component';
@@ -33,6 +36,7 @@ import { AnatomicalMapTabComponent } from './tabs/anatomical-map-tab.component';
 import { ClinicalNotesTabComponent } from './tabs/clinical-notes-tab.component';
 import { AllergiesTabComponent } from './tabs/allergies-tab.component';
 import { VitalsTabComponent } from './tabs/vitals-tab.component';
+import { GrowthTabComponent } from './tabs/growth-tab.component';
 import { AssessmentsTabComponent } from './tabs/assessments-tab.component';
 import { OrdersTabComponent } from './tabs/orders-tab.component';
 import { LabResultsTabComponent } from './tabs/lab-results-tab.component';
@@ -58,6 +62,9 @@ import { ConsentsTabComponent } from './tabs/consents-tab.component';
 import { FollowUpsTabComponent } from './tabs/follow-ups-tab.component';
 import { DischargeTabComponent } from './tabs/discharge-tab.component';
 import { TriageTabComponent } from './tabs/triage-tab.component';
+import { SurgeryTabComponent } from './tabs/surgery-tab.component';
+import { AccessLogTabComponent } from './tabs/access-log-tab.component';
+import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
 
 /**
  * The patient chart -- the clinician's workspace. The banner and its clinical context load first
@@ -67,7 +74,7 @@ import { TriageTabComponent } from './tabs/triage-tab.component';
 @Component({
   selector: 'his-emr-patient-chart-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     AppShellLayoutComponent,
     ButtonComponent,
     PrintableDocumentComponent,
@@ -84,6 +91,7 @@ import { TriageTabComponent } from './tabs/triage-tab.component';
     ClinicalNotesTabComponent,
     AllergiesTabComponent,
     VitalsTabComponent,
+    GrowthTabComponent,
     AssessmentsTabComponent,
     OrdersTabComponent,
     LabResultsTabComponent,
@@ -103,9 +111,12 @@ import { TriageTabComponent } from './tabs/triage-tab.component';
     AdmissionsTabComponent,
     MarTabComponent,
     ProceduresTabComponent,
+    SurgeryTabComponent,
     ImmunizationsTabComponent,
     DevicesTabComponent,
     ConsentsTabComponent,
+    AccessLogTabComponent,
+    CorrectionsTabComponent,
     FollowUpsTabComponent,
     DischargeTabComponent,
     TriageTabComponent,
@@ -140,7 +151,25 @@ import { TriageTabComponent } from './tabs/triage-tab.component';
                 </button>
               }
             </div>
-            <gl-button variant="secondary" [loading]="preparingSummary()" (pressed)="printSummary()">Print Summary</gl-button>
+            <div class="chart-nav__trailing">
+              @if (clinicalArea(); as area) {
+                <button
+                  type="button"
+                  class="chart-area"
+                  [class.chart-area--all]="showAllAreas()"
+                  [attr.aria-pressed]="!showAllAreas()"
+                  (click)="showAllAreas.set(!showAllAreas())"
+                >
+                  <span class="chart-area__name">{{ clinicalAreaLabel() }}</span>
+                  @if (showAllAreas()) {
+                    <span class="chart-area__hint">{{ 'emr.s.focusOnArea' | translate }}</span>
+                  } @else if (hiddenTabCount() > 0) {
+                    <span class="chart-area__hint">{{ 'emr.s.showAllAreas' | translate: { count: hiddenTabCount() } }}</span>
+                  }
+                </button>
+              }
+              <gl-button variant="secondary" [loading]="preparingSummary()" (pressed)="printSummary()">{{ 'emr.s.printSummary' | translate }}</gl-button>
+            </div>
           </nav>
 
           <nav class="chart-nav__tabs" aria-label="Chart sections">
@@ -172,7 +201,7 @@ import { TriageTabComponent } from './tabs/triage-tab.component';
                 <dd>{{ p.phoneNumber || '—' }}</dd>
               </dl>
 
-              <h2>Allergies</h2>
+              <h2>{{ 'emr.s.allergies' | translate }}</h2>
               @if (summaryAllergies().length === 0) {
                 <p>No known allergies recorded.</p>
               } @else {
@@ -183,7 +212,7 @@ import { TriageTabComponent } from './tabs/triage-tab.component';
                 </ul>
               }
 
-              <h2>Active Problems</h2>
+              <h2>{{ 'emr.s.activeProblems' | translate }}</h2>
               @if (summaryProblems().length === 0) {
                 <p>No active problems recorded.</p>
               } @else {
@@ -194,7 +223,7 @@ import { TriageTabComponent } from './tabs/triage-tab.component';
                 </ul>
               }
 
-              <h2>Active Medications</h2>
+              <h2>{{ 'emr.s.activeMedications' | translate }}</h2>
               @if (summaryMedications().length === 0) {
                 <p>No active medications.</p>
               } @else {
@@ -205,7 +234,7 @@ import { TriageTabComponent } from './tabs/triage-tab.component';
                 </ul>
               }
 
-              <h2>Latest Vital Signs</h2>
+              <h2>{{ 'emr.s.latestVitalSigns' | translate }}</h2>
               @if (summaryVitals(); as vitals) {
                 <ul>
                   @if (vitals.systolicBloodPressure !== null) {
@@ -265,6 +294,9 @@ import { TriageTabComponent } from './tabs/triage-tab.component';
               @case ('vitals') {
                 <his-emr-vitals-tab [patientId]="id" />
               }
+              @case ('growth') {
+                <his-emr-growth-tab [patientId]="id" />
+              }
               @case ('assessments') {
                 <his-emr-assessments-tab [patientId]="id" />
               }
@@ -314,10 +346,17 @@ import { TriageTabComponent } from './tabs/triage-tab.component';
                 <his-emr-admissions-tab [patientId]="id" />
               }
               @case ('mar') {
-                <his-emr-mar-tab [patientId]="id" [patientLabel]="patientLabel()" />
+                <his-emr-mar-tab [patientId]="id" [patientLabel]="patientLabel()" [patientMrn]="patient()?.mrn ?? ''" />
               }
               @case ('procedures') {
                 <his-emr-procedures-tab [patientId]="id" />
+              }
+              @case ('surgery') {
+                <his-emr-surgery-tab
+                  [patientId]="id"
+                  [patientMrnValue]="patient()?.mrn ?? ''"
+                  [patientLabelValue]="patientLabel()"
+                />
               }
               @case ('immunizations') {
                 <his-emr-immunizations-tab [patientId]="id" />
@@ -327,6 +366,12 @@ import { TriageTabComponent } from './tabs/triage-tab.component';
               }
               @case ('consents') {
                 <his-emr-consents-tab [patientId]="id" />
+              }
+              @case ('corrections') {
+                <his-emr-corrections-tab [patientId]="id" />
+              }
+              @case ('accessLog') {
+                <his-emr-access-log-tab [patientId]="id" />
               }
               @case ('followUps') {
                 <his-emr-follow-ups-tab [patientId]="id" />
@@ -372,13 +417,78 @@ export class PatientChartPage {
   protected readonly fullName = fullName;
   protected readonly calculateAge = calculateAge;
 
-  /** Clinical areas the signed-in user cannot read are removed, not merely disabled (spec §33). */
-  protected readonly groups = computed(() =>
-    CHART_GROUPS.map((group) => ({
+  private readonly translate = inject(TranslateService);
+
+  /**
+   * The clinical area of the encounter the patient is currently in, which decides how much of the
+   * chart is shown by default. Null means "no open encounter, no department on it, or a department
+   * with no profile" -- in all three the whole chart is shown.
+   */
+  protected readonly clinicalArea = computed(() =>
+    clinicalAreaProfileFor(this.chartContext()?.currentEncounter?.departmentCode));
+
+  /** Set by the clinician to see every area regardless of the department they are working in. */
+  protected readonly showAllAreas = signal(false);
+
+  /**
+   * Every tab the user is allowed to see here, before the clinical area narrows it down. Kept
+   * separate so the header can say how much the area profile is folding away.
+   */
+  private readonly permittedGroups = computed(() => {
+    this.translate.currentLang();
+
+    return CHART_GROUPS.map((group) => ({
       ...group,
-      tabs: group.tabs.filter((tab) => this.permissionService.hasPermission(tab.permission)),
-    })).filter((group) => group.tabs.length > 0),
-  );
+      label: translateLabel(this.translate, 'emr.tab', group.label),
+      tabs: group.tabs
+        .filter((tab) => this.permissionService.hasPermission(tab.permission))
+        .filter((tab) => tabAppliesToSex(tab, this.patient()?.biologicalSex ?? null))
+        .map((tab) => ({ ...tab, label: translateLabel(this.translate, 'emr.tab', tab.label) })),
+    })).filter((group) => group.tabs.length > 0);
+  });
+
+  /** Clinical areas the signed-in user cannot read are removed, not merely disabled (spec §33). */
+  protected readonly groups = computed(() => {
+    const permitted = this.permittedGroups();
+    const area = this.clinicalArea();
+
+    if (area === null || this.showAllAreas()) {
+      return permitted;
+    }
+
+    // The tab being read never disappears from under the clinician, even when the profile would
+    // not have led with it -- they navigated there deliberately.
+    const activeTab = this.activeTab();
+
+    return permitted
+      .map((group) => ({
+        ...group,
+        tabs: group.tabs.filter((tab) => area.tabs.has(tab.key) || tab.key === activeTab),
+      }))
+      .filter((group) => group.tabs.length > 0);
+  });
+
+  /** The department name in the reading language, for the chip that says what the chart is showing. */
+  protected readonly clinicalAreaLabel = computed(() => {
+    const encounter = this.chartContext()?.currentEncounter;
+
+    if (!encounter) {
+      return '';
+    }
+
+    return (this.translate.currentLang() === 'ar' ? encounter.departmentNameAr : encounter.departmentNameEn)
+      ?? encounter.departmentNameEn
+      ?? encounter.departmentCode
+      ?? '';
+  });
+
+  /** How many areas the department profile is currently folding away, for the header to declare. */
+  protected readonly hiddenTabCount = computed(() => {
+    const countTabs = (groups: readonly { tabs: readonly unknown[] }[]) =>
+      groups.reduce((total, group) => total + group.tabs.length, 0);
+
+    return countTabs(this.permittedGroups()) - countTabs(this.groups());
+  });
 
   protected readonly patientLabel = computed(() => {
     const patient = this.patient();

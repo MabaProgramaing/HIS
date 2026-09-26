@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.Constants;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Emr.Patients.DTOs;
@@ -12,10 +13,85 @@ namespace GreenLand.Application.Features.Emr.Patients.Queries.SearchPatients;
 /// hand -- MRN, national ID, passport, phone, either name spelling, or a date of birth -- and
 /// returns each hit with its current inpatient location and last encounter so the searcher can
 /// route the patient without opening the chart (Master EMR Spec §13).
-/// </summary>
-public sealed class SearchPatientsQueryHandler(IApplicationDbContext dbContext)
+///
+/// <para>
+/// <b>That last sentence is why this handler needed HIS-149 most.</b> It had eight <c>.Where</c>
+/// clauses and <b>none on <c>ConfidentialityLevel</c></b>, and it wrote <b>no audit event at all</b>
+/// -- so a patient classified <c>Sensitive</c> or <c>Restricted</c> came back here with their MRN,
+/// national ID, phone, date of birth <b>and their current ward and bed</b>, leaving no trace. For the
+/// case the classification exists for -- a staff member registered as a patient -- that is the whole
+/// leak, reachable by typing a surname.
+/// </para>
+///
+/// <para>
+/// Sensitive rows are now <b>redacted, not removed</b>: a patient who cannot be found is looked up
+/// another way, which is worse than a row that says "you may not see this". The port is
+/// <c>ListGrievancesQueryHandler</c> -- collect the restricted rows after the page materialises,
+/// redact them all when the caller lacks the tier, and write <b>one</b> audit event naming the ids
+/// when the caller holds it and therefore actually saw them.
+/// </para></summary>
+public sealed class SearchPatientsQueryHandler(
+    IApplicationDbContext dbContext, ICurrentUserService currentUser, IAuditService auditService)
     : IRequestHandler<SearchPatientsQuery, Result<CursorPagedResult<PatientSearchResultDto>>>
 {
+    /// <summary>
+    /// Narrows the search to patients who *have* something, rather than who are called something
+    /// (spec §13, §97). Each filter is a separate EXISTS against the clinical record so they
+    /// compose: an orthopaedics visit this month AND a coded leg fracture is one query, not two
+    /// screens and a manual intersection.
+    /// </summary>
+    private IQueryable<Patient> ApplyClinicalFilters(IQueryable<Patient> query, SearchPatientsQuery request)
+    {
+        if (request.DiagnosisDefinitionId is { } definitionId)
+        {
+            query = query.Where(p =>
+                dbContext.Problems.Any(problem =>
+                    problem.PatientId == p.Id && problem.DiagnosisDefinitionId == definitionId)
+                || dbContext.Diagnoses.Any(diagnosis =>
+                    diagnosis.PatientId == p.Id && diagnosis.DiagnosisDefinitionId == definitionId));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.ConditionSearch))
+        {
+            var condition = request.ConditionSearch.Trim();
+
+            query = query.Where(p =>
+                dbContext.Problems.Any(problem =>
+                    problem.PatientId == p.Id && problem.Description.Contains(condition))
+                || dbContext.Diagnoses.Any(diagnosis =>
+                    diagnosis.PatientId == p.Id && diagnosis.ClinicalText.Contains(condition)));
+        }
+
+        if (request.EncounterType is { } encounterType)
+        {
+            query = query.Where(p =>
+                dbContext.Encounters.Any(e => e.PatientId == p.Id && e.EncounterType == encounterType));
+        }
+
+        if (request.DepartmentItemId is { } departmentItemId)
+        {
+            query = query.Where(p =>
+                dbContext.Encounters.Any(e => e.PatientId == p.Id && e.DepartmentItemId == departmentItemId));
+        }
+
+        if (request.SeenSince is { } seenSince)
+        {
+            // Compared as a date on the server side: the column is a DateTimeOffset and the SQLite
+            // provider the tests run on cannot order or compare one in SQL.
+            var since = new DateTimeOffset(seenSince.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+
+            query = query.Where(p => dbContext.Encounters.Any(e => e.PatientId == p.Id && e.StartedAt >= since));
+        }
+
+        if (request.AdmittedOnly)
+        {
+            query = query.Where(p =>
+                dbContext.Admissions.Any(a => a.PatientId == p.Id && a.Status == AdmissionStatus.Active));
+        }
+
+        return query;
+    }
+
     public async Task<Result<CursorPagedResult<PatientSearchResultDto>>> Handle(
         SearchPatientsQuery request, CancellationToken cancellationToken)
     {
@@ -37,6 +113,8 @@ public sealed class SearchPatientsQueryHandler(IApplicationDbContext dbContext)
                 (p.SecondaryPhoneNumber != null && p.SecondaryPhoneNumber.Contains(search)) ||
                 (dateOfBirth != null && p.DateOfBirth == dateOfBirth));
         }
+
+        query = ApplyClinicalFilters(query, request);
 
         if (request.AfterId is not null)
         {
@@ -131,7 +209,44 @@ public sealed class SearchPatientsQueryHandler(IApplicationDbContext dbContext)
             })
             .ToList();
 
+        // The cursor is taken BEFORE redaction, off the Id, which redaction never touches -- paging must
+        // not depend on what this particular caller was allowed to see.
         var nextCursor = hasMore ? pageItems[^1].Id : (Guid?)null;
+
+        var confidentialItems = pageItems
+            .Where(p => p.ConfidentialityLevel != nameof(PatientConfidentialityLevel.Normal))
+            .ToList();
+
+        if (confidentialItems.Count > 0)
+        {
+            if (!currentUser.HasPermission(PatientDto.RestrictedPermissionCode))
+            {
+                pageItems = pageItems
+                    .Select(p => p.ConfidentialityLevel == nameof(PatientConfidentialityLevel.Normal)
+                        ? p
+                        : p.WithConfidentialFieldsRedacted())
+                    .ToList();
+            }
+            else
+            {
+                // One event for the page, naming the patients whose details were actually disclosed --
+                // ListGrievancesQueryHandler's shape. Deliberately NOT written when the rows were
+                // redacted: an audit trail of non-disclosures buries the disclosures inside it.
+                foreach (var item in confidentialItems)
+                {
+                    await auditService.RecordAsync(
+                        ClinicalAuditEventTypes.SensitivePatientChartAccessed,
+                        AuditResults.Success,
+                        actorUserId: currentUser.UserId,
+                        actorUsername: currentUser.Username,
+                        patientId: item.Id,
+                        entityType: nameof(Patient),
+                        entityId: item.Id,
+                        metadata: $"{{\"source\":\"SearchPatients\",\"confidentialityLevel\":\"{item.ConfidentialityLevel}\"}}",
+                        cancellationToken: cancellationToken);
+                }
+            }
+        }
 
         return Result.Success(new CursorPagedResult<PatientSearchResultDto>(pageItems, nextCursor));
     }

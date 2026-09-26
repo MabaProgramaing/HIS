@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { TableModule } from 'primeng/table';
 import { AppShellLayoutComponent } from '@greenland/his-shared';
@@ -22,7 +23,7 @@ export interface WorklistColumn<T> {
 @Component({
   selector: 'his-emr-worklist',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, EmrNavComponent, TableModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [TranslatePipe, AppShellLayoutComponent, EmrNavComponent, TableModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -38,9 +39,9 @@ export interface WorklistColumn<T> {
           <p class="worklist__hint">{{ hint() }}</p>
         }
 
-        <his-emr-section heading="Outstanding" [count]="loading() ? null : rows().length" [flush]="true">
+        <his-emr-section [heading]="'emr.s.outstanding' | translate" [count]="loading() ? null : rows().length" [flush]="true">
           @if (loading()) {
-            <p class="worklist__loading">Loading…</p>
+            <p class="worklist__loading">{{ 'emr.s.loading' | translate }}</p>
           } @else if (rows().length === 0) {
             <div class="worklist__empty">
               <his-emr-empty [message]="emptyMessage()" [hint]="emptyHint()" />

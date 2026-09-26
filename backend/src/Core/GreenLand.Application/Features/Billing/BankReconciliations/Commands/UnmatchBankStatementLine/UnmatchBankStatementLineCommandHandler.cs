@@ -12,7 +12,7 @@ public sealed class UnmatchBankStatementLineCommandHandler(IApplicationDbContext
     public async Task<Result> Handle(UnmatchBankStatementLineCommand request, CancellationToken cancellationToken)
     {
         var reconciliation = await dbContext.BankReconciliations
-            .Include(r => r.StatementLines)
+            .Include(r => r.StatementLines).ThenInclude(l => l.Matches)
             .FirstOrDefaultAsync(r => r.Id == request.BankReconciliationId, cancellationToken);
 
         if (reconciliation is null)

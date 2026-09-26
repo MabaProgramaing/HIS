@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.Behaviors;
 using GreenLand.Application.Common.Models;
 using Microsoft.AspNetCore.Mvc;
 
@@ -17,6 +18,8 @@ public static class ResultExtensions
 
         var statusCode = error.Type switch
         {
+            // An export past its row cap is "too big", not "wrong": the client should narrow, not fix.
+            _ when error.Code == ExportLimits.TooLargeCode => StatusCodes.Status413PayloadTooLarge,
             ErrorType.Validation => StatusCodes.Status400BadRequest,
             ErrorType.NotFound => StatusCodes.Status404NotFound,
             ErrorType.Conflict => StatusCodes.Status409Conflict,

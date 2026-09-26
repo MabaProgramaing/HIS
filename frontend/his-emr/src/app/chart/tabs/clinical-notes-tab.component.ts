@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -54,7 +55,7 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
 @Component({
   selector: 'his-emr-clinical-notes-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     ReactiveFormsModule,
     FormsModule,
     ButtonComponent,
@@ -74,16 +75,16 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
   template: `
     <div class="clinical-notes-tab">
       @if (outstandingNotes().length > 0) {
-        <his-emr-section heading="Awaiting completion or signature" [count]="outstandingNotes().length">
+        <his-emr-section [heading]="'emr.s.awaitingCompletionOrSignature' | translate" [count]="outstandingNotes().length">
           <p-table [value]="outstandingNotes()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Note</th>
-                <th>Type</th>
-                <th>Author</th>
-                <th>Authored</th>
-                <th>Status</th>
-                <th class="clinical-notes-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.note' | translate }}</th>
+                <th>{{ 'emr.s.type' | translate }}</th>
+                <th>{{ 'emr.s.author' | translate }}</th>
+                <th>{{ 'emr.s.authored' | translate }}</th>
+                <th>{{ 'emr.s.status' | translate }}</th>
+                <th class="clinical-notes-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-note>
@@ -94,7 +95,7 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
                 <td>{{ note.authoredAt | slice: 0 : 16 }}</td>
                 <td><his-emr-status-badge [value]="note.status" /></td>
                 <td class="clinical-notes-tab__actions-col">
-                  <gl-button variant="secondary" (pressed)="viewNote(note.id)">Open</gl-button>
+                  <gl-button variant="secondary" (pressed)="viewNote(note.id)">{{ 'emr.s.open' | translate }}</gl-button>
                 </td>
               </tr>
             </ng-template>
@@ -102,7 +103,7 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
         </his-emr-section>
       }
 
-      <his-emr-section heading="Clinical notes" [count]="loading() ? null : filteredNotes().length">
+      <his-emr-section [heading]="'emr.s.clinicalNotes' | translate" [count]="loading() ? null : filteredNotes().length">
         <div section-actions class="clinical-notes-tab__filters">
           <p-select
             [ngModel]="typeFilter()"
@@ -110,7 +111,7 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
             [options]="typeFilterOptions"
             optionLabel="label"
             optionValue="value"
-            placeholder="All types"
+            [placeholder]="'emr.s.allTypes' | translate"
           />
           <p-select
             [ngModel]="statusFilter()"
@@ -118,32 +119,32 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
             [options]="statusFilterOptions"
             optionLabel="label"
             optionValue="value"
-            placeholder="All statuses"
+            [placeholder]="'emr.s.allStatuses' | translate"
           />
           <gl-button variant="secondary" (pressed)="toggleEditor()">
-            {{ editorOpen() ? 'Close editor' : 'New note' }}
+            {{ editorOpen() ? ('emr.s.closeEditor' | translate) : ('emr.s.newNote' | translate) }}
           </gl-button>
         </div>
 
         @if (loading() && notes().length === 0) {
-          <p class="clinical-notes-tab__meta">Loading clinical notes…</p>
+          <p class="clinical-notes-tab__meta">{{ 'emr.s.loadingClinicalNotes' | translate }}</p>
         } @else if (filteredNotes().length === 0) {
           <his-emr-empty
             [message]="notes().length === 0 ? 'No clinical notes documented.' : 'No notes match the selected filters.'"
-            [actionLabel]="notes().length === 0 && !editorOpen() ? 'Write a note' : null"
+            [actionLabel]="notes().length === 0 && !editorOpen() ? ('emr.s.writeANote' | translate) : null"
             (action)="toggleEditor()"
           />
         } @else {
           <p-table [value]="filteredNotes()" styleClass="gl-dense" [rowHover]="true">
             <ng-template #header>
               <tr>
-                <th>Authored</th>
-                <th>Type</th>
-                <th>Title</th>
-                <th>Author</th>
-                <th>Encounter</th>
-                <th>Status</th>
-                <th class="clinical-notes-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.authored' | translate }}</th>
+                <th>{{ 'emr.s.type' | translate }}</th>
+                <th>{{ 'emr.s.title' | translate }}</th>
+                <th>{{ 'emr.s.author' | translate }}</th>
+                <th>{{ 'emr.s.encounter' | translate }}</th>
+                <th>{{ 'emr.s.status' | translate }}</th>
+                <th class="clinical-notes-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-note>
@@ -155,39 +156,39 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
                 <td class="clinical-notes-tab__meta">{{ encounterLabel(note.encounterId) }}</td>
                 <td><his-emr-status-badge [value]="note.status" /></td>
                 <td class="clinical-notes-tab__actions-col">
-                  <gl-button variant="secondary" (pressed)="viewNote(note.id)">Open</gl-button>
+                  <gl-button variant="secondary" (pressed)="viewNote(note.id)">{{ 'emr.s.open' | translate }}</gl-button>
                 </td>
               </tr>
             </ng-template>
           </p-table>
           @if (hasMore()) {
-            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older notes</gl-button>
+            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">{{ 'emr.s.loadOlderNotes' | translate }}</gl-button>
           }
         }
       </his-emr-section>
 
       @if (editorOpen()) {
-        <his-emr-section heading="New clinical note" subtitle="Saved as a draft until you complete and sign it">
+        <his-emr-section [heading]="'emr.s.newClinicalNote' | translate" [subtitle]="'emr.s.savedAsADraftUntilYouCompleteAndSignIt' | translate">
           @if (encounters().length === 0) {
             <p class="clinical-notes-tab__gap-notice">
-              A note belongs to an encounter. Open an encounter for this patient before documenting.
+              {{ 'emr.s.aNoteBelongsToAnEncounterOpenAnEncounterForT' | translate }}
             </p>
           } @else {
             <form class="clinical-notes-tab__inline-form" [formGroup]="draftForm" (ngSubmit)="createDraft()">
               <label class="clinical-notes-tab__field" for="clinical-notes-tab-encounter">
-                Encounter
+                {{ 'emr.s.encounter' | translate }}
                 <p-select
                   inputId="clinical-notes-tab-encounter"
                   formControlName="encounterId"
                   [options]="encounterOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select encounter..."
+                  [placeholder]="'emr.s.selectEncounter' | translate"
                 />
               </label>
 
               <label class="clinical-notes-tab__field" for="clinical-notes-tab-note-type">
-                Note Type
+                {{ 'emr.s.noteType' | translate }}
                 <p-select
                   inputId="clinical-notes-tab-note-type"
                   formControlName="noteType"
@@ -197,22 +198,22 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
               </label>
 
               <label class="clinical-notes-tab__field" for="clinical-notes-tab-template">
-                Template
+                {{ 'emr.s.template' | translate }}
                 <p-select
                   inputId="clinical-notes-tab-template"
                   formControlName="templateId"
                   [options]="templateOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Free-text (no template)"
+                  [placeholder]="'emr.s.freeTextNoTemplate' | translate"
                   (onChange)="onTemplateChange($event.value)"
                 />
               </label>
 
-              <gl-input label="Title" formControlName="title" />
+              <gl-input [label]="'emr.s.title' | translate" formControlName="title" />
 
               <label class="clinical-notes-tab__field">
-                Note Text
+                {{ 'emr.s.noteText' | translate }}
                 <textarea pTextarea formControlName="noteText" rows="8"></textarea>
               </label>
 
@@ -242,7 +243,7 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
                             [ngModel]="dynamicAnswers()[field.id] ?? null"
                             [ngModelOptions]="{ standalone: true }"
                             (ngModelChange)="setAnswer(field.id, $event)"
-                            placeholder="Select..."
+                            [placeholder]="'emr.s.select' | translate"
                           />
                         </label>
                       }
@@ -316,7 +317,7 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
                 </fieldset>
               }
 
-              <gl-button [loading]="creating()" [disabled]="draftForm.invalid" (pressed)="createDraft()">Save draft</gl-button>
+              <gl-button [loading]="creating()" [disabled]="draftForm.invalid" (pressed)="createDraft()">{{ 'emr.s.saveDraft' | translate }}</gl-button>
             </form>
           }
         </his-emr-section>
@@ -329,18 +330,18 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
         >
           <div section-actions class="clinical-notes-tab__detail-actions">
             <his-emr-status-badge [value]="note.status" />
-            <gl-button variant="secondary" (pressed)="selectedNote.set(null)">Close</gl-button>
+            <gl-button variant="secondary" (pressed)="selectedNote.set(null)">{{ 'emr.s.close' | translate }}</gl-button>
           </div>
 
           @if (editingDraft()) {
             <form class="clinical-notes-tab__inline-form" [formGroup]="editForm" (ngSubmit)="saveDraftEdit(note.id)">
-              <gl-input label="Title" formControlName="title" />
+              <gl-input [label]="'emr.s.title' | translate" formControlName="title" />
               <label class="clinical-notes-tab__field">
-                Note Text
+                {{ 'emr.s.noteText' | translate }}
                 <textarea pTextarea formControlName="noteText" rows="8"></textarea>
               </label>
-              <gl-button [loading]="savingEdit()" [disabled]="editForm.invalid" (pressed)="saveDraftEdit(note.id)">Save draft</gl-button>
-              <gl-button variant="secondary" (pressed)="cancelEdit()">Discard changes</gl-button>
+              <gl-button [loading]="savingEdit()" [disabled]="editForm.invalid" (pressed)="saveDraftEdit(note.id)">{{ 'emr.s.saveDraft' | translate }}</gl-button>
+              <gl-button variant="secondary" (pressed)="cancelEdit()">{{ 'emr.s.discardChanges' | translate }}</gl-button>
             </form>
           } @else {
             <p class="clinical-notes-tab__note-text">{{ note.noteText }}</p>
@@ -351,7 +352,7 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
           }
 
           @if (note.amendments.length > 0) {
-            <h3>Amendments</h3>
+            <h3>{{ 'emr.s.amendments' | translate }}</h3>
             <ul class="clinical-notes-tab__amendments">
               @for (amendment of note.amendments; track amendment.id) {
                 <li>
@@ -364,54 +365,52 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
 
           <div class="clinical-notes-tab__actions">
             @if (note.status === 'Draft' && !editingDraft()) {
-              <gl-button variant="secondary" (pressed)="startEditDraft(note)">Edit draft</gl-button>
-              <gl-button variant="secondary" [loading]="transitioning()" (pressed)="complete(note.id)">Complete</gl-button>
+              <gl-button variant="secondary" (pressed)="startEditDraft(note)">{{ 'emr.s.editDraft' | translate }}</gl-button>
+              <gl-button variant="secondary" [loading]="transitioning()" (pressed)="complete(note.id)">{{ 'emr.s.complete' | translate }}</gl-button>
             }
             @if (note.status === 'Completed' && canSign()) {
-              <gl-button [loading]="transitioning()" (pressed)="sign(note)">Sign note</gl-button>
+              <gl-button [loading]="transitioning()" (pressed)="sign(note)">{{ 'emr.s.signNote' | translate }}</gl-button>
             }
             @if (note.status === 'Signed' && canSign()) {
-              <gl-button [loading]="transitioning()" (pressed)="cosign(note.id)">Cosign</gl-button>
+              <gl-button [loading]="transitioning()" (pressed)="cosign(note.id)">{{ 'emr.s.cosign' | translate }}</gl-button>
             }
             @if (isFinalized(note.status)) {
-              <gl-button variant="secondary" (pressed)="openAmendForm()">Add addendum / correction</gl-button>
+              <gl-button variant="secondary" (pressed)="openAmendForm()">{{ 'emr.s.addAddendumCorrection' | translate }}</gl-button>
             }
             @if (note.status !== 'EnteredInError' && canSign()) {
-              <gl-button variant="danger" (pressed)="openEnteredInErrorForm()">Mark entered in error</gl-button>
+              <gl-button variant="danger" (pressed)="openEnteredInErrorForm()">{{ 'emr.s.markEnteredInError' | translate }}</gl-button>
             }
           </div>
 
           @if (isFinalized(note.status)) {
             <p class="clinical-notes-tab__meta">
-              This note is signed. It can no longer be edited — record changes as an addendum or correction.
+              {{ 'emr.s.thisNoteIsSignedItCanNoLongerBeEditedRecordC' | translate }}
             </p>
           }
 
           @if (amendingNote()) {
             <form class="clinical-notes-tab__inline-form" [formGroup]="amendForm" (ngSubmit)="submitAmend(note.id)">
               <label class="clinical-notes-tab__field" for="clinical-notes-tab-amendment-type">
-                Amendment Type
+                {{ 'emr.s.amendmentType' | translate }}
                 <p-select inputId="clinical-notes-tab-amendment-type" formControlName="amendmentType" [options]="amendmentTypeOptions" />
               </label>
-              <gl-input label="Amended Text" formControlName="amendedText" />
-              <gl-input label="Reason" formControlName="reason" />
-              <gl-button [loading]="transitioning()" [disabled]="amendForm.invalid" (pressed)="submitAmend(note.id)">Submit</gl-button>
-              <gl-button variant="secondary" (pressed)="amendingNote.set(false)">Cancel</gl-button>
+              <gl-input [label]="'emr.s.amendedText' | translate" formControlName="amendedText" />
+              <gl-input [label]="'emr.s.reason' | translate" formControlName="reason" />
+              <gl-button [loading]="transitioning()" [disabled]="amendForm.invalid" (pressed)="submitAmend(note.id)">{{ 'emr.s.submit' | translate }}</gl-button>
+              <gl-button variant="secondary" (pressed)="amendingNote.set(false)">{{ 'emr.s.cancel' | translate }}</gl-button>
             </form>
           }
 
           @if (markingEnteredInError()) {
             <form class="clinical-notes-tab__inline-form" [formGroup]="enteredInErrorForm" (ngSubmit)="submitEnteredInError(note.id)">
-              <gl-input label="Reason" formControlName="reason" />
+              <gl-input [label]="'emr.s.reason' | translate" formControlName="reason" />
               <gl-button
                 variant="danger"
                 [loading]="transitioning()"
                 [disabled]="enteredInErrorForm.invalid"
                 (pressed)="submitEnteredInError(note.id)"
-              >
-                Mark entered in error
-              </gl-button>
-              <gl-button variant="secondary" (pressed)="markingEnteredInError.set(false)">Cancel</gl-button>
+              >{{ 'emr.s.markEnteredInError' | translate }}</gl-button>
+              <gl-button variant="secondary" (pressed)="markingEnteredInError.set(false)">{{ 'emr.s.cancel' | translate }}</gl-button>
             </form>
           }
         </his-emr-section>

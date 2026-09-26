@@ -29,6 +29,11 @@ public sealed class MedicationDefinition : AuditableEntity
 
     public string? DefaultDoseUnitCode { get; private set; }
 
+    /// <summary>Therapeutic class ("therapeutic-class" catalog, policy §16); <see cref="TherapeuticClass"/> keeps the text snapshot.</summary>
+    public Guid? TherapeuticClassItemId { get; private set; }
+
+    public string? TherapeuticClass { get; private set; }
+
     public bool IsHighAlert { get; private set; }
 
     public bool IsControlled { get; private set; }
@@ -61,7 +66,9 @@ public sealed class MedicationDefinition : AuditableEntity
         bool isControlled = false,
         string? synonymsCsv = null,
         string? standardCode = null,
-        string? codingSystem = null)
+        string? codingSystem = null,
+        Guid? therapeuticClassItemId = null,
+        string? therapeuticClass = null)
     {
         if (string.IsNullOrWhiteSpace(code))
             throw new ArgumentException("Code is required.", nameof(code));
@@ -85,6 +92,8 @@ public sealed class MedicationDefinition : AuditableEntity
             SynonymsCsv = Trimmed(synonymsCsv),
             StandardCode = Trimmed(standardCode),
             CodingSystem = Trimmed(codingSystem),
+            TherapeuticClassItemId = therapeuticClassItemId,
+            TherapeuticClass = Trimmed(therapeuticClass),
             IsActive = true,
         };
     }
@@ -93,7 +102,8 @@ public sealed class MedicationDefinition : AuditableEntity
         string nameEn, string? nameAr, string? genericName, string? brandName, string? form,
         string? strength, string? defaultRouteCode, string? defaultDoseUnitCode,
         bool isHighAlert, bool isControlled, string? synonymsCsv,
-        string? standardCode, string? codingSystem, int displayOrder)
+        string? standardCode, string? codingSystem, int displayOrder,
+        Guid? therapeuticClassItemId = null, string? therapeuticClass = null)
     {
         if (string.IsNullOrWhiteSpace(nameEn))
             throw new ArgumentException("English name is required.", nameof(nameEn));
@@ -111,6 +121,8 @@ public sealed class MedicationDefinition : AuditableEntity
         SynonymsCsv = Trimmed(synonymsCsv);
         StandardCode = Trimmed(standardCode);
         CodingSystem = Trimmed(codingSystem);
+        TherapeuticClassItemId = therapeuticClassItemId;
+        TherapeuticClass = Trimmed(therapeuticClass);
         DisplayOrder = displayOrder;
     }
 

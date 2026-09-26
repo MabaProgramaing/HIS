@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.SupplierContracts;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -68,6 +69,13 @@ public sealed class CreatePurchaseOrderCommandHandler(
             purchaseOrder.AddLine(request.Lines[i].ItemId, effectiveQuantities[i], request.Lines[i].BonusQuantity, request.Lines[i].UnitCost);
 
         await unitOfWork.Repository<PurchaseOrder>().AddAsync(purchaseOrder, cancellationToken);
+
+        // Price the lines against any contract in force and flag the departures (spec §27.3). This
+        // never fails the order -- a buyer may have a good reason to pay off-contract, and the point
+        // is to surface it for review, not to refuse it.
+        await ContractPricingService.ApplyAsync(
+            dbContext, purchaseOrder, DateOnly.FromDateTime(DateTime.UtcNow), cancellationToken);
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success(purchaseOrder.Id);

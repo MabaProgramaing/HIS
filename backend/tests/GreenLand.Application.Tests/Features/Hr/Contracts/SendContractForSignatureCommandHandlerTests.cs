@@ -15,7 +15,7 @@ public sealed class SendContractForSignatureCommandHandlerTests : IDisposable
 
     private SendContractForSignatureCommandHandler CreateHandler() => new(_fixture.UnitOfWork);
 
-    private EmploymentContract SeedContract()
+    private EmploymentContract SeedContract(Action<EmploymentContract>? configure = null)
     {
         var organization = Organization.Create("ORG1", "GreenLand Health");
         var facility = Facility.Create(organization.Id, "FAC1", "Main Hospital", FacilityType.Hospital);
@@ -31,6 +31,10 @@ public sealed class SendContractForSignatureCommandHandlerTests : IDisposable
 
         var contract = EmploymentContract.Create(
             "CTR-SEND-1", employee.Id, position.Id, ContractType.Permanent, new DateOnly(2026, 1, 1), null, 3, 30, 5000m, null, null, null);
+
+        // The contract reaches the table in the state the test wants. Inserting it and then
+        // attaching a detached copy is the shape the child-insert guard refuses (HIS-104).
+        configure?.Invoke(contract);
 
         _fixture.DbContext.AddRange(organization, facility, jobFamily, job, orgUnit, position, employee, contract);
         _fixture.DbContext.SaveChanges();
@@ -55,11 +59,7 @@ public sealed class SendContractForSignatureCommandHandlerTests : IDisposable
     [Fact]
     public async Task Handle_AlreadyActiveContract_Fails()
     {
-        var contract = SeedContract();
-        contract.Activate();
-        _fixture.DbContext.EmploymentContracts.Update(contract);
-        await _fixture.DbContext.SaveChangesAsync();
-        _fixture.DbContext.ChangeTracker.Clear();
+        var contract = SeedContract(c => c.Activate());
 
         var result = await CreateHandler().Handle(new SendContractForSignatureCommand(contract.Id), CancellationToken.None);
 

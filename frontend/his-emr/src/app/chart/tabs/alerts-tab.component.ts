@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { TableModule } from 'primeng/table';
@@ -20,7 +21,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-alerts-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     ButtonComponent,
     TableModule,
     SlicePipe,
@@ -34,14 +35,14 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
   template: `
     <div class="alerts-tab">
       @if (activeCritical().length > 0) {
-        <his-emr-section heading="Critical alerts" [count]="activeCritical().length">
+        <his-emr-section [heading]="'emr.s.criticalAlerts' | translate" [count]="activeCritical().length">
           <p-table [value]="activeCritical()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Alert</th>
-                <th>Type</th>
-                <th>Raised</th>
-                <th class="alerts-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.alert' | translate }}</th>
+                <th>{{ 'emr.s.type' | translate }}</th>
+                <th>{{ 'emr.s.raised' | translate }}</th>
+                <th class="alerts-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-alert>
@@ -56,8 +57,8 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <td>{{ alert.createdAt | slice: 0 : 16 }}</td>
                 <td class="alerts-tab__actions-col">
                   @if (canWrite()) {
-                    <gl-button variant="secondary" (pressed)="acknowledge(alert)">Acknowledge</gl-button>
-                    <gl-button variant="danger" (pressed)="openOverrideForm(alert)">Override</gl-button>
+                    <gl-button variant="secondary" (pressed)="acknowledge(alert)">{{ 'emr.s.acknowledge' | translate }}</gl-button>
+                    <gl-button variant="danger" (pressed)="openOverrideForm(alert)">{{ 'emr.s.override' | translate }}</gl-button>
                   }
                 </td>
               </tr>
@@ -66,25 +67,24 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         </his-emr-section>
       }
 
-      <his-emr-section heading="Active alerts" [count]="loading() ? null : activeOther().length">
+      <his-emr-section [heading]="'emr.s.activeAlerts' | translate" [count]="loading() ? null : activeOther().length">
         <p class="alerts-tab__hint">
-          Alerts are raised by decision-support rule checks reacting to clinical events — no one creates one by hand.
-          The checks use naive text and duplicate matching and do not replace pharmacist or clinician review.
+          {{ 'emr.s.alertsAreRaisedByDecisionSupportRuleChecksRe' | translate }}
         </p>
 
         @if (loading() && alerts().length === 0) {
-          <p class="alerts-tab__meta">Loading alerts…</p>
+          <p class="alerts-tab__meta">{{ 'emr.s.loadingAlerts' | translate }}</p>
         } @else if (activeOther().length === 0) {
-          <his-emr-empty message="No active informational or warning alerts." />
+          <his-emr-empty [message]="'emr.s.noActiveInformationalOrWarningAlerts' | translate" />
         } @else {
           <p-table [value]="activeOther()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Severity</th>
-                <th>Alert</th>
-                <th>Type</th>
-                <th>Raised</th>
-                <th class="alerts-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.severity' | translate }}</th>
+                <th>{{ 'emr.s.alert' | translate }}</th>
+                <th>{{ 'emr.s.type' | translate }}</th>
+                <th>{{ 'emr.s.raised' | translate }}</th>
+                <th class="alerts-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-alert>
@@ -100,8 +100,8 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <td>{{ alert.createdAt | slice: 0 : 16 }}</td>
                 <td class="alerts-tab__actions-col">
                   @if (canWrite()) {
-                    <gl-button variant="secondary" (pressed)="acknowledge(alert)">Acknowledge</gl-button>
-                    <gl-button variant="danger" (pressed)="openOverrideForm(alert)">Override</gl-button>
+                    <gl-button variant="secondary" (pressed)="acknowledge(alert)">{{ 'emr.s.acknowledge' | translate }}</gl-button>
+                    <gl-button variant="danger" (pressed)="openOverrideForm(alert)">{{ 'emr.s.override' | translate }}</gl-button>
                   }
                 </td>
               </tr>
@@ -110,22 +110,22 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         }
       </his-emr-section>
 
-      <his-emr-section heading="Resolved alerts" [count]="resolved().length">
+      <his-emr-section [heading]="'emr.s.resolvedAlerts' | translate" [count]="resolved().length">
         <gl-button section-actions variant="secondary" (pressed)="showResolved.set(!showResolved())">
-          {{ showResolved() ? 'Hide' : 'Show' }}
+          {{ showResolved() ? ('emr.s.hide' | translate) : ('emr.s.show' | translate) }}
         </gl-button>
         @if (showResolved()) {
           @if (resolved().length === 0) {
-            <his-emr-empty message="No acknowledged or overridden alerts." />
+            <his-emr-empty [message]="'emr.s.noAcknowledgedOrOverriddenAlerts' | translate" />
           } @else {
             <p-table [value]="resolved()" styleClass="gl-dense">
               <ng-template #header>
                 <tr>
-                  <th>Severity</th>
-                  <th>Alert</th>
-                  <th>Status</th>
-                  <th>Reason</th>
-                  <th>Raised</th>
+                  <th>{{ 'emr.s.severity' | translate }}</th>
+                  <th>{{ 'emr.s.alert' | translate }}</th>
+                  <th>{{ 'emr.s.status' | translate }}</th>
+                  <th>{{ 'emr.s.reason' | translate }}</th>
+                  <th>{{ 'emr.s.raised' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-alert>
@@ -140,28 +140,26 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             </p-table>
           }
           @if (hasMore()) {
-            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older alerts</gl-button>
+            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">{{ 'emr.s.loadOlderAlerts' | translate }}</gl-button>
           }
         }
       </his-emr-section>
 
       @if (overridingAlert(); as alert) {
-        <his-emr-section heading="Override alert" [subtitle]="alert.message">
+        <his-emr-section [heading]="'emr.s.overrideAlert' | translate" [subtitle]="alert.message">
           <form class="alerts-tab__inline-form" [formGroup]="overrideForm" (ngSubmit)="submitOverride(alert.id)">
             <his-emr-clinical-lookup
               [source]="overrideReasonSource"
-              label="Override reason"
+              [label]="'emr.s.overrideReason' | translate"
               [required]="true"
               [item]="overrideReasonItem()"
               (itemChange)="overrideReasonItem.set($event)"
             />
             @if (!overrideReasonItem()) {
-              <gl-input label="Reason (other — free text)" formControlName="reason" />
+              <gl-input [label]="'emr.s.reasonOtherFreeText' | translate" formControlName="reason" />
             }
-            <gl-button variant="danger" [loading]="overriding()" [disabled]="!canOverride()" (pressed)="submitOverride(alert.id)">
-              Override
-            </gl-button>
-            <gl-button variant="secondary" (pressed)="overridingAlert.set(null)">Cancel</gl-button>
+            <gl-button variant="danger" [loading]="overriding()" [disabled]="!canOverride()" (pressed)="submitOverride(alert.id)">{{ 'emr.s.override' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="overridingAlert.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
           </form>
         </his-emr-section>
       }

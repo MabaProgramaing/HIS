@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
@@ -13,55 +14,55 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-follow-ups-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="follow-ups-tab">
-      <his-emr-section heading="Planned follow-up" [count]="loading() ? null : openFollowUps().length">
+      <his-emr-section [heading]="'emr.s.plannedFollowUp' | translate" [count]="loading() ? null : openFollowUps().length">
         @if (canWrite()) {
           <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
-            {{ formOpen() ? 'Cancel' : 'Plan follow-up' }}
+            {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.planFollowUp2' | translate) }}
           </gl-button>
         }
 
         @if (formOpen()) {
         <form class="follow-ups-tab__inline-form" [formGroup]="form" (ngSubmit)="create()">
-          <his-emr-clinical-lookup [source]="specialtySource" label="Specialty" [required]="true"
+          <his-emr-clinical-lookup [source]="specialtySource" [label]="'emr.s.specialty' | translate" [required]="true"
             [item]="specialtyItem()" (itemChange)="specialtyItem.set($event)" />
           @if (!specialtyItem()) {
-            <gl-input label="Specialty (other — free text)" formControlName="specialty" />
+            <gl-input [label]="'emr.s.specialtyOtherFreeText' | translate" formControlName="specialty" />
           }
 
           <label class="follow-ups-tab__field">
-            Recommended Date
+            {{ 'emr.s.recommendedDate' | translate }}
             <input pInputText type="date" formControlName="recommendedDate" />
           </label>
 
-          <gl-input label="Reason" formControlName="reason" />
-          <gl-input label="Instructions" formControlName="instructions" />
+          <gl-input [label]="'emr.s.reason' | translate" formControlName="reason" />
+          <gl-input [label]="'emr.s.instructions' | translate" formControlName="instructions" />
 
-          <gl-button [loading]="acting()" [disabled]="!canCreate()" (pressed)="create()">Plan Follow-Up</gl-button>
+          <gl-button [loading]="acting()" [disabled]="!canCreate()" (pressed)="create()">{{ 'emr.s.planFollowUp' | translate }}</gl-button>
         </form>
         }
 
         @if (loading()) {
-          <p class="follow-ups-tab__meta">Loading follow-up…</p>
+          <p class="follow-ups-tab__meta">{{ 'emr.s.loadingFollowUp' | translate }}</p>
         } @else if (openFollowUps().length === 0) {
           <his-emr-empty
-            message="No follow-up is planned."
-            hint="A patient leaving without planned follow-up is how continuity of care is lost."
-            [actionLabel]="canWrite() && !formOpen() ? 'Plan follow-up' : null"
+            [message]="'emr.s.noFollowUpIsPlanned' | translate"
+            [hint]="'emr.s.aPatientLeavingWithoutPlannedFollowUpIsHowCo' | translate"
+            [actionLabel]="canWrite() && !formOpen() ? ('emr.s.planFollowUp2' | translate) : null"
             (action)="formOpen.set(true)"
           />
         } @else {
           <p-table [value]="openFollowUps()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Due</th>
-                <th>Specialty</th>
-                <th>Reason</th>
-                <th>Status</th>
-                <th>Appointment</th>
-                <th class="follow-ups-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.due' | translate }}</th>
+                <th>{{ 'emr.s.specialty' | translate }}</th>
+                <th>{{ 'emr.s.reason' | translate }}</th>
+                <th>{{ 'emr.s.status' | translate }}</th>
+                <th>{{ 'emr.s.appointment' | translate }}</th>
+                <th class="follow-ups-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-followUp>
@@ -74,10 +75,10 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <td class="follow-ups-tab__actions-col">
                   @if (canWrite()) {
                     @if (followUp.status === 'Planned') {
-                      <gl-button variant="secondary" (pressed)="openScheduleForm(followUp)">Schedule</gl-button>
+                      <gl-button variant="secondary" (pressed)="openScheduleForm(followUp)">{{ 'emr.s.schedule' | translate }}</gl-button>
                     }
-                    <gl-button variant="secondary" (pressed)="complete(followUp)">Complete</gl-button>
-                    <gl-button variant="danger" (pressed)="cancel(followUp)">Cancel</gl-button>
+                    <gl-button variant="secondary" (pressed)="complete(followUp)">{{ 'emr.s.complete' | translate }}</gl-button>
+                    <gl-button variant="danger" (pressed)="cancel(followUp)">{{ 'emr.s.cancel' | translate }}</gl-button>
                   }
                 </td>
               </tr>
@@ -87,14 +88,14 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       </his-emr-section>
 
       @if (closedFollowUps().length > 0) {
-        <his-emr-section heading="Completed / cancelled" [count]="closedFollowUps().length">
+        <his-emr-section [heading]="'emr.s.completedCancelled' | translate" [count]="closedFollowUps().length">
           <p-table [value]="closedFollowUps()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Due</th>
-                <th>Specialty</th>
-                <th>Reason</th>
-                <th>Status</th>
+                <th>{{ 'emr.s.due' | translate }}</th>
+                <th>{{ 'emr.s.specialty' | translate }}</th>
+                <th>{{ 'emr.s.reason' | translate }}</th>
+                <th>{{ 'emr.s.status' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-followUp>
@@ -112,9 +113,9 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       @if (schedulingTarget(); as followUp) {
         <his-emr-section [heading]="'Schedule follow-up — ' + followUp.specialty">
           <form class="follow-ups-tab__inline-form" [formGroup]="scheduleForm" (ngSubmit)="submitSchedule(followUp.id)">
-            <gl-input label="Appointment Reference" formControlName="appointmentReference" />
-            <gl-button [loading]="acting()" [disabled]="scheduleForm.invalid" (pressed)="submitSchedule(followUp.id)">Submit</gl-button>
-            <gl-button variant="secondary" (pressed)="schedulingTarget.set(null)">Cancel</gl-button>
+            <gl-input [label]="'emr.s.appointmentReference' | translate" formControlName="appointmentReference" />
+            <gl-button [loading]="acting()" [disabled]="scheduleForm.invalid" (pressed)="submitSchedule(followUp.id)">{{ 'emr.s.submit' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="schedulingTarget.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
           </form>
         </his-emr-section>
       }

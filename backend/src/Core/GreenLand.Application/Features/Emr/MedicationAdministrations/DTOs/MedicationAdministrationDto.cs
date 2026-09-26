@@ -13,4 +13,10 @@ public sealed record MedicationAdministrationDto(
     string Status,
     Guid? NotGivenReasonItemId,
     string? NotGivenReason,
-    string? Notes);
+    string? Notes,
+    // Where the order sits in the pharmacy pipeline; null when pharmacy has no record of it.
+    string? PharmacyStatus = null,
+    // Total quantity pharmacy has actually dispensed against this order.
+    decimal? DispensedQuantity = null,
+    // Whether the medication has physically left the pharmacy -- the nurse's go/no-go signal.
+    bool IsDispensed = false);

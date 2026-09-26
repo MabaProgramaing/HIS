@@ -13,12 +13,17 @@ export interface ClinicalLookupItem {
 
 /** Where a lookup searches: a generic catalog (by code) or one of the dedicated definition masters. */
 export type ClinicalLookupSource =
-  | { kind: 'catalog'; catalog: string }
+  /**
+   * `parentCode` narrows a hierarchical catalog to one branch -- visit reasons under the
+   * department that is going to see the patient. Null means the whole catalog.
+   */
+  | { kind: 'catalog'; catalog: string; parentCode?: string | null }
   | { kind: 'diagnoses' }
   | { kind: 'medications' }
   | { kind: 'procedures' }
   | { kind: 'lab-tests' }
-  | { kind: 'radiology-studies'; modality?: string | null };
+  | { kind: 'radiology-studies'; modality?: string | null }
+  | { kind: 'users' };
 
 export interface ClinicalCatalog {
   id: string;
@@ -66,9 +71,11 @@ export class ClinicalReferenceService {
   lookup(source: ClinicalLookupSource, search: string, limit = 20): Observable<ClinicalLookupItem[]> {
     const query = `search=${encodeURIComponent(search)}&limit=${limit}`;
     switch (source.kind) {
-      case 'catalog':
+      case 'catalog': {
+        const parent = source.parentCode ? `&parentCode=${encodeURIComponent(source.parentCode)}` : '';
         return this.apiClient.get<ClinicalLookupItem[]>(
-          `/emr/reference/lookup/${encodeURIComponent(source.catalog)}?${query}`);
+          `/emr/reference/lookup/${encodeURIComponent(source.catalog)}?${query}${parent}`);
+      }
       case 'diagnoses':
         return this.apiClient.get<ClinicalLookupItem[]>(`/emr/reference/lookup-diagnoses?${query}`);
       case 'medications':
@@ -77,6 +84,8 @@ export class ClinicalReferenceService {
         return this.apiClient.get<ClinicalLookupItem[]>(`/emr/reference/lookup-procedures?${query}`);
       case 'lab-tests':
         return this.apiClient.get<ClinicalLookupItem[]>(`/emr/reference/lookup-lab-tests?${query}`);
+      case 'users':
+        return this.apiClient.get<ClinicalLookupItem[]>(`/emr/reference/lookup-users?${query}`);
       case 'radiology-studies': {
         const modality = source.modality ? `&modality=${encodeURIComponent(source.modality)}` : '';
         return this.apiClient.get<ClinicalLookupItem[]>(

@@ -1,0 +1,21 @@
+@use '../shared/inventory-page' as page;
+
+// The add-a-line row: a grid so the five controls keep the same tracks as the table columns above
+// them, rather than wrapping wherever they happen to run out of room. Aligned to the bottom edge so
+// the controls line up with each other now that each carries a label above it.
+.consignment-detail__line-form {
+  display: grid;
+  grid-template-columns: minmax(14rem, 2fr) repeat(4, minmax(8rem, 1fr)) auto;
+  gap: var(--gl-space-3);
+  align-items: end;
+}
+
+@media (max-width: 60rem) {
+  .consignment-detail__line-form {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}

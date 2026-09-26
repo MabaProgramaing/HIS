@@ -8,6 +8,8 @@ import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
 import { GREENLAND_APP_CONFIG } from './config/api-config.token';
 import type { GreenLandAppConfig } from './config/api-config.model';
 import { authInterceptor } from './auth/auth.interceptor';
+import { facilityContextInterceptor } from './services/facility-context/facility-context.interceptor';
+import { languageInterceptor } from './http/language.interceptor';
 import { correlationIdInterceptor } from './http/correlation-id.interceptor';
 import { errorInterceptor } from './http/error.interceptor';
 import { GlobalErrorHandler } from './logging/error-logger.service';
@@ -23,7 +25,7 @@ export function provideGreenLandShared(config: GreenLandAppConfig): EnvironmentP
   return makeEnvironmentProviders([
     { provide: GREENLAND_APP_CONFIG, useValue: config },
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
-    provideHttpClient(withInterceptors([correlationIdInterceptor, authInterceptor, errorInterceptor])),
+    provideHttpClient(withInterceptors([correlationIdInterceptor, authInterceptor, facilityContextInterceptor, languageInterceptor, errorInterceptor])),
     // provideAnimationsAsync is deprecated (removal intended for Angular v23) but still the only
     // way to give PrimeNG's overlay/dialog/toast transitions a working Angular Animations root
     // injector on v22 -- PrimeNG hasn't moved off @angular/animations internally yet.

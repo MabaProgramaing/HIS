@@ -42,12 +42,6 @@
   color: var(--gl-color-text-muted);
 }
 
-.warehouse-shortages__qty-col {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  white-space: nowrap;
-}
 
 .warehouse-shortages__fill-track {
   width: 6rem;
@@ -61,7 +55,7 @@
   height: 100%;
   border-radius: var(--gl-radius-full);
   background: var(--gl-color-warning);
-  transition: width 0.2s ease;
+  transition: width var(--gl-duration-base) var(--gl-ease-standard);
 
   &--critical {
     background: var(--gl-color-danger);
@@ -82,7 +76,7 @@
 
 .warehouse-shortages__supplier-score {
   display: block;
-  margin: 0.25rem 0;
+  margin: var(--gl-space-1) 0;
 }
 
 .warehouse-shortages__supplier-meta {

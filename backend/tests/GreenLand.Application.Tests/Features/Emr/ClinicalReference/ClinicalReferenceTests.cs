@@ -34,6 +34,73 @@ public class ClinicalReferenceTests : IDisposable
     }
 
     [Fact]
+    public async Task VisitReasonLookup_ReturnsOnlyTheChosenDepartmentsReasons()
+    {
+        var handler = new SearchClinicalCatalogItemsQueryHandler(_fixture.DbContext, _clock);
+
+        var physio = await handler.Handle(
+            new SearchClinicalCatalogItemsQuery("visit-reason", null, 50, "PHYSIO"), CancellationToken.None);
+
+        Assert.True(physio.IsSuccess);
+        Assert.NotEmpty(physio.Value);
+        Assert.All(physio.Value, i => Assert.StartsWith("PHYSIO-", i.Code));
+
+        // The department groups themselves are parents, never offered as a reason.
+        Assert.DoesNotContain(physio.Value, i => i.Code == "PHYSIO");
+
+        // Another department's reasons must not leak in -- picking one would file the visit under a
+        // reason its department never sees.
+        Assert.DoesNotContain(physio.Value, i => i.Code.StartsWith("OBGYN-", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task VisitReasonLookup_WithoutAParentReturnsTheWholeCatalog()
+    {
+        var handler = new SearchClinicalCatalogItemsQueryHandler(_fixture.DbContext, _clock);
+
+        var all = await handler.Handle(
+            new SearchClinicalCatalogItemsQuery("visit-reason", null, 50), CancellationToken.None);
+
+        Assert.True(all.IsSuccess);
+        Assert.Contains(all.Value, i => i.Code == "PHYSIO");
+    }
+
+    [Fact]
+    public async Task VisitReasonLookup_UnknownParentReturnsNothingRatherThanEverything()
+    {
+        // Silently widening to the whole catalog is how a reason from another department gets
+        // recorded, so an unrecognised department has to narrow to nothing.
+        var handler = new SearchClinicalCatalogItemsQueryHandler(_fixture.DbContext, _clock);
+
+        var result = await handler.Handle(
+            new SearchClinicalCatalogItemsQuery("visit-reason", null, 50, "NOT_A_DEPARTMENT"),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(result.Value);
+    }
+
+    [Fact]
+    public async Task VisitReasonSeed_CoversEveryDepartment()
+    {
+        // The parent codes are the join to the "department" catalog; a department with no reasons
+        // would leave its New Visit screen with an empty required field.
+        var departmentCatalogId = _fixture.DbContext.ClinicalCatalogs.First(c => c.Code == "department").Id;
+        var departmentCodes = _fixture.DbContext.ClinicalCatalogItems
+            .Where(i => i.CatalogId == departmentCatalogId)
+            .Select(i => i.Code)
+            .ToList();
+
+        var reasonCatalogId = _fixture.DbContext.ClinicalCatalogs.First(c => c.Code == "visit-reason").Id;
+        var reasonGroupCodes = _fixture.DbContext.ClinicalCatalogItems
+            .Where(i => i.CatalogId == reasonCatalogId && i.ParentId == null)
+            .Select(i => i.Code)
+            .ToList();
+
+        Assert.All(departmentCodes, code => Assert.Contains(code, reasonGroupCodes));
+    }
+
+    [Fact]
     public async Task CatalogLookup_ExcludesInactiveItems()
     {
         var item = _fixture.DbContext.ClinicalCatalogItems.First(i => i.Code == "PENICILLIN");

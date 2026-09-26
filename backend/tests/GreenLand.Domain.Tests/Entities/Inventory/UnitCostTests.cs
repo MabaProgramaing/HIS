@@ -45,7 +45,7 @@ public class UnitCostTests
     [Fact]
     public void GoodsReceipt_AddLine_WithPositiveUnitCost_Succeeds()
     {
-        var receipt = GoodsReceipt.Create(_ => "GRN-1", Guid.NewGuid(), DateTimeOffset.UtcNow);
+        var receipt = GoodsReceipt.Create(_ => "GRN-1", Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow);
 
         receipt.AddLine(Guid.NewGuid(), Guid.NewGuid(), 10m, unitCost: 3.25m);
 
@@ -55,7 +55,7 @@ public class UnitCostTests
     [Fact]
     public void GoodsReceipt_AddLine_WithNullUnitCost_Succeeds()
     {
-        var receipt = GoodsReceipt.Create(_ => "GRN-1", Guid.NewGuid(), DateTimeOffset.UtcNow);
+        var receipt = GoodsReceipt.Create(_ => "GRN-1", Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow);
 
         receipt.AddLine(Guid.NewGuid(), Guid.NewGuid(), 10m);
 
@@ -65,7 +65,7 @@ public class UnitCostTests
     [Fact]
     public void GoodsReceipt_AddLine_WithNegativeUnitCost_Throws()
     {
-        var receipt = GoodsReceipt.Create(_ => "GRN-1", Guid.NewGuid(), DateTimeOffset.UtcNow);
+        var receipt = GoodsReceipt.Create(_ => "GRN-1", Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow);
 
         Assert.Throws<ArgumentOutOfRangeException>(
             () => receipt.AddLine(Guid.NewGuid(), Guid.NewGuid(), 10m, unitCost: -0.01m));

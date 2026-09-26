@@ -5,10 +5,16 @@ name: Diagnose production stack
 on:
   workflow_dispatch:
 
+# One inspection at a time; a second click while the first is still SSH-ing would just queue behind
+# it on the single box.
+concurrency:
+  group: diagnose-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   diagnose:
     name: Inspect containers
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
       - name: Compose state, api logs, disk
         uses: appleboy/ssh-action@v1.0.3

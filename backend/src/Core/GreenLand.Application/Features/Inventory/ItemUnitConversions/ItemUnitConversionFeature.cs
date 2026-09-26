@@ -2,6 +2,7 @@ using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -30,9 +31,13 @@ public sealed record CreateItemUnitConversionCommand(
     Guid ToUomId,
     decimal Factor,
     UnitConversionType ConversionType,
-    DateOnly EffectiveDate) : ICommand<Result<Guid>>, IRequirePermission
+    DateOnly EffectiveDate) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:unit-conversions:write";
+
+    public string EntityName => "ItemUnitConversion";
+
+    public string? Summary => $"Unit conversion created for item {ItemId}";
 }
 
 public sealed class CreateItemUnitConversionCommandValidator : AbstractValidator<CreateItemUnitConversionCommand>
@@ -77,9 +82,15 @@ public sealed class CreateItemUnitConversionCommandHandler(IUnitOfWork unitOfWor
 
 // ---- Deactivate ----------------------------------------------------------------------------
 
-public sealed record DeactivateItemUnitConversionCommand(Guid Id) : ICommand<Result>, IRequirePermission
+public sealed record DeactivateItemUnitConversionCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:unit-conversions:write";
+
+    public string EntityName => "ItemUnitConversion";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Unit conversion {Id} deactivated";
 }
 
 public sealed class DeactivateItemUnitConversionCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -111,7 +122,7 @@ public sealed class DeactivateItemUnitConversionCommandHandler(IUnitOfWork unitO
 // ---- List ------------------------------------------------------------------------------------
 
 public sealed record ListItemUnitConversionsQuery(Guid ItemId, bool IncludeInactive = false)
-    : IQuery<Result<IReadOnlyList<ItemUnitConversionDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<ItemUnitConversionDto>>>, IRequirePermission, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:unit-conversions:read";
 }

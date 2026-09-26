@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { AppShellLayoutComponent } from '@greenland/his-shared';
 import { TabsModule } from 'primeng/tabs';
@@ -12,7 +13,7 @@ import { DefinitionAdminComponent, DefinitionFieldConfig } from './definition-ad
 @Component({
   selector: 'his-emr-reference-data-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     AppShellLayoutComponent, TabsModule, EmrNavComponent,
     CatalogAdminComponent, DefinitionAdminComponent,
   ],
@@ -24,11 +25,10 @@ import { DefinitionAdminComponent, DefinitionFieldConfig } from './definition-ad
 
       <div class="reference-data">
         <header class="reference-data__header">
-          <h1>Clinical Reference Data</h1>
+          <h1>{{ 'emr.s.clinicalReferenceData' | translate }}</h1>
         </header>
         <p class="reference-data__hint">
-          The controlled vocabularies every EMR form selects from. Values are deactivated, never
-          deleted, so historical patient records stay valid.
+          {{ 'emr.s.theControlledVocabulariesEveryEmrFormSelects' | translate }}
         </p>
 
         <p-tabs value="catalogs">

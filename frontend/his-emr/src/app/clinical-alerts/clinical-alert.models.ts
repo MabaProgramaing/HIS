@@ -1,4 +1,11 @@
-export type ClinicalAlertType = 'AllergyWarning' | 'DuplicateOrder';
+export type ClinicalAlertType =
+  | 'AllergyWarning'
+  | 'DuplicateOrder'
+  | 'DrugInteraction'
+  | 'DoseOutOfRange'
+  | 'DuplicateTherapeuticClass'
+  | 'AllergyCrossReactivity'
+  | 'HighAlertMedication';
 export type ClinicalAlertSeverity = 'Info' | 'Warning' | 'Critical';
 export type ClinicalAlertStatus = 'Active' | 'Acknowledged' | 'Overridden' | 'Expired';
 

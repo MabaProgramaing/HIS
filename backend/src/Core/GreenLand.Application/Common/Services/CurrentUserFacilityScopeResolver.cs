@@ -9,21 +9,28 @@ public sealed class CurrentUserFacilityScopeResolver(
 {
     public const string CrossFacilityPermissionCode = "hr:reports:cross-facility:read";
 
-    public async Task<Guid?> ResolveRestrictedFacilityIdAsync(CancellationToken cancellationToken)
+    public Task<Guid?> ResolveRestrictedFacilityIdAsync(CancellationToken cancellationToken) =>
+        ResolveRestrictedFacilityIdAsync(CrossFacilityPermissionCode, cancellationToken);
+
+    public async Task<Guid?> ResolveRestrictedFacilityIdAsync(
+        string crossFacilityPermissionCode, CancellationToken cancellationToken)
     {
-        if (currentUser.HasPermission(CrossFacilityPermissionCode))
+        if (currentUser.HasPermission(crossFacilityPermissionCode))
             return null;
 
+        return await ResolveHomeFacilityIdAsync(cancellationToken);
+    }
+
+    public async Task<Guid?> ResolveHomeFacilityIdAsync(CancellationToken cancellationToken)
+    {
         var employeeResult = await employeeResolver.ResolveCurrentEmployeeAsync(cancellationToken);
 
         if (employeeResult.IsFailure)
             return null;
 
-        var facilityId = await dbContext.Positions.AsNoTracking()
+        return await dbContext.Positions.AsNoTracking()
             .Where(p => p.Id == employeeResult.Value.CurrentPositionId)
             .Select(p => (Guid?)p.FacilityId)
             .FirstOrDefaultAsync(cancellationToken);
-
-        return facilityId;
     }
 }

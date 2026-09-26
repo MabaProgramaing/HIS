@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
+import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
@@ -10,7 +10,7 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { StockValuationReport } from '../ledger/ledger.models';
 import { LedgerService } from '../ledger/ledger.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -20,8 +20,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
   selector: 'his-inventory-stock-valuation-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DecimalPipe,
     FormsModule,
     IconFieldModule,
@@ -35,23 +34,21 @@ import { WarehouseService } from '../warehouses/warehouse.service';
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
+    <his-inventory-page [title]="'stockValuation.title' | translate"
+      [subtitle]="'stockValuation.subtitle' | translate"
+    >
 
-      <div class="stock-valuation">
-        <header class="stock-valuation__header">
-          <div>
-            <h1>{{ 'stockValuation.title' | translate }}</h1>
-            <p class="stock-valuation__subtitle">
-              {{ 'stockValuation.subtitle' | translate }}
-            </p>
-          </div>
-        </header>
-
-        <p-message severity="warn" [closable]="false" styleClass="stock-valuation__disclaimer">
-          <strong>{{ 'stockValuation.approximateValuation' | translate }}</strong>
+        <p-message
+          [severity]="report()?.isApproximate === false ? 'info' : 'warn'"
+          [closable]="false"
+          styleClass="stock-valuation__disclaimer"
+        >
+          <strong>
+            {{
+              (report()?.isApproximate === false ? 'stockValuation.weightedAverageValuation' : 'stockValuation.approximateValuation')
+                | translate
+            }}
+          </strong>
           {{ report()?.approximationNote ?? ('stockValuation.approximationNoteDefault' | translate) }}
         </p-message>
 
@@ -106,9 +103,10 @@ import { WarehouseService } from '../warehouses/warehouse.service';
               <tr>
                 <th>{{ 'common.item' | translate }}</th>
                 <th>{{ 'common.warehouse' | translate }}</th>
-                <th class="stock-valuation__qty-col">{{ 'stockOverview.columnOnHand' | translate }}</th>
-                <th class="stock-valuation__qty-col">{{ 'stockValuation.unitCost' | translate }}</th>
-                <th class="stock-valuation__qty-col">{{ 'stockValuation.estimatedValue' | translate }}</th>
+                <th class="inventory-numeric">{{ 'stockOverview.columnOnHand' | translate }}</th>
+                <th class="inventory-numeric">{{ 'stockValuation.unitCost' | translate }}</th>
+                <th>{{ 'stockValuation.costBasis' | translate }}</th>
+                <th class="inventory-numeric">{{ 'stockValuation.estimatedValue' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-line>
@@ -118,15 +116,24 @@ import { WarehouseService } from '../warehouses/warehouse.service';
                   <span class="stock-valuation__item-name">{{ line.itemName | localizedName: line.itemArabicName }}</span>
                 </td>
                 <td>{{ line.warehouseCode }} — {{ line.warehouseName | localizedName: line.warehouseArabicName }}</td>
-                <td class="stock-valuation__qty-col">{{ line.quantityOnHand }}</td>
-                <td class="stock-valuation__qty-col">
+                <td class="inventory-numeric">{{ line.quantityOnHand }}</td>
+                <td class="inventory-numeric">
                   @if (line.hasKnownCost) {
                     {{ line.unitCost | number: '1.2-2' }}
                   } @else {
                     <p-tag severity="warn" [value]="'stockValuation.unknown' | translate" />
                   }
                 </td>
-                <td class="stock-valuation__qty-col">
+                <td>
+                  @if (line.costMethod === 'WeightedAverage') {
+                    <p-tag severity="success" [value]="'stockValuation.basisWeightedAverage' | translate" />
+                  } @else if (line.costMethod === 'ReceiptCost') {
+                    <p-tag severity="info" [value]="'stockValuation.basisLastReceipt' | translate" />
+                  } @else {
+                    <span class="stock-valuation__unknown">—</span>
+                  }
+                </td>
+                <td class="inventory-numeric">
                   @if (line.hasKnownCost) {
                     {{ line.estimatedValue | number: '1.2-2' }}
                   } @else {
@@ -137,7 +144,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
             </ng-template>
             <ng-template #emptymessage>
               <tr>
-                <td colspan="5">
+                <td colspan="6">
                   <div class="inventory-empty">
                     <span class="inventory-empty__icon"><i class="pi pi-wallet" aria-hidden="true"></i></span>
                     <p class="inventory-empty__title">{{ 'stockValuation.emptyTitle' | translate }}</p>
@@ -148,8 +155,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
             </ng-template>
           </p-table>
         </div>
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-page>
   `,
   styleUrl: './stock-valuation.page.scss',
 })

@@ -31,7 +31,7 @@
 }
 
 .integration-diagnostics__kpi--danger {
-  border-color: var(--gl-color-danger, #dc2626);
+  border-color: var(--gl-color-danger);
 }
 
 .integration-diagnostics__kpi-value {
@@ -46,6 +46,6 @@
 }
 
 .integration-diagnostics__error {
-  color: var(--gl-color-danger, #dc2626);
+  color: var(--gl-color-danger);
   white-space: pre-wrap;
 }

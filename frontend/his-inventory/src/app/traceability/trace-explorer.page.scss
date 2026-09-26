@@ -1,0 +1,98 @@
+@use '../shared/inventory-page' as page;
+
+.trace-explorer {
+  @include page.shell;
+}
+
+.trace-explorer__header {
+  @include page.page-header;
+}
+
+.trace-explorer__subtitle {
+  @include page.page-subtitle;
+}
+
+.trace-explorer__trace-link {
+  font-size: 0.875rem;
+}
+
+.trace-explorer__filters {
+  @include page.filter-bar;
+}
+
+.trace-explorer__search {
+  flex: 1;
+  min-width: 16rem;
+
+  input {
+    width: 100%;
+  }
+}
+
+.trace-explorer__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.trace-explorer__search-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--gl-space-3);
+}
+
+.trace-explorer__field--grow {
+  flex: 1;
+  min-width: 16rem;
+
+  input {
+    width: 100%;
+  }
+}
+
+.trace-explorer__meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--gl-space-2) 1rem;
+  margin: 0;
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.trace-explorer__direction-hint {
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+  opacity: 0.75;
+}
+
+.trace-explorer__identifier {
+  font-family: var(--gl-font-family-mono);
+  font-size: 0.8125rem;
+}
+
+.trace-explorer__reason,
+.trace-explorer__target {
+  font-size: 0.8125rem;
+  opacity: 0.75;
+}
+
+.trace-explorer__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.trace-explorer__load-more {
+  display: flex;
+  justify-content: center;
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}

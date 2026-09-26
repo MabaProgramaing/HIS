@@ -1,7 +1,520 @@
 @use '../../his-shared/src/lib/ui/styles/tokens.scss';
 @use '../../his-shared/src/lib/ui/styles/print.scss';
+@use './app/shared/inventory-page' as inventorypage;
+
+// ---- Inventory's token overrides ---------------------------------------------------------------
+//
+// The only place this module diverges from the shared tokens, deliberately kept to one block so the
+// divergence is countable. It sits after the tokens @use so it wins the cascade, and it lives here
+// rather than in his-shared because that file is consumed by all eight apps -- a change there would
+// restyle HR, EMR, pharmacy, billing, lab, workflow and the shell along with this.
+//
+// The values come from the Stitch designs generated off docs/reports/2026-09-05-inventory-ui-design-brief.md.
+// Colours are absent on purpose: those designs used all twenty brief tokens verbatim, so there is
+// nothing to correct there.
+:root {
+  // Tighter corners than the shared scale. A hairline-bordered data card reads as more precise at
+  // 4-6px than at 6-14px, and the designs bear that out; on a screen that is mostly tables and
+  // chips, a soft radius reads as imprecision. --gl-radius-full is untouched -- pills and count
+  // badges still want to be fully round.
+  --gl-radius-sm: 0.25rem;
+  --gl-radius: 0.375rem;
+  --gl-radius-lg: 0.5rem;
+
+  // One height for every control, so a button beside a select beside an input line up without each
+  // page nudging them. Compact density shortens them the way it shortens table rows.
+  --gl-control-height: 2.25rem;
+}
+
+[data-density='compact'] {
+  --gl-control-height: 2rem;
+}
+
+// The dark-mode primary lift this file used to carry moved into his-shared tokens.scss (HIS-070),
+// where the contrast spec guards it for every app.
 
 html, body {
   margin: 0;
   padding: 0;
+}
+
+// The app never set a background, font or colour globally -- each page pulled them in through the
+// shell mixin instead, so anything outside a page wrapper (dialog overlays, the area behind a short
+// page) fell back to the browser's white. --gl-color-canvas is the tint cards are designed to sit
+// on and had no consumer at all until now.
+body {
+  background: var(--gl-color-canvas);
+  color: var(--gl-color-text);
+  font-family: var(--gl-font-family);
+  line-height: var(--gl-line-height-base);
+}
+
+// ---- Focus, motion and assistive text -------------------------------------------------------
+//
+// There was no focus style anywhere in this app. For a pharmacist driving the keyboard -- hands on
+// a scanner, not a mouse -- that means no way to tell where they are, which is a functional
+// blocker rather than a polish item. :focus-visible rather than :focus so a mouse click does not
+// leave a ring behind it.
+:focus-visible {
+  outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+  outline-offset: var(--gl-focus-ring-offset);
+  border-radius: var(--gl-radius);
+}
+
+// The chrome sidebar is near-black, where the teal ring fails contrast.
+.gl-shell__sidebar :focus-visible,
+[gl-sidebar-nav] :focus-visible {
+  outline-color: var(--gl-focus-ring-color-inverse);
+}
+
+// Honour the OS setting. The app animates card hovers and will animate drawers; for a user who
+// asked for less motion, "decorative" is not our call to make.
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+// Visible to screen readers, not to the eye. Needed for the table result counts and sort state
+// added later in this refactor.
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+// A keyboard user should not have to tab the whole sidebar to reach the page. Hidden until it
+// takes focus, then it parks itself over the content area.
+.skip-link {
+  position: absolute;
+  inset-inline-start: var(--gl-space-4);
+  inset-block-start: -100%;
+  z-index: var(--gl-z-toast);
+  padding: var(--gl-space-2) var(--gl-space-4);
+  background: var(--gl-color-primary);
+  color: var(--gl-color-text-on-primary);
+  border-radius: var(--gl-radius);
+  font-weight: var(--gl-font-weight-semibold);
+  text-decoration: none;
+
+  &:focus-visible {
+    inset-block-start: var(--gl-space-4);
+  }
+}
+
+// PrimeNG's card is used on 21 pages beside our own .inventory-kpi-card and the `card` mixin, and
+// was carrying stock Aura elevation while ours moved to --gl-shadow-card on the tinted canvas --
+// so two things that read as "a card" did not match. Aligned here rather than per page.
+p-card .p-card {
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+  box-shadow: var(--gl-shadow-card);
+}
+
+// One height for every control on a row. A filter bar puts a search field, two selects and a button
+// side by side, and each PrimeNG component sizes itself from its own padding, so they landed within
+// a few pixels of each other rather than on a line. Height is set here instead of per page because
+// the difference is only visible when they are adjacent, which is everywhere.
+//
+// Not applied to text and link buttons: those have no border or fill, so a fixed height only adds
+// dead click area around a word.
+.p-button:not(.p-button-text):not(.p-button-link),
+.p-inputtext,
+.p-select,
+.p-multiselect,
+.p-datepicker-input {
+  min-height: var(--gl-control-height);
+}
+
+// Wide tables scroll inside their own container so the page itself never
+// scrolls horizontally.
+p-table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+// The app shell's main column is a flex item, so it defaults to min-width:auto and a wide table's
+// intrinsic width drags the whole page sideways instead of scrolling inside the table. The sibling
+// shell-sidebar-layout has always set this; scoped here rather than in his-shared so the fix does
+// not silently change the other seven apps that share the shell.
+gl-app-shell-layout .gl-shell__main {
+  min-width: 0;
+
+  // The shell paints --gl-color-bg (white) across its whole body, so cards were white-on-white and
+  // their borders were doing all the work. Tinting the content region is what lets the card
+  // elevation above actually read. Scoped to inventory rather than changed in his-shared, so the
+  // other seven apps keep the flat surface they were designed against.
+  background: var(--gl-color-canvas);
+}
+
+// ---- Inventory shared element classes -------------------------------------------------------
+//
+// Applied directly in templates rather than through a mixin, so they belong in the global
+// stylesheet. They used to live in the per-page inventory-page partial, which meant a page that
+// did not import it -- or had no stylesheet at all, as requisitions and RFQs did not -- rendered
+// them as unstyled markup.
+
+// An identifier cell: lot numbers, serials, GRN/ASN codes. Monospace with lined-up digits, so two
+// batches that differ in one character look different at a glance.
+.inventory-identifier {
+  font-family: var(--gl-font-family-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.inventory-empty {
+  @include inventorypage.empty-state;
+}
+
+// KPI summary cards -- used on Purchase Orders and Stock & Ledger.
+.inventory-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--gl-space-4);
+}
+
+.inventory-kpi-card {
+  @include inventorypage.card;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-5);
+
+  &__label {
+    display: flex;
+    align-items: center;
+    gap: var(--gl-space-2);
+    font-size: var(--gl-font-size-sm);
+    font-weight: 600;
+    color: var(--gl-color-text-muted);
+  }
+
+  &__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--gl-radius);
+
+    // Neutral by default. Teal is the interactive colour -- buttons and links -- so spending it on
+    // a decorative icon chip taught the eye to ignore it in the place it matters. The --warning and
+    // --danger modifiers below still tint, because there the colour is saying something.
+    background: var(--gl-color-surface);
+    color: var(--gl-color-text-muted);
+    font-size: 0.9rem;
+  }
+
+  // xl, matching the page title rather than out-shouting it. At 2xl a KPI value was the largest
+  // thing on the page, so four of them read as four competing headlines above the actual data.
+  &__value {
+    font-size: var(--gl-font-size-xl);
+    font-weight: var(--gl-font-weight-bold);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--gl-line-height-tight);
+  }
+
+  &--warning &__icon {
+    background: var(--gl-color-warning-bg);
+    color: var(--gl-color-warning-fg);
+  }
+
+  &--success &__icon {
+    background: var(--gl-color-success-bg);
+    color: var(--gl-color-success-fg);
+  }
+
+  &--danger &__icon {
+    background: var(--gl-color-danger-bg);
+    color: var(--gl-color-danger-fg);
+  }
+}
+
+// Sticky, subtly-elevated table header shared by every p-table on these pages. PrimeNG renders
+// its markup inline (no shadow DOM), so plain descendant selectors reach it under emulated
+// encapsulation without needing ::ng-deep.
+.inventory-table {
+  th {
+    position: sticky;
+    top: 0;
+    z-index: var(--gl-z-sticky);
+
+    // A faint tint rather than the card's own white. This was previously white on the reasoning
+    // that a filled stripe adds a second block of colour -- true on a short table, but these tables
+    // run to fifty rows and the header is sticky, so it spends most of its life floating over data
+    // rather than sitting above it. At #f8fafc it separates without competing, and the stronger
+    // hairline underneath does the rest.
+    background: var(--gl-color-surface);
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-xs);
+    font-weight: var(--gl-font-weight-semibold);
+
+    // Deliberately not uppercase. Headers here label drug names and item codes, and forcing caps
+    // removes the word shapes people scan by -- "Amoxicillin 500mg" is found faster than
+    // "AMOXICILLIN 500MG". Weight and colour carry the hierarchy instead.
+    letter-spacing: normal;
+    border-bottom: 1px solid var(--gl-color-border-strong);
+  }
+
+  // Hairline between rows, and no zebra striping: banding doubles the visual texture of a table and
+  // competes with the status colour, which is the one thing that has to win on these screens.
+  .p-datatable-tbody > tr > td {
+    border-bottom: 1px solid var(--gl-color-border);
+  }
+
+  .p-datatable-tbody > tr:last-child > td {
+    border-bottom: 0;
+  }
+
+  // Density is a token pair so one rule covers every table in the module. The selector is written
+  // through PrimeNG's own tbody/thead wrappers rather than as a bare `td`: PrimeNG styles cells as
+  // `.p-datatable-tbody > tr > td`, which outranks a plain `.inventory-table td`, so the shorter
+  // rule would compile fine and silently lose.
+  .p-datatable-thead > tr > th,
+  .p-datatable-tbody > tr > td {
+    padding: var(--gl-table-cell-padding-y) var(--gl-table-cell-padding-x);
+  }
+
+  tbody tr {
+    transition: background-color var(--gl-duration-fast) var(--gl-ease-standard);
+  }
+
+  tbody tr:hover {
+    background: var(--gl-color-surface);
+  }
+}
+
+// A section heading inside a page. Global because 31 pages had declared their own `__section-title`
+// and every one of them made it *smaller, uppercase and greyer than body text* -- a heading that
+// recedes below the content it introduces, which is why pages read as a flat wall with one h1 and
+// nothing under it. Applied to a real <h2>/<h3> so the document outline exists too.
+.inventory-section-title {
+  @include inventorypage.section-title;
+}
+
+// The muted line that often follows a section title, explaining what the section is for.
+.inventory-section-hint {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+// Form fields laid out on a responsive grid instead of a single stacked column. A two-field group
+// reads as a row on a desktop and stacks on a narrow window without either case needing its own
+// media query in a page stylesheet.
+.inventory-control-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: var(--gl-space-4);
+  align-items: end;
+}
+
+// Destructive entries in an overflow menu. They sit last in the list, and this is the one place a
+// menu earns colour: cancelling an order or voiding a receipt is not undoable, and it should not
+// look identical to Print sitting two rows above it.
+.inventory-menu-item--danger .p-menu-item-link {
+  color: var(--gl-color-danger);
+
+  .p-menu-item-icon {
+    color: inherit;
+  }
+}
+
+// A titled block within a page. The gap between a heading and what it heads is deliberately
+// smaller than the gap between one section and the next, so grouping is visible without a border
+// around everything.
+.inventory-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+// Key facts about a record, run along the top of a detail page.
+.inventory-facts {
+  @include inventorypage.fact-strip;
+}
+
+.inventory-facts__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  min-width: 0;
+}
+
+.inventory-facts__label {
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-color-text-muted);
+}
+
+.inventory-facts__value {
+  font-size: var(--gl-font-size-sm);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+// The same fact pairs stacked into a column instead of run along a strip. Detail pages push their
+// secondary facts -- the ones nobody checks unless something looks wrong -- into a tab, where a
+// vertical list reads better than a strip that would wrap to three rows.
+.inventory-facts--stacked {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--gl-space-4) var(--gl-space-8);
+  padding-block: 0;
+  border-block: 0;
+}
+
+// A count on a tab label. Discrepancies, receipts and history tabs are frequently empty, and a
+// number on the tab means nobody has to open one to find that out.
+.inventory-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  padding-inline: var(--gl-space-1);
+  margin-inline-start: var(--gl-space-2);
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-surface);
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs);
+  font-weight: var(--gl-font-weight-semibold);
+  line-height: 1.25rem;
+}
+
+// Loading placeholders shaped like the content that replaces them. Detail pages previously rendered
+// a bare one-line "Loading..." that the arriving record then shoved off the screen.
+.inventory-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+// A two-line cell: the canonical identifier above, the human label beneath. One of these replaces
+// the two or three columns most lists spend on code / name / arabic-name, which is how a table gets
+// back under the six columns a person can actually scan.
+.inventory-identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  min-width: 0;
+}
+
+.inventory-identity__primary {
+  font-weight: var(--gl-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.inventory-identity__secondary {
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-color-text-muted);
+}
+
+// Numbers align right and use tabular figures so columns compare down the page rather than
+// wandering with digit width. Was previously re-declared per page under two different names
+// (__qty-col and __numeric), which is why some tables aligned and others did not.
+.inventory-numeric {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+// A checkbox and its label read as one control, so they sit on a row together with the label
+// beside the box rather than above it. Was previously re-declared on 26 pages under two dozen
+// different names, which is why some checkbox labels sat detached from their control.
+// Two shapes exist in the templates and both are valid: a <div> holding a checkbox and a sibling
+// <label>, and a <label> wrapping its own checkbox. The rule has to work for either, so it styles
+// the container itself rather than assuming a child label.
+.inventory-checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+  cursor: pointer;
+
+  > label {
+    margin: 0;
+    cursor: pointer;
+  }
+}
+
+// A form field: its label sits directly above its control, close enough to read as one unit.
+// Declared on 43 pages before this, which is why label spacing varied between screens.
+.inventory-field {
+  // A wrapping row rather than a column, so that a required marker stays beside the text it marks.
+  //
+  // The markup is `<label class="inventory-field">Text <span aria-hidden>*</span><control/></label>`
+  // -- 342 of them. As a flex column the text and the asterisk are two separate flex items, so the
+  // asterisk landed on a line of its own under the label, on every required field in the module.
+  // Wrapping instead, with the control forced onto a full row of its own, puts the text and the
+  // marker on one line and leaves the control below exactly where it was.
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.25rem;
+  row-gap: 0.375rem;
+
+  > * {
+    flex-basis: 100%;
+  }
+
+  // The marker is the one thing allowed to share the label's row.
+  > span[aria-hidden='true'] {
+    flex-basis: auto;
+  }
+
+  // The other shape this class is used in: a <div> wrapper with a real <label> element inside,
+  // which is what the list filters and the adjust-stock drawer use. It keeps its own row.
+  > label {
+    font-size: var(--gl-font-size-sm);
+    font-weight: 600;
+    color: var(--gl-color-text-muted);
+  }
+}
+
+// Dialog and form buttons go bottom-right, confirm last, so the primary action lands where the
+// eye finishes rather than where it starts. Previously spelled three different ways.
+.inventory-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+}
+
+// A KPI that is a way in rather than a fact to admire. Every count on the dashboard links to the
+// list filtered to exactly that number -- a KPI you cannot act on is decoration.
+// A KPI that is also a way into the rows it counts -- either a link or, where the tile toggles a
+// filter on the list beneath it, a button. Reset the button chrome so both spell the same thing.
+.inventory-kpi-card--link {
+  appearance: none;
+  width: 100%;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  text-decoration: none;
+  color: inherit;
+  transition: border-color var(--gl-duration-fast) var(--gl-ease-standard);
+
+  &:hover {
+    border-color: var(--gl-color-primary);
+  }
+}
+
+// The tile whose filter is currently applied. It is the only state on the page that says which
+// slice of the list you are looking at, so it carries a real border rather than a tint.
+.inventory-kpi-card--active {
+  border-color: var(--gl-color-primary);
+  box-shadow: inset 0 0 0 1px var(--gl-color-primary);
 }

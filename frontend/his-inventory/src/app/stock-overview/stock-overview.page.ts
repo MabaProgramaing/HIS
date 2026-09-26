@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
+import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -9,8 +9,9 @@ import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { SortIcon, TableModule } from 'primeng/table';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { AdjustStockDrawerComponent } from '../shared/adjust-stock-drawer.component';
 import { StockOverviewLine } from '../ledger/ledger.models';
 import { LedgerService } from '../ledger/ledger.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -20,9 +21,9 @@ import { WarehouseService } from '../warehouses/warehouse.service';
   selector: 'his-inventory-stock-overview-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
+    AdjustStockDrawerComponent,
     FormsModule,
     ButtonModule,
     CheckboxModule,
@@ -31,20 +32,21 @@ import { WarehouseService } from '../warehouses/warehouse.service';
     InputTextModule,
     SelectModule,
     TableModule,
+    SortIcon,
     TranslatePipe,
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
+    <his-inventory-page [title]="'stockOverview.title' | translate">
+      <p-button
+        actions
+        severity="secondary"
+        [outlined]="true"
+        [label]="'stockOverview.postReverseTransaction' | translate"
+        routerLink="/ledger"
+      />
 
       <div class="stock-overview">
-        <header class="stock-overview__header">
-          <h1>{{ 'stockOverview.title' | translate }}</h1>
-          <p-button severity="secondary" [outlined]="true" [label]="'stockOverview.postReverseTransaction' | translate" routerLink="/ledger" />
-        </header>
 
         <div class="stock-overview__filters">
           <p-iconfield class="stock-overview__search">
@@ -66,7 +68,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
             [placeholder]="'stockOverview.allWarehouses' | translate"
           />
 
-          <label class="stock-overview__toggle" for="stock-overview-show-zero">
+          <label class="inventory-checkbox" for="stock-overview-show-zero">
             <p-checkbox
               inputId="stock-overview-show-zero"
               [ngModel]="!excludeZeroBalance()"
@@ -77,13 +79,36 @@ import { WarehouseService } from '../warehouses/warehouse.service';
           </label>
         </div>
 
-        <p-table [value]="lines()" [loading]="loading()" dataKey="itemId" [rowHover]="true">
+        <!-- Sorting reorders the rows this query returned, not the whole catalogue -- the filters
+             above are what narrow the result set. Said out loud in the caption below rather than
+             left implicit, because someone who sorts and does not see a drug must not conclude the
+             hospital has none of it. -->
+        <p-table
+          [value]="lines()"
+          [loading]="loading()"
+          dataKey="itemId"
+          styleClass="inventory-table"
+          [rowHover]="true"
+          [scrollable]="true"
+          scrollHeight="60vh"
+          [virtualScroll]="lines().length > virtualScrollThreshold"
+          [virtualScrollItemSize]="virtualRowHeight"
+        >
           <ng-template #header>
             <tr>
-              <th>{{ 'stockOverview.columnItemCode' | translate }}</th>
-              <th>{{ 'stockOverview.columnItemName' | translate }}</th>
-              <th>{{ 'common.warehouse' | translate }}</th>
-              <th class="stock-overview__qty-col">{{ 'stockOverview.columnOnHand' | translate }}</th>
+              <th pSortableColumn="itemCode">
+                {{ 'stockOverview.columnItemCode' | translate }}<p-sort-icon field="itemCode" />
+              </th>
+              <th pSortableColumn="itemName">
+                {{ 'stockOverview.columnItemName' | translate }}<p-sort-icon field="itemName" />
+              </th>
+              <th pSortableColumn="warehouseCode">
+                {{ 'common.warehouse' | translate }}<p-sort-icon field="warehouseCode" />
+              </th>
+              <th class="inventory-numeric" pSortableColumn="quantityOnHand">
+                {{ 'stockOverview.columnOnHand' | translate }}<p-sort-icon field="quantityOnHand" />
+              </th>
+              <th></th>
             </tr>
           </ng-template>
           <ng-template #body let-line>
@@ -91,25 +116,61 @@ import { WarehouseService } from '../warehouses/warehouse.service';
               <td class="stock-overview__code">{{ line.itemCode }}</td>
               <td>{{ line.itemName | localizedName: line.itemArabicName }}</td>
               <td>{{ line.warehouseCode }} — {{ line.warehouseName | localizedName: line.warehouseArabicName }}</td>
-              <td class="stock-overview__qty-col">{{ line.quantityOnHand }}</td>
+              <td class="inventory-numeric">{{ line.quantityOnHand }}</td>
+              <td class="inventory-numeric">
+                <p-button
+                  type="button"
+                  severity="secondary"
+                  [text]="true"
+                  size="small"
+                  icon="pi pi-sliders-h"
+                  [ariaLabel]="('adjustStockDrawer.title' | translate) + ': ' + line.itemName"
+                  (onClick)="openAdjust(line)"
+                />
+              </td>
             </tr>
           </ng-template>
           <ng-template #emptymessage>
             <tr>
-              <td colspan="4">
-                <div class="stock-overview__empty">
-                  <i class="pi pi-chart-bar stock-overview__empty-icon" aria-hidden="true"></i>
-                  <p class="stock-overview__empty-title">{{ 'stockOverview.emptyTitle' | translate }}</p>
-                  <p class="stock-overview__empty-subtitle">
+              <td colspan="5">
+                <div class="inventory-empty">
+                  <span class="inventory-empty__icon"><i class="pi pi-chart-bar" aria-hidden="true"></i></span>
+                  <p class="inventory-empty__title">{{ 'stockOverview.emptyTitle' | translate }}</p>
+                  <p class="inventory-empty__subtitle">
                     {{ 'stockOverview.emptySubtitle' | translate }}
                   </p>
                 </div>
               </td>
             </tr>
           </ng-template>
+          <ng-template #caption>
+            <div class="stock-overview__caption">
+              <!-- Filtering happens on the server, so the table quietly swaps its whole contents.
+                   aria-live is what tells a screen-reader user that anything happened at all. -->
+              <p class="stock-overview__result-count" aria-live="polite">
+                @if (loading()) {
+                  &nbsp;
+                } @else if (lines().length === 0) {
+                  {{ 'common.resultCountNone' | translate }}
+                } @else if (lines().length === 1) {
+                  {{ 'common.resultCountOne' | translate }}
+                } @else {
+                  {{ 'common.resultCount' | translate: { count: lines().length } }}
+                }
+              </p>
+              <p class="stock-overview__sort-note">{{ 'common.sortWithinLoaded' | translate }}</p>
+            </div>
+          </ng-template>
         </p-table>
       </div>
-    </gl-app-shell-layout>
+    </his-inventory-page>
+
+    <his-inventory-adjust-stock-drawer
+      [(visible)]="adjustDrawerOpen"
+      [item]="adjustTarget()"
+      [warehouses]="adjustWarehouses()"
+      (posted)="onAdjustmentPosted()"
+    />
   `,
   styleUrl: './stock-overview.page.scss',
 })
@@ -119,6 +180,19 @@ export class StockOverviewPage {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
 
+  /**
+   * Virtual scroll only past the point where it pays for itself. Below this the DOM cost is
+   * irrelevant and windowing just adds a fixed row height constraint for nothing.
+   */
+  protected readonly virtualScrollThreshold = 150;
+
+  /**
+   * Row height in px. Virtual scroll needs one number that fits every row, which is why this is
+   * applied here and not on pages like warehouse shortages, whose rows stack a code, a name and a
+   * fill bar and so are not all the same height.
+   */
+  protected readonly virtualRowHeight = 44;
+
   protected readonly lines = signal<StockOverviewLine[]>([]);
   protected readonly loading = signal(false);
   protected readonly search = signal('');
@@ -127,6 +201,15 @@ export class StockOverviewPage {
   protected readonly warehouseOptions = signal<{ label: string; value: string | null }[]>([
     { label: this.translate.instant('stockOverview.allWarehouses'), value: null },
   ]);
+
+  protected readonly adjustDrawerOpen = signal(false);
+  protected readonly adjustTarget = signal<{ id: string; code: string; name: string } | null>(null);
+
+  /** The warehouse options minus the "all warehouses" entry, which is a filter rather than a target. */
+  protected readonly adjustWarehouses = computed(() =>
+    this.warehouseOptions()
+      .filter((option): option is { label: string; value: string } => option.value !== null),
+  );
 
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
 
@@ -154,6 +237,15 @@ export class StockOverviewPage {
 
   protected onShowZeroChange(showZero: boolean): void {
     this.excludeZeroBalance.set(!showZero);
+    this.load();
+  }
+
+  protected openAdjust(line: StockOverviewLine): void {
+    this.adjustTarget.set({ id: line.itemId, code: line.itemCode, name: line.itemName });
+    this.adjustDrawerOpen.set(true);
+  }
+
+  protected onAdjustmentPosted(): void {
     this.load();
   }
 

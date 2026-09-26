@@ -132,3 +132,96 @@ public sealed class FinalizeDischargeSummaryCommandHandler(
         return Result.Success();
     }
 }
+
+public sealed class SubmitDischargeSummaryForReviewCommandHandler(
+    IUnitOfWork unitOfWork, ICurrentUserService currentUser, IDateTimeProvider dateTimeProvider)
+    : IRequestHandler<SubmitDischargeSummaryForReviewCommand, Result>
+{
+    public async Task<Result> Handle(SubmitDischargeSummaryForReviewCommand request, CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId is null)
+            return Result.Failure(Error.Unauthorized("Auth.Unauthenticated", "The current user could not be identified."));
+
+        var repository = unitOfWork.Repository<DischargeSummary>();
+        var summary = await repository.GetByIdAsync(request.Id, cancellationToken);
+
+        if (summary is null)
+            return Result.Failure(Error.NotFound("DischargeSummary.NotFound", $"Discharge summary '{request.Id}' was not found."));
+
+        try
+        {
+            summary.SubmitForReview(currentUser.UserId.Value, dateTimeProvider.UtcNow);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Result.Failure(Error.Conflict("DischargeSummary.InvalidStatus", ex.Message));
+        }
+
+        repository.Update(summary);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+}
+
+public sealed class ReturnDischargeSummaryForChangesCommandHandler(
+    IUnitOfWork unitOfWork, ICurrentUserService currentUser, IDateTimeProvider dateTimeProvider)
+    : IRequestHandler<ReturnDischargeSummaryForChangesCommand, Result>
+{
+    public async Task<Result> Handle(ReturnDischargeSummaryForChangesCommand request, CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId is null)
+            return Result.Failure(Error.Unauthorized("Auth.Unauthenticated", "The current user could not be identified."));
+
+        var repository = unitOfWork.Repository<DischargeSummary>();
+        var summary = await repository.GetByIdAsync(request.Id, cancellationToken);
+
+        if (summary is null)
+            return Result.Failure(Error.NotFound("DischargeSummary.NotFound", $"Discharge summary '{request.Id}' was not found."));
+
+        try
+        {
+            summary.ReturnForChanges(currentUser.UserId.Value, dateTimeProvider.UtcNow, request.Reason);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Result.Failure(Error.Conflict("DischargeSummary.InvalidStatus", ex.Message));
+        }
+
+        repository.Update(summary);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+}
+
+public sealed class AmendDischargeSummaryCommandHandler(
+    IUnitOfWork unitOfWork, ICurrentUserService currentUser, IDateTimeProvider dateTimeProvider)
+    : IRequestHandler<AmendDischargeSummaryCommand, Result>
+{
+    public async Task<Result> Handle(AmendDischargeSummaryCommand request, CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId is null)
+            return Result.Failure(Error.Unauthorized("Auth.Unauthenticated", "The current user could not be identified."));
+
+        var repository = unitOfWork.Repository<DischargeSummary>();
+        var summary = await repository.GetByIdAsync(request.Id, cancellationToken);
+
+        if (summary is null)
+            return Result.Failure(Error.NotFound("DischargeSummary.NotFound", $"Discharge summary '{request.Id}' was not found."));
+
+        try
+        {
+            summary.Amend(currentUser.UserId.Value, dateTimeProvider.UtcNow, request.Amendment, request.Reason);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Result.Failure(Error.Conflict("DischargeSummary.InvalidStatus", ex.Message));
+        }
+
+        repository.Update(summary);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+}

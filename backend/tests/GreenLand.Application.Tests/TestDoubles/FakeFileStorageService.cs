@@ -30,6 +30,16 @@ public sealed class FakeFileStorageService : IFileStorageService
         return Task.FromResult<Stream>(new MemoryStream(bytes));
     }
 
+    /// <summary>
+    /// Rewrites the bytes behind the store’s back, without touching the record that describes them
+    /// (HIS-092). The only way to test that a download notices a file which changed under its record.
+    /// </summary>
+    public Task OverwriteAsync(string storagePath, byte[] bytes)
+    {
+        _store[storagePath] = bytes;
+        return Task.CompletedTask;
+    }
+
     public Task DeleteAsync(string storagePath, CancellationToken cancellationToken = default)
     {
         _store.Remove(storagePath);

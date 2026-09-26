@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 
 namespace GreenLand.Application.Features.Inventory.PurchaseOrders.Commands.CreatePurchaseOrder;
 
@@ -18,7 +19,13 @@ public sealed record CreatePurchaseOrderLineInput(
     decimal? UnitCost = null);
 
 public sealed record CreatePurchaseOrderCommand(
-    Guid SupplierId, Guid WarehouseId, IReadOnlyList<CreatePurchaseOrderLineInput> Lines) : ICommand<Result<Guid>>, IRequirePermission
+    Guid SupplierId, Guid WarehouseId, IReadOnlyList<CreatePurchaseOrderLineInput> Lines) : ICommand<Result<Guid>>, IRequirePermission, IWarehouseScopedCommand, IAuditableAction
 {
     public string PermissionCode => "inventory:purchase-orders:write";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
+
+    public string EntityName => "PurchaseOrder";
+
+    public string? Summary => $"Purchase order created for supplier {SupplierId}, warehouse {WarehouseId}, {Lines.Count} line(s)";
 }

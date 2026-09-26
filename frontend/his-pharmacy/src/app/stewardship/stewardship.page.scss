@@ -1,0 +1,54 @@
+@use '../shared/pharmacy-page' as page;
+
+.stewardship {
+  @include page.shell;
+}
+
+.stewardship__header {
+  @include page.page-header;
+}
+
+.stewardship__subtitle {
+  @include page.page-subtitle;
+}
+
+.stewardship__meta {
+  color: var(--gl-color-text-muted);
+  display: block;
+  font-size: 0.8rem;
+}
+
+.stewardship__label {
+  color: var(--gl-color-text-muted);
+  font-size: 0.8rem;
+}
+
+.stewardship__cards {
+  display: grid;
+  gap: var(--gl-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  margin-bottom: var(--gl-space-4);
+}
+
+.stewardship__card {
+  background: var(--gl-color-surface);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  padding: var(--gl-space-3);
+
+  strong {
+    font-size: 1.5rem;
+  }
+}
+
+.stewardship__stop,
+.stewardship__policy {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-3);
+  margin-top: var(--gl-space-3);
+}

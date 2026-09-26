@@ -42,12 +42,6 @@
   color: var(--gl-color-text-muted);
 }
 
-.expiring-stock__qty-col {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  white-space: nowrap;
-}
 
 .inventory-empty {
   @include page.empty-state;

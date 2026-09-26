@@ -1,0 +1,154 @@
+.new-visit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+}
+
+.new-visit__header h1 {
+  margin: 0;
+  font-size: var(--gl-font-size-xl);
+}
+
+.new-visit__subtitle {
+  margin: var(--gl-space-1) 0 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.new-visit__steps {
+  display: flex;
+  gap: var(--gl-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.new-visit__step {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.new-visit__step--active {
+  color: var(--gl-color-primary);
+  font-weight: var(--gl-font-weight-semibold, 600);
+}
+
+.new-visit__step-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid currentcolor;
+  border-radius: var(--gl-radius-full);
+  font-size: var(--gl-font-size-xs);
+}
+
+.new-visit__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-4);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+  background: var(--gl-color-surface);
+}
+
+// Step 2 stays readable but visibly not the current step until a patient is chosen.
+.new-visit__panel--muted {
+  opacity: 0.65;
+}
+
+.new-visit__panel h2 {
+  margin: 0;
+  font-size: var(--gl-font-size-md, 1rem);
+}
+
+.new-visit__modes {
+  display: flex;
+  gap: var(--gl-space-2);
+}
+
+.new-visit__mode {
+  padding: var(--gl-space-2) var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-sm);
+  background: var(--gl-color-surface);
+  color: var(--gl-color-text-muted);
+  font-family: var(--gl-font-family);
+  font-size: var(--gl-font-size-sm);
+  cursor: pointer;
+}
+
+.new-visit__mode--active {
+  border-color: var(--gl-color-primary);
+  color: var(--gl-color-primary);
+}
+
+.new-visit__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--gl-space-3);
+  align-items: end;
+}
+
+.new-visit__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+}
+
+.new-visit__chosen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-primary);
+  border-radius: var(--gl-radius-sm);
+}
+
+.new-visit__chosen-name {
+  display: block;
+  font-weight: var(--gl-font-weight-semibold, 600);
+}
+
+.new-visit__option {
+  display: flex;
+  flex-direction: column;
+}
+
+.new-visit__meta {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs);
+}
+
+.new-visit__hint {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs);
+}
+
+.new-visit__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+// Stands in for the reason field until a department is chosen. It reads as a required step rather
+// than as help text, because the form genuinely cannot be completed without it.
+.new-visit__hint--blocking {
+  align-self: center;
+  margin: 0;
+  padding: var(--gl-space-2) var(--gl-space-3);
+  border: 1px dashed var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}

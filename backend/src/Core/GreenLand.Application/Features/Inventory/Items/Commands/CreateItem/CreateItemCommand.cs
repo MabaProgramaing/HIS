@@ -17,8 +17,15 @@ public sealed record CreateItemCommand(
     decimal? UnitsPerCarton = null,
     bool SerialTrackingRequired = false,
     Guid? ManufacturerId = null,
-    GreenLand.Domain.Entities.Inventory.ItemType Type = GreenLand.Domain.Entities.Inventory.ItemType.Consumable)
-    : ICommand<Result<Guid>>, IRequirePermission
+    GreenLand.Domain.Entities.Inventory.ItemType Type = GreenLand.Domain.Entities.Inventory.ItemType.Consumable,
+    string? Gtin = null,
+    string? UdiDeviceIdentifier = null,
+    GreenLand.Domain.Entities.Inventory.UdiIssuingAgency? UdiIssuingAgency = null)
+    : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:items:write";
+
+    public string EntityName => "Item";
+
+    public string? Summary => $"Item {Code} created";
 }

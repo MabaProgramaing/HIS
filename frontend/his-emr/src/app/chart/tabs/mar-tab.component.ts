@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, input, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -15,6 +16,7 @@ import { MedicationOrderService } from '../../medication-orders/medication-order
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
+import { WristbandCheckComponent } from '../../shared/wristband-check.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 
@@ -49,7 +51,7 @@ function localTime(value: string): string {
 @Component({
   selector: 'his-emr-mar-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     InputTextModule,
     ReactiveFormsModule,
     FormsModule,
@@ -60,13 +62,14 @@ function localTime(value: string): string {
     ClinicalLookupComponent,
     SectionCardComponent,
     StatusBadgeComponent,
+    WristbandCheckComponent,
     EmptyStateComponent,
   ],
   template: `
     <div class="mar-tab">
-      <his-emr-section heading="Medication administration record" [subtitle]="selectedDateLabel()">
+      <his-emr-section [heading]="'emr.s.medicationAdministrationRecord' | translate" [subtitle]="selectedDateLabel()">
         <div section-actions class="mar-tab__day-controls">
-          <gl-button variant="secondary" (pressed)="shiftDay(-1)">Previous day</gl-button>
+          <gl-button variant="secondary" (pressed)="shiftDay(-1)">{{ 'emr.s.previousDay' | translate }}</gl-button>
           <input
             class="mar-tab__date-input"
             pInputText
@@ -74,52 +77,52 @@ function localTime(value: string): string {
             [ngModel]="selectedDate()"
             (ngModelChange)="selectedDate.set($event)"
           />
-          <gl-button variant="secondary" (pressed)="shiftDay(1)">Next day</gl-button>
+          <gl-button variant="secondary" (pressed)="shiftDay(1)">{{ 'emr.s.nextDay' | translate }}</gl-button>
           @if (canWrite()) {
             <gl-button variant="secondary" (pressed)="scheduleOpen.set(!scheduleOpen())">
-              {{ scheduleOpen() ? 'Cancel' : 'Schedule dose' }}
+              {{ scheduleOpen() ? ('emr.s.cancel' | translate) : ('emr.s.scheduleDose' | translate) }}
             </gl-button>
           }
         </div>
 
         @if (scheduleOpen()) {
           @if (activeOrders().length === 0) {
-            <p class="mar-tab__gap-notice">There are no active medication orders to schedule a dose against.</p>
+            <p class="mar-tab__gap-notice">{{ 'emr.s.thereAreNoActiveMedicationOrdersToScheduleAD' | translate }}</p>
           } @else {
             <form class="mar-tab__inline-form" [formGroup]="scheduleForm" (ngSubmit)="schedule()">
               <label class="mar-tab__field" for="mar-tab-order">
-                Medication Order
+                {{ 'emr.s.medicationOrder' | translate }}
                 <p-select
                   inputId="mar-tab-order"
                   formControlName="medicationOrderId"
                   [options]="orderOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select order..."
+                  [placeholder]="'emr.s.selectOrder' | translate"
                 />
               </label>
               <label class="mar-tab__field">
-                Scheduled Time
+                {{ 'emr.s.scheduledTime' | translate }}
                 <input pInputText type="datetime-local" formControlName="scheduledAt" />
               </label>
-              <gl-button [loading]="acting()" [disabled]="scheduleForm.invalid" (pressed)="schedule()">Schedule</gl-button>
+              <gl-button [loading]="acting()" [disabled]="scheduleForm.invalid" (pressed)="schedule()">{{ 'emr.s.schedule' | translate }}</gl-button>
             </form>
           }
         }
 
         @if (loading()) {
-          <p class="mar-tab__meta">Loading the medication record…</p>
+          <p class="mar-tab__meta">{{ 'emr.s.loadingTheMedicationRecord' | translate }}</p>
         } @else if (rows().length === 0) {
           <his-emr-empty
-            message="No doses scheduled for this day."
-            hint="Use the day controls to look at another date, or schedule a dose against an active order."
+            [message]="'emr.s.noDosesScheduledForThisDay' | translate"
+            [hint]="'emr.s.useTheDayControlsToLookAtAnotherDateOrSchedu' | translate"
           />
         } @else {
           <div class="mar-tab__grid-scroll">
             <table class="mar-tab__grid">
               <thead>
                 <tr>
-                  <th class="mar-tab__grid-medication">Medication</th>
+                  <th class="mar-tab__grid-medication">{{ 'emr.s.medication' | translate }}</th>
                   @for (slot of timeSlots(); track slot) {
                     <th class="mar-tab__grid-time">{{ slot }}</th>
                   }
@@ -140,7 +143,7 @@ function localTime(value: string): string {
                             class="mar-tab__dose"
                             [class]="doseClass(cell)"
                             [attr.aria-label]="row.medicationName + ' at ' + timeSlots()[$index] + ': ' + cell.status"
-                            (click)="selected.set(cell)"
+                            (click)="select(cell)"
                           >
                             {{ doseGlyph(cell) }}
                           </button>
@@ -163,8 +166,8 @@ function localTime(value: string): string {
       </his-emr-section>
 
       @if (selected(); as administration) {
-        <his-emr-section heading="Dose detail">
-          <gl-button section-actions variant="secondary" (pressed)="selected.set(null)">Close</gl-button>
+        <his-emr-section [heading]="'emr.s.doseDetail' | translate">
+          <gl-button section-actions variant="secondary" (pressed)="select(null)">{{ 'emr.s.close' | translate }}</gl-button>
 
           <dl class="mar-tab__detail">
             <div><dt>Medication</dt><dd>{{ administration.medicationName }}</dd></div>
@@ -172,6 +175,18 @@ function localTime(value: string): string {
             <div><dt>Route</dt><dd>{{ administration.route || '—' }}</dd></div>
             <div><dt>Scheduled</dt><dd>{{ administration.scheduledAt | slice: 0 : 16 }}</dd></div>
             <div><dt>Status</dt><dd><his-emr-status-badge [value]="administration.status" /></dd></div>
+            <div>
+              <dt>Pharmacy</dt>
+              <dd>
+                @if (administration.isDispensed) {
+                  Dispensed ({{ administration.dispensedQuantity }})
+                } @else if (administration.pharmacyStatus) {
+                  {{ administration.pharmacyStatus }} — not yet dispensed
+                } @else {
+                  No pharmacy record
+                }
+              </dd>
+            </div>
             @if (administration.administeredAt) {
               <div><dt>Administered</dt><dd>{{ administration.administeredAt | slice: 0 : 16 }}</dd></div>
             }
@@ -181,38 +196,48 @@ function localTime(value: string): string {
           </dl>
 
           @if (administration.status === 'Scheduled' && canWrite()) {
+            @if (patientMrn()) {
+              <his-emr-wristband-check
+                [expectedMrn]="patientMrn()"
+                [patientLabel]="patientLabel()"
+                (verifiedChange)="identityVerified.set($event)"
+              />
+            }
+
             <div class="mar-tab__actions">
-              <gl-button [loading]="acting()" (pressed)="confirmGiven(administration)">Record as given</gl-button>
-              <gl-button variant="danger" (pressed)="openNotGivenForm(administration)">Not given</gl-button>
+              <gl-button
+                [loading]="acting()"
+                [disabled]="!!patientMrn() && !identityVerified()"
+                (pressed)="confirmGiven(administration)"
+              >{{ 'emr.s.recordAsGiven' | translate }}</gl-button>
+              <gl-button variant="danger" (pressed)="openNotGivenForm(administration)">{{ 'emr.s.notGiven' | translate }}</gl-button>
             </div>
           }
 
           @if (notGivenTarget()?.id === administration.id) {
             <form class="mar-tab__inline-form" [formGroup]="notGivenForm" (ngSubmit)="submitNotGiven(administration.id)">
               <label class="mar-tab__field" for="mar-tab-not-given-status">
-                Outcome
+                {{ 'emr.s.outcome' | translate }}
                 <p-select inputId="mar-tab-not-given-status" formControlName="status" [options]="notGivenStatusOptions" />
               </label>
               <his-emr-clinical-lookup
                 [source]="reasonSource"
-                label="Reason"
+                [label]="'emr.s.reason' | translate"
                 [required]="true"
                 [item]="reasonItem()"
                 (itemChange)="reasonItem.set($event)"
               />
               @if (!reasonItem()) {
-                <gl-input label="Reason (other — free text)" formControlName="reason" />
+                <gl-input [label]="'emr.s.reasonOtherFreeText' | translate" formControlName="reason" />
               }
-              <gl-input label="Notes" formControlName="notes" />
+              <gl-input [label]="'emr.s.notes' | translate" formControlName="notes" />
               <gl-button
                 variant="danger"
                 [loading]="acting()"
                 [disabled]="!canSubmitNotGiven()"
                 (pressed)="submitNotGiven(administration.id)"
-              >
-                Record outcome
-              </gl-button>
-              <gl-button variant="secondary" (pressed)="notGivenTarget.set(null)">Cancel</gl-button>
+              >{{ 'emr.s.recordOutcome' | translate }}</gl-button>
+              <gl-button variant="secondary" (pressed)="notGivenTarget.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
             </form>
           }
         </his-emr-section>
@@ -225,6 +250,9 @@ export class MarTabComponent implements OnInit {
 
   /** Used in the give-dose confirmation so the identity check is on the dialog, not just the banner. */
   readonly patientLabel = input<string>('this patient');
+
+  /** Empty when the chart has no MRN to check against, in which case the wristband check is not shown. */
+  readonly patientMrn = input<string>('');
 
   private readonly marService = inject(MedicationAdministrationService);
   private readonly medicationService = inject(MedicationOrderService);
@@ -239,6 +267,7 @@ export class MarTabComponent implements OnInit {
   protected readonly acting = signal(false);
   protected readonly scheduleOpen = signal(false);
   protected readonly notGivenTarget = signal<MedicationAdministration | null>(null);
+  protected readonly identityVerified = signal(false);
   protected readonly selected = signal<MedicationAdministration | null>(null);
   protected readonly selectedDate = signal(new Date().toISOString().slice(0, 10));
 
@@ -359,11 +388,25 @@ export class MarTabComponent implements OnInit {
     });
   }
 
+  /** A new dose is a new "right patient" check -- the previous scan does not carry over. */
+  protected select(administration: MedicationAdministration | null): void {
+    this.identityVerified.set(false);
+    this.selected.set(administration);
+  }
+
   protected confirmGiven(administration: MedicationAdministration): void {
+    // The five rights include the right drug FROM PHARMACY. A dose pharmacy never dispensed can
+    // still be recorded -- ward stock exists -- but the nurse says so knowingly, not by accident.
+    const dispenseWarning = administration.isDispensed
+      ? ''
+      : administration.pharmacyStatus
+        ? ` PHARMACY HAS NOT DISPENSED THIS MEDICATION (order is ${administration.pharmacyStatus}). Confirm the dose in hand is legitimate ward stock.`
+        : ' PHARMACY HAS NO RECORD OF THIS ORDER. Confirm the dose in hand is legitimate ward stock.';
+
     this.confirmDialogService
       .confirm({
         title: 'Record this dose as given?',
-        message: `${administration.medicationName} ${administration.dose ?? ''} ${administration.route ?? ''}, scheduled ${administration.scheduledAt.slice(11, 16)}, for ${this.patientLabel()}.`,
+        message: `${administration.medicationName} ${administration.dose ?? ''} ${administration.route ?? ''}, scheduled ${administration.scheduledAt.slice(11, 16)}, for ${this.patientLabel()}.${dispenseWarning}`,
         confirmLabel: 'Record as given',
       })
       .then((confirmed) => {

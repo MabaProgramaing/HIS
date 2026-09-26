@@ -40,7 +40,7 @@ public class ListGoodsReceiptsQueryHandlerTests : IDisposable
         var po = PurchaseOrder.Create(poNumber, _supplierId, _warehouseId);
         po.AddLine(_itemId, quantity);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
 
         _fixture.DbContext.PurchaseOrders.Add(po);
         _fixture.DbContext.SaveChanges();
@@ -48,7 +48,7 @@ public class ListGoodsReceiptsQueryHandlerTests : IDisposable
         var lineId = po.Lines.First().Id;
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var handler = new CreateGoodsReceiptCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _dateTimeProvider, _fixture.ConcurrencyLock, _fixture.DocumentNumberGenerator);
+        var handler = new CreateGoodsReceiptCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _dateTimeProvider, _fixture.ConcurrencyLock, _fixture.DocumentNumberGenerator, new FakeCurrentUserService());
 
         var result = await handler.Handle(
             new CreateGoodsReceiptCommand(po.Id, referenceNumber, [new CreateGoodsReceiptLineInput(lineId, quantity)]),

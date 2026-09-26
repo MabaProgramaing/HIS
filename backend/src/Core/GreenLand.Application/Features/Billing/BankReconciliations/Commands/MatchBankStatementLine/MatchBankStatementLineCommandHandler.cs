@@ -12,7 +12,7 @@ public sealed class MatchBankStatementLineCommandHandler(IApplicationDbContext d
     public async Task<Result> Handle(MatchBankStatementLineCommand request, CancellationToken cancellationToken)
     {
         var reconciliation = await dbContext.BankReconciliations
-            .Include(r => r.StatementLines)
+            .Include(r => r.StatementLines).ThenInclude(l => l.Matches)
             .FirstOrDefaultAsync(r => r.Id == request.BankReconciliationId, cancellationToken);
 
         if (reconciliation is null)
@@ -23,29 +23,30 @@ public sealed class MatchBankStatementLineCommandHandler(IApplicationDbContext d
         if (line is null)
             return Result.Failure(Error.NotFound("BankStatementLine.LineNotFound", $"Statement line '{request.StatementLineId}' was not found on this reconciliation."));
 
-        var transaction = await dbContext.BankTransactions.AsNoTracking().FirstOrDefaultAsync(t => t.Id == request.BankTransactionId, cancellationToken);
+        var transactionIds = request.BankTransactionIds;
+        var transactions = await dbContext.BankTransactions.AsNoTracking().Where(t => transactionIds.Contains(t.Id)).ToListAsync(cancellationToken);
 
-        if (transaction is null)
-            return Result.Failure(Error.Validation("BankStatementLine.InvalidTransaction", "The specified bank transaction does not exist."));
+        if (transactions.Count != transactionIds.Count)
+            return Result.Failure(Error.Validation("BankStatementLine.InvalidTransaction", "One or more of the specified bank transactions do not exist."));
 
-        if (transaction.BankAccountId != reconciliation.BankAccountId)
-            return Result.Failure(Error.Validation("BankStatementLine.WrongBankAccount", "That transaction belongs to a different bank account."));
+        if (transactions.Any(t => t.BankAccountId != reconciliation.BankAccountId))
+            return Result.Failure(Error.Validation("BankStatementLine.WrongBankAccount", "One or more of the transactions belong to a different bank account."));
 
-        var alreadyMatched = await dbContext.BankStatementLines.AsNoTracking()
-            .AnyAsync(l => l.MatchedBankTransactionId == request.BankTransactionId, cancellationToken);
+        var alreadyMatched = await dbContext.BankStatementLineMatches.AsNoTracking()
+            .AnyAsync(m => transactionIds.Contains(m.BankTransactionId), cancellationToken);
 
         if (alreadyMatched)
-            return Result.Failure(Error.Conflict("BankStatementLine.TransactionAlreadyMatched", "That transaction is already matched to a statement line."));
+            return Result.Failure(Error.Conflict("BankStatementLine.TransactionAlreadyMatched", "One or more of the transactions is already matched to a statement line."));
 
-        var signedAmount = transaction.Type is BankTransactionType.Deposit or BankTransactionType.TransferIn ? transaction.Amount : -transaction.Amount;
+        var totalSignedAmount = transactions.Sum(t => t.Type is BankTransactionType.Deposit or BankTransactionType.TransferIn ? t.Amount : -t.Amount);
 
-        if (signedAmount != line.Amount)
+        if (totalSignedAmount != line.Amount)
             return Result.Failure(Error.Validation(
-                "BankStatementLine.AmountMismatch", $"Transaction's signed amount ({signedAmount}) does not match the statement line's amount ({line.Amount})."));
+                "BankStatementLine.AmountMismatch", $"Transactions' combined signed amount ({totalSignedAmount}) does not match the statement line's amount ({line.Amount})."));
 
         try
         {
-            reconciliation.MatchLine(request.StatementLineId, request.BankTransactionId);
+            reconciliation.MatchLine(request.StatementLineId, transactionIds);
         }
         catch (InvalidOperationException ex)
         {
@@ -53,6 +54,11 @@ public sealed class MatchBankStatementLineCommandHandler(IApplicationDbContext d
         }
 
         unitOfWork.Repository<BankReconciliation>().Update(reconciliation);
+
+        // EF infers a newly-added child of an already-tracked, pre-existing parent as Modified
+        // rather than Added -- see AddBankStatementLineCommandHandler's identical line.
+        dbContext.BankStatementLineMatches.AddRange(line.Matches);
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();

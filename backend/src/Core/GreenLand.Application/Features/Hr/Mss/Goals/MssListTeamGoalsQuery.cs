@@ -29,7 +29,7 @@ public sealed class MssListTeamGoalsQueryHandler(ICurrentEmployeeResolver employ
             from g in dbContext.PerformanceGoals.AsNoTracking()
             where teamIds.Contains(g.EmployeeId)
             join e in dbContext.Employees.AsNoTracking() on g.EmployeeId equals e.Id
-            orderby g.CreatedAt descending
+            orderby g.CreatedAt descending, g.Id
             select new { g, e };
 
         var totalCount = await joined.CountAsync(cancellationToken);

@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.WarehouseTransfers.DTOs;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +15,7 @@ public sealed class GetWarehouseTransferByIdQueryHandler(IApplicationDbContext d
         var transfer = await dbContext.WarehouseTransfers
             .AsNoTracking()
             .Where(t => t.Id == request.Id)
+            .InFacility(dbContext, request.FacilityId, t => t.SourceWarehouseId, t => t.DestinationWarehouseId)
             .Select(t => new
             {
                 t.Id,

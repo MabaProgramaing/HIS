@@ -10,6 +10,8 @@ public sealed record CarePlanDto(
     string Intervention,
     Guid? ResponsiblePersonId,
     string? ResponsibleTeam,
+    Guid? ResponsibleTeamItemId,
+    string? ResponsibleTeamName,
     DateOnly? PlannedDate,
     DateOnly? ReviewDate,
     string? Progress,

@@ -27,7 +27,20 @@ public sealed class AnatomicalFinding : AuditableEntity
 
     public FindingCategory FindingCategory { get; private set; }
 
+    /// <summary>
+    /// What was found, as typed. Kept because a hospital will always meet something the catalog has
+    /// not got a term for yet, and because the findings recorded before this was reference data still
+    /// have to display.
+    /// </summary>
     public string FindingType { get; private set; } = null!;
+
+    /// <summary>
+    /// What was found, as a catalog entry ("finding-type"). This is the one that makes the finding
+    /// findable: "fracture", "Fracture" and "kasr" are one finding type to a clinician and three to a
+    /// query, and "show me every patient with a fracture" is a question the ward actually asks
+    /// (structured-data policy; spec §7).
+    /// </summary>
+    public Guid? FindingTypeItemId { get; private set; }
 
     public string Description { get; private set; } = null!;
 
@@ -71,7 +84,8 @@ public sealed class AnatomicalFinding : AuditableEntity
         string? clinicianNotes = null,
         ClinicalCode? code = null,
         DateOnly? onsetDate = null,
-        Guid? author = null)
+        Guid? author = null,
+        Guid? findingTypeItemId = null)
     {
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient is required.", nameof(patientId));
@@ -96,6 +110,7 @@ public sealed class AnatomicalFinding : AuditableEntity
             Depth = string.IsNullOrWhiteSpace(depth) ? null : depth.Trim(),
             FindingCategory = findingCategory,
             FindingType = findingType.Trim(),
+            FindingTypeItemId = findingTypeItemId,
             Description = description.Trim(),
             ClinicianNotes = string.IsNullOrWhiteSpace(clinicianNotes) ? null : clinicianNotes.Trim(),
             Severity = severity,

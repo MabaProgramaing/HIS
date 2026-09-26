@@ -32,7 +32,7 @@ public sealed class AnatomicalFindingConfiguration : IEntityTypeConfiguration<An
 
         builder.OwnsOne(f => f.Code, code =>
         {
-            code.Property(c => c.System).HasColumnName("CodeSystem").HasMaxLength(64);
+            code.Property(c => c.System).HasColumnName("CodeSystem").HasMaxLength(200);
             code.Property(c => c.Code).HasColumnName("Code").HasMaxLength(64);
             code.Property(c => c.Display).HasColumnName("CodeDisplay").HasMaxLength(300);
             code.Property(c => c.SystemVersion).HasColumnName("CodeSystemVersion").HasMaxLength(32);
@@ -70,6 +70,12 @@ public sealed class AnatomicalFindingConfiguration : IEntityTypeConfiguration<An
             .WithMany()
             .HasForeignKey(f => f.Author)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(f => f.FindingTypeItemId).OnDelete(DeleteBehavior.Restrict);
+
+        // "Every patient with a fracture" reads by finding type; without this it is a table scan.
+        builder.HasIndex(f => f.FindingTypeItemId);
 
         builder.HasIndex(f => new { f.PatientId, f.AnatomicalStructureId });
         builder.HasIndex(f => f.IsDeleted).HasFilter("\"IsDeleted\" = false");

@@ -18,8 +18,15 @@ public sealed class GetOpenEncounterBoardQueryHandler(IApplicationDbContext dbCo
     public async Task<Result<IReadOnlyList<OpenEncounterBoardItemDto>>> Handle(
         GetOpenEncounterBoardQuery request, CancellationToken cancellationToken)
     {
-        var items = await dbContext.Encounters.AsNoTracking()
-            .Where(encounter => encounter.Status == EncounterStatus.InProgress)
+        var open = dbContext.Encounters.AsNoTracking()
+            .Where(encounter => encounter.Status == EncounterStatus.InProgress);
+
+        // Filtering here rather than in the client keeps a department board from pulling the whole
+        // hospital down the wire to throw most of it away.
+        if (request.DepartmentItemId is { } departmentItemId)
+            open = open.Where(encounter => encounter.DepartmentItemId == departmentItemId);
+
+        var items = await open
             .Join(
                 dbContext.Patients.AsNoTracking(),
                 encounter => encounter.PatientId,
@@ -33,7 +40,13 @@ public sealed class GetOpenEncounterBoardQueryHandler(IApplicationDbContext dbCo
                     encounter.EncounterType.ToString(),
                     encounter.Reason,
                     encounter.Facility,
-                    encounter.StartedAt))
+                    encounter.StartedAt,
+                    encounter.DepartmentItemId,
+                    dbContext.ClinicalCatalogItems
+                        .Where(item => item.Id == encounter.DepartmentItemId)
+                        .Select(item => item.NameEn)
+                        .FirstOrDefault(),
+                    encounter.ProviderId))
             .ToListAsync(cancellationToken);
 
         var ordered = items

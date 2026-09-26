@@ -21,9 +21,10 @@ namespace GreenLand.API.Controllers.Emr;
 public sealed class EncountersController(ISender sender) : ControllerBase
 {
     [HttpGet("open-board")]
-    public async Task<IActionResult> GetOpenBoard(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetOpenBoard(
+        [FromQuery] Guid? departmentItemId, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new GetOpenEncounterBoardQuery(), cancellationToken);
+        var result = await sender.Send(new GetOpenEncounterBoardQuery(departmentItemId), cancellationToken);
         return result.ToActionResult(this);
     }
 

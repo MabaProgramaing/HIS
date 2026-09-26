@@ -19,4 +19,5 @@ public sealed record PurchaseInvoiceDto(
     decimal Balance,
     PurchaseInvoiceStatus Status,
     Guid? JournalEntryId,
-    Guid? VoidJournalEntryId);
+    Guid? VoidJournalEntryId,
+    Guid? PurchaseInvoiceReferenceId);

@@ -47,6 +47,7 @@ export const appRoutes: Route[] = [
         path: 'pending-referrals',
         loadComponent: () => import('./referrals/pending-referrals.page').then((m) => m.PendingReferralsPage),
       },
+      { path: 'new-visit', loadComponent: () => import('./encounters/new-visit.page').then((m) => m.NewVisitPage) },
       { path: 'patients', loadComponent: () => import('./patients/patient-list.page').then((m) => m.PatientListPage) },
       { path: 'patients/new', loadComponent: () => import('./patients/patient-form.page').then((m) => m.PatientFormPage) },
       {
@@ -59,8 +60,52 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./adt/adt-structure.page').then((m) => m.AdtStructurePage),
       },
       {
+        path: 'pacs-settings',
+        loadComponent: () => import('./clinical-reference/pacs-settings.page').then((m) => m.PacsSettingsPage),
+      },
+      {
+        path: 'growth-references',
+        loadComponent: () => import('./clinical-reference/growth-references.page').then((m) => m.GrowthReferencesPage),
+      },
+      {
+        path: 'early-warning-bands',
+        loadComponent: () => import('./clinical-reference/early-warning-bands.page').then((m) => m.EarlyWarningBandsPage),
+      },
+      {
         path: 'reference-data',
         loadComponent: () => import('./clinical-reference/reference-data.page').then((m) => m.ReferenceDataPage),
+      },
+      {
+        path: 'icu-board',
+        loadComponent: () => import('./adt/icu-board.page').then((m) => m.IcuBoardPage),
+      },
+      {
+        path: 'ed-board',
+        loadComponent: () => import('./triage/ed-board.page').then((m) => m.EdBoardPage),
+      },
+      {
+        path: 'handover',
+        loadComponent: () => import('./handover/handover-board.page').then((m) => m.HandoverBoardPage),
+      },
+      {
+        path: 'decision-support',
+        loadComponent: () => import('./decision-support/decision-support.page').then((m) => m.DecisionSupportPage),
+      },
+      {
+        path: 'patient-merges',
+        loadComponent: () => import('./patients/patient-merges.page').then((m) => m.PatientMergesPage),
+      },
+      {
+        path: 'record-corrections',
+        loadComponent: () => import('./record-corrections/record-corrections.page').then((m) => m.RecordCorrectionsPage),
+      },
+      {
+        path: 'theatre-list',
+        loadComponent: () => import('./surgery/theatre-list.page').then((m) => m.TheatreListPage),
+      },
+      {
+        path: 'order-sets',
+        loadComponent: () => import('./order-sets/order-sets.page').then((m) => m.OrderSetsPage),
       },
       {
         path: 'note-templates',

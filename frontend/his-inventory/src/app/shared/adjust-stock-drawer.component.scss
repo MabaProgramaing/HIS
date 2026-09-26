@@ -1,0 +1,22 @@
+// The item being adjusted, restated at the top: the drawer opens over a long list and the row that
+// triggered it may well be scrolled out of view behind the overlay.
+.adjust-stock__target {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  margin: 0;
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+
+  span {
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-sm);
+  }
+}
+
+.adjust-stock__hint {
+  margin: 0;
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-color-text-muted);
+}

@@ -26,7 +26,7 @@ public sealed class ListSessionsQueryHandler(IApplicationDbContext dbContext)
         var joined =
             from s in query
             join c in dbContext.TrainingCourses.AsNoTracking() on s.CourseId equals c.Id
-            orderby s.StartDate descending
+            orderby s.StartDate descending, s.Id
             select new { s, c };
 
         var totalCount = await joined.CountAsync(cancellationToken);

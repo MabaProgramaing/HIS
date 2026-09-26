@@ -44,7 +44,7 @@ public sealed class ListPositionsQueryHandler(IApplicationDbContext dbContext)
             from rp in reportingPositions.DefaultIfEmpty()
             join fm in dbContext.Positions.AsNoTracking() on p.FunctionalManagerPositionId equals fm.Id into functionalManagers
             from fm in functionalManagers.DefaultIfEmpty()
-            orderby p.Code
+            orderby p.Code, p.Id
             select new PositionDto(
                 p.Id, p.Code, p.JobId, j.Name, p.FacilityId, f.Name, p.OrgUnitId, u.Name,
                 p.CostCenterId, cc != null ? cc.Name : null, p.JobGradeId, g != null ? g.Name : null,

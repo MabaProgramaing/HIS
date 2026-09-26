@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import {LocalizedNamePipe, PermissionService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Subject, debounceTime } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -12,7 +12,10 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
+import { ListExportRequest } from '../shared/list-export.service';
+import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
 import { CycleCountStatus, CycleCountSummary } from './cycle-count.models';
@@ -36,9 +39,10 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
   selector: 'his-inventory-cycle-count-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
+    ClickableRowDirective,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
+    InventoryListPageComponent,
     DatePipe,
     FormsModule,
     ButtonModule,
@@ -52,68 +56,61 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="cycle-count-list">
-        <header class="cycle-count-list__header">
-          <div>
-            <h1>{{ 'nav.cycleCounts' | translate }}</h1>
-            <p class="cycle-count-list__subtitle">{{ 'cycleCounts.list.subtitle' | translate }}</p>
-          </div>
-          @if (permissionService.hasPermission('inventory:cycle-counts:write')) {
-            <p-button icon="pi pi-plus" [label]="'cycleCounts.list.newButton' | translate" routerLink="/cycle-counts/new" />
+    <his-inventory-page [title]="'nav.cycleCounts' | translate"
+      [subtitle]="'cycleCounts.list.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:cycle-counts:write')) {
+            <p-button
+          actions icon="pi pi-plus" [label]="'cycleCounts.list.newButton' | translate" routerLink="/cycle-counts/new" />
           }
-        </header>
 
-        <div class="inventory-kpi-grid">
-          <div class="inventory-kpi-card">
-            <span class="inventory-kpi-card__label">
-              <span class="inventory-kpi-card__icon"><i class="pi pi-list-check" aria-hidden="true"></i></span>
-              {{ 'cycleCounts.list.totalCycleCounts' | translate }}
-            </span>
-            <span class="inventory-kpi-card__value">{{ kpis().total }}</span>
-          </div>
-        </div>
+      <his-inventory-list-page
+        [loading]="loading()"
+        [resultCount]="cycleCounts().length"
+        [totalCount]="totalCount()"
+        [hasMore]="hasMore()"
+        [error]="loadError()"
+        [filterSummary]="filterSummary()"
+        [exportRequest]="exportRequest()"
+        (loadMore)="loadMore()"
+        (retry)="reload()"
+        (clearFilters)="clearFilters()"
+      >
+        <ng-container filters>
+            <p-iconfield class="cycle-count-list__search">
+              <p-inputicon styleClass="pi pi-search" />
+              <input
+                pInputText
+                [placeholder]="'cycleCounts.list.searchPlaceholder' | translate"
+                [ngModel]="search()"
+                (ngModelChange)="onSearchChange($event)"
+                [ngModelOptions]="{ standalone: true }"
+              />
+            </p-iconfield>
 
-        <div class="cycle-count-list__filters">
-          <p-iconfield class="cycle-count-list__search">
-            <p-inputicon styleClass="pi pi-search" />
-            <input
-              pInputText
-              [placeholder]="'cycleCounts.list.searchPlaceholder' | translate"
-              [ngModel]="search()"
-              (ngModelChange)="onSearchChange($event)"
+            <p-select
+              [options]="warehouseOptions()"
+              optionLabel="name"
+              optionValue="id"
+              [ngModel]="warehouseId()"
+              (ngModelChange)="onWarehouseChange($event)"
               [ngModelOptions]="{ standalone: true }"
+              [placeholder]="'stockOverview.allWarehouses' | translate"
+              [showClear]="true"
             />
-          </p-iconfield>
 
-          <p-select
-            [options]="warehouseOptions()"
-            optionLabel="name"
-            optionValue="id"
-            [ngModel]="warehouseId()"
-            (ngModelChange)="onWarehouseChange($event)"
-            [ngModelOptions]="{ standalone: true }"
-            [placeholder]="'stockOverview.allWarehouses' | translate"
-            [showClear]="true"
-          />
+            <p-select
+              [options]="statusOptions"
+              optionLabel="label"
+              optionValue="value"
+              [ngModel]="status()"
+              (ngModelChange)="onStatusChange($event)"
+              [ngModelOptions]="{ standalone: true }"
+              [placeholder]="'purchaseOrders.list.statusAll' | translate"
+              [showClear]="true"
+            />
+        </ng-container>
 
-          <p-select
-            [options]="statusOptions"
-            optionLabel="label"
-            optionValue="value"
-            [ngModel]="status()"
-            (ngModelChange)="onStatusChange($event)"
-            [ngModelOptions]="{ standalone: true }"
-            [placeholder]="'purchaseOrders.list.statusAll' | translate"
-            [showClear]="true"
-          />
-        </div>
-
-        <div class="cycle-count-list__card">
           <p-table [value]="cycleCounts()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
             <ng-template #header>
               <tr>
@@ -126,7 +123,7 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
               </tr>
             </ng-template>
             <ng-template #body let-cycleCount>
-              <tr (click)="open(cycleCount)" class="cycle-count-list__row">
+              <tr (click)="open(cycleCount)" hisInventoryClickableRow (rowActivate)="open(cycleCount)" class="cycle-count-list__row">
                 <td>{{ cycleCount.number }}</td>
                 <td>{{ cycleCount.warehouseName | localizedName: cycleCount.warehouseArabicName }}</td>
                 <td>{{ cycleCount.scheduledDate | date: 'mediumDate' }}</td>
@@ -150,28 +147,15 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
               </tr>
             </ng-template>
           </p-table>
-        </div>
+      </his-inventory-list-page>
 
-        @if (hasMore()) {
-          <div class="cycle-count-list__load-more">
-            <p-button
-              severity="secondary"
-              [outlined]="true"
-              [loading]="loading()"
-              [label]="'items.list.loadMore' | translate"
-              (onClick)="loadMore()"
-            />
-          </div>
-        }
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-page>
   `,
   styleUrl: './cycle-count-list.page.scss',
 })
 export class CycleCountListPage {
   private readonly cycleCountService = inject(CycleCountService);
   private readonly warehouseService = inject(WarehouseService);
-  private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
@@ -185,16 +169,53 @@ export class CycleCountListPage {
   protected readonly warehouses = signal<Warehouse[]>([]);
   protected readonly loading = signal(false);
   protected readonly hasMore = signal(false);
+
+  /** How many rows match the filters in total, now that the API reports it. */
+  protected readonly totalCount = signal<number | undefined>(undefined);
+
+  /**
+   * A failed load in place of the table, with a retry. As a toast it vanished and left an
+   * empty table behind, which reads exactly like "there is nothing here".
+   */
+  protected readonly loadError = signal<string | null>(null);
+
+  /** What is narrowing the list, so a short list is explicable without re-reading each control. */
+  protected readonly filterSummary = computed(() => {
+    const chips: string[] = [];
+
+    if (this.search()) {
+      chips.push(`${this.translate.instant('common.search')}: ${this.search()}`);
+    }
+
+    const warehouseId = this.warehouseId();
+    if (warehouseId) {
+      const name = this.warehouses().find((w) => w.id === warehouseId)?.name;
+      chips.push(`${this.translate.instant('common.warehouse')}: ${name ?? warehouseId}`);
+    }
+
+    const status = this.status();
+    if (status) {
+      chips.push(`${this.translate.instant('common.status')}: ${this.translate.instant('cycleCounts.status.' + status)}`);
+    }
+
+    return chips;
+  });
+
   protected readonly search = signal('');
   protected readonly warehouseId = signal<string | null>(null);
   protected readonly status = signal<CycleCountStatus | null>(null);
 
   protected readonly warehouseOptions = computed(() => this.warehouses());
 
-  protected readonly kpis = computed(() => ({ total: this.cycleCounts().length }));
-
   private readonly searchChanged = new Subject<string>();
   private nextCursor: string | null = null;
+
+  /** The same list and filters the page loads, for the frame's Export CSV. */
+  protected readonly exportRequest = computed<ListExportRequest>(() => ({
+    path: '/inventory/cycle-counts',
+    name: 'cycle-counts',
+    params: { warehouseId: this.warehouseId() ?? undefined, status: this.status() ?? undefined, search: this.search() || undefined },
+  }));
 
   constructor() {
     this.warehouseService.list().subscribe((warehouses) => this.warehouses.set(warehouses));
@@ -243,7 +264,19 @@ export class CycleCountListPage {
     this.router.navigate(['/cycle-counts', cycleCount.id]);
   }
 
+  protected clearFilters(): void {
+    this.search.set('');
+    this.warehouseId.set(null);
+    this.status.set(null);
+    this.load(true);
+  }
+
+  protected reload(): void {
+    this.load(true);
+  }
+
   private load(reset: boolean): void {
+    this.loadError.set(null);
     if (reset) {
       this.nextCursor = null;
       this.cycleCounts.set([]);
@@ -256,10 +289,11 @@ export class CycleCountListPage {
         this.cycleCounts.update((current) => [...current, ...page.items]);
         this.nextCursor = page.nextCursor;
         this.hasMore.set(page.hasMore);
+        this.totalCount.set(page.totalCount);
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error(this.translate.instant('cycleCounts.list.loadError'));
+        this.loadError.set(this.translate.instant('cycleCounts.list.loadError'));
         this.loading.set(false);
       },
     });

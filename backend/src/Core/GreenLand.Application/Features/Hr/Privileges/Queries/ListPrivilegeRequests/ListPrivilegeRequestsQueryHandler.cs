@@ -23,7 +23,7 @@ public sealed class ListPrivilegeRequestsQueryHandler(IApplicationDbContext dbCo
             from r in query
             join e in dbContext.Employees.AsNoTracking() on r.EmployeeId equals e.Id
             join p in dbContext.ClinicalPrivileges.AsNoTracking() on r.ClinicalPrivilegeId equals p.Id
-            orderby r.CreatedAt descending
+            orderby r.CreatedAt descending, r.Id
             select new { r, e, p };
 
         var totalCount = await joined.CountAsync(cancellationToken);

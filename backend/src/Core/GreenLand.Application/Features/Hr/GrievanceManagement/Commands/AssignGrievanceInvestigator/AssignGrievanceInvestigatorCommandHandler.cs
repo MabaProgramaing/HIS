@@ -25,6 +25,24 @@ public sealed class AssignGrievanceInvestigatorCommandHandler(IUnitOfWork unitOf
         if (!investigatorExists)
             return Result.Failure(Error.Validation("Grievance.InvalidInvestigator", "The specified investigator does not exist."));
 
+        // Prechecked here as a NAMED failure, mirroring the entity guard rather than catching its throw --
+        // the pattern FileGrievanceCommandHandler already states for Grievance.Create (HIS-234). The entity
+        // is where the rule cannot be bypassed; this is where it becomes a 400 with a code a client can act
+        // on instead of an unhandled ArgumentException and a 500.
+        if (request.InvestigatorId == grievance.AgainstEmployeeId)
+        {
+            return Result.Failure(Error.Validation(
+                "Grievance.InvestigatorIsTheAccused",
+                "A grievance is not investigated by the person it is filed against."));
+        }
+
+        if (request.InvestigatorId == grievance.EmployeeId)
+        {
+            return Result.Failure(Error.Validation(
+                "Grievance.InvestigatorIsTheComplainant",
+                "A grievance is not investigated by the person who filed it."));
+        }
+
         grievance.AssignInvestigator(request.InvestigatorId, request.SlaDueDate);
         repository.Update(grievance);
 

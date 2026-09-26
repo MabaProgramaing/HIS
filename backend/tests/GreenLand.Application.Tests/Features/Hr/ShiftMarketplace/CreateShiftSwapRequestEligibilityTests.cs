@@ -4,6 +4,7 @@ using GreenLand.Application.Features.Hr.ShiftMarketplace.Commands.CreateShiftSwa
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.ValueObjects;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace GreenLand.Application.Tests.Features.Hr.ShiftMarketplace;
 
@@ -125,7 +126,7 @@ public sealed class CreateShiftSwapRequestEligibilityTests : IDisposable
     }
 
     private CreateShiftSwapRequestCommandHandler CreateHandler() => new(
-        _fixture.UnitOfWork, _fixture.DbContext, new BusinessRuleEvaluationService(_fixture.DbContext), new FakeDateTimeProvider());
+        _fixture.UnitOfWork, _fixture.DbContext, new BusinessRuleEvaluationService(_fixture.DbContext, NullLogger<BusinessRuleEvaluationService>.Instance), new FakeDateTimeProvider());
 
     [Fact]
     public async Task Handle_TargetHasADifferentJobThanTheRequester_IsRejected()

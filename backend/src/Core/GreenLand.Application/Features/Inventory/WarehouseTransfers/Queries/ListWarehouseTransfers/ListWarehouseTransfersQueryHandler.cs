@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.WarehouseTransfers.DTOs;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +14,7 @@ public sealed class ListWarehouseTransfersQueryHandler(IApplicationDbContext dbC
         ListWarehouseTransfersQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.WarehouseTransfers.AsNoTracking();
+        query = query.InFacility(dbContext, request.FacilityId, t => t.SourceWarehouseId, t => t.DestinationWarehouseId);
 
         if (request.WarehouseId is not null)
         {
@@ -25,6 +27,11 @@ public sealed class ListWarehouseTransfersQueryHandler(IApplicationDbContext dbC
             var search = request.Search.Trim();
             query = query.Where(t => t.Number.Contains(search));
         }
+
+        // Counted over the filters but before the cursor narrows the query: the cursor means
+        // "rows after this one", so counting with it applied would report a smaller total on
+        // every page rather than the size of the filtered set.
+        var totalCount = await query.CountAsync(cancellationToken);
 
         if (request.AfterId is { } afterId)
             query = query.Where(t => t.Id.CompareTo(afterId) < 0);
@@ -43,6 +50,6 @@ public sealed class ListWarehouseTransfersQueryHandler(IApplicationDbContext dbC
         var pageItems = hasMore ? transfers.Take(pageSize).ToList() : transfers;
         var nextCursor = hasMore ? pageItems[^1].Id : (Guid?)null;
 
-        return Result.Success(new CursorPagedResult<WarehouseTransferSummaryDto>(pageItems, nextCursor));
+        return Result.Success(new CursorPagedResult<WarehouseTransferSummaryDto>(pageItems, nextCursor, totalCount));
     }
 }

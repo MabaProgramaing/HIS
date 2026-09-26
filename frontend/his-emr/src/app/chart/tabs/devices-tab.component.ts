@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
@@ -12,61 +13,61 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-devices-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, TableModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
+  imports: [TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, TableModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
   template: `
     <div class="devices-tab">
-      <his-emr-section heading="Devices in place" [count]="loading() ? null : implantedDevices().length">
+      <his-emr-section [heading]="'emr.s.devicesInPlace' | translate" [count]="loading() ? null : implantedDevices().length">
         @if (canWrite()) {
           <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
-            {{ formOpen() ? 'Cancel' : 'Record device' }}
+            {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.recordDevice2' | translate) }}
           </gl-button>
         }
 
         @if (formOpen()) {
         <form class="devices-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
-          <his-emr-clinical-lookup [source]="deviceTypeSource" label="Device Type" [required]="true"
+          <his-emr-clinical-lookup [source]="deviceTypeSource" [label]="'emr.s.deviceType' | translate" [required]="true"
             [item]="deviceTypeItem()" (itemChange)="deviceTypeItem.set($event)" />
           @if (!deviceTypeItem()) {
-            <gl-input label="Device Type (other — not in catalog)" formControlName="deviceTypeName" />
+            <gl-input [label]="'emr.s.deviceTypeOtherNotInCatalog' | translate" formControlName="deviceTypeName" />
           }
 
           <label class="devices-tab__field">
-            Implanted On
+            {{ 'emr.s.implantedOn' | translate }}
             <input pInputText type="date" formControlName="implantedOn" />
           </label>
 
-          <gl-input label="Manufacturer" formControlName="manufacturer" />
-          <gl-input label="Model" formControlName="model" />
-          <gl-input label="Serial Number" formControlName="serialNumber" />
-          <gl-input label="Lot Number" formControlName="lotNumber" />
-          <gl-input label="Implant Location" formControlName="implantLocation" />
-          <gl-input label="Notes" formControlName="notes" />
+          <gl-input [label]="'emr.s.manufacturer' | translate" formControlName="manufacturer" />
+          <gl-input [label]="'emr.s.model' | translate" formControlName="model" />
+          <gl-input [label]="'emr.s.serialNumber' | translate" formControlName="serialNumber" />
+          <gl-input [label]="'emr.s.lotNumber' | translate" formControlName="lotNumber" />
+          <gl-input [label]="'emr.s.implantLocation' | translate" formControlName="implantLocation" />
+          <gl-input [label]="'emr.s.notes' | translate" formControlName="notes" />
 
-          <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">Record Device</gl-button>
+          <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">{{ 'emr.s.recordDevice' | translate }}</gl-button>
         </form>
         }
 
         @if (loading()) {
-          <p class="devices-tab__meta">Loading devices…</p>
+          <p class="devices-tab__meta">{{ 'emr.s.loadingDevices' | translate }}</p>
         } @else if (implantedDevices().length === 0) {
           <his-emr-empty
-            message="No devices or implants currently in place."
-            hint="Manufacturer, model, serial and lot are what make a device traceable in a recall."
-            [actionLabel]="canWrite() && !formOpen() ? 'Record device' : null"
+            [message]="'emr.s.noDevicesOrImplantsCurrentlyInPlace' | translate"
+            [hint]="'emr.s.manufacturerModelSerialAndLotAreWhatMakeADev' | translate"
+            [actionLabel]="canWrite() && !formOpen() ? ('emr.s.recordDevice2' | translate) : null"
             (action)="formOpen.set(true)"
           />
         } @else {
           <p-table [value]="implantedDevices()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Device</th>
-                <th>Manufacturer</th>
-                <th>Model</th>
-                <th>Serial</th>
-                <th>Lot</th>
-                <th>Implanted</th>
-                <th>Site</th>
-                <th class="devices-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.device' | translate }}</th>
+                <th>{{ 'emr.s.manufacturer' | translate }}</th>
+                <th>{{ 'emr.s.model' | translate }}</th>
+                <th>{{ 'emr.s.serial' | translate }}</th>
+                <th>{{ 'emr.s.lot' | translate }}</th>
+                <th>{{ 'emr.s.implanted' | translate }}</th>
+                <th>{{ 'emr.s.site' | translate }}</th>
+                <th class="devices-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-device>
@@ -80,7 +81,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <td>{{ device.implantLocation ?? '—' }}</td>
                 <td class="devices-tab__actions-col">
                   @if (canWrite()) {
-                    <gl-button variant="secondary" (pressed)="openRemovalForm(device)">Record removal</gl-button>
+                    <gl-button variant="secondary" (pressed)="openRemovalForm(device)">{{ 'emr.s.recordRemoval' | translate }}</gl-button>
                   }
                 </td>
               </tr>
@@ -90,15 +91,15 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       </his-emr-section>
 
       @if (removedDevices().length > 0) {
-        <his-emr-section heading="Removed devices" [count]="removedDevices().length">
+        <his-emr-section [heading]="'emr.s.removedDevices' | translate" [count]="removedDevices().length">
           <p-table [value]="removedDevices()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Device</th>
-                <th>Serial</th>
-                <th>Implanted</th>
-                <th>Removed</th>
-                <th>Site</th>
+                <th>{{ 'emr.s.device' | translate }}</th>
+                <th>{{ 'emr.s.serial' | translate }}</th>
+                <th>{{ 'emr.s.implanted' | translate }}</th>
+                <th>{{ 'emr.s.removed' | translate }}</th>
+                <th>{{ 'emr.s.site' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-device>
@@ -118,12 +119,12 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         <his-emr-section [heading]="'Record removal — ' + device.deviceTypeName">
           <form class="devices-tab__inline-form" [formGroup]="removalForm" (ngSubmit)="submitRemoval(device.id)">
             <label class="devices-tab__field">
-              Removed On
+              {{ 'emr.s.removedOn' | translate }}
               <input pInputText type="date" formControlName="removedOn" />
             </label>
-            <gl-input label="Reason" formControlName="reason" />
-            <gl-button [loading]="recording()" [disabled]="removalForm.invalid" (pressed)="submitRemoval(device.id)">Submit</gl-button>
-            <gl-button variant="secondary" (pressed)="removalTarget.set(null)">Cancel</gl-button>
+            <gl-input [label]="'emr.s.reason' | translate" formControlName="reason" />
+            <gl-button [loading]="recording()" [disabled]="removalForm.invalid" (pressed)="submitRemoval(device.id)">{{ 'emr.s.submit' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="removalTarget.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
           </form>
         </his-emr-section>
       }

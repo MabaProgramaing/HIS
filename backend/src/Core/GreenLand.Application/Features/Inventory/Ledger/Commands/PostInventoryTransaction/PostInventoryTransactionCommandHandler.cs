@@ -19,7 +19,11 @@ namespace GreenLand.Application.Features.Inventory.Ledger.Commands.PostInventory
 /// (and therefore lock contention) for the whole transaction.
 /// </summary>
 public sealed class PostInventoryTransactionCommandHandler(
-    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IInventoryConcurrencyLock concurrencyLock)
+    IUnitOfWork unitOfWork,
+    IApplicationDbContext dbContext,
+    IInventoryConcurrencyLock concurrencyLock,
+    ICurrentUserService currentUser,
+    IDateTimeProvider dateTimeProvider)
     : IRequestHandler<PostInventoryTransactionCommand, Result<Guid>>
 {
     // Runs inside TransactionBehavior's per-command transaction; the advisory lock below is
@@ -87,16 +91,38 @@ public sealed class PostInventoryTransactionCommandHandler(
             }
         }
 
-        // Resolve or create the StockLot for a lotted movement so lot-level balance, FEFO and recall
-        // tracing have a real anchor (spec §35). Inbound movements may enrich a lot's attributes;
-        // an outbound movement just references the lot it draws from.
+        // The lot a movement names. Inbound movements may create it and enrich its attributes; an
+        // outbound movement only ever draws from a lot that exists (a typo'd number is not a new
+        // batch), from stock that is Available at that warehouse, and not past its expiry unless a
+        // named person with the override permission says why -- the same rules the pick-list path
+        // enforces, so the manual ledger page is no longer the way around them (HIS-046).
         StockLot? stockLot = null;
         if (!string.IsNullOrWhiteSpace(request.LotNumber))
         {
-            stockLot = await StockLotResolver.ResolveOrCreateAsync(
-                dbContext, request.ItemId, request.LotNumber, request.ExpiryDate,
-                manufacturingDate: null, manufacturerId: null, countryOfOrigin: null,
-                supplierId: null, goodsReceiptId: null, cancellationToken);
+            if (InventoryTransaction.IsInbound(request.Type))
+            {
+                stockLot = await StockLotResolver.ResolveOrCreateAsync(
+                    dbContext, request.ItemId, request.LotNumber, request.ExpiryDate,
+                    manufacturingDate: null, manufacturerId: null, countryOfOrigin: null,
+                    supplierId: null, goodsReceiptId: null, cancellationToken);
+            }
+            else
+            {
+                var lotNumber = request.LotNumber.Trim();
+                stockLot = await dbContext.StockLots
+                    .FirstOrDefaultAsync(l => l.ItemId == request.ItemId && l.LotNumber == lotNumber, cancellationToken);
+
+                if (stockLot is null)
+                {
+                    return Result.Failure<Guid>(Error.Conflict(
+                        "InventoryTransaction.LotNotFound", $"Lot '{lotNumber}' does not exist for this item; an outbound movement cannot create one."));
+                }
+
+                var refused = await RefuseUnlessIssuableAsync(stockLot, request, cancellationToken);
+
+                if (refused is not null)
+                    return Result.Failure<Guid>(refused);
+            }
         }
 
         var transaction = InventoryTransaction.Create(
@@ -114,6 +140,7 @@ public sealed class PostInventoryTransactionCommandHandler(
 
         await unitOfWork.Repository<InventoryTransaction>().AddAsync(transaction, cancellationToken);
         await StockBalanceProjector.ApplyAsync(dbContext, transaction, cancellationToken);
+        await InventoryCostProjector.ApplyAsync(dbContext, transaction, cancellationToken);
 
         if (request.Type == InventoryTransactionType.Issue)
             transaction.RaiseIssued();
@@ -133,4 +160,63 @@ public sealed class PostInventoryTransactionCommandHandler(
 
         return Result.Success(transaction.Id);
     }
+
+    /// <summary>
+    /// Why this lot cannot leave, or null. Recall block and non-Available stock are absolute; expiry
+    /// yields to a caller who holds <see cref="PostInventoryTransactionCommand.IssueExpiredPermissionCode"/>
+    /// and has written down why.
+    /// </summary>
+    private async Task<Error?> RefuseUnlessIssuableAsync(StockLot stockLot, PostInventoryTransactionCommand request, CancellationToken cancellationToken)
+    {
+        if (stockLot.IsRecallBlocked)
+        {
+            return Error.Conflict(
+                "InventoryTransaction.LotNotAvailable", $"Lot {stockLot.LotNumber} is blocked by a recall and cannot be issued.");
+        }
+
+        // The lot's stock at this warehouse (and location, where one is named), status by status.
+        var byStatus = await dbContext.StockBalances.AsNoTracking()
+            .Where(b => b.ItemId == request.ItemId && b.WarehouseId == request.WarehouseId && b.StockLotId == stockLot.Id)
+            .Where(b => request.LocationId == null || b.LocationId == request.LocationId)
+            .GroupBy(b => b.StockStatus)
+            .Select(g => new { Status = g.Key, Quantity = g.Sum(b => b.QuantityOnHand) })
+            .ToListAsync(cancellationToken);
+
+        var available = byStatus.Where(b => b.Status == StockStatus.Available).Sum(b => b.Quantity);
+
+        if (available < request.Quantity)
+        {
+            var elsewhere = byStatus.Where(b => b.Status != StockStatus.Available && b.Quantity > 0).ToList();
+
+            if (elsewhere.Count > 0)
+            {
+                var held = string.Join(", ", elsewhere.Select(b => $"{b.Quantity} {b.Status}"));
+                return Error.Conflict(
+                    "InventoryTransaction.LotNotAvailable",
+                    $"Lot {stockLot.LotNumber} has {available} available at this warehouse; the rest is not issuable ({held}).");
+            }
+
+            return Error.Conflict(
+                "InventoryTransaction.InsufficientStock",
+                $"Cannot post a quantity of {request.Quantity} from lot {stockLot.LotNumber} -- only {available} is available at this warehouse.");
+        }
+
+        var today = DateOnly.FromDateTime(dateTimeProvider.UtcNow.UtcDateTime);
+
+        if (stockLot.ExpiryDate is { } expiry && expiry <= today)
+        {
+            var overridden = currentUser.HasPermission(PostInventoryTransactionCommand.IssueExpiredPermissionCode)
+                             && !string.IsNullOrWhiteSpace(request.OverrideReason);
+
+            if (!overridden)
+            {
+                return Error.Conflict(
+                    "InventoryTransaction.LotExpired",
+                    $"Lot {stockLot.LotNumber} expired on {expiry:yyyy-MM-dd} and cannot be issued without the issue-expired permission and a reason.");
+            }
+        }
+
+        return null;
+    }
 }
+

@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
@@ -14,18 +15,18 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-immunizations-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, InputNumberModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, TableModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
+  imports: [TranslatePipe, InputTextModule, InputNumberModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, TableModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
   template: `
     <div class="immunizations-tab">
       @if (dueImmunizations().length > 0) {
-        <his-emr-section heading="Next dose due" [count]="dueImmunizations().length">
+        <his-emr-section [heading]="'emr.s.nextDoseDue' | translate" [count]="dueImmunizations().length">
           <p-table [value]="dueImmunizations()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Vaccine</th>
-                <th>Last dose</th>
-                <th>Dose #</th>
-                <th>Due</th>
+                <th>{{ 'emr.s.vaccine' | translate }}</th>
+                <th>{{ 'emr.s.lastDose' | translate }}</th>
+                <th>{{ 'emr.s.dose2' | translate }}</th>
+                <th>{{ 'emr.s.due' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-immunization>
@@ -40,68 +41,68 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         </his-emr-section>
       }
 
-      <his-emr-section heading="Immunization history" [count]="loading() ? null : immunizations().length">
+      <his-emr-section [heading]="'emr.s.immunizationHistory' | translate" [count]="loading() ? null : immunizations().length">
         @if (canWrite()) {
           <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
-            {{ formOpen() ? 'Cancel' : 'Record immunization' }}
+            {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.recordImmunization2' | translate) }}
           </gl-button>
         }
 
         @if (formOpen()) {
         <form class="immunizations-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
-          <his-emr-clinical-lookup [source]="vaccineSource" label="Vaccine" [required]="true"
+          <his-emr-clinical-lookup [source]="vaccineSource" [label]="'emr.s.vaccine' | translate" [required]="true"
             [item]="vaccineItem()" (itemChange)="vaccineItem.set($event)" />
           @if (!vaccineItem()) {
-            <gl-input label="Vaccine (other — not in catalog)" formControlName="vaccineName" />
+            <gl-input [label]="'emr.s.vaccineOtherNotInCatalog' | translate" formControlName="vaccineName" />
           }
 
           <label class="immunizations-tab__field" for="immunizations-tab-dose-number">
-            Dose Number
+            {{ 'emr.s.doseNumber' | translate }}
             <p-inputnumber inputId="immunizations-tab-dose-number" formControlName="doseNumber" [min]="1" />
           </label>
 
-          <gl-input label="Dose" formControlName="dose" />
+          <gl-input [label]="'emr.s.dose' | translate" formControlName="dose" />
 
-          <his-emr-clinical-lookup [source]="routeSource" label="Route"
+          <his-emr-clinical-lookup [source]="routeSource" [label]="'emr.s.route' | translate"
             [item]="routeItem()" (itemChange)="routeItem.set($event)" />
 
-          <gl-input label="Site" formControlName="site" />
-          <gl-input label="Manufacturer" formControlName="manufacturer" />
-          <gl-input label="Batch Number" formControlName="batchNumber" />
+          <gl-input [label]="'emr.s.site' | translate" formControlName="site" />
+          <gl-input [label]="'emr.s.manufacturer' | translate" formControlName="manufacturer" />
+          <gl-input [label]="'emr.s.batchNumber' | translate" formControlName="batchNumber" />
 
           <label class="immunizations-tab__field">
-            Next Dose Due
+            {{ 'emr.s.nextDoseDue2' | translate }}
             <input pInputText type="date" formControlName="nextDoseDueOn" />
           </label>
 
-          <gl-input label="Notes" formControlName="notes" />
+          <gl-input [label]="'emr.s.notes' | translate" formControlName="notes" />
 
-          <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">Record Immunization</gl-button>
+          <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">{{ 'emr.s.recordImmunization' | translate }}</gl-button>
         </form>
         }
 
         @if (loading()) {
-          <p class="immunizations-tab__meta">Loading immunizations…</p>
+          <p class="immunizations-tab__meta">{{ 'emr.s.loadingImmunizations' | translate }}</p>
         } @else if (immunizations().length === 0) {
           <his-emr-empty
-            message="No immunizations recorded."
+            [message]="'emr.s.noImmunizationsRecorded' | translate"
             hint="An empty record is not evidence the patient is unvaccinated — ask and record what they have had."
-            [actionLabel]="canWrite() && !formOpen() ? 'Record immunization' : null"
+            [actionLabel]="canWrite() && !formOpen() ? ('emr.s.recordImmunization2' | translate) : null"
             (action)="formOpen.set(true)"
           />
         } @else {
           <p-table [value]="immunizations()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Date</th>
-                <th>Vaccine</th>
-                <th>Dose #</th>
-                <th>Dose</th>
-                <th>Route</th>
-                <th>Site</th>
-                <th>Manufacturer</th>
-                <th>Batch</th>
-                <th>Next due</th>
+                <th>{{ 'emr.s.date' | translate }}</th>
+                <th>{{ 'emr.s.vaccine' | translate }}</th>
+                <th>{{ 'emr.s.dose2' | translate }}</th>
+                <th>{{ 'emr.s.dose' | translate }}</th>
+                <th>{{ 'emr.s.route' | translate }}</th>
+                <th>{{ 'emr.s.site' | translate }}</th>
+                <th>{{ 'emr.s.manufacturer' | translate }}</th>
+                <th>{{ 'emr.s.batch' | translate }}</th>
+                <th>{{ 'emr.s.nextDue' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-immunization>

@@ -2,6 +2,7 @@ using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -41,9 +42,13 @@ public sealed record CreateSupplierItemCommand(
     string? Currency = null,
     DateOnly? LastPriceEffectiveDate = null,
     bool IsApproved = true,
-    bool IsPreferred = false) : ICommand<Result<Guid>>, IRequirePermission
+    bool IsPreferred = false) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:supplier-items:write";
+
+    public string EntityName => "SupplierItem";
+
+    public string? Summary => $"Supplier {SupplierId} listed for item {ItemId}";
 }
 
 public sealed class CreateSupplierItemCommandValidator : AbstractValidator<CreateSupplierItemCommand>
@@ -99,9 +104,15 @@ public sealed record UpdateSupplierItemCommand(
     string? Currency,
     DateOnly? LastPriceEffectiveDate,
     bool IsApproved,
-    bool IsPreferred) : ICommand<Result>, IRequirePermission
+    bool IsPreferred) : ICommand<Result>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:supplier-items:write";
+
+    public string EntityName => "SupplierItem";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Supplier item {Id} updated";
 }
 
 public sealed class UpdateSupplierItemCommandHandler(IUnitOfWork unitOfWork)
@@ -127,9 +138,15 @@ public sealed class UpdateSupplierItemCommandHandler(IUnitOfWork unitOfWork)
 
 // ---- Delete (soft) -------------------------------------------------------------------------
 
-public sealed record RemoveSupplierItemCommand(Guid Id) : ICommand<Result>, IRequirePermission
+public sealed record RemoveSupplierItemCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:supplier-items:write";
+
+    public string EntityName => "SupplierItem";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Supplier item {Id} removed";
 }
 
 public sealed class RemoveSupplierItemCommandHandler(IUnitOfWork unitOfWork)
@@ -151,7 +168,7 @@ public sealed class RemoveSupplierItemCommandHandler(IUnitOfWork unitOfWork)
 // ---- List ------------------------------------------------------------------------------------
 
 public sealed record ListSupplierItemsQuery(Guid? SupplierId = null, Guid? ItemId = null)
-    : IQuery<Result<IReadOnlyList<SupplierItemDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<SupplierItemDto>>>, IRequirePermission, IFacilityAgnosticQuery
 {
     public string PermissionCode => "inventory:supplier-items:read";
 }

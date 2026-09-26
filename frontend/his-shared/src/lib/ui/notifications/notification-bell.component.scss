@@ -1,0 +1,199 @@
+// The bell and its panel: tokens only; the panel hangs off the trailing edge (logical, so RTL
+// mirrors it) and closes on Escape or a click outside.
+
+.gl-bell {
+  position: relative;
+}
+
+.gl-bell__button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: var(--gl-radius);
+  background: transparent;
+  color: var(--gl-color-text-muted);
+  cursor: pointer;
+
+  &:hover,
+  &--open {
+    background: var(--gl-color-surface-hover);
+    color: var(--gl-color-text);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: var(--gl-focus-ring-offset);
+  }
+}
+
+.gl-bell__badge {
+  position: absolute;
+  top: 0.15rem;
+  inset-inline-end: 0.15rem;
+  min-width: 1.1rem;
+  padding: 0 0.3rem;
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-danger-fg);
+  color: var(--gl-color-bg);
+  font-size: var(--gl-font-size-xs);
+  font-weight: var(--gl-font-weight-semibold);
+  line-height: 1.1rem;
+  text-align: center;
+}
+
+.gl-bell__panel {
+  position: absolute;
+  top: calc(100% + var(--gl-space-2));
+  inset-inline-end: 0;
+  z-index: 1050;
+  width: min(26rem, 90vw);
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--gl-color-bg);
+  color: var(--gl-color-text);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+  box-shadow: var(--gl-shadow-lg);
+  font-family: var(--gl-font-family);
+  font-size: var(--gl-font-size-sm);
+  text-align: start;
+}
+
+.gl-bell__head {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-3) var(--gl-space-4);
+  border-bottom: 1px solid var(--gl-color-border);
+}
+
+.gl-bell__title {
+  flex: 1;
+  margin: 0;
+  font-size: var(--gl-font-size-md);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.gl-bell__head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-1);
+}
+
+.gl-bell__body {
+  overflow-y: auto;
+  padding: var(--gl-space-2);
+}
+
+.gl-bell__group + .gl-bell__group {
+  margin-top: var(--gl-space-3);
+}
+
+.gl-bell__group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-1) var(--gl-space-2);
+  color: var(--gl-color-text-muted);
+}
+
+.gl-bell__group-title {
+  flex: 1;
+  font-weight: var(--gl-font-weight-semibold);
+  text-transform: uppercase;
+  font-size: var(--gl-font-size-xs);
+  letter-spacing: 0.04em;
+}
+
+.gl-bell__group-count {
+  min-width: 1.5rem;
+  padding: 0 var(--gl-space-1);
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-primary-soft);
+  color: var(--gl-color-primary);
+  font-size: var(--gl-font-size-xs);
+  font-weight: var(--gl-font-weight-semibold);
+  text-align: center;
+}
+
+.gl-bell__link {
+  border: 0;
+  background: transparent;
+  color: var(--gl-color-primary);
+  font: inherit;
+  font-size: var(--gl-font-size-xs);
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.gl-bell__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gl-bell__item-button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: var(--gl-space-2) var(--gl-space-3);
+  border: 0;
+  border-inline-start: 3px solid transparent;
+  border-radius: var(--gl-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gl-color-surface-hover);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: -2px;
+  }
+}
+
+// Unread carries a primary edge and a heavier title; read fades but stays, so the panel is a log.
+.gl-bell__item--unread .gl-bell__item-button {
+  border-inline-start-color: var(--gl-color-primary);
+}
+
+.gl-bell__item--unread .gl-bell__item-title {
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.gl-bell__item-title {
+  color: var(--gl-color-text);
+}
+
+.gl-bell__item-body {
+  color: var(--gl-color-text-muted);
+  white-space: pre-line;
+}
+
+.gl-bell__item-time {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-1);
+  color: var(--gl-color-text-subtle);
+  font-size: var(--gl-font-size-xs);
+}
+
+.gl-bell__empty {
+  margin: 0;
+  padding: var(--gl-space-6) var(--gl-space-4);
+  text-align: center;
+  color: var(--gl-color-text-muted);
+}

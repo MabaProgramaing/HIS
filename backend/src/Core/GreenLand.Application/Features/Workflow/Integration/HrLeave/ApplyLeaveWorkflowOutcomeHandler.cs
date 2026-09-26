@@ -113,11 +113,23 @@ public sealed class ApplyLeaveWorkflowOutcomeHandler(
 
         // The HR approval record needs an approver EMPLOYEE: the deciding user's linked employee,
         // falling back to the requester's manager when the decider has no HR record.
-        var decidingUserId = await dbContext.WorkflowApprovalDecisions.AsNoTracking()
+        // Ordered by DECIDED-AT, not by Id (HIS-188). Id is a UUIDv7 whose leading 48 bits are a
+        // millisecond timestamp, so ordering by it is ordering by creation time at millisecond
+        // resolution -- and two decisions recorded in the same millisecond have no defined relative
+        // order at all. That is harmless where the order renders a list; here it decides WHO a decision
+        // is attributed to, which is the defect HIS-179 and HIS-180 spent two tasks removing elsewhere.
+        //
+        // The sort is in memory because SQLite cannot ORDER BY a DateTimeOffset (confirmed by HIS-179,
+        // which threw NotSupportedException on exactly that). The set is the decisions of one workflow
+        // instance, so materialising it costs nothing -- the same trade, and the same reasoning, as
+        // StockReservationFeature does for its expiry sweep.
+        var decidingUserId = (await dbContext.WorkflowApprovalDecisions.AsNoTracking()
             .Where(d => d.WorkflowInstanceId == workflowInstanceId)
-            .OrderByDescending(d => d.Id)
-            .Select(d => (Guid?)d.ActorId)
-            .FirstOrDefaultAsync(cancellationToken);
+            .Select(d => new { d.DecidedAt, Value = (Guid?)d.ActorId })
+            .ToListAsync(cancellationToken))
+            .OrderByDescending(d => d.DecidedAt)
+            .Select(d => d.Value)
+            .FirstOrDefault();
 
         Guid? approverEmployeeId = null;
         if (decidingUserId is not null)

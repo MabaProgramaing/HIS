@@ -1,23 +1,37 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
+import { LocalizedNamePipe, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { MessageModule } from 'primeng/message';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
-import { SupplierScorecard } from './supplier.models';
-import { SupplierService } from './supplier.service';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { SupplierScorecard } from '../supplier-scorecards/scorecard.models';
+import { ScorecardService } from '../supplier-scorecards/scorecard.service';
 
+type TagSeverity = 'success' | 'info' | 'warn' | 'danger' | 'secondary';
+
+const GRADE_SEVERITY: Record<string, TagSeverity> = {
+  A: 'success',
+  B: 'success',
+  C: 'warn',
+  D: 'danger',
+  E: 'danger',
+};
+
+/**
+ * One supplier's scorecard over the trailing year. The same query, DTO and calculation as the
+ * ranking page: this used to be a second, all-time calculation with its own three criteria, and
+ * the two disagreed about the same supplier the first time one of them was fixed.
+ */
 @Component({
   selector: 'his-inventory-supplier-scorecard-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
     DecimalPipe,
     ButtonModule,
     CardModule,
@@ -27,11 +41,7 @@ import { SupplierService } from './supplier.service';
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       <div class="supplier-scorecard">
         <p-button
           severity="secondary"
@@ -47,43 +57,42 @@ import { SupplierService } from './supplier.service';
           <header class="supplier-scorecard__header">
             <div>
               <h1>{{ scorecard.supplierName | localizedName: scorecard.supplierArabicName }}</h1>
-              <p class="supplier-scorecard__subtitle">{{ scorecard.supplierCode }} — {{ 'supplierScorecard.subtitleSuffix' | translate }}</p>
+              <p class="supplier-scorecard__subtitle">
+                {{ scorecard.supplierCode }} — {{ 'supplierScorecard.period' | translate: { from: periodStart, to: periodEnd } }}
+              </p>
             </div>
             <div class="supplier-scorecard__overall">
               <span class="supplier-scorecard__overall-label">{{ 'supplierScorecard.overallScore' | translate }}</span>
               @if (scorecard.overallScore !== null) {
-                <span class="supplier-scorecard__overall-value">{{ scorecard.overallScore | number: '1.0-1' }}</span>
+                <span class="supplier-scorecard__overall-value">
+                  <p-tag [severity]="gradeSeverity(scorecard.grade)" [value]="scorecard.grade ?? ''" />
+                  {{ scorecard.overallScore | number: '1.0-1' }}
+                </span>
               } @else {
-                <span class="supplier-scorecard__overall-value supplier-scorecard__overall-value--none">{{ 'supplierScorecard.notAvailable' | translate }}</span>
+                <span class="supplier-scorecard__overall-value supplier-scorecard__overall-value--none">{{ 'scorecards.unrated' | translate }}</span>
               }
             </div>
           </header>
 
           <p-message severity="info" [closable]="false" styleClass="supplier-scorecard__disclaimer">
-            {{ 'supplierScorecard.disclaimer' | translate }}
+            {{ 'scorecards.methodHint' | translate }}
           </p-message>
 
-          @if (!scorecard.hasAnyCompletedActivity) {
+          @if (scorecard.ordersPlaced === 0) {
             <p-message severity="warn" [closable]="false" styleClass="supplier-scorecard__disclaimer">
               {{ 'supplierScorecard.noActivityWarning' | translate }}
             </p-message>
           }
 
           <div class="supplier-scorecard__grid">
-            <p-card [header]="'supplierScorecard.deliveryTimeliness' | translate">
-              @if (scorecard.deliveryTimeliness.hasSufficientData) {
-                <span class="supplier-scorecard__criterion-score">{{ scorecard.deliveryTimeliness.score }}</span>
+            <p-card [header]="'scorecards.onTime' | translate">
+              @if (scorecard.onTimeDeliveryPercent !== null) {
+                <span class="supplier-scorecard__criterion-score">{{ percent(scorecard.onTimeDeliveryPercent) }}</span>
                 <p class="supplier-scorecard__criterion-detail">
-                  {{ 'supplierScorecard.averagesDaysPrefix' | translate }}
-                  {{ scorecard.deliveryTimeliness.averageDaysToDeliver | number: '1.1-1' }}
-                  {{ 'supplierScorecard.averagesDaysMiddle' | translate }}
-                  {{ scorecard.deliveryTimeliness.completedDeliveryCount }}
-                  {{
-                    (scorecard.deliveryTimeliness.completedDeliveryCount === 1
-                      ? 'supplierScorecard.delivery'
-                      : 'supplierScorecard.deliveries'
-                    ) | translate
-                  }}.
+                  {{ 'supplierScorecard.onTimeDetail' | translate: { onTime: scorecard.deliveriesOnTime, late: scorecard.deliveriesLate } }}
+                  @if (scorecard.averageDelayDays !== null) {
+                    {{ 'scorecards.avgDelay' | translate: { days: (scorecard.averageDelayDays | number: '1.0-1') } }}
+                  }
                 </p>
               } @else {
                 <p-tag severity="secondary" [value]="'supplierScorecard.insufficientData' | translate" />
@@ -91,17 +100,23 @@ import { SupplierService } from './supplier.service';
               }
             </p-card>
 
-            <p-card [header]="'supplierScorecard.fulfillmentCompleteness' | translate">
-              @if (scorecard.fulfillmentCompleteness.hasSufficientData) {
-                <span class="supplier-scorecard__criterion-score"
-                  >{{ scorecard.fulfillmentCompleteness.fulfillmentPercent | number: '1.0-1' }}%</span
-                >
+            <p-card [header]="'scorecards.quality' | translate">
+              @if (scorecard.qualityAcceptancePercent !== null) {
+                <span class="supplier-scorecard__criterion-score">{{ percent(scorecard.qualityAcceptancePercent) }}</span>
                 <p class="supplier-scorecard__criterion-detail">
-                  {{ 'supplierScorecard.receivedPrefix' | translate }}
-                  {{ scorecard.fulfillmentCompleteness.totalReceivedQuantity }}
-                  {{ 'supplierScorecard.receivedOf' | translate }}
-                  {{ scorecard.fulfillmentCompleteness.totalOrderedQuantity }}
-                  {{ 'supplierScorecard.receivedSuffix' | translate }}
+                  {{ 'supplierScorecard.qualityDetail' | translate: { inspected: (scorecard.quantityInspected | number: '1.0-2'), rejected: (scorecard.quantityRejected | number: '1.0-2') } }}
+                </p>
+              } @else {
+                <p-tag severity="secondary" [value]="'supplierScorecard.insufficientData' | translate" />
+                <p class="supplier-scorecard__criterion-detail">{{ 'supplierScorecard.noInspectionsYet' | translate }}</p>
+              }
+            </p-card>
+
+            <p-card [header]="'scorecards.fillRate' | translate">
+              @if (scorecard.fillRatePercent !== null) {
+                <span class="supplier-scorecard__criterion-score">{{ percent(scorecard.fillRatePercent) }}</span>
+                <p class="supplier-scorecard__criterion-detail">
+                  {{ 'supplierScorecard.fillRateDetail' | translate: { received: (scorecard.quantityReceived | number: '1.0-2'), ordered: (scorecard.quantityOrdered | number: '1.0-2') } }}
                 </p>
               } @else {
                 <p-tag severity="secondary" [value]="'supplierScorecard.insufficientData' | translate" />
@@ -109,22 +124,24 @@ import { SupplierService } from './supplier.service';
               }
             </p-card>
 
-            <p-card [header]="'supplierScorecard.priceConsistency' | translate">
-              @if (scorecard.priceConsistency.hasSufficientData) {
-                <span class="supplier-scorecard__criterion-score">{{ scorecard.priceConsistency.score | number: '1.0-1' }}</span>
-                <p class="supplier-scorecard__criterion-detail">
-                  {{ 'supplierScorecard.basedOnPrefix' | translate }}
-                  {{ scorecard.priceConsistency.itemsWithMultiplePricePoints }}
-                  {{ 'supplierScorecard.basedOnMiddle' | translate }}
-                  {{ scorecard.priceConsistency.itemsConsidered }}
-                  {{ 'supplierScorecard.basedOnSuffix' | translate }}
-                </p>
-              } @else {
-                <p-tag severity="secondary" [value]="'supplierScorecard.insufficientData' | translate" />
-                <p class="supplier-scorecard__criterion-detail">
-                  {{ 'supplierScorecard.needsTwoReceipts' | translate }}
-                </p>
-              }
+            <p-card [header]="'scorecards.problems' | translate">
+              <div class="supplier-scorecard__problems">
+                @if (scorecard.coldChainFailures > 0) {
+                  <p-tag severity="danger" [value]="'scorecards.coldChain' | translate: { count: scorecard.coldChainFailures }" />
+                }
+                @if (scorecard.receiptsWithDiscrepancies > 0) {
+                  <p-tag severity="warn" [value]="'scorecards.discrepancies' | translate: { count: scorecard.receiptsWithDiscrepancies }" />
+                }
+                @if (scorecard.openSupplierReturns > 0) {
+                  <p-tag severity="warn" [value]="'scorecards.openReturns' | translate: { count: scorecard.openSupplierReturns }" />
+                }
+                @if (scorecard.coldChainFailures === 0 && scorecard.receiptsWithDiscrepancies === 0 && scorecard.openSupplierReturns === 0) {
+                  <p class="supplier-scorecard__criterion-detail">{{ 'supplierScorecard.noProblems' | translate }}</p>
+                }
+              </div>
+              <p class="supplier-scorecard__criterion-detail">
+                {{ 'supplierScorecard.ordersDetail' | translate: { received: scorecard.ordersReceived, placed: scorecard.ordersPlaced } }}
+              </p>
             </p-card>
           </div>
         } @else if (loadError()) {
@@ -138,19 +155,22 @@ import { SupplierService } from './supplier.service';
           <p class="supplier-scorecard__loading">{{ 'supplierScorecard.supplierNotFound' | translate }}</p>
         }
       </div>
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
   styleUrl: './supplier-scorecard.page.scss',
 })
 export class SupplierScorecardPage {
   private readonly route = inject(ActivatedRoute);
-  private readonly supplierService = inject(SupplierService);
+  private readonly scorecardService = inject(ScorecardService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
 
   protected readonly scorecard = signal<SupplierScorecard | null>(null);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
+
+  protected readonly periodEnd = new Date().toISOString().slice(0, 10);
+  protected readonly periodStart = oneYearBefore(this.periodEnd);
 
   private supplierId: string | null = null;
 
@@ -173,17 +193,35 @@ export class SupplierScorecardPage {
     }
   }
 
-  private load(supplierId: string): void {
-    this.supplierService.getScorecard(supplierId).subscribe({
-      next: (scorecard) => {
-        this.scorecard.set(scorecard);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.toastService.error(this.translate.instant('supplierScorecard.loadErrorToast'));
-        this.loading.set(false);
-        this.loadError.set(this.translate.instant('supplierScorecard.loadErrorDetail'));
-      },
-    });
+  protected gradeSeverity(grade: string | null): TagSeverity {
+    return grade ? (GRADE_SEVERITY[grade] ?? 'secondary') : 'secondary';
   }
+
+  /** An unmeasured ratio reads as a dash, never as zero. */
+  protected percent(value: number | null): string {
+    return value === null ? '—' : `${value.toFixed(1)}%`;
+  }
+
+  private load(supplierId: string): void {
+    this.scorecardService
+      .get({ periodStart: this.periodStart, periodEnd: this.periodEnd, supplierId })
+      .subscribe({
+        next: (report) => {
+          // The report is filtered to this supplier; an inactive or unknown one comes back empty.
+          this.scorecard.set(report.scorecards[0] ?? null);
+          this.loading.set(false);
+        },
+        error: () => {
+          this.toastService.error(this.translate.instant('supplierScorecard.loadErrorToast'));
+          this.loading.set(false);
+          this.loadError.set(this.translate.instant('supplierScorecard.loadErrorDetail'));
+        },
+      });
+  }
+}
+
+function oneYearBefore(isoDate: string): string {
+  const date = new Date(isoDate);
+  date.setFullYear(date.getFullYear() - 1);
+  return date.toISOString().slice(0, 10);
 }

@@ -11,7 +11,7 @@ public sealed class ListRolesQueryHandler(IApplicationDbContext dbContext)
 {
     public async Task<Result<PagedResult<RoleDto>>> Handle(ListRolesQuery request, CancellationToken cancellationToken)
     {
-        var query = dbContext.Roles.AsNoTracking().OrderBy(r => r.Name);
+        var query = dbContext.Roles.AsNoTracking().OrderBy(r => r.Name).ThenBy(r => r.Id);
 
         var totalCount = await query.CountAsync(cancellationToken);
 

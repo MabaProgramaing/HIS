@@ -33,10 +33,16 @@ public class ListPurchaseOrdersQueryHandlerTests : IDisposable
 
     private ListPurchaseOrdersQueryHandler CreateHandler() => new(_fixture.DbContext);
 
-    private PurchaseOrder CreatePurchaseOrder(string number, Guid? supplierId = null, Guid? warehouseId = null)
+    private PurchaseOrder CreatePurchaseOrder(
+        string number, Guid? supplierId = null, Guid? warehouseId = null, Action<PurchaseOrder>? configure = null)
     {
         var po = PurchaseOrder.Create(number, supplierId ?? _supplierId, warehouseId ?? _warehouseId);
         po.AddLine(_itemId, 5m);
+
+        // The order reaches the table in the state the test wants. Inserting it and then attaching a
+        // detached copy is the shape the child-insert guard refuses (HIS-104), and it was never needed.
+        configure?.Invoke(po);
+
         _fixture.DbContext.PurchaseOrders.Add(po);
         _fixture.DbContext.SaveChanges();
         _fixture.DbContext.ChangeTracker.Clear();
@@ -97,12 +103,8 @@ public class ListPurchaseOrdersQueryHandlerTests : IDisposable
     [Fact]
     public async Task Handle_FilterByStatus_OnlyReturnsMatchingStatus()
     {
-        var draft = CreatePurchaseOrder("PO-DRAFT");
-        var submitted = CreatePurchaseOrder("PO-SUBMITTED");
-        submitted.Submit();
-        _fixture.DbContext.PurchaseOrders.Update(submitted);
-        _fixture.DbContext.SaveChanges();
-        _fixture.DbContext.ChangeTracker.Clear();
+        CreatePurchaseOrder("PO-DRAFT");
+        CreatePurchaseOrder("PO-SUBMITTED", configure: po => po.Submit());
 
         var result = await CreateHandler().Handle(
             new ListPurchaseOrdersQuery(PurchaseOrderStatus.Submitted, null, null, null, null), CancellationToken.None);
@@ -205,6 +207,61 @@ public class ListPurchaseOrdersQueryHandlerTests : IDisposable
         Assert.Single(secondPage.Value.Items);
         Assert.Equal("PO-1", secondPage.Value.Items[0].Number);
         Assert.Null(secondPage.Value.NextCursor);
+    }
+
+    [Fact]
+    public async Task Handle_ReportsTotalCountAcrossEveryPage()
+    {
+        // The defect this exists to prevent: the frontend counted the rows it was handed and
+        // labelled the result "Total orders". Under cursor paging that is the page size, so a
+        // purchasing screen with three orders and a page size of two reported two.
+        await CreatePurchaseOrderSpacedAsync("PO-1");
+        await CreatePurchaseOrderSpacedAsync("PO-2");
+        CreatePurchaseOrder("PO-3");
+
+        var firstPage = await CreateHandler().Handle(
+            new ListPurchaseOrdersQuery(null, null, null, null, null, PageSize: 2), CancellationToken.None);
+        var secondPage = await CreateHandler().Handle(
+            new ListPurchaseOrdersQuery(null, null, null, null, firstPage.Value.NextCursor, PageSize: 2), CancellationToken.None);
+
+        Assert.Equal(2, firstPage.Value.Items.Count);
+        Assert.Equal(3, firstPage.Value.TotalCount);
+
+        // The cursor means "rows after this one". Counting with it applied would shrink the total on
+        // every page, so the number would change as the person pressed Load more.
+        Assert.Single(secondPage.Value.Items);
+        Assert.Equal(3, secondPage.Value.TotalCount);
+    }
+
+    [Fact]
+    public async Task Handle_TotalCountReflectsFilters()
+    {
+        // A total that ignored the filters would be worse than none: the list would show two rows
+        // under "Total orders: 3" and look like it was hiding something.
+        var otherSupplier = Supplier.Create("SUP2", "Supplier Two");
+        _fixture.DbContext.Suppliers.Add(otherSupplier);
+        _fixture.DbContext.SaveChanges();
+
+        await CreatePurchaseOrderSpacedAsync("PO-1");
+        await CreatePurchaseOrderSpacedAsync("PO-2");
+        CreatePurchaseOrder("PO-3", supplierId: otherSupplier.Id);
+
+        var result = await CreateHandler().Handle(
+            new ListPurchaseOrdersQuery(null, _supplierId, null, null, null), CancellationToken.None);
+
+        Assert.Equal(2, result.Value.Items.Count);
+        Assert.Equal(2, result.Value.TotalCount);
+    }
+
+    [Fact]
+    public async Task Handle_NoOrders_ReportsZeroRatherThanUnknown()
+    {
+        // Zero and "not counted" are different answers, and the client renders them differently.
+        var result = await CreateHandler().Handle(
+            new ListPurchaseOrdersQuery(null, null, null, null, null), CancellationToken.None);
+
+        Assert.Empty(result.Value.Items);
+        Assert.Equal(0, result.Value.TotalCount);
     }
 
     public void Dispose() => _fixture.Dispose();

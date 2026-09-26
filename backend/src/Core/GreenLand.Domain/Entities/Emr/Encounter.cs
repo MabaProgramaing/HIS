@@ -16,6 +16,14 @@ public sealed class Encounter : AuditableEntity
 
     public EncounterStatus Status { get; private set; }
 
+    /// <summary>
+    /// The reason as recorded text. New visits derive it from a "visit-reason" catalog entry chosen
+    /// by autocomplete rather than from typing, so the wording is controlled even though the column
+    /// itself is still text.
+    ///
+    /// The structured ReasonItemId that should sit beside this is not here yet -- see
+    /// docs/backend/Emr/CLINICAL_AREA_REFACTOR.md.
+    /// </summary>
     public string Reason { get; private set; } = null!;
 
     public string? ChiefComplaint { get; private set; }
@@ -24,9 +32,35 @@ public sealed class Encounter : AuditableEntity
 
     public DateTimeOffset? EndedAt { get; private set; }
 
+    /// <summary>
+    /// The facility name as recorded. Still required and still stored, because every existing
+    /// encounter has one and reports read it -- but new visits derive it from the catalog entry
+    /// rather than from typing.
+    /// </summary>
     public string Facility { get; private set; } = null!;
 
+    /// <summary>
+    /// The facility as a catalog entry ("facility"). A hospital has a fixed, short list of sites and
+    /// they were being retyped on every single visit -- which is both the slowest part of opening a
+    /// visit and the reason the same site appears under four spellings in any report that groups by
+    /// it (structured-data policy; spec §7).
+    /// </summary>
+    public Guid? FacilityItemId { get; private set; }
+
+    /// <summary>
+    /// The department as free text. Kept for the encounters recorded before departments became
+    /// reference data -- it is never written by new code, and reading it is how those rows still
+    /// display something.
+    /// </summary>
     public string? Department { get; private set; }
+
+    /// <summary>
+    /// The department this encounter belongs to ("department" catalog). Structured because the whole
+    /// point of asking is to be able to answer "show me today's orthopaedics visits", which a typed
+    /// string cannot do -- "Ortho", "orthopedics" and "العظام" are the same department to a human and
+    /// three departments to a query (structured-data policy; spec §7).
+    /// </summary>
+    public Guid? DepartmentItemId { get; private set; }
 
     public Guid? ProviderId { get; private set; }
 
@@ -49,7 +83,9 @@ public sealed class Encounter : AuditableEntity
         string? chiefComplaint = null,
         string? department = null,
         Guid? providerId = null,
-        string? location = null)
+        string? location = null,
+        Guid? departmentItemId = null,
+        Guid? facilityItemId = null)
     {
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient is required.", nameof(patientId));
@@ -70,6 +106,8 @@ public sealed class Encounter : AuditableEntity
             StartedAt = startedAt,
             Facility = facility.Trim(),
             Department = string.IsNullOrWhiteSpace(department) ? null : department.Trim(),
+            DepartmentItemId = departmentItemId,
+            FacilityItemId = facilityItemId,
             ProviderId = providerId,
             Location = string.IsNullOrWhiteSpace(location) ? null : location.Trim(),
         };

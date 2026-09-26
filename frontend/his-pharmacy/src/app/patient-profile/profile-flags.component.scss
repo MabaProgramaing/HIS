@@ -1,0 +1,59 @@
+@use '../shared/pharmacy-page' as page;
+
+.flags {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+.flags__title {
+  margin: 0;
+  font-size: var(--gl-font-size-lg);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.flags__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--gl-space-3);
+}
+
+// One card per kind of flag; a card with something in it gets the red edge.
+.flags__card {
+  @include page.card;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-3);
+  border-inline-start: 4px solid var(--gl-color-border);
+
+  &--hot {
+    border-inline-start-color: var(--gl-color-danger-fg);
+  }
+}
+
+.flags__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.flags__list {
+  margin: 0;
+  padding-inline-start: var(--gl-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+}
+
+.flags__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+}
+
+.flags__muted {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}

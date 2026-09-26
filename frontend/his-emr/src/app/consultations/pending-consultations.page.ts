@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ToastService } from '@greenland/his-shared';
@@ -9,10 +10,10 @@ import { ConsultationService } from './consultation.service';
 @Component({
   selector: 'his-emr-pending-consultations-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [WorklistPageComponent],
+  imports: [TranslatePipe, WorklistPageComponent],
   template: `
     <his-emr-worklist
-      heading="Pending Consultations"
+      [heading]="'emr.s.pendingConsultations' | translate"
       hint="Clinical questions raised but not yet answered, longest-waiting first. Opening a row goes to that patient's Consultations tab."
       emptyMessage="No consultation is waiting for an answer."
       [rows]="items()"

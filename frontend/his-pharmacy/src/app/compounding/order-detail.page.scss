@@ -1,0 +1,93 @@
+@use '../shared/pharmacy-page' as page;
+
+.order-detail {
+  @include page.shell;
+}
+
+.order-detail__header {
+  @include page.page-header;
+}
+
+.order-detail__subtitle {
+  @include page.page-subtitle;
+}
+
+.order-detail__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+.order-detail__section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+}
+
+.order-detail__section h2 {
+  margin: 0;
+  font-size: var(--gl-font-size-md, 1rem);
+}
+
+.order-detail__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--gl-space-3);
+  margin: 0;
+}
+
+.order-detail__grid dt {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs, 0.75rem);
+}
+
+.order-detail__grid dd {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+}
+
+.order-detail__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.order-detail__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+}
+
+.order-detail__component-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--gl-space-2);
+}
+
+.order-detail__hint {
+  @include page.field-hint;
+}
+
+.order-detail__meta {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs, 0.75rem);
+}
+
+.order-detail__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gl-space-2);
+}
+
+.order-detail__empty {
+  padding: var(--gl-space-8);
+  text-align: center;
+  color: var(--gl-color-text-muted);
+}
+
+.order-detail__num {
+  text-align: end;
+}

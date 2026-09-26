@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.PerformanceManagement.Cycles.Commands.ActivateCycle;
 using GreenLand.Application.Features.Hr.PerformanceManagement.Cycles.Commands.CloseCycle;
 using GreenLand.Application.Features.Hr.PerformanceManagement.Cycles.Commands.CreateCycle;
@@ -37,6 +38,7 @@ public sealed class PerformanceReviewCyclesController(ISender sender) : Controll
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Create(CreateCycleCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

@@ -29,7 +29,7 @@ public sealed class ListWorkforceEstablishmentsQueryHandler(IApplicationDbContex
             join f in dbContext.Facilities.AsNoTracking() on w.FacilityId equals f.Id
             join u in dbContext.OrgUnits.AsNoTracking() on w.OrgUnitId equals u.Id
             join j in dbContext.Jobs.AsNoTracking() on w.JobId equals j.Id
-            orderby u.Name, j.Name
+            orderby u.Name, j.Name, w.Id
             select new { w, FacilityName = f.Name, OrgUnitName = u.Name, JobName = j.Name };
 
         var totalCount = await joined.CountAsync(cancellationToken);

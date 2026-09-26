@@ -6,16 +6,16 @@ import { isAppError } from '../http/app-error.model';
 
 describe('isAppError', () => {
   it('recognizes a normalized AppError', () => {
-    expect(isAppError({ status: 403, title: 'Auth.Forbidden', detail: 'Missing permission.', correlationId: null })).toBeTrue();
+    expect(isAppError({ status: 403, title: 'Auth.Forbidden', detail: 'Missing permission.', correlationId: null })).toBe(true);
   });
 
   it('rejects a genuine JS Error', () => {
-    expect(isAppError(new TypeError('boom'))).toBeFalse();
+    expect(isAppError(new TypeError('boom'))).toBe(false);
   });
 
   it('rejects a plain string or null', () => {
-    expect(isAppError('boom')).toBeFalse();
-    expect(isAppError(null)).toBeFalse();
+    expect(isAppError('boom')).toBe(false);
+    expect(isAppError(null)).toBe(false);
   });
 });
 
@@ -25,6 +25,7 @@ describe('GlobalErrorHandler', () => {
       providers: [
         provideHttpClient(),
         { provide: GREENLAND_APP_CONFIG, useValue: { apiBaseUrl: '/api/v1', shellUrl: '/', moduleCode: 'hr', production: false } },
+        GlobalErrorHandler,
       ],
     });
 
@@ -36,7 +37,7 @@ describe('GlobalErrorHandler', () => {
 
     handler.handleError({ status: 403, title: 'Auth.Forbidden', detail: 'Missing permission.', correlationId: null });
 
-    expect(logger.hasFatalError()).toBeFalse();
+    expect(logger.hasFatalError()).toBe(false);
   });
 
   it('sets hasFatalError for a genuine uncaught JS exception', () => {
@@ -44,6 +45,6 @@ describe('GlobalErrorHandler', () => {
 
     handler.handleError(new TypeError('a real render bug'));
 
-    expect(logger.hasFatalError()).toBeTrue();
+    expect(logger.hasFatalError()).toBe(true);
   });
 });

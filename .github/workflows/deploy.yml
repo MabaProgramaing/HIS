@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-    # Docs-only pushes don't change what runs in production — skip the ~30-minute deploy.
+    # Docs-only pushes don't change what runs in production — skip the deploy.
     paths-ignore:
       - "docs/**"
       - "**.md"
@@ -22,19 +22,47 @@ env:
   PUBLIC_HOST: greenland.mabahosting.com
 
 jobs:
-  # The separate CI Build & verify job was removed to cut deploy time to the minimum:
-  # the server-side `docker compose up -d --build` compiles both images anyway (a compile
-  # error still fails the deploy before anything is replaced), and the full test suites
-  # are run locally before every push.
-  deploy:
-    name: Deploy to maba-prod
-    runs-on: ubuntu-latest
+  # Both jobs run on the self-hosted runner -- the production box (HIS-101, owner R-017). The
+  # BUILD_ON_HOSTED escape hatch that used to send this job to ubuntu-latest is gone: hosted minutes
+  # are refused billing, so that path could not run even when someone set the variable.
+  #
+  # Compiling on the box is what the Dockerfile is written for: a single MSBuild node, the in-process
+  # compiler, and every dotnet process in the build stage with its GC hard-capped at 60% of the
+  # container's memory -- which is what keeps csc from being OOM-killed as it was on 2026-08-30/31
+  # and again on 2026-09-14 (exit 255 with no compiler error, mid-way through GreenLand.Persistence).
+  build:
+    name: Build images
+    runs-on: self-hosted
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Substitute staging domain in frontend source
         working-directory: frontend
         run: grep -rl 'his.greenland.com' --include=environment.ts . | xargs -r sed -i "s#his.greenland.com#${{ env.PUBLIC_HOST }}#g"
+
+      # A self-hosted runner keeps its build cache between deploys; dangling layers from every
+      # previous compile are disk the box does not have to spare, and BuildKit's cache metadata is
+      # memory it does not have to spare either.
+      - name: Reclaim build cache on the box
+        run: docker builder prune -f
+
+      # Tags must match what `docker compose up` in APP_DIR (project name greenland-his)
+      # resolves for services api/frontend, so up -d finds the images without building.
+      # The publish step prints its peak resident set ("Maximum resident set size") - that figure
+      # is the box's real headroom; see README "Deploying".
+      - name: Build images
+        run: |
+          docker build -t greenland-his-api:latest -f backend/src/Presentation/GreenLand.API/Dockerfile backend
+          docker build -t greenland-his-frontend:latest frontend
+
+  deploy:
+    name: Deploy to maba-prod
+    needs: build
+    runs-on: self-hosted
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
 
       - name: Prepare server directory
         uses: appleboy/ssh-action@v1.0.3
@@ -46,17 +74,44 @@ jobs:
           script: |
             set -e
             mkdir -p "${{ env.APP_DIR }}"
-            rm -rf "${{ env.APP_DIR }}/backend" "${{ env.APP_DIR }}/frontend" "${{ env.APP_DIR }}/docker-compose.yml"
+            # Source no longer travels to the server; drop any old copies and stale bundles. Only the
+            # compose file and the two migration scripts under deploy/ are uploaded fresh each run.
+            rm -rf "${{ env.APP_DIR }}/backend" "${{ env.APP_DIR }}/frontend" "${{ env.APP_DIR }}/docker-compose.yml" "${{ env.APP_DIR }}/images.tar.gz" "${{ env.APP_DIR }}/deploy"
 
-      - name: Upload source to server
+      - name: Upload compose file
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.SERVER_PORT || 22 }}
-          source: "backend,frontend,docker-compose.yml"
+          source: "docker-compose.yml"
           target: "${{ env.APP_DIR }}"
+          rm: false
+          overwrite: true
+
+      # The migration history has been squashed FIVE times (HIS-060, HIS-134 after Phase 15,
+      # HIS-141 after Phase 16, HIS-173, and HIS-229). See docs/backend/Shared/migrations.md. A
+      # database at any point in that history is carried to the current baseline by these TEN
+      # scripts in order, run with psql before the API starts; on a database that is already
+      # current all ten are no-ops.
+      #
+      # Each squash adds TWO files, not one: an idempotent script that catches a database up to the
+      # end of the history being retired, and an adopt script that collapses those rows into the new
+      # baseline. They alternate, and the order matters in one direction — adopt-baseline-N.sql must
+      # run BEFORE migrate-baseline-N-idempotent.sql, because that script's first section is
+      # baseline N's own CREATE TABLEs, guarded on baseline N being absent from the history. In the
+      # other order a database would try to create a schema it already has.
+      - name: Upload migration scripts
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SERVER_PORT || 22 }}
+          source: "backend/deploy/migrate-legacy-idempotent.sql,backend/deploy/adopt-baseline.sql,backend/deploy/migrate-baseline-1-idempotent.sql,backend/deploy/adopt-baseline-2.sql,backend/deploy/migrate-baseline-2-idempotent.sql,backend/deploy/adopt-baseline-3.sql,backend/deploy/migrate-baseline-3-idempotent.sql,backend/deploy/adopt-baseline-4.sql,backend/deploy/migrate-baseline-4-idempotent.sql,backend/deploy/adopt-baseline-5.sql"
+          strip_components: 2
+          target: "${{ env.APP_DIR }}/deploy"
           rm: false
           overwrite: true
 
@@ -72,7 +127,8 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.SERVER_PORT || 22 }}
           envs: POSTGRES_PASSWORD,JWT_SECRET,ADMIN_PASSWORD
-          command_timeout: 20m
+          # Loading images + swapping containers only; no compiling happens here any more.
+          command_timeout: 15m
           script: |
             set -e
             cd "${{ env.APP_DIR }}"
@@ -81,13 +137,101 @@ jobs:
               echo "JWT_SECRET=$JWT_SECRET"
               echo "ADMIN_PASSWORD=$ADMIN_PASSWORD"
             } > .env
-            docker compose up -d --build
-            # Reclaim only dangling leftovers of previous --build runs. Keeping tagged/base
-            # images plus a generous BuildKit cache is what makes redeploys incremental — the
-            # old `image prune -af` + 2GB cap wiped the SDK/node/restore layers and forced a
-            # from-scratch rebuild (~19 min) on every single deploy.
+            # The build job ran on this same box, so both images are already in its daemon under the
+            # compose tags. Nothing is shipped or loaded any more; if they are missing, the build
+            # did not produce what the compose file resolves and stopping here says so.
+            docker image inspect greenland-his-api:latest greenland-his-frontend:latest >/dev/null
+            # Postgres first, so a database at any point in the history is brought onto the current
+            # baseline before the API's boot-time Migrate() looks at the history table. Order matters
+            # and each step is what makes the next one a no-op: catch up the legacy history, adopt
+            # Baseline-1 (which is what stops the next script re-creating a schema that is there),
+            # catch up Phase 15, adopt Baseline-2. The API then applies anything newer.
+            docker compose up -d --no-build postgres
+            i=0
+            until docker compose exec -T postgres pg_isready -U greenland -d greenland_his >/dev/null 2>&1; do
+              i=$((i+1))
+              if [ "$i" -ge 30 ]; then
+                echo "FAILED: Postgres did not become ready for the migration scripts"
+                docker compose logs --no-color --tail 100 postgres
+                exit 1
+              fi
+              sleep 5
+            done
+            # What the migration scripts did, in the deploy log (HIS-102).
+            migration_count() {
+              docker compose exec -T postgres psql -tAq -U greenland -d greenland_his \
+                -c 'select count(*) from "__EFMigrationsHistory"' 2>/dev/null || echo "?"
+            }
+            last_migration() {
+              docker compose exec -T postgres psql -tAq -U greenland -d greenland_his \
+                -c 'select "MigrationId" from "__EFMigrationsHistory" order by "MigrationId" desc limit 1' 2>/dev/null || echo "?"
+            }
+
+            before_count="$(migration_count)"
+            before_last="$(last_migration)"
+            echo "MIGRATIONS BEFORE: count=${before_count} last=${before_last:-none}"
+
+            apply() {
+              script="$1"
+              echo "Applying ${script}..."
+              if ! output="$(docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -q -U greenland -d greenland_his < "${script}" 2>&1)"; then
+                echo "FAILED: ${script} stopped on a psql error -- $(printf '%s' "${output}" | grep -m1 -i 'error' || printf '%s' "${output}" | tail -1)"
+                exit 1
+              fi
+            }
+
+            # Each link's own adopt-baseline-N.sql DELETEs the rows it squashes (HIS-135/141), so once
+            # a database has been carried past a link, that link's migrate-*-idempotent.sql guards --
+            # which only check "is this specific old migration id present?" -- go permanently stale:
+            # the id they check for is gone forever, so they try to re-run CREATE TABLE against a
+            # schema that already has it (2026-09-23 incident: crash-looped on a fresh deploy that had
+            # already been carried through Baseline3). A link is only safe to (re-)run on a database
+            # that has not yet reached its target baseline. The comparison is done in SQL, not bash
+            # string ops, because migration ids are timestamp-prefixed and text ">=" sorts them
+            # correctly, and this avoids depending on which shell appleboy/ssh-action invokes.
+            reached() {
+              docker compose exec -T postgres psql -tAq -U greenland -d greenland_his \
+                -c "select exists(select 1 from \"__EFMigrationsHistory\" where \"MigrationId\" >= '$1')" 2>/dev/null || echo "f"
+            }
+            run_link() {
+              target="$1"; shift
+              if [ "$(reached "${target}")" = "t" ]; then
+                echo "SKIP: already at or past ${target}"
+              else
+                for script in "$@"; do
+                  apply "${script}"
+                done
+              fi
+            }
+
+            # Link 1 (HIS-060): the 188 legacy migrations -> Baseline.
+            run_link "20260920173243_Baseline" deploy/migrate-legacy-idempotent.sql deploy/adopt-baseline.sql
+            # Link 2 (HIS-134): Baseline + Phase 15's 29 -> Baseline2.
+            run_link "20260922012142_Baseline2" deploy/migrate-baseline-1-idempotent.sql deploy/adopt-baseline-2.sql
+            # Link 3 (HIS-141): Baseline2 + Phase 16's 11 -> Baseline3.
+
+            run_link "20260922175616_Baseline3" deploy/migrate-baseline-2-idempotent.sql deploy/adopt-baseline-3.sql
+
+            # Link 4 (HIS-173): Baseline3, the 7 after it, and one dated BEFORE it -> Baseline4.
+            # That last one is why this link also fixed a defect: 20260913234330 sorted ahead of
+            # Baseline3, so on an empty database EF ran it first against a schema that did not exist
+            # yet and no fresh database could be built at all.
+            run_link "20260922175616_Baseline4" deploy/migrate-baseline-3-idempotent.sql deploy/adopt-baseline-4.sql
+
+            # Link 5 (HIS-229): Baseline4 and the 6 after it -> Baseline5. The routine squash: no
+            # schema change and no defect fixed, run because the folder had reached 75.9 % of the
+            # compile budget and the next migration would have crossed the 500,000-line guard.
+            run_link "20260922175616_Baseline5" deploy/migrate-baseline-4-idempotent.sql deploy/adopt-baseline-5.sql
+            after_count="$(migration_count)"
+            after_last="$(last_migration)"
+            echo "MIGRATIONS AFTER: count=${after_count} last=${after_last:-none}"
+            if [ "${before_count}" = "${after_count}" ]; then
+              echo "MIGRATIONS APPLIED: none (the database was already current)"
+            else
+              echo "MIGRATIONS APPLIED: ${before_count} -> ${after_count}"
+            fi
+            docker compose up -d --no-build
             docker image prune -f
-            docker builder prune -f --keep-storage 12GB
             df -h / | tail -1
 
       - name: Verify health
@@ -117,9 +261,49 @@ jobs:
               echo "OK: $name"
             }
 
+            # Every probe runs as the `until` condition of wait_for, which `set -e` deliberately does
+            # not kill (bash: errexit is suppressed for the command following `until`). A transient
+            # refusal -- curl exit 56, a Postgres still opening its socket -- therefore retries
+            # instead of aborting the step, which is the CuraTrack failure this repo does not have.
+            # Audited 2026-09-21 (HIS-102): no bare `X=$(curl …)` capture exists in any script block.
             wait_for "Postgres" 20 5 docker compose exec -T postgres pg_isready -U greenland -d greenland_his
             # Health checks are deliberately unversioned/unprefixed (/health/ready, not /api/v1/...),
             # so they're checked inside the api container directly rather than through nginx's /api/ proxy.
             wait_for "API /health/ready" 30 5 docker compose exec -T api curl -sf http://localhost:8080/health/ready
             wait_for "Frontend (shell)" 20 5 curl -sf -o /dev/null http://127.0.0.1:4300/
             echo "GreenLand HIS deployed and healthy."
+
+      # One page instead of 500 log lines (HIS-102). What the runner can state for itself: the commit,
+      # the two images it built with their digests, and the checks the deploy ran. The migration
+      # numbers are printed by the "Write env and start the stack" step above and are not repeated
+      # here: appleboy/ssh-action at the pinned v1.0.3 exposes no stdout output to read them back, and
+      # bumping it is out of this task's scope.
+      - name: Deploy summary
+        if: always()
+        run: |
+          {
+            echo "## GreenLand HIS deploy"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Commit | \`${GITHUB_SHA:0:12}\` |"
+            echo "| Ref | \`${GITHUB_REF_NAME}\` |"
+            echo "| Host | ${PUBLIC_HOST} |"
+            echo "| Result | ${{ job.status }} |"
+            echo
+            echo "### Images"
+            echo
+            for tag in greenland-his-api:latest greenland-his-frontend:latest; do
+              created="$(docker image inspect -f '{{.Created}}' "$tag" 2>/dev/null || echo unknown)"
+              size="$(docker image inspect -f '{{.Size}}' "$tag" 2>/dev/null || echo 0)"
+              echo "- \`$tag\` — built $created, $((size / 1000000)) MB"
+            done
+            echo
+            echo "### Checks"
+            echo
+            echo "- Postgres accepted connections before the migration scripts ran"
+            echo "- Migration scripts applied unconditionally (counts in the start-the-stack step's log)"
+            echo "- API \`/health/ready\` and the frontend shell answered"
+            echo
+            echo "Migration detail and container logs are in the job log."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -157,6 +157,13 @@ public static class AttendanceRecalculationRunner
         return (utcStart, utcEnd);
     }
 
+    /// <summary>
+    /// Falls back to UTC for an id this host cannot resolve, which keeps a recalculation from throwing --
+    /// but UTC is a different clock, so the facility's shift boundaries, lateness and overtime all move.
+    /// The facility validators refuse an unresolvable id at the point it is set so this fallback is only
+    /// ever reached by a blank one (genuinely "not configured") or by a row written before that check
+    /// existed.
+    /// </summary>
     private static TimeZoneInfo ResolveTimeZone(string? timeZoneId)
     {
         if (string.IsNullOrWhiteSpace(timeZoneId))

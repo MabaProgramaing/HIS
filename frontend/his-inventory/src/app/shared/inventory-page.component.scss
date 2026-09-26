@@ -1,0 +1,93 @@
+@use './inventory-page' as page;
+
+.inventory-page {
+  @include page.shell;
+}
+
+// Deliberately not sticky. Making both this and the table's column header stick would put two bars
+// at the same scroll offset fighting for the same space -- and on a long list the column labels are
+// what a reader actually needs pinned, not the page title. Keeping one sticky element also leaves
+// the vertical room that compact density is meant to buy back.
+.inventory-page__header {
+  @include page.page-header;
+}
+
+.inventory-page__heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+}
+
+.inventory-page__subtitle {
+  @include page.page-subtitle;
+}
+
+.inventory-page__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+}
+
+// The handheld toggle sits in the sidebar under the facility context. On the dark chrome it borrows
+// the nav link palette; when on, the primary colour says so without a second glance.
+.inventory-scanner-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  width: 100%;
+  min-height: 2.75rem;
+  margin-bottom: var(--gl-space-3);
+  padding: var(--gl-space-2) var(--gl-space-3);
+  border: 1px solid var(--gl-module-nav-border, var(--gl-color-border));
+  border-radius: var(--gl-radius);
+  background: var(--gl-module-nav-hover-bg, var(--gl-color-surface));
+  color: var(--gl-module-nav-text, var(--gl-color-text));
+  font: inherit;
+  font-size: var(--gl-font-size-sm);
+  cursor: pointer;
+  text-align: start;
+
+  &:focus-visible {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.inventory-scanner-toggle--on {
+  border-color: var(--gl-color-primary);
+  color: var(--gl-color-primary);
+}
+
+.inventory-scanner-toggle__state {
+  margin-inline-start: auto;
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+// The wedge terminator row under the toggle (HIS-050): same palette, one native select so it works
+// with a thumb and with a scanner's own keys.
+.inventory-scanner-terminator {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  margin-bottom: var(--gl-space-3);
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-module-nav-text, var(--gl-color-text));
+  opacity: 0.85;
+}
+
+.inventory-scanner-terminator__select {
+  min-height: 2.25rem;
+  padding: var(--gl-space-1) var(--gl-space-2);
+  border: 1px solid var(--gl-module-nav-border, var(--gl-color-border));
+  border-radius: var(--gl-radius);
+  background: var(--gl-module-nav-hover-bg, var(--gl-color-surface));
+  color: var(--gl-module-nav-text, var(--gl-color-text));
+  font: inherit;
+  font-size: var(--gl-font-size-sm);
+
+  &:focus-visible {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: 2px;
+  }
+}

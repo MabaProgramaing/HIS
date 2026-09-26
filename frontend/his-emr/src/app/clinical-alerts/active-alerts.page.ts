@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { Router } from '@angular/router';
@@ -15,7 +16,7 @@ import { ClinicalAlertService } from './clinical-alert.service';
 @Component({
   selector: 'his-emr-active-alerts-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, SlicePipe, TableModule, TagModule, EmrNavComponent],
+  imports: [TranslatePipe, AppShellLayoutComponent, SlicePipe, TableModule, TagModule, EmrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -24,23 +25,22 @@ import { ClinicalAlertService } from './clinical-alert.service';
 
       <div class="active-alerts">
         <header class="active-alerts__header">
-          <h1>Active Alerts</h1>
+          <h1>{{ 'emr.s.activeAlerts2' | translate }}</h1>
         </header>
 
         <p class="active-alerts__hint">
-          Decision-support alerts awaiting a response across all patients, most severe first. Open a row to acknowledge
-          or override it on the patient's Alerts tab.
+          {{ 'emr.s.decisionSupportAlertsAwaitingAResponseAcross' | translate }}
         </p>
 
         <p-table [value]="items()" [loading]="loading()" [rowHover]="true">
           <ng-template #header>
             <tr>
-              <th>Patient</th>
-              <th>MRN</th>
-              <th>Severity</th>
-              <th>Type</th>
-              <th>Message</th>
-              <th>Raised At</th>
+              <th>{{ 'emr.s.patient' | translate }}</th>
+              <th>{{ 'emr.s.mrn' | translate }}</th>
+              <th>{{ 'emr.s.severity' | translate }}</th>
+              <th>{{ 'emr.s.type' | translate }}</th>
+              <th>{{ 'emr.s.message' | translate }}</th>
+              <th>{{ 'emr.s.raisedAt' | translate }}</th>
             </tr>
           </ng-template>
           <ng-template #body let-item>

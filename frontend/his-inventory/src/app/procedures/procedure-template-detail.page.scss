@@ -1,0 +1,61 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/inventory-page' as page;
+
+.procedure-detail {
+  @include page.shell;
+}
+
+.procedure-detail__filters {
+  @include page.filter-bar;
+}
+
+.procedure-detail__search {
+  flex: 1;
+  min-width: 16rem;
+
+  input {
+    width: 100%;
+  }
+}
+
+.procedure-detail__toggle,
+.procedure-detail__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.procedure-detail__row {
+  @include layout.clickable-row;
+}
+
+.procedure-detail__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.procedure-detail__demand-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--gl-space-3);
+  margin-block-end: var(--gl-space-4);
+}
+
+.procedure-detail__demand-meta {
+  margin: var(--gl-space-2) 0;
+  font-size: 0.875rem;
+  opacity: 0.75;
+}
+
+.procedure-detail__version-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-3) var(--gl-space-4);
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}

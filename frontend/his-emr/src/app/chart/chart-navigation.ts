@@ -1,9 +1,11 @@
 /**
- * The chart's two-level navigation (Master EMR Spec §9). Thirty-five equally-weighted tabs in one
+ * The chart's two-level navigation (Master EMR Spec §9). Thirty-nine equally-weighted tabs in one
  * strip is unusable, so the clinical areas are grouped the way a clinician thinks about the chart
  * -- what is happening now, the stay, the clinical picture, documentation, orders, drugs, nursing,
  * procedures, coordination -- and only the selected group's tabs are shown.
  */
+import { BiologicalSex } from '../patients/patient.models';
+
 export type ChartTab =
   | 'overview'
   | 'timeline'
@@ -15,6 +17,7 @@ export type ChartTab =
   | 'clinicalNotes'
   | 'allergies'
   | 'vitals'
+  | 'growth'
   | 'assessments'
   | 'orders'
   | 'labResults'
@@ -33,9 +36,12 @@ export type ChartTab =
   | 'admissions'
   | 'mar'
   | 'procedures'
+  | 'surgery'
   | 'immunizations'
   | 'devices'
   | 'consents'
+  | 'accessLog'
+  | 'corrections'
   | 'followUps'
   | 'discharge'
   | 'triage'
@@ -46,6 +52,15 @@ export interface ChartTabDefinition {
   label: string;
   /** Read permission that owns this clinical area; the chart hides tabs the user cannot read. */
   permission: string;
+  /**
+   * Biological sexes this area can apply to. Omitted means "everyone". A male patient has no
+   * obstetric record to read or write, so offering the tab is an invitation to file a pregnancy
+   * against the wrong chart -- and it is noise on every male chart in the hospital.
+   *
+   * Unknown and Other are always included: the point is to remove an impossible tab, not to decide
+   * on a patient's behalf what is possible from an incomplete record.
+   */
+  appliesToSexes?: readonly BiologicalSex[];
 }
 
 export interface ChartGroup {
@@ -93,6 +108,8 @@ export const CHART_GROUPS: ChartGroup[] = [
       { key: 'clinicalNotes', label: 'Clinical Notes', permission: 'emr:clinical-notes:read' },
       { key: 'documents', label: 'Documents', permission: 'emr:documents:read' },
       { key: 'consents', label: 'Consents', permission: 'emr:consents:read' },
+      { key: 'corrections', label: 'Corrections', permission: 'emr:record-corrections:read' },
+      { key: 'accessLog', label: 'Access Log', permission: 'emr:audit:read' },
       { key: 'fhirExport', label: 'FHIR Export', permission: 'emr:patients:read' },
     ],
   },
@@ -120,6 +137,7 @@ export const CHART_GROUPS: ChartGroup[] = [
     label: 'Nursing',
     tabs: [
       { key: 'vitals', label: 'Vital Signs', permission: 'emr:vitals:read' },
+      { key: 'growth', label: 'Growth', permission: 'emr:vitals:read' },
       { key: 'intakeOutput', label: 'Intake / Output', permission: 'emr:intake-output:read' },
       { key: 'carePlans', label: 'Care Plans', permission: 'emr:care-plans:read' },
       { key: 'woundAssessments', label: 'Wounds', permission: 'emr:wound-assessments:read' },
@@ -131,6 +149,7 @@ export const CHART_GROUPS: ChartGroup[] = [
     label: 'Procedures',
     tabs: [
       { key: 'procedures', label: 'Procedures', permission: 'emr:procedures:read' },
+      { key: 'surgery', label: 'Surgery', permission: 'emr:surgery:read' },
       { key: 'immunizations', label: 'Immunizations', permission: 'emr:immunizations:read' },
       { key: 'devices', label: 'Devices & Implants', permission: 'emr:devices:read' },
     ],
@@ -141,7 +160,12 @@ export const CHART_GROUPS: ChartGroup[] = [
     tabs: [
       { key: 'referrals', label: 'Referrals', permission: 'emr:referrals:read' },
       { key: 'consultations', label: 'Consultations', permission: 'emr:consultations:read' },
-      { key: 'pregnancy', label: 'Pregnancy', permission: 'emr:pregnancy:read' },
+      {
+        key: 'pregnancy',
+        label: 'Pregnancy',
+        permission: 'emr:pregnancy:read',
+        appliesToSexes: ['Female', 'Unknown', 'Other'],
+      },
     ],
   },
 ];
@@ -156,4 +180,12 @@ export function isChartTab(value: string | null | undefined): value is ChartTab 
 
 export function groupForTab(tab: ChartTab): string {
   return GROUP_BY_TAB.get(tab) ?? CHART_GROUPS[0].key;
+}
+
+/**
+ * Whether a tab applies to a patient of this biological sex. A null sex (the chart has not loaded
+ * the patient yet) keeps everything visible rather than flickering tabs in as the record arrives.
+ */
+export function tabAppliesToSex(tab: ChartTabDefinition, sex: BiologicalSex | null): boolean {
+  return tab.appliesToSexes === undefined || sex === null || tab.appliesToSexes.includes(sex);
 }

@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, output, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -35,7 +36,7 @@ import { severityTone } from '../../shared/clinical-status';
 @Component({
   selector: 'his-emr-allergies-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     InputTextModule,
     ReactiveFormsModule,
     SlicePipe,
@@ -50,69 +51,69 @@ import { severityTone } from '../../shared/clinical-status';
   ],
   template: `
     <div class="allergies-tab">
-      <his-emr-section heading="Active allergies" [count]="loading() ? null : activeAllergies().length">
+      <his-emr-section [heading]="'emr.s.activeAllergies' | translate" [count]="loading() ? null : activeAllergies().length">
         <gl-button section-actions variant="secondary" (pressed)="toggleForm()">
-          {{ formOpen() ? 'Cancel' : 'Record allergy' }}
+          {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.recordAllergy2' | translate) }}
         </gl-button>
 
         @if (formOpen()) {
           <form class="allergies-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
             <label class="allergies-tab__field" for="allergies-tab-category">
-              Category
+              {{ 'emr.s.category' | translate }}
               <p-select inputId="allergies-tab-category" formControlName="category" [options]="categoryOptions" />
             </label>
 
             <his-emr-clinical-lookup
               [source]="allergenSource"
-              label="Allergen"
+              [label]="'emr.s.allergen' | translate"
               [required]="true"
               [item]="allergenItem()"
               (itemChange)="allergenItem.set($event)"
             />
             @if (!allergenItem()) {
-              <gl-input label="Allergen (other — not in catalog)" formControlName="allergen" />
+              <gl-input [label]="'emr.s.allergenOtherNotInCatalog' | translate" formControlName="allergen" />
             }
 
             <his-emr-clinical-lookup
               [source]="reactionSource"
-              label="Reaction"
+              [label]="'emr.s.reaction' | translate"
               [item]="reactionItem()"
               (itemChange)="reactionItem.set($event)"
             />
             @if (!reactionItem()) {
-              <gl-input label="Reaction (other — not in catalog)" formControlName="reactionDescription" />
+              <gl-input [label]="'emr.s.reactionOtherNotInCatalog' | translate" formControlName="reactionDescription" />
             }
 
             <label class="allergies-tab__field" for="allergies-tab-severity">
-              Severity
+              {{ 'emr.s.severity' | translate }}
               <p-select inputId="allergies-tab-severity" formControlName="severity" [options]="severityOptions" />
             </label>
 
             <label class="allergies-tab__field" for="allergies-tab-criticality">
-              Criticality
+              {{ 'emr.s.criticality' | translate }}
               <p-select inputId="allergies-tab-criticality" formControlName="criticality" [options]="criticalityOptions" />
             </label>
 
             <label class="allergies-tab__field" for="allergies-tab-verification">
-              Verification
+              {{ 'emr.s.verification' | translate }}
               <p-select inputId="allergies-tab-verification" formControlName="verificationStatus" [options]="verificationOptions" />
             </label>
 
             <label class="allergies-tab__field">
-              Onset Date
+              {{ 'emr.s.onsetDate' | translate }}
               <input pInputText type="date" formControlName="onsetDate" />
             </label>
 
-            <gl-input label="Notes" formControlName="notes" />
-            <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">Record Allergy</gl-button>
+            <gl-input [label]="'emr.s.notes' | translate" formControlName="notes" />
+            <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">{{ 'emr.s.recordAllergy' | translate }}</gl-button>
           </form>
         }
 
         @if (loading()) {
-          <p class="allergies-tab__meta">Loading allergies…</p>
+          <p class="allergies-tab__meta">{{ 'emr.s.loadingAllergies' | translate }}</p>
         } @else if (activeAllergies().length === 0) {
           <his-emr-empty
-            message="No active allergies recorded for this patient."
+            [message]="'emr.s.noActiveAllergiesRecordedForThisPatient' | translate"
             hint="An empty allergy list is not the same as “no known allergies” — confirm with the patient and record what they react to."
             [actionLabel]="formOpen() ? null : 'Record allergy'"
             (action)="toggleForm()"
@@ -121,14 +122,14 @@ import { severityTone } from '../../shared/clinical-status';
           <p-table [value]="activeAllergies()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Allergen</th>
-                <th>Category</th>
-                <th>Reaction</th>
-                <th>Severity</th>
-                <th>Criticality</th>
-                <th>Verification</th>
-                <th>Recorded</th>
-                <th class="allergies-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.allergen' | translate }}</th>
+                <th>{{ 'emr.s.category' | translate }}</th>
+                <th>{{ 'emr.s.reaction' | translate }}</th>
+                <th>{{ 'emr.s.severity' | translate }}</th>
+                <th>{{ 'emr.s.criticality' | translate }}</th>
+                <th>{{ 'emr.s.verification' | translate }}</th>
+                <th>{{ 'emr.s.recorded' | translate }}</th>
+                <th class="allergies-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-allergy>
@@ -142,10 +143,10 @@ import { severityTone } from '../../shared/clinical-status';
                 <td>{{ allergy.recordedAt | slice: 0 : 10 }}</td>
                 <td class="allergies-tab__actions-col">
                   @if (allergy.verificationStatus === 'Unconfirmed') {
-                    <gl-button variant="secondary" (pressed)="verify(allergy)">Verify</gl-button>
+                    <gl-button variant="secondary" (pressed)="verify(allergy)">{{ 'emr.s.verify' | translate }}</gl-button>
                   }
-                  <gl-button variant="secondary" (pressed)="resolve(allergy)">Resolve</gl-button>
-                  <gl-button variant="secondary" (pressed)="markEnteredInError(allergy)">Entered in error</gl-button>
+                  <gl-button variant="secondary" (pressed)="resolve(allergy)">{{ 'emr.s.resolve' | translate }}</gl-button>
+                  <gl-button variant="secondary" (pressed)="markEnteredInError(allergy)">{{ 'emr.s.enteredInError' | translate }}</gl-button>
                 </td>
               </tr>
             </ng-template>
@@ -154,21 +155,21 @@ import { severityTone } from '../../shared/clinical-status';
       </his-emr-section>
 
       @if (pastAllergies().length > 0) {
-        <his-emr-section heading="Resolved / inactive" [count]="pastAllergies().length">
+        <his-emr-section [heading]="'emr.s.resolvedInactive' | translate" [count]="pastAllergies().length">
           <gl-button section-actions variant="secondary" (pressed)="showPast.set(!showPast())">
-            {{ showPast() ? 'Hide' : 'Show' }}
+            {{ showPast() ? ('emr.s.hide' | translate) : ('emr.s.show' | translate) }}
           </gl-button>
           @if (showPast()) {
             <p-table [value]="pastAllergies()" styleClass="gl-dense">
               <ng-template #header>
                 <tr>
-                  <th>Allergen</th>
-                  <th>Reaction</th>
-                  <th>Severity</th>
-                  <th>Status</th>
-                  <th>Verification</th>
-                  <th>Recorded</th>
-                  <th class="allergies-tab__actions-col">Actions</th>
+                  <th>{{ 'emr.s.allergen' | translate }}</th>
+                  <th>{{ 'emr.s.reaction' | translate }}</th>
+                  <th>{{ 'emr.s.severity' | translate }}</th>
+                  <th>{{ 'emr.s.status' | translate }}</th>
+                  <th>{{ 'emr.s.verification' | translate }}</th>
+                  <th>{{ 'emr.s.recorded' | translate }}</th>
+                  <th class="allergies-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-allergy>
@@ -180,7 +181,7 @@ import { severityTone } from '../../shared/clinical-status';
                   <td><his-emr-status-badge [value]="allergy.verificationStatus" /></td>
                   <td>{{ allergy.recordedAt | slice: 0 : 10 }}</td>
                   <td class="allergies-tab__actions-col">
-                    <gl-button variant="secondary" (pressed)="reactivate(allergy)">Reactivate</gl-button>
+                    <gl-button variant="secondary" (pressed)="reactivate(allergy)">{{ 'emr.s.reactivate' | translate }}</gl-button>
                   </td>
                 </tr>
               </ng-template>

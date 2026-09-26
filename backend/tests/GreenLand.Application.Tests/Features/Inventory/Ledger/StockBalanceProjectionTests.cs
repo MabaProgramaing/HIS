@@ -33,7 +33,7 @@ public class StockBalanceProjectionTests : IDisposable
     }
 
     private PostInventoryTransactionCommandHandler PostHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
 
     private Task Post(InventoryTransactionType type, decimal qty) =>
         PostHandler().Handle(

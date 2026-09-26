@@ -23,7 +23,7 @@ public sealed class GetBankReconciliationQueryHandler(IApplicationDbContext dbCo
     public async Task<Result<BankReconciliationDto>> Handle(GetBankReconciliationQuery request, CancellationToken cancellationToken)
     {
         var reconciliation = await dbContext.BankReconciliations.AsNoTracking()
-            .Include(r => r.StatementLines)
+            .Include(r => r.StatementLines).ThenInclude(l => l.Matches)
             .FirstOrDefaultAsync(r => r.Id == request.BankReconciliationId, cancellationToken);
 
         if (reconciliation is null)
@@ -50,9 +50,14 @@ public sealed class GetBankReconciliationQueryHandler(IApplicationDbContext dbCo
             .Select(r => r.Id)
             .ToListAsync(cancellationToken);
 
-        var matchedTransactionIds = await dbContext.BankStatementLines.AsNoTracking()
-            .Where(l => reconciliationIdsForAccount.Contains(l.BankReconciliationId) && l.MatchedBankTransactionId != null)
-            .Select(l => l.MatchedBankTransactionId!.Value)
+        var lineIdsForAccount = await dbContext.BankStatementLines.AsNoTracking()
+            .Where(l => reconciliationIdsForAccount.Contains(l.BankReconciliationId))
+            .Select(l => l.Id)
+            .ToListAsync(cancellationToken);
+
+        var matchedTransactionIds = await dbContext.BankStatementLineMatches.AsNoTracking()
+            .Where(m => lineIdsForAccount.Contains(m.BankStatementLineId))
+            .Select(m => m.BankTransactionId)
             .ToListAsync(cancellationToken);
 
         var allTransactionsForAccount = await dbContext.BankTransactions.AsNoTracking()
@@ -74,8 +79,12 @@ public sealed class GetBankReconciliationQueryHandler(IApplicationDbContext dbCo
             .OrderBy(l => l.TransactionDate)
             .Select(l =>
             {
-                var matched = l.MatchedBankTransactionId is { } matchedId ? transactionsById.GetValueOrDefault(matchedId) : null;
-                return new BankStatementLineDto(l.Id, l.TransactionDate, l.Description, l.Amount, l.ReferenceNumber, l.MatchedBankTransactionId, matched?.Number, matched?.Type.ToString());
+                var matches = l.Matches
+                    .Select(m => transactionsById.GetValueOrDefault(m.BankTransactionId))
+                    .Where(t => t is not null)
+                    .Select(t => new MatchedBankTransactionDto(t!.Id, t.Number, t.Type.ToString(), t.Amount))
+                    .ToList();
+                return new BankStatementLineDto(l.Id, l.TransactionDate, l.Description, l.Amount, l.ReferenceNumber, matches);
             })
             .ToList();
 

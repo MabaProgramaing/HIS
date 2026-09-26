@@ -39,12 +39,21 @@ namespace GreenLand.Persistence;
 public sealed class DocumentNumberGenerator(ApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
     : IDocumentNumberGenerator
 {
-    public async Task<string> GenerateAsync(string documentTypeKey, CancellationToken cancellationToken = default)
+    public Task<string> GenerateAsync(string documentTypeKey, CancellationToken cancellationToken = default) =>
+        GenerateAsync(documentTypeKey, facilityId: null, cancellationToken);
+
+    public async Task<string> GenerateAsync(
+        string documentTypeKey, Guid? facilityId, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(documentTypeKey))
             throw new ArgumentException("Document type key is required.", nameof(documentTypeKey));
 
         var year = dateTimeProvider.UtcNow.Year;
+
+        // A facility numbers its own documents only once someone has configured it to. Without a
+        // policy the counter stays the shared one, so existing numbering is untouched.
+        var policy = await ResolvePolicyAsync(documentTypeKey, facilityId, cancellationToken);
+        var counterFacility = policy?.FacilityId ?? DocumentSequence.Shared;
 
         // Resolve the actual table identifier from EF's relational model rather than hardcoding it:
         // against Npgsql, DocumentSequenceConfiguration's ToTable("DocumentSequences", "shared") is a
@@ -60,14 +69,16 @@ public sealed class DocumentNumberGenerator(ApplicationDbContext dbContext, IDat
         var qualifiedTable = schema is null || isSqlite ? $"\"{tableName}\"" : $"\"{schema}\".\"{tableName}\"";
 
         var insertSql =
-            $"INSERT INTO {qualifiedTable} (\"DocumentTypeKey\", \"Year\", \"LastValue\") " +
-            "VALUES ({0}, {1}, 0) ON CONFLICT (\"DocumentTypeKey\", \"Year\") DO NOTHING";
+            $"INSERT INTO {qualifiedTable} (\"DocumentTypeKey\", \"Year\", \"FacilityId\", \"LastValue\") " +
+            "VALUES ({0}, {1}, {2}, 0) ON CONFLICT (\"DocumentTypeKey\", \"Year\", \"FacilityId\") DO NOTHING";
 
-        await dbContext.Database.ExecuteSqlRawAsync(insertSql, [documentTypeKey, year], cancellationToken);
+        await dbContext.Database.ExecuteSqlRawAsync(
+            insertSql, [documentTypeKey, year, counterFacility], cancellationToken);
 
         var updateSql =
             $"UPDATE {qualifiedTable} SET \"LastValue\" = \"LastValue\" + 1 " +
-            "WHERE \"DocumentTypeKey\" = {0} AND \"Year\" = {1} RETURNING \"LastValue\" AS \"Value\"";
+            "WHERE \"DocumentTypeKey\" = {0} AND \"Year\" = {1} AND \"FacilityId\" = {2} " +
+            "RETURNING \"LastValue\" AS \"Value\"";
 
         // Manually enumerate rather than call SqlQueryRaw<T>().SingleAsync(): an UPDATE ... RETURNING
         // statement is not composable SQL, so EF's SingleAsync (which wraps the query in an outer
@@ -76,7 +87,8 @@ public sealed class DocumentNumberGenerator(ApplicationDbContext dbContext, IDat
         // with no further SQL generated around it.
         var values = new List<int>();
 
-        await foreach (var value in dbContext.Database.SqlQueryRaw<int>(updateSql, documentTypeKey, year)
+        await foreach (var value in dbContext.Database
+                           .SqlQueryRaw<int>(updateSql, documentTypeKey, year, counterFacility)
                            .AsAsyncEnumerable().WithCancellation(cancellationToken))
         {
             values.Add(value);
@@ -84,6 +96,22 @@ public sealed class DocumentNumberGenerator(ApplicationDbContext dbContext, IDat
 
         var nextValue = values.Single();
 
-        return $"{documentTypeKey}-{year}-{nextValue:D6}";
+        return policy is null
+            ? $"{documentTypeKey}-{year}-{nextValue:D6}"
+            : policy.Format(nextValue, year);
+    }
+
+    /// <summary>The facility's own policy if it has one, otherwise the fallback, otherwise none.</summary>
+    private async Task<DocumentNumberPolicy?> ResolvePolicyAsync(
+        string documentTypeKey, Guid? facilityId, CancellationToken cancellationToken)
+    {
+        var candidates = await dbContext.DocumentNumberPolicies.AsNoTracking()
+            .Where(p => p.DocumentTypeKey == documentTypeKey
+                        && p.IsActive
+                        && (p.FacilityId == facilityId || p.FacilityId == null))
+            .ToListAsync(cancellationToken);
+
+        return candidates.FirstOrDefault(p => p.FacilityId == facilityId)
+            ?? candidates.FirstOrDefault(p => p.FacilityId == null);
     }
 }

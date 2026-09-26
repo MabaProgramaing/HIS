@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, PermissionService, ToastService } from '@greenland/his-shared';
+import {ConfirmDialogService, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -10,7 +10,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { SupplierItem } from './supplier-item.models';
@@ -21,10 +21,9 @@ import { SupplierService } from './supplier.service';
   selector: 'his-inventory-supplier-catalog-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     RouterLink,
     ReactiveFormsModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     ButtonModule,
     CardModule,
     CheckboxModule,
@@ -35,11 +34,7 @@ import { SupplierService } from './supplier.service';
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       <div class="supplier-catalog">
         <p-button
           severity="secondary"
@@ -53,7 +48,7 @@ import { SupplierService } from './supplier.service';
         @if (canWrite) {
           <p-card>
             <form [formGroup]="form" (ngSubmit)="add()" class="supplier-catalog__form">
-              <label class="supplier-catalog__field" for="sc-item">
+              <label class="inventory-field" for="sc-item">
                 {{ 'supplierItems.item' | translate }}
                 <p-select
                   inputId="sc-item"
@@ -66,31 +61,31 @@ import { SupplierService } from './supplier.service';
                   [placeholder]="'items.list.searchPlaceholder' | translate"
                 />
               </label>
-              <label class="supplier-catalog__field">
+              <label class="inventory-field">
                 {{ 'supplierItems.partNumber' | translate }}
                 <input pInputText formControlName="supplierPartNumber" />
               </label>
-              <label class="supplier-catalog__field">
+              <label class="inventory-field">
                 {{ 'supplierItems.packSize' | translate }}
                 <input pInputText type="number" step="0.0001" formControlName="packSize" />
               </label>
-              <label class="supplier-catalog__field">
+              <label class="inventory-field">
                 {{ 'supplierItems.leadTimeDays' | translate }}
                 <input pInputText type="number" formControlName="leadTimeDays" />
               </label>
-              <label class="supplier-catalog__field">
+              <label class="inventory-field">
                 {{ 'supplierItems.moq' | translate }}
                 <input pInputText type="number" step="0.0001" formControlName="minimumOrderQuantity" />
               </label>
-              <label class="supplier-catalog__field">
+              <label class="inventory-field">
                 {{ 'supplierItems.lastPrice' | translate }}
                 <input pInputText type="number" step="0.0001" formControlName="lastPrice" />
               </label>
-              <label class="supplier-catalog__field">
+              <label class="inventory-field">
                 {{ 'supplierItems.currency' | translate }}
                 <input pInputText maxlength="3" formControlName="currency" />
               </label>
-              <label class="supplier-catalog__checkbox" for="sc-preferred">
+              <label class="inventory-checkbox" for="sc-preferred">
                 <p-checkbox inputId="sc-preferred" formControlName="isPreferred" [binary]="true" />
                 {{ 'supplierItems.preferred' | translate }}
               </label>
@@ -135,13 +130,19 @@ import { SupplierService } from './supplier.service';
             </ng-template>
             <ng-template #emptymessage>
               <tr>
-                <td colspan="8">{{ 'supplierItems.empty' | translate }}</td>
+                <td colspan="8">
+                  <div class="inventory-empty">
+                    <span class="inventory-empty__icon"><i class="pi pi-truck" aria-hidden="true"></i></span>
+                    <p class="inventory-empty__title">{{ 'supplierItems.emptyTitle' | translate }}</p>
+                    <p class="inventory-empty__subtitle">{{ 'supplierItems.emptySubtitle' | translate }}</p>
+                  </div>
+                </td>
               </tr>
             </ng-template>
           </p-table>
         </p-card>
       </div>
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
 })
 export class SupplierCatalogPage {

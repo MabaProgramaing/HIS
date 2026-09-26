@@ -9,10 +9,14 @@ namespace GreenLand.Application.Features.Billing.Salespeople.Queries.GetSalesper
 
 /// <summary>Revenue by Salesperson (spec §19) -- the sum of every invoice attributed to this
 /// salesperson that has actually been posted (Posted/PartiallyPaid/Paid; a Draft isn't revenue yet,
-/// a Voided/Cancelled one never was), for one fiscal period. Commission is a flat percentage of that
-/// revenue. Gross Profit by Salesperson (the other §19 metric) is deliberately not built -- it needs
-/// a cost basis per invoice line, which needs Inventory Valuation (spec §235.Q), not built this
-/// session for the same Inventory-write-path reasons Price Lists' own note already gives.</summary>
+/// a Voided/Cancelled one never was), for one fiscal period. Commission uses the highest-qualifying
+/// <see cref="CommissionRule"/> for that revenue figure if the salesperson has any (the same
+/// "highest qualifying tier wins" resolution <c>GetItemPriceQueryHandler</c> already uses for
+/// quantity-based price tiers), falling back to their own flat <c>CommissionPercentage</c>
+/// unchanged if they have none. Gross Profit by Salesperson (the other §19 metric) is deliberately
+/// not built -- it needs a cost basis per invoice line, which needs Inventory Valuation (spec
+/// §235.Q), not built this session for the same Inventory-write-path reasons Price Lists' own note
+/// already gives.</summary>
 public sealed class GetSalespersonPerformanceQueryHandler(IApplicationDbContext dbContext)
     : IRequestHandler<GetSalespersonPerformanceQuery, Result<SalespersonPerformanceDto>>
 {
@@ -32,9 +36,20 @@ public sealed class GetSalespersonPerformanceQueryHandler(IApplicationDbContext 
             .ToListAsync(cancellationToken);
 
         var revenue = invoices.Sum();
-        var commission = revenue * salesperson.CommissionPercentage / 100m;
+
+        var rules = await dbContext.CommissionRules.AsNoTracking()
+            .Where(r => r.SalespersonId == request.SalespersonId)
+            .ToListAsync(cancellationToken);
+
+        var effectiveRate = rules
+            .Where(r => r.MinimumRevenue <= revenue)
+            .OrderByDescending(r => r.MinimumRevenue)
+            .Select(r => (decimal?)r.CommissionPercentage)
+            .FirstOrDefault() ?? salesperson.CommissionPercentage;
+
+        var commission = revenue * effectiveRate / 100m;
 
         return Result.Success(new SalespersonPerformanceDto(
-            salesperson.Id, salesperson.Code, salesperson.Name, request.FiscalPeriodId, invoices.Count, revenue, salesperson.CommissionPercentage, commission));
+            salesperson.Id, salesperson.Code, salesperson.Name, request.FiscalPeriodId, invoices.Count, revenue, effectiveRate, commission));
     }
 }

@@ -1,0 +1,83 @@
+@use '../shared/pharmacy-page' as page;
+
+.shortages {
+  @include page.shell;
+}
+
+.shortages__header {
+  @include page.page-header;
+}
+
+.shortages__header-actions {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--gl-space-2);
+}
+
+.shortages__subtitle {
+  @include page.page-subtitle;
+}
+
+.shortages__section {
+  margin: var(--gl-space-4) 0 0;
+  font-size: var(--gl-font-size-md, 1rem);
+}
+
+.shortages__form,
+.shortages__projection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.shortages__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--gl-space-3);
+}
+
+.shortages__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+}
+
+.shortages__hint {
+  @include page.field-hint;
+}
+
+.shortages__meta {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs, 0.75rem);
+}
+
+.shortages__alternative {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+}
+
+.shortages__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gl-space-2);
+}
+
+.shortages__empty {
+  padding: var(--gl-space-8);
+  text-align: center;
+  color: var(--gl-color-text-muted);
+}
+
+/* A rule of its own, because the line between the two tables is the point (HIS-170). */
+.shortages__projection {
+  padding-top: var(--gl-space-4);
+  border-top: 1px solid var(--gl-color-border);
+}
+
+.shortages__num {
+  text-align: end;
+}

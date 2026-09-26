@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { SlicePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -22,10 +23,10 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-documents-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, FileUploadModule, FormsModule, SlicePipe, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, FileUploadModule, FormsModule, SlicePipe, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="documents-tab">
-      <his-emr-section heading="Patient documents" [count]="loading() ? null : filteredDocuments().length">
+      <his-emr-section [heading]="'emr.s.patientDocuments' | translate" [count]="loading() ? null : filteredDocuments().length">
         <div section-actions class="documents-tab__filters">
           <p-select
             [ngModel]="typeFilter()"
@@ -34,11 +35,11 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             [options]="typeFilterOptions()"
             optionLabel="label"
             optionValue="value"
-            placeholder="All categories"
+            [placeholder]="'emr.s.allCategories' | translate"
           />
           @if (canWrite()) {
             <gl-button variant="secondary" (pressed)="formOpen.set(!formOpen())">
-              {{ formOpen() ? 'Cancel' : 'Upload document' }}
+              {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.uploadDocument2' | translate) }}
             </gl-button>
           }
         </div>
@@ -60,59 +61,57 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           </div>
 
           <label class="documents-tab__field" for="documents-tab-type">
-            Document Type
+            {{ 'emr.s.documentType' | translate }}
             <p-select inputId="documents-tab-type" formControlName="documentType" [options]="documentTypeOptions" />
           </label>
 
           <label class="documents-tab__field" for="documents-tab-confidentiality">
-            Confidentiality
+            {{ 'emr.s.confidentiality' | translate }}
             <p-select inputId="documents-tab-confidentiality" formControlName="confidentialityLevel" [options]="confidentialityOptions" />
           </label>
 
           @if (encounters().length > 0) {
             <label class="documents-tab__field" for="documents-tab-encounter">
-              Encounter (optional)
+              {{ 'emr.s.encounterOptional' | translate }}
               <p-select
                 inputId="documents-tab-encounter"
                 formControlName="encounterId"
                 [options]="encounterOptions()"
                 optionLabel="label"
                 optionValue="value"
-                placeholder="No specific encounter"
+                [placeholder]="'emr.s.noSpecificEncounter' | translate"
               />
             </label>
           }
 
-          <gl-input label="Source Facility" formControlName="sourceFacility" />
-          <gl-input label="Description" formControlName="description" />
+          <gl-input [label]="'emr.s.sourceFacility' | translate" formControlName="sourceFacility" />
+          <gl-input [label]="'emr.s.description' | translate" formControlName="description" />
 
-          <gl-button [loading]="uploading()" [disabled]="form.invalid || !selectedFile()" (pressed)="upload()">
-            Upload Document
-          </gl-button>
+          <gl-button [loading]="uploading()" [disabled]="form.invalid || !selectedFile()" (pressed)="upload()">{{ 'emr.s.uploadDocument' | translate }}</gl-button>
         </form>
         }
 
         @if (loading() && documents().length === 0) {
-          <p class="documents-tab__meta">Loading documents…</p>
+          <p class="documents-tab__meta">{{ 'emr.s.loadingDocuments' | translate }}</p>
         } @else if (filteredDocuments().length === 0) {
           <his-emr-empty
             [message]="typeFilter() ? 'No documents in this category.' : 'No documents on this chart.'"
-            hint="Scanned records, external results and signed forms belong here, filed under a category."
-            [actionLabel]="canWrite() && !formOpen() ? 'Upload document' : null"
+            [hint]="'emr.s.scannedRecordsExternalResultsAndSignedFormsB' | translate"
+            [actionLabel]="canWrite() && !formOpen() ? ('emr.s.uploadDocument2' | translate) : null"
             (action)="formOpen.set(true)"
           />
         } @else {
           <p-table [value]="filteredDocuments()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Category</th>
-                <th>File</th>
-                <th>Description</th>
-                <th>Source</th>
-                <th>Uploaded</th>
-                <th>Confidentiality</th>
-                <th>Verification</th>
-                <th class="documents-tab__actions-col">Actions</th>
+                <th>{{ 'emr.s.category' | translate }}</th>
+                <th>{{ 'emr.s.file' | translate }}</th>
+                <th>{{ 'emr.s.description' | translate }}</th>
+                <th>{{ 'emr.s.source' | translate }}</th>
+                <th>{{ 'emr.s.uploaded' | translate }}</th>
+                <th>{{ 'emr.s.confidentiality' | translate }}</th>
+                <th>{{ 'emr.s.verification' | translate }}</th>
+                <th class="documents-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-document>
@@ -125,16 +124,16 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <td>{{ document.confidentialityLevel }}</td>
                 <td><his-emr-status-badge [value]="document.verificationStatus" /></td>
                 <td class="documents-tab__actions-col">
-                  <gl-button variant="secondary" (pressed)="download(document)">Download</gl-button>
+                  <gl-button variant="secondary" (pressed)="download(document)">{{ 'emr.s.download' | translate }}</gl-button>
                   @if (document.verificationStatus === 'Unverified' && canWrite()) {
-                    <gl-button variant="secondary" (pressed)="verify(document)">Verify</gl-button>
+                    <gl-button variant="secondary" (pressed)="verify(document)">{{ 'emr.s.verify' | translate }}</gl-button>
                   }
                 </td>
               </tr>
             </ng-template>
           </p-table>
           @if (hasMore()) {
-            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older documents</gl-button>
+            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">{{ 'emr.s.loadOlderDocuments' | translate }}</gl-button>
           }
         }
       </his-emr-section>

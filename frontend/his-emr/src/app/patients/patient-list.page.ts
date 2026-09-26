@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
@@ -9,6 +10,8 @@ import { SectionCardComponent } from '../shared/section-card.component';
 import { StatusBadgeComponent } from '../shared/status-badge.component';
 import { EmptyStateComponent } from '../shared/empty-state.component';
 import { calculateAge, PatientSearchResult } from './patient.models';
+import { ClinicalLookupComponent } from '../clinical-reference/clinical-lookup.component';
+import { ClinicalLookupItem, ClinicalLookupSource } from '../clinical-reference/clinical-reference.service';
 import { PatientService } from './patient.service';
 
 /**
@@ -23,7 +26,8 @@ import { PatientService } from './patient.service';
 @Component({
   selector: 'his-emr-patient-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe,
+    ClinicalLookupComponent, 
     AppShellLayoutComponent,
     ButtonComponent,
     InputComponent,
@@ -44,19 +48,89 @@ import { PatientService } from './patient.service';
 
       <div class="patient-search">
         <header class="patient-search__header">
-          <h1>Patient search</h1>
+          <h1>{{ 'emr.s.patientSearch' | translate }}</h1>
           @if (canCreatePatient()) {
-            <gl-button routerLink="/patients/new">Register patient</gl-button>
+            <gl-button routerLink="/patients/new">{{ 'emr.s.registerPatient' | translate }}</gl-button>
           }
         </header>
 
         <form class="patient-search__query" (ngSubmit)="searchNow()">
           <gl-input
-            label="Search"
-            placeholder="MRN, national ID, passport, phone, name, or date of birth (YYYY-MM-DD)"
+            [label]="'emr.s.search' | translate"
+            [placeholder]="'emr.s.mrnNationalIdPassportPhoneNameOrDateOfBirthY' | translate"
             [ngModel]="search()"
+            [ngModelOptions]="{ standalone: true }"
             (ngModelChange)="onSearchChange($event)"
           />
+          <details class="patient-search__filters" [open]="hasClinicalFilter()">
+            <summary class="patient-search__filters-summary">
+              {{ 'emr.s.clinicalFilters' | translate }}
+              @if (activeFilterCount() > 0) {
+                <span class="patient-search__filter-count">{{ activeFilterCount() }}</span>
+              }
+            </summary>
+
+            <div class="patient-search__filter-grid">
+              <his-emr-clinical-lookup
+                [source]="diagnosisSource"
+                [label]="'emr.s.hasCondition' | translate"
+                [item]="diagnosis()"
+                (itemChange)="onDiagnosisChange($event)"
+              />
+
+              <his-emr-clinical-lookup
+                [source]="departmentSource"
+                [label]="'emr.s.seenByDepartment' | translate"
+                [item]="department()"
+                (itemChange)="onDepartmentChange($event)"
+              />
+
+              <label class="patient-search__filter-field" for="patient-filter-visit-type">
+                {{ 'emr.s.visitType' | translate }}
+                <select
+                  id="patient-filter-visit-type"
+                  class="patient-search__select"
+                  [value]="encounterType() ?? ''"
+                  (change)="onEncounterTypeChange($event)"
+                >
+                  <option value="">{{ 'emr.s.anyVisitType' | translate }}</option>
+                  @for (type of encounterTypes; track type) {
+                    <option [value]="type">{{ type }}</option>
+                  }
+                </select>
+              </label>
+
+              <label class="patient-search__filter-field" for="patient-filter-since">
+                {{ 'emr.s.seenSince' | translate }}
+                <input
+                  id="patient-filter-since"
+                  class="patient-search__select"
+                  type="date"
+                  [value]="seenSince() ?? ''"
+                  (change)="onSeenSinceChange($event)"
+                />
+              </label>
+
+              <label class="patient-search__filter-check" for="patient-filter-admitted">
+                <input
+                  id="patient-filter-admitted"
+                  type="checkbox"
+                  [checked]="admittedOnly()"
+                  (change)="onAdmittedOnlyChange($event)"
+                />
+                {{ 'emr.s.currentlyAdmitted' | translate }}
+              </label>
+            </div>
+
+            <p class="patient-search__hint">{{ 'emr.s.clinicalFiltersHint' | translate }}</p>
+
+            @if (activeFilterCount() > 0) {
+              <button type="button" class="patient-search__clear" (click)="clearFilters()">
+                {{ 'emr.s.clearFilters' | translate }}
+              </button>
+            }
+          </details>
+
           <p class="patient-search__hint">
             Press <kbd>Enter</kbd> to search immediately. Results are ordered by family name.
           </p>
@@ -66,15 +140,15 @@ import { PatientService } from './patient.service';
           <p class="patient-search__duplicate-warning" role="status">{{ warning }}</p>
         }
 
-        <his-emr-section heading="Results" [count]="loading() ? null : patients().length" [flush]="true">
+        <his-emr-section [heading]="'emr.s.results' | translate" [count]="loading() ? null : patients().length" [flush]="true">
           @if (loading() && patients().length === 0) {
-            <p class="patient-search__loading">Searching…</p>
+            <p class="patient-search__loading">{{ 'emr.s.searching' | translate }}</p>
           } @else if (patients().length === 0) {
             <div class="patient-search__empty">
               <his-emr-empty
                 [message]="search() ? 'No patient matches “' + search() + '”.' : 'Enter a search term to find a patient.'"
-                hint="Search by MRN, national ID, passport number, phone number, name, or date of birth."
-                [actionLabel]="search() && canCreatePatient() ? 'Register a new patient' : null"
+                [hint]="'emr.s.searchByMrnNationalIdPassportNumberPhoneNumb' | translate"
+                [actionLabel]="search() && canCreatePatient() ? ('emr.s.registerANewPatient' | translate) : null"
                 (action)="registerPatient()"
               />
             </div>
@@ -82,15 +156,15 @@ import { PatientService } from './patient.service';
             <p-table [value]="patients()" styleClass="gl-dense" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>MRN</th>
-                  <th>Patient</th>
-                  <th>Age / Sex</th>
-                  <th>Date of birth</th>
-                  <th>Phone</th>
-                  <th>Status</th>
-                  <th>Location</th>
-                  <th>Last encounter</th>
-                  <th class="patient-search__actions-col">Actions</th>
+                  <th>{{ 'emr.s.mrn' | translate }}</th>
+                  <th>{{ 'emr.s.patient' | translate }}</th>
+                  <th>{{ 'emr.s.ageSex' | translate }}</th>
+                  <th>{{ 'emr.s.dateOfBirth2' | translate }}</th>
+                  <th>{{ 'emr.s.phone' | translate }}</th>
+                  <th>{{ 'emr.s.status' | translate }}</th>
+                  <th>{{ 'emr.s.location' | translate }}</th>
+                  <th>{{ 'emr.s.lastEncounter' | translate }}</th>
+                  <th class="patient-search__actions-col">{{ 'emr.s.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-patient>
@@ -147,12 +221,12 @@ import { PatientService } from './patient.service';
                     }
                   </td>
                   <td class="patient-search__actions-col">
-                    <gl-button variant="secondary" (pressed)="openChart(patient)">Open chart</gl-button>
+                    <gl-button variant="secondary" (pressed)="openChart(patient)">{{ 'emr.s.openChart' | translate }}</gl-button>
                     @if (canWriteEncounters()) {
-                      <gl-button variant="secondary" (pressed)="openChartTab(patient, 'encounters')">Encounter</gl-button>
+                      <gl-button variant="secondary" (pressed)="openChartTab(patient, 'encounters')">{{ 'emr.s.encounter' | translate }}</gl-button>
                     }
                     @if (canAdmit()) {
-                      <gl-button variant="secondary" (pressed)="openChartTab(patient, 'admissions')">Admission</gl-button>
+                      <gl-button variant="secondary" (pressed)="openChartTab(patient, 'admissions')">{{ 'emr.s.admission' | translate }}</gl-button>
                     }
                   </td>
                 </tr>
@@ -162,7 +236,7 @@ import { PatientService } from './patient.service';
         </his-emr-section>
 
         @if (hasMore()) {
-          <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load more results</gl-button>
+          <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">{{ 'emr.s.loadMoreResults' | translate }}</gl-button>
         }
       </div>
     </gl-app-shell-layout>
@@ -176,6 +250,35 @@ export class PatientListPage {
 
   protected readonly patients = signal<PatientSearchResult[]>([]);
   protected readonly search = signal('');
+  protected readonly diagnosis = signal<ClinicalLookupItem | null>(null);
+  protected readonly department = signal<ClinicalLookupItem | null>(null);
+  protected readonly encounterType = signal<string | null>(null);
+  protected readonly seenSince = signal<string | null>(null);
+  protected readonly admittedOnly = signal(false);
+
+  protected readonly diagnosisSource: ClinicalLookupSource = { kind: 'diagnoses' };
+  protected readonly departmentSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'department' };
+  protected readonly encounterTypes = [
+    'Outpatient',
+    'Emergency',
+    'Inpatient',
+    'Observation',
+    'DaySurgery',
+    'Telemedicine',
+    'HomeCare',
+    'Other',
+  ];
+
+  protected readonly activeFilterCount = computed(
+    () =>
+      (this.diagnosis() ? 1 : 0) +
+      (this.department() ? 1 : 0) +
+      (this.encounterType() ? 1 : 0) +
+      (this.seenSince() ? 1 : 0) +
+      (this.admittedOnly() ? 1 : 0),
+  );
+
+  protected readonly hasClinicalFilter = computed(() => this.activeFilterCount() > 0);
   protected readonly loading = signal(false);
   protected readonly hasMore = signal(false);
 
@@ -232,6 +335,42 @@ export class PatientListPage {
     this.searchDebounce = setTimeout(() => this.load(true), 300);
   }
 
+  protected onDiagnosisChange(item: ClinicalLookupItem | null): void {
+    this.diagnosis.set(item);
+    this.load(true);
+  }
+
+  protected onDepartmentChange(item: ClinicalLookupItem | null): void {
+    this.department.set(item);
+    this.load(true);
+  }
+
+  protected onEncounterTypeChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    this.encounterType.set(value === '' ? null : value);
+    this.load(true);
+  }
+
+  protected onSeenSinceChange(event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    this.seenSince.set(value === '' ? null : value);
+    this.load(true);
+  }
+
+  protected onAdmittedOnlyChange(event: Event): void {
+    this.admittedOnly.set((event.target as HTMLInputElement).checked);
+    this.load(true);
+  }
+
+  protected clearFilters(): void {
+    this.diagnosis.set(null);
+    this.department.set(null);
+    this.encounterType.set(null);
+    this.seenSince.set(null);
+    this.admittedOnly.set(false);
+    this.load(true);
+  }
+
   protected loadMore(): void {
     this.load(false);
   }
@@ -260,7 +399,15 @@ export class PatientListPage {
 
     this.loading.set(true);
 
-    this.patientService.search(this.search() || null, this.nextCursor).subscribe({
+    this.patientService
+      .search(this.search() || null, this.nextCursor, 20, {
+        diagnosisDefinitionId: this.diagnosis()?.id ?? null,
+        departmentItemId: this.department()?.id ?? null,
+        encounterType: this.encounterType(),
+        seenSince: this.seenSince(),
+        admittedOnly: this.admittedOnly() ? true : null,
+      })
+      .subscribe({
       next: (page) => {
         this.patients.update((current) => [...current, ...page.items]);
         this.nextCursor = page.nextCursor;

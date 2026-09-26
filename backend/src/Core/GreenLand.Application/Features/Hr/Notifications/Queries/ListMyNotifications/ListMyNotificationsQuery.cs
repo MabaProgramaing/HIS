@@ -38,7 +38,7 @@ public sealed class ListMyNotificationsQueryHandler(ICurrentEmployeeResolver emp
         var totalCount = await query.CountAsync(cancellationToken);
 
         var items = await query
-            .OrderByDescending(n => n.CreatedAt)
+            .OrderByDescending(n => n.CreatedAt).ThenBy(n => n.Id)
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
             .Select(n => new NotificationDto(

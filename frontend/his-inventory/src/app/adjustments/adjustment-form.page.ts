@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { ActivatedRoute, Router } from '@angular/router';
+import {ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryFormPageComponent } from '../shared/inventory-form-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -20,55 +20,58 @@ import { AdjustmentService } from './adjustment.service';
   selector: 'his-inventory-adjustment-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
-    RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
+    InventoryFormPageComponent,
     ReactiveFormsModule,
     ButtonModule,
-    CardModule,
     InputTextModule,
     SelectModule,
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
+    <his-inventory-page bare>
+      <his-inventory-form-page
+        [title]="'adjustments.newButton' | translate"
+        backLink="/adjustments"
+        [backLabel]="'adjustments.backToList' | translate"
+        [submitLabel]="'adjustments.createDraft' | translate"
+        [saving]="saving()"
+        [submitDisabled]="form.invalid"
+        [error]="saveError()"
+        (submitted)="save()"
+        (cancelled)="cancel()"
+      >
+        <form [formGroup]="form" (ngSubmit)="save()" class="adjustment-form__form">
+          <section class="adjustment-form__section">
+            <div class="inventory-control-grid">
+              <label class="inventory-field" for="adj-warehouse">
+                {{ 'common.warehouse' | translate }} <span aria-hidden="true">*</span>
+                <p-select
+                  inputId="adj-warehouse"
+                  formControlName="warehouseId"
+                  [options]="warehouses()"
+                  optionLabel="name"
+                  optionValue="id"
+                  [placeholder]="'common.warehouse' | translate"
+                />
+              </label>
+              <label class="inventory-field" for="adj-note">
+                {{ 'adjustments.noteLabel' | translate }}
+                <input id="adj-note" pInputText formControlName="note" />
+              </label>
+            </div>
+          </section>
 
-      <div class="adjustment-form">
-        <p-button
-          severity="secondary"
-          [text]="true"
-          icon="pi pi-arrow-left"
-          [label]="'adjustments.backToList' | translate"
-          routerLink="/adjustments"
-        />
-        <h1>{{ 'adjustments.newButton' | translate }}</h1>
+          <section class="adjustment-form__section">
+            <h2 class="inventory-section-title">{{ 'adjustments.lines' | translate }}</h2>
 
-        <p-card>
-          <form [formGroup]="form" (ngSubmit)="save()" class="adjustment-form__form">
-            <label class="adjustment-form__field" for="adj-warehouse">
-              {{ 'common.warehouse' | translate }} <span aria-hidden="true">*</span>
-              <p-select
-                inputId="adj-warehouse"
-                formControlName="warehouseId"
-                [options]="warehouses()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'common.warehouse' | translate"
-              />
-            </label>
-            <label class="adjustment-form__field">
-              {{ 'adjustments.noteLabel' | translate }}
-              <input pInputText formControlName="note" />
-            </label>
-
-            <div class="adjustment-form__section-title">{{ 'adjustments.lines' | translate }}</div>
+            <!-- A grid rather than a wrapping flex row. The five controls previously wrapped at
+                 whatever width they happened to reach, so the same field landed in a different
+                 place on each line and the columns stopped reading as columns. -->
             <div formArrayName="lines" class="adjustment-form__lines">
               @for (line of lines.controls; track $index; let i = $index) {
                 <div [formGroupName]="i" class="adjustment-form__line">
-                  <label class="adjustment-form__field" [attr.for]="'adj-item-' + i">
+                  <label class="inventory-field" [attr.for]="'adj-item-' + i">
                     {{ 'common.item' | translate }}
                     <p-select
                       [inputId]="'adj-item-' + i"
@@ -81,15 +84,15 @@ import { AdjustmentService } from './adjustment.service';
                       [placeholder]="'items.list.searchPlaceholder' | translate"
                     />
                   </label>
-                  <label class="adjustment-form__field">
+                  <label class="inventory-field" [attr.for]="'adj-before-' + i">
                     {{ 'adjustments.before' | translate }}
-                    <input pInputText type="number" formControlName="beforeQuantity" />
+                    <input [id]="'adj-before-' + i" pInputText type="number" formControlName="beforeQuantity" />
                   </label>
-                  <label class="adjustment-form__field">
+                  <label class="inventory-field" [attr.for]="'adj-after-' + i">
                     {{ 'adjustments.after' | translate }}
-                    <input pInputText type="number" formControlName="afterQuantity" />
+                    <input [id]="'adj-after-' + i" pInputText type="number" formControlName="afterQuantity" />
                   </label>
-                  <label class="adjustment-form__field" [attr.for]="'adj-reason-' + i">
+                  <label class="inventory-field" [attr.for]="'adj-reason-' + i">
                     {{ 'adjustments.reasonCode' | translate }}
                     <p-select
                       [inputId]="'adj-reason-' + i"
@@ -105,11 +108,13 @@ import { AdjustmentService } from './adjustment.service';
                     severity="danger"
                     [text]="true"
                     icon="pi pi-trash"
+                    [ariaLabel]="'adjustments.removeLine' | translate"
                     (onClick)="removeLine(i)"
                     [disabled]="lines.length === 1"
                   />
                 </div>
               }
+
               <p-button
                 severity="secondary"
                 [text]="true"
@@ -118,19 +123,10 @@ import { AdjustmentService } from './adjustment.service';
                 (onClick)="addLine()"
               />
             </div>
-
-            <div class="adjustment-form__actions">
-              <p-button
-                type="submit"
-                [loading]="saving()"
-                [disabled]="form.invalid"
-                [label]="'adjustments.createDraft' | translate"
-              />
-            </div>
-          </form>
-        </p-card>
-      </div>
-    </gl-app-shell-layout>
+          </section>
+        </form>
+      </his-inventory-form-page>
+    </his-inventory-page>
   `,
   styleUrl: './adjustment-form.page.scss',
 })
@@ -139,6 +135,7 @@ export class AdjustmentFormPage {
   private readonly warehouseService = inject(WarehouseService);
   private readonly itemService = inject(ItemService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
@@ -146,6 +143,7 @@ export class AdjustmentFormPage {
   protected readonly warehouses = signal<Warehouse[]>([]);
   protected readonly items = signal<Item[]>([]);
   protected readonly saving = signal(false);
+  protected readonly saveError = signal<string | null>(null);
   protected readonly reasonCodes = ADJUSTMENT_REASON_CODES;
 
   protected readonly form = this.formBuilder.nonNullable.group({
@@ -161,6 +159,20 @@ export class AdjustmentFormPage {
   constructor() {
     this.warehouseService.list().subscribe((w) => this.warehouses.set(w));
     this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
+    this.applyPrefill();
+  }
+
+  /** Item 360's "Adjust" (HIS-064) arrives with the item and warehouse in the URL. */
+  private applyPrefill(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const itemId = params.get('itemId');
+    const warehouseId = params.get('warehouseId');
+    if (warehouseId) {
+      this.form.patchValue({ warehouseId });
+    }
+    if (itemId) {
+      this.lines.at(0).patchValue({ itemId });
+    }
   }
 
   private newLine() {
@@ -170,6 +182,10 @@ export class AdjustmentFormPage {
       afterQuantity: [0, [Validators.required, Validators.min(0)]],
       reasonCode: ['COUNT_VARIANCE', Validators.required],
     });
+  }
+
+  protected cancel(): void {
+    this.router.navigate(['/adjustments']);
   }
 
   protected addLine(): void {
@@ -189,6 +205,7 @@ export class AdjustmentFormPage {
       return;
     }
     this.saving.set(true);
+    this.saveError.set(null);
     this.adjustmentService
       .create(
         {
@@ -214,7 +231,7 @@ export class AdjustmentFormPage {
           this.router.navigate(['/adjustments', r.id]);
         },
         error: () => {
-          this.toastService.error(this.translate.instant('adjustments.createError'));
+          this.saveError.set(this.translate.instant('adjustments.createError'));
           this.saving.set(false);
         },
       });

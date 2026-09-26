@@ -2,9 +2,17 @@ using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.CreateFixedAsset;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.DisposeFixedAsset;
+using GreenLand.Application.Features.Billing.FixedAssets.Commands.RecordAssetImpairment;
+using GreenLand.Application.Features.Billing.FixedAssets.Commands.RevalueFixedAsset;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.RunDepreciation;
+using GreenLand.Application.Features.Billing.FixedAssets.Commands.MergeFixedAssets;
+using GreenLand.Application.Features.Billing.FixedAssets.Commands.SellFixedAsset;
+using GreenLand.Application.Features.Billing.FixedAssets.Commands.SplitFixedAsset;
+using GreenLand.Application.Features.Billing.FixedAssets.Commands.TransferFixedAsset;
+using GreenLand.Application.Features.Billing.FixedAssets.Queries.ListAssetImpairments;
 using GreenLand.Application.Features.Billing.FixedAssets.Queries.ListDepreciationEntries;
 using GreenLand.Application.Features.Billing.FixedAssets.Queries.ListFixedAssets;
+using GreenLand.Application.Features.Billing.FixedAssets.Queries.ListRevaluationEntries;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -83,4 +91,133 @@ public sealed class FixedAssetsController(ISender sender) : ControllerBase
     }
 
     public sealed record DisposeFixedAssetRequest(Guid FiscalPeriodId, DateOnly DisposalDate, Guid LossOnDisposalAccountId, string? Description);
+
+    /// <summary>Sells the asset for real proceeds. Posts Dr the proceeds account, Dr Accumulated
+    /// Depreciation (if any), Cr the asset's own cost account for the full original cost, and a
+    /// gain/loss plug line for the difference between proceeds and net book value.</summary>
+    [HttpPost("{id:guid}/sell")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Sell(Guid id, [FromBody] SellFixedAssetRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new SellFixedAssetCommand(id, request.FiscalPeriodId, request.DisposalDate, request.SaleProceeds, request.ProceedsAccountId, request.GainOrLossAccountId, request.Description),
+            cancellationToken);
+        return result.IsSuccess ? Ok(new { journalEntryId = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record SellFixedAssetRequest(Guid FiscalPeriodId, DateOnly DisposalDate, decimal SaleProceeds, Guid ProceedsAccountId, Guid GainOrLossAccountId, string? Description);
+
+    /// <summary>Lists the asset's impairment ledger, newest first.</summary>
+    [HttpGet("{id:guid}/impairments")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListImpairments(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListAssetImpairmentsQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Records a one-off impairment write-down. Posts Dr the caller-chosen Impairment Loss
+    /// account, Cr Accumulated Depreciation (the same contra-asset account depreciation uses). The
+    /// asset stays Active. The amount cannot exceed the asset's current net book value.</summary>
+    [HttpPost("{id:guid}/impairments")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> RecordImpairment(Guid id, [FromBody] RecordAssetImpairmentRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new RecordAssetImpairmentCommand(id, request.FiscalPeriodId, request.ImpairmentDate, request.ImpairmentAmount, request.ImpairmentLossAccountId, request.Description),
+            cancellationToken);
+        return result.IsSuccess ? Ok(new { journalEntryId = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record RecordAssetImpairmentRequest(Guid FiscalPeriodId, DateOnly ImpairmentDate, decimal ImpairmentAmount, Guid ImpairmentLossAccountId, string? Description);
+
+    /// <summary>Assigns (or, with a null body value, clears) which cost center this asset currently
+    /// belongs to.</summary>
+    [HttpPut("{id:guid}/cost-center")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Transfer(Guid id, [FromBody] TransferFixedAssetRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new TransferFixedAssetCommand(id, request.CostCenterId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    public sealed record TransferFixedAssetRequest(Guid? CostCenterId);
+
+    /// <summary>Lists the asset's revaluation ledger, newest first.</summary>
+    [HttpGet("{id:guid}/revaluations")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListRevaluations(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListRevaluationEntriesQuery(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Adjusts the asset's carrying value up or down. A positive amount posts Dr the
+    /// asset's own cost account / Cr the caller-chosen Revaluation Adjustment account; a negative
+    /// amount posts the reverse. The asset stays Active.</summary>
+    [HttpPost("{id:guid}/revaluations")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Revalue(Guid id, [FromBody] RevalueFixedAssetRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new RevalueFixedAssetCommand(id, request.FiscalPeriodId, request.RevaluationDate, request.AdjustmentAmount, request.RevaluationAccountId, request.Description),
+            cancellationToken);
+        return result.IsSuccess ? Ok(new { journalEntryId = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record RevalueFixedAssetRequest(Guid FiscalPeriodId, DateOnly RevaluationDate, decimal AdjustmentAmount, Guid RevaluationAccountId, string? Description);
+
+    /// <summary>Divides an Active asset with no depreciation/impairment/revaluation history yet into
+    /// two or more independently-tracked assets. Posts nothing to the GL -- the total booked cost is
+    /// unchanged, only how it is subdivided across asset records. The original asset becomes
+    /// Disposed once split.</summary>
+    [HttpPost("{id:guid}/split")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Split(Guid id, [FromBody] SplitFixedAssetRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SplitFixedAssetCommand(id, request.Parts), cancellationToken);
+        return result.IsSuccess ? Ok(new { childAssetIds = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record SplitFixedAssetRequest(IReadOnlyList<SplitFixedAssetPart> Parts);
+
+    /// <summary>Combines two or more Active assets, none with any depreciation/impairment/
+    /// revaluation history yet, into one new asset. The sources must share the same three GL
+    /// accounts; the merged asset inherits them and its own acquisition cost is the sources' costs
+    /// summed. Posts nothing to the GL. Each source becomes Disposed.</summary>
+    [HttpPost("merge")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Merge([FromBody] MergeFixedAssetsRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new MergeFixedAssetsCommand(
+                request.SourceFixedAssetIds, request.Code, request.Name, request.SerialNumber,
+                request.AcquisitionDate, request.ResidualValue, request.UsefulLifeMonths, request.DepreciationStartDate),
+            cancellationToken);
+        return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record MergeFixedAssetsRequest(
+        IReadOnlyList<Guid> SourceFixedAssetIds,
+        string Code,
+        string Name,
+        string? SerialNumber,
+        DateOnly AcquisitionDate,
+        decimal ResidualValue,
+        int UsefulLifeMonths,
+        DateOnly DepreciationStartDate);
 }

@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.Dashboard.DTOs;
 using GreenLand.Domain.Entities.Inventory;
 using Microsoft.EntityFrameworkCore;
@@ -25,27 +26,24 @@ public sealed class GetTopConsumedItemsQueryHandler(IApplicationDbContext dbCont
         var periodStart = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(-(monthsBack - 1));
 
         var query = dbContext.InventoryTransactions.AsNoTracking()
-            .Where(t => t.Type == InventoryTransactionType.Issue);
+            .Where(t => t.Type == InventoryTransactionType.Issue)
+            .InFacility(dbContext, request.FacilityId, t => t.WarehouseId);
 
         if (request.WarehouseId is not null)
             query = query.Where(t => t.WarehouseId == request.WarehouseId);
 
-        // DateTimeOffset range comparisons against a literal don't translate on the SQLite
-        // provider used by tests (they do on Npgsql) -- materialize first, then filter the date
-        // window in memory, matching GetIssuesListQueryHandler / GetItemMovementAnalysisQueryHandler.
-        var issues = await query
-            .Select(t => new { t.ItemId, t.Quantity, t.CreatedAt })
-            .ToListAsync(cancellationToken);
-
-        var periodIssues = issues.Where(t => t.CreatedAt >= periodStart).ToList();
-
-        if (periodIssues.Count == 0)
-            return Result.Success(new TopConsumedItemsReportDto(monthsBack, request.WarehouseId, []));
-
-        var totalsByItem = periodIssues
+        // Filtered and grouped in the database. This used to read every Issue transaction ever
+        // recorded into memory before looking at the date at all, because SQLite -- which only the
+        // test fixture uses -- cannot translate a DateTimeOffset comparison. The tests for this
+        // handler run on Postgres for that reason; see PostgresFixture.
+        var totalsByItem = await query
+            .Where(t => t.CreatedAt >= periodStart)
             .GroupBy(t => t.ItemId)
             .Select(g => new { ItemId = g.Key, TotalQuantityIssued = g.Sum(t => t.Quantity) })
-            .ToList();
+            .ToListAsync(cancellationToken);
+
+        if (totalsByItem.Count == 0)
+            return Result.Success(new TopConsumedItemsReportDto(monthsBack, request.WarehouseId, []));
 
         var itemIds = totalsByItem.Select(t => t.ItemId).ToList();
 

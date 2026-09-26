@@ -43,10 +43,14 @@ export interface Encounter {
 export interface OpenEncounterRequest {
   patientId: string;
   encounterType: EncounterType;
+  /** Derived from the chosen visit-reason catalog entry rather than typed. */
   reason: string;
   facility: string;
   chiefComplaint: string | null;
+  facilityItemId: string | null;
+  /** Legacy free-text department; new callers send departmentItemId instead. */
   department: string | null;
+  departmentItemId: string | null;
   providerId: string | null;
   location: string | null;
 }
@@ -84,4 +88,7 @@ export interface OpenEncounterBoardItem {
   reason: string;
   facility: string;
   startedAt: string;
+  departmentItemId: string | null;
+  departmentName: string | null;
+  providerId: string | null;
 }

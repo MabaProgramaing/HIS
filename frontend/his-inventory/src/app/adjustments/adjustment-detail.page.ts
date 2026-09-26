@@ -1,13 +1,17 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
+import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Observable } from 'rxjs';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
+import { RecordActionsComponent } from '../shared/record-actions.component';
+import { RecordActions } from '../shared/record-actions';
 import { InventoryAdjustment } from './adjustment.models';
 import { AdjustmentService } from './adjustment.service';
 
@@ -16,9 +20,11 @@ import { AdjustmentService } from './adjustment.service';
   selector: 'his-inventory-adjustment-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
+    InventoryDetailPageComponent,
+    RecordActionsComponent,
+    SkeletonModule,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -27,73 +33,47 @@ import { AdjustmentService } from './adjustment.service';
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       @if (adjustment(); as a) {
-        <div class="adjustment-detail">
-          <p-button
-            severity="secondary"
-            [text]="true"
-            icon="pi pi-arrow-left"
-            [label]="'adjustments.backToList' | translate"
-            routerLink="/adjustments"
-          />
+        <his-inventory-detail-page
+          [title]="a.number"
+          [subtitle]="a.note || ''"
+          backLink="/adjustments"
+          [backLabel]="'adjustments.backToList' | translate"
+        >
+          <p-tag detail-status [value]="'adjustmentStatus.' + a.status | translate" />
 
-          <header class="adjustment-detail__header">
-            <div class="adjustment-detail__title-row">
-              <h1>{{ a.number }}</h1>
-              <p-tag [value]="'adjustmentStatus.' + a.status | translate" />
+          <his-inventory-record-actions detail-actions [actions]="actions()" />
+
+          <ng-container detail-facts>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'adjustments.totalDifference' | translate }}</span>
+              <span class="inventory-facts__value">{{ a.totalAbsoluteDifference }}</span>
             </div>
-            @if (a.note) {
-              <p class="adjustment-detail__note">{{ a.note }}</p>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'adjustments.valueImpact' | translate }}</span>
+              <span class="inventory-facts__value">{{ a.totalValueImpact | number: '1.2-2' }}</span>
+            </div>
+            <div class="inventory-facts__item">
+              <span class="inventory-facts__label">{{ 'common.createdAt' | translate }}</span>
+              <span class="inventory-facts__value">{{ a.createdAt | date: 'medium' }}</span>
+            </div>
+            @if (a.postedAt) {
+              <div class="inventory-facts__item">
+                <span class="inventory-facts__label">{{ 'adjustments.postedAt' | translate }}</span>
+                <span class="inventory-facts__value">{{ a.postedAt | date: 'medium' }}</span>
+              </div>
             }
-            <dl class="adjustment-detail__meta">
-              <dt>{{ 'adjustments.totalDifference' | translate }}</dt>
-              <dd>{{ a.totalAbsoluteDifference }}</dd>
-              <dt>{{ 'adjustments.valueImpact' | translate }}</dt>
-              <dd>{{ a.totalValueImpact | number: '1.2-2' }}</dd>
-              <dt>{{ 'common.createdAt' | translate }}</dt>
-              <dd>{{ a.createdAt | date: 'medium' }}</dd>
-              @if (a.postedAt) {
-                <dt>{{ 'adjustments.postedAt' | translate }}</dt>
-                <dd>{{ a.postedAt | date: 'medium' }}</dd>
-              }
-            </dl>
-          </header>
-
-          <div class="adjustment-detail__actions">
-            @if (a.status === 'Draft' && permissionService.hasPermission('inventory:adjustments:write')) {
-              <p-button [label]="'adjustments.propose' | translate" (onClick)="act('propose')" [loading]="acting()" />
-              <p-button
-                severity="secondary"
-                [outlined]="true"
-                [label]="'adjustments.cancel' | translate"
-                (onClick)="act('cancel')"
-                [loading]="acting()"
-              />
-            }
-            @if (
-              (a.status === 'Proposed' || a.status === 'PendingExternalApproval') &&
-              permissionService.hasPermission('inventory:adjustments:authorize')
-            ) {
-              <p-button [label]="'adjustments.authorize' | translate" (onClick)="act('authorize')" [loading]="acting()" />
-            }
-            @if (a.status === 'Authorized' && permissionService.hasPermission('inventory:adjustments:authorize')) {
-              <p-button [label]="'adjustments.postToLedger' | translate" (onClick)="act('post')" [loading]="acting()" />
-            }
-          </div>
+          </ng-container>
 
           <p-table [value]="a.lines" styleClass="inventory-table">
             <ng-template #header>
               <tr>
                 <th>{{ 'common.item' | translate }}</th>
                 <th>{{ 'common.status' | translate }}</th>
-                <th>{{ 'adjustments.before' | translate }}</th>
-                <th>{{ 'adjustments.after' | translate }}</th>
-                <th>{{ 'adjustments.difference' | translate }}</th>
+                <th class="inventory-numeric">{{ 'adjustments.before' | translate }}</th>
+                <th class="inventory-numeric">{{ 'adjustments.after' | translate }}</th>
+                <th class="inventory-numeric">{{ 'adjustments.difference' | translate }}</th>
                 <th>{{ 'adjustments.reasonCode' | translate }}</th>
               </tr>
             </ng-template>
@@ -101,20 +81,27 @@ import { AdjustmentService } from './adjustment.service';
               <tr>
                 <td>{{ line.itemCode }}</td>
                 <td>{{ line.stockStatus }}</td>
-                <td>{{ line.beforeQuantity }}</td>
-                <td>{{ line.afterQuantity }}</td>
-                <td>{{ line.differenceQuantity }}</td>
+                <td class="inventory-numeric">{{ line.beforeQuantity }}</td>
+                <td class="inventory-numeric">{{ line.afterQuantity }}</td>
+                <td class="inventory-numeric">{{ line.differenceQuantity }}</td>
                 <td>{{ 'adjustmentReason.' + line.reasonCode | translate }}</td>
               </tr>
             </ng-template>
           </p-table>
+        </his-inventory-detail-page>
+      } @else if (loadError(); as error) {
+        <div class="inventory-empty">
+          <p class="inventory-empty__title">{{ error }}</p>
+          <a routerLink="/adjustments">{{ 'adjustments.backToList' | translate }}</a>
         </div>
-      } @else if (loadError()) {
-        <p class="adjustment-detail__error">{{ loadError() }}</p>
       } @else {
-        <p>{{ 'common.loading' | translate }}</p>
+        <div class="inventory-skeleton" aria-busy="true">
+          <p-skeleton height="2rem" width="18rem" />
+          <p-skeleton height="4rem" />
+          <p-skeleton height="20rem" />
+        </div>
       }
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
   styleUrl: './adjustment-detail.page.scss',
 })
@@ -137,6 +124,60 @@ export class AdjustmentDetailPage {
       this.load();
     }
   }
+
+  /**
+   * An adjustment moves Draft -> Proposed -> Authorized -> Posted, and each stop has exactly one
+   * expected next step. The page used to render whichever transitions the status allowed as
+   * equal-weight peers, so a Draft showed Propose and Cancel side by side with nothing saying which
+   * one the person was there to do.
+   */
+  protected readonly actions = computed<RecordActions>(() => {
+    const a = this.adjustment();
+
+    if (!a) {
+      return { primary: null, overflow: [] };
+    }
+
+    const canWrite = this.permissionService.hasPermission('inventory:adjustments:write');
+    const canAuthorize = this.permissionService.hasPermission('inventory:adjustments:authorize');
+    const busy = this.acting();
+
+    switch (a.status) {
+      case 'Draft':
+        return {
+          primary: canWrite ? { labelKey: 'adjustments.propose', busy, run: () => this.act('propose') } : null,
+          // Cancelling discards the adjustment, so it goes in the overflow rather than beside the
+          // action the person actually came here for.
+          overflow: canWrite
+            ? [
+                {
+                  label: this.translate.instant('adjustments.cancel'),
+                  icon: 'pi pi-times',
+                  styleClass: 'inventory-menu-item--danger',
+                  command: () => this.act('cancel'),
+                },
+              ]
+            : [],
+        };
+
+      case 'Proposed':
+      case 'PendingExternalApproval':
+        return {
+          primary: canAuthorize ? { labelKey: 'adjustments.authorize', busy, run: () => this.act('authorize') } : null,
+          overflow: [],
+        };
+
+      case 'Authorized':
+        return {
+          primary: canAuthorize ? { labelKey: 'adjustments.postToLedger', busy, run: () => this.act('post') } : null,
+          overflow: [],
+        };
+
+      default:
+        // Posted and Cancelled are terminal. A filled button that does nothing is worse than none.
+        return { primary: null, overflow: [] };
+    }
+  });
 
   protected act(action: 'propose' | 'authorize' | 'post' | 'cancel'): void {
     this.acting.set(true);

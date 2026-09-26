@@ -1,3 +1,5 @@
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { translateLabel } from '../shared/i18n.util';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
@@ -33,7 +35,7 @@ interface DashboardMetric {
 @Component({
   selector: 'his-emr-dashboard-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     AppShellLayoutComponent,
     ButtonComponent,
     SimpleChartComponent,
@@ -50,15 +52,15 @@ interface DashboardMetric {
 
       <div class="emr-dashboard">
         <header class="emr-dashboard__header">
-          <h1>Clinical Dashboard</h1>
-          <gl-button routerLink="/patients">Patient search</gl-button>
+          <h1>{{ 'emr.s.clinicalDashboard' | translate }}</h1>
+          <gl-button routerLink="/patients">{{ 'emr.s.patientSearch' | translate }}</gl-button>
         </header>
 
         @if (loading()) {
           <gl-skeleton />
         } @else if (dashboard()) {
           @if (needsAttention().length > 0) {
-            <his-emr-section heading="Needs attention now">
+            <his-emr-section [heading]="'emr.s.needsAttentionNow' | translate">
               <div class="emr-dashboard__stats">
                 @for (metric of needsAttention(); track metric.label) {
                   <button
@@ -78,7 +80,7 @@ interface DashboardMetric {
           }
 
           @if (outstandingWork().length > 0) {
-            <his-emr-section heading="Outstanding clinical work">
+            <his-emr-section [heading]="'emr.s.outstandingClinicalWork' | translate">
               <div class="emr-dashboard__stats">
                 @for (metric of outstandingWork(); track metric.label) {
                   <button
@@ -97,7 +99,7 @@ interface DashboardMetric {
             </his-emr-section>
           }
 
-          <his-emr-section heading="Department today">
+          <his-emr-section [heading]="'emr.s.departmentToday' | translate">
             <div class="emr-dashboard__stats">
               @for (metric of departmentToday(); track metric.label) {
                 <button
@@ -115,14 +117,14 @@ interface DashboardMetric {
           </his-emr-section>
         }
 
-        <his-emr-section heading="Encounters — last 14 days">
+        <his-emr-section [heading]="'emr.s.encountersLast14Days' | translate">
           @if (loadingTrend()) {
             <gl-skeleton />
           } @else if (trendData().length === 0) {
-            <p class="emr-dashboard__empty">No encounters in this period.</p>
+            <p class="emr-dashboard__empty">{{ 'emr.s.noEncountersInThisPeriod' | translate }}</p>
           } @else {
             <div class="emr-dashboard__chart">
-              <gl-simple-chart type="line" [data]="trendData()" label="Encounters" ariaLabel="Encounters per day trend chart" />
+              <gl-simple-chart type="line" [data]="trendData()" [label]="'emr.s.encounters' | translate" ariaLabel="Encounters per day trend chart" />
             </div>
           }
         </his-emr-section>
@@ -285,7 +287,17 @@ export class EmrDashboardPage {
     }
   }
 
+  private readonly translate = inject(TranslateService);
+
   private visible(metrics: DashboardMetric[]): DashboardMetric[] {
-    return metrics.filter((metric) => this.permissionService.hasPermission(metric.permission));
+    this.translate.currentLang();
+
+    return metrics
+      .filter((metric) => this.permissionService.hasPermission(metric.permission))
+      .map((metric) => ({
+        ...metric,
+        label: translateLabel(this.translate, 'emr.s', metric.label),
+        hint: translateLabel(this.translate, 'emr.s', metric.hint),
+      }));
   }
 }

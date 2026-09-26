@@ -17,7 +17,17 @@ public sealed record UpdateItemCommand(
     decimal? UnitsPerCarton = null,
     bool SerialTrackingRequired = false,
     Guid? ManufacturerId = null,
-    GreenLand.Domain.Entities.Inventory.ItemType? Type = null) : ICommand<Result>, IRequirePermission
+    GreenLand.Domain.Entities.Inventory.ItemType? Type = null,
+    string? Gtin = null,
+    string? UdiDeviceIdentifier = null,
+    GreenLand.Domain.Entities.Inventory.UdiIssuingAgency? UdiIssuingAgency = null)
+    : ICommand<Result>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:items:write";
+
+    public string EntityName => "Item";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Item {Id} updated";
 }

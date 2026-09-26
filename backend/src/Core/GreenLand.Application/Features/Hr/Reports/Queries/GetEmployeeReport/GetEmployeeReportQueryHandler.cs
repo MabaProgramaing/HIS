@@ -10,16 +10,39 @@ namespace GreenLand.Application.Features.Hr.Reports.Queries.GetEmployeeReport;
 
 /// <summary>Employee Reports (spec §107) -- Master/NewHires/Terminations are row-level listings;
 /// Status/AgeDistribution/ServiceDuration/EmploymentTypes/DepartmentDistribution/GradeDistribution are
-/// grouped counts. Terminations, like the Workforce Planning and Predictive Analytics turnover
-/// computations, uses <see cref="Employee.UpdatedAt"/> as the termination-date signal since no dedicated
-/// termination-date field exists yet (Offboarding is a later phase, per the roadmap).</summary>
+/// grouped counts.
+///
+/// <para>
+/// <b>Terminations dates come from <see cref="OffboardingCase.LastWorkingDate"/> (HIS-213).</b> This used
+/// to read <c>AuditableEntity.UpdatedAt</c> and said so, on the grounds that "no dedicated termination-date
+/// field exists yet (Offboarding is a later phase, per the roadmap)". <b>That precondition has been met</b>
+/// -- the Offboarding module ships, and <c>OffboardingCase</c> carries exactly the missing field.
+/// </para>
+///
+/// <para>
+/// <b>Why the proxy was wrong rather than merely imprecise.</b> <c>UpdatedAt</c> is the row's last
+/// modification timestamp, not an event date, so <i>any</i> later edit to a terminated employee's record --
+/// a name correction, a document upload, a bulk touch by a migration -- silently moved that employee's
+/// reported termination date to the edit date. And it failed in <b>one direction only</b>: dates could only
+/// ever drift later, so leavers slowly migrated into recent periods and turnover looked more recent than it
+/// was.
+/// </para>
+///
+/// <para>
+/// <b><see cref="TerminationDateOf"/> keeps the fallback</b>, and does not delete the proxy, because
+/// employees terminated before Offboarding existed have no <c>OffboardingCase</c> row at all. See its own
+/// remarks for why falling back beats excluding them.
+/// </para></summary>
 public sealed class GetEmployeeReportQueryHandler(IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<GetEmployeeReportQuery, Result<ReportResultDto>>
 {
     private sealed record EmployeeRow(
         Guid Id, string EmployeeNumber, string Name, DateOnly DateOfBirth, DateOnly HireDate, EmployeeType EmployeeType,
         EmploymentStatus EmploymentStatus, DateTimeOffset? UpdatedAt, string PositionCode, Guid? JobGradeId,
-        Guid OrgUnitId, string OrgUnitName, Guid FacilityId, string FacilityName);
+        Guid OrgUnitId, string OrgUnitName, Guid FacilityId, string FacilityName,
+        // Attached after the projection rather than joined into it, so the query stays the shape the
+        // comment above it defends. Defaulted, so the projection below is unchanged.
+        DateOnly? LastWorkingDate = null);
 
     public async Task<Result<ReportResultDto>> Handle(GetEmployeeReportQuery request, CancellationToken cancellationToken)
     {
@@ -48,6 +71,31 @@ public sealed class GetEmployeeReportQueryHandler(IApplicationDbContext dbContex
                 x.e.Id, x.e.EmployeeNumber, x.e.Name.FirstName + " " + x.e.Name.LastName, x.e.DateOfBirth, x.e.HireDate, x.e.EmployeeType,
                 x.e.EmploymentStatus, x.e.UpdatedAt, x.p.Code, x.p.JobGradeId, x.u.Id, x.u.Name, x.f.Id, x.f.Name))
             .ToListAsync(cancellationToken);
+
+        // One extra query, not one per row: the real termination dates, newest per employee (HIS-213).
+        // Every leaver has at most a handful of offboarding cases and most have one, so this is bounded by
+        // the number of people who have ever left rather than by the employee table.
+        //
+        // Max is taken in memory rather than as a server-side GroupBy/Max: SQLite -- this codebase's test
+        // fixture -- will not translate an aggregate over DateOnly, and a report that throws on the fixture
+        // is a report no test can cover, which is how the defect above survived in the first place.
+        //
+        // No OffboardingCaseStatus filter. A case states its LastWorkingDate from the moment it is
+        // Initiated, and who counts as terminated is already decided by the employee's own EmploymentStatus;
+        // gating on case status as well would drop leavers whose paperwork is still open.
+        var lastWorkingDates = await dbContext.OffboardingCases.AsNoTracking()
+            .Select(c => new { c.EmployeeId, c.LastWorkingDate })
+            .ToListAsync(cancellationToken);
+
+        var lastWorkingDateByEmployee = lastWorkingDates
+            .GroupBy(c => c.EmployeeId)
+            .ToDictionary(g => g.Key, g => g.Max(c => c.LastWorkingDate));
+
+        rows = rows
+            .Select(row => lastWorkingDateByEmployee.TryGetValue(row.Id, out var lastWorkingDate)
+                ? row with { LastWorkingDate = lastWorkingDate }
+                : row)
+            .ToList();
 
         if (request.ReportType == EmployeeReportType.GradeDistribution)
             return Result.Success(await BuildGradeDistributionAsync(rows, request, cancellationToken));
@@ -99,14 +147,32 @@ public sealed class GetEmployeeReportQueryHandler(IApplicationDbContext dbContex
         return Paginate(columns, data, request.PageNumber, request.PageSize);
     }
 
+    /// <summary>
+    /// When an employee actually left (HIS-213): the offboarding case's <c>LastWorkingDate</c> if there is
+    /// one, and only otherwise the audit column.
+    ///
+    /// <para>
+    /// <b>The fallback is kept deliberately, and falls back rather than excluding.</b> Employees terminated
+    /// before the Offboarding module existed have no <c>OffboardingCase</c> row, and dropping them would
+    /// change the <i>number</i> of terminations rather than only their dates -- turnover would fall, the
+    /// Terminations listing would lose its whole history, and neither change would look like an error. An
+    /// approximate date for a real leaver is a smaller lie than no leaver at all, and the column is already
+    /// labelled "Terminated Around", which is honest about exactly this row.
+    /// </para>
+    /// </summary>
+    private static DateOnly? TerminationDateOf(EmployeeRow row) =>
+        row.LastWorkingDate
+        ?? (row.UpdatedAt is { } updatedAt ? DateOnly.FromDateTime(updatedAt.UtcDateTime) : null);
+
     private static ReportResultDto BuildTerminations(List<EmployeeRow> rows, GetEmployeeReportQuery request)
     {
         var filtered = rows
             .Where(x => x.EmploymentStatus is EmploymentStatus.Terminated or EmploymentStatus.Retired or EmploymentStatus.Deceased
-                && x.UpdatedAt is not null)
+                && TerminationDateOf(x) is not null)
+            .Select(x => new { Row = x, TerminationDate = TerminationDateOf(x)!.Value })
             .Where(x =>
-                (request.PeriodStart is null || DateOnly.FromDateTime(x.UpdatedAt!.Value.UtcDateTime) >= request.PeriodStart) &&
-                (request.PeriodEnd is null || DateOnly.FromDateTime(x.UpdatedAt!.Value.UtcDateTime) <= request.PeriodEnd));
+                (request.PeriodStart is null || x.TerminationDate >= request.PeriodStart) &&
+                (request.PeriodEnd is null || x.TerminationDate <= request.PeriodEnd));
 
         var columns = new List<ReportColumn>
         {
@@ -114,8 +180,13 @@ public sealed class GetEmployeeReportQueryHandler(IApplicationDbContext dbContex
             new("orgUnit", "Department"), new("terminatedAround", "Terminated Around")
         };
 
-        var data = filtered.OrderByDescending(x => x.UpdatedAt).Select(x => Row(columns,
-            x.EmployeeNumber, x.Name, x.PositionCode, x.OrgUnitName, DateOnly.FromDateTime(x.UpdatedAt!.Value.UtcDateTime)));
+        // Employee number breaks the tie, because a LastWorkingDate is a date rather than an instant and
+        // several people genuinely leave on the same day -- without it, the page boundary of a paged report
+        // could show the same person twice or nobody.
+        var data = filtered
+            .OrderByDescending(x => x.TerminationDate).ThenBy(x => x.Row.EmployeeNumber, StringComparer.Ordinal)
+            .Select(x => Row(columns,
+                x.Row.EmployeeNumber, x.Row.Name, x.Row.PositionCode, x.Row.OrgUnitName, x.TerminationDate));
 
         return Paginate(columns, data, request.PageNumber, request.PageSize);
     }

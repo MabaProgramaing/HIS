@@ -1,0 +1,12 @@
+@use '../shared/inventory-page' as page;
+
+.recall-detail__notice {
+  margin: 0;
+  max-width: 70ch;
+  line-height: var(--gl-line-height-relaxed);
+  white-space: pre-line;
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}

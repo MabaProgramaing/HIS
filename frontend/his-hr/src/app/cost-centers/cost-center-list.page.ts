@@ -106,7 +106,7 @@ const PAGE_SIZE = 20;
         [saveLabel]="'common.save' | translate"
         [cancelLabel]="'common.cancel' | translate"
         (save)="save()"
-        (cancel)="showDialog.set(false)"
+        (cancelled)="showDialog.set(false)"
       >
         <form [formGroup]="form" class="cost-center-list__dialog-form">
           @if (isEditMode()) {

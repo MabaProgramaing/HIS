@@ -1,7 +1,34 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient, PaginatedResponse } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { MedicationOrder, MedicationOrderStatus, PrescribeMedicationRequest } from './medication-order.models';
+import {
+  MedicationOrder,
+  MedicationOrderPharmacyStatus,
+  MedicationOrderStatus,
+  PrescribeMedicationRequest,
+} from './medication-order.models';
+
+export interface PreflightFinding {
+  type: string;
+  severity: 'Info' | 'Warning' | 'Critical';
+  message: string;
+  recommendation: string;
+}
+
+export interface FormularyVerdict {
+  status: 'Formulary' | 'Restricted' | 'NonFormulary' | 'TemporarilyUnavailable' | 'Retired';
+  requiresApproval: boolean;
+  restrictions: { restrictionType: string; detail: string | null }[];
+}
+
+/** Everything the system can say about a prescription before it is signed. */
+export interface PrescribingPreflight {
+  findings: PreflightFinding[];
+  formulary: FormularyVerdict | null;
+  shortage: { severity: string; expectedResolutionDate: string | null; guidance: string | null } | null;
+  alternatives: { name: string; alternativeType: string; requiresPrescriberApproval: boolean; notes: string | null }[];
+  resolvesToPharmacyConcept: boolean;
+}
 
 @Injectable({ providedIn: 'root' })
 export class MedicationOrderService {
@@ -12,6 +39,30 @@ export class MedicationOrderService {
       afterId: afterId ?? undefined,
       pageSize,
       status,
+    });
+  }
+
+  pharmacyStatus(patientId: string): Observable<MedicationOrderPharmacyStatus[]> {
+    return this.apiClient.get<MedicationOrderPharmacyStatus[]>(
+      `/emr/medications/patient/${patientId}/pharmacy-status`,
+    );
+  }
+
+  preflight(request: {
+    patientId: string;
+    medicationDefinitionId: string | null;
+    medicationName: string;
+    doseValue: number | null;
+    doseUnitItemId: string | null;
+    route: string | null;
+  }): Observable<PrescribingPreflight> {
+    return this.apiClient.get<PrescribingPreflight>('/emr/medications/prescribing-preflight', {
+      patientId: request.patientId,
+      medicationDefinitionId: request.medicationDefinitionId ?? undefined,
+      medicationName: request.medicationName,
+      doseValue: request.doseValue ?? undefined,
+      doseUnitItemId: request.doseUnitItemId ?? undefined,
+      route: request.route ?? undefined,
     });
   }
 

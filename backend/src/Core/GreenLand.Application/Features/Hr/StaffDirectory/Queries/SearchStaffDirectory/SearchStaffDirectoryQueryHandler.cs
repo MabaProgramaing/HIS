@@ -49,7 +49,7 @@ public sealed class SearchStaffDirectoryQueryHandler(IApplicationDbContext dbCon
             from j in jobs.DefaultIfEmpty()
             join u in dbContext.OrgUnits.AsNoTracking() on p.OrgUnitId equals u.Id
             join f in dbContext.Facilities.AsNoTracking() on p.FacilityId equals f.Id
-            orderby e.Name.FirstName, e.Name.LastName
+            orderby e.Name.FirstName, e.Name.LastName, e.Id
             select new StaffDirectoryEntryDto(
                 e.Id, e.EmployeeNumber, e.Name.FirstName + " " + e.Name.LastName,
                 j != null ? j.Name : null, u.Id, u.Name, f.Name, e.WorkEmail);

@@ -58,7 +58,7 @@ public class CycleCountWorkflowTests : IDisposable
 
     private async Task PostOpeningBalanceAsync(Guid itemId, Guid warehouseId, decimal quantity)
     {
-        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
 
         var result = await handler.Handle(
             new PostInventoryTransactionCommand(InventoryTransactionType.OpeningBalance, itemId, warehouseId, quantity, null, null, null),

@@ -41,7 +41,11 @@ public sealed class ListCarePlansForPatientQueryHandler(IApplicationDbContext db
             .Take(pageSize + 1)
             .Select(c => new CarePlanDto(
                 c.Id, c.PatientId, c.EncounterId, c.ProblemDescription, c.Goal, c.Target, c.Intervention, c.ResponsiblePersonId,
-                c.ResponsibleTeam, c.PlannedDate, c.ReviewDate, c.Progress, c.Outcome, c.Status.ToString(), c.CreatedByUserId))
+                c.ResponsibleTeam,
+                c.ResponsibleTeamItemId,
+                dbContext.ClinicalCatalogItems.Where(item => item.Id == c.ResponsibleTeamItemId)
+                    .Select(item => item.NameEn).FirstOrDefault(),
+                c.PlannedDate, c.ReviewDate, c.Progress, c.Outcome, c.Status.ToString(), c.CreatedByUserId))
             .ToListAsync(cancellationToken);
 
         var hasMore = carePlans.Count > pageSize;

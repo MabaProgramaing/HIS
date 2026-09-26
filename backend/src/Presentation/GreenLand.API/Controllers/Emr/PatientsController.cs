@@ -24,9 +24,27 @@ public sealed class PatientsController(ISender sender) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Search(
-        [FromQuery] string? search, [FromQuery] Guid? afterId, [FromQuery] int pageSize, CancellationToken cancellationToken)
+        [FromQuery] string? search,
+        [FromQuery] Guid? afterId,
+        [FromQuery] int pageSize,
+        [FromQuery] Guid? diagnosisDefinitionId,
+        [FromQuery] string? conditionSearch,
+        [FromQuery] EncounterType? encounterType,
+        [FromQuery] Guid? departmentItemId,
+        [FromQuery] bool admittedOnly,
+        [FromQuery] DateOnly? seenSince,
+        CancellationToken cancellationToken)
     {
-        var query = new SearchPatientsQuery(search, afterId, pageSize == 0 ? 20 : pageSize);
+        var query = new SearchPatientsQuery(
+            search,
+            afterId,
+            pageSize == 0 ? 20 : pageSize,
+            diagnosisDefinitionId,
+            conditionSearch,
+            encounterType,
+            departmentItemId,
+            admittedOnly,
+            seenSince);
         var result = await sender.Send(query, cancellationToken);
         return result.ToActionResult(this);
     }

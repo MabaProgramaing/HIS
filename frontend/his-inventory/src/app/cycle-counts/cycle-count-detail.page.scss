@@ -1,3 +1,4 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../shared/inventory-page' as page;
 
 .cycle-count-detail {
@@ -6,60 +7,6 @@
 
 .inventory-empty {
   @include page.empty-state;
-}
-
-.cycle-count-detail__header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-3);
-}
-
-.cycle-count-detail__title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-3);
-
-  h1 {
-    margin: 0;
-    font-size: var(--gl-font-size-2xl);
-    font-weight: 700;
-  }
-}
-
-.cycle-count-detail__meta {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--gl-space-1) var(--gl-space-3);
-  margin: 0;
-
-  dt {
-    color: var(--gl-color-text-muted);
-    font-size: var(--gl-font-size-sm);
-  }
-
-  dd {
-    margin: 0;
-    font-weight: 600;
-  }
-}
-
-.cycle-count-detail__actions {
-  display: flex;
-  gap: var(--gl-space-3);
-}
-
-.cycle-count-detail__hint {
-  margin: 0;
-  font-size: var(--gl-font-size-sm);
-  color: var(--gl-color-text-muted);
-}
-
-.cycle-count-detail__section-title {
-  font-size: var(--gl-font-size-sm);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--gl-color-text-muted);
 }
 
 .cycle-count-detail__card {
@@ -72,15 +19,17 @@
 }
 
 .cycle-count-detail__variance--positive {
-  color: var(--gl-color-success, #16a34a);
+  color: var(--gl-color-success);
   font-weight: 600;
 }
 
 .cycle-count-detail__variance--negative {
-  color: var(--gl-color-danger, #dc2626);
+  color: var(--gl-color-danger);
   font-weight: 600;
 }
 
+// Print styles use fixed colours rather than theme tokens on purpose: paper has no theme,
+// and a token tuned for a screen background is not the right ink on a printed sheet.
 .cycle-count-detail__print-meta {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -88,7 +37,7 @@
   margin: 0 0 var(--gl-space-4);
 
   dt {
-    color: #475569;
+    color: var(--gl-color-text-muted);
   }
 
   dd {
@@ -100,7 +49,7 @@
 .cycle-count-detail__print-table {
   th,
   td {
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--gl-color-border-strong);
     padding: var(--gl-space-2);
     text-align: start;
   }
@@ -109,4 +58,16 @@
 .cycle-count-detail__print-blank {
   min-width: 6rem;
   height: 1.5rem;
+}
+
+.cycle-count-detail__seed-form {
+  @include layout.form-stack;
+}
+
+.cycle-count-detail__hint {
+  @include page.field-hint;
+}
+
+.cycle-count-detail__epc {
+  @include layout.code-cell;
 }

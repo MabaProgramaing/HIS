@@ -1,0 +1,71 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/inventory-page' as page;
+
+.inspection-worklist {
+  @include page.shell;
+}
+
+.inspection-worklist__header {
+  @include page.page-header;
+}
+
+.inspection-worklist__subtitle {
+  @include page.page-subtitle;
+}
+
+.inspection-worklist__history-link {
+  font-size: var(--gl-font-size-sm);
+}
+
+.inspection-worklist__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.inspection-worklist__form {
+  @include layout.form-stack;
+}
+
+.inspection-worklist__line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-3) 0;
+  border-block-start: 1px solid var(--gl-color-border);
+}
+
+.inspection-worklist__line-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--gl-space-4);
+  font-size: var(--gl-font-size-sm);
+}
+
+.inspection-worklist__line-fields,
+.inspection-worklist__line-flags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--gl-space-3);
+}
+
+.inspection-worklist__field--grow {
+  flex: 1;
+  min-width: 14rem;
+}
+
+.inspection-worklist__error {
+  @include page.field-hint;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-danger-fg);
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}
+
+.inspection-worklist__load-more {
+  @include layout.pager;
+  padding-block: var(--gl-space-3);
+}

@@ -1,0 +1,95 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/inventory-page' as page;
+
+.consignment {
+  @include page.shell;
+}
+
+.consignment__header {
+  @include page.page-header;
+}
+
+.consignment__subtitle {
+  @include page.page-subtitle;
+}
+
+.consignment__filters {
+  @include page.filter-bar;
+}
+
+.consignment__search {
+  flex: 1;
+  min-width: 16rem;
+
+  input {
+    width: 100%;
+  }
+}
+
+.consignment__card {
+  @include page.card;
+  overflow: hidden;
+}
+
+.consignment__row-actions {
+  display: flex;
+  gap: var(--gl-space-1);
+}
+
+.consignment__load-more {
+  @include layout.pager;
+}
+
+// Dialog bodies and the impact preview are vertical stacks of fields, same as every form page.
+.consignment__form,
+.consignment__impact,
+.consignment__lines {
+  @include layout.form-stack;
+}
+
+.consignment__impact h3 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.consignment__external {
+  @include page.field-hint;
+  display: block;
+}
+
+.consignment__count {
+  font-weight: 400;
+  color: var(--gl-color-text-muted);
+}
+
+.consignment__none {
+  @include page.field-hint;
+  font-size: var(--gl-font-size-sm);
+}
+
+.consignment__line-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-2);
+  align-items: center;
+
+  input {
+    max-width: 9rem;
+  }
+}
+
+// The markup uses .inventory-empty; the class is only a mixin in the shared stylesheet, so without
+// this include the empty state renders as unstyled left-aligned text with no icon circle.
+.inventory-empty {
+  @include page.empty-state;
+}
+
+.consignment__hint {
+  @include page.field-hint;
+}
+
+.consignment__row {
+  @include layout.clickable-row;
+}

@@ -1,9 +1,10 @@
 using GreenLand.Application.Common.Messaging;
+using GreenLand.Domain.Entities.Emr;
 using GreenLand.Application.Common.Models;
 
 namespace GreenLand.Application.Features.Emr.Adt.Commands.ManageStructure;
 
-public sealed record CreateWardCommand(string Code, string NameEn, string? NameAr) : ICommand<Result<Guid>>, IRequirePermission
+public sealed record CreateWardCommand(string Code, string NameEn, string? NameAr, WardCareLevel CareLevel = WardCareLevel.General) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "emr:adt:manage";
 }

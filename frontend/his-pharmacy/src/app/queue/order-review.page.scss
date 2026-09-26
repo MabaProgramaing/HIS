@@ -1,0 +1,194 @@
+@use '../shared/pharmacy-page' as page;
+
+.review__dose-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+
+  label {
+    align-self: center;
+    font-size: 0.85rem;
+  }
+}
+
+.review {
+  @include page.shell;
+}
+
+.review__header {
+  @include page.page-header;
+}
+
+.review__subtitle {
+  @include page.page-subtitle;
+}
+
+.review__filters {
+  @include page.filter-bar;
+}
+
+.review__search {
+  display: block;
+  min-width: 20rem;
+}
+
+.review__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.review__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--gl-space-3);
+}
+
+.review__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+}
+
+.review__check {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+}
+
+.review__hint {
+  @include page.field-hint;
+}
+
+.review__option {
+  display: flex;
+  flex-direction: column;
+}
+
+.review__meta {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs, 0.75rem);
+}
+
+.review__restrictions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+}
+
+.review__form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gl-space-2);
+}
+
+.review__empty {
+  padding: var(--gl-space-8);
+  text-align: center;
+  color: var(--gl-color-text-muted);
+}
+
+.review__section {
+  @include page.card;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+  padding: var(--gl-space-5);
+
+  h2 {
+    margin: 0;
+    font-size: var(--gl-font-size-lg);
+    font-weight: 700;
+  }
+
+  h3 {
+    margin: 0;
+    font-size: var(--gl-font-size-base, 1rem);
+    font-weight: 600;
+  }
+}
+
+.review__label {
+  display: block;
+  font-size: var(--gl-font-size-xs, 0.75rem);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--gl-color-text-muted);
+}
+
+.review__flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+}
+
+.review__list {
+  margin: var(--gl-space-1) 0 0;
+  padding-inline-start: var(--gl-space-5);
+  font-size: var(--gl-font-size-sm);
+}
+
+.review__issue {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) minmax(8rem, 1fr) minmax(14rem, 2fr) auto auto;
+  gap: var(--gl-space-3);
+  align-items: end;
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+}
+
+.review__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gl-space-2);
+}
+
+// Patient parameters at verification (spec §20, §35; HIS-055): one cell per parameter, the ones
+// this order needs outlined so a stale weight on a renal drug is not one grey box among four.
+.review__parameter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--gl-space-3);
+  margin: var(--gl-space-3) 0;
+}
+
+.review__parameter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-md);
+
+  &--required {
+    border-color: var(--gl-color-primary);
+  }
+}
+
+// The degraded banner (spec §17; HIS-087). Loud on purpose: a pharmacist who signs an order the
+// knowledge base never checked has to know that is what they are doing.
+.review__degraded {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-3);
+  background: var(--gl-color-danger-bg);
+  color: var(--gl-color-danger-fg);
+  border: 2px solid var(--gl-color-danger-border);
+  border-radius: var(--gl-radius-lg);
+
+  i {
+    font-size: var(--gl-font-size-lg);
+  }
+
+  p {
+    margin: var(--gl-space-1) 0 0;
+    font-size: var(--gl-font-size-sm);
+  }
+}

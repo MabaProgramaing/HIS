@@ -5,9 +5,9 @@ using GreenLand.Domain.Entities.Inventory;
 
 namespace GreenLand.Application.Tests.Features.Inventory.Dashboard;
 
-public class GetStockMovementByWarehouseQueryHandlerTests : IDisposable
+public class GetStockMovementByWarehouseQueryHandlerTests : IAsyncLifetime
 {
-    private readonly SqliteInMemoryFixture _fixture = new();
+    private readonly PostgresFixture _fixture = new();
     private readonly Guid _categoryId;
     private readonly Guid _uomId;
     private readonly Guid _itemId;
@@ -32,16 +32,16 @@ public class GetStockMovementByWarehouseQueryHandlerTests : IDisposable
 
     private async Task PostAsync(InventoryTransactionType type, Guid warehouseId, decimal quantity)
     {
-        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
-
-        var result = await handler.Handle(
-            new PostInventoryTransactionCommand(type, _itemId, warehouseId, quantity, null, null, null),
-            CancellationToken.None);
+        // Through PostLedgerTransactionAsync, which wraps the post in a transaction the way
+        // TransactionBehavior does in production (HIS-181). Called directly, the handler took the
+        // inventory advisory lock outside a transaction and it protected nothing.
+        var result = await _fixture.PostLedgerTransactionAsync(
+            new PostInventoryTransactionCommand(type, _itemId, warehouseId, quantity, null, null, null));
 
         Assert.True(result.IsSuccess);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_NoWarehouses_ReturnsEmptyList()
     {
         var result = await CreateHandler().Handle(new GetStockMovementByWarehouseQuery(3), CancellationToken.None);
@@ -50,7 +50,7 @@ public class GetStockMovementByWarehouseQueryHandlerTests : IDisposable
         Assert.Empty(result.Value.Warehouses);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_NoTransactions_ReportsZeroForEveryWarehouse()
     {
         var warehouse = Warehouse.Create("WH1", "Warehouse One");
@@ -66,7 +66,7 @@ public class GetStockMovementByWarehouseQueryHandlerTests : IDisposable
         Assert.Equal(0m, result.Value.Warehouses[0].NetChange);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_ComputesInboundOutboundAndNetChangePerWarehouse()
     {
         var warehouse = Warehouse.Create("WH1", "Warehouse One");
@@ -87,7 +87,7 @@ public class GetStockMovementByWarehouseQueryHandlerTests : IDisposable
         Assert.Equal(73m, line.NetChange);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_MultipleWarehouses_EachComputedIndependently()
     {
         var warehouse1 = Warehouse.Create("WH1", "Warehouse One");
@@ -113,7 +113,7 @@ public class GetStockMovementByWarehouseQueryHandlerTests : IDisposable
         Assert.Equal(5m, wh2.TotalOutboundQuantity);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Handle_ExcludesInactiveWarehouses()
     {
         var inactiveWarehouse = Warehouse.Create("WH2", "Inactive Warehouse");
@@ -127,5 +127,7 @@ public class GetStockMovementByWarehouseQueryHandlerTests : IDisposable
         Assert.Empty(result.Value.Warehouses);
     }
 
-    public void Dispose() => _fixture.Dispose();
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => _fixture.DisposeAsync().AsTask();
 }

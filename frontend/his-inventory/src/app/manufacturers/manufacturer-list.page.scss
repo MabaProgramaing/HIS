@@ -1,46 +1,10 @@
-@use '../shared/inventory-page' as page;
-
-.manufacturer-list {
-  @include page.shell;
-}
-
-.manufacturer-list__header {
-  @include page.page-header;
-}
-
-.manufacturer-list__subtitle {
-  @include page.page-subtitle;
-}
-
+// The search field takes the room the other controls do not. The list template owns the bar itself,
+// so the old bottom margin is gone -- the bar's own gap spaces it now.
 .manufacturer-list__search {
-  display: block;
-  max-width: 28rem;
-  margin-bottom: var(--gl-space-3);
-}
+  flex: 1;
+  min-width: 16rem;
 
-.manufacturer-list__toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-2);
-  margin-bottom: var(--gl-space-4);
-  font-size: var(--gl-font-size-sm);
-}
-
-.manufacturer-list__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-3);
-}
-
-.manufacturer-list__field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-1);
-  font-size: var(--gl-font-size-sm);
-}
-
-.manufacturer-list__form-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--gl-space-2);
+  input {
+    width: 100%;
+  }
 }

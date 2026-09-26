@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -13,7 +14,7 @@ import {
   ToastService,
 } from '@greenland/his-shared';
 import { VitalSigns } from '../../vital-signs/vital-signs.models';
-import { VitalSignsService } from '../../vital-signs/vital-signs.service';
+import { PatientEws, VitalSignsService } from '../../vital-signs/vital-signs.service';
 import { Encounter } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
@@ -48,7 +49,7 @@ interface LatestReading {
 @Component({
   selector: 'his-emr-vitals-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     ReactiveFormsModule,
     FormsModule,
     ButtonComponent,
@@ -64,29 +65,29 @@ interface LatestReading {
   ],
   template: `
     <div class="vitals-tab">
-      <his-emr-section heading="Latest vital signs" [subtitle]="latestRecordedLabel()">
+      <his-emr-section [heading]="'emr.s.latestVitalSigns2' | translate" [subtitle]="latestRecordedLabel()">
         @if (canWrite()) {
           <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
-            {{ formOpen() ? 'Cancel' : 'Record vital signs' }}
+            {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.recordVitalSigns2' | translate) }}
           </gl-button>
         }
 
         @if (formOpen()) {
           @if (encounters().length === 0) {
             <p class="vitals-tab__gap-notice">
-              Vital signs are recorded against an encounter. Open an encounter for this patient first.
+              {{ 'emr.s.vitalSignsAreRecordedAgainstAnEncounterOpenA' | translate }}
             </p>
           } @else {
             <form class="vitals-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
               <label class="vitals-tab__field" for="vitals-tab-encounter">
-                Encounter
+                {{ 'emr.s.encounter' | translate }}
                 <p-select
                   inputId="vitals-tab-encounter"
                   formControlName="encounterId"
                   [options]="encounterOptions()"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Select encounter..."
+                  [placeholder]="'emr.s.selectEncounter' | translate"
                 />
               </label>
 
@@ -101,22 +102,22 @@ interface LatestReading {
               </label>
 
               <label class="vitals-tab__field" for="vitals-tab-systolic">
-                Systolic BP (mmHg)
+                {{ 'emr.s.systolicBpMmhg' | translate }}
                 <p-inputnumber inputId="vitals-tab-systolic" formControlName="systolicBloodPressure" />
               </label>
 
               <label class="vitals-tab__field" for="vitals-tab-diastolic">
-                Diastolic BP (mmHg)
+                {{ 'emr.s.diastolicBpMmhg' | translate }}
                 <p-inputnumber inputId="vitals-tab-diastolic" formControlName="diastolicBloodPressure" />
               </label>
 
               <label class="vitals-tab__field" for="vitals-tab-hr">
-                Heart Rate (bpm)
+                {{ 'emr.s.heartRateBpm' | translate }}
                 <p-inputnumber inputId="vitals-tab-hr" formControlName="heartRate" />
               </label>
 
               <label class="vitals-tab__field" for="vitals-tab-rr">
-                Respiratory Rate (/min)
+                {{ 'emr.s.respiratoryRateMin' | translate }}
                 <p-inputnumber inputId="vitals-tab-rr" formControlName="respiratoryRate" />
               </label>
 
@@ -131,47 +132,47 @@ interface LatestReading {
               </label>
 
               <label class="vitals-tab__field" for="vitals-tab-weight">
-                Weight (kg)
+                {{ 'emr.s.weightKg' | translate }}
                 <p-inputnumber inputId="vitals-tab-weight" formControlName="weightKg" [minFractionDigits]="1" [maxFractionDigits]="1" />
               </label>
 
               <label class="vitals-tab__field" for="vitals-tab-height">
-                Height (cm)
+                {{ 'emr.s.heightCm' | translate }}
                 <p-inputnumber inputId="vitals-tab-height" formControlName="heightCm" [minFractionDigits]="1" [maxFractionDigits]="1" />
               </label>
 
               <label class="vitals-tab__field" for="vitals-tab-pain">
-                Pain Score (0–10)
+                {{ 'emr.s.painScore0102' | translate }}
                 <p-inputnumber inputId="vitals-tab-pain" formControlName="painScore" [min]="0" [max]="10" />
               </label>
 
               <label class="vitals-tab__field" for="vitals-tab-glucose">
-                Blood Glucose (mg/dL)
+                {{ 'emr.s.bloodGlucoseMgDl' | translate }}
                 <p-inputnumber inputId="vitals-tab-glucose" formControlName="bloodGlucose" />
               </label>
 
               <his-emr-clinical-lookup
                 [source]="consciousnessSource"
-                label="Consciousness Level"
+                [label]="'emr.s.consciousnessLevel2' | translate"
                 [item]="consciousnessItem()"
                 (itemChange)="consciousnessItem.set($event)"
               />
               @if (!consciousnessItem()) {
-                <gl-input label="Consciousness Score (other — e.g. GCS 15)" formControlName="consciousnessScore" />
+                <gl-input [label]="'emr.s.consciousnessScoreOtherEGGcs15' | translate" formControlName="consciousnessScore" />
               }
-              <gl-input label="Notes" formControlName="notes" />
+              <gl-input [label]="'emr.s.notes' | translate" formControlName="notes" />
 
-              <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="record()">Record Vital Signs</gl-button>
+              <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="record()">{{ 'emr.s.recordVitalSigns' | translate }}</gl-button>
             </form>
           }
         }
 
         @if (loading() && readings().length === 0) {
-          <p class="vitals-tab__meta">Loading vital signs…</p>
+          <p class="vitals-tab__meta">{{ 'emr.s.loadingVitalSigns' | translate }}</p>
         } @else if (latestReadings().length === 0) {
           <his-emr-empty
-            message="No vital signs recorded."
-            [actionLabel]="canWrite() && !formOpen() ? 'Record vital signs' : null"
+            [message]="'emr.s.noVitalSignsRecorded' | translate"
+            [actionLabel]="canWrite() && !formOpen() ? ('emr.s.recordVitalSigns2' | translate) : null"
             (action)="formOpen.set(true)"
           />
         } @else {
@@ -191,7 +192,29 @@ interface LatestReading {
         }
       </his-emr-section>
 
-      <his-emr-section heading="Trend">
+      @if (ewsTrend().length > 0) {
+        <his-emr-section [heading]="'emr.s.earlyWarningScore' | translate" [subtitle]="ewsTrend()[0].result.source">
+          <p class="vitals-tab__ews-latest">
+            Latest: <strong>{{ ewsTrend()[0].result.total }}</strong>
+            <small>({{ ewsTrend()[0].recordedAt | slice: 0 : 16 }})</small>
+            @if (ewsTrend()[0].result.unscoredParameters.length > 0) {
+              <span class="vitals-tab__ews-warning">
+                — incomplete: {{ ewsTrend()[0].result.unscoredParameters.join('; ') }}
+              </span>
+            }
+          </p>
+          <p class="vitals-tab__ews-history">
+            @for (entry of ewsTrend(); track entry.vitalSignsId; let last = $last) {
+              <span [class.vitals-tab__ews-incomplete]="entry.result.unscoredParameters.length > 0">
+                {{ entry.result.total }}</span
+              >{{ last ? '' : ' · ' }}
+            }
+            <small>(newest first)</small>
+          </p>
+        </his-emr-section>
+      }
+
+      <his-emr-section [heading]="'emr.s.trend' | translate">
         <label section-actions class="vitals-tab__field vitals-tab__trend-metric" for="vitals-tab-trend-metric">
           <p-select
             inputId="vitals-tab-trend-metric"
@@ -205,7 +228,7 @@ interface LatestReading {
         @if (trendData().length < 2) {
           <his-emr-empty
             [message]="'Not enough ' + trendMetricLabel() + ' readings to plot a trend.'"
-            hint="Two or more readings of the same measurement are needed."
+            [hint]="'emr.s.twoOrMoreReadingsOfTheSameMeasurementAreNeed' | translate"
           />
         } @else {
           <div class="vitals-tab__chart">
@@ -214,23 +237,23 @@ interface LatestReading {
         }
       </his-emr-section>
 
-      <his-emr-section heading="Vital signs history" [count]="readings().length">
+      <his-emr-section [heading]="'emr.s.vitalSignsHistory' | translate" [count]="readings().length">
         @if (readings().length === 0) {
-          <his-emr-empty message="No vital signs recorded." />
+          <his-emr-empty [message]="'emr.s.noVitalSignsRecorded' | translate" />
         } @else {
           <p-table [value]="readings()" styleClass="gl-dense">
             <ng-template #header>
               <tr>
-                <th>Recorded</th>
-                <th>Temp</th>
-                <th>BP</th>
-                <th>HR</th>
-                <th>RR</th>
+                <th>{{ 'emr.s.recorded' | translate }}</th>
+                <th>{{ 'emr.s.temp' | translate }}</th>
+                <th>{{ 'emr.s.bp' | translate }}</th>
+                <th>{{ 'emr.s.hr' | translate }}</th>
+                <th>{{ 'emr.s.rr' | translate }}</th>
                 <th>SpO₂</th>
-                <th>BMI</th>
-                <th>Pain</th>
-                <th>Recorded by</th>
-                <th>Flags</th>
+                <th>{{ 'emr.s.bmi' | translate }}</th>
+                <th>{{ 'emr.s.pain' | translate }}</th>
+                <th>{{ 'emr.s.recordedBy' | translate }}</th>
+                <th>{{ 'emr.s.flags' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-reading>
@@ -249,7 +272,7 @@ interface LatestReading {
             </ng-template>
           </p-table>
           @if (hasMore()) {
-            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">Load older readings</gl-button>
+            <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">{{ 'emr.s.loadOlderReadings' | translate }}</gl-button>
           }
         }
       </his-emr-section>
@@ -266,6 +289,7 @@ export class VitalsTabComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly readings = signal<VitalSigns[]>([]);
+  protected readonly ewsTrend = signal<PatientEws[]>([]);
   protected readonly encounters = signal<Encounter[]>([]);
   protected readonly loading = signal(false);
   protected readonly recording = signal(false);
@@ -402,6 +426,11 @@ export class VitalsTabComponent implements OnInit {
 
   ngOnInit(): void {
     this.load(true);
+
+    this.vitalSignsService.earlyWarningTrend(this.patientId).subscribe({
+      next: (trend) => this.ewsTrend.set(trend),
+      error: () => this.ewsTrend.set([]),
+    });
 
     this.encounterService.listForPatient(this.patientId, null, 50).subscribe((page) => {
       const encounters = [...page.items];

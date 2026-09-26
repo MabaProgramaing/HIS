@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Features.Shared.Auth.Commands.ChangePassword;
 using GreenLand.Application.Features.Shared.Auth.Commands.DisableMfa;
@@ -27,6 +28,7 @@ using GreenLand.Application.Features.Shared.WebAuthn.Queries.ListMyPasskeys;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace GreenLand.API.Controllers.Shared;
 
@@ -68,7 +70,9 @@ public sealed class AuthController(
         return result.ToActionResult(this);
     }
 
+    [EnableRateLimiting(CredentialRateLimiting.PolicyName)]
     [HttpPost("login")]
+    [AllowAnonymous] // the caller has no token yet; this is where one comes from (HIS-148)
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(
@@ -84,7 +88,9 @@ public sealed class AuthController(
         return CompleteLogin(result.Value.Tokens!);
     }
 
+    [EnableRateLimiting(CredentialRateLimiting.PolicyName)]
     [HttpPost("mfa/verify")]
+    [AllowAnonymous] // second leg of login, carrying the MFA challenge token, not an access token (HIS-148)
     public async Task<IActionResult> VerifyMfa(VerifyMfaRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(
@@ -118,14 +124,18 @@ public sealed class AuthController(
         return result.ToActionResult(this);
     }
 
+    [EnableRateLimiting(CredentialRateLimiting.PolicyName)]
     [HttpPost("forgot-password")]
+    [AllowAnonymous] // reached by someone who cannot sign in, which is the whole point (HIS-148)
     public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new ForgotPasswordCommand(request.Email), cancellationToken);
         return result.ToActionResult(this);
     }
 
+    [EnableRateLimiting(CredentialRateLimiting.PolicyName)]
     [HttpPost("reset-password")]
+    [AllowAnonymous] // authorised by the emailed reset token it carries (HIS-148)
     public async Task<IActionResult> ResetPassword(ResetPasswordRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new ResetPasswordCommand(request.Token, request.NewPassword), cancellationToken);
@@ -166,14 +176,18 @@ public sealed class AuthController(
         return result.ToActionResult(this);
     }
 
+    [EnableRateLimiting(CredentialRateLimiting.PolicyName)]
     [HttpPost("passkeys/login/begin")]
+    [AllowAnonymous] // pre-authentication half of the passkey sign-in (HIS-148)
     public async Task<IActionResult> BeginPasskeyLogin(BeginPasskeyLoginRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new BeginPasskeyLoginCommand(request.Username), cancellationToken);
         return result.ToActionResult(this);
     }
 
+    [EnableRateLimiting(CredentialRateLimiting.PolicyName)]
     [HttpPost("passkeys/login/complete")]
+    [AllowAnonymous] // pre-authentication half of the passkey sign-in (HIS-148)
     public async Task<IActionResult> CompletePasskeyLogin(CompletePasskeyLoginRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(
@@ -230,6 +244,9 @@ public sealed class AuthController(
     }
 
     [HttpPost("refresh")]
+    [AllowAnonymous] // silent renewal runs precisely when the access token has expired; requiring one here would
+    // deadlock every session at the access-token lifetime. The refresh cookie plus the CSRF header
+    // check below are this endpoint's own authorization (HIS-148)
     public async Task<IActionResult> Refresh(CancellationToken cancellationToken)
     {
         if (!Request.Cookies.TryGetValue(RefreshTokenCookieName, out var refreshToken) || string.IsNullOrEmpty(refreshToken))
@@ -250,6 +267,8 @@ public sealed class AuthController(
     }
 
     [HttpPost("logout")]
+    [AllowAnonymous] // works off the refresh cookie and clears it; an expired session must still be able to end
+    // itself rather than leave its cookies behind (HIS-148)
     public async Task<IActionResult> Logout(CancellationToken cancellationToken)
     {
         if (Request.Cookies.TryGetValue(RefreshTokenCookieName, out var refreshToken) && !string.IsNullOrEmpty(refreshToken))

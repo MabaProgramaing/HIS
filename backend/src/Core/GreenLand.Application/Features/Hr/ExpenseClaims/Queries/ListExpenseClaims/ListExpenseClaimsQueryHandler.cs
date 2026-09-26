@@ -24,7 +24,7 @@ public sealed class ListExpenseClaimsQueryHandler(IApplicationDbContext dbContex
             join e in dbContext.Employees.AsNoTracking() on c.EmployeeId equals e.Id
             join cc in dbContext.CostCenters.AsNoTracking() on c.CostCenterId equals cc.Id into costCenterJoin
             from cc in costCenterJoin.DefaultIfEmpty()
-            orderby c.CreatedAt descending
+            orderby c.CreatedAt descending, c.Id
             select new { c, e, cc };
 
         var totalCount = await joined.CountAsync(cancellationToken);

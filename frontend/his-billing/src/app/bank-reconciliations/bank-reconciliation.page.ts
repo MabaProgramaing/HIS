@@ -5,6 +5,7 @@ import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@gr
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
+import { MultiSelectModule } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -30,6 +31,7 @@ function today(): string {
     ButtonModule,
     CardModule,
     InputTextModule,
+    MultiSelectModule,
     SelectModule,
     TableModule,
     TagModule,
@@ -160,6 +162,16 @@ function today(): string {
             </p-card>
           }
 
+          @if (reconciliation()!.status === 'InProgress') {
+            <p-card header="Import Statement Lines from CSV">
+              <p class="brec-page__subtitle">Bulk-import lines from a CSV file (spec §35) -- expects a header row followed by <code>Date,Description,Amount,ReferenceNumber</code> rows (Date as YYYY-MM-DD, Amount signed from the bank's point of view, ReferenceNumber optional). All-or-nothing: if any row is invalid, nothing is imported.</p>
+              <div class="brec-page__form-actions">
+                <input type="file" accept=".csv,text/csv" (change)="onCsvFileSelected($event)" />
+                <p-button [loading]="importing()" [disabled]="csvFile() === null" label="Import CSV" severity="secondary" (onClick)="importCsv()" />
+              </div>
+            </p-card>
+          }
+
           <p-card header="Statement Lines">
             @if (reconciliation()!.statementLines.length === 0) {
               <div class="brec-page__empty">
@@ -184,26 +196,35 @@ function today(): string {
                     <td>{{ line.description || '—' }}</td>
                     <td class="brec-page__amount-col">{{ line.amount | number: '1.2-2' }}</td>
                     <td>
-                      @if (line.matchedBankTransactionId) {
-                        <p-tag severity="success" [value]="line.matchedBankTransactionNumber + ' (' + line.matchedBankTransactionType + ')'" />
+                      @if (line.matches.length > 0) {
+                        <div class="brec-page__matches">
+                          @for (m of line.matches; track m.bankTransactionId) {
+                            <p-tag severity="success" [value]="m.number + ' (' + m.type + ')'" />
+                          }
+                        </div>
                       } @else if (reconciliation()!.status === 'InProgress') {
-                        <p-select
-                          [options]="reconciliation()!.unmatchedTransactions"
-                          optionLabel="number"
-                          optionValue="id"
-                          placeholder="Select transaction to match..."
-                          [ngModel]="null"
-                          (ngModelChange)="match(line.id, $event)"
-                          [ngModelOptions]="{ standalone: true }"
-                        >
-                          <ng-template #item let-option>{{ option.number }} -- {{ option.type }} ({{ option.amount | number: '1.2-2' }})</ng-template>
-                        </p-select>
+                        <div class="brec-page__match-picker">
+                          <p-multiselect
+                            [options]="reconciliation()!.unmatchedTransactions"
+                            optionLabel="number"
+                            optionValue="id"
+                            display="chip"
+                            [filter]="true"
+                            placeholder="Select transaction(s) to match..."
+                            [ngModel]="selectedForLine(line.id)"
+                            (ngModelChange)="setSelectionForLine(line.id, $event)"
+                            [ngModelOptions]="{ standalone: true }"
+                          >
+                            <ng-template #item let-option>{{ option.number }} -- {{ option.type }} ({{ option.amount | number: '1.2-2' }})</ng-template>
+                          </p-multiselect>
+                          <p-button [text]="true" label="Match" [disabled]="selectedForLine(line.id).length === 0" (onClick)="match(line.id)" />
+                        </div>
                       } @else {
                         <span>—</span>
                       }
                     </td>
                     <td>
-                      @if (line.matchedBankTransactionId && reconciliation()!.status === 'InProgress') {
+                      @if (line.matches.length > 0 && reconciliation()!.status === 'InProgress') {
                         <p-button severity="secondary" [text]="true" label="Unmatch" (onClick)="unmatch(line.id)" />
                       }
                     </td>
@@ -262,6 +283,9 @@ export class BankReconciliationPage {
   protected readonly creating = signal(false);
   protected readonly addingLine = signal(false);
   protected readonly completing = signal(false);
+  protected readonly importing = signal(false);
+  protected readonly csvFile = signal<File | null>(null);
+  private readonly pendingMatchSelections = signal<Record<string, string[]>>({});
 
   protected readonly createForm = this.formBuilder.nonNullable.group({
     statementDate: [today(), Validators.required],
@@ -366,16 +390,69 @@ export class BankReconciliationPage {
       });
   }
 
-  protected match(lineId: string, bankTransactionId: string | null): void {
-    const reconciliation = this.reconciliation();
+  protected onCsvFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.csvFile.set(input.files?.item(0) ?? null);
+  }
 
-    if (reconciliation === null || bankTransactionId === null) {
+  protected importCsv(): void {
+    const reconciliation = this.reconciliation();
+    const file = this.csvFile();
+
+    if (reconciliation === null || file === null) {
       return;
     }
 
-    this.reconciliationService.match(reconciliation.id, lineId, bankTransactionId, crypto.randomUUID()).subscribe({
+    this.importing.set(true);
+
+    file
+      .text()
+      .then((csvContent) => {
+        this.reconciliationService.importStatementLines(reconciliation.id, csvContent, crypto.randomUUID()).subscribe({
+          next: (result) => {
+            this.toastService.success(`Imported ${result.imported} statement line(s).`);
+            this.csvFile.set(null);
+            this.importing.set(false);
+            this.loadReconciliation(reconciliation.id);
+          },
+          error: (err) => {
+            this.toastService.error(err?.error?.detail ?? 'Failed to import statement lines.');
+            this.importing.set(false);
+          },
+        });
+      })
+      .catch(() => {
+        this.toastService.error('Failed to read the selected file.');
+        this.importing.set(false);
+      });
+  }
+
+  // A stable reference for "no selection yet" -- returning a fresh [] literal here would give the
+  // p-multiselect binding a new array identity on every change-detection cycle and never settle.
+  private static readonly EMPTY_SELECTION: readonly string[] = [];
+
+  protected selectedForLine(lineId: string): readonly string[] {
+    return this.pendingMatchSelections()[lineId] ?? BankReconciliationPage.EMPTY_SELECTION;
+  }
+
+  protected setSelectionForLine(lineId: string, bankTransactionIds: string[]): void {
+    this.pendingMatchSelections.update((selections) => ({ ...selections, [lineId]: bankTransactionIds }));
+  }
+
+  protected match(lineId: string): void {
+    const reconciliation = this.reconciliation();
+    const bankTransactionIds = this.selectedForLine(lineId);
+
+    if (reconciliation === null || bankTransactionIds.length === 0) {
+      return;
+    }
+
+    this.reconciliationService.match(reconciliation.id, lineId, [...bankTransactionIds], crypto.randomUUID()).subscribe({
       next: () => {
         this.toastService.success('Matched.');
+        this.pendingMatchSelections.update((selections) =>
+          Object.fromEntries(Object.entries(selections).filter(([key]) => key !== lineId)),
+        );
         this.loadReconciliation(reconciliation.id);
       },
       error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to match.'),

@@ -35,17 +35,6 @@
   padding: var(--gl-space-6);
 }
 
-.issue-stock-form__field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-2);
-
-  p-select,
-  input {
-    width: 100%;
-  }
-}
-
 .issue-stock-form__label {
   font-size: var(--gl-font-size-sm);
   font-weight: 600;

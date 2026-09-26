@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { Router } from '@angular/router';
@@ -14,7 +15,7 @@ import { ReferralService } from './referral.service';
 @Component({
   selector: 'his-emr-pending-referrals-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, SlicePipe, TableModule, EmrNavComponent],
+  imports: [TranslatePipe, AppShellLayoutComponent, SlicePipe, TableModule, EmrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -23,24 +24,23 @@ import { ReferralService } from './referral.service';
 
       <div class="pending-referrals">
         <header class="pending-referrals__header">
-          <h1>Pending Referrals</h1>
+          <h1>{{ 'emr.s.pendingReferrals' | translate }}</h1>
         </header>
 
         <p class="pending-referrals__hint">
-          Referrals still waiting for a decision, oldest first. Open a row to accept or decline it on the patient's
-          Referrals tab.
+          {{ 'emr.s.referralsStillWaitingForADecisionOldestFirst' | translate }}
         </p>
 
         <p-table [value]="items()" [loading]="loading()" [rowHover]="true">
           <ng-template #header>
             <tr>
-              <th>Patient</th>
-              <th>MRN</th>
-              <th>Specialty</th>
-              <th>Reason</th>
-              <th>Urgency</th>
-              <th>Direction</th>
-              <th>Referred At</th>
+              <th>{{ 'emr.s.patient' | translate }}</th>
+              <th>{{ 'emr.s.mrn' | translate }}</th>
+              <th>{{ 'emr.s.specialty' | translate }}</th>
+              <th>{{ 'emr.s.reason' | translate }}</th>
+              <th>{{ 'emr.s.urgency' | translate }}</th>
+              <th>{{ 'emr.s.direction' | translate }}</th>
+              <th>{{ 'emr.s.referredAt' | translate }}</th>
             </tr>
           </ng-template>
           <ng-template #body let-item>

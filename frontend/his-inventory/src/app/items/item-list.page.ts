@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, LanguageService, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import {LanguageService, LocalizedNamePipe, PermissionService} from '@greenland/his-shared';
 import { FormsModule } from '@angular/forms';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
@@ -10,7 +10,13 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
+import { ListExportRequest } from '../shared/list-export.service';
+import { ClickableRowDirective } from '../shared/clickable-row.directive';
+import { AdjustStockDrawerComponent } from '../shared/adjust-stock-drawer.component';
+import { WarehouseService } from '../warehouses/warehouse.service';
+import { Warehouse } from '../warehouses/warehouse.models';
 import { Item, ItemTag } from './item.models';
 import { ItemService } from './item.service';
 
@@ -18,10 +24,12 @@ import { ItemService } from './item.service';
   selector: 'his-inventory-item-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
+    ClickableRowDirective,
+    AdjustStockDrawerComponent,
     FormsModule,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
+    InventoryListPageComponent,
     ButtonModule,
     InputTextModule,
     IconFieldModule,
@@ -33,23 +41,26 @@ import { ItemService } from './item.service';
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="item-list">
-        <header class="item-list__header">
-          <div>
-            <h1>{{ 'items.list.title' | translate }}</h1>
-            <p class="item-list__subtitle">{{ 'items.list.subtitle' | translate }}</p>
-          </div>
-          @if (permissionService.hasPermission('inventory:items:write')) {
-            <p-button icon="pi pi-plus" [label]="'items.list.newButton' | translate" routerLink="/items/new" />
+    <his-inventory-page [title]="'items.list.title' | translate"
+      [subtitle]="'items.list.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:items:write')) {
+            <p-button
+          actions icon="pi pi-plus" [label]="'items.list.newButton' | translate" routerLink="/items/new" />
           }
-        </header>
 
-        <div class="item-list__toolbar">
+      <his-inventory-list-page
+        [loading]="loading()"
+        [resultCount]="items().length"
+        [hasMore]="hasMore()"
+        [error]="loadError()"
+        [filterSummary]="filterSummary()"
+        [exportRequest]="exportRequest()"
+        (loadMore)="loadMore()"
+        (retry)="reload()"
+        (clearFilters)="clearFilters()"
+      >
+        <ng-container filters>
           <p-iconfield class="item-list__search">
             <p-inputicon styleClass="pi pi-search" />
             <input
@@ -74,10 +85,9 @@ import { ItemService } from './item.service';
           >
             <ng-template #item let-option>{{ option.name | localizedName: option.arabicName }}</ng-template>
           </p-multiselect>
-        </div>
+        </ng-container>
 
-        <div class="item-list__card">
-          <p-table
+        <p-table
             [value]="items()"
             [loading]="loading()"
             dataKey="id"
@@ -96,7 +106,7 @@ import { ItemService } from './item.service';
               </tr>
             </ng-template>
             <ng-template #body let-item>
-              <tr (click)="edit(item)" class="item-list__row">
+              <tr (click)="open(item)" hisInventoryClickableRow (rowActivate)="open(item)" class="item-list__row">
                 <td class="item-list__code">{{ item.code }}</td>
                 <td>
                   <div [class.gl-rtl-field]="isArabic()">{{ item.name | localizedName: item.arabicName }}</div>
@@ -120,7 +130,7 @@ import { ItemService } from './item.service';
                   @if (item.tags.length > 0) {
                     <div class="item-list__tags">
                       @for (tag of item.tags; track tag.id) {
-                        <span class="inventory-badge inventory-badge--info">{{ tag.name | localizedName: tag.arabicName }}</span>
+                        <p-tag severity="info" [value]="tag.name | localizedName: tag.arabicName" />
                       }
                     </div>
                   } @else {
@@ -138,6 +148,14 @@ import { ItemService } from './item.service';
                     severity="secondary"
                     [text]="true"
                     size="small"
+                    icon="pi pi-pencil"
+                    [label]="'items.list.edit' | translate"
+                    (onClick)="editFrom(item, $event)"
+                  />
+                  <p-button
+                    severity="secondary"
+                    [text]="true"
+                    size="small"
                     icon="pi pi-sliders-h"
                     [label]="'items.list.adjustStock' | translate"
                     (onClick)="adjustStock(item, $event)"
@@ -148,7 +166,7 @@ import { ItemService } from './item.service';
             <ng-template #emptymessage>
               <tr>
                 <td colspan="7">
-                  <div class="item-list__empty">
+                  <div class="inventory-empty">
                     <span class="inventory-empty__icon"><i class="pi pi-inbox" aria-hidden="true"></i></span>
                     <p class="inventory-empty__title">{{ 'items.list.emptyTitle' | translate }}</p>
                     <p class="inventory-empty__subtitle">{{ 'items.list.emptySubtitle' | translate }}</p>
@@ -156,28 +174,22 @@ import { ItemService } from './item.service';
                 </td>
               </tr>
             </ng-template>
-          </p-table>
-        </div>
+        </p-table>
+      </his-inventory-list-page>
+    </his-inventory-page>
 
-        @if (hasMore()) {
-          <div class="item-list__load-more">
-            <p-button
-              severity="secondary"
-              [outlined]="true"
-              [loading]="loading()"
-              [label]="'items.list.loadMore' | translate"
-              (onClick)="loadMore()"
-            />
-          </div>
-        }
-      </div>
-    </gl-app-shell-layout>
+    <his-inventory-adjust-stock-drawer
+      [(visible)]="adjustDrawerOpen"
+      [item]="adjustTarget()"
+      [warehouses]="warehouseOptions()"
+      (posted)="onAdjustmentPosted()"
+    />
   `,
   styleUrl: './item-list.page.scss',
 })
 export class ItemListPage {
   private readonly itemService = inject(ItemService);
-  private readonly toastService = inject(ToastService);
+  private readonly warehouseService = inject(WarehouseService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly languageService = inject(LanguageService);
@@ -200,11 +212,32 @@ export class ItemListPage {
   protected readonly loading = signal(false);
   protected readonly hasMore = signal(false);
 
+  /**
+   * Set when a load fails, so the list can say so in place of the table. Previously this was a
+   * toast: it vanished after a few seconds and left an empty table behind, which reads exactly like
+   * "this warehouse has no items" -- the one meaning it must never be confused with.
+   */
+  protected readonly loadError = signal<string | null>(null);
+
   private nextCursor: string | null = null;
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
 
+  /** The same list and filters the page loads, for the frame's Export CSV. */
+  protected readonly exportRequest = computed<ListExportRequest>(() => ({
+    path: '/inventory/items',
+    name: 'items',
+    params: { search: this.search() || undefined, tagIds: this.selectedTagIds().length ? this.selectedTagIds() : undefined },
+  }));
+
   constructor() {
     this.itemService.listTags().subscribe((tags) => this.tags.set(tags));
+
+    // Loaded up front rather than when the drawer opens: the adjustment is meant to feel immediate,
+    // and a select that populates a beat late invites picking the wrong warehouse.
+    this.warehouseService.list().subscribe((warehouses: Warehouse[]) =>
+      this.warehouseOptions.set(warehouses.map((w) => ({ label: `${w.code} — ${w.name}`, value: w.id }))),
+    );
+
     this.load(true);
   }
 
@@ -223,13 +256,67 @@ export class ItemListPage {
     this.load(false);
   }
 
+  /** A row opens the item's 360 (HIS-064); editing the master data is its own button. */
+  protected open(item: Item): void {
+    this.router.navigate(['/items', item.id, '360']);
+  }
+
   protected edit(item: Item): void {
     this.router.navigate(['/items', item.id]);
   }
 
+  protected editFrom(item: Item, event: Event): void {
+    event.stopPropagation();
+    this.edit(item);
+  }
+
+  /**
+   * Opens the adjustment beside the list instead of navigating to /ledger. Stock corrections come
+   * in runs -- someone walks a shelf fixing what they find -- and the old round trip threw away the
+   * scroll position, the filters and the place in the list on every single one.
+   */
   protected adjustStock(item: Item, event: Event): void {
     event.stopPropagation();
-    this.router.navigate(['/ledger'], { queryParams: { itemId: item.id } });
+    this.adjustTarget.set({ id: item.id, code: item.code, name: item.name });
+    this.adjustDrawerOpen.set(true);
+  }
+
+  protected onAdjustmentPosted(): void {
+    // The quantities on screen are now stale for the adjusted row, so re-read the current page.
+    this.load(true);
+  }
+
+  protected readonly adjustDrawerOpen = signal(false);
+  protected readonly adjustTarget = signal<{ id: string; code: string; name: string } | null>(null);
+  protected readonly warehouseOptions = signal<{ label: string; value: string }[]>([]);
+
+  /**
+   * What is currently narrowing the list, in words. Shown as chips beside the result count so a
+   * short list is explicable at a glance rather than only by re-reading every control.
+   */
+  protected readonly filterSummary = computed(() => {
+    const chips: string[] = [];
+
+    if (this.search()) {
+      chips.push(`${this.translate.instant('common.search')}: ${this.search()}`);
+    }
+
+    const tagCount = this.selectedTagIds().length;
+    if (tagCount > 0) {
+      chips.push(`${this.translate.instant('items.list.tagFilterPlaceholder')} (${tagCount})`);
+    }
+
+    return chips;
+  });
+
+  protected clearFilters(): void {
+    this.search.set('');
+    this.selectedTagIds.set([]);
+    this.load(true);
+  }
+
+  protected reload(): void {
+    this.load(true);
   }
 
   private load(reset: boolean): void {
@@ -239,6 +326,7 @@ export class ItemListPage {
     }
 
     this.loading.set(true);
+    this.loadError.set(null);
 
     this.itemService.list(this.search() || null, this.nextCursor, 20, this.selectedTagIds()).subscribe({
       next: (page) => {
@@ -248,7 +336,9 @@ export class ItemListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error(this.translate.instant('items.list.loadError'));
+        // Rendered in place of the table by the list template, with a retry, rather than thrown at
+        // a toast that leaves the screen looking like an empty catalogue.
+        this.loadError.set(this.translate.instant('items.list.loadError'));
         this.loading.set(false);
       },
     });

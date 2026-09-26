@@ -60,6 +60,19 @@ public sealed class DischargeSummary : AuditableEntity
 
     public DateTimeOffset? FinalizedAt { get; private set; }
 
+    public Guid? SubmittedForReviewBy { get; private set; }
+
+    public DateTimeOffset? SubmittedForReviewAt { get; private set; }
+
+    public Guid? ReviewedBy { get; private set; }
+
+    public DateTimeOffset? ReviewedAt { get; private set; }
+
+    public string? ReturnedForChangesReason { get; private set; }
+
+    /// <summary>Additive changes made after signing; the signed text itself is never rewritten.</summary>
+    public string? Amendments { get; private set; }
+
     private DischargeSummary()
     {
     }
@@ -111,7 +124,7 @@ public sealed class DischargeSummary : AuditableEntity
         string? warningSigns)
     {
         if (Status != DischargeSummaryStatus.Draft)
-            throw new InvalidOperationException("A finalized discharge summary cannot be edited.");
+            throw new InvalidOperationException("Only a draft discharge summary can be edited.");
 
         AdmissionReason = Clean(admissionReason);
         AdmissionDiagnosisText = Clean(admissionDiagnosisText);
@@ -132,19 +145,79 @@ public sealed class DischargeSummary : AuditableEntity
         WarningSigns = Clean(warningSigns);
     }
 
-    public void Finalize(Guid finalizedBy, DateTimeOffset finalizedAt)
+    /// <summary>
+    /// Freezes the draft for a second clinician to read (spec §49). Review is optional -- a draft
+    /// can still be finalised directly -- but once submitted the text cannot change until the
+    /// reviewer either returns it or signs it.
+    /// </summary>
+    public void SubmitForReview(Guid submittedBy, DateTimeOffset submittedAt)
     {
         if (Status != DischargeSummaryStatus.Draft)
+            throw new InvalidOperationException("Only a draft discharge summary can be submitted for review.");
+
+        if (submittedBy == Guid.Empty)
+            throw new ArgumentException("The submitting provider is required.", nameof(submittedBy));
+
+        Status = DischargeSummaryStatus.InReview;
+        SubmittedForReviewBy = submittedBy;
+        SubmittedForReviewAt = submittedAt;
+    }
+
+    public void ReturnForChanges(Guid reviewedBy, DateTimeOffset reviewedAt, string reason)
+    {
+        if (Status != DischargeSummaryStatus.InReview)
+            throw new InvalidOperationException("Only a summary under review can be returned for changes.");
+
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new ArgumentException("A reason is required when returning a summary for changes.", nameof(reason));
+
+        Status = DischargeSummaryStatus.Draft;
+        ReviewedBy = reviewedBy;
+        ReviewedAt = reviewedAt;
+        ReturnedForChangesReason = reason.Trim();
+    }
+
+    public void Finalize(Guid finalizedBy, DateTimeOffset finalizedAt)
+    {
+        if (Status is not (DischargeSummaryStatus.Draft or DischargeSummaryStatus.InReview))
             throw new InvalidOperationException("This discharge summary is already finalized.");
 
         if (finalizedBy == Guid.Empty)
             throw new ArgumentException("The finalizing provider is required.", nameof(finalizedBy));
+
+        if (Status == DischargeSummaryStatus.InReview)
+        {
+            ReviewedBy = finalizedBy;
+            ReviewedAt = finalizedAt;
+        }
 
         Status = DischargeSummaryStatus.Final;
         FinalizedBy = finalizedBy;
         FinalizedAt = finalizedAt;
 
         AddDomainEvent(new DischargeSummaryFinalizedDomainEvent(Id, PatientId));
+    }
+
+    /// <summary>
+    /// Records an additive amendment after signing (spec §49). The original text is left exactly as
+    /// it was signed -- amendments accumulate underneath it, each stamped and attributed.
+    /// </summary>
+    public void Amend(Guid amendedBy, DateTimeOffset amendedAt, string amendment, string reason)
+    {
+        if (Status is not (DischargeSummaryStatus.Final or DischargeSummaryStatus.Amended))
+            throw new InvalidOperationException("Only a finalized discharge summary can be amended.");
+
+        if (string.IsNullOrWhiteSpace(amendment))
+            throw new ArgumentException("Amendment text is required.", nameof(amendment));
+
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new ArgumentException("A reason is required for an amendment.", nameof(reason));
+
+        var entry = $"[{amendedAt:yyyy-MM-dd HH:mm}] {amendment.Trim()} — reason: {reason.Trim()}";
+        Amendments = string.IsNullOrWhiteSpace(Amendments) ? entry : Amendments + Environment.NewLine + entry;
+        Status = DischargeSummaryStatus.Amended;
+        ReviewedBy = amendedBy;
+        ReviewedAt = amendedAt;
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

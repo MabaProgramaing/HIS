@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { Router } from '@angular/router';
@@ -14,7 +15,7 @@ import { LaboratoryResultService } from './laboratory-result.service';
 @Component({
   selector: 'his-emr-critical-labs-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, SlicePipe, TableModule, EmrNavComponent],
+  imports: [TranslatePipe, AppShellLayoutComponent, SlicePipe, TableModule, EmrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -23,22 +24,21 @@ import { LaboratoryResultService } from './laboratory-result.service';
 
       <div class="critical-labs">
         <header class="critical-labs__header">
-          <h1>Critical Labs Worklist</h1>
+          <h1>{{ 'emr.s.criticalLabsWorklist' | translate }}</h1>
         </header>
 
         <p class="critical-labs__hint">
-          Critical results no one has acknowledged yet, oldest first. Open a row to acknowledge it on the patient's Lab
-          Results tab.
+          {{ 'emr.s.criticalResultsNoOneHasAcknowledgedYetOldest' | translate }}
         </p>
 
         <p-table [value]="items()" [loading]="loading()" [rowHover]="true">
           <ng-template #header>
             <tr>
-              <th>Patient</th>
-              <th>MRN</th>
-              <th>Test</th>
-              <th>Result</th>
-              <th>Resulted At</th>
+              <th>{{ 'emr.s.patient' | translate }}</th>
+              <th>{{ 'emr.s.mrn' | translate }}</th>
+              <th>{{ 'emr.s.test' | translate }}</th>
+              <th>{{ 'emr.s.result' | translate }}</th>
+              <th>{{ 'emr.s.resultedAt' | translate }}</th>
             </tr>
           </ng-template>
           <ng-template #body let-item>

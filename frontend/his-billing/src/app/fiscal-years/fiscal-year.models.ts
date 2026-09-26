@@ -31,3 +31,8 @@ export interface CreateFiscalPeriodRequest {
   startDate: string;
   endDate: string;
 }
+
+export interface CloseFiscalYearRequest {
+  retainedEarningsAccountId: string;
+  closingEntryDate: string;
+}

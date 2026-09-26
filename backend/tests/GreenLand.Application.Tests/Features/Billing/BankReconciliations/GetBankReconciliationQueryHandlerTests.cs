@@ -86,8 +86,8 @@ public class GetBankReconciliationQueryHandlerTests : IDisposable
         var reconciliation = BankReconciliation.Create(_bankAccountId, new DateOnly(2026, 1, 31), 4800m);
         var depositLine = reconciliation.AddStatementLine(new DateOnly(2026, 1, 15), "Deposit", 5000m, null);
         var withdrawalLine = reconciliation.AddStatementLine(new DateOnly(2026, 1, 16), "Fee", -200m, null);
-        reconciliation.MatchLine(depositLine.Id, matchedDeposit.Id);
-        reconciliation.MatchLine(withdrawalLine.Id, matchedWithdrawal.Id);
+        reconciliation.MatchLine(depositLine.Id, [matchedDeposit.Id]);
+        reconciliation.MatchLine(withdrawalLine.Id, [matchedWithdrawal.Id]);
         _fixture.DbContext.BankReconciliations.Add(reconciliation);
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
@@ -106,7 +106,7 @@ public class GetBankReconciliationQueryHandlerTests : IDisposable
         Assert.Equal(300m, unmatched.Amount);
 
         Assert.Equal(2, dto.StatementLines.Count);
-        Assert.All(dto.StatementLines, l => Assert.NotNull(l.MatchedBankTransactionId));
+        Assert.All(dto.StatementLines, l => Assert.Single(l.Matches));
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public class GetBankReconciliationQueryHandlerTests : IDisposable
         // Deliberately wrong ending balance -- the bank statement was mistyped as 4900 instead of 5000.
         var reconciliation = BankReconciliation.Create(_bankAccountId, new DateOnly(2026, 1, 31), 4900m);
         var line = reconciliation.AddStatementLine(new DateOnly(2026, 1, 15), "Deposit", 5000m, null);
-        reconciliation.MatchLine(line.Id, deposit.Id);
+        reconciliation.MatchLine(line.Id, [deposit.Id]);
         _fixture.DbContext.BankReconciliations.Add(reconciliation);
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();

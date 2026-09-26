@@ -1,14 +1,15 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, LanguageService, PermissionService, ToastService } from '@greenland/his-shared';
+import {LanguageService, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryFormPageComponent } from '../shared/inventory-form-page.component';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -19,10 +20,9 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
   selector: 'his-inventory-warehouse-transfer-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     ReactiveFormsModule,
-    RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
+    InventoryFormPageComponent,
     ButtonModule,
     CardModule,
     InputTextModule,
@@ -31,33 +31,26 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
+    <his-inventory-page bare>
       <div class="warehouse-transfer-form">
-        <header class="warehouse-transfer-form__header">
-          <p-button
-            severity="secondary"
-            [text]="true"
-            icon="pi pi-arrow-left"
-            [label]="'warehouseTransfers.detail.back' | translate"
-            routerLink="/warehouse-transfers"
-          />
-          <h1>{{ 'warehouseTransfers.form.title' | translate }}</h1>
-          <p class="warehouse-transfer-form__subtitle">
-            {{ 'warehouseTransfers.form.subtitle' | translate }}
-          </p>
-        </header>
-
-        <p-card>
-          <form [formGroup]="form" (ngSubmit)="save()" class="warehouse-transfer-form__form">
-            <div class="warehouse-transfer-form__section-title">{{ 'warehouseTransfers.form.sectionTransferDetails' | translate }}</div>
+      <his-inventory-form-page
+        [title]="'warehouseTransfers.form.title' | translate"
+        [subtitle]="'warehouseTransfers.form.subtitle' | translate"
+        backLink="/warehouse-transfers"
+        [backLabel]="'warehouseTransfers.detail.back' | translate"
+        [submitLabel]="'warehouseTransfers.form.postTransfer' | translate"
+        [saving]="saving()"
+        [submitDisabled]="form.invalid"
+        [error]="saveError()"
+        (submitted)="save()"
+        (cancelled)="cancel()"
+      >
+        <form [formGroup]="form" (ngSubmit)="save()" class="warehouse-transfer-form__form">
+            <h2 class="inventory-section-title">{{ 'warehouseTransfers.form.sectionTransferDetails' | translate }}</h2>
             <p class="warehouse-transfer-form__section-hint">{{ 'warehouseTransfers.form.transferDetailsHint' | translate }}</p>
 
             <div class="warehouse-transfer-form__row">
-              <label class="warehouse-transfer-form__field" for="xfr-form-source">
+              <label class="inventory-field" for="xfr-form-source">
                 {{ 'warehouseTransfers.form.sourceWarehouse' | translate }}
                 <p-select
                   inputId="xfr-form-source"
@@ -79,7 +72,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
                 </p-select>
               </label>
 
-              <label class="warehouse-transfer-form__field" for="xfr-form-destination">
+              <label class="inventory-field" for="xfr-form-destination">
                 {{ 'warehouseTransfers.form.destinationWarehouse' | translate }}
                 <p-select
                   inputId="xfr-form-destination"
@@ -101,7 +94,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
                 </p-select>
               </label>
 
-              <label class="warehouse-transfer-form__field" for="xfr-form-reference">
+              <label class="inventory-field" for="xfr-form-reference">
                 {{ 'warehouseTransfers.form.referenceNumber' | translate }}
                 <input
                   id="xfr-form-reference"
@@ -119,13 +112,13 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
               <p class="warehouse-transfer-form__error">{{ 'warehouseTransfers.form.sameWarehouseError' | translate }}</p>
             }
 
-            <div class="warehouse-transfer-form__section-title">{{ 'warehouseTransfers.form.sectionLines' | translate }}</div>
+            <h2 class="inventory-section-title">{{ 'warehouseTransfers.form.sectionLines' | translate }}</h2>
             <p class="warehouse-transfer-form__section-hint">{{ 'warehouseTransfers.form.linesHint' | translate }}</p>
 
             <div formArrayName="lines" class="warehouse-transfer-form__lines">
               @for (line of lines.controls; track $index; let i = $index) {
                 <div [formGroupName]="i" class="warehouse-transfer-form__line">
-                  <label class="warehouse-transfer-form__field" [attr.for]="'xfr-form-line-item-' + i">
+                  <label class="inventory-field" [attr.for]="'xfr-form-line-item-' + i">
                     {{ 'common.item' | translate }}
                     <p-select
                       [inputId]="'xfr-form-line-item-' + i"
@@ -144,7 +137,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
                     </p-select>
                   </label>
 
-                  <label class="warehouse-transfer-form__field" [attr.for]="'xfr-form-line-qty-' + i">
+                  <label class="inventory-field" [attr.for]="'xfr-form-line-qty-' + i">
                     {{ 'common.quantity' | translate }}
                     <input [id]="'xfr-form-line-qty-' + i" pInputText type="number" formControlName="quantity" />
                   </label>
@@ -166,16 +159,10 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
               <p-button severity="secondary" [outlined]="true" icon="pi pi-plus" [label]="'warehouseTransfers.form.addLine' | translate" (onClick)="addLine()" />
             }
 
-            <div class="warehouse-transfer-form__actions">
-              <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancel()" />
-              @if (permissionService.hasPermission('inventory:transfers:write')) {
-                <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" [label]="'warehouseTransfers.form.postTransfer' | translate" />
-              }
-            </div>
-          </form>
-        </p-card>
+        </form>
+      </his-inventory-form-page>
       </div>
-    </gl-app-shell-layout>
+    </his-inventory-page>
   `,
   styleUrl: './warehouse-transfer-form.page.scss',
 })
@@ -185,6 +172,7 @@ export class WarehouseTransferFormPage {
   private readonly itemService = inject(ItemService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
   private readonly languageService = inject(LanguageService);
@@ -198,6 +186,9 @@ export class WarehouseTransferFormPage {
   protected readonly warehouses = signal<Warehouse[]>([]);
   protected readonly items = signal<Item[]>([]);
   protected readonly saving = signal(false);
+
+  /** A failed save, shown in the footer beside the button that caused it rather than as a toast. */
+  protected readonly saveError = signal<string | null>(null);
 
   protected readonly form = this.formBuilder.nonNullable.group({
     sourceWarehouseId: [null as string | null, Validators.required],
@@ -213,6 +204,20 @@ export class WarehouseTransferFormPage {
   constructor() {
     this.warehouseService.list().subscribe((warehouses) => this.warehouses.set(warehouses));
     this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
+    this.applyPrefill();
+  }
+
+  /** Item 360's "Transfer" (HIS-064) arrives with the item and its warehouse (the source) in the URL. */
+  private applyPrefill(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const itemId = params.get('itemId');
+    const warehouseId = params.get('warehouseId');
+    if (warehouseId) {
+      this.form.patchValue({ sourceWarehouseId: warehouseId });
+    }
+    if (itemId) {
+      this.lines.at(0).patchValue({ itemId });
+    }
   }
 
   protected itemLabel(item: Item | undefined): string {
@@ -273,7 +278,7 @@ export class WarehouseTransferFormPage {
           this.router.navigate(['/warehouse-transfers', created.id]);
         },
         error: (error: { error?: { detail?: string } }) => {
-          this.toastService.error(error.error?.detail ?? this.translate.instant('warehouseTransfers.form.postError'));
+          this.saveError.set(error.error?.detail ?? this.translate.instant('warehouseTransfers.form.postError'));
           this.saving.set(false);
         },
       });

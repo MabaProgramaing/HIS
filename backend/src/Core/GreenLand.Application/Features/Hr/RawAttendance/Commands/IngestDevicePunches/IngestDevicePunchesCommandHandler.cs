@@ -20,6 +20,29 @@ public sealed class IngestDevicePunchesCommandHandler(IUnitOfWork unitOfWork, IA
         if (!device.IsActive)
             return Result.Failure(Error.Validation("BiometricDevice.Inactive", "An inactive device cannot report punches."));
 
+        // HIS-192: the batch id is the caller's idempotency key, and until now it was accepted, stored and
+        // indexed but never read back -- a promise the system did not keep. The realistic replay is not a
+        // single stray punch but a vendor adapter re-POSTing a batch whose response it never saw, so the
+        // whole batch arrives a second time under the same id. Refusing it here is what makes that retry a
+        // no-op instead of a second copy of every punch in it.
+        //
+        // Checked across all devices rather than per device: a Guid is globally unique by construction, so
+        // the same id arriving from a second device is the same retry routed differently, or a caller bug.
+        // Either way the batch has already been recorded and recording it again records nothing new.
+        //
+        // A null batch id claims no idempotency and is left alone -- the manual and single-punch paths pass
+        // null, and refusing them would be refusing a claim nobody made.
+        if (request.ImportBatchId is { } importBatchId)
+        {
+            var batchAlreadyIngested = await dbContext.RawAttendanceTransactions.AsNoTracking()
+                .AnyAsync(t => t.ImportBatchId == importBatchId, cancellationToken);
+
+            if (batchAlreadyIngested)
+                return Result.Failure(Error.Conflict(
+                    "RawAttendanceTransaction.DuplicateImportBatch",
+                    $"Import batch '{importBatchId}' has already been ingested. Use a new batch id for punches that have not been recorded yet."));
+        }
+
         var employeeIds = request.Punches.Select(p => p.EmployeeId).Distinct().ToList();
         var existingEmployeeIds = await dbContext.Employees.AsNoTracking()
             .Where(e => employeeIds.Contains(e.Id))

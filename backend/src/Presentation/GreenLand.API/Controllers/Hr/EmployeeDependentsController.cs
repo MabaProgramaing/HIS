@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.Benefits.Commands.CreateEmployeeDependent;
 using GreenLand.Application.Features.Hr.Benefits.Commands.SetEmployeeDependentActive;
 using GreenLand.Application.Features.Hr.Benefits.Commands.UpdateEmployeeDependent;
@@ -26,6 +27,7 @@ public sealed class EmployeeDependentsController(ISender sender) : ControllerBas
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Create(CreateEmployeeDependentCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

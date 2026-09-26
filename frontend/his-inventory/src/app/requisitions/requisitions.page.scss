@@ -1,0 +1,59 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/inventory-page' as page;
+
+// This folder had no stylesheet at all, so its three pages rendered as full-bleed unstyled markup:
+// no card, an unaligned filter row, a detached checkbox label, and a bare "No results found" where
+// the empty state belongs.
+
+.requisitions__code {
+  font-weight: 600;
+}
+
+.requisitions__row {
+  @include layout.clickable-row;
+}
+
+.requisitions__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.requisition-form h1 {
+  margin: 0;
+  font-size: var(--gl-font-size-2xl);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.requisition-form__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.requisition-form__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+// Each line is its own bordered row: without it the line fields run into the ones above and below
+// and there is no way to see where one requested item ends and the next begins.
+.requisition-form__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-4);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+}
+
+.requisition-form__warning {
+  margin: 0;
+  color: var(--gl-color-warning);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 400;
+}

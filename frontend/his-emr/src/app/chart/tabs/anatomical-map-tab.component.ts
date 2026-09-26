@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
@@ -6,6 +7,8 @@ import { TableModule } from 'primeng/table';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { AnatomicalStructure } from '../../anatomical-structures/anatomical-structure.models';
 import { AnatomicalStructureService } from '../../anatomical-structures/anatomical-structure.service';
+import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
+import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import {
   AnatomicalFinding,
   FINDING_CATEGORY_OPTIONS,
@@ -31,23 +34,19 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 @Component({
   selector: 'his-emr-anatomical-map-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, ReactiveFormsModule, FormsModule, ButtonComponent, InputComponent, BodyMapComponent, SelectModule, TableModule, SectionCardComponent],
+  imports: [TranslatePipe, InputTextModule, ReactiveFormsModule, FormsModule, ButtonComponent, InputComponent, BodyMapComponent, SelectModule, TableModule, SectionCardComponent, ClinicalLookupComponent],
   template: `
     <div class="anatomical-map-tab">
-      <his-emr-section heading="Body map" class="anatomical-map-tab__map">
+      <his-emr-section [heading]="'emr.s.bodyMap' | translate" class="anatomical-map-tab__map">
         <div class="anatomical-map-tab__view-toggle">
           <gl-button
             [variant]="view() === 'AnteriorBody' ? 'primary' : 'secondary'"
             (pressed)="setView('AnteriorBody')"
-          >
-            Front
-          </gl-button>
+          >{{ 'emr.s.front' | translate }}</gl-button>
           <gl-button
             [variant]="view() === 'PosteriorBody' ? 'primary' : 'secondary'"
             (pressed)="setView('PosteriorBody')"
-          >
-            Back
-          </gl-button>
+          >{{ 'emr.s.back' | translate }}</gl-button>
         </div>
 
         <his-emr-body-map
@@ -59,7 +58,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
         />
 
         <label class="anatomical-map-tab__field" for="anatomical-map-tab-structure-picker">
-          Or search the full structure list
+          {{ 'emr.s.orSearchTheFullStructureList' | translate }}
           <p-select
             inputId="anatomical-map-tab-structure-picker"
             [options]="structureOptions()"
@@ -67,70 +66,76 @@ import { SectionCardComponent } from '../../shared/section-card.component';
             optionValue="value"
             [ngModel]="structurePickerValue()"
             (ngModelChange)="onStructurePicked($event)"
-            placeholder="Select structure..."
+            [placeholder]="'emr.s.selectStructure' | translate"
           />
         </label>
       </his-emr-section>
 
-      <his-emr-section heading="Findings for the selected region" class="anatomical-map-tab__detail">
+      <his-emr-section [heading]="'emr.s.findingsForTheSelectedRegion' | translate" class="anatomical-map-tab__detail">
         @if (selectedStructureId()) {
           <h2>Record Finding — {{ selectedStructureName() }}</h2>
           <form [formGroup]="form" (ngSubmit)="recordFinding()">
             @if (selectedStructureSupportsLaterality()) {
               <label class="anatomical-map-tab__field" for="anatomical-map-tab-laterality">
-                Laterality
+                {{ 'emr.s.laterality' | translate }}
                 <p-select inputId="anatomical-map-tab-laterality" formControlName="laterality" [options]="lateralityOptions" />
               </label>
             }
 
             <label class="anatomical-map-tab__field" for="anatomical-map-tab-category">
-              Category
+              {{ 'emr.s.category' | translate }}
               <p-select inputId="anatomical-map-tab-category" formControlName="findingCategory" [options]="categoryOptions" />
             </label>
 
-            <gl-input label="Finding Type" formControlName="findingType" />
-            <gl-input label="Description" formControlName="description" />
+            <his-emr-clinical-lookup
+              [source]="findingTypeSource"
+              [label]="'emr.s.findingType' | translate"
+              [item]="findingTypeItem()"
+              (itemChange)="onFindingTypeChange($event)"
+            />
+            @if (!findingTypeItem()) {
+              <gl-input [label]="'emr.s.findingTypeOtherNotInCatalog' | translate" formControlName="findingType" />
+            }
+            <gl-input [label]="'emr.s.description' | translate" formControlName="description" />
 
             <label class="anatomical-map-tab__field" for="anatomical-map-tab-severity">
-              Severity
+              {{ 'emr.s.severity' | translate }}
               <p-select inputId="anatomical-map-tab-severity" formControlName="severity" [options]="severityOptions" />
             </label>
 
             <label class="anatomical-map-tab__field" for="anatomical-map-tab-verification">
-              Verification
+              {{ 'emr.s.verification' | translate }}
               <p-select inputId="anatomical-map-tab-verification" formControlName="verificationStatus" [options]="verificationOptions" />
             </label>
 
             <label class="anatomical-map-tab__field">
-              Onset Date
+              {{ 'emr.s.onsetDate' | translate }}
               <input pInputText type="date" formControlName="onsetDate" />
             </label>
 
-            <gl-input label="Clinician Notes" formControlName="clinicianNotes" />
+            <gl-input [label]="'emr.s.clinicianNotes' | translate" formControlName="clinicianNotes" />
 
-            <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="recordFinding()">
-              Record Finding
-            </gl-button>
+            <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="recordFinding()">{{ 'emr.s.recordFinding' | translate }}</gl-button>
           </form>
         } @else {
-          <p class="anatomical-map-tab__empty">Click a region on the body map, or search the structure list, to record a finding.</p>
+          <p class="anatomical-map-tab__empty">{{ 'emr.s.clickARegionOnTheBodyMapOrSearchTheStructure' | translate }}</p>
         }
 
-        <h2>Findings</h2>
+        <h2>{{ 'emr.s.findings' | translate }}</h2>
         @if (loadingFindings()) {
           <p>Loading...</p>
         } @else if (findings().length === 0) {
-          <p class="anatomical-map-tab__empty">No anatomical findings recorded.</p>
+          <p class="anatomical-map-tab__empty">{{ 'emr.s.noAnatomicalFindingsRecorded' | translate }}</p>
         } @else {
           <p-table [value]="findings()">
             <ng-template #header>
-              <tr><th>Structure</th><th>Side</th><th>Type</th><th>Severity</th><th>Status</th></tr>
+              <tr><th>{{ 'emr.s.structure' | translate }}</th><th>{{ 'emr.s.side' | translate }}</th><th>{{ 'emr.s.type' | translate }}</th><th>{{ 'emr.s.severity' | translate }}</th><th>{{ 'emr.s.status' | translate }}</th></tr>
             </ng-template>
             <ng-template #body let-finding>
               <tr>
                 <td>{{ finding.anatomicalStructureName }}</td>
                 <td>{{ finding.laterality }}</td>
-                <td>{{ finding.findingType }}</td>
+                <td>{{ finding.findingTypeName || finding.findingType }}</td>
                 <td>{{ finding.severity }}</td>
                 <td>{{ finding.clinicalStatus }}</td>
               </tr>
@@ -159,6 +164,9 @@ export class AnatomicalMapTabComponent implements OnInit {
 
   protected readonly selectedRegion = signal<BodyRegion | null>(null);
   protected readonly selectedStructureId = signal<string | null>(null);
+  protected readonly findingTypeItem = signal<ClinicalLookupItem | null>(null);
+
+  protected readonly findingTypeSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'finding-type' };
 
   protected readonly categoryOptions = FINDING_CATEGORY_OPTIONS;
   protected readonly severityOptions = FINDING_SEVERITY_OPTIONS;
@@ -173,7 +181,7 @@ export class AnatomicalMapTabComponent implements OnInit {
   protected readonly form = this.formBuilder.nonNullable.group({
     laterality: ['NotApplicable' as Laterality, Validators.required],
     findingCategory: ['Symptom' as FindingCategory, Validators.required],
-    findingType: ['', Validators.required],
+    findingType: [''],
     description: ['', Validators.required],
     severity: ['Unknown' as FindingSeverity, Validators.required],
     verificationStatus: ['Unconfirmed' as FindingVerificationStatus, Validators.required],
@@ -236,6 +244,18 @@ export class AnatomicalMapTabComponent implements OnInit {
     this.form.patchValue({ laterality: 'NotApplicable' });
   }
 
+  /**
+   * Picking from the catalog clears the typed fallback, so a finding never carries two different
+   * answers to "what is it" -- the catalog term wins and the free-text box goes away.
+   */
+  protected onFindingTypeChange(item: ClinicalLookupItem | null): void {
+    this.findingTypeItem.set(item);
+
+    if (item) {
+      this.form.controls.findingType.setValue('');
+    }
+  }
+
   protected recordFinding(): void {
     const structureId = this.selectedStructureId();
 
@@ -252,7 +272,8 @@ export class AnatomicalMapTabComponent implements OnInit {
         anatomicalStructureId: structureId,
         laterality: value.laterality,
         findingCategory: value.findingCategory,
-        findingType: value.findingType,
+        findingTypeItemId: this.findingTypeItem()?.id ?? null,
+        findingType: this.findingTypeItem()?.nameEn ?? value.findingType,
         description: value.description,
         severity: value.severity,
         verificationStatus: value.verificationStatus,
@@ -269,6 +290,7 @@ export class AnatomicalMapTabComponent implements OnInit {
       .subscribe({
         next: () => {
           this.toastService.success('Anatomical finding recorded.');
+          this.findingTypeItem.set(null);
           this.form.reset({
             laterality: 'NotApplicable',
             findingCategory: 'Symptom',

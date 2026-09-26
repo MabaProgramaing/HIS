@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import {ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { AuditLogEntry } from './audit-log.models';
 import { AuditLogService } from './audit-log.service';
 
@@ -21,29 +21,19 @@ import { AuditLogService } from './audit-log.service';
   selector: 'his-inventory-audit-log-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
     DatePipe,
     FormsModule,
     ButtonModule,
     DatePickerModule,
     InputTextModule,
-    InventoryNavComponent,
+    InventoryPageComponent,
     TableModule,
     TranslatePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="audit-log">
-        <header class="audit-log__header">
-          <div>
-            <h1>{{ 'auditLog.title' | translate }}</h1>
-            <p class="audit-log__subtitle">{{ 'auditLog.subtitle' | translate }}</p>
-          </div>
-        </header>
+    <his-inventory-page [title]="'auditLog.title' | translate"
+      [subtitle]="'auditLog.subtitle' | translate"
+    >
 
         <div class="audit-log__filters">
           <label class="audit-log__filter-field" for="audit-from-date">
@@ -110,7 +100,9 @@ import { AuditLogService } from './audit-log.service';
               <tr>
                 <td>{{ entry.occurredAtUtc | date: 'medium' }}</td>
                 <td>{{ entry.userName || '—' }}</td>
-                <td><span class="audit-log__action">{{ entry.action }}</span></td>
+                <td>
+                  <span class="audit-log__action" [title]="entry.action">{{ actionLabel(entry.action) }}</span>
+                </td>
                 <td>
                   @if (entry.entityName) {
                     <span class="audit-log__code">{{ entry.entityName }}</span>
@@ -160,8 +152,7 @@ import { AuditLogService } from './audit-log.service';
             </div>
           }
         </div>
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-page>
   `,
   styleUrl: './audit-log.page.scss',
 })
@@ -169,6 +160,13 @@ export class AuditLogPage {
   private readonly auditLogService = inject(AuditLogService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+
+  /** The action code as words where the catalogue has them (HIS-045); the raw code otherwise, and always in the tooltip. */
+  protected actionLabel(action: string): string {
+    const key = `auditLog.actions.${action}`;
+    const label = this.translate.instant(key);
+    return label === key ? action : label;
+  }
 
   protected readonly entries = signal<AuditLogEntry[]>([]);
   protected readonly loading = signal(false);

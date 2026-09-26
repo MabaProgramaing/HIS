@@ -1,3 +1,4 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ToastService } from '@greenland/his-shared';
@@ -8,10 +9,10 @@ import { DueMedicationWorklistItem, MedicationAdministrationService } from './me
 @Component({
   selector: 'his-emr-due-medications-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [WorklistPageComponent],
+  imports: [TranslatePipe, WorklistPageComponent],
   template: `
     <his-emr-worklist
-      heading="Medications Due"
+      [heading]="'emr.s.medicationsDue' | translate"
       hint="Scheduled doses that are already late or fall due within the hour, most overdue first. Opening a row goes to that patient's MAR, where administration is recorded."
       emptyMessage="No doses are due in the next hour."
       emptyHint="Overdue doses would appear here too."

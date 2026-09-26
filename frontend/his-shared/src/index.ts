@@ -44,6 +44,8 @@ export * from './lib/services/language/language.service';
 export * from './lib/services/language/localized-name.pipe';
 export * from './lib/services/permission/permission.service';
 export * from './lib/services/theme/theme.service';
+export * from './lib/services/theme/density.service';
+export * from './lib/services/theme/user-preferences.service';
 
 // Layout
 export * from './lib/layout/app-shell-layout.component';
@@ -55,6 +57,14 @@ export * from './lib/layout/module-nav.component';
 // UI kit
 export * from './lib/ui/button/button.component';
 export * from './lib/ui/input/input.component';
+export * from './lib/ui/autocomplete/autocomplete.component';
+export * from './lib/ui/availability-panel/availability-panel.component';
+export * from './lib/ui/scan-input/scan-input.directive';
+export * from './lib/ui/scan-input/scan-focus.service';
+export * from './lib/ui/scan-input/scan-feedback.service';
+export * from './lib/ui/facility-context/facility-context.component';
+export * from './lib/services/facility-context/facility-context.service';
+export * from './lib/services/facility-context/facility-context.interceptor';
 export * from './lib/ui/select/select.component';
 export * from './lib/ui/skeleton/skeleton.component';
 export * from './lib/ui/toast/toast.service';
@@ -68,8 +78,29 @@ export * from './lib/ui/data-table/data-table-cell.directive';
 export * from './lib/ui/logo/logo.component';
 export * from './lib/ui/module-icon/module-icon.component';
 export * from './lib/ui/chart/simple-chart.component';
+export * from './lib/ui/stat-tile/stat-tile.component';
+export * from './lib/ui/heatmap/heatmap.component';
+export * from './lib/ui/command-palette/command-palette.models';
+export * from './lib/ui/command-palette/command-palette.service';
+export * from './lib/ui/command-palette/command-palette.component';
+export * from './lib/ui/notifications/notification.models';
+export * from './lib/ui/notifications/notification.service';
+export * from './lib/ui/notifications/notification-bell.component';
+export * from './lib/ui/notifications/notification-preferences.component';
+export * from './lib/ui/timeline/timeline.component';
+export * from './lib/ui/compare-table/compare-table.component';
+export * from './lib/ui/reports/reports.service';
+export * from './lib/ui/reports/reports-hub.component';
+export * from './lib/ui/reports/report-toolbar.component';
+export * from './lib/http/language.interceptor';
 export * from './lib/ui/printable-document/printable-document.component';
+export * from './lib/ui/attachments/attachments.component';
 export * from './lib/ui/status-badge.util';
+
+// Accessibility (HIS-130): announcement and focus management, absent from every app until now.
+export * from './lib/a11y/announcer.service';
+export * from './lib/a11y/live-region.component';
+export * from './lib/a11y/autofocus.directive';
 
 // Theme
 export * from './lib/theme/prime-ng-license-key';

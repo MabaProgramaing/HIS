@@ -3,10 +3,13 @@ using GreenLand.Domain.Common;
 namespace GreenLand.Domain.Entities.Billing;
 
 /// <summary>A salesperson (spec §19 Sales Representatives) a <see cref="SalesInvoice"/> can be
-/// attributed to for revenue/commission reporting. Deliberately no Sales Team/Territory in this
-/// slice -- a flat list of salespeople, each with their own flat <see cref="CommissionPercentage"/>,
-/// is the simplest version of §19 that's still real; team/territory rollups and tiered/rule-based
-/// commission (§19's "Commission Rules") are documented follow-ups.</summary>
+/// attributed to for revenue/commission reporting. <see cref="SalesTerritoryId"/> and
+/// <see cref="SalesTeamId"/> are both assigned after the fact via <c>AssignSalespersonToTerritory</c>
+/// / <c>AssignSalespersonToTeam</c>, not at <see cref="Create"/> time -- the same after-the-fact-
+/// dimension pattern this codebase already established for <c>SalesInvoice.SalespersonId</c> itself.
+/// <see cref="CommissionPercentage"/> is the flat rate used when a salesperson has no
+/// <see cref="CommissionRule"/>s of their own -- see that entity's remarks for how a tiered rate
+/// overrides it.</summary>
 public sealed class Salesperson : AuditableEntity
 {
     public string Code { get; private set; } = null!;
@@ -16,6 +19,10 @@ public sealed class Salesperson : AuditableEntity
     public string? Email { get; private set; }
 
     public decimal CommissionPercentage { get; private set; }
+
+    public Guid? SalesTerritoryId { get; private set; }
+
+    public Guid? SalesTeamId { get; private set; }
 
     public bool IsActive { get; private set; } = true;
 
@@ -46,4 +53,8 @@ public sealed class Salesperson : AuditableEntity
     public void Deactivate() => IsActive = false;
 
     public void Reactivate() => IsActive = true;
+
+    public void AssignTerritory(Guid? salesTerritoryId) => SalesTerritoryId = salesTerritoryId;
+
+    public void AssignTeam(Guid? salesTeamId) => SalesTeamId = salesTeamId;
 }

@@ -36,3 +36,20 @@ public sealed record FinalizeDischargeSummaryCommand(Guid Id) : ICommand<Result>
 {
     public string PermissionCode => "emr:discharge:write";
 }
+
+/// <summary>Freezes the draft for a second clinician to read before it is signed (spec §49).</summary>
+public sealed record SubmitDischargeSummaryForReviewCommand(Guid Id) : ICommand<Result>, IRequirePermission
+{
+    public string PermissionCode => "emr:discharge:write";
+}
+
+public sealed record ReturnDischargeSummaryForChangesCommand(Guid Id, string Reason) : ICommand<Result>, IRequirePermission
+{
+    public string PermissionCode => "emr:discharge:write";
+}
+
+/// <summary>Additive change after signing; the signed text is never rewritten (spec §49).</summary>
+public sealed record AmendDischargeSummaryCommand(Guid Id, string Amendment, string Reason) : ICommand<Result>, IRequirePermission
+{
+    public string PermissionCode => "emr:discharge:write";
+}

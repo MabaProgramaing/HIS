@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Subject, debounceTime } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -12,7 +12,10 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { InventoryNavComponent } from '../shared/inventory-nav.component';
+import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
+import { ListExportRequest } from '../shared/list-export.service';
+import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
 import { WarehouseTransferSummary } from './warehouse-transfer.models';
@@ -22,9 +25,10 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
   selector: 'his-inventory-warehouse-transfer-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent,
+    ClickableRowDirective,
     RouterLink,
-    InventoryNavComponent,
+    InventoryPageComponent,
+    InventoryListPageComponent,
     DatePipe,
     FormsModule,
     ButtonModule,
@@ -38,57 +42,50 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
     LocalizedNamePipe,
   ],
   template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-inventory-nav />
-      </div>
-
-      <div class="warehouse-transfer-list">
-        <header class="warehouse-transfer-list__header">
-          <div>
-            <h1>{{ 'nav.warehouseTransfers' | translate }}</h1>
-            <p class="warehouse-transfer-list__subtitle">{{ 'warehouseTransfers.list.subtitle' | translate }}</p>
-          </div>
-          @if (permissionService.hasPermission('inventory:transfers:write')) {
-            <p-button icon="pi pi-plus" [label]="'warehouseTransfers.list.newButton' | translate" routerLink="/warehouse-transfers/new" />
+    <his-inventory-page [title]="'nav.warehouseTransfers' | translate"
+      [subtitle]="'warehouseTransfers.list.subtitle' | translate"
+    >
+      @if (permissionService.hasPermission('inventory:transfers:write')) {
+            <p-button
+          actions icon="pi pi-plus" [label]="'warehouseTransfers.list.newButton' | translate" routerLink="/warehouse-transfers/new" />
           }
-        </header>
 
-        <div class="inventory-kpi-grid">
-          <div class="inventory-kpi-card">
-            <span class="inventory-kpi-card__label">
-              <span class="inventory-kpi-card__icon"><i class="pi pi-arrow-right-arrow-left" aria-hidden="true"></i></span>
-              {{ 'warehouseTransfers.list.totalTransfers' | translate }}
-            </span>
-            <span class="inventory-kpi-card__value">{{ kpis().total }}</span>
-          </div>
-        </div>
+      <his-inventory-list-page
+        [loading]="loading()"
+        [resultCount]="transfers().length"
+        [totalCount]="totalCount()"
+        [hasMore]="hasMore()"
+        [error]="loadError()"
+        [filterSummary]="filterSummary()"
+        [exportRequest]="exportRequest()"
+        (loadMore)="loadMore()"
+        (retry)="reload()"
+        (clearFilters)="clearFilters()"
+      >
+        <ng-container filters>
+            <p-iconfield class="warehouse-transfer-list__search">
+              <p-inputicon styleClass="pi pi-search" />
+              <input
+                pInputText
+                [placeholder]="'warehouseTransfers.list.searchPlaceholder' | translate"
+                [ngModel]="search()"
+                (ngModelChange)="onSearchChange($event)"
+                [ngModelOptions]="{ standalone: true }"
+              />
+            </p-iconfield>
 
-        <div class="warehouse-transfer-list__filters">
-          <p-iconfield class="warehouse-transfer-list__search">
-            <p-inputicon styleClass="pi pi-search" />
-            <input
-              pInputText
-              [placeholder]="'warehouseTransfers.list.searchPlaceholder' | translate"
-              [ngModel]="search()"
-              (ngModelChange)="onSearchChange($event)"
+            <p-select
+              [options]="warehouseOptions()"
+              optionLabel="name"
+              optionValue="id"
+              [ngModel]="warehouseId()"
+              (ngModelChange)="onWarehouseChange($event)"
               [ngModelOptions]="{ standalone: true }"
+              [placeholder]="'stockOverview.allWarehouses' | translate"
+              [showClear]="true"
             />
-          </p-iconfield>
+        </ng-container>
 
-          <p-select
-            [options]="warehouseOptions()"
-            optionLabel="name"
-            optionValue="id"
-            [ngModel]="warehouseId()"
-            (ngModelChange)="onWarehouseChange($event)"
-            [ngModelOptions]="{ standalone: true }"
-            [placeholder]="'stockOverview.allWarehouses' | translate"
-            [showClear]="true"
-          />
-        </div>
-
-        <div class="warehouse-transfer-list__card">
           <p-table [value]="transfers()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
             <ng-template #header>
               <tr>
@@ -102,7 +99,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
               </tr>
             </ng-template>
             <ng-template #body let-transfer>
-              <tr (click)="open(transfer)" class="warehouse-transfer-list__row">
+              <tr (click)="open(transfer)" hisInventoryClickableRow (rowActivate)="open(transfer)" class="warehouse-transfer-list__row">
                 <td>{{ transfer.number }}</td>
                 <td>{{ transfer.sourceWarehouseName | localizedName: transfer.sourceWarehouseArabicName }}</td>
                 <td>{{ transfer.destinationWarehouseName | localizedName: transfer.destinationWarehouseArabicName }}</td>
@@ -142,21 +139,9 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
               </tr>
             </ng-template>
           </p-table>
-        </div>
+      </his-inventory-list-page>
 
-        @if (hasMore()) {
-          <div class="warehouse-transfer-list__load-more">
-            <p-button
-              severity="secondary"
-              [outlined]="true"
-              [loading]="loading()"
-              [label]="'items.list.loadMore' | translate"
-              (onClick)="loadMore()"
-            />
-          </div>
-        }
-      </div>
-    </gl-app-shell-layout>
+      </his-inventory-page>
   `,
   styleUrl: './warehouse-transfer-list.page.scss',
 })
@@ -173,16 +158,48 @@ export class WarehouseTransferListPage {
   protected readonly warehouses = signal<Warehouse[]>([]);
   protected readonly loading = signal(false);
   protected readonly hasMore = signal(false);
+
+  /** How many rows match the filters in total, now that the API reports it. */
+  protected readonly totalCount = signal<number | undefined>(undefined);
+
+  /**
+   * A failed load in place of the table, with a retry. As a toast it vanished and left an
+   * empty table behind, which reads exactly like "there is nothing here".
+   */
+  protected readonly loadError = signal<string | null>(null);
+
+  /** What is narrowing the list, so a short list is explicable without re-reading each control. */
+  protected readonly filterSummary = computed(() => {
+    const chips: string[] = [];
+
+    if (this.search()) {
+      chips.push(`${this.translate.instant('common.search')}: ${this.search()}`);
+    }
+
+    const warehouseId = this.warehouseId();
+    if (warehouseId) {
+      const name = this.warehouses().find((w) => w.id === warehouseId)?.name;
+      chips.push(`${this.translate.instant('common.warehouse')}: ${name ?? warehouseId}`);
+    }
+
+    return chips;
+  });
+
   protected readonly search = signal('');
   protected readonly warehouseId = signal<string | null>(null);
   protected readonly voidingId = signal<string | null>(null);
 
   protected readonly warehouseOptions = computed(() => this.warehouses());
 
-  protected readonly kpis = computed(() => ({ total: this.transfers().length }));
-
   private readonly searchChanged = new Subject<string>();
   private nextCursor: string | null = null;
+
+  /** The same list and filters the page loads, for the frame's Export CSV. */
+  protected readonly exportRequest = computed<ListExportRequest>(() => ({
+    path: '/inventory/warehouse-transfers',
+    name: 'warehouse-transfers',
+    params: { warehouseId: this.warehouseId() ?? undefined, search: this.search() || undefined },
+  }));
 
   constructor() {
     this.warehouseService.list().subscribe((warehouses) => this.warehouses.set(warehouses));
@@ -238,7 +255,18 @@ export class WarehouseTransferListPage {
     });
   }
 
+  protected clearFilters(): void {
+    this.search.set('');
+    this.warehouseId.set(null);
+    this.load(true);
+  }
+
+  protected reload(): void {
+    this.load(true);
+  }
+
   private load(reset: boolean): void {
+    this.loadError.set(null);
     if (reset) {
       this.nextCursor = null;
       this.transfers.set([]);
@@ -251,10 +279,11 @@ export class WarehouseTransferListPage {
         this.transfers.update((current) => [...current, ...page.items]);
         this.nextCursor = page.nextCursor;
         this.hasMore.set(page.hasMore);
+        this.totalCount.set(page.totalCount);
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error(this.translate.instant('warehouseTransfers.list.loadError'));
+        this.loadError.set(this.translate.instant('warehouseTransfers.list.loadError'));
         this.loading.set(false);
       },
     });

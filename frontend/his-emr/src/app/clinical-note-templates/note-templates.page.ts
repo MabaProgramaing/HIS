@@ -1,34 +1,50 @@
+import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { InputTextModule } from 'primeng/inputtext';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { TextareaModule } from 'primeng/textarea';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import { CLINICAL_NOTE_TYPE_OPTIONS, ClinicalNoteType } from '../clinical-notes/clinical-note.models';
-import { ClinicalNoteTemplate, ClinicalNoteTemplateVersion } from './clinical-note-template.models';
+import {
+  ClinicalNoteFieldDefinition,
+  ClinicalNoteTemplate,
+  ClinicalNoteTemplateVersion,
+  SUPPORTED_FIELD_TYPES,
+} from './clinical-note-template.models';
 import { ClinicalNoteTemplateService } from './clinical-note-template.service';
 
+interface DesignerField {
+  id: string;
+  label: string;
+  type: string;
+  required: boolean;
+  optionsText: string;
+}
+
 /**
- * Admin catalog for clinical note templates. The chart's Clinical Notes tab only consumes
- * templates; this page is where they are created and where new field-definition versions
- * are published (the service's create/publishVersion endpoints had no UI before).
+ * Admin catalog for clinical note templates, with the field DESIGNER (spec §24): fields are
+ * composed as rows — label, type, required, choices — never as hand-typed JSON. The designer
+ * emits exactly the schema the Clinical Notes tab renders; publishing creates a new immutable
+ * version, and notes already written keep the version they were authored under.
  */
 @Component({
   selector: 'his-emr-note-templates-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [TranslatePipe, 
     AppShellLayoutComponent,
     ButtonComponent,
     InputComponent,
     ReactiveFormsModule,
+    FormsModule,
+    InputTextModule,
     CheckboxModule,
     SelectModule,
     TableModule,
     TagModule,
-    TextareaModule,
     EmrNavComponent,
   ],
   template: `
@@ -39,46 +55,46 @@ import { ClinicalNoteTemplateService } from './clinical-note-template.service';
 
       <div class="note-templates">
         <header class="note-templates__header">
-          <h1>Note Templates</h1>
+          <h1>{{ 'emr.s.noteTemplates' | translate }}</h1>
         </header>
 
         <div class="note-templates__grid">
           <section class="note-templates__card">
-            <h2 class="note-templates__card-title">New Template</h2>
+            <h2 class="note-templates__card-title">{{ 'emr.s.newTemplate' | translate }}</h2>
 
             <form [formGroup]="createForm" (ngSubmit)="create()" class="note-templates__form">
-              <gl-input label="Name" formControlName="name" [required]="true" placeholder="e.g. ED Triage SOAP" />
+              <gl-input [label]="'emr.s.name' | translate" formControlName="name" [required]="true" placeholder="e.g. ED Triage SOAP" />
 
               <label class="note-templates__field" for="note-template-type">
-                Note Type
+                {{ 'emr.s.noteType' | translate }}
                 <p-select inputId="note-template-type" formControlName="noteType" [options]="noteTypes" fluid />
               </label>
 
-              <gl-input label="Specialty" formControlName="specialty" placeholder="optional" />
-              <gl-input label="Department" formControlName="department" placeholder="optional" />
+              <gl-input [label]="'emr.s.specialty' | translate" formControlName="specialty" placeholder="optional" />
+              <gl-input [label]="'emr.s.department' | translate" formControlName="department" placeholder="optional" />
 
               <label class="note-templates__field note-templates__field--inline" for="note-template-cosign">
                 <p-checkbox inputId="note-template-cosign" [binary]="true" formControlName="requiresCosignature" />
-                Requires co-signature
+                {{ 'emr.s.requiresCoSignature' | translate }}
               </label>
 
               <div class="note-templates__form-actions">
-                <gl-button [loading]="creating()" [disabled]="createForm.invalid" (pressed)="create()">Create Template</gl-button>
+                <gl-button [loading]="creating()" [disabled]="createForm.invalid" (pressed)="create()">{{ 'emr.s.createTemplate' | translate }}</gl-button>
               </div>
             </form>
           </section>
 
           <section class="note-templates__card">
-            <h2 class="note-templates__card-title">Templates</h2>
+            <h2 class="note-templates__card-title">{{ 'emr.s.templates' | translate }}</h2>
 
             <p-table [value]="templates()" [loading]="loading()" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>Name</th>
-                  <th>Type</th>
-                  <th>Specialty</th>
-                  <th>Cosign</th>
-                  <th>Status</th>
+                  <th>{{ 'emr.s.name' | translate }}</th>
+                  <th>{{ 'emr.s.type' | translate }}</th>
+                  <th>{{ 'emr.s.specialty' | translate }}</th>
+                  <th>{{ 'emr.s.cosign' | translate }}</th>
+                  <th>{{ 'emr.s.status' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-template>
@@ -86,7 +102,7 @@ import { ClinicalNoteTemplateService } from './clinical-note-template.service';
                   <td>{{ template.name }}</td>
                   <td>{{ template.noteType }}</td>
                   <td>{{ template.specialty ?? '—' }}</td>
-                  <td>{{ template.requiresCosignature ? 'Yes' : 'No' }}</td>
+                  <td>{{ template.requiresCosignature ? ('emr.s.yes' | translate) : ('emr.s.no' | translate) }}</td>
                   <td><p-tag [severity]="template.isActive ? 'success' : 'secondary'" [value]="template.isActive ? 'Active' : 'Inactive'" /></td>
                 </tr>
               </ng-template>
@@ -102,37 +118,97 @@ import { ClinicalNoteTemplateService } from './clinical-note-template.service';
             <h2 class="note-templates__card-title">{{ template.name }} — Versions</h2>
 
             @if (loadingVersion()) {
-              <p class="note-templates__empty">Loading active version...</p>
+              <p class="note-templates__empty">{{ 'emr.s.loadingActiveVersion' | translate }}</p>
             } @else if (activeVersion(); as version) {
               <p class="note-templates__hint">
                 Active version {{ version.versionNumber }}, published {{ version.publishedAt.substring(0, 10) }}.
               </p>
               <pre class="note-templates__json">{{ formatJson(version.fieldDefinitionsJson) }}</pre>
             } @else {
-              <p class="note-templates__empty">No published version yet — the template is unusable until one is published.</p>
+              <p class="note-templates__empty">{{ 'emr.s.noPublishedVersionYetTheTemplateIsUnusableUn' | translate }}</p>
             }
 
-            <form [formGroup]="publishForm" (ngSubmit)="publish(template.id)" class="note-templates__form">
-              <label class="note-templates__field" for="note-template-fields">
-                New Version Field Definitions (JSON array)
-                <textarea
-                  pTextarea
-                  id="note-template-fields"
-                  class="note-templates__textarea"
-                  formControlName="fieldDefinitionsJson"
-                  rows="10"
-                  [placeholder]="fieldExample"
-                ></textarea>
-              </label>
-              <p class="note-templates__hint">
-                Supported field types: Text, Numeric, Date, Time, Dropdown (needs "options"), Checkbox, Radio (needs "options").
-              </p>
+            <div class="note-templates__designer">
+              <div class="note-templates__designer-head">
+                <h3>{{ 'emr.s.designTheNextVersion' | translate }}</h3>
+                @if (activeVersion()) {
+                  <gl-button variant="secondary" (pressed)="loadFromActive()">{{ 'emr.s.startFromTheActiveVersion' | translate }}</gl-button>
+                }
+                <gl-button variant="secondary" (pressed)="addField()">{{ 'emr.s.addField' | translate }}</gl-button>
+              </div>
+
+              @if (designerFields().length === 0) {
+                <p class="note-templates__empty">
+                  {{ 'emr.s.noFieldsYetAddFieldsOrStartFromTheActiveVers' | translate }}
+                </p>
+              }
+
+              @for (field of designerFields(); track $index; let index = $index) {
+                <div class="note-templates__designer-row">
+                  <span class="note-templates__designer-order">{{ index + 1 }}</span>
+
+                  <label class="note-templates__field">
+                    {{ 'emr.s.label' | translate }}
+                    <input
+                      pInputText
+                      [value]="field.label"
+                      (input)="patchField(index, { label: $any($event.target).value })"
+                      placeholder="e.g. Chief Complaint"
+                    />
+                  </label>
+
+                  <label class="note-templates__field" [for]="'designer-type-' + index">
+                    {{ 'emr.s.type' | translate }}
+                    <p-select
+                      [inputId]="'designer-type-' + index"
+                      [options]="fieldTypes"
+                      [ngModel]="field.type"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="patchField(index, { type: $event })"
+                    />
+                  </label>
+
+                  @if (needsOptions(field.type)) {
+                    <label class="note-templates__field note-templates__field--options">
+                      {{ 'emr.s.choicesCommaSeparated' | translate }}
+                      <input
+                        pInputText
+                        [value]="field.optionsText"
+                        (input)="patchField(index, { optionsText: $any($event.target).value })"
+                        placeholder="e.g. Mild, Moderate, Severe"
+                      />
+                    </label>
+                  }
+
+                  <label class="note-templates__field note-templates__field--inline" [for]="'designer-required-' + index">
+                    <p-checkbox
+                      [inputId]="'designer-required-' + index"
+                      [binary]="true"
+                      [ngModel]="field.required"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="patchField(index, { required: $event })"
+                    />
+                    {{ 'emr.s.required' | translate }}
+                  </label>
+
+                  <div class="note-templates__designer-actions">
+                    <gl-button variant="secondary" [disabled]="index === 0" (pressed)="moveField(index, -1)">↑</gl-button>
+                    <gl-button variant="secondary" [disabled]="index === designerFields().length - 1" (pressed)="moveField(index, 1)">↓</gl-button>
+                    <gl-button variant="secondary" (pressed)="removeField(index)">{{ 'emr.s.remove' | translate }}</gl-button>
+                  </div>
+                </div>
+              }
+
+              @if (designerError(); as error) {
+                <p class="note-templates__designer-error">{{ error }}</p>
+              }
+
               <div class="note-templates__form-actions">
-                <gl-button [loading]="publishing()" [disabled]="publishForm.invalid" (pressed)="publish(template.id)">
-                  Publish Version
+                <gl-button [loading]="publishing()" [disabled]="designerFields().length === 0" (pressed)="publish(template.id)">
+                  Publish version {{ (activeVersion()?.versionNumber ?? 0) + 1 }}
                 </gl-button>
               </div>
-            </form>
+            </div>
           </section>
         }
       </div>
@@ -145,8 +221,10 @@ export class NoteTemplatesPage {
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly noteTypes = CLINICAL_NOTE_TYPE_OPTIONS;
-  protected readonly fieldExample = '[{"id": "chiefComplaint", "label": "Chief Complaint", "type": "Text", "required": true}]';
+  protected readonly fieldTypes = SUPPORTED_FIELD_TYPES;
   protected readonly templates = signal<ClinicalNoteTemplate[]>([]);
+  protected readonly designerFields = signal<DesignerField[]>([]);
+  protected readonly designerError = signal<string | null>(null);
   protected readonly selectedTemplate = signal<ClinicalNoteTemplate | null>(null);
   protected readonly activeVersion = signal<ClinicalNoteTemplateVersion | null>(null);
   protected readonly loading = signal(false);
@@ -162,12 +240,58 @@ export class NoteTemplatesPage {
     requiresCosignature: [false],
   });
 
-  protected readonly publishForm = this.formBuilder.nonNullable.group({
-    fieldDefinitionsJson: ['', Validators.required],
-  });
-
   constructor() {
     this.load();
+  }
+
+  protected needsOptions(type: string): boolean {
+    return type === 'Dropdown' || type === 'Radio';
+  }
+
+  protected addField(): void {
+    this.designerFields.update((fields) => [...fields, { id: '', label: '', type: 'Text', required: false, optionsText: '' }]);
+  }
+
+  protected removeField(index: number): void {
+    this.designerFields.update((fields) => fields.filter((_, i) => i !== index));
+  }
+
+  protected moveField(index: number, delta: number): void {
+    this.designerFields.update((fields) => {
+      const next = [...fields];
+      const [moved] = next.splice(index, 1);
+      next.splice(index + delta, 0, moved);
+      return next;
+    });
+  }
+
+  protected patchField(index: number, patch: Partial<DesignerField>): void {
+    this.designerFields.update((fields) => fields.map((field, i) => (i === index ? { ...field, ...patch } : field)));
+  }
+
+  protected loadFromActive(): void {
+    const version = this.activeVersion();
+
+    if (!version) {
+      return;
+    }
+
+    try {
+      const parsed = JSON.parse(version.fieldDefinitionsJson) as ClinicalNoteFieldDefinition[];
+
+      this.designerFields.set(
+        (Array.isArray(parsed) ? parsed : []).map((field) => ({
+          id: field.id,
+          label: field.label,
+          type: field.type,
+          required: field.required,
+          optionsText: (field.options ?? []).join(', '),
+        })),
+      );
+      this.designerError.set(null);
+    } catch {
+      this.toastService.error('The active version could not be parsed.');
+    }
   }
 
   protected formatJson(json: string): string {
@@ -181,6 +305,8 @@ export class NoteTemplatesPage {
   protected select(template: ClinicalNoteTemplate): void {
     this.selectedTemplate.set(template);
     this.activeVersion.set(null);
+    this.designerFields.set([]);
+    this.designerError.set(null);
     this.loadingVersion.set(true);
 
     this.templateService.getActiveVersion(template.id).subscribe({
@@ -226,27 +352,18 @@ export class NoteTemplatesPage {
   }
 
   protected publish(templateId: string): void {
-    const json = this.publishForm.getRawValue().fieldDefinitionsJson;
+    const schema = this.buildSchema();
 
-    try {
-      const parsed = JSON.parse(json);
-
-      if (!Array.isArray(parsed)) {
-        this.toastService.error('Field definitions must be a JSON array.');
-        return;
-      }
-    } catch {
-      this.toastService.error('Field definitions are not valid JSON.');
+    if (schema === null) {
       return;
     }
 
     this.publishing.set(true);
 
-    this.templateService.publishVersion(templateId, json).subscribe({
+    this.templateService.publishVersion(templateId, JSON.stringify(schema)).subscribe({
       next: () => {
-        this.toastService.success('Version published.');
+        this.toastService.success('Version published — new notes from this template use it immediately.');
         this.publishing.set(false);
-        this.publishForm.reset();
         const template = this.selectedTemplate();
 
         if (template) {
@@ -254,10 +371,68 @@ export class NoteTemplatesPage {
         }
       },
       error: () => {
-        this.toastService.error('Failed to publish version.');
+        this.toastService.error('Failed to publish the version.');
         this.publishing.set(false);
       },
     });
+  }
+
+  /** Turns designer rows into the schema the notes tab consumes; returns null (with the reason shown) if a row is incomplete. */
+  private buildSchema(): ClinicalNoteFieldDefinition[] | null {
+    const fields = this.designerFields();
+    const usedIds = new Set<string>();
+    const schema: ClinicalNoteFieldDefinition[] = [];
+
+    for (const [index, field] of fields.entries()) {
+      const label = field.label.trim();
+
+      if (!label) {
+        this.designerError.set(`Field ${index + 1} needs a label.`);
+        return null;
+      }
+
+      let id = field.id || this.deriveId(label);
+
+      while (usedIds.has(id)) {
+        id = `${id}2`;
+      }
+
+      usedIds.add(id);
+
+      const options = field.optionsText
+        .split(',')
+        .map((option) => option.trim())
+        .filter(Boolean);
+
+      if (this.needsOptions(field.type) && options.length < 2) {
+        this.designerError.set(`'${label}' (${field.type}) needs at least two comma-separated choices.`);
+        return null;
+      }
+
+      schema.push({
+        id,
+        label,
+        type: field.type,
+        required: field.required,
+        ...(this.needsOptions(field.type) ? { options } : {}),
+      });
+    }
+
+    this.designerError.set(null);
+    return schema;
+  }
+
+  private deriveId(label: string): string {
+    const words = label
+      .replace(/[^\p{L}\p{N} ]/gu, '')
+      .split(/\s+/)
+      .filter(Boolean);
+
+    const id = words
+      .map((word, i) => (i === 0 ? word.toLowerCase() : word[0].toUpperCase() + word.slice(1).toLowerCase()))
+      .join('');
+
+    return id || 'field';
   }
 
   private load(): void {
