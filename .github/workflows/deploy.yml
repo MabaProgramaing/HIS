@@ -157,10 +157,7 @@ jobs:
               fi
               sleep 5
             done
-            # What the migration scripts did, in the deploy log (HIS-102). All of them are applied
-            # unconditionally and always have been -- there is no gate to skip them, so an image can
-            # never ship against a database that has not caught up. What was missing was the
-            # evidence: silent psql runs, and a log that could not answer "did anything migrate?"
+            # What the migration scripts did, in the deploy log (HIS-102).
             migration_count() {
               docker compose exec -T postgres psql -tAq -U greenland -d greenland_his \
                 -c 'select count(*) from "__EFMigrationsHistory"' 2>/dev/null || echo "?"
@@ -183,27 +180,48 @@ jobs:
               fi
             }
 
+            # Each link's own adopt-baseline-N.sql DELETEs the rows it squashes (HIS-135/141), so once
+            # a database has been carried past a link, that link's migrate-*-idempotent.sql guards --
+            # which only check "is this specific old migration id present?" -- go permanently stale:
+            # the id they check for is gone forever, so they try to re-run CREATE TABLE against a
+            # schema that already has it (2026-09-23 incident: crash-looped on a fresh deploy that had
+            # already been carried through Baseline3). A link is only safe to (re-)run on a database
+            # that has not yet reached its target baseline. The comparison is done in SQL, not bash
+            # string ops, because migration ids are timestamp-prefixed and text ">=" sorts them
+            # correctly, and this avoids depending on which shell appleboy/ssh-action invokes.
+            reached() {
+              docker compose exec -T postgres psql -tAq -U greenland -d greenland_his \
+                -c "select exists(select 1 from \"__EFMigrationsHistory\" where \"MigrationId\" >= '$1')" 2>/dev/null || echo "f"
+            }
+            run_link() {
+              target="$1"; shift
+              if [ "$(reached "${target}")" = "t" ]; then
+                echo "SKIP: already at or past ${target}"
+              else
+                for script in "$@"; do
+                  apply "${script}"
+                done
+              fi
+            }
+
             # Link 1 (HIS-060): the 188 legacy migrations -> Baseline.
-            apply deploy/migrate-legacy-idempotent.sql
-            apply deploy/adopt-baseline.sql
+            run_link "20260920173243_Baseline" deploy/migrate-legacy-idempotent.sql deploy/adopt-baseline.sql
             # Link 2 (HIS-134): Baseline + Phase 15's 29 -> Baseline2.
-            apply deploy/migrate-baseline-1-idempotent.sql
-            apply deploy/adopt-baseline-2.sql
+            run_link "20260922012142_Baseline2" deploy/migrate-baseline-1-idempotent.sql deploy/adopt-baseline-2.sql
             # Link 3 (HIS-141): Baseline2 + Phase 16's 11 -> Baseline3.
-            apply deploy/migrate-baseline-2-idempotent.sql
-            apply deploy/adopt-baseline-3.sql
+
+            run_link "20260922175616_Baseline3" deploy/migrate-baseline-2-idempotent.sql deploy/adopt-baseline-3.sql
+
             # Link 4 (HIS-173): Baseline3, the 7 after it, and one dated BEFORE it -> Baseline4.
             # That last one is why this link also fixed a defect: 20260913234330 sorted ahead of
             # Baseline3, so on an empty database EF ran it first against a schema that did not exist
             # yet and no fresh database could be built at all.
-            apply deploy/migrate-baseline-3-idempotent.sql
-            apply deploy/adopt-baseline-4.sql
+            run_link "20260922175616_Baseline4" deploy/migrate-baseline-3-idempotent.sql deploy/adopt-baseline-4.sql
+
             # Link 5 (HIS-229): Baseline4 and the 6 after it -> Baseline5. The routine squash: no
             # schema change and no defect fixed, run because the folder had reached 75.9 % of the
             # compile budget and the next migration would have crossed the 500,000-line guard.
-            apply deploy/migrate-baseline-4-idempotent.sql
-            apply deploy/adopt-baseline-5.sql
-
+            run_link "20260922175616_Baseline5" deploy/migrate-baseline-4-idempotent.sql deploy/adopt-baseline-5.sql
             after_count="$(migration_count)"
             after_last="$(last_migration)"
             echo "MIGRATIONS AFTER: count=${after_count} last=${after_last:-none}"
