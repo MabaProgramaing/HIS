@@ -5,6 +5,17 @@ import 'package:flutter/material.dart';
 /// outlines, the dark scheme -- is derived rather than hand-picked.
 const seedColor = Color(0xFF1F5E5B);
 
+/// The designs name three states and the fill/ink pair each uses. They are taken literally rather
+/// than approximated from the generated scheme, whose primaryContainer for this seed is a far
+/// brighter cyan than anything the designs draw.
+const shiftFill = Color(0xFFD3E5E3);
+const shiftInk = Color(0xFF12403E);
+
+/// Amber is "this is about to become a problem"; red is reserved for "you are blocked right now".
+/// A licence with days left on it is the former.
+const warningFill = Color(0xFFFCEFD6);
+const warningInk = Color(0xFF7A4A0F);
+
 ThemeData buildTheme(Brightness brightness) {
   final scheme = ColorScheme.fromSeed(
     seedColor: seedColor,

@@ -52,13 +52,74 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String homeGreeting(String name) {
-    return 'أهلاً، $name';
+  String get languageToggle => 'EN';
+
+  @override
+  String get greetingMorning => 'صباح الخير';
+
+  @override
+  String get greetingEvening => 'مساء الخير';
+
+  @override
+  String get nextShift => 'مناوبتي القادمة';
+
+  @override
+  String get noUpcomingShift => 'لا توجد مناوبة قادمة على جدول منشور.';
+
+  @override
+  String get dayToday => 'اليوم';
+
+  @override
+  String get dayTomorrow => 'غدًا';
+
+  @override
+  String shiftLength(String hours) {
+    return '$hours ساعة';
   }
 
   @override
-  String get homePlaceholder => 'الشاشات تُبنى في المرحلة القادمة.';
+  String get leaveBalance => 'رصيد الإجازة';
 
   @override
-  String get languageToggle => 'EN';
+  String get daysUnit => 'يومًا';
+
+  @override
+  String get noLeaveBalance => 'لا يوجد رصيد مسجَّل';
+
+  @override
+  String credentialExpiresIn(String name, int days) {
+    return '$name ينتهي بعد $days يومًا';
+  }
+
+  @override
+  String credentialExpiresToday(String name) {
+    return '$name ينتهي اليوم';
+  }
+
+  @override
+  String get credentialExpiryConsequence =>
+      'بعد انتهائه تسقط مناوباتك من مجمّع التغطية.';
+
+  @override
+  String get credentialProfessionalLicense => 'الترخيص المهني';
+
+  @override
+  String get credentialGeneric => 'الاعتماد';
+
+  @override
+  String get payslips => 'قسيمة الراتب';
+
+  @override
+  String get payslipsNone => 'لا توجد قسائم بعد';
+
+  @override
+  String payslipsCount(int count) {
+    return '$count قسيمة';
+  }
+
+  @override
+  String get loadFailed => 'تعذّر تحميل بياناتك.';
+
+  @override
+  String get retry => 'إعادة المحاولة';
 }

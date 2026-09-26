@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/auth/auth_controller.dart';
 import '../../core/config/locale_controller.dart';
+import '../../app/theme.dart';
 import '../../l10n/app_localizations.dart';
+import 'ess_models.dart';
+import 'home_controller.dart';
 
-/// The signed-in shell. Phase 2 replaces this body with the four self-service
-/// tasks; what it proves today is that a real session survives and can be ended.
+/// The four things worth opening a phone for: the next shift, the balance, a credential about to
+/// lapse, and the payslip. Everything the web app carries that is settings, policy or reporting
+/// stays on the web app.
 class HomePage extends ConsumerWidget {
   static const path = '/';
 
@@ -15,16 +20,14 @@ class HomePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final session = ref.watch(authControllerProvider).valueOrNull;
+    final home = ref.watch(essHomeProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.appTitle),
         actions: [
           TextButton(
-            onPressed: () =>
-                ref.read(localeControllerProvider.notifier).toggle(),
+            onPressed: () => ref.read(localeControllerProvider.notifier).toggle(),
             child: Text(l10n.languageToggle),
           ),
           IconButton(
@@ -34,24 +37,293 @@ class HomePage extends ConsumerWidget {
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
+      body: RefreshIndicator(
+        onRefresh: () => ref.refresh(essHomeProvider.future),
+        child: home.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, __) => _ErrorState(onRetry: () => ref.invalidate(essHomeProvider)),
+          data: (data) => _HomeBody(data: data),
+        ),
+      ),
+    );
+  }
+}
+
+class _ErrorState extends StatelessWidget {
+  const _ErrorState({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
+    // Scrollable so the pull-to-refresh above it still works when the body is this short.
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
+      children: [
+        Text(l10n.loadFailed, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 16),
+        Center(child: OutlinedButton(onPressed: onRetry, child: Text(l10n.retry))),
+      ],
+    );
+  }
+}
+
+class _HomeBody extends StatelessWidget {
+  const _HomeBody({required this.data});
+
+  final EssHome data;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final language = Localizations.localeOf(context).languageCode;
+    final now = DateTime.now();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      children: [
+        Text(
+          isMorning(now) ? l10n.greetingMorning : l10n.greetingEvening,
+          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
+        Text(
+          data.profile.displayName(language),
+          style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 20),
+        _NextShiftCard(shift: data.nextShift),
+        const SizedBox(height: 12),
+        _LeaveBalanceCard(balance: data.leave),
+        if (data.expiringCredential != null) ...[
+          const SizedBox(height: 12),
+          _CredentialWarning(credential: data.expiringCredential!, now: now),
+        ],
+        const SizedBox(height: 12),
+        _PayslipTile(count: data.payslipCount),
+      ],
+    );
+  }
+}
+
+class _NextShiftCard extends StatelessWidget {
+  const _NextShiftCard({required this.shift});
+
+  final NextShift? shift;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      color: shiftFill,
+      child: Padding(
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              l10n.homeGreeting(session?.username ?? ''),
-              style: theme.textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.w700),
+              l10n.nextShift,
+              style: theme.textTheme.labelLarge?.copyWith(color: shiftInk),
             ),
             const SizedBox(height: 8),
-            Text(
-              l10n.homePlaceholder,
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            if (shift == null)
+              Text(
+                l10n.noUpcomingShift,
+                style: theme.textTheme.bodyMedium?.copyWith(color: shiftInk),
+              )
+            else ...[
+              Text(
+                _headline(context, shift!.entry),
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: shiftInk,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                _subtitle(context, shift!),
+                style: theme.textTheme.bodyMedium?.copyWith(color: shiftInk),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _headline(BuildContext context, RosterEntry entry) {
+    final l10n = AppLocalizations.of(context)!;
+    final language = Localizations.localeOf(context).toString();
+    final now = DateTime.now();
+    final days = entry.date.difference(DateTime(now.year, now.month, now.day)).inDays;
+
+    final day = switch (days) {
+      0 => l10n.dayToday,
+      1 => l10n.dayTomorrow,
+      _ => westernDigits(DateFormat.MMMEd(language).format(entry.date)),
+    };
+
+    final times = _times(entry);
+    return times == null ? day : '$day  $times';
+  }
+
+  String? _times(RosterEntry entry) {
+    if (entry.start == null || entry.end == null) return null;
+    return ltrIsolate('${formatTimeOfDay(entry.start!)} — ${formatTimeOfDay(entry.end!)}');
+  }
+
+  String _subtitle(BuildContext context, NextShift shift) {
+    final l10n = AppLocalizations.of(context)!;
+    final length = shift.entry.length;
+    // The translated length leads so an Arabic line starts on a translated word rather than on a
+    // Latin unit name; each Latin run is isolated so bidi cannot take it apart.
+    final parts = [
+      if (length != null) l10n.shiftLength(_hours(length)),
+      if (shift.entry.shiftName.isNotEmpty) ltrIsolate(shift.entry.shiftName),
+      if (shift.unitName.isNotEmpty) ltrIsolate(shift.unitName),
+    ];
+    return parts.join(' · ');
+  }
+
+  /// 12h prints as "12", 7h30 as "7.5" -- a trailing ".0" on a whole number reads like a defect.
+  String _hours(Duration length) {
+    final hours = length.inMinutes / 60;
+    return hours == hours.roundToDouble()
+        ? hours.toStringAsFixed(0)
+        : hours.toStringAsFixed(1);
+  }
+}
+
+class _LeaveBalanceCard extends StatelessWidget {
+  const _LeaveBalanceCard({required this.balance});
+
+  final LeaveBalance? balance;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l10n.leaveBalance, style: theme.textTheme.labelLarge),
+                  const SizedBox(height: 2),
+                  Text(
+                    balance?.leaveTypeName.isNotEmpty == true
+                        ? balance!.leaveTypeName
+                        : l10n.noLeaveBalance,
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+            if (balance != null)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    _days(balance!.remainingDays),
+                    style: theme.textTheme.displaySmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(l10n.daysUnit, style: theme.textTheme.bodySmall),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _days(double value) =>
+      value == value.roundToDouble() ? value.toStringAsFixed(0) : value.toStringAsFixed(1);
+}
+
+class _CredentialWarning extends StatelessWidget {
+  const _CredentialWarning({required this.credential, required this.now});
+
+  final EmployeeCredential credential;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final days = credential.daysUntilExpiry(now) ?? 0;
+    final name = switch (credential.category) {
+      'ProfessionalLicense' => l10n.credentialProfessionalLicense,
+      _ => l10n.credentialGeneric,
+    };
+
+    return Card(
+      margin: EdgeInsets.zero,
+      color: warningFill,
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.warning_amber_rounded, color: warningInk),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    days == 0 ? l10n.credentialExpiresToday(name) : l10n.credentialExpiresIn(name, days),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: warningInk,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n.credentialExpiryConsequence,
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: warningInk),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _PayslipTile extends StatelessWidget {
+  const _PayslipTile({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        leading: const Icon(Icons.receipt_long_outlined),
+        title: Text(l10n.payslips),
+        subtitle: Text(count == 0 ? l10n.payslipsNone : l10n.payslipsCount(count)),
       ),
     );
   }

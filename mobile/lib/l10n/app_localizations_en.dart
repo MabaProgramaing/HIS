@@ -53,13 +53,74 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String homeGreeting(String name) {
-    return 'Hello, $name';
+  String get languageToggle => 'عربي';
+
+  @override
+  String get greetingMorning => 'Good morning';
+
+  @override
+  String get greetingEvening => 'Good evening';
+
+  @override
+  String get nextShift => 'My next shift';
+
+  @override
+  String get noUpcomingShift => 'No upcoming shift on a published roster.';
+
+  @override
+  String get dayToday => 'Today';
+
+  @override
+  String get dayTomorrow => 'Tomorrow';
+
+  @override
+  String shiftLength(String hours) {
+    return '$hours hours';
   }
 
   @override
-  String get homePlaceholder => 'The screens are built in the next phase.';
+  String get leaveBalance => 'Leave balance';
 
   @override
-  String get languageToggle => 'عربي';
+  String get daysUnit => 'days';
+
+  @override
+  String get noLeaveBalance => 'No balance on record';
+
+  @override
+  String credentialExpiresIn(String name, int days) {
+    return '$name expires in $days days';
+  }
+
+  @override
+  String credentialExpiresToday(String name) {
+    return '$name expires today';
+  }
+
+  @override
+  String get credentialExpiryConsequence =>
+      'Once it lapses your shifts drop out of the staffing pool.';
+
+  @override
+  String get credentialProfessionalLicense => 'Professional licence';
+
+  @override
+  String get credentialGeneric => 'Credential';
+
+  @override
+  String get payslips => 'Payslip';
+
+  @override
+  String get payslipsNone => 'None yet';
+
+  @override
+  String payslipsCount(int count) {
+    return '$count available';
+  }
+
+  @override
+  String get loadFailed => 'Could not load your details.';
+
+  @override
+  String get retry => 'Try again';
 }

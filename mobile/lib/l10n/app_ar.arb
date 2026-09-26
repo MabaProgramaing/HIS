@@ -23,19 +23,65 @@
   "networkFailed": "تعذّر الوصول إلى الخادم. تحقّق من اتصالك.",
   "@networkFailed": { "description": "Shown when the request never reached the API" },
   "mfaNotSupportedYet": "هذا الحساب يتطلّب رمز تحقّق ثنائي، وهو غير مدعوم في التطبيق بعد. استخدم موقع الويب.",
-  "@mfaNotSupportedYet": { "description": "Shown when the API answers that the account needs an MFA step the app cannot complete yet" },
+  "@mfaNotSupportedYet": { "description": "Shown when the API says the account needs an MFA step the app cannot complete yet" },
   "tooManyAttempts": "محاولات كثيرة. أعد المحاولة بعد {seconds} ثانية.",
   "@tooManyAttempts": {
     "description": "Shown when the API rate-limits the sign-in attempt",
     "placeholders": { "seconds": { "type": "int" } }
   },
-  "homeGreeting": "أهلاً، {name}",
-  "@homeGreeting": {
-    "description": "Greeting on the home screen",
+  "languageToggle": "EN",
+  "@languageToggle": { "description": "Label of the button that switches to the other language" },
+
+  "greetingMorning": "صباح الخير",
+  "@greetingMorning": { "description": "Greeting above the employee's name before noon" },
+  "greetingEvening": "مساء الخير",
+  "@greetingEvening": { "description": "Greeting above the employee's name from noon onwards" },
+  "nextShift": "مناوبتي القادمة",
+  "@nextShift": { "description": "Heading of the next-shift card" },
+  "noUpcomingShift": "لا توجد مناوبة قادمة على جدول منشور.",
+  "@noUpcomingShift": { "description": "Shown when no published roster has a future shift for this employee" },
+  "dayToday": "اليوم",
+  "@dayToday": { "description": "Date label when the shift is today" },
+  "dayTomorrow": "غدًا",
+  "@dayTomorrow": { "description": "Date label when the shift is tomorrow" },
+  "shiftLength": "{hours} ساعة",
+  "@shiftLength": {
+    "description": "How long the shift runs",
+    "placeholders": { "hours": { "type": "String" } }
+  },
+  "leaveBalance": "رصيد الإجازة",
+  "@leaveBalance": { "description": "Label of the leave balance figure" },
+  "daysUnit": "يومًا",
+  "@daysUnit": { "description": "Unit under the leave balance figure" },
+  "noLeaveBalance": "لا يوجد رصيد مسجَّل",
+  "@noLeaveBalance": { "description": "Shown when no leave balance row exists for this employee" },
+  "credentialExpiresIn": "{name} ينتهي بعد {days} يومًا",
+  "@credentialExpiresIn": {
+    "description": "Warning headline for a credential approaching its expiry",
+    "placeholders": { "name": { "type": "String" }, "days": { "type": "int" } }
+  },
+  "credentialExpiresToday": "{name} ينتهي اليوم",
+  "@credentialExpiresToday": {
+    "description": "Warning headline when the credential expires today",
     "placeholders": { "name": { "type": "String" } }
   },
-  "homePlaceholder": "الشاشات تُبنى في المرحلة القادمة.",
-  "@homePlaceholder": { "description": "Placeholder body on the home screen while later phases are unbuilt" },
-  "languageToggle": "EN",
-  "@languageToggle": { "description": "Label of the button that switches to the other language" }
+  "credentialExpiryConsequence": "بعد انتهائه تسقط مناوباتك من مجمّع التغطية.",
+  "@credentialExpiryConsequence": { "description": "What actually happens when the credential lapses" },
+  "credentialProfessionalLicense": "الترخيص المهني",
+  "@credentialProfessionalLicense": { "description": "Name for a ProfessionalLicense credential" },
+  "credentialGeneric": "الاعتماد",
+  "@credentialGeneric": { "description": "Fallback name for a credential category with no translation yet" },
+  "payslips": "قسيمة الراتب",
+  "@payslips": { "description": "Payslip tile label" },
+  "payslipsNone": "لا توجد قسائم بعد",
+  "@payslipsNone": { "description": "Payslip tile subtitle when the employee has none" },
+  "payslipsCount": "{count} قسيمة",
+  "@payslipsCount": {
+    "description": "Payslip tile subtitle with how many exist",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "loadFailed": "تعذّر تحميل بياناتك.",
+  "@loadFailed": { "description": "Shown when the home screen's requests fail" },
+  "retry": "إعادة المحاولة",
+  "@retry": { "description": "Retry button on the error state" }
 }

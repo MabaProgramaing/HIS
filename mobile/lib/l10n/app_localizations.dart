@@ -164,7 +164,7 @@ abstract class AppLocalizations {
   /// **'تعذّر الوصول إلى الخادم. تحقّق من اتصالك.'**
   String get networkFailed;
 
-  /// Shown when the API answers that the account needs an MFA step the app cannot complete yet
+  /// Shown when the API says the account needs an MFA step the app cannot complete yet
   ///
   /// In ar, this message translates to:
   /// **'هذا الحساب يتطلّب رمز تحقّق ثنائي، وهو غير مدعوم في التطبيق بعد. استخدم موقع الويب.'**
@@ -176,23 +176,131 @@ abstract class AppLocalizations {
   /// **'محاولات كثيرة. أعد المحاولة بعد {seconds} ثانية.'**
   String tooManyAttempts(int seconds);
 
-  /// Greeting on the home screen
-  ///
-  /// In ar, this message translates to:
-  /// **'أهلاً، {name}'**
-  String homeGreeting(String name);
-
-  /// Placeholder body on the home screen while later phases are unbuilt
-  ///
-  /// In ar, this message translates to:
-  /// **'الشاشات تُبنى في المرحلة القادمة.'**
-  String get homePlaceholder;
-
   /// Label of the button that switches to the other language
   ///
   /// In ar, this message translates to:
   /// **'EN'**
   String get languageToggle;
+
+  /// Greeting above the employee's name before noon
+  ///
+  /// In ar, this message translates to:
+  /// **'صباح الخير'**
+  String get greetingMorning;
+
+  /// Greeting above the employee's name from noon onwards
+  ///
+  /// In ar, this message translates to:
+  /// **'مساء الخير'**
+  String get greetingEvening;
+
+  /// Heading of the next-shift card
+  ///
+  /// In ar, this message translates to:
+  /// **'مناوبتي القادمة'**
+  String get nextShift;
+
+  /// Shown when no published roster has a future shift for this employee
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد مناوبة قادمة على جدول منشور.'**
+  String get noUpcomingShift;
+
+  /// Date label when the shift is today
+  ///
+  /// In ar, this message translates to:
+  /// **'اليوم'**
+  String get dayToday;
+
+  /// Date label when the shift is tomorrow
+  ///
+  /// In ar, this message translates to:
+  /// **'غدًا'**
+  String get dayTomorrow;
+
+  /// How long the shift runs
+  ///
+  /// In ar, this message translates to:
+  /// **'{hours} ساعة'**
+  String shiftLength(String hours);
+
+  /// Label of the leave balance figure
+  ///
+  /// In ar, this message translates to:
+  /// **'رصيد الإجازة'**
+  String get leaveBalance;
+
+  /// Unit under the leave balance figure
+  ///
+  /// In ar, this message translates to:
+  /// **'يومًا'**
+  String get daysUnit;
+
+  /// Shown when no leave balance row exists for this employee
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد رصيد مسجَّل'**
+  String get noLeaveBalance;
+
+  /// Warning headline for a credential approaching its expiry
+  ///
+  /// In ar, this message translates to:
+  /// **'{name} ينتهي بعد {days} يومًا'**
+  String credentialExpiresIn(String name, int days);
+
+  /// Warning headline when the credential expires today
+  ///
+  /// In ar, this message translates to:
+  /// **'{name} ينتهي اليوم'**
+  String credentialExpiresToday(String name);
+
+  /// What actually happens when the credential lapses
+  ///
+  /// In ar, this message translates to:
+  /// **'بعد انتهائه تسقط مناوباتك من مجمّع التغطية.'**
+  String get credentialExpiryConsequence;
+
+  /// Name for a ProfessionalLicense credential
+  ///
+  /// In ar, this message translates to:
+  /// **'الترخيص المهني'**
+  String get credentialProfessionalLicense;
+
+  /// Fallback name for a credential category with no translation yet
+  ///
+  /// In ar, this message translates to:
+  /// **'الاعتماد'**
+  String get credentialGeneric;
+
+  /// Payslip tile label
+  ///
+  /// In ar, this message translates to:
+  /// **'قسيمة الراتب'**
+  String get payslips;
+
+  /// Payslip tile subtitle when the employee has none
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد قسائم بعد'**
+  String get payslipsNone;
+
+  /// Payslip tile subtitle with how many exist
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} قسيمة'**
+  String payslipsCount(int count);
+
+  /// Shown when the home screen's requests fail
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل بياناتك.'**
+  String get loadFailed;
+
+  /// Retry button on the error state
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة المحاولة'**
+  String get retry;
 }
 
 class _AppLocalizationsDelegate
