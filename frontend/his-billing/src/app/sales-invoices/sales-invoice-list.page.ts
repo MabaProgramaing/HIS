@@ -36,6 +36,8 @@ import { TaxService } from '../tax/tax.service';
 import { CustomerCreditNote, SalesInvoice, SalesInvoiceLine, SalesInvoiceStatus } from './sales-invoice.models';
 import { SalesInvoiceService } from './sales-invoice.service';
 import { CreditBreachService } from '../credit/credit-breach.service';
+import { PriceListService } from '../price-lists/price-list.service';
+import { PriceLookup } from '../shared/invoice-lines-editor.component';
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -102,6 +104,7 @@ function today(): string {
               [accounts]="accountOptions()"
               [taxCodes]="taxCodes()"
               [taxGroups]="taxGroups()"
+              [priceLookup]="priceLookup()"
               accountLabel="Revenue Account"
             />
 
@@ -330,6 +333,9 @@ export class SalesInvoiceListPage {
     description: [''],
   });
 
+  private readonly priceListService = inject(PriceListService);
+  protected readonly priceLookup = signal<PriceLookup | null>(null);
+
   protected readonly form = this.formBuilder.nonNullable.group({
     customerId: [null as string | null, Validators.required],
     fiscalPeriodId: [null as string | null, Validators.required],
@@ -370,6 +376,18 @@ export class SalesInvoiceListPage {
         takeUntilDestroyed(),
       )
       .subscribe((sets) => this.discountRuleSets.set(sets));
+
+    // Picking an item fills its price from the customer's price list for this date (spec §17-18).
+    this.form.valueChanges
+      .pipe(
+        map(() => this.form.getRawValue()),
+        map(({ customerId, invoiceDate }) => ({ customerId, date: invoiceDate })),
+        distinctUntilChanged((a, b) => a.customerId === b.customerId && a.date === b.date),
+        takeUntilDestroyed(),
+      )
+      .subscribe(({ customerId, date }) =>
+        this.priceLookup.set(customerId && ISO_DATE_PATTERN.test(date) ? this.priceListService.salesPriceLookup(customerId, date) : null),
+      );
   }
 
   protected assignSalesperson(invoice: SalesInvoice, salespersonId: string | null): void {

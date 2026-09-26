@@ -4,6 +4,7 @@ using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Billing.Numbering;
 using GreenLand.Domain.Entities.Billing;
+using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -142,6 +143,80 @@ public sealed class CreateDeliveryNoteCommandHandler(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success(note.Id);
+    }
+}
+
+// ---- Void ----------------------------------------------------------------------------------------
+
+/// <summary>
+/// Undoes a delivery that should not have been recorded -- wrong quantities, goods that never left (spec §16).
+/// Only a delivery not yet invoiced can be voided: once billed, the goods come back through a sales return
+/// instead, which also reverses the revenue. The stock goes back where it came from at the cost it shipped at
+/// (reversing the cost of sale), the order's delivered quantities fall back, and whatever is open again is
+/// re-reserved from Available stock, so the order is where it stood before the delivery.
+/// </summary>
+public sealed record VoidDeliveryNoteCommand(Guid Id) : ICommand<Result>, IRequirePermission
+{
+    public string PermissionCode => "billing:delivery-notes:write";
+}
+
+public sealed class VoidDeliveryNoteCommandHandler(
+    IUnitOfWork unitOfWork,
+    IApplicationDbContext dbContext,
+    IInventoryConcurrencyLock concurrencyLock,
+    IDocumentNumberGenerator documentNumberGenerator,
+    ICurrentUserService currentUser,
+    IDateTimeProvider clock)
+    : IRequestHandler<VoidDeliveryNoteCommand, Result>
+{
+    public async Task<Result> Handle(VoidDeliveryNoteCommand request, CancellationToken cancellationToken)
+    {
+        var note = await dbContext.DeliveryNotes.Include(n => n.Lines).FirstOrDefaultAsync(n => n.Id == request.Id, cancellationToken);
+
+        if (note is null)
+            return Result.Failure(Error.NotFound("DeliveryNote.NotFound", $"Delivery note '{request.Id}' was not found."));
+
+        var order = await dbContext.SalesOrders.Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == note.SalesOrderId, cancellationToken);
+
+        if (order is null)
+            return Result.Failure(Error.Validation("DeliveryNote.OrderMissing", "The delivery's sales order could not be found."));
+
+        var currency = await dbContext.Currencies.AsNoTracking().Where(c => c.IsBaseCurrency).Select(c => c.Code).FirstOrDefaultAsync(cancellationToken);
+
+        if (currency is null)
+            return Result.Failure(Error.Validation("DeliveryNote.NoBaseCurrency", "No base currency is configured yet."));
+
+        try
+        {
+            note.Void(clock.UtcNow);
+
+            foreach (var line in note.Lines)
+                order.ReverseDelivery(line.SalesOrderLineId, line.Quantity);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Result.Failure(Error.Validation("DeliveryNote.CannotVoid", ex.Message));
+        }
+
+        unitOfWork.Repository<DeliveryNote>().Update(note);
+        unitOfWork.Repository<SalesOrder>().Update(order);
+
+        var stock = new SalesOrderStock(dbContext, unitOfWork, concurrencyLock, documentNumberGenerator, currentUser, clock);
+
+        foreach (var line in note.Lines.OrderBy(l => l.ItemId))
+        {
+            var returned = await stock.ReturnToStockAsync(
+                line.ItemId, note.WarehouseId, note.Number, line.Quantity, InventoryReasonCodes.SalesDeliveryVoid, currency, cancellationToken);
+
+            if (returned.IsFailure)
+                return returned;
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await stock.ReserveOpenQuantitiesAsync(order, cancellationToken);
+
+        return Result.Success();
     }
 }
 

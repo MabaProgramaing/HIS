@@ -215,6 +215,14 @@ public sealed class InventoryCostToJournalHandler(
                     return null;
                 }
 
+                if (movement.ReasonCode == InventoryReasonCodes.SalesDelivery)
+                {
+                    // Goods sold to a customer: Dr Cost of Goods Sold / Cr Inventory (spec §26).
+                    var costOfSales = await CostOfSalesAccountAsync(facilityId, cancellationToken);
+
+                    return costOfSales is null ? null : (costOfSales.Value, asset.Value);
+                }
+
                 var purpose = movement.TransactionType switch
                 {
                     InventoryTransactionType.DisposalOut => InventoryPostingPurpose.WriteOffExpense,
@@ -229,6 +237,15 @@ public sealed class InventoryCostToJournalHandler(
 
             case InventoryCostDirection.Absorbed:
             {
+                // Goods a customer sent back (or a voided delivery) come back at the cost they shipped at,
+                // taking that cost back out of the cost of sales the delivery charged it to.
+                if (movement.ReasonCode is InventoryReasonCodes.SalesReturn or InventoryReasonCodes.SalesDeliveryVoid)
+                {
+                    var costOfSales = await CostOfSalesAccountAsync(facilityId, cancellationToken);
+
+                    return costOfSales is null ? null : (asset.Value, costOfSales.Value);
+                }
+
                 // Mostly the receiving leg of an internal move, where the general ledger has nothing
                 // to say. A count gain is the exception: stock appeared that the books did not have.
                 if (movement.TransactionType != InventoryTransactionType.PositiveAdjustment)
@@ -254,10 +271,19 @@ public sealed class InventoryCostToJournalHandler(
         InventoryCostDirection.Issued when movement.ReasonCode == InventoryReasonCodes.SupplierReturn => "returned to supplier",
         InventoryCostDirection.Issued when movement.TransactionType == InventoryTransactionType.DisposalOut => "written off",
         InventoryCostDirection.Issued when movement.TransactionType == InventoryTransactionType.NegativeAdjustment => "count loss",
+        InventoryCostDirection.Issued when movement.ReasonCode == InventoryReasonCodes.SalesDelivery => "sold",
         InventoryCostDirection.Issued => "issued",
         InventoryCostDirection.Absorbed when movement.TransactionType == InventoryTransactionType.PositiveAdjustment => "count gain",
+        InventoryCostDirection.Absorbed when movement.ReasonCode == InventoryReasonCodes.SalesReturn => "returned by customer",
+        InventoryCostDirection.Absorbed when movement.ReasonCode == InventoryReasonCodes.SalesDeliveryVoid => "delivery voided",
         _ => movement.Direction.ToString().ToLowerInvariant(),
     };
+
+    /// <summary>The Cost of Goods Sold account where one is mapped, otherwise Consumption Expense -- so a chart with no
+    /// COGS mapping keeps booking deliveries exactly as it did before the purpose existed.</summary>
+    private async Task<Guid?> CostOfSalesAccountAsync(Guid? facilityId, CancellationToken cancellationToken) =>
+        await AccountForAsync(InventoryPostingPurpose.CostOfGoodsSold, facilityId, cancellationToken)
+        ?? await AccountForAsync(InventoryPostingPurpose.ConsumptionExpense, facilityId, cancellationToken);
 
     /// <summary>A facility mapping wins over the central fallback, which is the row with no facility.</summary>
     private async Task<Guid?> AccountForAsync(

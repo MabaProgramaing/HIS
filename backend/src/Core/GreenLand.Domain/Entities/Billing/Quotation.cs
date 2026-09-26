@@ -1,8 +1,12 @@
+using GreenLand.Domain.Events.Billing;
+
 namespace GreenLand.Domain.Entities.Billing;
 
 /// <summary>Spec §16, §112: a quotation's life. <see cref="Superseded"/> is a revision replaced by a newer
 /// one (spec §16 "Quote Versions"); <see cref="Converted"/> is an accepted quotation a Sales Order was
-/// raised from -- kept apart from Accepted so the same quotation can never become two orders.</summary>
+/// raised from -- kept apart from Accepted so the same quotation can never become two orders.
+/// <see cref="PendingApproval"/> is a quotation sent while a quotation approval workflow is published: it reaches
+/// the customer (becomes Sent) only once approved (spec §16 "Quotation Approval").</summary>
 public enum QuotationStatus
 {
     Draft = 1,
@@ -13,6 +17,7 @@ public enum QuotationStatus
     Superseded = 6,
     Converted = 7,
     Cancelled = 8,
+    PendingApproval = 9,
 }
 
 /// <summary>
@@ -128,6 +133,29 @@ public sealed class Quotation : PricedSalesDocument
 
         Status = QuotationStatus.Sent;
         SentAt = sentAt;
+
+        AddDomainEvent(new QuotationSentDomainEvent(Id, Number, Revision, CustomerId, Total));
+    }
+
+    /// <summary>Holds a just-sent quotation back until the approval workflow decides -- it has not reached the
+    /// customer yet.</summary>
+    public void HoldForApproval()
+    {
+        if (Status != QuotationStatus.Sent)
+            throw new InvalidOperationException($"Only a quotation being sent can wait for approval (current: {Status}).");
+
+        Status = QuotationStatus.PendingApproval;
+        SentAt = null;
+    }
+
+    /// <summary>The approval workflow approved the quotation: it goes to the customer now.</summary>
+    public void ApproveSend(DateTimeOffset sentAt)
+    {
+        if (Status != QuotationStatus.PendingApproval)
+            throw new InvalidOperationException($"Only a quotation awaiting approval can be approved (current: {Status}).");
+
+        Status = QuotationStatus.Sent;
+        SentAt = sentAt;
     }
 
     /// <summary>The customer takes the offer. Refused once <see cref="ValidUntil"/> has passed -- prices
@@ -167,8 +195,8 @@ public sealed class Quotation : PricedSalesDocument
 
     public void Cancel(DateTimeOffset cancelledAt)
     {
-        if (Status is not (QuotationStatus.Draft or QuotationStatus.Sent))
-            throw new InvalidOperationException($"Only a Draft or Sent quotation can be cancelled (current: {Status}).");
+        if (Status is not (QuotationStatus.Draft or QuotationStatus.Sent or QuotationStatus.PendingApproval))
+            throw new InvalidOperationException($"Only a Draft, Sent or pending quotation can be cancelled (current: {Status}).");
 
         Status = QuotationStatus.Cancelled;
         ClosedAt = cancelledAt;

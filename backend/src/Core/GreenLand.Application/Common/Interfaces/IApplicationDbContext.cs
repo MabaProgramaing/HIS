@@ -787,6 +787,8 @@ public interface IApplicationDbContext
 
     DbSet<DeliveryNote> DeliveryNotes { get; }
 
+    DbSet<SalesReturn> SalesReturns { get; }
+
     DbSet<CustomerGroup> CustomerGroups { get; }
 
     DbSet<SalesTarget> SalesTargets { get; }

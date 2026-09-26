@@ -73,11 +73,12 @@ import { SalesOrderService } from './sales-order.service';
                   <td>{{ note.customerCode }} -- {{ note.customerName }}</td>
                   <td>{{ note.deliveryDate }}</td>
                   <td>{{ note.warehouseName }}</td>
-                  <td><p-tag [severity]="note.status === 'Invoiced' ? 'success' : 'info'" [value]="note.status" /></td>
+                  <td><p-tag [severity]="note.status === 'Invoiced' ? 'success' : note.status === 'Voided' ? 'danger' : 'info'" [value]="note.status" /></td>
                   <td>{{ note.salesInvoiceNumber ?? '--' }}</td>
                   <td class="inv-page__actions-col">
                     @if (note.status === 'Delivered') {
                       <p-button severity="success" [text]="true" label="Create Invoice" (onClick)="invoice(note)" />
+                      <p-button severity="danger" [text]="true" label="Void" (onClick)="voidNote(note)" />
                     }
                   </td>
                 </tr>
@@ -163,6 +164,27 @@ export class DeliveryNoteListPage {
 
         this.toastService.error(err?.error?.detail ?? 'Failed to create the invoice.');
       },
+    });
+  }
+
+  protected async voidNote(note: DeliveryNote): Promise<void> {
+    const confirmed = await this.confirmDialogService.confirm({
+      title: `Void ${note.number}?`,
+      message: 'The goods go back into stock at the cost they shipped at, and the order re-opens and re-reserves them. Only an uninvoiced delivery can be voided.',
+      confirmLabel: 'Void Delivery',
+      variant: 'danger',
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.service.voidDeliveryNote(note.id).subscribe({
+      next: () => {
+        this.toastService.success(`${note.number} voided.`);
+        this.load();
+      },
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to void the delivery.'),
     });
   }
 

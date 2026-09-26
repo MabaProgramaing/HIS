@@ -778,6 +778,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<DeliveryNote> DeliveryNotes => Set<DeliveryNote>();
 
+    public DbSet<SalesReturn> SalesReturns => Set<SalesReturn>();
+
     public DbSet<CustomerGroup> CustomerGroups => Set<CustomerGroup>();
 
     public DbSet<SalesTarget> SalesTargets => Set<SalesTarget>();

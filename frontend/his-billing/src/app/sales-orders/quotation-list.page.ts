@@ -20,6 +20,8 @@ import { Quotation, QuotationAction, QuotationStatus, PRICING_CHANGED_CODES } fr
 import { SalesDocumentLinesComponent } from './sales-document-lines.component';
 import { SalesOrderService } from './sales-order.service';
 import { SalesDocumentLookups, addDays, today, ISO_DATE_PATTERN } from './sales-document-lookups';
+import { PriceListService } from '../price-lists/price-list.service';
+import { PriceLookup } from '../shared/invoice-lines-editor.component';
 
 /**
  * Quotations (spec §16 "Quotations", "Quote Versions"): drafted with the same line editor and Discount Engine
@@ -80,6 +82,7 @@ import { SalesDocumentLookups, addDays, today, ISO_DATE_PATTERN } from './sales-
               [accounts]="lookups.accountOptions()"
               [taxCodes]="lookups.taxCodes()"
               [taxGroups]="lookups.taxGroups()"
+              [priceLookup]="priceLookup()"
               accountLabel="Revenue Account"
             />
 
@@ -139,6 +142,9 @@ import { SalesDocumentLookups, addDays, today, ISO_DATE_PATTERN } from './sales-
                         }
                         <p-button severity="secondary" [text]="true" label="Revise" (onClick)="revise(quotation)" />
                       }
+                      @case ('PendingApproval') {
+                        <p-button severity="danger" [text]="true" label="Cancel" (onClick)="change(quotation, 'cancel')" />
+                      }
                       @case ('Accepted') {
                         <p-button severity="success" [text]="true" label="Convert to Order" (onClick)="convert(quotation)" />
                       }
@@ -181,6 +187,9 @@ export class QuotationListPage {
   /** Where an order converted from a quotation ships its goods from. */
   protected readonly shipFromWarehouseId = signal<string | null>(null);
 
+  private readonly priceListService = inject(PriceListService);
+  protected readonly priceLookup = signal<PriceLookup | null>(null);
+
   protected readonly form = this.formBuilder.nonNullable.group({
     customerId: [null as string | null, Validators.required],
     quotationDate: [today(), [Validators.required, Validators.pattern(ISO_DATE_PATTERN)]],
@@ -204,11 +213,24 @@ export class QuotationListPage {
         takeUntilDestroyed(),
       )
       .subscribe((sets) => this.discountRuleSets.set(sets));
+
+    // Picking an item fills its price from the customer's price list for this date (spec §17-18).
+    this.form.valueChanges
+      .pipe(
+        map(() => this.form.getRawValue()),
+        map(({ customerId, quotationDate }) => ({ customerId, date: quotationDate })),
+        distinctUntilChanged((a, b) => a.customerId === b.customerId && a.date === b.date),
+        takeUntilDestroyed(),
+      )
+      .subscribe(({ customerId, date }) =>
+        this.priceLookup.set(customerId && ISO_DATE_PATTERN.test(date) ? this.priceListService.salesPriceLookup(customerId, date) : null),
+      );
   }
 
   protected statusSeverity(status: QuotationStatus): 'secondary' | 'success' | 'info' | 'warn' | 'danger' {
     if (status === 'Accepted' || status === 'Converted') return 'success';
     if (status === 'Sent') return 'info';
+    if (status === 'PendingApproval') return 'warn';
     if (status === 'Draft' || status === 'Superseded') return 'secondary';
     if (status === 'Expired') return 'warn';
     return 'danger';
