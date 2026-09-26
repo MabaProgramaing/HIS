@@ -72,7 +72,7 @@ public sealed class StartQuotationWorkflowHandler(
         if (quotation is null)
             return;
 
-        // The value and the deepest discount let a definition route on them (e.g. a manager above a threshold).
+        // The quotation value lets a definition route on it (e.g. a manager above a threshold).
         var contextJson = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string>
         {
             ["quotationId"] = sourceEntityId,

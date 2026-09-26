@@ -115,15 +115,8 @@ public sealed class CreateSalesReturnCommandHandler(
         var rounding = await RoundingRulesLoader.LoadAsync(dbContext, cancellationToken);
         var openTax = await TaxReversal.LoadOpenAsync(dbContext, invoiceEntryId, cancellationToken);
 
-        var journalEntry = JournalEntry.Create(
-            id => $"JE-{clock.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
-            request.FiscalPeriodId,
-            request.ReturnDate,
-            $"Sales return against invoice {invoice.Number}",
-            sourceType: "SalesReturn",
-            sourceId: invoice.Id);
-
         SalesReturn salesReturn;
+        JournalEntry journalEntry;
         var taxReversals = new List<TaxTransaction>();
 
         try
@@ -131,6 +124,14 @@ public sealed class CreateSalesReturnCommandHandler(
             salesReturn = SalesReturn.Create(
                 id => $"SR-{clock.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
                 invoice, request.FiscalPeriodId, request.ReturnDate, delivery?.WarehouseId, request.Notes);
+
+            journalEntry = JournalEntry.Create(
+                id => $"JE-{clock.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
+                request.FiscalPeriodId,
+                request.ReturnDate,
+                $"Sales return {salesReturn.Number} against invoice {invoice.Number}",
+                sourceType: "SalesReturn",
+                sourceId: salesReturn.Id);
 
             foreach (var input in request.Lines)
             {
