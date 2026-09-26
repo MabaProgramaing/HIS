@@ -1872,6 +1872,10 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -6113,6 +6117,10 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<Guid>("SupplierId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -6516,10 +6524,16 @@ namespace GreenLand.Persistence.Migrations
                         .HasPrecision(9, 4)
                         .HasColumnType("numeric(9,4)");
 
+                    b.Property<Guid?>("ReversesTaxTransactionId")
+                        .HasColumnType("uuid");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .HasColumnType("bytea");
+
+                    b.Property<int?>("SourceLineNumber")
+                        .HasColumnType("integer");
 
                     b.Property<Guid>("TaxAccountId")
                         .HasColumnType("uuid");
@@ -6549,6 +6563,8 @@ namespace GreenLand.Persistence.Migrations
                     b.HasIndex("FiscalPeriodId");
 
                     b.HasIndex("JournalEntryId");
+
+                    b.HasIndex("ReversesTaxTransactionId");
 
                     b.HasIndex("TaxAccountId");
 
@@ -40007,6 +40023,11 @@ namespace GreenLand.Persistence.Migrations
                         .HasForeignKey("JournalEntryId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("GreenLand.Domain.Entities.Billing.TaxTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("ReversesTaxTransactionId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("GreenLand.Domain.Entities.Billing.Account", null)
                         .WithMany()

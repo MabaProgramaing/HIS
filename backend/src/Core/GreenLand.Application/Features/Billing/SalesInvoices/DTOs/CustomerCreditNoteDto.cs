@@ -11,4 +11,5 @@ public sealed record CustomerCreditNoteDto(
     string? Description,
     decimal Amount,
     CustomerCreditNoteStatus Status,
-    Guid JournalEntryId);
+    Guid JournalEntryId,
+    decimal TaxAmount);

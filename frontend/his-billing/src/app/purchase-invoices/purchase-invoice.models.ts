@@ -129,6 +129,8 @@ export interface SupplierDebitNote {
   amount: number;
   status: SupplierDebitNoteStatus;
   journalEntryId: string;
+  /** The part of the amount that reverses input tax. */
+  taxAmount: number;
 }
 
 export interface CancelSupplierDebitNoteRequest {

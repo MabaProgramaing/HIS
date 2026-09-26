@@ -26,6 +26,12 @@ public sealed class CustomerCreditNote : AuditableEntity
 
     public decimal Amount { get; private set; }
 
+    /// <summary>The part of <see cref="Amount"/> that is tax taken back off the invoice (spec §11) -- the
+    /// rest reverses revenue/expense. Zero for notes issued before tax was reversed.</summary>
+    public decimal TaxAmount { get; private set; }
+
+    public decimal NetAmount => Amount - TaxAmount;
+
     public Guid JournalEntryId { get; private set; }
 
     public CustomerCreditNoteStatus Status { get; private set; }
@@ -42,7 +48,8 @@ public sealed class CustomerCreditNote : AuditableEntity
         DateOnly creditNoteDate,
         Guid journalEntryId,
         decimal amount,
-        string? description = null)
+        string? description = null,
+        decimal taxAmount = 0m)
     {
         ArgumentNullException.ThrowIfNull(numberFactory);
 
@@ -61,6 +68,9 @@ public sealed class CustomerCreditNote : AuditableEntity
         if (amount <= 0)
             throw new ArgumentOutOfRangeException(nameof(amount), "Credit note amount must be greater than zero.");
 
+        if (taxAmount < 0 || taxAmount > amount)
+            throw new ArgumentOutOfRangeException(nameof(taxAmount), "Tax must be between zero and the note's amount.");
+
         var creditNote = new CustomerCreditNote
         {
             CustomerId = customerId,
@@ -69,6 +79,7 @@ public sealed class CustomerCreditNote : AuditableEntity
             CreditNoteDate = creditNoteDate,
             Description = description?.Trim(),
             Amount = amount,
+            TaxAmount = taxAmount,
             JournalEntryId = journalEntryId,
             Status = CustomerCreditNoteStatus.Posted
         };

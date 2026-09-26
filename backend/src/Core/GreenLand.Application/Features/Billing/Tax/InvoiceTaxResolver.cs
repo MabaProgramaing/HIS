@@ -88,12 +88,20 @@ public sealed class InvoiceTaxResolver(IApplicationDbContext dbContext)
             if (taxAccountId is null)
                 return Result.Failure<IReadOnlyList<TaxTransaction>>(Error.Validation("InvoiceTax.NoTaxAccount", "The invoice has taxed lines but no tax account."));
 
-            // A zero-rated component has nothing to record -- TaxTransaction only holds real tax events.
-            foreach (var component in components.Where(c => c.TaxAmount > 0))
+            // A zero-rated component is recorded with its taxable amount so zero-rated supplies are reportable; a
+            // positive rate that rounds to nothing on a tiny amount has no tax event to record.
+            foreach (var component in components.Where(c => c.TaxAmount > 0 || (c.Rate == 0 && c.TaxableAmount > 0)))
             {
-                transactions.Add(TaxTransaction.Create(
-                    component.TaxCodeId, direction, transactionDate, component.TaxableAmount, component.Rate,
-                    fiscalPeriodId, journalEntryId, taxAccountId.Value, $"{documentNumber} line {line.LineNumber}", rounding.Tax));
+                var description = $"{documentNumber} line {line.LineNumber}";
+                var transaction = component.Rate == 0
+                    ? TaxTransaction.CreateZeroRated(
+                        component.TaxCodeId, direction, transactionDate, component.TaxableAmount, fiscalPeriodId, journalEntryId, taxAccountId.Value, description)
+                    : TaxTransaction.Create(
+                        component.TaxCodeId, direction, transactionDate, component.TaxableAmount, component.Rate,
+                        fiscalPeriodId, journalEntryId, taxAccountId.Value, description, rounding.Tax);
+
+                transaction.AttributeToLine(line.LineNumber);
+                transactions.Add(transaction);
             }
         }
 

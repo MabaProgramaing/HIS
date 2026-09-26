@@ -97,6 +97,8 @@ export interface CustomerCreditNote {
   amount: number;
   status: CustomerCreditNoteStatus;
   journalEntryId: string;
+  /** The part of the amount that reverses output tax. */
+  taxAmount: number;
 }
 
 export interface CancelCustomerCreditNoteRequest {

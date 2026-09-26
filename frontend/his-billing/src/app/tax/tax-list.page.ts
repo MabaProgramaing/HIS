@@ -192,6 +192,14 @@ function today(): string {
                 <span class="tax-page__stat-label">Net Tax Payable</span>
                 <span class="tax-page__stat-value">{{ summary()!.netTaxPayable | number: '1.2-2' }}</span>
               </div>
+              <div class="tax-page__stat">
+                <span class="tax-page__stat-label">Zero-rated Sales</span>
+                <span class="tax-page__stat-value">{{ summary()!.zeroRatedOutputTaxable | number: '1.2-2' }}</span>
+              </div>
+              <div class="tax-page__stat">
+                <span class="tax-page__stat-label">Zero-rated Purchases</span>
+                <span class="tax-page__stat-value">{{ summary()!.zeroRatedInputTaxable | number: '1.2-2' }}</span>
+              </div>
             </div>
           }
         </p-card>

@@ -154,6 +154,7 @@ function today(): string {
                     <th>Number</th>
                     <th>Date</th>
                     <th>Amount</th>
+                    <th>Of which tax</th>
                     <th>Status</th>
                     <th></th>
                   </tr>
@@ -164,6 +165,7 @@ function today(): string {
                       <td>{{ note.number }}</td>
                       <td>{{ note.debitNoteDate }}</td>
                       <td>{{ note.amount | number: '1.2-2' }}</td>
+                      <td>{{ note.taxAmount | number: '1.2-2' }}</td>
                       <td><p-tag [severity]="note.status === 'Posted' ? 'success' : 'danger'" [value]="note.status" /></td>
                       <td>
                         @if (note.status === 'Posted') {

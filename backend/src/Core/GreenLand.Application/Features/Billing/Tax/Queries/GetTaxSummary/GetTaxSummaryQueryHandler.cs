@@ -25,14 +25,20 @@ public sealed class GetTaxSummaryQueryHandler(IApplicationDbContext dbContext) :
         // A reversed entry (a voided invoice) takes its tax back out, the same way it does in the GL.
         var transactions = await dbContext.TaxTransactions.AsNoTracking()
             .Where(t => periodIdsInYearToDate.Contains(t.FiscalPeriodId))
-            .Join(dbContext.JournalEntries.AsNoTracking(), t => t.JournalEntryId, e => e.Id, (t, e) => new { t.Direction, t.TaxAmount, e.Status })
+            .Join(dbContext.JournalEntries.AsNoTracking(), t => t.JournalEntryId, e => e.Id, (t, e) => new { t.Direction, t.TaxAmount, t.TaxableAmount, t.RateApplied, e.Status })
             .Where(t => t.Status != JournalEntryStatus.Reversed)
-            .Select(t => new { t.Direction, t.TaxAmount })
+            .Select(t => new { t.Direction, t.TaxAmount, t.TaxableAmount, t.RateApplied })
             .ToListAsync(cancellationToken);
 
         var totalOutputTax = transactions.Where(t => t.Direction == TaxDirection.Output).Sum(t => t.TaxAmount);
         var totalInputTax = transactions.Where(t => t.Direction == TaxDirection.Input).Sum(t => t.TaxAmount);
 
-        return Result.Success(new TaxSummaryDto(totalOutputTax, totalInputTax, totalOutputTax - totalInputTax));
+        decimal Taxable(TaxDirection direction, bool zeroRatedOnly) =>
+            transactions.Where(t => t.Direction == direction && (!zeroRatedOnly || t.RateApplied == 0)).Sum(t => t.TaxableAmount);
+
+        return Result.Success(new TaxSummaryDto(
+            totalOutputTax, totalInputTax, totalOutputTax - totalInputTax,
+            Taxable(TaxDirection.Output, false), Taxable(TaxDirection.Input, false),
+            Taxable(TaxDirection.Output, true), Taxable(TaxDirection.Input, true)));
     }
 }

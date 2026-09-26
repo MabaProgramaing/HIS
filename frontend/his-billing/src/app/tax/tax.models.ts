@@ -30,6 +30,9 @@ export interface TaxTransaction {
   fiscalPeriodId: string;
   journalEntryId: string;
   description: string | null;
+  /** A credit/debit note or return taking tax back; its amounts are negative. */
+  isReversal: boolean;
+  sourceLineNumber: number | null;
 }
 
 export interface RecordTaxTransactionRequest {
@@ -47,6 +50,10 @@ export interface TaxSummary {
   totalOutputTax: number;
   totalInputTax: number;
   netTaxPayable: number;
+  totalOutputTaxable: number;
+  totalInputTaxable: number;
+  zeroRatedOutputTaxable: number;
+  zeroRatedInputTaxable: number;
 }
 
 export interface TaxGroupMember {
