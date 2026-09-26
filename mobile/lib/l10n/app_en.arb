@@ -1,0 +1,18 @@
+{
+  "@@locale": "en",
+  "appTitle": "Human Resources",
+  "signInTitle": "Sign in",
+  "signInSubtitle": "GreenLand Health Information System",
+  "username": "Username",
+  "password": "Password",
+  "signIn": "Sign in",
+  "signOut": "Sign out",
+  "usernameRequired": "Enter your username",
+  "passwordRequired": "Enter your password",
+  "signInFailed": "Could not sign in. Check your username and password.",
+  "networkFailed": "Could not reach the server. Check your connection.",
+  "mfaNotSupportedYet": "This account requires a two-factor code, which the app does not support yet. Use the web site.",
+  "homeGreeting": "Hello, {name}",
+  "homePlaceholder": "The screens are built in the next phase.",
+  "languageToggle": "عربي"
+}
