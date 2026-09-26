@@ -44,31 +44,29 @@ import { ReturnableInvoiceLine, SalesReturn, SalesReturnService } from './sales-
           </div>
 
           @if (returnable().length > 0) {
-            <table class="inv-page__lines">
-              <thead>
+            <p-table [value]="returnable()" dataKey="salesInvoiceLineId" styleClass="billing-table">
+              <ng-template #header>
                 <tr><th>#</th><th>Item / Description</th><th>Sold</th><th>Already Returned</th><th>Return Now</th></tr>
-              </thead>
-              <tbody>
-                @for (line of returnable(); track line.salesInvoiceLineId) {
-                  <tr>
-                    <td>{{ line.lineNumber }}</td>
-                    <td>{{ lineLabel(line) }}</td>
-                    <td>{{ line.quantity | number: '1.0-4' }}</td>
-                    <td>{{ line.returnedQuantity | number: '1.0-4' }}</td>
-                    <td>
-                      <gl-input
-                        [label]="'Quantity for line ' + line.lineNumber"
-                        type="number"
-                        [ngModel]="quantities()[line.salesInvoiceLineId] ?? ''"
-                        (ngModelChange)="setQuantity(line.salesInvoiceLineId, $event)"
-                        [disabled]="line.returnableQuantity <= 0"
-                        [errorMessage]="(quantities()[line.salesInvoiceLineId] ?? 0) > line.returnableQuantity ? 'At most ' + line.returnableQuantity : null"
-                      />
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+              </ng-template>
+              <ng-template #body let-line>
+                <tr>
+                  <td>{{ line.lineNumber }}</td>
+                  <td>{{ lineLabel(line) }}</td>
+                  <td>{{ line.quantity | number: '1.0-4' }}</td>
+                  <td>{{ line.returnedQuantity | number: '1.0-4' }}</td>
+                  <td>
+                    <gl-input
+                      [label]="'Quantity for line ' + line.lineNumber"
+                      type="number"
+                      [ngModel]="quantities()[line.salesInvoiceLineId] ?? ''"
+                      (ngModelChange)="setQuantity(line.salesInvoiceLineId, $event)"
+                      [disabled]="line.returnableQuantity <= 0"
+                      [errorMessage]="(quantities()[line.salesInvoiceLineId] ?? 0) > line.returnableQuantity ? 'At most ' + line.returnableQuantity : null"
+                    />
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
             <gl-input label="Notes" [ngModel]="notes()" (ngModelChange)="notes.set($event)" />
             <div class="inv-page__form-actions">
               <gl-button [loading]="saving()" [disabled]="!canSubmit()" (pressed)="submit()">Post Return</gl-button>
