@@ -20,7 +20,9 @@ the branch's build spec.
 > Line → Item → Invoice calculation order with a tax-before/after-discount switch. What still caps the
 > document side: no multi-currency on the invoice. Phase 3 (2026-09-25) added the Order-to-Cash documents
 > (Quotation → Sales Order → Reservation → Delivery Note → Sales Invoice). Phase 4 (same day) added Landed Cost
-> allocation (§131-132) against goods receipts. Treat the percentages below as real, not rounded up.
+> allocation (§131-132) against goods receipts. Batch 1 (2026-09-26) closed five smaller gaps: Credit Management
+> Engine, Rounding Engine, sensitive financial permissions + export permission, recurring journals, and the CEO/CFO
+> dashboard. Treat the percentages below as real, not rounded up.
 
 ---
 
@@ -35,7 +37,7 @@ the branch's build spec.
 | **Cost/Profit Centers** (§8-9) | 🟢 Done | `CostCenter`, `ProfitCenter` entities + controllers |
 | **Accounts Receivable** (§10-13) | 🟡 Partial | `Customer` (credit limit, terms, aging), `CustomerPayment` + allocation/refund/credit-application, `CustomerCreditNote`. `SalesInvoice` is multi-line (`SalesInvoiceLine`: Inventory `Item` or service description, qty, price, fixed/% discount or a picked discount rule, revenue account, tax code or group) plus an invoice-wide discount and optional `Contract`, priced by the Discount Engine; posting = Dr AR / Cr Revenue per account (net of discount) / Cr Output Tax + `TaxTransaction`s. `CustomerGroup` added for group discounts. **Remaining**: single-currency; credit notes don't reverse tax proportionally; discounts post net (no separate Sales Discount contra-revenue account) |
 | **Accounts Payable** (§14-15) | 🟡 Partial | `Supplier`, `SupplierPayment` + allocation/refund, `SupplierDebitNote`, supplier procurement status. `PurchaseInvoice` is multi-line the same way, with the same Discount Engine (supplier, contract, item, volume discounts); posting = Dr Expense/GRNI per account / Dr Input Tax / Cr AP + `TaxTransaction`s; GRNI linking repoints every line; 3-way match compares the net (pre-tax) total. **Remaining**: single-currency; debit notes don't reverse tax; matching is per invoice, not per line |
-| **Sales workflow (Quote→Order→Deliver→Invoice)** (§16-19, §126, §187) | 🟡 Mostly done | `Quotation` (Draft→Sent→Accepted/Rejected/Expired, numbered revisions → Superseded, Accepted→Converted), `SalesOrder` (Draft→Submitted→PendingApproval→Confirmed→Reserved→PartiallyDelivered→Delivered→Invoiced, Cancelled; status derived from per-line reserved/delivered/invoiced quantities), `DeliveryNote` (shipped vs ordered per line). All three share one priced line shape with `SalesInvoiceLine` (`PricedSalesLine` base) and are priced by the same Discount Engine. Confirmation creates Inventory's own hard `StockReservation`s (new type `SalesOrder`, per lot/location bucket, FEFO) moving stock Available→Reserved; deliveries issue from the reservation first, then Available, raising the normal inventory→GL cost bridge. "Invoice from Delivery" and "Direct Invoice" (services) draft a `SalesInvoice` through the same drafting path as a hand-keyed one, carrying price/discount choice/tax/account over (fixed discounts prorated to the part billed) and refusing when today's rules would price a line differently from what was agreed unless explicitly accepted; cancelling/voiding the invoice hands quantities back. Sales order approval uses the generic Workflow engine exactly as purchase orders do (definition `billing-sales-order-approval`, optional). On Hand/Reserved/Available/Incoming query. Pages: Quotations, Sales Orders, Delivery Notes. **Remaining**: no credit-limit check at order confirmation (still only at invoice posting), no quotation approval workflow, no delivery-note void / sales returns, delivered goods cost to the Consumption Expense posting map (no distinct COGS purpose), no sales price-list lookup when keying lines |
+| **Sales workflow (Quote→Order→Deliver→Invoice)** (§16-19, §126, §187) | 🟡 Mostly done | `Quotation` (Draft→Sent→Accepted/Rejected/Expired, numbered revisions → Superseded, Accepted→Converted), `SalesOrder` (Draft→Submitted→PendingApproval→Confirmed→Reserved→PartiallyDelivered→Delivered→Invoiced, Cancelled; status derived from per-line reserved/delivered/invoiced quantities), `DeliveryNote` (shipped vs ordered per line). All three share one priced line shape with `SalesInvoiceLine` (`PricedSalesLine` base) and are priced by the same Discount Engine. Confirmation creates Inventory's own hard `StockReservation`s (new type `SalesOrder`, per lot/location bucket, FEFO) moving stock Available→Reserved; deliveries issue from the reservation first, then Available, raising the normal inventory→GL cost bridge. "Invoice from Delivery" and "Direct Invoice" (services) draft a `SalesInvoice` through the same drafting path as a hand-keyed one, carrying price/discount choice/tax/account over (fixed discounts prorated to the part billed) and refusing when today's rules would price a line differently from what was agreed unless explicitly accepted; cancelling/voiding the invoice hands quantities back. Sales order approval uses the generic Workflow engine exactly as purchase orders do (definition `billing-sales-order-approval`, optional). On Hand/Reserved/Available/Incoming query. Pages: Quotations, Sales Orders, Delivery Notes. Credit is now checked at order submission and confirmation too (see Credit Management row). **Remaining**: no quotation approval workflow, no delivery-note void / sales returns, delivered goods cost to the Consumption Expense posting map (no distinct COGS purpose), no sales price-list lookup when keying lines |
 | **Purchasing (Requisition→RFQ→PO→GRN→3-way match)** (§20-21) | 🟢 Done (in Inventory module) | `PurchaseRequisition`, `RequestForQuotation`, `SupplierQuotation`, `PurchaseOrder`, `GoodsReceipt` all exist under `Entities/Inventory`; billing has 3-way match + GRNI clearing (commits: "enforce the three-way match", "clear GRNI liability by linking purchase invoices to goods receipts") |
 | **Inventory** (§22-27, incl. costing) | 🟢 Done (separate module) | Full warehouse/lot/serial/valuation module exists under `his-inventory`/`Entities/Inventory`, including `InventoryCostLayer` (FIFO layers, §130), now raised by posted landed costs (§131, see below) |
 | **Expenses / Petty Cash** (§28-29) | 🟢 Done | `PettyCashFund`, `PettyCashTransaction` |
@@ -51,14 +53,14 @@ the branch's build spec.
 | **Budgeting** (§51-54) | 🟢 Done | `Budget`, `BudgetLine`, `BudgetVersion` (Original/Revised/Forecast, `spec §52`), scoped by Department/Branch/Project (`spec §51`), enforcement on cheque issuance and purchase invoice posting (`spec §54`) |
 | **Approval Workflow Engine** (§55-57, §192-194) | 🟢 Done (generic, cross-module) | Full `Workflow` domain: `WorkflowDefinition`/`Version`, `WorkflowInstance`, `WorkflowApprovalPolicy`, `WorkflowDelegation` (delegation, §192), timers (escalation, §193), audit events (§194). Journal entries use it (`SubmitJournalEntryForApproval`) |
 | **Maker-Checker** (§58) | 🟢 Done | Explicitly enforced for journal entries |
-| **RBAC / Fine-Grained Permissions** (§59-61) | 🟡 Partial | `Permission` entity exists system-wide; billing-specific sensitive permissions (view cost, view margin, change FX rate, reopen period) not independently verified line-by-line |
+| **RBAC / Fine-Grained Permissions** (§59-61, §199) | 🟡 Mostly done | Audited 2026-09-26. Already separate and reused: Change Exchange Rate (`billing:exchange-rates:write`), Reopen Fiscal Period (`billing:fiscal-periods:reopen`, `billing:fiscal-years:reopen`), inventory valuation (`inventory:cost:view`), Adjust Inventory Cost (`billing:landed-costs:post`, `inventory:adjustments:authorize`). Added (`SensitiveFinancialPermissions`): `billing:cost:view`, `billing:margin:view`, `billing:net-profit:view`, `billing:bank-balance:view`, `billing:reports:export`. Enforced by masking (figure returned as null) on the income statement (net income), cash forecast (cash position, bank positions, projection) and the dashboard; the CSV export filter now covers billing lists/reports and refuses billing exports without `billing:reports:export` (audited as `billing.export`); Export buttons on AR/AP aging and trial balance. **Remaining**: §60 data-scope permissions (by branch/department/project) not built; View Selling Price / View Salaries not modelled; bank account list/reconciliation screens still show balances to anyone with their read permission; balance sheet/trial balance not masked (they are the ledger itself) |
 | **Audit Trail** (§62-63) | 🟢 Done | `AuditLog`, `AuditEvent` (shared), plus module-specific `WorkflowAuditEvent`, `IntegrationAuditEvent` |
 | **Document Numbering Engine** (§65-67) | 🟢 Done | `NumberingSequence`, `NumberingDocumentType`, configurable pattern (commit `spec §65-67`) |
 | **Financial Statements** (§6, §68) | 🟢 Done (frontend pages) | Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement, Statement of Changes in Equity all have dedicated pages |
 | **AR/AP/Reconciliation Reports** (§72-73, §88, §115) | 🟢 Done | AR/AP aging, AR/AP reconciliation, tax reconciliation, and a unified **Reconciliation Center** dashboard (`spec §115`) |
-| **Financial Dashboard / KPIs** (§74-77, §201-203) | 🔴 Not verified/likely missing | No CEO/CFO summary dashboard page found among the 46 billing pages |
+| **Financial Dashboard / KPIs** (§74-77, §201-203) | 🟡 Mostly done | `/dashboard` (`GetFinancialDashboardQuery`, read-only aggregates over the posted ledger + open invoice subledgers, no new write model, §151-152): year-to-date Revenue, Expenses, Cost of Sales, Gross Profit, Net Profit, Receivables, Payables, Cash tiles; 12-month revenue/expense/gross/net/net-cash-flow trends (shared `gl-simple-chart`); top 5 customers/suppliers; AR/AP aging (the aging reports' own handlers); budget vs actual for the fiscal year's latest budget; current/quick ratio, working capital, gross/net margin %, DSO, DPO, overdue AR/AP % (§201-202). Every tile/ratio/row links to its report (§75). Cost/margin/net-profit/cash figures are null for viewers without the §61 grants. Definitions: cost of sales = accounts Inventory's posting map uses for consumption; current assets = cash + receivables + inventory, current liabilities = payables + GRNI (the chart has no current/non-current split). **Remaining**: drill-down stops at the report, not account → journal → source document; no top products, profit/revenue by branch, expense by department (§74) or inventory KPIs (§203); no profitability analysis by dimension (§76); computed live, no reporting tables/caching (§151) |
 | **Payment Engine / Allocation** (§78-81) | 🟢 Done | Customer/Supplier payment allocation (many-to-many), refunds, credit application |
-| **Recurring Transactions** (§82) | 🟡 Partial | `PrepaidSchedule` (amortization schedules, §120) exists; no evidence of general recurring-journal scheduling beyond that |
+| **Recurring Transactions / Journal Templates** (§82, §176-177) | 🟢 Done | `RecurringJournalTemplate` (balanced lines with account + cost centre/department/project/branch) is a plain journal template (§176, "Draft Entry" on demand) or, with a frequency (Daily/Weekly/Monthly/Quarterly/Yearly/every N days, start, optional end or occurrence count), a recurring journal. Hangfire job `billing-recurring-journals` (02:00) generates every due occurrence, catching up after downtime; each occurrence saves entry + `RecurringJournalRun` + template advance in one transaction and the run's unique (template, occurrence) index makes generation idempotent (§164). Drafts for maker-checker unless the template auto-posts. Page `/recurring-journals`. `PrepaidSchedule` (§120) unchanged. **Remaining**: templates can't be edited after creation (pause and create a new one); recurring *invoices* (vs journals) not built; base currency only |
 | **Accounting Rules Engine / Posting Profiles** (§83-84) | 🟢 Done | `PostingRule` entity + controller, described as "configurable Accounting Rules Engine" (commit `spec §83`) |
 | **Financial Events / Event-Driven Posting** (§85-87) | 🟢 Done | Domain events under `Entities/Events/Billing`; inventory→accounting bridge posts as system entries with replay support (commit "post inventory bridge entries as system entries; replay skipped events") |
 | **Accruals / Prepayments** (§118-121) | 🟢 Done | `Accrual`, `AccrualType`, `AccrualStatus`, `PrepaidSchedule`/`PrepaidScheduleLine` |
@@ -73,8 +75,8 @@ the branch's build spec.
 | **Soft Delete** (§89, §137) | 🟢 Done | `IsDeleted` on the same shared base |
 | **Money Precision** (§92-93) | 🟢 Presumed done | `decimal` used throughout observed entities (no `float`/`double` seen) — not exhaustively grep-verified across all 80+ entities |
 | **Multi-Tenancy / SaaS isolation** (§141-142) | 🔴 Not started | No `Tenant` entity or tenant-scoping middleware anywhere in the codebase. Top level is `Company`, not `Tenant` — this is a real architectural gap vs. the spec's explicit SaaS requirement |
-| **Rounding Engine** (§94) | ⚪ Not verified | No dedicated rounding-rules entity found; likely implicit in decimal precision choices only |
-| **Credit Management Engine** (§13, §124-125) | 🟡 Partial | `Customer.CreditLimit` exists as a field; no separate "engine" (block/warn/override workflow) verified |
+| **Rounding Engine** (§94) | 🟢 Done | `RoundingPolicy` (one admin-edited row, PostingRule/DiscountCalculationPolicy shape) holds decimals + method (half-even, half-away-from-zero, truncate, always-up) for price (qty × price), line discounts, invoice discounts and their share-out, tax components, recorded exchange rates, and the method for converting into a currency at its own precision (`Currency.DecimalPlaces`). Read by the Discount Engine, invoice tax resolver, `TaxTransaction`, the manual tax leg, `JournalEntryBuilder`, currency revaluation and exchange-rate entry. No row = `RoundingRules.Default`, which reproduces the previous figures exactly. Page `/rounding-rules`. **Remaining**: no cash/"invoice total" rounding to an increment (e.g. 0.05) with a rounding-difference account; carry-over proration in Order-to-Cash (`PricedSalesLine`) and landed-cost allocation still round at 4 dp half-even directly |
+| **Credit Management Engine** (§13, §124-125) | 🟢 Done (credit part) | `CreditControl` computes exposure = outstanding invoice balances + un-invoiced value of confirmed sales orders (overdue shown as part of outstanding) → available credit. Enforced at sales order submission and confirmation and at invoice posting, always against exposure without the document itself. Action is configuration: system-wide `CreditControlPolicy` (no row = Block, the old behaviour) with a per-customer override — Warn / Block / Require Approval. Require Approval routes a `CreditLimitApproval` through the generic Workflow engine (`billing-credit-limit-approval`, refused if unpublished); `billing:credit:override` lets a document through and records an Overridden approval. Permissions `billing:credit:read/manage/request/override`. Customers page shows exposure and edits limit/action; order and invoice pages offer override or approval request on a breach. **Remaining**: no Block Delivery check (delivery notes aren't credit-checked; the order already was); §124-125 minimum price / maximum discount / minimum margin approval rules not built; Warn is shown via the exposure preview, not stored as an alert on the document; a workflow-approved sales order is confirmed without a second credit check |
 
 ---
 
@@ -108,7 +110,12 @@ the branch's build spec.
    "Sequence of Implementation" (§229) and "No Simplification Rule" (§231) were meant to prevent.
 6. **No Intercompany/Consolidation** (§49-50) — spec explicitly says "design for it," not necessarily
    "build it now," so this is lower-severity.
-7. **No CEO/CFO financial dashboard with KPIs** (§74-77, §201-203) despite the data existing to support one.
+7. ~~No CEO/CFO financial dashboard with KPIs (§74-77, §201-203).~~ **Mostly done 2026-09-26** (Batch 1) -- see the
+   Financial Dashboard row for what remains (account→journal→document drill-down, branch/department/product cuts,
+   inventory KPIs).
+8. Batch 1 (2026-09-26) also closed the Credit Management, Rounding Engine, sensitive-permission and recurring-journal
+   gaps; the remaining real gaps are multi-currency invoices, multi-tenancy, intercompany/consolidation, §60 data-scope
+   permissions, and §124-125 sales controls (minimum price/margin, maximum discount).
 
 ## 4. Rough completion estimate
 
@@ -122,10 +129,10 @@ individually, since many are sub-bullets of the modules above):
 | Fixed Assets | ~85% |
 | Budgeting | ~80% |
 | Tax Engine | ~85% (wired to invoice lines; zero-rated reporting and tax-aware credit notes missing) |
-| Workflow / Approval / Audit / Security basics | ~75% |
-| AR / AP (subledger side: customers, suppliers, payments) | ~60% |
+| Workflow / Approval / Audit / Security basics | ~80% (sensitive-figure and export permissions added; no data-scope permissions) |
+| AR / AP (subledger side: customers, suppliers, payments) | ~70% (credit management engine added) |
 | AR / AP (document side: actual invoices) | **~65%** (multi-line, per-line tax, Discount Engine, balanced multi-line posting; no multi-currency, notes not tax-aware) |
-| Sales (order-to-cash workflow) | ~75% (quote/order/reserve/deliver/invoice done; no returns, credit check at order, price-list lookup) |
+| Sales (order-to-cash workflow) | ~80% (quote/order/reserve/deliver/invoice + credit control done; no returns, price-list lookup, margin/min-price controls) |
 | Purchasing (requisition-to-pay) | ~75% (strong, lives in Inventory module) |
 | Inventory costing | ~85% (cost layers and landed cost allocation; no landed-cost reversal) |
 | Multi-currency (GL level) | ~70% |
@@ -133,13 +140,15 @@ individually, since many are sub-bullets of the modules above):
 | Multi-tenancy / SaaS | 0% |
 | Discount Engine | ~90% (no discount-approval workflow, no separate discount GL account) |
 | Reporting / Financial Statements (frontend) | ~70% |
-| Dashboards / KPIs | ~10% |
+| Dashboards / KPIs | ~60% (CEO/CFO dashboard with health KPIs; no branch/department/product cuts or inventory KPIs) |
+| Rounding / Recurring journals | ~85% |
 
-**Overall (module-weighted): roughly 60% of the architecture spec is implemented**, but that number is
+**Overall (module-weighted): roughly 65% of the architecture spec is implemented**, but that number is
 generous — it counts breadth (51 controllers, 80+ entities) heavily. If instead you weight by
 *transaction-document correctness* (the thing an actual accountant would need to trust before going
 live — real invoices with lines, tax, discount, multi-currency), the honest number is closer to
-**50%**: invoices now have lines, real tax and a configurable discount engine, but not multi-currency.
+**50-55%**: invoices now have lines, real tax, a configurable discount engine, credit control and explicit rounding,
+but not multi-currency.
 
 ## 5. Suggested next priorities (in spec's own dependency order, §229)
 
@@ -151,11 +160,12 @@ live — real invoices with lines, tax, discount, multi-currency), the honest nu
    manual Line-stage discount and its taxable amount as its net).
 3. ~~Add `SalesOrder`/`Quotation`/`DeliveryNote` to complete Order-to-Cash.~~ **Done 2026-09-25** (migration
    `AddSalesOrderToCash`: six new tables plus three nullable source-link columns on sales invoices and lines).
-4. Add Landed Cost allocation on Goods Receipt.
+4. ~~Add Landed Cost allocation on Goods Receipt.~~ **Done 2026-09-25.**
 5. Decide multi-tenancy now, not later — introducing a `Tenant` layer above `Company` after hundreds of
    entities already reference `CompanyId` directly is exactly the "rewrite the financial core" scenario
    §230 says to avoid.
-6. Build the CEO/CFO KPI dashboard — data sources for it already exist.
+6. ~~Build the CEO/CFO KPI dashboard.~~ **Mostly done 2026-09-26.**
+7. Multi-currency on invoices (§44-45) is now the largest remaining document-side gap.
 
 ---
 *Generated from a direct code audit (entities, controllers, doc-comments, git history) — not from commit
