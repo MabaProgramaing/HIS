@@ -1,9 +1,9 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormArray, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { AutocompleteComponent, ButtonComponent, InputComponent, SelectComponent } from '@greenland/his-shared';
-import { Observable, combineLatest, map, of, startWith, switchMap } from 'rxjs';
+import { map, of, startWith, switchMap } from 'rxjs';
 import { DiscountRuleSet, InvoiceDiscountType } from '../discounts/discount.models';
 import { TaxCode, TaxGroup } from '../tax/tax.models';
 
@@ -30,17 +30,6 @@ export interface InvoiceDiscountRequest {
   discountValue: number;
   discountRuleSetId: string | null;
 }
-
-/** The price list price for an item on this document's customer and date (spec §17-18), or nulls when none applies. */
-export interface SuggestedPrice {
-  price: number | null;
-  minimumPrice: number | null;
-  priceListCode: string | null;
-  source: 'Customer' | 'CustomerGroup' | null;
-}
-
-/** Looks up the suggested price for an item and quantity; the host binds the customer and date. */
-export type PriceLookup = (itemId: string, quantity: number) => Observable<SuggestedPrice>;
 
 export interface PickerOption {
   id: string;
@@ -194,14 +183,6 @@ interface LineEstimate {
           <div class="lines__line-footer">
             <span class="lines__line-total">
               Net {{ estimates().at(i)?.net ?? 0 | number: '1.2-2' }} &middot; Tax {{ estimates().at(i)?.tax ?? 0 | number: '1.2-2' }}
-              @if (suggestions().get(line); as suggestion) {
-                @if (suggestion.price !== null) {
-                  &middot; price list {{ suggestion.priceListCode }}: {{ suggestion.price | number: '1.2-4' }}
-                  @if (isOverridden(line, suggestion)) {
-                    (overridden)
-                  }
-                }
-              }
               @if (line.controls.discountType.value === 'Rule') {
                 &middot; discount rule applied on save
               }
@@ -265,12 +246,6 @@ export class InvoiceLinesEditorComponent {
   /** The discount rule sets this invoice may use, already narrowed to its party and date by the host. */
   readonly discountRuleSets = input<DiscountRuleSet[]>([]);
   readonly accountLabel = input('Account');
-  /** When given, picking an item (or changing its quantity) fills the unit price from the applicable price list --
-   * a suggestion only: a price the user typed is never replaced. */
-  readonly priceLookup = input<PriceLookup | null>(null);
-
-  protected readonly suggestions = signal(new Map<InvoiceLineForm, SuggestedPrice>());
-  private lookedUp = new WeakMap<InvoiceLineForm, string>();
 
   protected readonly discountChoices: { id: DiscountChoice; label: string }[] = [
     { id: 'Percentage', label: 'Percentage' },
@@ -323,61 +298,6 @@ export class InvoiceLinesEditorComponent {
       { gross: 0, discount: 0, net: 0, tax: 0 },
     ),
   );
-
-  constructor() {
-    combineLatest([
-      toObservable(this.lines).pipe(switchMap((array) => array.valueChanges.pipe(startWith(null), map(() => array.controls)))),
-      toObservable(this.priceLookup),
-    ])
-      .pipe(takeUntilDestroyed())
-      .subscribe(([controls, lookup]) => this.suggestPrices(controls, lookup));
-  }
-
-  protected isOverridden(line: InvoiceLineForm, suggestion: SuggestedPrice): boolean {
-    return suggestion.price !== null && line.controls.unitPrice.value !== '' && Number(line.controls.unitPrice.value) !== suggestion.price;
-  }
-
-  private lastLookup: PriceLookup | null = null;
-
-  private suggestPrices(controls: InvoiceLineForm[], lookup: PriceLookup | null): void {
-    if (lookup !== this.lastLookup) {
-      // A different customer or date can mean a different list, so every line is looked up again.
-      this.lastLookup = lookup;
-      this.lookedUp = new WeakMap();
-    }
-
-    if (!lookup) {
-      return;
-    }
-
-    for (const line of controls) {
-      const itemId = line.controls.itemId.value;
-      const quantity = Number(line.controls.quantity.value);
-
-      if (!itemId || !(quantity > 0)) {
-        continue;
-      }
-
-      const key = `${itemId}|${quantity}`;
-
-      if (this.lookedUp.get(line) === key) {
-        continue;
-      }
-
-      this.lookedUp.set(line, key);
-      lookup(itemId, quantity).subscribe((suggestion) => {
-        const previous = this.suggestions().get(line);
-        const current = line.controls.unitPrice.value;
-        const untouched = current === '' || (previous?.price != null && Number(current) === previous.price);
-
-        if (suggestion.price !== null && untouched) {
-          line.controls.unitPrice.setValue(String(suggestion.price));
-        }
-
-        this.suggestions.update((entries) => new Map(entries).set(line, suggestion));
-      });
-    }
-  }
 
   protected addLine(): void {
     this.lines().push(createInvoiceLineForm());

@@ -22,8 +22,6 @@ import { SalesDocumentLinesComponent } from './sales-document-lines.component';
 import { ISO_DATE_PATTERN, SalesDocumentLookups, today } from './sales-document-lookups';
 import { SalesOrderService } from './sales-order.service';
 import { CreditBreachService } from '../credit/credit-breach.service';
-import { PriceListService } from '../price-lists/price-list.service';
-import { PriceLookup } from '../shared/invoice-lines-editor.component';
 
 const FULFILLING: SalesOrderStatus[] = ['Confirmed', 'Reserved', 'PartiallyDelivered'];
 
@@ -90,7 +88,6 @@ const FULFILLING: SalesOrderStatus[] = ['Confirmed', 'Reserved', 'PartiallyDeliv
               [accounts]="lookups.accountOptions()"
               [taxCodes]="lookups.taxCodes()"
               [taxGroups]="lookups.taxGroups()"
-              [priceLookup]="priceLookup()"
               accountLabel="Revenue Account"
             />
 
@@ -229,9 +226,6 @@ export class SalesOrderListPage {
   protected readonly documentDate = signal(today());
   private readonly partialQuantities = signal<Record<string, number>>({});
 
-  private readonly priceListService = inject(PriceListService);
-  protected readonly priceLookup = signal<PriceLookup | null>(null);
-
   protected readonly form = this.formBuilder.nonNullable.group({
     customerId: [null as string | null, Validators.required],
     orderDate: [today(), [Validators.required, Validators.pattern(ISO_DATE_PATTERN)]],
@@ -256,18 +250,6 @@ export class SalesOrderListPage {
         takeUntilDestroyed(),
       )
       .subscribe((sets) => this.lookups.discountRuleSets.set(sets));
-
-    // Picking an item fills its price from the customer's price list for this date (spec §17-18).
-    this.form.valueChanges
-      .pipe(
-        map(() => this.form.getRawValue()),
-        map(({ customerId, orderDate }) => ({ customerId, date: orderDate })),
-        distinctUntilChanged((a, b) => a.customerId === b.customerId && a.date === b.date),
-        takeUntilDestroyed(),
-      )
-      .subscribe(({ customerId, date }) =>
-        this.priceLookup.set(customerId && ISO_DATE_PATTERN.test(date) ? this.priceListService.salesPriceLookup(customerId, date) : null),
-      );
   }
 
   protected statusSeverity(status: SalesOrderStatus): 'secondary' | 'success' | 'info' | 'warn' | 'danger' {
