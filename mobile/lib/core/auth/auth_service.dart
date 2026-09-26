@@ -63,6 +63,9 @@ class AuthService {
       );
     } on DioException catch (error) {
       final status = error.response?.statusCode;
+      if (status == 429) {
+        throw TooManyAttemptsException(_retryAfter(error.response));
+      }
       if (status == 400 || status == 401 || status == 403) {
         throw const InvalidCredentialsException();
       }
@@ -152,6 +155,15 @@ class AuthService {
     _current = session;
     await _storage.write(key: _sessionKey, value: session.encode());
     return session;
+  }
+
+  /// The API always sets Retry-After on a 429, falling back to its own window
+  /// length when the refused lease carries no wait of its own. Treat a missing or
+  /// unparsable header as that same one-minute window rather than as no wait.
+  static Duration _retryAfter(Response<dynamic>? response) {
+    final header = response?.headers.value('retry-after');
+    final seconds = int.tryParse(header?.trim() ?? '');
+    return Duration(seconds: seconds != null && seconds > 0 ? seconds : 60);
   }
 
   /// Read fresh on every call, never cached: the API hands out a new CSRF cookie

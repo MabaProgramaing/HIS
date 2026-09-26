@@ -24,6 +24,11 @@
   "@networkFailed": { "description": "Shown when the request never reached the API" },
   "mfaNotSupportedYet": "هذا الحساب يتطلّب رمز تحقّق ثنائي، وهو غير مدعوم في التطبيق بعد. استخدم موقع الويب.",
   "@mfaNotSupportedYet": { "description": "Shown when the API answers that the account needs an MFA step the app cannot complete yet" },
+  "tooManyAttempts": "محاولات كثيرة. أعد المحاولة بعد {seconds} ثانية.",
+  "@tooManyAttempts": {
+    "description": "Shown when the API rate-limits the sign-in attempt",
+    "placeholders": { "seconds": { "type": "int" } }
+  },
   "homeGreeting": "أهلاً، {name}",
   "@homeGreeting": {
     "description": "Greeting on the home screen",

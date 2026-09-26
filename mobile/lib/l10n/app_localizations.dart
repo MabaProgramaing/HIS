@@ -170,6 +170,12 @@ abstract class AppLocalizations {
   /// **'هذا الحساب يتطلّب رمز تحقّق ثنائي، وهو غير مدعوم في التطبيق بعد. استخدم موقع الويب.'**
   String get mfaNotSupportedYet;
 
+  /// Shown when the API rate-limits the sign-in attempt
+  ///
+  /// In ar, this message translates to:
+  /// **'محاولات كثيرة. أعد المحاولة بعد {seconds} ثانية.'**
+  String tooManyAttempts(int seconds);
+
   /// Greeting on the home screen
   ///
   /// In ar, this message translates to:

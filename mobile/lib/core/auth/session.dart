@@ -55,3 +55,14 @@ class MfaRequiredException implements Exception {
 class InvalidCredentialsException implements Exception {
   const InvalidCredentialsException();
 }
+
+/// Raised when the API's credential rate limit refuses the attempt (HIS-148:
+/// 5 a minute against one username, 10 a minute from one IP). It answers 429
+/// with a Retry-After the client is meant to act on, so the wait is carried
+/// here rather than thrown away -- being told "try again in 40 seconds" is a
+/// different thing from being told the password was wrong.
+class TooManyAttemptsException implements Exception {
+  const TooManyAttemptsException(this.retryAfter);
+
+  final Duration retryAfter;
+}

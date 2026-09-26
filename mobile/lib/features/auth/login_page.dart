@@ -48,6 +48,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final message = switch (error) {
       MfaRequiredException() => l10n.mfaNotSupportedYet,
       InvalidCredentialsException() => l10n.signInFailed,
+      TooManyAttemptsException(:final retryAfter) =>
+        l10n.tooManyAttempts(retryAfter.inSeconds),
       _ => l10n.networkFailed,
     };
     ScaffoldMessenger.of(context)

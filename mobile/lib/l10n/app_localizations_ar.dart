@@ -47,6 +47,11 @@ class AppLocalizationsAr extends AppLocalizations {
       'هذا الحساب يتطلّب رمز تحقّق ثنائي، وهو غير مدعوم في التطبيق بعد. استخدم موقع الويب.';
 
   @override
+  String tooManyAttempts(int seconds) {
+    return 'محاولات كثيرة. أعد المحاولة بعد $seconds ثانية.';
+  }
+
+  @override
   String homeGreeting(String name) {
     return 'أهلاً، $name';
   }

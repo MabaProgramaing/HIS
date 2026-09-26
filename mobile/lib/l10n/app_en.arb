@@ -12,6 +12,7 @@
   "signInFailed": "Could not sign in. Check your username and password.",
   "networkFailed": "Could not reach the server. Check your connection.",
   "mfaNotSupportedYet": "This account requires a two-factor code, which the app does not support yet. Use the web site.",
+  "tooManyAttempts": "Too many attempts. Try again in {seconds} seconds.",
   "homeGreeting": "Hello, {name}",
   "homePlaceholder": "The screens are built in the next phase.",
   "languageToggle": "عربي"

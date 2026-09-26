@@ -48,6 +48,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'This account requires a two-factor code, which the app does not support yet. Use the web site.';
 
   @override
+  String tooManyAttempts(int seconds) {
+    return 'Too many attempts. Try again in $seconds seconds.';
+  }
+
+  @override
   String homeGreeting(String name) {
     return 'Hello, $name';
   }
