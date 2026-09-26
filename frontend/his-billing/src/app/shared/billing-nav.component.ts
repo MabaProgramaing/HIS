@@ -19,7 +19,8 @@ export class BillingNavComponent {
   private readonly notifications = inject(BillingNotificationsService);
 
   protected readonly items = computed<ModuleNavItem[]>(() => [
-    { label: 'Alerts', icon: 'pi-bell', routerLink: '/alerts', group: 'Overview', badge: this.alerts.total() },
+    { label: 'Financial Dashboard', icon: 'pi-chart-bar', routerLink: '/dashboard', group: 'Overview' },
+    { label: 'Alerts', icon: 'pi-bell', routerLink: '/alerts', badge: this.alerts.total() },
     { label: 'Notifications', icon: 'pi-inbox', routerLink: '/notifications', badge: this.notifications.unread() },
 
     { label: 'Chart of Accounts', icon: 'pi-sitemap', routerLink: '/accounts', group: 'General Ledger' },

@@ -8,6 +8,12 @@ export const appRoutes: Route[] = [
     data: { permission: 'module:billing' },
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'accounts' },
+      {
+        path: 'dashboard',
+        canActivate: [permissionGuard],
+        data: { permission: 'billing:dashboard:read' },
+        loadComponent: () => import('./dashboard/financial-dashboard.page').then((m) => m.FinancialDashboardPage),
+      },
       { path: 'notifications', loadComponent: () => import('./notifications/notifications.page').then((m) => m.NotificationsPage) },
       { path: 'alerts', loadComponent: () => import('./alerts/alerts.page').then((m) => m.AlertsPage) },
       { path: 'accounts', loadComponent: () => import('./accounts/account-list.page').then((m) => m.AccountListPage) },

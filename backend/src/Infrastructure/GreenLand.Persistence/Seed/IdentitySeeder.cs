@@ -617,7 +617,8 @@ public static class IdentitySeeder
         ("billing:reports:export", "Download billing lists and reports as files (spec §199) -- separate from being able to view them."),
         ("billing:recurring-journals:read", "View journal templates, their schedules and the entries they generated."),
         ("billing:recurring-journals:write", "Create journal templates and schedules, and pause or resume them."),
-        ("billing:recurring-journals:run", "Generate the recurring journals that are due now instead of waiting for the nightly run.")
+        ("billing:recurring-journals:run", "Generate the recurring journals that are due now instead of waiting for the nightly run."),
+        ("billing:dashboard:read", "View the CEO/CFO financial dashboard; cost, margin, net profit and cash figures on it need their own grants.")
     ];
 
     /// <summary>
