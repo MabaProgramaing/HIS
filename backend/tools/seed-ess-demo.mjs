@@ -1,0 +1,448 @@
+// Builds one employee who actually has something to look at, through the real API.
+//
+// Nothing in this repository creates an Employee: IdentitySeeder makes an app user and stops
+// there, so every Employee Self-Service endpoint answers `Ess.NoLinkedEmployee` on a fresh
+// database and no ESS screen -- web or mobile -- can be looked at, let alone verified.
+//
+// The chain below is the shortest one that ends in a linked employee with a shift, a balance and
+// an expiring credential. It goes through HTTP rather than the DbContext on purpose: the
+// validation, permissions and workflow rules a real caller meets are the ones exercised here, so a
+// step that passes means the API genuinely supports it.
+//
+//   node backend/tools/seed-ess-demo.mjs
+//   API_BASE=http://localhost:5080 ADMIN_USER=admin ADMIN_PASS=admin123 node backend/tools/seed-ess-demo.mjs
+//
+// Idempotent: every step looks for its own record by code first, so re-running adds nothing.
+
+const API_BASE = process.env.API_BASE ?? 'http://localhost:5080';
+const ADMIN_USER = process.env.ADMIN_USER ?? 'admin';
+const ADMIN_PASS = process.env.ADMIN_PASS ?? 'admin123';
+const ROOT = `${API_BASE}/api/v1`;
+
+let token = null;
+
+const iso = (date) => date.toISOString().slice(0, 10);
+const daysFromNow = (n) => {
+  const date = new Date();
+  date.setDate(date.getDate() + n);
+  return iso(date);
+};
+
+async function call(method, path, body) {
+  const response = await fetch(`${ROOT}/${path}`, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+
+  const text = await response.text();
+  let payload = null;
+  if (text) {
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      payload = text;
+    }
+  }
+  return { ok: response.ok, status: response.status, payload };
+}
+
+/// List endpoints are paged ({items,totalCount,...}) or bare arrays depending on the area.
+const rows = (payload) => (Array.isArray(payload) ? payload : (payload?.items ?? []));
+
+const why = (result) =>
+  result.payload?.detail ?? result.payload?.title ?? String(result.payload ?? '').slice(0, 160);
+
+function fail(step, result) {
+  throw new Error(`${step} failed (HTTP ${result.status}): ${why(result)}`);
+}
+
+/// Find by predicate, create when absent, then read back rather than trusting the create
+/// response's shape -- areas return the new id differently, the list never does.
+async function ensure(label, listPath, match, createPath, payload) {
+  const before = await call('GET', listPath);
+  if (!before.ok) fail(`list ${label}`, before);
+
+  const existing = rows(before.payload).find(match);
+  if (existing) {
+    console.log(`  = ${label} already there (${existing.id})`);
+    return existing.id;
+  }
+
+  const created = await call('POST', createPath, payload);
+  if (!created.ok) fail(`create ${label}`, created);
+
+  const after = await call('GET', listPath);
+  if (!after.ok) fail(`re-list ${label}`, after);
+
+  const row = rows(after.payload).find(match);
+  if (!row) throw new Error(`create ${label} reported success but the record is not in the list`);
+
+  console.log(`  + ${label} created (${row.id})`);
+  return row.id;
+}
+
+/// A step that is allowed to be refused without ending the run: the records before it are still
+/// worth having, and the reason is more useful printed than thrown. A 409 is how this API says
+/// "already done", which on a re-run is the outcome we wanted, not a failure.
+async function attempt(label, method, path, body) {
+  const result = await call(method, path, body);
+  if (result.ok) console.log(`  + ${label}`);
+  else if (result.status === 409) console.log(`  = ${label} already done`);
+  else console.log(`  ! ${label}: HTTP ${result.status} (${why(result)})`);
+  return result.ok;
+}
+
+async function main() {
+  console.log(`\nSeeding ESS demo data against ${API_BASE}\n`);
+
+  console.log('[1] Sign in');
+  const login = await call('POST', 'auth/login', { username: ADMIN_USER, password: ADMIN_PASS });
+  if (!login.ok) fail('login', login);
+  token = login.payload.accessToken;
+  const appUserId = login.payload.userId;
+  console.log(`  + signed in as ${login.payload.username} (${appUserId})`);
+
+  console.log('[2] Organization, facility, cost centre, org unit');
+  const organizationId = await ensure(
+    'organization GL',
+    'hr/organizations',
+    (o) => o.code === 'GL',
+    'hr/organizations',
+    {
+      code: 'GL',
+      name: 'GreenLand Health',
+      arabicName: 'غرين لاند الصحية',
+      legalName: 'GreenLand Health',
+      country: 'PS',
+    },
+  );
+
+  const facilityId = await ensure(
+    'facility GLH-01',
+    'hr/facilities',
+    (f) => f.code === 'GLH-01',
+    'hr/facilities',
+    {
+      organizationId,
+      code: 'GLH-01',
+      name: 'GreenLand Hospital',
+      type: 'Hospital',
+      arabicName: 'مستشفى غرين لاند',
+      country: 'PS',
+    },
+  );
+
+  // hr/cost-centers, not billing/cost-centers: both areas own a CreateCostCenterCommand and only
+  // HR's is scoped to a facility.
+  const costCenterId = await ensure(
+    'cost centre CC-NUR',
+    `hr/cost-centers?facilityId=${facilityId}`,
+    (c) => c.code === 'CC-NUR',
+    'hr/cost-centers',
+    { facilityId, code: 'CC-NUR', name: 'Nursing', arabicName: 'التمريض' },
+  );
+
+  const orgUnitId = await ensure(
+    'org unit ICU-3',
+    `hr/org-units?facilityId=${facilityId}`,
+    (u) => u.code === 'ICU-3',
+    'hr/org-units',
+    {
+      facilityId,
+      code: 'ICU-3',
+      name: 'Critical Care - Third Floor',
+      type: 'Department',
+      parentId: null,
+      costCenterId,
+    },
+  );
+
+  console.log('[3] Job architecture');
+  const jobFamilyId = await ensure(
+    'job family NUR',
+    'hr/job-families',
+    (j) => j.code === 'NUR',
+    'hr/job-families',
+    { code: 'NUR', name: 'Nursing', arabicName: 'التمريض' },
+  );
+
+  const jobGradeId = await ensure(
+    'job grade N2',
+    'hr/job-grades',
+    (g) => g.code === 'N2',
+    'hr/job-grades',
+    { code: 'N2', name: 'Nursing Grade 2', level: 2, arabicName: 'درجة تمريض 2' },
+  );
+
+  const jobId = await ensure(
+    'job NURSE-GEN',
+    'hr/jobs',
+    (j) => j.code === 'NURSE-GEN',
+    'hr/jobs',
+    {
+      code: 'NURSE-GEN',
+      name: 'General Nurse',
+      jobFamilyId,
+      jobGradeId,
+      arabicName: 'ممرض عام',
+      jobFunction: 'Clinical',
+      jobCategory: 'Nursing',
+      jobLevel: 'Staff',
+      careerLevel: 'Professional',
+      description: 'Bedside nursing care.',
+      responsibilities: 'Patient care, medication administration.',
+      requiredQualifications: 'Nursing licence',
+      requiredEducation: 'BSc Nursing',
+      minimumExperienceYears: 1,
+      requiredSkills: 'Critical care',
+      workingConditions: 'Ward',
+      physicalRequirements: 'Standing shifts',
+      riskClassification: 'Medium',
+    },
+  );
+
+  console.log('[4] Establishment and position');
+  await ensure(
+    'establishment for NURSE-GEN',
+    `hr/workforce-establishments?facilityId=${facilityId}`,
+    (e) => e.jobId === jobId && e.orgUnitId === orgUnitId,
+    'hr/workforce-establishments',
+    {
+      facilityId,
+      orgUnitId,
+      jobId,
+      approvedHeadcount: 20,
+      effectiveFrom: daysFromNow(-90),
+      budgetedSalaryTotal: null,
+      effectiveTo: null,
+    },
+  );
+
+  const positionId = await ensure(
+    'position POS-NUR-001',
+    `hr/positions?facilityId=${facilityId}`,
+    (p) => p.code === 'POS-NUR-001',
+    'hr/positions',
+    {
+      code: 'POS-NUR-001',
+      jobId,
+      facilityId,
+      orgUnitId,
+      employmentType: 'FullTime',
+      costCenterId,
+      jobGradeId,
+      fte: 1,
+      budgetedSalary: null,
+      reportingPositionId: null,
+      functionalManagerPositionId: null,
+      isTemporary: false,
+      isActingRole: false,
+      isBudgeted: true,
+      effectiveDate: daysFromNow(-90),
+    },
+  );
+
+  console.log('[5] The employee, linked to the signed-in account');
+  const employeeId = await ensure(
+    'employee EMP-04913',
+    'hr/employees?pageSize=100',
+    (e) => e.employeeNumber === 'EMP-04913',
+    'hr/employees',
+    {
+      employeeNumber: 'EMP-04913',
+      firstName: 'Noura',
+      lastName: 'K',
+      middleName: null,
+      gender: 'Female',
+      dateOfBirth: '1994-04-12',
+      hireDate: daysFromNow(-90),
+      employeeType: 'FullTime',
+      positionId,
+      fte: 1,
+      managerId: null,
+      arabicFullName: 'نورة ك.',
+      preferredName: 'Noura',
+      nationality: 'PS',
+      nationalId: null,
+      passportNumber: null,
+      maritalStatus: null,
+      phoneNumber: null,
+      mobileNumber: null,
+      personalEmail: null,
+      workEmail: 'noura.k@greenland.local',
+      addressLine: null,
+      city: null,
+      country: 'PS',
+    },
+  );
+
+  // Access Management's link, NOT PUT hr/employees/{id}/app-user. Employee carries two separate
+  // columns for "which login is this": LinkAppUser writes AppUserId, LinkUserAccount writes UserId,
+  // and ICurrentEmployeeResolver -- the thing every ESS and MSS endpoint identifies the caller
+  // with -- reads UserId. The employees endpoint therefore reports success and leaves self-service
+  // exactly as broken as it was.
+  const link = await call('PUT', `hr/access-management/employees/${employeeId}/link`, { userId: appUserId });
+  if (!link.ok) fail('link user account', link);
+  console.log(`  + ${ADMIN_USER} now resolves to employee ${employeeId}`);
+
+  console.log('[6] A shift, a published roster, tomorrow on it');
+  const shiftId = await ensure(
+    'shift D12',
+    `hr/shifts?facilityId=${facilityId}`,
+    (s) => s.code === 'D12',
+    'hr/shifts',
+    {
+      facilityId,
+      code: 'D12',
+      name: 'Day 12h',
+      type: 'TwelveHour',
+      startTime: '07:00:00',
+      endTime: '19:00:00',
+      crossesMidnight: false,
+      breakMinutes: 45,
+      gracePeriodMinutes: 10,
+      minimumHours: 11,
+      maximumHours: 12,
+      nightWindowStart: null,
+      nightWindowEnd: null,
+    },
+  );
+
+  const periodStart = daysFromNow(0);
+  const rosterId = await ensure(
+    'roster period',
+    `hr/roster-periods?orgUnitId=${orgUnitId}`,
+    (r) => String(r.periodStart).slice(0, 10) === periodStart,
+    'hr/roster-periods',
+    { orgUnitId, periodStart, periodEnd: daysFromNow(13) },
+  );
+
+  // Entries can only be added while the period is a draft, and adding the same shift twice is not
+  // refused -- so both the entry and the workflow below are gated on the period's own state rather
+  // than on a 409 that never comes.
+  const tomorrow = daysFromNow(1);
+  const existingEntries = await call('GET', `hr/roster-periods/${rosterId}/entries`);
+  const alreadyRostered = rows(existingEntries.payload).some(
+    (e) => e.employeeId === employeeId && String(e.entryDate).slice(0, 10) === tomorrow,
+  );
+
+  if (alreadyRostered) {
+    console.log('  = tomorrow already rostered');
+  } else {
+    await attempt('tomorrow rostered', 'POST', `hr/roster-periods/${rosterId}/entries`, {
+      employeeId,
+      shiftId,
+      entryDate: tomorrow,
+      notes: 'Seeded so the home screen has a next shift.',
+    });
+  }
+
+  // Draft -> review -> approval -> published, because ESS only reads a published roster. Only a
+  // draft can enter that chain, so anything else is reported rather than pushed at.
+  const period = await call('GET', `hr/roster-periods/${rosterId}`);
+  const status = period.payload?.status;
+  if (status === 'Draft') {
+    for (const step of ['submit-for-review', 'submit-for-approval', 'publish']) {
+      if (!(await attempt(`roster ${step}`, 'PUT', `hr/roster-periods/${rosterId}/${step}`))) break;
+    }
+  } else {
+    console.log(`  = roster is ${status}`);
+  }
+
+  console.log('[7] Leave type and opening balance');
+  const leaveTypeId = await ensure(
+    'leave type ANNUAL',
+    'hr/leave-types',
+    (t) => t.code === 'ANNUAL',
+    'hr/leave-types',
+    {
+      code: 'ANNUAL',
+      name: 'Annual Leave',
+      isPaid: true,
+      arabicName: 'إجازة سنوية',
+      isUsedForLateArrivalDeduction: false,
+    },
+  );
+
+  await attempt('21 days opening balance', 'POST', 'hr/leave-balances/opening-balance', {
+    employeeId,
+    leaveTypeId,
+    policyYear: new Date().getFullYear(),
+    openingBalance: 21,
+    effectiveDate: daysFromNow(-90),
+    notes: 'Seeded opening balance.',
+  });
+
+  console.log('[8] A credential that expires in 12 days, verified');
+  const credentialId = await ensure(
+    'nursing licence',
+    `hr/credentials?employeeId=${employeeId}`,
+    (c) => c.credentialNumber === 'RN-2026-04913',
+    'hr/credentials',
+    {
+      employeeId,
+      category: 'ProfessionalLicense',
+      credentialNumber: 'RN-2026-04913',
+      issuingAuthority: 'Palestinian Nursing Council',
+      issuingCountry: 'PS',
+      issueDate: daysFromNow(-1090),
+      expiryDate: daysFromNow(12),
+      notes: 'Seeded to sit inside the expiry-reminder window.',
+      restrictions: null,
+    },
+  );
+
+  // A credential is created as a Draft, and CredentialExpiryNotificationJob only looks at Verified
+  // and Expiring ones -- so a draft sits inside the reminder window and still warns nobody. Taking
+  // it through primary-source verification is what makes the expiry warning real.
+  // GET by id answers {credential, verificationHistory}, not the credential on its own.
+  const credential = await call('GET', `hr/credentials/${credentialId}`);
+  if (credential.payload?.credential?.status === 'Draft') {
+    const submitted = await call('POST', `hr/credentials/${credentialId}/submit`);
+    if (!submitted.ok) fail('submit credential', submitted);
+
+    const verificationId = submitted.payload;
+    await attempt('verification started', 'PUT', `hr/credentials/verifications/${verificationId}/start`, {
+      method: 'PrimarySource',
+      source: 'Palestinian Nursing Council',
+    });
+    await attempt('verification completed', 'PUT', `hr/credentials/verifications/${verificationId}/complete`, {
+      verificationResult: 'Verified',
+      evidenceNotes: 'Seeded verification.',
+      isPrimarySourceVerified: true,
+    });
+  } else {
+    console.log(`  = licence is ${credential.payload?.credential?.status}`);
+  }
+
+  console.log('\n[9] What the employee can now see');
+  const checks = [
+    ['profile', 'hr/ess/profile'],
+    ['next shift', 'hr/ess/roster/periods'],
+    ['leave balance', 'hr/ess/leave-balances'],
+    ['credentials', 'hr/ess/credentials'],
+    ['payslips', 'hr/ess/payslips'],
+  ];
+
+  let green = 0;
+  for (const [label, path] of checks) {
+    const result = await call('GET', path);
+    const listed = Array.isArray(result.payload) || result.payload?.items !== undefined;
+    const detail = result.ok ? (listed ? ` - ${rows(result.payload).length} row(s)` : '') : ` (${why(result)})`;
+    console.log(`  ${result.ok ? 'OK  ' : 'FAIL'} ${label.padEnd(14)} HTTP ${result.status}${detail}`);
+    if (result.ok) green++;
+  }
+
+  console.log(`\n${green}/${checks.length} ESS endpoints answer for a real employee.`);
+  console.log('Payslips stay empty on purpose: one needs a whole payroll run (collect -> calculate ->');
+  console.log('validate -> approve), which is its own chain and is not seeded here.\n');
+}
+
+main().catch((error) => {
+  console.error(`\n${error.message}\n`);
+  process.exit(1);
+});

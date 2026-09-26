@@ -43,6 +43,21 @@ dotnet run --project ../backend/src/Presentation/GreenLand.API --urls http://loc
 It migrates and seeds on startup; the seeded credentials are in
 `backend/src/Presentation/GreenLand.API/appsettings.Development.json`.
 
+## Giving the signed-in account something to look at
+
+A freshly seeded database has an app user and no employee, so every self-service endpoint answers
+`Ess.NoLinkedEmployee` and every screen built on one has nothing to render. `backend/tools/seed-ess-demo.mjs`
+builds the shortest chain that fixes that -- organization through position, one employee linked to
+the signed-in account, a published roster with tomorrow on it, an opening leave balance, and a
+verified licence inside its expiry window:
+
+```bash
+node backend/tools/seed-ess-demo.mjs
+```
+
+It runs entirely through the API, so a step that passes is a step the API really supports, and it is
+idempotent -- re-running it adds nothing.
+
 ## One deployment, no facility picker
 
 The API host is baked in at build time. There is no server field and no facility
