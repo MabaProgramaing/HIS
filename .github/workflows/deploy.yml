@@ -216,12 +216,12 @@ jobs:
             # That last one is why this link also fixed a defect: 20260913234330 sorted ahead of
             # Baseline3, so on an empty database EF ran it first against a schema that did not exist
             # yet and no fresh database could be built at all.
-            run_link "20260922175616_Baseline4" deploy/migrate-baseline-3-idempotent.sql deploy/adopt-baseline-4.sql
+            run_link "20260923204326_Baseline4" deploy/migrate-baseline-3-idempotent.sql deploy/adopt-baseline-4.sql
 
             # Link 5 (HIS-229): Baseline4 and the 6 after it -> Baseline5. The routine squash: no
             # schema change and no defect fixed, run because the folder had reached 75.9 % of the
             # compile budget and the next migration would have crossed the 500,000-line guard.
-            run_link "20260922175616_Baseline5" deploy/migrate-baseline-4-idempotent.sql deploy/adopt-baseline-5.sql
+            run_link "20260925083141_Baseline5" deploy/migrate-baseline-4-idempotent.sql deploy/adopt-baseline-5.sql
             after_count="$(migration_count)"
             after_last="$(last_migration)"
             echo "MIGRATIONS AFTER: count=${after_count} last=${after_last:-none}"
