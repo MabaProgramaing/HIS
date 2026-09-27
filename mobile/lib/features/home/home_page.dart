@@ -1,3 +1,4 @@
+import '../../app/app_nav_bar.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,6 +40,7 @@ class HomePage extends ConsumerWidget {
           ),
         ],
       ),
+      bottomNavigationBar: const AppNavBar(),
       body: RefreshIndicator(
         onRefresh: () => ref.refresh(essHomeProvider.future),
         child: home.when(
@@ -117,26 +119,12 @@ class _HomeBody extends StatelessWidget {
           _CredentialWarning(credential: data.expiringCredential!, now: now),
         ],
         const SizedBox(height: 12),
-        _PreferencesTile(submitted: data.preferencesOnFile),
+        if (!data.managesATeam) _PreferencesTile(submitted: data.preferencesOnFile),
+        // Approvals, the team and coverage are in the navigation bar now; repeating them here
+        // would give every one of them two doors on the same screen. Service breaks keeps its
+        // tile precisely because it is not in the bar -- the one screen that writes something
+        // irreversible is worth opening deliberately.
         if (data.managesATeam) ...[
-          const SizedBox(height: 12),
-          _ManagerTile(
-            icon: Icons.fact_check_outlined,
-            label: AppLocalizations.of(context)!.openApprovals,
-            route: '/approvals',
-          ),
-          const SizedBox(height: 12),
-          _ManagerTile(
-            icon: Icons.groups_outlined,
-            label: AppLocalizations.of(context)!.openTeamPreferences,
-            route: '/team-preferences',
-          ),
-          const SizedBox(height: 12),
-          _ManagerTile(
-            icon: Icons.swap_horiz_outlined,
-            label: AppLocalizations.of(context)!.openPool,
-            route: '/staffing-pool',
-          ),
           const SizedBox(height: 12),
           _ManagerTile(
             icon: Icons.event_busy_outlined,

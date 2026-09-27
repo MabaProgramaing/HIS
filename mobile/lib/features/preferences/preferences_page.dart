@@ -1,3 +1,4 @@
+import '../../app/app_nav_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -35,6 +36,7 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.preferencesTitle)),
+      bottomNavigationBar: const AppNavBar(),
       body: loaded.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, __) => _Retry(onRetry: () => ref.invalidate(myPreferencesProvider)),

@@ -1,3 +1,4 @@
+import '../../app/app_nav_bar.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,6 +28,7 @@ class TeamPreferencesPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.teamPreferencesTitle)),
+      bottomNavigationBar: const AppNavBar(),
       body: RefreshIndicator(
         onRefresh: () => ref.refresh(teamPreferencesProvider.future),
         child: team.when(

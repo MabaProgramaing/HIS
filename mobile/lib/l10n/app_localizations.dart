@@ -805,6 +805,36 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'انقطاع الخدمة'**
   String get openBreaks;
+
+  /// Bottom navigation label for the home screen
+  ///
+  /// In ar, this message translates to:
+  /// **'الرئيسية'**
+  String get navHome;
+
+  /// Bottom navigation label for my scheduling preferences
+  ///
+  /// In ar, this message translates to:
+  /// **'تفضيلاتي'**
+  String get navPreferences;
+
+  /// Bottom navigation label for the approvals queue
+  ///
+  /// In ar, this message translates to:
+  /// **'الموافقات'**
+  String get navApprovals;
+
+  /// Bottom navigation label for the team's preferences
+  ///
+  /// In ar, this message translates to:
+  /// **'فريقي'**
+  String get navTeam;
+
+  /// Bottom navigation label for staffing pool eligibility
+  ///
+  /// In ar, this message translates to:
+  /// **'التغطية'**
+  String get navPool;
 }
 
 class _AppLocalizationsDelegate

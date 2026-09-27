@@ -117,5 +117,10 @@
   "breakConfirmBody": "A {days}-day break will be recorded for {name}. It cannot be deleted afterwards, only closed.",
   "breakRecorded": "Break recorded.",
   "breakFailed": "Could not record the break.",
-  "openBreaks": "Service break"
+  "openBreaks": "Service break",
+  "navHome": "Home",
+  "navPreferences": "Preferences",
+  "navApprovals": "Approvals",
+  "navTeam": "Team",
+  "navPool": "Coverage"
 }

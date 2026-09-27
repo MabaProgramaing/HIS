@@ -1,3 +1,4 @@
+import '../../app/app_nav_bar.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,6 +33,7 @@ class _PoolsPageState extends ConsumerState<PoolsPage> {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.poolTitle)),
+      bottomNavigationBar: const AppNavBar(),
       body: pool.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, __) => _Error(error: error, onRetry: () => ref.invalidate(activePoolProvider)),

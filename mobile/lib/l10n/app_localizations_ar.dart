@@ -400,4 +400,19 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get openBreaks => 'انقطاع الخدمة';
+
+  @override
+  String get navHome => 'الرئيسية';
+
+  @override
+  String get navPreferences => 'تفضيلاتي';
+
+  @override
+  String get navApprovals => 'الموافقات';
+
+  @override
+  String get navTeam => 'فريقي';
+
+  @override
+  String get navPool => 'التغطية';
 }

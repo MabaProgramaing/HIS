@@ -407,4 +407,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get openBreaks => 'Service break';
+
+  @override
+  String get navHome => 'Home';
+
+  @override
+  String get navPreferences => 'Preferences';
+
+  @override
+  String get navApprovals => 'Approvals';
+
+  @override
+  String get navTeam => 'Team';
+
+  @override
+  String get navPool => 'Coverage';
 }

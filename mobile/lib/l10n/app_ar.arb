@@ -542,5 +542,25 @@
   "openBreaks": "انقطاع الخدمة",
   "@openBreaks": {
     "description": "Home screen tile that opens the service break screen"
+  },
+  "navHome": "الرئيسية",
+  "@navHome": {
+    "description": "Bottom navigation label for the home screen"
+  },
+  "navPreferences": "تفضيلاتي",
+  "@navPreferences": {
+    "description": "Bottom navigation label for my scheduling preferences"
+  },
+  "navApprovals": "الموافقات",
+  "@navApprovals": {
+    "description": "Bottom navigation label for the approvals queue"
+  },
+  "navTeam": "فريقي",
+  "@navTeam": {
+    "description": "Bottom navigation label for the team's preferences"
+  },
+  "navPool": "التغطية",
+  "@navPool": {
+    "description": "Bottom navigation label for staffing pool eligibility"
   }
 }
