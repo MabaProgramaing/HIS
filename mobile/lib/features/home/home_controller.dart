@@ -23,6 +23,7 @@ class EssHome {
     required this.leave,
     required this.expiringCredential,
     required this.payslipCount,
+    required this.preferencesOnFile,
   });
 
   final EssProfile profile;
@@ -32,18 +33,20 @@ class EssHome {
   /// Only set when something is inside [credentialWarningDays]; the card is a warning, not a list.
   final EmployeeCredential? expiringCredential;
   final int payslipCount;
+  final bool preferencesOnFile;
 }
 
 final essHomeProvider = FutureProvider.autoDispose<EssHome>((ref) async {
   final repository = ref.watch(essRepositoryProvider);
   final now = DateTime.now();
 
-  final (profile, periods, balances, credentials, payslips) = await (
+  final (profile, periods, balances, credentials, payslips, preferencesOnFile) = await (
     repository.profile(),
     repository.rosterPeriods(),
     repository.leaveBalances(),
     repository.credentials(),
     repository.payslipCount(),
+    repository.hasPreferences(),
   ).wait;
 
   return EssHome(
@@ -52,6 +55,7 @@ final essHomeProvider = FutureProvider.autoDispose<EssHome>((ref) async {
     leave: _largestBalance(balances),
     expiringCredential: _soonestExpiring(credentials, now),
     payslipCount: payslips,
+    preferencesOnFile: preferencesOnFile,
   );
 });
 

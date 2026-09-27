@@ -6,6 +6,7 @@ import '../core/auth/auth_controller.dart';
 import '../features/auth/login_page.dart';
 import '../features/home/home_page.dart';
 import '../features/home/splash_page.dart';
+import '../features/preferences/preferences_page.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   // go_router re-runs redirect when this ticks, which is how signing in or out
@@ -45,6 +46,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: HomePage.path,
         builder: (context, state) => const HomePage(),
+        routes: [
+          GoRoute(
+            path: 'preferences',
+            builder: (context, state) => const PreferencesPage(),
+          ),
+        ],
       ),
     ],
   );

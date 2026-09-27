@@ -301,6 +301,132 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'إعادة المحاولة'**
   String get retry;
+
+  /// Title of the scheduling preferences screen
+  ///
+  /// In ar, this message translates to:
+  /// **'تفضيلات الجدولة'**
+  String get preferencesTitle;
+
+  /// Badge shown when nothing is on file yet
+  ///
+  /// In ar, this message translates to:
+  /// **'لم تُرسل'**
+  String get preferencesNotSubmitted;
+
+  /// Badge shown when preferences are on file
+  ///
+  /// In ar, this message translates to:
+  /// **'مُرسَلة'**
+  String get preferencesOnFile;
+
+  /// Heading of the date grid
+  ///
+  /// In ar, this message translates to:
+  /// **'أيام لا أستطيع العمل فيها'**
+  String get unavailableDaysTitle;
+
+  /// Hint under the date grid heading
+  ///
+  /// In ar, this message translates to:
+  /// **'اضغط اليوم لتحديده'**
+  String get unavailableDaysHint;
+
+  /// Legend for a selected day
+  ///
+  /// In ar, this message translates to:
+  /// **'غير متاح'**
+  String get unavailableLegend;
+
+  /// Heading of the weekday chips
+  ///
+  /// In ar, this message translates to:
+  /// **'أيام الراحة المفضَّلة'**
+  String get preferredDaysOffTitle;
+
+  /// Explains that this answer is a recurring weekday, not a date
+  ///
+  /// In ar, this message translates to:
+  /// **'تتكرّر كل أسبوع، وليست تواريخ بعينها.'**
+  String get preferredDaysOffHint;
+
+  /// Running summary above the submit button
+  ///
+  /// In ar, this message translates to:
+  /// **'{unavailable} يوم غير متاح · {daysOff} يوم راحة مفضَّل'**
+  String preferencesSummary(int unavailable, int daysOff);
+
+  /// The line that stops a preference being mistaken for approved leave
+  ///
+  /// In ar, this message translates to:
+  /// **'التفضيل ليس موافقة: المخطِّط يراه وهو يوزّع المناوبات، والتغطية تبقى قرارها. الإجازة المعتمدة تُطلب من طلباتي لا من هنا.'**
+  String get preferencesNotAnApproval;
+
+  /// Submit button
+  ///
+  /// In ar, this message translates to:
+  /// **'إرسال التفضيلات'**
+  String get submitPreferences;
+
+  /// Confirmation after a successful submission
+  ///
+  /// In ar, this message translates to:
+  /// **'أُرسلت تفضيلاتك.'**
+  String get preferencesSubmitted;
+
+  /// Shown when the submission is refused
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر إرسال التفضيلات.'**
+  String get preferencesSubmitFailed;
+
+  /// Home screen tile that opens the preferences screen
+  ///
+  /// In ar, this message translates to:
+  /// **'تفضيلات جدولتي'**
+  String get openPreferences;
+
+  /// No description provided for @weekdayMon.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإثنين'**
+  String get weekdayMon;
+
+  /// No description provided for @weekdayTue.
+  ///
+  /// In ar, this message translates to:
+  /// **'الثلاثاء'**
+  String get weekdayTue;
+
+  /// No description provided for @weekdayWed.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأربعاء'**
+  String get weekdayWed;
+
+  /// No description provided for @weekdayThu.
+  ///
+  /// In ar, this message translates to:
+  /// **'الخميس'**
+  String get weekdayThu;
+
+  /// No description provided for @weekdayFri.
+  ///
+  /// In ar, this message translates to:
+  /// **'الجمعة'**
+  String get weekdayFri;
+
+  /// No description provided for @weekdaySat.
+  ///
+  /// In ar, this message translates to:
+  /// **'السبت'**
+  String get weekdaySat;
+
+  /// No description provided for @weekdaySun.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأحد'**
+  String get weekdaySun;
 }
 
 class _AppLocalizationsDelegate

@@ -1,87 +1,238 @@
 {
   "@@locale": "ar",
   "appTitle": "الموارد البشرية",
-  "@appTitle": { "description": "The app name shown in the task switcher and the login header" },
+  "@appTitle": {
+    "description": "The app name shown in the task switcher and the login header"
+  },
   "signInTitle": "تسجيل الدخول",
-  "@signInTitle": { "description": "Login screen heading" },
+  "@signInTitle": {
+    "description": "Login screen heading"
+  },
   "signInSubtitle": "نظام غرين لاند للمعلومات الصحية",
-  "@signInSubtitle": { "description": "Login screen subheading naming the system" },
+  "@signInSubtitle": {
+    "description": "Login screen subheading naming the system"
+  },
   "username": "اسم المستخدم",
-  "@username": { "description": "Username field label" },
+  "@username": {
+    "description": "Username field label"
+  },
   "password": "كلمة المرور",
-  "@password": { "description": "Password field label" },
+  "@password": {
+    "description": "Password field label"
+  },
   "signIn": "دخول",
-  "@signIn": { "description": "Submit button on the login form" },
+  "@signIn": {
+    "description": "Submit button on the login form"
+  },
   "signOut": "تسجيل الخروج",
-  "@signOut": { "description": "Sign out action" },
+  "@signOut": {
+    "description": "Sign out action"
+  },
   "usernameRequired": "أدخل اسم المستخدم",
-  "@usernameRequired": { "description": "Validation message for an empty username" },
+  "@usernameRequired": {
+    "description": "Validation message for an empty username"
+  },
   "passwordRequired": "أدخل كلمة المرور",
-  "@passwordRequired": { "description": "Validation message for an empty password" },
+  "@passwordRequired": {
+    "description": "Validation message for an empty password"
+  },
   "signInFailed": "تعذّر تسجيل الدخول. تحقّق من اسم المستخدم وكلمة المرور.",
-  "@signInFailed": { "description": "Shown when the credentials are rejected" },
+  "@signInFailed": {
+    "description": "Shown when the credentials are rejected"
+  },
   "networkFailed": "تعذّر الوصول إلى الخادم. تحقّق من اتصالك.",
-  "@networkFailed": { "description": "Shown when the request never reached the API" },
+  "@networkFailed": {
+    "description": "Shown when the request never reached the API"
+  },
   "mfaNotSupportedYet": "هذا الحساب يتطلّب رمز تحقّق ثنائي، وهو غير مدعوم في التطبيق بعد. استخدم موقع الويب.",
-  "@mfaNotSupportedYet": { "description": "Shown when the API says the account needs an MFA step the app cannot complete yet" },
+  "@mfaNotSupportedYet": {
+    "description": "Shown when the API says the account needs an MFA step the app cannot complete yet"
+  },
   "tooManyAttempts": "محاولات كثيرة. أعد المحاولة بعد {seconds} ثانية.",
   "@tooManyAttempts": {
     "description": "Shown when the API rate-limits the sign-in attempt",
-    "placeholders": { "seconds": { "type": "int" } }
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
   },
   "languageToggle": "EN",
-  "@languageToggle": { "description": "Label of the button that switches to the other language" },
-
+  "@languageToggle": {
+    "description": "Label of the button that switches to the other language"
+  },
   "greetingMorning": "صباح الخير",
-  "@greetingMorning": { "description": "Greeting above the employee's name before noon" },
+  "@greetingMorning": {
+    "description": "Greeting above the employee's name before noon"
+  },
   "greetingEvening": "مساء الخير",
-  "@greetingEvening": { "description": "Greeting above the employee's name from noon onwards" },
+  "@greetingEvening": {
+    "description": "Greeting above the employee's name from noon onwards"
+  },
   "nextShift": "مناوبتي القادمة",
-  "@nextShift": { "description": "Heading of the next-shift card" },
+  "@nextShift": {
+    "description": "Heading of the next-shift card"
+  },
   "noUpcomingShift": "لا توجد مناوبة قادمة على جدول منشور.",
-  "@noUpcomingShift": { "description": "Shown when no published roster has a future shift for this employee" },
+  "@noUpcomingShift": {
+    "description": "Shown when no published roster has a future shift for this employee"
+  },
   "dayToday": "اليوم",
-  "@dayToday": { "description": "Date label when the shift is today" },
+  "@dayToday": {
+    "description": "Date label when the shift is today"
+  },
   "dayTomorrow": "غدًا",
-  "@dayTomorrow": { "description": "Date label when the shift is tomorrow" },
+  "@dayTomorrow": {
+    "description": "Date label when the shift is tomorrow"
+  },
   "shiftLength": "{hours} ساعة",
   "@shiftLength": {
     "description": "How long the shift runs",
-    "placeholders": { "hours": { "type": "String" } }
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
   },
   "leaveBalance": "رصيد الإجازة",
-  "@leaveBalance": { "description": "Label of the leave balance figure" },
+  "@leaveBalance": {
+    "description": "Label of the leave balance figure"
+  },
   "daysUnit": "يومًا",
-  "@daysUnit": { "description": "Unit under the leave balance figure" },
+  "@daysUnit": {
+    "description": "Unit under the leave balance figure"
+  },
   "noLeaveBalance": "لا يوجد رصيد مسجَّل",
-  "@noLeaveBalance": { "description": "Shown when no leave balance row exists for this employee" },
+  "@noLeaveBalance": {
+    "description": "Shown when no leave balance row exists for this employee"
+  },
   "credentialExpiresIn": "{name} ينتهي بعد {days} يومًا",
   "@credentialExpiresIn": {
     "description": "Warning headline for a credential approaching its expiry",
-    "placeholders": { "name": { "type": "String" }, "days": { "type": "int" } }
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
   },
   "credentialExpiresToday": "{name} ينتهي اليوم",
   "@credentialExpiresToday": {
     "description": "Warning headline when the credential expires today",
-    "placeholders": { "name": { "type": "String" } }
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "credentialExpiryConsequence": "بعد انتهائه تسقط مناوباتك من مجمّع التغطية.",
-  "@credentialExpiryConsequence": { "description": "What actually happens when the credential lapses" },
+  "@credentialExpiryConsequence": {
+    "description": "What actually happens when the credential lapses"
+  },
   "credentialProfessionalLicense": "الترخيص المهني",
-  "@credentialProfessionalLicense": { "description": "Name for a ProfessionalLicense credential" },
+  "@credentialProfessionalLicense": {
+    "description": "Name for a ProfessionalLicense credential"
+  },
   "credentialGeneric": "الاعتماد",
-  "@credentialGeneric": { "description": "Fallback name for a credential category with no translation yet" },
+  "@credentialGeneric": {
+    "description": "Fallback name for a credential category with no translation yet"
+  },
   "payslips": "قسيمة الراتب",
-  "@payslips": { "description": "Payslip tile label" },
+  "@payslips": {
+    "description": "Payslip tile label"
+  },
   "payslipsNone": "لا توجد قسائم بعد",
-  "@payslipsNone": { "description": "Payslip tile subtitle when the employee has none" },
+  "@payslipsNone": {
+    "description": "Payslip tile subtitle when the employee has none"
+  },
   "payslipsCount": "{count} قسيمة",
   "@payslipsCount": {
     "description": "Payslip tile subtitle with how many exist",
-    "placeholders": { "count": { "type": "int" } }
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "loadFailed": "تعذّر تحميل بياناتك.",
-  "@loadFailed": { "description": "Shown when the home screen's requests fail" },
+  "@loadFailed": {
+    "description": "Shown when the home screen's requests fail"
+  },
   "retry": "إعادة المحاولة",
-  "@retry": { "description": "Retry button on the error state" }
+  "@retry": {
+    "description": "Retry button on the error state"
+  },
+  "preferencesTitle": "تفضيلات الجدولة",
+  "@preferencesTitle": {
+    "description": "Title of the scheduling preferences screen"
+  },
+  "preferencesNotSubmitted": "لم تُرسل",
+  "@preferencesNotSubmitted": {
+    "description": "Badge shown when nothing is on file yet"
+  },
+  "preferencesOnFile": "مُرسَلة",
+  "@preferencesOnFile": {
+    "description": "Badge shown when preferences are on file"
+  },
+  "unavailableDaysTitle": "أيام لا أستطيع العمل فيها",
+  "@unavailableDaysTitle": {
+    "description": "Heading of the date grid"
+  },
+  "unavailableDaysHint": "اضغط اليوم لتحديده",
+  "@unavailableDaysHint": {
+    "description": "Hint under the date grid heading"
+  },
+  "unavailableLegend": "غير متاح",
+  "@unavailableLegend": {
+    "description": "Legend for a selected day"
+  },
+  "preferredDaysOffTitle": "أيام الراحة المفضَّلة",
+  "@preferredDaysOffTitle": {
+    "description": "Heading of the weekday chips"
+  },
+  "preferredDaysOffHint": "تتكرّر كل أسبوع، وليست تواريخ بعينها.",
+  "@preferredDaysOffHint": {
+    "description": "Explains that this answer is a recurring weekday, not a date"
+  },
+  "preferencesSummary": "{unavailable} يوم غير متاح · {daysOff} يوم راحة مفضَّل",
+  "@preferencesSummary": {
+    "description": "Running summary above the submit button",
+    "placeholders": {
+      "unavailable": {
+        "type": "int"
+      },
+      "daysOff": {
+        "type": "int"
+      }
+    }
+  },
+  "preferencesNotAnApproval": "التفضيل ليس موافقة: المخطِّط يراه وهو يوزّع المناوبات، والتغطية تبقى قرارها. الإجازة المعتمدة تُطلب من طلباتي لا من هنا.",
+  "@preferencesNotAnApproval": {
+    "description": "The line that stops a preference being mistaken for approved leave"
+  },
+  "submitPreferences": "إرسال التفضيلات",
+  "@submitPreferences": {
+    "description": "Submit button"
+  },
+  "preferencesSubmitted": "أُرسلت تفضيلاتك.",
+  "@preferencesSubmitted": {
+    "description": "Confirmation after a successful submission"
+  },
+  "preferencesSubmitFailed": "تعذّر إرسال التفضيلات.",
+  "@preferencesSubmitFailed": {
+    "description": "Shown when the submission is refused"
+  },
+  "openPreferences": "تفضيلات جدولتي",
+  "@openPreferences": {
+    "description": "Home screen tile that opens the preferences screen"
+  },
+  "weekdayMon": "الإثنين",
+  "weekdayTue": "الثلاثاء",
+  "weekdayWed": "الأربعاء",
+  "weekdayThu": "الخميس",
+  "weekdayFri": "الجمعة",
+  "weekdaySat": "السبت",
+  "weekdaySun": "الأحد"
 }

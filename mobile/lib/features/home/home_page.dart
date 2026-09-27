@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/auth/auth_controller.dart';
@@ -101,6 +102,8 @@ class _HomeBody extends StatelessWidget {
           const SizedBox(height: 12),
           _CredentialWarning(credential: data.expiringCredential!, now: now),
         ],
+        const SizedBox(height: 12),
+        _PreferencesTile(submitted: data.preferencesOnFile),
         const SizedBox(height: 12),
         _PayslipTile(count: data.payslipCount),
       ],
@@ -304,6 +307,28 @@ class _CredentialWarning extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _PreferencesTile extends StatelessWidget {
+  const _PreferencesTile({required this.submitted});
+
+  final bool submitted;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        leading: const Icon(Icons.event_available_outlined),
+        title: Text(l10n.openPreferences),
+        subtitle: Text(submitted ? l10n.preferencesOnFile : l10n.preferencesNotSubmitted),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => context.go('/preferences'),
       ),
     );
   }

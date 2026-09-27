@@ -123,4 +123,71 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get retry => 'Try again';
+
+  @override
+  String get preferencesTitle => 'Scheduling preferences';
+
+  @override
+  String get preferencesNotSubmitted => 'Not submitted';
+
+  @override
+  String get preferencesOnFile => 'On file';
+
+  @override
+  String get unavailableDaysTitle => 'Days I cannot work';
+
+  @override
+  String get unavailableDaysHint => 'Tap a day to mark it';
+
+  @override
+  String get unavailableLegend => 'Unavailable';
+
+  @override
+  String get preferredDaysOffTitle => 'Preferred days off';
+
+  @override
+  String get preferredDaysOffHint =>
+      'These repeat every week; they are not particular dates.';
+
+  @override
+  String preferencesSummary(int unavailable, int daysOff) {
+    return '$unavailable unavailable · $daysOff preferred off';
+  }
+
+  @override
+  String get preferencesNotAnApproval =>
+      'A preference is not an approval: the planner sees it while building the roster, and coverage still decides. Approved leave is requested from My requests, not here.';
+
+  @override
+  String get submitPreferences => 'Submit preferences';
+
+  @override
+  String get preferencesSubmitted => 'Your preferences were submitted.';
+
+  @override
+  String get preferencesSubmitFailed => 'Could not submit your preferences.';
+
+  @override
+  String get openPreferences => 'My scheduling preferences';
+
+  @override
+  String get weekdayMon => 'Mon';
+
+  @override
+  String get weekdayTue => 'Tue';
+
+  @override
+  String get weekdayWed => 'Wed';
+
+  @override
+  String get weekdayThu => 'Thu';
+
+  @override
+  String get weekdayFri => 'Fri';
+
+  @override
+  String get weekdaySat => 'Sat';
+
+  @override
+  String get weekdaySun => 'Sun';
 }

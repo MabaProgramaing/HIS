@@ -43,6 +43,18 @@ class EssRepository {
     return essRows(response.data).map(EmployeeCredential.fromJson).nonNulls.toList();
   }
 
+  /// Whether anything is on file, which is all the home tile needs. The API's own `updatedAt`
+  /// cannot answer it: re-submitting replaces only the child rows, so the parent is never marked
+  /// modified and the timestamp stays null however many times someone submits.
+  Future<bool> hasPreferences() async {
+    final response = await _dio.get<dynamic>('/hr/ess/preferences');
+    final json = (response.data as Map).cast<String, dynamic>();
+    return (json['unavailablePeriods'] as List?)?.isNotEmpty == true ||
+        (json['preferredDaysOff'] as List?)?.isNotEmpty == true ||
+        (json['preferredShiftIds'] as List?)?.isNotEmpty == true ||
+        json['preferredOrgUnitId'] != null;
+  }
+
   Future<int> payslipCount() async {
     final response = await _dio.get<dynamic>('/hr/ess/payslips');
     return essRows(response.data).length;

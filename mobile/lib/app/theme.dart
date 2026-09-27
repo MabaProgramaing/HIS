@@ -16,6 +16,10 @@ const shiftInk = Color(0xFF12403E);
 const warningFill = Color(0xFFFCEFD6);
 const warningInk = Color(0xFF7A4A0F);
 
+/// "I cannot work this day" is the designs' blocking state, so it takes the blocking pair.
+const unavailableFill = Color(0xFFF9DEDC);
+const unavailableInk = Color(0xFF7F1D14);
+
 ThemeData buildTheme(Brightness brightness) {
   final scheme = ColorScheme.fromSeed(
     seedColor: seedColor,

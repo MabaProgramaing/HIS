@@ -122,4 +122,70 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get retry => 'إعادة المحاولة';
+
+  @override
+  String get preferencesTitle => 'تفضيلات الجدولة';
+
+  @override
+  String get preferencesNotSubmitted => 'لم تُرسل';
+
+  @override
+  String get preferencesOnFile => 'مُرسَلة';
+
+  @override
+  String get unavailableDaysTitle => 'أيام لا أستطيع العمل فيها';
+
+  @override
+  String get unavailableDaysHint => 'اضغط اليوم لتحديده';
+
+  @override
+  String get unavailableLegend => 'غير متاح';
+
+  @override
+  String get preferredDaysOffTitle => 'أيام الراحة المفضَّلة';
+
+  @override
+  String get preferredDaysOffHint => 'تتكرّر كل أسبوع، وليست تواريخ بعينها.';
+
+  @override
+  String preferencesSummary(int unavailable, int daysOff) {
+    return '$unavailable يوم غير متاح · $daysOff يوم راحة مفضَّل';
+  }
+
+  @override
+  String get preferencesNotAnApproval =>
+      'التفضيل ليس موافقة: المخطِّط يراه وهو يوزّع المناوبات، والتغطية تبقى قرارها. الإجازة المعتمدة تُطلب من طلباتي لا من هنا.';
+
+  @override
+  String get submitPreferences => 'إرسال التفضيلات';
+
+  @override
+  String get preferencesSubmitted => 'أُرسلت تفضيلاتك.';
+
+  @override
+  String get preferencesSubmitFailed => 'تعذّر إرسال التفضيلات.';
+
+  @override
+  String get openPreferences => 'تفضيلات جدولتي';
+
+  @override
+  String get weekdayMon => 'الإثنين';
+
+  @override
+  String get weekdayTue => 'الثلاثاء';
+
+  @override
+  String get weekdayWed => 'الأربعاء';
+
+  @override
+  String get weekdayThu => 'الخميس';
+
+  @override
+  String get weekdayFri => 'الجمعة';
+
+  @override
+  String get weekdaySat => 'السبت';
+
+  @override
+  String get weekdaySun => 'الأحد';
 }
