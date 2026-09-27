@@ -120,11 +120,18 @@ class _HomeBody extends StatelessWidget {
         ],
         const SizedBox(height: 12),
         if (!data.managesATeam) _PreferencesTile(submitted: data.preferencesOnFile),
-        // Approvals, the team and coverage are in the navigation bar now; repeating them here
-        // would give every one of them two doors on the same screen. Service breaks keeps its
-        // tile precisely because it is not in the bar -- the one screen that writes something
-        // irreversible is worth opening deliberately.
+        // What is in the navigation bar is not repeated here -- nothing should have two doors on
+        // one screen. These two are the ones the bar has no room for: Material stops at five
+        // destinations, and of the manager's six screens these are the two opened least often.
+        // Service breaks would have kept its tile regardless: it is the one screen that writes
+        // something irreversible, and it is worth opening on purpose rather than by mis-tap.
         if (data.managesATeam) ...[
+          const SizedBox(height: 12),
+          _ManagerTile(
+            icon: Icons.swap_horiz_outlined,
+            label: AppLocalizations.of(context)!.openPool,
+            route: '/staffing-pool',
+          ),
           const SizedBox(height: 12),
           _ManagerTile(
             icon: Icons.event_busy_outlined,

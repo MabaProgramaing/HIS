@@ -6,6 +6,7 @@ import '../core/auth/auth_controller.dart';
 import '../features/auth/login_page.dart';
 import '../features/home/home_page.dart';
 import '../features/approvals/approvals_page.dart';
+import '../features/attendance/attendance_page.dart';
 import '../features/home/splash_page.dart';
 import '../features/pools/pools_page.dart';
 import '../features/service_breaks/service_breaks_page.dart';
@@ -58,6 +59,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'approvals',
             builder: (context, state) => const ApprovalsPage(),
+          ),
+          GoRoute(
+            path: 'attendance',
+            builder: (context, state) => const AttendancePage(),
           ),
           GoRoute(
             path: 'staffing-pool',

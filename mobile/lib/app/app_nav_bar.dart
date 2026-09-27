@@ -27,15 +27,15 @@ const _employeeDestinations = [
 const _managerDestinations = [
   ..._employeeDestinations,
   _Destination('/approvals', Icons.fact_check_outlined, Icons.fact_check, _approvalsLabel),
+  _Destination('/attendance', Icons.schedule_outlined, Icons.schedule, _attendanceLabel),
   _Destination('/team-preferences', Icons.groups_outlined, Icons.groups, _teamLabel),
-  _Destination('/staffing-pool', Icons.swap_horiz_outlined, Icons.swap_horiz, _poolLabel),
 ];
 
 String _homeLabel(AppLocalizations l10n) => l10n.navHome;
 String _prefsLabel(AppLocalizations l10n) => l10n.navPreferences;
 String _approvalsLabel(AppLocalizations l10n) => l10n.navApprovals;
 String _teamLabel(AppLocalizations l10n) => l10n.navTeam;
-String _poolLabel(AppLocalizations l10n) => l10n.navPool;
+String _attendanceLabel(AppLocalizations l10n) => l10n.navAttendance;
 
 /// The bar every top-level screen hands to its Scaffold.
 ///

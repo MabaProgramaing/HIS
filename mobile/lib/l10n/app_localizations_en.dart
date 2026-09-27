@@ -422,4 +422,62 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get navPool => 'Coverage';
+
+  @override
+  String get attendanceTitle => 'Team attendance';
+
+  @override
+  String attendanceWindow(int days) {
+    return 'Last $days days';
+  }
+
+  @override
+  String get attendanceExceptionsOnly =>
+      'Exceptions only (the system\'s own definition)';
+
+  @override
+  String get attendanceNone => 'No attendance records in this period.';
+
+  @override
+  String get attendanceNoExceptions => 'No exceptions in this period.';
+
+  @override
+  String get attendanceNoPunches => 'No punches';
+
+  @override
+  String attendanceWorked(String hours) {
+    return 'Worked ${hours}h';
+  }
+
+  @override
+  String attendanceRequired(String hours) {
+    return 'Required ${hours}h';
+  }
+
+  @override
+  String attendanceLate(int minutes) {
+    return '$minutes min late';
+  }
+
+  @override
+  String attendanceEarly(int minutes) {
+    return 'Left $minutes min early';
+  }
+
+  @override
+  String attendanceOvertime(String hours) {
+    return '${hours}h overtime';
+  }
+
+  @override
+  String get attendanceMissingPunch => 'Missing punch';
+
+  @override
+  String get attendanceAbsent => 'Absent';
+
+  @override
+  String get attendanceOnLeave => 'Approved leave';
+
+  @override
+  String get navAttendance => 'Attendance';
 }

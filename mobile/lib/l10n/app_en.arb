@@ -122,5 +122,20 @@
   "navPreferences": "Preferences",
   "navApprovals": "Approvals",
   "navTeam": "Team",
-  "navPool": "Coverage"
+  "navPool": "Coverage",
+  "attendanceTitle": "Team attendance",
+  "attendanceWindow": "Last {days} days",
+  "attendanceExceptionsOnly": "Exceptions only (the system's own definition)",
+  "attendanceNone": "No attendance records in this period.",
+  "attendanceNoExceptions": "No exceptions in this period.",
+  "attendanceNoPunches": "No punches",
+  "attendanceWorked": "Worked {hours}h",
+  "attendanceRequired": "Required {hours}h",
+  "attendanceLate": "{minutes} min late",
+  "attendanceEarly": "Left {minutes} min early",
+  "attendanceOvertime": "{hours}h overtime",
+  "attendanceMissingPunch": "Missing punch",
+  "attendanceAbsent": "Absent",
+  "attendanceOnLeave": "Approved leave",
+  "navAttendance": "Attendance"
 }

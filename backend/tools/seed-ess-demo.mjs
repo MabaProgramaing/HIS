@@ -629,6 +629,73 @@ async function main() {
     }
   }
 
+  // Attendance is not something an endpoint creates directly: punches come in, then a
+  // recalculation turns them into the day's record. Seeded late on purpose -- a clean day proves
+  // the screen renders, a late one proves it can tell you something. Twenty minutes rather than
+  // the four the designs draw, because the seeded shift grants ten minutes' grace and an arrival
+  // inside that is genuinely not late.
+  //
+  // The day has to be one the employee is rostered on, or there is no shift to be late against:
+  // with no roster entry the recalculation reads requiredMinutes as zero, records no lateness at
+  // all, and books the entire shift as overtime.
+  console.log('[8c] A worked day, clocked in four minutes late');
+  const attendanceDay = daysFromNow(0);
+
+  // The recalculation measures the day against the employee's standing EmployeeShiftAssignment,
+  // not against the roster entry -- so without an assignment there are no required minutes and
+  // nothing to be late for, however carefully the roster is built.
+  const assignments = await call('GET', `hr/employee-shift-assignments?employeeId=${reportId}`);
+  if (rows(assignments.payload).length > 0) {
+    console.log('  = the report already has a standing shift');
+  } else {
+    await attempt('standing shift assigned', 'POST', 'hr/employee-shift-assignments', {
+      employeeId: reportId,
+      shiftId,
+      effectiveFrom: daysFromNow(-60),
+    });
+  }
+
+  const dayEntries = await call('GET', `hr/roster-periods/${rosterId}/entries`);
+  if (dayEntries.ok && rows(dayEntries.payload).some(
+        (e) => e.employeeId === reportId && String(e.entryDate).slice(0, 10) === attendanceDay)) {
+    console.log('  = the report is already rostered for that day');
+  } else {
+    await attempt('the report rostered for that day', 'POST', `hr/roster-periods/${rosterId}/entries`, {
+      employeeId: reportId,
+      shiftId,
+      entryDate: attendanceDay,
+      notes: 'Seeded so the attendance day has a shift to measure against.',
+    });
+  }
+  const punches = [
+    { type: 'CheckIn', at: `${attendanceDay}T07:20:00+00:00` },
+    { type: 'CheckOut', at: `${attendanceDay}T19:00:00+00:00` },
+  ];
+
+  const existingAttendance = await call(
+    'GET',
+    `hr/mss/team/attendance?dateFrom=${attendanceDay}&dateTo=${attendanceDay}`,
+  );
+
+  if (rows(existingAttendance.payload).some((r) => r.employeeId === reportId)) {
+    console.log('  = the day is already on record');
+  } else {
+    for (const punch of punches) {
+      await attempt(`${punch.type} punch`, 'POST', 'hr/raw-attendance/manual', {
+        employeeId: reportId,
+        punchTimestamp: punch.at,
+        punchType: punch.type,
+        source: 'Manual',
+        location: 'Seeded',
+      });
+    }
+    await attempt('attendance recalculated', 'POST', 'hr/attendance/recalculate', {
+      employeeId: reportId,
+      dateFrom: attendanceDay,
+      dateTo: attendanceDay,
+    });
+  }
+
   console.log('\n[9] What the employee can now see');
   const checks = [
     ['profile', 'hr/ess/profile'],
@@ -643,6 +710,7 @@ async function main() {
     ['attendance approvals', 'hr/mss/approvals/attendance-corrections'],
     ['overtime approvals', 'hr/mss/approvals/overtime'],
     ['staffing pools', 'hr/staffing-pools'],
+    ['team attendance', `hr/mss/team/attendance?dateFrom=${daysFromNow(-7)}&dateTo=${daysFromNow(0)}`],
   ];
 
   let green = 0;

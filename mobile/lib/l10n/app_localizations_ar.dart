@@ -415,4 +415,61 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get navPool => 'التغطية';
+
+  @override
+  String get attendanceTitle => 'حضور فريقي';
+
+  @override
+  String attendanceWindow(int days) {
+    return 'آخر $days أيام';
+  }
+
+  @override
+  String get attendanceExceptionsOnly => 'الاستثناءات فقط (حسب تعريف النظام)';
+
+  @override
+  String get attendanceNone => 'لا سجلّات حضور في هذه الفترة.';
+
+  @override
+  String get attendanceNoExceptions => 'لا استثناءات في هذه الفترة.';
+
+  @override
+  String get attendanceNoPunches => 'لا بصمات';
+
+  @override
+  String attendanceWorked(String hours) {
+    return 'عمل $hours ساعة';
+  }
+
+  @override
+  String attendanceRequired(String hours) {
+    return 'المطلوب $hours ساعة';
+  }
+
+  @override
+  String attendanceLate(int minutes) {
+    return 'تأخّر $minutes دقيقة';
+  }
+
+  @override
+  String attendanceEarly(int minutes) {
+    return 'انصراف مبكر $minutes دقيقة';
+  }
+
+  @override
+  String attendanceOvertime(String hours) {
+    return 'إضافي $hours ساعة';
+  }
+
+  @override
+  String get attendanceMissingPunch => 'بصمة ناقصة';
+
+  @override
+  String get attendanceAbsent => 'غياب';
+
+  @override
+  String get attendanceOnLeave => 'إجازة معتمدة';
+
+  @override
+  String get navAttendance => 'الحضور';
 }

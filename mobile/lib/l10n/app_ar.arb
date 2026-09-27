@@ -562,5 +562,95 @@
   "navPool": "التغطية",
   "@navPool": {
     "description": "Bottom navigation label for staffing pool eligibility"
+  },
+  "attendanceTitle": "حضور فريقي",
+  "@attendanceTitle": {
+    "description": "Title of the team attendance screen"
+  },
+  "attendanceWindow": "آخر {days} أيام",
+  "@attendanceWindow": {
+    "description": "Says how far back the screen looks",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "attendanceExceptionsOnly": "الاستثناءات فقط (حسب تعريف النظام)",
+  "@attendanceExceptionsOnly": {
+    "description": "Toggle that asks the API for exception days only"
+  },
+  "attendanceNone": "لا سجلّات حضور في هذه الفترة.",
+  "@attendanceNone": {
+    "description": "Empty state of the attendance list"
+  },
+  "attendanceNoExceptions": "لا استثناءات في هذه الفترة.",
+  "@attendanceNoExceptions": {
+    "description": "Empty state when filtering to exceptions"
+  },
+  "attendanceNoPunches": "لا بصمات",
+  "@attendanceNoPunches": {
+    "description": "Shown when a day has neither punch"
+  },
+  "attendanceWorked": "عمل {hours} ساعة",
+  "@attendanceWorked": {
+    "description": "Hours actually worked",
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "attendanceRequired": "المطلوب {hours} ساعة",
+  "@attendanceRequired": {
+    "description": "Hours the shift required",
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "attendanceLate": "تأخّر {minutes} دقيقة",
+  "@attendanceLate": {
+    "description": "Minutes late past the grace period",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "attendanceEarly": "انصراف مبكر {minutes} دقيقة",
+  "@attendanceEarly": {
+    "description": "Minutes left early",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "attendanceOvertime": "إضافي {hours} ساعة",
+  "@attendanceOvertime": {
+    "description": "Overtime hours",
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "attendanceMissingPunch": "بصمة ناقصة",
+  "@attendanceMissingPunch": {
+    "description": "The day could not be closed"
+  },
+  "attendanceAbsent": "غياب",
+  "@attendanceAbsent": {
+    "description": "Recorded as absent"
+  },
+  "attendanceOnLeave": "إجازة معتمدة",
+  "@attendanceOnLeave": {
+    "description": "The day falls on approved leave"
+  },
+  "navAttendance": "الحضور",
+  "@navAttendance": {
+    "description": "Bottom navigation label for team attendance"
   }
 }

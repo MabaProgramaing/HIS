@@ -835,6 +835,96 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'التغطية'**
   String get navPool;
+
+  /// Title of the team attendance screen
+  ///
+  /// In ar, this message translates to:
+  /// **'حضور فريقي'**
+  String get attendanceTitle;
+
+  /// Says how far back the screen looks
+  ///
+  /// In ar, this message translates to:
+  /// **'آخر {days} أيام'**
+  String attendanceWindow(int days);
+
+  /// Toggle that asks the API for exception days only
+  ///
+  /// In ar, this message translates to:
+  /// **'الاستثناءات فقط (حسب تعريف النظام)'**
+  String get attendanceExceptionsOnly;
+
+  /// Empty state of the attendance list
+  ///
+  /// In ar, this message translates to:
+  /// **'لا سجلّات حضور في هذه الفترة.'**
+  String get attendanceNone;
+
+  /// Empty state when filtering to exceptions
+  ///
+  /// In ar, this message translates to:
+  /// **'لا استثناءات في هذه الفترة.'**
+  String get attendanceNoExceptions;
+
+  /// Shown when a day has neither punch
+  ///
+  /// In ar, this message translates to:
+  /// **'لا بصمات'**
+  String get attendanceNoPunches;
+
+  /// Hours actually worked
+  ///
+  /// In ar, this message translates to:
+  /// **'عمل {hours} ساعة'**
+  String attendanceWorked(String hours);
+
+  /// Hours the shift required
+  ///
+  /// In ar, this message translates to:
+  /// **'المطلوب {hours} ساعة'**
+  String attendanceRequired(String hours);
+
+  /// Minutes late past the grace period
+  ///
+  /// In ar, this message translates to:
+  /// **'تأخّر {minutes} دقيقة'**
+  String attendanceLate(int minutes);
+
+  /// Minutes left early
+  ///
+  /// In ar, this message translates to:
+  /// **'انصراف مبكر {minutes} دقيقة'**
+  String attendanceEarly(int minutes);
+
+  /// Overtime hours
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافي {hours} ساعة'**
+  String attendanceOvertime(String hours);
+
+  /// The day could not be closed
+  ///
+  /// In ar, this message translates to:
+  /// **'بصمة ناقصة'**
+  String get attendanceMissingPunch;
+
+  /// Recorded as absent
+  ///
+  /// In ar, this message translates to:
+  /// **'غياب'**
+  String get attendanceAbsent;
+
+  /// The day falls on approved leave
+  ///
+  /// In ar, this message translates to:
+  /// **'إجازة معتمدة'**
+  String get attendanceOnLeave;
+
+  /// Bottom navigation label for team attendance
+  ///
+  /// In ar, this message translates to:
+  /// **'الحضور'**
+  String get navAttendance;
 }
 
 class _AppLocalizationsDelegate
