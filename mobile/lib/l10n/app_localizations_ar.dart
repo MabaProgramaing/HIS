@@ -206,4 +206,69 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get openTeamPreferences => 'تفضيلات فريقي';
+
+  @override
+  String get approvalsTitle => 'موافقات فريقي';
+
+  @override
+  String get approvalsAll => 'الكل';
+
+  @override
+  String get approvalsLeave => 'إجازات';
+
+  @override
+  String get approvalsAttendance => 'حضور';
+
+  @override
+  String get approvalsOvertime => 'وقت إضافي';
+
+  @override
+  String approvalsWaiting(int count) {
+    return '$count طلبًا في انتظارك';
+  }
+
+  @override
+  String get approvalsNone => 'لا شيء في انتظار قرارك.';
+
+  @override
+  String get approvalsTeamOnly => 'هذه الشاشة تعرض طلبات فريقك فقط.';
+
+  @override
+  String get approve => 'موافقة';
+
+  @override
+  String get reject => 'رفض';
+
+  @override
+  String get cancel => 'إلغاء';
+
+  @override
+  String get rejectReasonTitle => 'سبب الرفض';
+
+  @override
+  String get rejectReasonHint => 'اكتب سببًا يفهمه الموظف';
+
+  @override
+  String approvalApproved(String name) {
+    return 'تمت الموافقة على طلب $name.';
+  }
+
+  @override
+  String approvalRejected(String name) {
+    return 'رُفض طلب $name.';
+  }
+
+  @override
+  String get approvalFailed => 'تعذّر تنفيذ القرار.';
+
+  @override
+  String get waitedToday => 'اليوم';
+
+  @override
+  String waitedDays(int days) {
+    return 'منذ $days يومًا';
+  }
+
+  @override
+  String get openApprovals => 'موافقات فريقي';
 }

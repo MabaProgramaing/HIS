@@ -443,6 +443,70 @@ async function main() {
     notes: 'Seeded opening balance.',
   });
 
+  // The manager's approval screen is a list of other people's pending requests, so it needs one
+  // that is not the manager's own. Created through the admin endpoint because the self-service
+  // one files against whoever is signed in, and the report has no login.
+  console.log('[7b] A pending request for the manager to decide');
+  await attempt('opening balance for the report', 'POST', 'hr/leave-balances/opening-balance', {
+    employeeId: reportId,
+    leaveTypeId,
+    policyYear: new Date().getFullYear(),
+    openingBalance: 19,
+    effectiveDate: daysFromNow(-60),
+    notes: 'Seeded opening balance.',
+  });
+
+  // A leave request is refused outright without a policy for the employee's type and leave type,
+  // so the policy comes first -- LeaveRequest.NoPolicy, not a validation quibble.
+  await ensure(
+    'annual leave policy',
+    `hr/leave-policies?leaveTypeId=${leaveTypeId}`,
+    (p) => p.leaveTypeId === leaveTypeId,
+    'hr/leave-policies',
+    {
+      leaveTypeId,
+      effectiveFrom: daysFromNow(-365),
+      facilityId: null,
+      employeeType: null,
+      gender: null,
+      minJobGradeLevel: null,
+      annualEntitlementDays: 21,
+      accrualFrequency: 'Monthly',
+      accrualAmountPerPeriod: 1.75,
+      requiresProbationComplete: false,
+      minServiceMonths: null,
+      minRequestDays: null,
+      maxRequestDays: null,
+      carryForwardAllowed: false,
+      carryForwardMaxDays: null,
+      expiryMonthsAfterYearEnd: null,
+      requiresAttachmentAboveDays: null,
+      requiresHrApproval: false,
+      allowEncashment: false,
+      maxEncashmentDaysPerYear: null,
+      allowNegativeBalance: false,
+      maxNegativeBalanceDays: null,
+    },
+  );
+
+  // Looks for a PENDING one specifically: once the approvals screen has been used the old request
+  // is approved, and a seeder that counts it as "already there" leaves nothing to decide the next
+  // time anyone wants to try that screen.
+  const existingRequests = await call('GET', `hr/leave-requests?employeeId=${reportId}`);
+  if (rows(existingRequests.payload).some((r) => r.status === 'Pending')) {
+    console.log('  = a pending leave request is already waiting');
+  } else {
+    await attempt('annual leave requested', 'POST', 'hr/leave-requests', {
+      employeeId: reportId,
+      leaveTypeId,
+      startDate: daysFromNow(15),
+      endDate: daysFromNow(21),
+      isHalfDay: false,
+      reason: 'Seeded so the approvals screen has something to decide.',
+      attachmentDocumentId: null,
+    });
+  }
+
   console.log('[8] A credential that expires in 12 days, verified');
   const credentialId = await ensure(
     'nursing licence',
@@ -495,6 +559,9 @@ async function main() {
     ['my preferences', 'hr/ess/preferences'],
     ['team roster', 'hr/mss/team/roster/periods'],
     ['team preferences', `hr/employee-preferences/by-org-unit/${orgUnitId}`],
+    ['leave approvals', 'hr/mss/approvals/leave'],
+    ['attendance approvals', 'hr/mss/approvals/attendance-corrections'],
+    ['overtime approvals', 'hr/mss/approvals/overtime'],
   ];
 
   let green = 0;

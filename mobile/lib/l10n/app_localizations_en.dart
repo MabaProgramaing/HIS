@@ -208,4 +208,70 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get openTeamPreferences => 'My team\'s preferences';
+
+  @override
+  String get approvalsTitle => 'Team approvals';
+
+  @override
+  String get approvalsAll => 'All';
+
+  @override
+  String get approvalsLeave => 'Leave';
+
+  @override
+  String get approvalsAttendance => 'Attendance';
+
+  @override
+  String get approvalsOvertime => 'Overtime';
+
+  @override
+  String approvalsWaiting(int count) {
+    return '$count waiting on you';
+  }
+
+  @override
+  String get approvalsNone => 'Nothing is waiting on you.';
+
+  @override
+  String get approvalsTeamOnly =>
+      'This screen shows your team\'s requests only.';
+
+  @override
+  String get approve => 'Approve';
+
+  @override
+  String get reject => 'Reject';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get rejectReasonTitle => 'Reason for rejecting';
+
+  @override
+  String get rejectReasonHint => 'Write something the employee can act on';
+
+  @override
+  String approvalApproved(String name) {
+    return 'Approved $name\'s request.';
+  }
+
+  @override
+  String approvalRejected(String name) {
+    return 'Rejected $name\'s request.';
+  }
+
+  @override
+  String get approvalFailed => 'Could not record the decision.';
+
+  @override
+  String get waitedToday => 'Today';
+
+  @override
+  String waitedDays(int days) {
+    return '$days days ago';
+  }
+
+  @override
+  String get openApprovals => 'Team approvals';
 }

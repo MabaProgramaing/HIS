@@ -120,7 +120,17 @@ class _HomeBody extends StatelessWidget {
         _PreferencesTile(submitted: data.preferencesOnFile),
         if (data.managesATeam) ...[
           const SizedBox(height: 12),
-          const _TeamPreferencesTile(),
+          _ManagerTile(
+            icon: Icons.fact_check_outlined,
+            label: AppLocalizations.of(context)!.openApprovals,
+            route: '/approvals',
+          ),
+          const SizedBox(height: 12),
+          _ManagerTile(
+            icon: Icons.groups_outlined,
+            label: AppLocalizations.of(context)!.openTeamPreferences,
+            route: '/team-preferences',
+          ),
         ],
         const SizedBox(height: 12),
         _PayslipTile(count: data.payslipCount),
@@ -352,23 +362,23 @@ class _PreferencesTile extends StatelessWidget {
   }
 }
 
-class _TeamPreferencesTile extends StatelessWidget {
-  const _TeamPreferencesTile();
+class _ManagerTile extends StatelessWidget {
+  const _ManagerTile({required this.icon, required this.label, required this.route});
+
+  final IconData icon;
+  final String label;
+  final String route;
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-
-    return Card(
-      margin: EdgeInsets.zero,
-      child: ListTile(
-        leading: const Icon(Icons.groups_outlined),
-        title: Text(l10n.openTeamPreferences),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => context.go('/team-preferences'),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Card(
+        margin: EdgeInsets.zero,
+        child: ListTile(
+          leading: Icon(icon),
+          title: Text(label),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.go(route),
+        ),
+      );
 }
 
 class _PayslipTile extends StatelessWidget {

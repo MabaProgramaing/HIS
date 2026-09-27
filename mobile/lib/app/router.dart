@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../core/auth/auth_controller.dart';
 import '../features/auth/login_page.dart';
 import '../features/home/home_page.dart';
+import '../features/approvals/approvals_page.dart';
 import '../features/home/splash_page.dart';
 import '../features/preferences/preferences_page.dart';
 import '../features/preferences/team_preferences_page.dart';
@@ -51,6 +52,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'preferences',
             builder: (context, state) => const PreferencesPage(),
+          ),
+          GoRoute(
+            path: 'approvals',
+            builder: (context, state) => const ApprovalsPage(),
           ),
           GoRoute(
             path: 'team-preferences',

@@ -259,5 +259,101 @@
   "openTeamPreferences": "تفضيلات فريقي",
   "@openTeamPreferences": {
     "description": "Home screen tile that opens the team preferences screen"
+  },
+  "approvalsTitle": "موافقات فريقي",
+  "@approvalsTitle": {
+    "description": "Title of the manager approvals queue"
+  },
+  "approvalsAll": "الكل",
+  "@approvalsAll": {
+    "description": "Filter chip showing every pending request"
+  },
+  "approvalsLeave": "إجازات",
+  "@approvalsLeave": {
+    "description": "Filter chip for leave requests"
+  },
+  "approvalsAttendance": "حضور",
+  "@approvalsAttendance": {
+    "description": "Filter chip for attendance corrections"
+  },
+  "approvalsOvertime": "وقت إضافي",
+  "@approvalsOvertime": {
+    "description": "Filter chip for overtime requests"
+  },
+  "approvalsWaiting": "{count} طلبًا في انتظارك",
+  "@approvalsWaiting": {
+    "description": "Count above the queue",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "approvalsNone": "لا شيء في انتظار قرارك.",
+  "@approvalsNone": {
+    "description": "Empty state of the approvals queue"
+  },
+  "approvalsTeamOnly": "هذه الشاشة تعرض طلبات فريقك فقط.",
+  "@approvalsTeamOnly": {
+    "description": "Says the queue is scoped to direct reports"
+  },
+  "approve": "موافقة",
+  "@approve": {
+    "description": "Approve button"
+  },
+  "reject": "رفض",
+  "@reject": {
+    "description": "Reject button"
+  },
+  "cancel": "إلغاء",
+  "@cancel": {
+    "description": "Dismisses a dialog without acting"
+  },
+  "rejectReasonTitle": "سبب الرفض",
+  "@rejectReasonTitle": {
+    "description": "Title of the dialog asking why a request is refused"
+  },
+  "rejectReasonHint": "اكتب سببًا يفهمه الموظف",
+  "@rejectReasonHint": {
+    "description": "Hint in the rejection reason field"
+  },
+  "approvalApproved": "تمت الموافقة على طلب {name}.",
+  "@approvalApproved": {
+    "description": "Confirmation after approving",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalRejected": "رُفض طلب {name}.",
+  "@approvalRejected": {
+    "description": "Confirmation after rejecting",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalFailed": "تعذّر تنفيذ القرار.",
+  "@approvalFailed": {
+    "description": "Shown when a decision could not be recorded"
+  },
+  "waitedToday": "اليوم",
+  "@waitedToday": {
+    "description": "How long a request has waited, when raised today"
+  },
+  "waitedDays": "منذ {days} يومًا",
+  "@waitedDays": {
+    "description": "How long a request has waited",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "openApprovals": "موافقات فريقي",
+  "@openApprovals": {
+    "description": "Home screen tile that opens the approvals queue"
   }
 }

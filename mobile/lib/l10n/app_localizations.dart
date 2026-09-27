@@ -457,6 +457,120 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'تفضيلات فريقي'**
   String get openTeamPreferences;
+
+  /// Title of the manager approvals queue
+  ///
+  /// In ar, this message translates to:
+  /// **'موافقات فريقي'**
+  String get approvalsTitle;
+
+  /// Filter chip showing every pending request
+  ///
+  /// In ar, this message translates to:
+  /// **'الكل'**
+  String get approvalsAll;
+
+  /// Filter chip for leave requests
+  ///
+  /// In ar, this message translates to:
+  /// **'إجازات'**
+  String get approvalsLeave;
+
+  /// Filter chip for attendance corrections
+  ///
+  /// In ar, this message translates to:
+  /// **'حضور'**
+  String get approvalsAttendance;
+
+  /// Filter chip for overtime requests
+  ///
+  /// In ar, this message translates to:
+  /// **'وقت إضافي'**
+  String get approvalsOvertime;
+
+  /// Count above the queue
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} طلبًا في انتظارك'**
+  String approvalsWaiting(int count);
+
+  /// Empty state of the approvals queue
+  ///
+  /// In ar, this message translates to:
+  /// **'لا شيء في انتظار قرارك.'**
+  String get approvalsNone;
+
+  /// Says the queue is scoped to direct reports
+  ///
+  /// In ar, this message translates to:
+  /// **'هذه الشاشة تعرض طلبات فريقك فقط.'**
+  String get approvalsTeamOnly;
+
+  /// Approve button
+  ///
+  /// In ar, this message translates to:
+  /// **'موافقة'**
+  String get approve;
+
+  /// Reject button
+  ///
+  /// In ar, this message translates to:
+  /// **'رفض'**
+  String get reject;
+
+  /// Dismisses a dialog without acting
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء'**
+  String get cancel;
+
+  /// Title of the dialog asking why a request is refused
+  ///
+  /// In ar, this message translates to:
+  /// **'سبب الرفض'**
+  String get rejectReasonTitle;
+
+  /// Hint in the rejection reason field
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب سببًا يفهمه الموظف'**
+  String get rejectReasonHint;
+
+  /// Confirmation after approving
+  ///
+  /// In ar, this message translates to:
+  /// **'تمت الموافقة على طلب {name}.'**
+  String approvalApproved(String name);
+
+  /// Confirmation after rejecting
+  ///
+  /// In ar, this message translates to:
+  /// **'رُفض طلب {name}.'**
+  String approvalRejected(String name);
+
+  /// Shown when a decision could not be recorded
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تنفيذ القرار.'**
+  String get approvalFailed;
+
+  /// How long a request has waited, when raised today
+  ///
+  /// In ar, this message translates to:
+  /// **'اليوم'**
+  String get waitedToday;
+
+  /// How long a request has waited
+  ///
+  /// In ar, this message translates to:
+  /// **'منذ {days} يومًا'**
+  String waitedDays(int days);
+
+  /// Home screen tile that opens the approvals queue
+  ///
+  /// In ar, this message translates to:
+  /// **'موافقات فريقي'**
+  String get openApprovals;
 }
 
 class _AppLocalizationsDelegate
