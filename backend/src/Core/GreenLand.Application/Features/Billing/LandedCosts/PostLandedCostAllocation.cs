@@ -280,7 +280,7 @@ public sealed class PostLandedCostAllocationCommandHandler(
 
     /// <summary>Account lookups memoised for one posting -- a shipment of fifty lines resolves the same few
     /// accounts fifty times otherwise.</summary>
-    private sealed class PostingAccounts(IApplicationDbContext dbContext, CancellationToken cancellationToken)
+    internal sealed class PostingAccounts(IApplicationDbContext dbContext, CancellationToken cancellationToken)
     {
         private readonly Dictionary<Guid, Guid?> _facilities = [];
         private readonly Dictionary<(InventoryPostingPurpose, Guid?), Guid?> _inventory = [];

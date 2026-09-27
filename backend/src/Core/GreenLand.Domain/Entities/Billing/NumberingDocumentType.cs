@@ -11,5 +11,6 @@ public enum NumberingDocumentType
     PurchaseInvoice = 2,
     Quotation = 3,
     SalesOrder = 4,
-    DeliveryNote = 5
+    DeliveryNote = 5,
+    SalesReturn = 6
 }

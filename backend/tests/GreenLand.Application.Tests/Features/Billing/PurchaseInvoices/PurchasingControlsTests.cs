@@ -496,6 +496,61 @@ public class PurchaseMatchPolicyTests
         return reference;
     }
 
+    private static readonly Guid ItemA = Guid.NewGuid();
+    private static readonly Guid ItemB = Guid.NewGuid();
+
+    private static PurchaseInvoice LinkedGoodsInvoice(params (Guid ItemId, decimal Quantity, decimal UnitPrice)[] lines)
+    {
+        var invoice = PurchaseInvoice.Create(_ => "PINV-1", Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 1, 25), Guid.NewGuid(), Guid.NewGuid());
+        invoice.SetLines(lines.Select(l => new InvoiceLineDraft(l.ItemId, null, l.Quantity, l.UnitPrice)).ToList());
+        invoice.LinkToGoodsReceipt(Guid.NewGuid(), Guid.NewGuid());
+        return invoice;
+    }
+
+    [Fact]
+    public void LineByLine_AgreeingWithTheReceipt_IsClean()
+    {
+        var result = PurchaseMatchPolicy.Evaluate(
+            LinkedGoodsInvoice((ItemA, 6m, 50m), (ItemB, 4m, 50m)), Reference(10m, 500m),
+            [new PurchaseMatchReceiptLine(ItemA, 6m, 50m), new PurchaseMatchReceiptLine(ItemB, 4m, 50m)]);
+
+        Assert.Equal(PurchaseMatchOutcome.Clean, result.Outcome);
+    }
+
+    /// <summary>The totals agree -- 10 units, 500 -- but each line is wrong the opposite way; only the lines show it.</summary>
+    [Fact]
+    public void LineByLine_QuantitiesWrongInOppositeDirections_AreCaughtEvenThoughTheTotalsAgree()
+    {
+        var result = PurchaseMatchPolicy.Evaluate(
+            LinkedGoodsInvoice((ItemA, 6m, 50m), (ItemB, 4m, 50m)), Reference(10m, 500m),
+            [new PurchaseMatchReceiptLine(ItemA, 4m, 50m), new PurchaseMatchReceiptLine(ItemB, 6m, 50m)]);
+
+        Assert.Equal(PurchaseMatchOutcome.Variance, result.Outcome);
+        Assert.Equal(2, result.Problems.Count);
+        Assert.Contains("Line 1 bills 6 but 4 were received", result.Detail);
+    }
+
+    [Fact]
+    public void LineByLine_PricesWrongInOppositeDirections_AreCaught()
+    {
+        var result = PurchaseMatchPolicy.Evaluate(
+            LinkedGoodsInvoice((ItemA, 5m, 60m), (ItemB, 5m, 40m)), Reference(10m, 500m),
+            [new PurchaseMatchReceiptLine(ItemA, 5m, 50m), new PurchaseMatchReceiptLine(ItemB, 5m, 50m)]);
+
+        Assert.Equal(PurchaseMatchOutcome.Variance, result.Outcome);
+        Assert.Contains("Line 1 is priced at 60.00 a unit but was received at 50.00", result.Detail);
+        Assert.Contains("Line 2 is priced at 40.00", result.Detail);
+    }
+
+    [Fact]
+    public void LineByLine_AnItemTheReceiptNeverTookIn_IsCaught()
+    {
+        var result = PurchaseMatchPolicy.Evaluate(
+            LinkedGoodsInvoice((ItemA, 10m, 50m)), Reference(10m, 500m), [new PurchaseMatchReceiptLine(ItemB, 10m, 50m)]);
+
+        Assert.Contains("Line 1 bills an item the goods receipt did not take in.", result.Detail);
+    }
+
     [Fact]
     public void NoReference_MeansNothingToMatch()
     {

@@ -44,7 +44,11 @@ public sealed class OverridePurchaseInvoiceMatchCommandHandler(
         var reference = await dbContext.PurchaseInvoiceReferences.AsNoTracking()
             .FirstOrDefaultAsync(r => r.Id == referenceId, cancellationToken);
 
-        var assessment = PurchaseMatchPolicy.Evaluate(invoice, reference);
+        // The line-by-line comparison needs the lines; the repository loads the header only.
+        await dbContext.PurchaseInvoices.Include(i => i.Lines).FirstAsync(i => i.Id == invoice.Id, cancellationToken);
+
+        var assessment = PurchaseMatchPolicy.Evaluate(
+            invoice, reference, await PurchaseMatchPolicy.ReceiptLinesAsync(dbContext, reference, cancellationToken));
 
         if (assessment.Outcome is PurchaseMatchOutcome.Clean)
             return Result.Failure(Error.Conflict("PurchaseInvoice.NoVariance", "The three-way match is clean; there is nothing to override."));

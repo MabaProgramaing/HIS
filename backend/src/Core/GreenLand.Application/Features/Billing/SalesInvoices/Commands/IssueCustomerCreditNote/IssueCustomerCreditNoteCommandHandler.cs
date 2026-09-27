@@ -76,13 +76,19 @@ public sealed class IssueCustomerCreditNoteCommandHandler(IApplicationDbContext 
             invoice.Lines.GroupBy(l => l.RevenueAccountId).Select(g => (g.Key, g.Sum(l => l.NetAmount))).ToList(), invoice.RevenueAccountId);
 
         CustomerCreditNote creditNote;
+        var discountAccountId = await SalesDiscountPosting.AccountAsync(dbContext, cancellationToken);
 
         try
         {
             var (code, rate) = (money.Currency.Code, money.Currency.Rate);
+            var (revenue, discount, discountBase) = SalesDiscountPosting.GrossUp(
+                amounts.Accounts, SalesDiscountPosting.Ratios(invoice.Lines), discountAccountId, money.Rounding.Line, money.BaseRounding);
 
-            foreach (var (accountId, amount, baseAmount) in amounts.Accounts.Where(r => r.Amount != 0))
+            foreach (var (accountId, amount, baseAmount) in revenue.Where(r => r.Amount != 0))
                 journalEntry.AddLine(JournalEntryLine.Create(accountId, amount, 0m, code, rate, baseAmount, 0m, companyId: invoice.CompanyId));
+
+            if (discount != 0)
+                journalEntry.AddLine(JournalEntryLine.Create(discountAccountId!.Value, 0m, discount, code, rate, 0m, discountBase, "Sales discount", companyId: invoice.CompanyId));
 
             foreach (var (taxAccountId, amount, baseAmount) in amounts.TaxAccounts)
                 journalEntry.AddLine(JournalEntryLine.Create(taxAccountId, amount, 0m, code, rate, baseAmount, 0m, companyId: invoice.CompanyId));

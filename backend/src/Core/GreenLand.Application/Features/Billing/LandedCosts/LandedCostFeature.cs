@@ -55,7 +55,8 @@ public sealed record LandedCostChargeDto(
     decimal TaxAmount,
     bool IsTaxRecoverable,
     decimal CostAmount,
-    Guid? ExpenseAccountId);
+    Guid? ExpenseAccountId,
+    Guid? PurchaseInvoiceId = null);
 
 public sealed record LandedCostAllocationDto(
     Guid Id,
@@ -72,7 +73,9 @@ public sealed record LandedCostAllocationDto(
     decimal ExpenseTotal,
     IReadOnlyList<LandedCostChargeDto> Charges,
     IReadOnlyList<LandedCostLineDto> Lines,
-    Guid? CompanyId = null);
+    Guid? CompanyId = null,
+    Guid? ReversalJournalEntryId = null,
+    DateTimeOffset? ReversedAt = null);
 
 public sealed record LandedCostAllocationSummaryDto(
     Guid Id,
@@ -325,7 +328,7 @@ internal static class LandedCostMapping
             .Where(t => taxCodeIds.Contains(t.Id))
             .ToDictionaryAsync(t => t.Id, t => t.Code, cancellationToken);
 
-        var isPosted = allocation.Status == LandedCostAllocationStatus.Posted;
+        var isPosted = allocation.Status is LandedCostAllocationStatus.Posted or LandedCostAllocationStatus.Reversed;
 
         var lines = allocation.ReceiptLines
             .OrderBy(l => receiptNumbers.GetValueOrDefault(l.GoodsReceiptId)).ThenBy(l => items[l.ItemId].Code)
@@ -354,8 +357,8 @@ internal static class LandedCostMapping
                 c.Id, c.LineNumber, c.ChargeType, c.Treatment, c.AllocationBasis, c.Payee, c.SupplierId,
                 c.SupplierId is { } s ? suppliers.GetValueOrDefault(s) : null, c.Reference, c.Amount, c.TaxCodeId,
                 c.TaxCodeId is { } t ? taxCodes.GetValueOrDefault(t) : null, c.TaxRate, c.TaxAmount, c.IsTaxRecoverable,
-                c.CostAmount, c.ExpenseAccountId)).ToList(),
-            lines, allocation.CompanyId);
+                c.CostAmount, c.ExpenseAccountId, c.PurchaseInvoiceId)).ToList(),
+            lines, allocation.CompanyId, allocation.ReversalJournalEntryId, allocation.ReversedAt);
     }
 }
 

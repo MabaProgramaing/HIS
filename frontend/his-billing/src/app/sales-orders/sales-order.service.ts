@@ -12,6 +12,8 @@ import {
   RaiseInvoiceRequest,
   SalesItemAvailability,
   SalesOrder,
+  SalesReturn,
+  SalesReturnRequest,
   WarehouseLookup,
 } from './sales-order.models';
 
@@ -49,8 +51,9 @@ export class SalesOrderService {
     return this.apiClient.post<{ id: string }>('/billing/sales-orders', request, idempotencyKey);
   }
 
-  changeOrder(id: string, action: 'submit' | 'confirm' | 'reserve' | 'cancel', overrideCreditLimit = false): Observable<void> {
-    const query = overrideCreditLimit ? '?overrideCreditLimit=true' : '';
+  changeOrder(id: string, action: 'submit' | 'confirm' | 'reserve' | 'cancel', overrideCreditLimit = false, overrideSalesControls = false): Observable<void> {
+    const flags = [overrideCreditLimit ? 'overrideCreditLimit=true' : '', overrideSalesControls ? 'overrideSalesControls=true' : ''].filter(Boolean);
+    const query = flags.length > 0 ? `?${flags.join('&')}` : '';
     return this.apiClient.put<void>(`/billing/sales-orders/${id}/${action}${query}`, {});
   }
 
@@ -68,6 +71,18 @@ export class SalesOrderService {
 
   createDeliveryNote(request: CreateDeliveryNoteRequest, idempotencyKey: string): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/billing/delivery-notes', request, idempotencyKey);
+  }
+
+  voidDelivery(deliveryNoteId: string): Observable<void> {
+    return this.apiClient.put<void>(`/billing/delivery-notes/${deliveryNoteId}/void`, {});
+  }
+
+  recordReturn(deliveryNoteId: string, request: SalesReturnRequest, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>(`/billing/delivery-notes/${deliveryNoteId}/returns`, request, idempotencyKey);
+  }
+
+  listReturns(): Observable<SalesReturn[]> {
+    return this.apiClient.get<SalesReturn[]>('/billing/delivery-notes/returns');
   }
 
   invoiceDelivery(deliveryNoteId: string, request: RaiseInvoiceRequest, idempotencyKey: string): Observable<{ id: string }> {

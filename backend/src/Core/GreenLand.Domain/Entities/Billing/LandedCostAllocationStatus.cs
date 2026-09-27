@@ -9,4 +9,8 @@ public enum LandedCostAllocationStatus
     Posted = 2,
 
     Cancelled = 3,
+
+    /// <summary>Posted, then taken back by a reversing entry (a charge entered in error, or a shipment re-costed): the
+    /// landed cost no longer sits in the batches' cost, and the accruals it raised are released.</summary>
+    Reversed = 4,
 }

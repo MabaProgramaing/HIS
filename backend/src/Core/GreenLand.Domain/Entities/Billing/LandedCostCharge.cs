@@ -52,6 +52,9 @@ public sealed class LandedCostCharge : AuditableEntity
     /// <summary>For an expense charge, the account it lands in when not the posting rule's default.</summary>
     public Guid? ExpenseAccountId { get; private set; }
 
+    /// <summary>The third party's purchase invoice that billed this charge and clears its accrual; null until linked.</summary>
+    public Guid? PurchaseInvoiceId { get; private set; }
+
     public bool IsTaxable => TaxCodeId is not null;
 
     /// <summary>What the charge actually costs the business: the amount, plus any tax that cannot be reclaimed.</summary>
@@ -60,6 +63,16 @@ public sealed class LandedCostCharge : AuditableEntity
     private LandedCostCharge()
     {
     }
+
+    internal void LinkInvoice(Guid purchaseInvoiceId)
+    {
+        if (purchaseInvoiceId == Guid.Empty)
+            throw new ArgumentException("Purchase invoice is required.", nameof(purchaseInvoiceId));
+
+        PurchaseInvoiceId = purchaseInvoiceId;
+    }
+
+    internal void UnlinkInvoice() => PurchaseInvoiceId = null;
 
     internal static LandedCostCharge Create(
         Guid allocationId,

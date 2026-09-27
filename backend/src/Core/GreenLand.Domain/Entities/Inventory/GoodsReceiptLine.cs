@@ -116,6 +116,15 @@ public sealed class GoodsReceiptLine
     public void AttachStockLot(Guid? stockLotId) => StockLotId = stockLotId;
 
     /// <summary>Adds a landed cost allocation's per-unit share to what this batch cost.</summary>
+    /// <summary>A landed cost on this batch was reversed.</summary>
+    public void RemoveLandedCost(decimal perUnit)
+    {
+        if (perUnit < 0 || perUnit > LandedCostPerUnit)
+            throw new ArgumentOutOfRangeException(nameof(perUnit), "A reversed landed cost must lie between zero and the landed cost the batch carries.");
+
+        LandedCostPerUnit -= perUnit;
+    }
+
     public void ApplyLandedCost(decimal perUnit)
     {
         if (perUnit < 0)

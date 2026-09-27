@@ -106,6 +106,8 @@ public sealed class DeliveryNoteLineConfiguration : IEntityTypeConfiguration<Del
         builder.Property(l => l.LineNumber).IsRequired();
         builder.Property(l => l.OrderedQuantity).HasPrecision(18, 4).IsRequired();
         builder.Property(l => l.Quantity).HasPrecision(18, 4).IsRequired();
+        builder.Property(l => l.ReturnedQuantity).HasPrecision(18, 4).IsRequired();
+        builder.Ignore(l => l.ReturnableQuantity);
 
         builder.Property(l => l.CreatedAt).IsRequired();
         builder.Property(l => l.RowVersion).IsConcurrencyToken();

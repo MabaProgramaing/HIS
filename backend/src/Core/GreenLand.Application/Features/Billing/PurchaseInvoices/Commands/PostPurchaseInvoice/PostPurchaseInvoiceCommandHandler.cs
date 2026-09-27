@@ -76,7 +76,8 @@ public sealed class PostPurchaseInvoiceCommandHandler(IApplicationDbContext dbCo
                 .FirstOrDefaultAsync(r => r.Id == referenceId, cancellationToken)
             : null;
 
-        var match = PurchaseMatchPolicy.Evaluate(invoice, reference);
+        var match = PurchaseMatchPolicy.Evaluate(
+            invoice, reference, await PurchaseMatchPolicy.ReceiptLinesAsync(dbContext, reference, cancellationToken));
 
         if (!match.MayPost)
         {

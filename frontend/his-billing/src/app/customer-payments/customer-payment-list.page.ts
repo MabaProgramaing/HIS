@@ -149,6 +149,10 @@ interface AllocationRow {
               <span class="cpay-page__hint">The same reference cannot be recorded twice for this customer.</span>
             </label>
             <label class="cpay-page__field">
+              <span><p-checkbox formControlName="applyCashRounding" [binary]="true" inputId="cpay-cash-rounding" /> Cash rounding</span>
+              <span class="cpay-page__hint">Cash counted in the smallest coin: an invoice within a coin of its balance is settled in full, the difference written off.</span>
+            </label>
+            <label class="cpay-page__field">
               Description
               <input pInputText formControlName="description" />
             </label>
@@ -347,6 +351,7 @@ export class CustomerPaymentListPage {
     cashAccountId: [null as string | null, Validators.required],
     exchangeRate: [null as number | null],
     paymentReference: [''],
+    applyCashRounding: [false],
     description: [''],
   });
 
@@ -507,13 +512,14 @@ export class CustomerPaymentListPage {
           allocations: selected.map((r) => ({ salesInvoiceId: r.invoice.id, amount: r.amount })),
           paymentReference: value.paymentReference || null,
           exchangeRate: value.exchangeRate ? Number(value.exchangeRate) : null,
+          applyCashRounding: value.applyCashRounding,
         },
         crypto.randomUUID(),
       )
       .subscribe({
         next: () => {
           this.toastService.success('Payment recorded.');
-          this.form.patchValue({ description: '', paymentReference: '', exchangeRate: null });
+          this.form.patchValue({ description: '', paymentReference: '', exchangeRate: null, applyCashRounding: false });
           this.recording.set(false);
           this.loadPayments();
           this.onCustomerChange(customerId);

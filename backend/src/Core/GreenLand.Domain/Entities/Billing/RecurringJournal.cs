@@ -109,6 +109,41 @@ public sealed class RecurringJournalTemplate : AuditableEntity
         return template;
     }
 
+    /// <summary>Rewrites the template's name and lines (spec §176: templates are maintained, not re-keyed). Entries already
+    /// generated keep the lines they were made with; only later occurrences use the new ones.</summary>
+    public void Revise(string name, string? description, IReadOnlyList<RecurringJournalLineDraft> lines)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Template name is required.", nameof(name));
+
+        ArgumentNullException.ThrowIfNull(lines);
+
+        if (lines.Count < 2)
+            throw new ArgumentException("A journal template needs at least two lines.", nameof(lines));
+
+        if (lines.Sum(l => l.Debit) != lines.Sum(l => l.Credit))
+            throw new ArgumentException("A journal template must balance: total debits must equal total credits.", nameof(lines));
+
+        var replacement = lines.Select((l, i) => RecurringJournalTemplateLine.Create(Id, i + 1, l)).ToList();
+
+        Name = name.Trim();
+        Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+
+        // Line n keeps its row and takes the new figures, so (template, line number) never briefly exists twice.
+        _lines.Sort((a, b) => a.LineNumber.CompareTo(b.LineNumber));
+
+        for (var i = 0; i < replacement.Count; i++)
+        {
+            if (i < _lines.Count)
+                _lines[i].CopyFrom(replacement[i]);
+            else
+                _lines.Add(replacement[i]);
+        }
+
+        if (_lines.Count > replacement.Count)
+            _lines.RemoveRange(replacement.Count, _lines.Count - replacement.Count);
+    }
+
     /// <summary>Replaces the schedule. The next occurrence restarts from <paramref name="startDate"/> but never
     /// goes back over one already generated.</summary>
     public void SetSchedule(RecurrenceFrequency? frequency, int intervalCount, DateOnly? startDate, DateOnly? endDate, int? maxOccurrences, bool autoPost)
@@ -183,31 +218,8 @@ public sealed class RecurringJournalTemplate : AuditableEntity
 
     /// <summary>The occurrence after <paramref name="date"/>. Month-based steps count from the start date so a
     /// schedule starting on the 31st lands on each month's last day instead of drifting to the 28th.</summary>
-    public DateOnly Advance(DateOnly date)
-    {
-        var step = Frequency ?? throw new InvalidOperationException("A plain template has no schedule.");
-
-        switch (step)
-        {
-            case RecurrenceFrequency.Daily:
-                return date.AddDays(IntervalCount);
-            case RecurrenceFrequency.Custom:
-                return date.AddDays(IntervalCount);
-            case RecurrenceFrequency.Weekly:
-                return date.AddDays(7 * IntervalCount);
-        }
-
-        var monthsPerStep = step switch
-        {
-            RecurrenceFrequency.Monthly => 1,
-            RecurrenceFrequency.Quarterly => 3,
-            _ => 12,
-        } * IntervalCount;
-
-        var start = StartDate!.Value;
-        var elapsed = (date.Year - start.Year) * 12 + date.Month - start.Month;
-        return start.AddMonths(elapsed + monthsPerStep);
-    }
+    public DateOnly Advance(DateOnly date) =>
+        RecurrenceCalendar.Next(Frequency ?? throw new InvalidOperationException("A plain template has no schedule."), IntervalCount, StartDate!.Value, date);
 
     private void CompleteIfExhausted()
     {
@@ -260,6 +272,19 @@ public sealed class RecurringJournalTemplateLine : AuditableEntity
 
     private RecurringJournalTemplateLine()
     {
+    }
+
+    internal void CopyFrom(RecurringJournalTemplateLine other)
+    {
+        AccountId = other.AccountId;
+        Debit = other.Debit;
+        Credit = other.Credit;
+        Description = other.Description;
+        CostCenterId = other.CostCenterId;
+        DepartmentId = other.DepartmentId;
+        ProjectId = other.ProjectId;
+        BranchId = other.BranchId;
+        CompanyId = other.CompanyId;
     }
 
     internal static RecurringJournalTemplateLine Create(Guid templateId, int lineNumber, RecurringJournalLineDraft draft)
@@ -324,5 +349,35 @@ public sealed class RecurringJournalRun : AuditableEntity
             JournalEntryId = journalEntryId,
             GeneratedAt = generatedAt,
         };
+    }
+}
+
+/// <summary>Occurrence arithmetic shared by recurring journals and recurring invoices. Month-based steps count from the
+/// start date so a schedule starting on the 31st lands on each month's last day instead of drifting to the 28th.</summary>
+public static class RecurrenceCalendar
+{
+    public static DateOnly Next(RecurrenceFrequency frequency, int intervalCount, DateOnly start, DateOnly date)
+    {
+        var step = frequency;
+
+        switch (step)
+        {
+            case RecurrenceFrequency.Daily:
+                return date.AddDays(intervalCount);
+            case RecurrenceFrequency.Custom:
+                return date.AddDays(intervalCount);
+            case RecurrenceFrequency.Weekly:
+                return date.AddDays(7 * intervalCount);
+        }
+
+        var monthsPerStep = step switch
+        {
+            RecurrenceFrequency.Monthly => 1,
+            RecurrenceFrequency.Quarterly => 3,
+            _ => 12,
+        } * intervalCount;
+
+        var elapsed = (date.Year - start.Year) * 12 + date.Month - start.Month;
+        return start.AddMonths(elapsed + monthsPerStep);
     }
 }

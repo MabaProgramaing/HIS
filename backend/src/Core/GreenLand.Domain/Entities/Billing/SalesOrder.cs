@@ -149,6 +149,16 @@ public sealed class SalesOrder : PricedSalesDocument
         Status = SalesOrderStatus.PendingApproval;
     }
 
+    /// <summary>Puts an order the workflow approved back to Submitted when it can no longer be confirmed as it stands (its
+    /// customer's credit or the sales controls changed while it waited), so a person confirms it where those checks apply.</summary>
+    public void ReturnToSubmitted()
+    {
+        if (Status != SalesOrderStatus.PendingApproval)
+            throw new InvalidOperationException($"Only an order awaiting approval goes back to Submitted (current: {Status}).");
+
+        Status = SalesOrderStatus.Submitted;
+    }
+
     /// <summary>The business commits to the order (spec §16 "Order Confirmation"), inline or by workflow approval.</summary>
     public void Confirm(DateTimeOffset confirmedAt)
     {
@@ -204,6 +214,17 @@ public sealed class SalesOrder : PricedSalesDocument
         var fromReserved = Line(lineId).Deliver(quantity);
         RefreshStatus();
         return fromReserved;
+    }
+
+    /// <summary>Takes back goods recorded as shipped when their delivery note is voided before it was invoiced: they are
+    /// open to deliver again. Reservations are not restored -- the stock goes back to Available for anyone.</summary>
+    public void ReverseDelivery(Guid lineId, decimal quantity)
+    {
+        if (Status is not (SalesOrderStatus.PartiallyDelivered or SalesOrderStatus.Delivered))
+            throw new InvalidOperationException($"A {Status} sales order has no delivery to take back.");
+
+        Line(lineId).UndoDeliver(quantity);
+        RefreshStatus();
     }
 
     public void RecordInvoicing(Guid lineId, decimal quantity)
@@ -332,6 +353,16 @@ public sealed class SalesOrderLine : PricedSalesLine
         DeliveredQuantity += quantity;
 
         return fromReserved;
+    }
+
+    internal void UndoDeliver(decimal quantity)
+    {
+        Positive(quantity);
+
+        if (quantity > DeliveredQuantity - InvoicedQuantity)
+            throw new InvalidOperationException($"Line {LineNumber} has only {DeliveredQuantity - InvoicedQuantity} delivered and not yet invoiced to take back.");
+
+        DeliveredQuantity -= quantity;
     }
 
     internal void Invoice(decimal quantity)

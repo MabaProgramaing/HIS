@@ -116,6 +116,57 @@ public class InventoryCostToJournalHandlerTests : IDisposable
             Assert.Single(entry.Lines, l => l.CreditAmount > 0).AccountId);
     }
 
+    /// <summary>A sale's shipment is cost of goods sold, not consumption -- when a COGS account is mapped.</summary>
+    [Fact]
+    public async Task SalesDelivery_IsCostOfGoodsSold_WhenMapped()
+    {
+        MapAccounts();
+        var cogs = Account.Create("5000", "Cost of goods sold", AccountType.Expense, isPostingAccount: true);
+        _fixture.DbContext.Accounts.Add(cogs);
+        _fixture.DbContext.InventoryPostingAccountMaps.Add(InventoryPostingAccountMap.Create(InventoryPostingPurpose.CostOfGoodsSold, cogs.Id));
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        await CreateHandler().Handle(
+            CostEvent(InventoryCostDirection.Issued, 4m, 8m, transactionType: InventoryTransactionType.Issue, reasonCode: InventoryReasonCodes.SalesDelivery),
+            CancellationToken.None);
+
+        var (debit, credit) = PostedAccounts();
+        Assert.Equal(cogs.Id, debit);
+        Assert.Equal(_assetAccountId, credit);
+    }
+
+    [Fact]
+    public async Task SalesDelivery_WithNoCostOfGoodsSoldMapped_FallsBackToConsumption()
+    {
+        MapAccounts();
+
+        await CreateHandler().Handle(
+            CostEvent(InventoryCostDirection.Issued, 4m, 8m, transactionType: InventoryTransactionType.Issue, reasonCode: InventoryReasonCodes.SalesDelivery),
+            CancellationToken.None);
+
+        var (debit, credit) = PostedAccounts();
+        Assert.Equal(_expenseAccountId, debit);
+        Assert.Equal(_assetAccountId, credit);
+    }
+
+    /// <summary>Goods coming back from a customer undo the cost of the sale, not a purchase: no GRNI accrual.</summary>
+    [Theory]
+    [InlineData(InventoryReasonCodes.SalesReturn)]
+    [InlineData(InventoryReasonCodes.SalesDeliveryVoid)]
+    public async Task GoodsBackFromACustomer_ReverseTheCostOfTheSale(string reasonCode)
+    {
+        MapAccounts();
+
+        await CreateHandler().Handle(
+            CostEvent(InventoryCostDirection.Absorbed, 4m, 8m, transactionType: InventoryTransactionType.ReturnIn, reasonCode: reasonCode),
+            CancellationToken.None);
+
+        var (debit, credit) = PostedAccounts();
+        Assert.Equal(_assetAccountId, debit);
+        Assert.Equal(_expenseAccountId, credit);
+    }
+
     /// <summary>
     /// Voiding a receipt is an outbound movement, but it is not consumption: it takes back stock the
     /// receipt accrued a liability for. Booking it as consumption expense (what direction alone

@@ -767,6 +767,14 @@ public interface IApplicationDbContext
 
     DbSet<CreditLimitApproval> CreditLimitApprovals { get; }
 
+    DbSet<SalesControlPolicy> SalesControlPolicies { get; }
+
+    DbSet<ItemSalesControl> ItemSalesControls { get; }
+
+    DbSet<SalesControlApproval> SalesControlApprovals { get; }
+
+    DbSet<SalesReturn> SalesReturns { get; }
+
     DbSet<RoundingPolicy> RoundingPolicies { get; }
 
     DbSet<RecurringJournalTemplate> RecurringJournalTemplates { get; }
@@ -776,6 +784,12 @@ public interface IApplicationDbContext
     DbSet<RecurringJournalTemplateLine> RecurringJournalTemplateLines { get; }
 
     DbSet<RecurringJournalRun> RecurringJournalRuns { get; }
+
+    DbSet<RecurringSalesInvoice> RecurringSalesInvoices { get; }
+
+    DbSet<RecurringSalesInvoiceLine> RecurringSalesInvoiceLines { get; }
+
+    DbSet<RecurringSalesInvoiceRun> RecurringSalesInvoiceRuns { get; }
 
     DbSet<LandedCostAllocation> LandedCostAllocations { get; }
 

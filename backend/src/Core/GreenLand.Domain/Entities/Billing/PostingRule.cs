@@ -26,8 +26,18 @@ public static class PostingRuleEvents
     /// account, Credit the Due To (intercompany payable) account; each side is tagged with its company and partner.</summary>
     public const string IntercompanyTransactionPosted = "IntercompanyTransactionPosted";
 
+    /// <summary>Discounts given on sales, kept apart from revenue (spec §11): with this rule's Debit account configured,
+    /// sales invoices credit revenue at the undiscounted price and debit the discount here, so gross sales and the
+    /// discounts given are both visible in the ledger. Without it revenue is credited net, as before.</summary>
+    public const string SalesDiscountGranted = "SalesDiscountGranted";
+
+    /// <summary>The difference when cash is rounded to the smallest coin in use (spec §94 cash rounding): Debit is the
+    /// account a customer paying a little less is charged to, Credit the one a little more is taken to.</summary>
+    public const string CashRoundingDifference = "CashRoundingDifference";
+
     public static readonly IReadOnlyList<string> All =
-        [SalesInvoicePosted, PurchaseInvoicePosted, LandedCostPosted, ExchangeDifferenceRealized, IntercompanyTransactionPosted];
+        [SalesInvoicePosted, PurchaseInvoicePosted, LandedCostPosted, ExchangeDifferenceRealized, IntercompanyTransactionPosted,
+            SalesDiscountGranted, CashRoundingDifference];
 }
 
 /// <summary>Spec §83's Accounting Rules Engine: instead of a command handler hardcoding which GL

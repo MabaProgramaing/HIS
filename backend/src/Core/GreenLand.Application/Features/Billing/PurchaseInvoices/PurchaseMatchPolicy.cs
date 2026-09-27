@@ -1,5 +1,7 @@
+using GreenLand.Application.Common.Interfaces;
 using GreenLand.Domain.Entities.Billing;
 using GreenLand.Domain.Entities.Inventory;
+using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Billing.PurchaseInvoices;
 
@@ -17,6 +19,9 @@ public enum PurchaseMatchOutcome
     /// <summary>Does not agree, but a person with the authority reviewed it and accepted it, with a reason.</summary>
     Overridden = 4,
 }
+
+/// <summary>What a goods receipt took in of one item: the quantity and the supplier's unit cost it was received at.</summary>
+public sealed record PurchaseMatchReceiptLine(Guid ItemId, decimal Quantity, decimal? UnitCost);
 
 public sealed record PurchaseMatchAssessment(PurchaseMatchOutcome Outcome, IReadOnlyList<string> Problems)
 {
@@ -36,7 +41,14 @@ public sealed record PurchaseMatchAssessment(PurchaseMatchOutcome Outcome, IRead
 /// </summary>
 public static class PurchaseMatchPolicy
 {
-    public static PurchaseMatchAssessment Evaluate(PurchaseInvoice invoice, PurchaseInvoiceReference? reference)
+    /// <summary>
+    /// With <paramref name="receiptLines"/> (the linked receipt's lines, see <see cref="ReceiptLinesAsync"/>) the match
+    /// also goes line by line: each item's invoiced quantity against what that receipt took in of it, and each invoice
+    /// line's net unit price against the unit cost it was received at -- so two lines that are wrong in opposite
+    /// directions cannot cancel out in the totals. Needs the invoice's lines loaded.
+    /// </summary>
+    public static PurchaseMatchAssessment Evaluate(
+        PurchaseInvoice invoice, PurchaseInvoiceReference? reference, IReadOnlyList<PurchaseMatchReceiptLine>? receiptLines = null)
     {
         if (invoice.PurchaseInvoiceReferenceId is null)
             return new PurchaseMatchAssessment(PurchaseMatchOutcome.NotApplicable, []);
@@ -76,6 +88,9 @@ public static class PurchaseMatchPolicy
                 problems.Add(
                     $"This invoice is for {invoice.NetTotal:0.00} before tax but the supplier invoice was captured at {reference.InvoicedAmount:0.00}.");
             }
+
+            if (receiptLines is not null)
+                problems.AddRange(LineProblems(invoice, reference, receiptLines));
         }
 
         if (problems.Count == 0)
@@ -83,6 +98,56 @@ public static class PurchaseMatchPolicy
 
         return new PurchaseMatchAssessment(
             invoice.IsMatchOverridden ? PurchaseMatchOutcome.Overridden : PurchaseMatchOutcome.Variance, problems);
+    }
+
+    /// <summary>The lines of the goods receipt a reference invoices; null when the reference covers a whole order
+    /// rather than one receipt (there is no single receipt to compare lines against).</summary>
+    public static async Task<IReadOnlyList<PurchaseMatchReceiptLine>?> ReceiptLinesAsync(
+        IApplicationDbContext dbContext, PurchaseInvoiceReference? reference, CancellationToken cancellationToken)
+    {
+        if (reference?.GoodsReceiptId is not { } receiptId)
+            return null;
+
+        return await dbContext.GoodsReceiptLines.AsNoTracking()
+            .Where(l => l.GoodsReceiptId == receiptId)
+            .Select(l => new PurchaseMatchReceiptLine(l.ItemId, l.Quantity, l.UnitCost))
+            .ToListAsync(cancellationToken);
+    }
+
+    private static IEnumerable<string> LineProblems(
+        PurchaseInvoice invoice, PurchaseInvoiceReference reference, IReadOnlyList<PurchaseMatchReceiptLine> receiptLines)
+    {
+        var received = receiptLines.GroupBy(l => l.ItemId).ToDictionary(
+            g => g.Key,
+            g => (Quantity: g.Sum(l => l.Quantity),
+                UnitCost: g.Where(l => l.UnitCost is not null).Sum(l => l.Quantity) is var costed and > 0
+                    ? g.Where(l => l.UnitCost is not null).Sum(l => l.Quantity * l.UnitCost!.Value) / costed
+                    : (decimal?)null));
+
+        var goodsLines = invoice.Lines.Where(l => l.ItemId is not null).OrderBy(l => l.LineNumber).ToList();
+
+        foreach (var line in goodsLines.Where(l => !received.ContainsKey(l.ItemId!.Value)))
+            yield return $"Line {line.LineNumber} bills an item the goods receipt did not take in.";
+
+        foreach (var item in goodsLines.Where(l => received.ContainsKey(l.ItemId!.Value)).GroupBy(l => l.ItemId!.Value))
+        {
+            var invoiced = item.Sum(l => l.Quantity);
+            var (quantity, unitCost) = received[item.Key];
+
+            if (!AmountAgrees(invoiced, quantity, reference.QuantityTolerance))
+                yield return $"Line {item.First().LineNumber} bills {invoiced:0.####} but {quantity:0.####} were received.";
+
+            if (unitCost is not { } cost)
+                continue;
+
+            foreach (var line in item.Where(l => l.Quantity > 0))
+            {
+                var unitPrice = line.NetAmount / line.Quantity;
+
+                if (!AmountAgrees(unitPrice, cost, reference.PriceTolerance))
+                    yield return $"Line {line.LineNumber} is priced at {unitPrice:0.00##} a unit but was received at {cost:0.00##}.";
+            }
+        }
     }
 
     private static bool AmountAgrees(decimal booked, decimal captured, decimal tolerance)

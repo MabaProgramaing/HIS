@@ -18,6 +18,7 @@ public sealed class RoundingPolicyConfiguration : IEntityTypeConfiguration<Round
         builder.Property(p => p.TaxMethod).HasConversion<string>().HasMaxLength(24).IsRequired();
         builder.Property(p => p.ExchangeRateMethod).HasConversion<string>().HasMaxLength(24).IsRequired();
         builder.Property(p => p.CurrencyMethod).HasConversion<string>().HasMaxLength(24).IsRequired();
+        builder.Property(p => p.CashRoundingIncrement).HasPrecision(18, 4);
 
         builder.Property(p => p.CreatedAt).IsRequired();
         builder.Property(p => p.RowVersion).IsConcurrencyToken();

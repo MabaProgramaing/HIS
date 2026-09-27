@@ -23,6 +23,7 @@ public sealed class CustomerPaymentConfiguration : IEntityTypeConfiguration<Cust
         builder.Property(p => p.ExchangeRate).HasPrecision(18, 8).IsRequired().HasDefaultValue(1m);
         builder.Property(p => p.ExchangeRateSource).HasConversion<string>().HasMaxLength(32);
         builder.Property(p => p.RealizedExchangeDifference).HasPrecision(18, 4).IsRequired();
+        builder.Property(p => p.CashRoundingDifference).HasPrecision(18, 4).IsRequired();
         builder.Property(p => p.Status).IsRequired().HasConversion<string>().HasMaxLength(32);
 
         builder.Property(p => p.CreatedAt).IsRequired();

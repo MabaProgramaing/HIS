@@ -82,6 +82,18 @@ public sealed class LandedCostsController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>Takes a posted landed cost back out of the batches' cost with a reversing entry.</summary>
+    [HttpPut("{id:guid}/reverse")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Reverse(Guid id, [FromQuery] DateOnly? reversalDate, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ReverseLandedCostAllocationCommand(id, reversalDate), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     [HttpPut("{id:guid}/cancel")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]

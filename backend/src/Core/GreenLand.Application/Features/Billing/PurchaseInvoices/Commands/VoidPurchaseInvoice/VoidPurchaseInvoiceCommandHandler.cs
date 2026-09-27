@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.LandedCosts;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -59,6 +60,9 @@ public sealed class VoidPurchaseInvoiceCommandHandler(IApplicationDbContext dbCo
         {
             return Result.Failure(Error.Validation("PurchaseInvoice.InvalidTransition", ex.Message));
         }
+
+        // The reversal debits the landed cost accrual back open, so its charges await another invoice again.
+        await LandedCostInvoiceLinks.ReleaseAsync(dbContext, invoice, cancellationToken);
 
         await unitOfWork.Repository<JournalEntry>().AddAsync(reversal, cancellationToken);
         unitOfWork.Repository<JournalEntry>().Update(original);

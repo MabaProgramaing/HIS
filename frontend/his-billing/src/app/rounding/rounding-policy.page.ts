@@ -24,7 +24,19 @@ interface RoundingPolicy {
   exchangeRate: RoundingRule;
   currencyMethod: RoundingMethod;
   isConfigured: boolean;
+  /** The smallest coin cash is counted in; null when cash is paid to the cent. */
+  cashRoundingIncrement: number | null;
 }
+
+const CASH_INCREMENTS: { value: number | null; label: string }[] = [
+  { value: null, label: 'No cash rounding' },
+  { value: 0.01, label: '0.01' },
+  { value: 0.05, label: '0.05' },
+  { value: 0.1, label: '0.10' },
+  { value: 0.25, label: '0.25' },
+  { value: 0.5, label: '0.50' },
+  { value: 1, label: '1.00' },
+];
 
 type RuleKey = 'price' | 'line' | 'invoice' | 'tax' | 'exchangeRate';
 
@@ -129,6 +141,25 @@ const RULES: { key: RuleKey; label: string; hint: string; maxDecimals: number }[
                     />
                   </td>
                 </tr>
+                <tr>
+                  <td>Cash rounding</td>
+                  <td class="rnd-page__hint">
+                    The smallest coin cash is counted in. A cash payment marked for rounding settles an invoice that is off by less than
+                    this; the difference goes to the "CashRoundingDifference" posting rule's accounts.
+                  </td>
+                  <td>Increment</td>
+                  <td>
+                    <p-select
+                      [options]="cashIncrements"
+                      optionLabel="label"
+                      optionValue="value"
+                      [disabled]="!canWrite()"
+                      [ngModel]="p.cashRoundingIncrement"
+                      (ngModelChange)="setCashIncrement($event)"
+                      ariaLabel="Cash rounding increment"
+                    />
+                  </td>
+                </tr>
               </ng-template>
             </p-table>
 
@@ -150,6 +181,7 @@ export class RoundingPolicyPage {
   private readonly auth = inject(AuthService);
 
   protected readonly methods = METHODS;
+  protected readonly cashIncrements = CASH_INCREMENTS;
   protected readonly rules = RULES;
   protected readonly policy = signal<RoundingPolicy | null>(null);
   protected readonly saving = signal(false);
@@ -177,6 +209,10 @@ export class RoundingPolicyPage {
 
   protected setCurrencyMethod(method: RoundingMethod): void {
     this.update((p) => ({ ...p, currencyMethod: method }));
+  }
+
+  protected setCashIncrement(increment: number | null): void {
+    this.update((p) => ({ ...p, cashRoundingIncrement: increment }));
   }
 
   protected save(): void {

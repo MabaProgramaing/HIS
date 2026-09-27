@@ -63,6 +63,8 @@ public sealed class PurchaseInvoiceConfiguration : IEntityTypeConfiguration<Purc
         builder.Property(i => i.SupplierInvoiceKey).HasMaxLength(64);
 
         builder.HasOne<PurchaseInvoiceReference>().WithMany().HasForeignKey(i => i.PurchaseInvoiceReferenceId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<LandedCostAllocation>().WithMany().HasForeignKey(i => i.LandedCostAllocationId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(i => i.LandedCostAllocationId);
 
         builder.HasIndex(i => i.Number).IsUnique();
         builder.HasIndex(i => i.SupplierId);

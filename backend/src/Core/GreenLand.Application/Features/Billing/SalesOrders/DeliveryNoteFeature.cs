@@ -12,7 +12,8 @@ namespace GreenLand.Application.Features.Billing.SalesOrders;
 // ---- DTOs ------------------------------------------------------------------------------------
 
 public sealed record DeliveryNoteLineDto(
-    Guid Id, int LineNumber, Guid SalesOrderLineId, Guid ItemId, string ItemCode, string ItemName, decimal OrderedQuantity, decimal Quantity);
+    Guid Id, int LineNumber, Guid SalesOrderLineId, Guid ItemId, string ItemCode, string ItemName, decimal OrderedQuantity, decimal Quantity,
+    decimal ReturnedQuantity = 0m);
 
 public sealed record DeliveryNoteDto(
     Guid Id,
@@ -38,13 +39,16 @@ public sealed record DeliveryNoteLineInput(Guid SalesOrderLineId, decimal Quanti
 /// <summary>
 /// Records a shipment against a confirmed order and takes the goods off the shelf in the same transaction
 /// (spec §16 "Partial Deliveries" / "Full Deliveries"). With no <paramref name="Lines"/> it ships everything
-/// still open on the order -- a full delivery; with lines, just those quantities.
+/// still open on the order -- a full delivery; with lines, just those quantities. The customer's credit is checked
+/// again first (spec §13): the goods are about to leave, and invoices raised since the order was confirmed may have used
+/// its room -- an approval or override already recorded against the order still covers it.
 /// </summary>
 public sealed record CreateDeliveryNoteCommand(
     Guid SalesOrderId,
     DateOnly DeliveryDate,
     string? Notes = null,
-    IReadOnlyList<DeliveryNoteLineInput>? Lines = null) : ICommand<Result<Guid>>, IRequirePermission
+    IReadOnlyList<DeliveryNoteLineInput>? Lines = null,
+    bool OverrideCreditLimit = false) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:delivery-notes:write";
 }
@@ -90,6 +94,11 @@ public sealed class CreateDeliveryNoteCommandHandler(
 
         if (order.WarehouseId is not { } warehouseId)
             return Result.Failure<Guid>(Error.Validation("DeliveryNote.NoWarehouse", "The order has no warehouse to ship from."));
+
+        var credit = await SalesOrderCredit.EnforceAsync(dbContext, currentUser, clock, order, request.OverrideCreditLimit, cancellationToken);
+
+        if (credit.IsFailure)
+            return Result.Failure<Guid>(credit.FirstError);
 
         var numbering = await DocumentNumberGenerator.GenerateNextForDateAsync(
             dbContext, NumberingDocumentType.DeliveryNote, request.DeliveryDate, cancellationToken);
@@ -189,7 +198,8 @@ public sealed class ListDeliveryNotesQueryHandler(IApplicationDbContext dbContex
             n.WarehouseId, warehouses[n.WarehouseId], n.DeliveryDate, n.Notes, n.Status, n.SalesInvoiceId,
             n.SalesInvoiceId is { } invoiceId ? invoiceNumbers.GetValueOrDefault(invoiceId) : null,
             n.Lines.OrderBy(l => l.LineNumber).Select(l => new DeliveryNoteLineDto(
-                l.Id, l.LineNumber, l.SalesOrderLineId, l.ItemId, items[l.ItemId].Code, items[l.ItemId].Name, l.OrderedQuantity, l.Quantity)).ToList()))
+                l.Id, l.LineNumber, l.SalesOrderLineId, l.ItemId, items[l.ItemId].Code, items[l.ItemId].Name, l.OrderedQuantity, l.Quantity,
+                l.ReturnedQuantity)).ToList()))
             .ToList();
 
         return Result.Success<IReadOnlyList<DeliveryNoteDto>>(dtos);

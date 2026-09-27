@@ -184,7 +184,7 @@ internal sealed class SalesOrderStock(
             InventoryTransactionType.Issue, itemId, warehouseId, quantity,
             locationId: locationId,
             referenceNumber: deliveryNumber,
-            reasonCode: "SALES_DELIVERY",
+            reasonCode: InventoryReasonCodes.SalesDelivery,
             lotNumber: lotNumber,
             stockLotId: stockLotId,
             stockStatus: fromStatus);

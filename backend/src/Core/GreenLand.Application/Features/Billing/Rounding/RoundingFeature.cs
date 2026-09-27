@@ -31,7 +31,8 @@ public sealed record RoundingPolicyDto(
     RoundingRuleDto Tax,
     RoundingRuleDto ExchangeRate,
     RoundingMethod CurrencyMethod,
-    bool IsConfigured);
+    bool IsConfigured,
+    decimal? CashRoundingIncrement = null);
 
 // ---- Query -------------------------------------------------------------------------------------
 
@@ -50,7 +51,7 @@ public sealed class GetRoundingPolicyQueryHandler(IApplicationDbContext dbContex
 
         return Result.Success(new RoundingPolicyDto(
             Dto(rules.Price), Dto(rules.Line), Dto(rules.Invoice), Dto(rules.Tax), Dto(rules.ExchangeRate), rules.CurrencyMethod,
-            policy is not null));
+            policy is not null, policy?.CashRoundingIncrement));
     }
 
     private static RoundingRuleDto Dto(RoundingRule rule) => new(rule.Decimals, rule.Method);
@@ -66,7 +67,8 @@ public sealed record SetRoundingPolicyCommand(
     RoundingRuleDto Invoice,
     RoundingRuleDto Tax,
     RoundingRuleDto ExchangeRate,
-    RoundingMethod CurrencyMethod) : ICommand<Result>, IRequirePermission
+    RoundingMethod CurrencyMethod,
+    decimal? CashRoundingIncrement = null) : ICommand<Result>, IRequirePermission
 {
     public string PermissionCode => "billing:rounding-policy:write";
 }
@@ -81,6 +83,7 @@ public sealed class SetRoundingPolicyCommandValidator : AbstractValidator<SetRou
         RuleFor(x => x.Tax).NotNull().SetValidator(new RuleValidator(RoundingRules.MaxAmountDecimals));
         RuleFor(x => x.ExchangeRate).NotNull().SetValidator(new RuleValidator(RoundingRules.MaxRateDecimals));
         RuleFor(x => x.CurrencyMethod).IsInEnum();
+        RuleFor(x => x.CashRoundingIncrement).GreaterThan(0m).LessThanOrEqualTo(1m).When(x => x.CashRoundingIncrement is not null);
     }
 
     private sealed class RuleValidator : AbstractValidator<RoundingRuleDto>
@@ -107,11 +110,14 @@ public sealed class SetRoundingPolicyCommandHandler(IApplicationDbContext dbCont
         {
             if (policy is null)
             {
-                await unitOfWork.Repository<RoundingPolicy>().AddAsync(RoundingPolicy.Create(rules), cancellationToken);
+                policy = RoundingPolicy.Create(rules);
+                policy.SetCashRounding(request.CashRoundingIncrement);
+                await unitOfWork.Repository<RoundingPolicy>().AddAsync(policy, cancellationToken);
             }
             else
             {
                 policy.Configure(rules);
+                policy.SetCashRounding(request.CashRoundingIncrement);
                 unitOfWork.Repository<RoundingPolicy>().Update(policy);
             }
         }

@@ -43,6 +43,8 @@ export interface PurchaseInvoice {
   payableAccountId: string;
   expenseAccountId: string;
   purchaseInvoiceReferenceId: string | null;
+  /** The posted landed cost whose third-party charges this invoice bills; its lines then clear that accrual. */
+  landedCostAllocationId?: string | null;
   matchOutcome: PurchaseMatchOutcome;
   matchDetail: string | null;
   matchOverrideReason: string | null;

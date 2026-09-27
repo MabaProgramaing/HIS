@@ -28,6 +28,24 @@ public class RecurringJournalTemplateTests
     }
 
     [Fact]
+    public void Revise_ReplacesTheLines_AndKeepsTheScheduleWhereItWas()
+    {
+        var template = Monthly(new DateOnly(2026, 1, 1));
+        template.RecordRun();
+
+        template.Revise("Office rent (new lease)", "From February", Lines(1200m));
+
+        Assert.Equal("Office rent (new lease)", template.Name);
+        Assert.Equal(2, template.Lines.Count);
+        Assert.Equal(1200m, template.Lines.Sum(l => l.Debit));
+        Assert.Equal(new DateOnly(2026, 2, 1), template.NextRunDate);
+    }
+
+    [Fact]
+    public void Revise_Unbalanced_Throws() =>
+        Assert.Throws<ArgumentException>(() => Monthly(new DateOnly(2026, 1, 1)).Revise("X", null, [new(Rent, 10m, 0m), new(Bank, 0m, 9m)]));
+
+    [Fact]
     public void Monthly_FromThe31st_LandsOnEachMonthEnd()
     {
         var template = Monthly(new DateOnly(2026, 1, 31));

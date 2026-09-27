@@ -27,7 +27,7 @@ export interface SalesDocumentLine {
   invoicedQuantity: number;
 }
 
-export type QuotationStatus = 'Draft' | 'Sent' | 'Accepted' | 'Rejected' | 'Expired' | 'Superseded' | 'Converted' | 'Cancelled';
+export type QuotationStatus = 'Draft' | 'Sent' | 'Accepted' | 'Rejected' | 'Expired' | 'Superseded' | 'Converted' | 'Cancelled' | 'PendingApproval';
 
 export type QuotationAction = 'send' | 'accept' | 'reject' | 'expire' | 'cancel';
 
@@ -141,7 +141,7 @@ export interface RaiseInvoiceRequest {
   acceptPricingChanges: boolean;
 }
 
-export type DeliveryNoteStatus = 'Delivered' | 'Invoiced';
+export type DeliveryNoteStatus = 'Delivered' | 'Invoiced' | 'Voided';
 
 export interface DeliveryNoteLine {
   id: string;
@@ -152,6 +152,8 @@ export interface DeliveryNoteLine {
   itemName: string;
   orderedQuantity: number;
   quantity: number;
+  /** What the customer has sent back of it since. */
+  returnedQuantity: number;
 }
 
 export interface DeliveryNote {
@@ -178,6 +180,30 @@ export interface CreateDeliveryNoteRequest {
   notes: string | null;
   /** Null ships everything still open on the order. */
   lines: { salesOrderLineId: string; quantity: number }[] | null;
+  /** Use the override permission when the customer is over their credit limit. */
+  overrideCreditLimit?: boolean;
+}
+
+export interface SalesReturnRequest {
+  returnDate: string;
+  fiscalPeriodId: string;
+  lines: { deliveryNoteLineId: string; quantity: number }[];
+  reason: string | null;
+}
+
+export interface SalesReturn {
+  id: string;
+  number: string;
+  deliveryNoteId: string;
+  deliveryNoteNumber: string;
+  salesInvoiceId: string;
+  salesInvoiceNumber: string;
+  customerName: string;
+  returnDate: string;
+  reason: string | null;
+  customerCreditNoteId: string | null;
+  creditAmount: number;
+  lines: { id: string; lineNumber: number; itemCode: string; quantity: number; unitCost: number }[];
 }
 
 export interface WarehouseLookup {

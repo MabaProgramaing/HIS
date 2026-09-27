@@ -92,6 +92,22 @@ public sealed class PurchaseInvoicesController(ISender sender) : ControllerBase
 
     public sealed record LinkGoodsReceiptRequest(Guid PurchaseInvoiceReferenceId);
 
+    /// <summary>Links a Draft freight/customs/insurance invoice to the posted landed cost whose third-party charges it
+    /// bills, so posting it clears that accrual. With no landed cost given, the matching one is found automatically.</summary>
+    [HttpPut("{id:guid}/link-landed-cost")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> LinkLandedCost(Guid id, [FromBody] LinkLandedCostRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new GreenLand.Application.Features.Billing.LandedCosts.LinkPurchaseInvoiceToLandedCostCommand(id, request.LandedCostAllocationId), cancellationToken);
+        return result.IsSuccess ? Ok(new { landedCostAllocationId = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record LinkLandedCostRequest(Guid? LandedCostAllocationId);
+
     public sealed record OverrideMatchRequest(string Reason);
 
     /// <summary>Posts a Draft invoice: creates and posts its Journal Entry (Dr Expense, Dr Input Tax, Cr Payable).</summary>

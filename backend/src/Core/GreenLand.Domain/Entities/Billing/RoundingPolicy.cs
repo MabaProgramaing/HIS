@@ -98,6 +98,11 @@ public sealed class RoundingPolicy : AuditableEntity
 
     public RoundingMethod CurrencyMethod { get; private set; }
 
+    /// <summary>The smallest coin cash is counted in (e.g. 0.05), or null when cash is paid to the cent. A cash payment
+    /// may then settle an invoice whose balance is off by less than this, the difference going to the
+    /// <see cref="PostingRuleEvents.CashRoundingDifference"/> accounts.</summary>
+    public decimal? CashRoundingIncrement { get; private set; }
+
     private RoundingPolicy()
     {
     }
@@ -128,6 +133,14 @@ public sealed class RoundingPolicy : AuditableEntity
         (TaxDecimals, TaxMethod) = (rules.Tax.Decimals, rules.Tax.Method);
         (ExchangeRateDecimals, ExchangeRateMethod) = (rules.ExchangeRate.Decimals, rules.ExchangeRate.Method);
         CurrencyMethod = rules.CurrencyMethod;
+    }
+
+    public void SetCashRounding(decimal? increment)
+    {
+        if (increment is <= 0 or > 1)
+            throw new ArgumentOutOfRangeException(nameof(increment), "The cash rounding increment must be more than 0 and at most 1.");
+
+        CashRoundingIncrement = increment;
     }
 
     public RoundingRules ToRules() => new(

@@ -19,6 +19,10 @@ public enum InventoryPostingPurpose
 
     /// <summary>Gains and losses from count variances and adjustments.</summary>
     AdjustmentVariance = 5,
+
+    /// <summary>Cost of goods sold: what goods delivered to customers cost. Unmapped, deliveries are expensed to
+    /// <see cref="ConsumptionExpense"/> as they always were.</summary>
+    CostOfGoodsSold = 6,
 }
 
 /// <summary>

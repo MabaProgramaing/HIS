@@ -611,6 +611,12 @@ public static class IdentitySeeder
         ("billing:credit:manage", "Set customers' credit limits and breach action, and the system-wide credit policy (Warn / Block / Require Approval)."),
         ("billing:credit:request", "Send a sales order or invoice that is over its customer's credit limit to the credit approval workflow."),
         ("billing:credit:override", "Confirm a sales order or post an invoice past the customer's credit limit without approval -- a high-trust grant; every use is recorded."),
+        ("billing:sales-control:read", "View the sales controls (minimum price and margin, discount ceilings, restricted items) and their approvals."),
+        ("billing:sales-control:manage", "Set the sales control policy and per-item minimum prices and restrictions."),
+        ("billing:sales-control:request", "Ask the approval workflow to let a sales document that breaks the sales controls go ahead."),
+        ("billing:sales-returns:read", "View sales returns (goods customers sent back after invoicing) and their credit notes."),
+        ("billing:sales-returns:write", "Record a sales return: puts the goods back in stock and credits the returned lines off the invoice."),
+        ("billing:sales-control:override", "Submit, confirm or post a sales document that breaks the sales controls without approval -- a high-trust grant; every use is recorded."),
         ("billing:rounding-policy:read", "View the rounding rules (price, line, invoice, tax, exchange-rate and currency rounding)."),
         ("billing:rounding-policy:write", "Change the rounding rules -- changes every figure priced from then on, so it is an administrator grant."),
         ("billing:cost:view", "See cost of sales and the figures derived from it (spec §61 View Cost) on dashboards and reports."),
@@ -621,6 +627,9 @@ public static class IdentitySeeder
         ("billing:recurring-journals:read", "View journal templates, their schedules and the entries they generated."),
         ("billing:recurring-journals:write", "Create journal templates and schedules, and pause or resume them."),
         ("billing:recurring-journals:run", "Generate the recurring journals that are due now instead of waiting for the nightly run."),
+        ("billing:recurring-invoices:read", "View recurring sales invoices, their schedules and the invoices they raised."),
+        ("billing:recurring-invoices:write", "Set up and edit recurring sales invoices, and pause or resume them."),
+        ("billing:recurring-invoices:run", "Raise the recurring sales invoices that are due now instead of waiting for the nightly run."),
         ("billing:dashboard:read", "View the CEO/CFO financial dashboard; cost, margin, net profit and cash figures on it need their own grants.")
     ];
 

@@ -215,6 +215,13 @@ public sealed class InventoryCostToJournalHandler(
                     return null;
                 }
 
+                if (movement.ReasonCode == InventoryReasonCodes.SalesDelivery)
+                {
+                    // Goods sold to a customer: cost of goods sold where finance has mapped one.
+                    var cogs = await CostOfSalesAccountAsync(facilityId, cancellationToken);
+                    return cogs is null ? null : (cogs.Value, asset.Value);
+                }
+
                 var purpose = movement.TransactionType switch
                 {
                     InventoryTransactionType.DisposalOut => InventoryPostingPurpose.WriteOffExpense,
@@ -229,6 +236,14 @@ public sealed class InventoryCostToJournalHandler(
 
             case InventoryCostDirection.Absorbed:
             {
+                // Goods back from a customer, at the cost they left at: the cost of goods sold their
+                // delivery posted is taken back.
+                if (movement.ReasonCode is InventoryReasonCodes.SalesReturn or InventoryReasonCodes.SalesDeliveryVoid)
+                {
+                    var cogs = await CostOfSalesAccountAsync(facilityId, cancellationToken);
+                    return cogs is null ? null : (asset.Value, cogs.Value);
+                }
+
                 // Mostly the receiving leg of an internal move, where the general ledger has nothing
                 // to say. A count gain is the exception: stock appeared that the books did not have.
                 if (movement.TransactionType != InventoryTransactionType.PositiveAdjustment)
@@ -245,6 +260,11 @@ public sealed class InventoryCostToJournalHandler(
         }
     }
 
+    /// <summary>Cost of goods sold when finance has mapped it, else the consumption expense deliveries always went to.</summary>
+    private async Task<Guid?> CostOfSalesAccountAsync(Guid? facilityId, CancellationToken cancellationToken) =>
+        await AccountForAsync(InventoryPostingPurpose.CostOfGoodsSold, facilityId, cancellationToken)
+        ?? await AccountForAsync(InventoryPostingPurpose.ConsumptionExpense, facilityId, cancellationToken);
+
     /// <summary>What the movement was, in words a ledger reader can use -- "issued" alone would
     /// describe a receipt void or a write-off just as well as consumption.</summary>
     private static string Describe(Movement movement) => movement.Direction switch
@@ -254,6 +274,9 @@ public sealed class InventoryCostToJournalHandler(
         InventoryCostDirection.Issued when movement.ReasonCode == InventoryReasonCodes.SupplierReturn => "returned to supplier",
         InventoryCostDirection.Issued when movement.TransactionType == InventoryTransactionType.DisposalOut => "written off",
         InventoryCostDirection.Issued when movement.TransactionType == InventoryTransactionType.NegativeAdjustment => "count loss",
+        InventoryCostDirection.Issued when movement.ReasonCode == InventoryReasonCodes.SalesDelivery => "sold",
+        InventoryCostDirection.Absorbed when movement.ReasonCode == InventoryReasonCodes.SalesReturn => "returned by customer",
+        InventoryCostDirection.Absorbed when movement.ReasonCode == InventoryReasonCodes.SalesDeliveryVoid => "delivery voided",
         InventoryCostDirection.Issued => "issued",
         InventoryCostDirection.Absorbed when movement.TransactionType == InventoryTransactionType.PositiveAdjustment => "count gain",
         _ => movement.Direction.ToString().ToLowerInvariant(),

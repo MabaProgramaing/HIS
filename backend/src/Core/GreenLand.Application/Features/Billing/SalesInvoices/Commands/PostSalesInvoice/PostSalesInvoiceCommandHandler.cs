@@ -50,6 +50,12 @@ public sealed class PostSalesInvoiceCommandHandler(
 
             if (credit.IsFailure)
                 return credit;
+
+            var controls = await new SalesControls.SalesControlEngine(dbContext, currentUser, dateTimeProvider).EnforceAsync(
+                SalesControls.SalesControlDocuments.ForInvoice(invoice), request.OverrideSalesControls, "SalesInvoice", cancellationToken);
+
+            if (controls.IsFailure)
+                return controls;
         }
 
         var currencyContext = await DocumentCurrencies.ForDocumentAsync(
@@ -101,6 +107,8 @@ public sealed class PostSalesInvoiceCommandHandler(
         if (taxTransactions.IsFailure)
             return Result.Failure(taxTransactions.FirstError);
 
+        var discountAccountId = await SalesDiscountPosting.AccountAsync(dbContext, cancellationToken);
+
         try
         {
             var amounts = InvoicePostingAmounts.Split(
@@ -110,8 +118,15 @@ public sealed class PostSalesInvoiceCommandHandler(
             journalEntry.AddLine(JournalEntryLine.Create(
                 invoice.ReceivableAccountId, invoice.Amount, 0m, money.Currency.Code, money.Currency.Rate, amounts.DocumentBase, 0m, companyId: invoice.CompanyId));
 
-            foreach (var (accountId, net, baseNet) in amounts.Accounts)
+            var (revenue, discount, discountBase) = SalesDiscountPosting.GrossUp(
+                amounts.Accounts, SalesDiscountPosting.Ratios(invoice.Lines), discountAccountId, money.Rounding.Line, money.BaseRounding);
+
+            foreach (var (accountId, net, baseNet) in revenue)
                 journalEntry.AddLine(JournalEntryLine.Create(accountId, 0m, net, money.Currency.Code, money.Currency.Rate, 0m, baseNet, companyId: invoice.CompanyId));
+
+            if (discount != 0)
+                journalEntry.AddLine(JournalEntryLine.Create(
+                    discountAccountId!.Value, discount, 0m, money.Currency.Code, money.Currency.Rate, discountBase, 0m, "Sales discount", companyId: invoice.CompanyId));
 
             if (invoice.TaxTotal > 0)
             {

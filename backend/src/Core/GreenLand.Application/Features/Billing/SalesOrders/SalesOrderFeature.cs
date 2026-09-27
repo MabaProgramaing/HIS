@@ -241,7 +241,7 @@ internal static class SalesOrderDrafting
 /// <see cref="ConfirmSalesOrderCommand"/> -- the same optional-approval policy purchase orders follow.
 /// Credit is checked here as well as at confirmation (spec §13 "Block Sales Order"), so an order the customer
 /// cannot afford never reaches an approver who would be deciding on something the limit already rules out.</summary>
-public sealed record SubmitSalesOrderCommand(Guid Id, bool OverrideCreditLimit = false) : ICommand<Result>, IRequirePermission
+public sealed record SubmitSalesOrderCommand(Guid Id, bool OverrideCreditLimit = false, bool OverrideSalesControls = false) : ICommand<Result>, IRequirePermission
 {
     public string PermissionCode => "billing:sales-orders:write";
 }
@@ -262,6 +262,11 @@ public sealed class SubmitSalesOrderCommandHandler(IUnitOfWork unitOfWork, IAppl
 
             if (credit.IsFailure)
                 return credit;
+
+            var controls = await SalesOrderCredit.EnforceControlsAsync(dbContext, currentUser, clock, order, request.OverrideSalesControls, cancellationToken);
+
+            if (controls.IsFailure)
+                return controls;
         }
 
         return await SalesOrderMutation.ApplyAsync(unitOfWork, order, o => o.Submit(), cancellationToken);
@@ -275,6 +280,13 @@ internal static class SalesOrderCredit
         CancellationToken cancellationToken) =>
         new CreditControl(dbContext, currentUser, clock).EnforceAsync(
             order.CustomerId, CreditDocumentType.SalesOrder, order.Id, order.Number, order.Total, overrideLimit, "SalesOrder", cancellationToken);
+
+    /// <summary>The sales controls (spec §124-125) are checked at the same two points as credit.</summary>
+    public static Task<Result> EnforceControlsAsync(
+        IApplicationDbContext dbContext, ICurrentUserService currentUser, IDateTimeProvider clock, SalesOrder order, bool overrideControls,
+        CancellationToken cancellationToken) =>
+        new SalesControls.SalesControlEngine(dbContext, currentUser, clock).EnforceAsync(
+            SalesControls.SalesControlDocuments.ForOrder(order), overrideControls, "SalesOrder", cancellationToken);
 }
 
 /// <summary>
@@ -283,7 +295,7 @@ internal static class SalesOrderCredit
 /// the business to it (spec §58). An order waiting on a workflow is confirmed by that workflow's outcome, not here.
 /// Credit is checked again because other orders and invoices may have used the customer's room since submission.
 /// </summary>
-public sealed record ConfirmSalesOrderCommand(Guid Id, bool OverrideCreditLimit = false) : ICommand<Result>, IRequirePermission
+public sealed record ConfirmSalesOrderCommand(Guid Id, bool OverrideCreditLimit = false, bool OverrideSalesControls = false) : ICommand<Result>, IRequirePermission
 {
     public string PermissionCode => "billing:sales-orders:approve";
 }
@@ -313,6 +325,11 @@ public sealed class ConfirmSalesOrderCommandHandler(
 
             if (credit.IsFailure)
                 return credit;
+
+            var controls = await SalesOrderCredit.EnforceControlsAsync(dbContext, currentUser, clock, order, request.OverrideSalesControls, cancellationToken);
+
+            if (controls.IsFailure)
+                return controls;
         }
 
         try

@@ -76,6 +76,11 @@ public sealed class CustomerPayment : AuditableEntity
     /// base-currency payment.</summary>
     public decimal RealizedExchangeDifference { get; private set; }
 
+    /// <summary>What cash rounding wrote off, in the payment's currency: positive when the customer paid that much less
+    /// than the invoices it settled (the allocations record the full amounts settled), negative when more. The cash
+    /// actually received is <see cref="Amount"/> less this.</summary>
+    public decimal CashRoundingDifference { get; private set; }
+
     /// <summary>The external number this payment was recorded from -- a bank/wire reference or a cheque number -- as keyed
     /// (spec §102 duplicate detection). Optional: not every payment method carries one.</summary>
     public string? PaymentReference { get; private set; }
@@ -259,6 +264,8 @@ public sealed class CustomerPayment : AuditableEntity
     }
 
     /// <summary>Records the realized exchange difference the payment's entry posted (spec §46).</summary>
+    public void RecordCashRounding(decimal difference) => CashRoundingDifference = difference;
+
     public void RecordRealizedExchangeDifference(decimal amount)
     {
         if (amount != 0 && ExchangeRateSource is null)

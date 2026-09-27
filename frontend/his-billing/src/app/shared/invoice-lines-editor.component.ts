@@ -1,9 +1,10 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormArray, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { AutocompleteComponent, ButtonComponent, InputComponent, SelectComponent } from '@greenland/his-shared';
-import { map, of, startWith, switchMap } from 'rxjs';
+import { Observable, map, of, pairwise, startWith, switchMap } from 'rxjs';
 import { DiscountRuleSet, InvoiceDiscountType } from '../discounts/discount.models';
 import { TaxCode, TaxGroup } from '../tax/tax.models';
 
@@ -246,6 +247,41 @@ export class InvoiceLinesEditorComponent {
   /** The discount rule sets this invoice may use, already narrowed to its party and date by the host. */
   readonly discountRuleSets = input<DiscountRuleSet[]>([]);
   readonly accountLabel = input('Account');
+  /** Looks an item's price up (e.g. from the chosen price list); picking an item then fills its unit price. Null: no lookup. */
+  readonly priceLookup = input<((itemId: string, quantity: number) => Observable<number | null>) | null>(null);
+
+  constructor() {
+    // When a line's item changes, ask the host for its price and fill the unit price in -- still editable by hand.
+    toObservable(this.lines)
+      .pipe(
+        switchMap((array) =>
+          array.valueChanges.pipe(
+            startWith(array.getRawValue()),
+            map(() => array.getRawValue().map((l) => l.itemId)),
+            pairwise(),
+            map(([before, after]) => after.map((itemId, i) => (itemId && itemId !== before[i] ? { index: i, itemId } : null)).filter((c) => c !== null)),
+          ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((changes) => {
+        const lookup = this.priceLookup();
+
+        if (!lookup) {
+          return;
+        }
+
+        for (const change of changes) {
+          const line = this.lines().at(change!.index);
+          const quantity = Number(line.controls.quantity.value) || 1;
+          lookup(change!.itemId, quantity).subscribe((price) => {
+            if (price !== null && line.controls.itemId.value === change!.itemId) {
+              line.controls.unitPrice.setValue(String(price));
+            }
+          });
+        }
+      });
+  }
 
   protected readonly discountChoices: { id: DiscountChoice; label: string }[] = [
     { id: 'Percentage', label: 'Percentage' },

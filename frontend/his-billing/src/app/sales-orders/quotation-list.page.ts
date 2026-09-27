@@ -7,7 +7,7 @@ import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { distinctUntilChanged, map, of, switchMap } from 'rxjs';
+import { Observable, catchError, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import {
   InvoiceLinesEditorComponent,
@@ -18,6 +18,8 @@ import {
 } from '../shared/invoice-lines-editor.component';
 import { Quotation, QuotationAction, QuotationStatus, PRICING_CHANGED_CODES } from './sales-order.models';
 import { SalesDocumentLinesComponent } from './sales-document-lines.component';
+import { PriceList } from '../price-lists/price-list.models';
+import { PriceListService } from '../price-lists/price-list.service';
 import { SalesOrderService } from './sales-order.service';
 import { SalesDocumentLookups, addDays, today, ISO_DATE_PATTERN } from './sales-document-lookups';
 
@@ -72,6 +74,10 @@ import { SalesDocumentLookups, addDays, today, ISO_DATE_PATTERN } from './sales-
               <gl-input label="Description" formControlName="description" />
             </div>
 
+            <div class="inv-page__row">
+              <gl-select label="Price List" [options]="priceLists()" optionLabel="name" optionValue="id" [showClear]="true" placeholder="(type prices by hand)" [ngModel]="priceListId()" (ngModelChange)="priceListId.set($event)" [ngModelOptions]="{ standalone: true }" />
+            </div>
+
             <his-billing-invoice-lines-editor
               [lines]="form.controls.lines"
               [invoiceDiscount]="form.controls.invoiceDiscount"
@@ -81,6 +87,7 @@ import { SalesDocumentLookups, addDays, today, ISO_DATE_PATTERN } from './sales-
               [taxCodes]="lookups.taxCodes()"
               [taxGroups]="lookups.taxGroups()"
               accountLabel="Revenue Account"
+              [priceLookup]="priceLookup"
             />
 
             <div class="inv-page__form-actions">
@@ -173,6 +180,18 @@ export class QuotationListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
   protected readonly lookups = inject(SalesDocumentLookups);
+  private readonly priceListService = inject(PriceListService);
+  protected readonly priceLists = signal<PriceList[]>([]);
+  protected readonly priceListId = signal<string | null>(null);
+
+  /** Fills a line's unit price from the chosen price list, at the document's date and the line's quantity. */
+  protected readonly priceLookup = (itemId: string, quantity: number): Observable<number | null> => {
+    const priceListId = this.priceListId();
+    const asOf = this.form.getRawValue().quotationDate;
+    return priceListId && asOf
+      ? this.priceListService.resolvePrice(priceListId, itemId, quantity, asOf).pipe(map((r) => r.price), catchError(() => of(null)))
+      : of(null);
+  };
 
   protected readonly quotations = signal<Quotation[]>([]);
   protected readonly discountRuleSets = this.lookups.discountRuleSets;
@@ -193,6 +212,7 @@ export class QuotationListPage {
   });
 
   constructor() {
+    this.priceListService.list(false).subscribe((lists) => this.priceLists.set(lists));
     this.load();
 
     this.form.valueChanges

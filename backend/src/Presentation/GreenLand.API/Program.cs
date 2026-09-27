@@ -275,6 +275,9 @@ try
         // for review. Safe to re-run -- each occurrence is generated once (spec §164).
         recurringJobManager.AddOrUpdate<GreenLand.Application.Features.Billing.RecurringJournals.RecurringJournalJob>(
             "billing-recurring-journals", job => job.RunAsync(CancellationToken.None), Cron.Daily(2));
+        // Recurring sales invoices (spec §82): same idea, half an hour later -- each occurrence raised once (spec §164).
+        recurringJobManager.AddOrUpdate<GreenLand.Application.Features.Billing.RecurringInvoices.RecurringSalesInvoiceJob>(
+            "billing-recurring-invoices", job => job.RunAsync(CancellationToken.None), "30 2 * * *");
 
         // Webhook delivery-history cleanup (spec §98): keeps the table bounded once a delivery is old enough that
         // nobody would still be looking at it.

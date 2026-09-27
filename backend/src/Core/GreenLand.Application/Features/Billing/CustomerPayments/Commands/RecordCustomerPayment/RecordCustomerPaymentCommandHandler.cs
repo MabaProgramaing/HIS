@@ -53,7 +53,23 @@ public sealed class RecordCustomerPaymentCommandHandler(IApplicationDbContext db
 
         var invoicesById = invoices.ToDictionary(i => i.Id);
 
-        foreach (var allocation in request.Allocations)
+        // Cash rounding: what each invoice is actually settled for, which is its whole balance when the cash handed over
+        // is within the smallest coin of it.
+        var cashIncrement = request.ApplyCashRounding
+            ? await dbContext.RoundingPolicies.AsNoTracking().Select(p => p.CashRoundingIncrement).FirstOrDefaultAsync(cancellationToken)
+            : null;
+
+        if (request.ApplyCashRounding && cashIncrement is null)
+            return Result.Failure<Guid>(Error.Validation("CustomerPayment.NoCashRounding", "No cash rounding increment is configured in the rounding policy."));
+
+        var settled = request.Allocations.ToDictionary(
+            a => a.SalesInvoiceId,
+            a => cashIncrement is { } coin && invoicesById.TryGetValue(a.SalesInvoiceId, out var i) && i.Balance != a.Amount
+                && Math.Abs(i.Balance - a.Amount) < coin
+                ? i.Balance
+                : a.Amount);
+
+        foreach (var allocation in request.Allocations.Select(a => a with { Amount = settled[a.SalesInvoiceId] }))
         {
             var invoice = invoicesById[allocation.SalesInvoiceId];
 
@@ -96,10 +112,28 @@ public sealed class RecordCustomerPaymentCommandHandler(IApplicationDbContext db
         var totalAmount = request.Allocations.Sum(a => a.Amount);
         var cashBase = money.ToBase(totalAmount);
         var baseShares = request.Allocations.ToDictionary(
-            a => a.SalesInvoiceId, a => invoicesById[a.SalesInvoiceId].BaseShareOf(a.Amount, x => money.RoundBase(x)));
+            a => a.SalesInvoiceId, a => invoicesById[a.SalesInvoiceId].BaseShareOf(settled[a.SalesInvoiceId], x => money.RoundBase(x)));
+
+        // Settled for more than the cash handed over: the shortfall is a rounding loss (a surplus, a gain).
+        var rounding = settled.Values.Sum() - totalAmount;
+        var roundingBase = money.ToBase(rounding);
+        (Guid LossAccountId, Guid GainAccountId) roundingAccounts = default;
+
+        if (rounding != 0)
+        {
+            var rule = await dbContext.PostingRules.AsNoTracking()
+                .FirstOrDefaultAsync(r => r.Event == PostingRuleEvents.CashRoundingDifference && r.IsActive, cancellationToken);
+
+            if (rule?.DebitAccountId is not { } loss || rule.CreditAccountId is not { } gain)
+                return Result.Failure<Guid>(Error.Validation(
+                    "CustomerPayment.NoCashRoundingAccounts",
+                    $"This payment rounds cash, but no active '{PostingRuleEvents.CashRoundingDifference}' posting rule configures both the shortfall (debit) and excess (credit) accounts."));
+
+            roundingAccounts = (loss, gain);
+        }
 
         // Received more base currency than the receivable carried for what was settled: a gain.
-        var exchangeDifference = cashBase - baseShares.Values.Sum();
+        var exchangeDifference = cashBase + roundingBase - baseShares.Values.Sum();
         (Guid LossAccountId, Guid GainAccountId) exchangeAccounts = default;
 
         if (exchangeDifference != 0)
@@ -150,8 +184,15 @@ public sealed class RecordCustomerPaymentCommandHandler(IApplicationDbContext db
             {
                 var invoice = invoicesById[allocation.SalesInvoiceId];
                 journalEntry.AddLine(JournalEntryLine.Create(
-                    invoice.ReceivableAccountId, 0m, allocation.Amount, money.Currency.Code, invoice.ExchangeRate, 0m, baseShares[invoice.Id], companyId: companyId));
+                    invoice.ReceivableAccountId, 0m, settled[invoice.Id], money.Currency.Code, invoice.ExchangeRate, 0m, baseShares[invoice.Id], companyId: companyId));
             }
+
+            if (rounding > 0)
+                journalEntry.AddLine(JournalEntryLine.Create(
+                    roundingAccounts.LossAccountId, rounding, 0m, money.Currency.Code, money.Currency.Rate, roundingBase, 0m, "Cash rounding", companyId: companyId));
+            else if (rounding < 0)
+                journalEntry.AddLine(JournalEntryLine.Create(
+                    roundingAccounts.GainAccountId, 0m, -rounding, money.Currency.Code, money.Currency.Rate, 0m, -roundingBase, "Cash rounding", companyId: companyId));
 
             DocumentCurrencies.AddExchangeDifference(journalEntry, exchangeDifference, exchangeAccounts, money.BaseCurrency.Code, companyId);
 
@@ -168,10 +209,11 @@ public sealed class RecordCustomerPaymentCommandHandler(IApplicationDbContext db
             foreach (var allocation in request.Allocations)
             {
                 var baseShare = baseShares[allocation.SalesInvoiceId];
-                payment.AddAllocation(allocation.SalesInvoiceId, allocation.Amount, baseShare);
-                invoicesById[allocation.SalesInvoiceId].ApplyPayment(allocation.Amount, baseShare);
+                payment.AddAllocation(allocation.SalesInvoiceId, settled[allocation.SalesInvoiceId], baseShare);
+                invoicesById[allocation.SalesInvoiceId].ApplyPayment(settled[allocation.SalesInvoiceId], baseShare);
             }
 
+            payment.RecordCashRounding(rounding);
             payment.RecordRealizedExchangeDifference(exchangeDifference);
         }
         catch (InvalidOperationException ex)

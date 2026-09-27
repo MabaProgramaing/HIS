@@ -3,11 +3,13 @@ using GreenLand.Domain.Common;
 namespace GreenLand.Domain.Entities.Billing;
 
 /// <summary>A delivery note is recorded once the goods have left -- its stock is issued in the same
-/// transaction -- so it starts <see cref="Delivered"/>; <see cref="Invoiced"/> once billed.</summary>
+/// transaction -- so it starts <see cref="Delivered"/>; <see cref="Invoiced"/> once billed; <see cref="Voided"/> when
+/// it is taken back before billing (the goods never really left).</summary>
 public enum DeliveryNoteStatus
 {
     Delivered = 1,
     Invoiced = 2,
+    Voided = 3,
 }
 
 /// <summary>
@@ -105,6 +107,30 @@ public sealed class DeliveryNote : AuditableEntity
         SalesInvoiceId = salesInvoiceId;
     }
 
+    /// <summary>Takes the delivery back before it is invoiced -- shipped by mistake, or refused at the door. Its goods
+    /// go back to stock and the order can deliver them again; once invoiced, a sales return is the way back instead.</summary>
+    public void Void()
+    {
+        if (Status != DeliveryNoteStatus.Delivered)
+            throw new InvalidOperationException(Status == DeliveryNoteStatus.Invoiced
+                ? $"Delivery note {Number} is invoiced -- record a sales return against it instead."
+                : $"Delivery note {Number} is already {Status}.");
+
+        Status = DeliveryNoteStatus.Voided;
+    }
+
+    /// <summary>Records goods coming back from the customer on an invoiced delivery, never more than it shipped.</summary>
+    public void RecordReturn(Guid lineId, decimal quantity)
+    {
+        if (Status != DeliveryNoteStatus.Invoiced)
+            throw new InvalidOperationException($"Only an invoiced delivery is returned against; delivery note {Number} is {Status}.");
+
+        var line = _lines.FirstOrDefault(l => l.Id == lineId)
+            ?? throw new InvalidOperationException($"Line '{lineId}' does not belong to delivery note {Number}.");
+
+        line.Return(quantity);
+    }
+
     /// <summary>Makes the delivery billable again when the invoice raised from it is cancelled or voided.</summary>
     public void ReopenForInvoicing()
     {
@@ -131,6 +157,22 @@ public sealed class DeliveryNoteLine : AuditableEntity
 
     /// <summary>What actually shipped.</summary>
     public decimal Quantity { get; private set; }
+
+    /// <summary>What the customer has sent back of it since.</summary>
+    public decimal ReturnedQuantity { get; private set; }
+
+    public decimal ReturnableQuantity => Quantity - ReturnedQuantity;
+
+    internal void Return(decimal quantity)
+    {
+        if (quantity <= 0)
+            throw new ArgumentOutOfRangeException(nameof(quantity), "Returned quantity must be greater than zero.");
+
+        if (quantity > ReturnableQuantity)
+            throw new InvalidOperationException($"Line {LineNumber} has only {ReturnableQuantity} left that could come back.");
+
+        ReturnedQuantity += quantity;
+    }
 
     private DeliveryNoteLine()
     {

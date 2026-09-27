@@ -19,6 +19,7 @@ const DOCUMENT_TYPES: { label: string; value: NumberingDocumentType }[] = [
   { label: 'Quotation', value: 'Quotation' },
   { label: 'Sales Order', value: 'SalesOrder' },
   { label: 'Delivery Note', value: 'DeliveryNote' },
+  { label: 'Sales Return', value: 'SalesReturn' },
 ];
 
 @Component({

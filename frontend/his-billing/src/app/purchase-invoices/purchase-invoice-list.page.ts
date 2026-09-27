@@ -239,6 +239,8 @@ function today(): string {
                   <td>
                     @if (invoice.purchaseInvoiceReferenceId) {
                       <p-tag severity="info" value="Linked" />
+                    } @else if (invoice.landedCostAllocationId) {
+                      <p-tag severity="info" value="Landed cost" title="Bills a landed cost's third-party charges; posting clears its accrual." />
                     } @else if (invoice.status === 'Draft') {
                       <div class="pinv-page__goods-receipt-link">
                         <p-select
@@ -257,6 +259,13 @@ function today(): string {
                           label="Link"
                           [disabled]="!selectedReferenceIdFor(invoice.id)"
                           (onClick)="linkGoodsReceipt(invoice)"
+                        />
+                        <p-button
+                          [text]="true"
+                          severity="secondary"
+                          label="Link Landed Cost"
+                          title="A freight, customs or insurance invoice: find the posted landed cost whose charges from this supplier it bills"
+                          (onClick)="linkLandedCost(invoice)"
                         />
                       </div>
                     } @else {
@@ -500,6 +509,17 @@ export class PurchaseInvoiceListPage {
 
   protected setReferenceSelection(invoiceId: string, referenceId: string | null): void {
     this.pendingReferenceSelections.update((selections) => ({ ...selections, [invoiceId]: referenceId ?? '' }));
+  }
+
+  /** Finds the posted landed cost whose open third-party charges from this supplier add up to the invoice, and links it. */
+  protected linkLandedCost(invoice: PurchaseInvoice): void {
+    this.purchaseInvoiceService.linkLandedCost(invoice.id, null).subscribe({
+      next: () => {
+        this.toastService.success(`${invoice.number} now clears its landed cost accrual when posted.`);
+        this.loadInvoices();
+      },
+      error: (err: AppError) => this.toastService.error(err.detail),
+    });
   }
 
   protected linkGoodsReceipt(invoice: PurchaseInvoice): void {

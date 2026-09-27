@@ -8,7 +8,7 @@ import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { distinctUntilChanged, forkJoin, map, of, switchMap } from 'rxjs';
+import { Observable, catchError, distinctUntilChanged, forkJoin, map, of, switchMap } from 'rxjs';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import {
   InvoiceLinesEditorComponent,
@@ -19,9 +19,12 @@ import {
 } from '../shared/invoice-lines-editor.component';
 import { PRICING_CHANGED_CODES, SalesItemAvailability, SalesOrder, SalesOrderStatus } from './sales-order.models';
 import { SalesDocumentLinesComponent } from './sales-document-lines.component';
+import { PriceList } from '../price-lists/price-list.models';
+import { PriceListService } from '../price-lists/price-list.service';
 import { ISO_DATE_PATTERN, SalesDocumentLookups, today } from './sales-document-lookups';
 import { SalesOrderService } from './sales-order.service';
 import { CreditBreachService } from '../credit/credit-breach.service';
+import { SalesControlBreachService } from '../sales-controls/sales-control-breach.service';
 
 const FULFILLING: SalesOrderStatus[] = ['Confirmed', 'Reserved', 'PartiallyDelivered'];
 
@@ -80,6 +83,10 @@ const FULFILLING: SalesOrderStatus[] = ['Confirmed', 'Reserved', 'PartiallyDeliv
               <gl-input label="Description" formControlName="description" />
             </div>
 
+            <div class="inv-page__row">
+              <gl-select label="Price List" [options]="priceLists()" optionLabel="name" optionValue="id" [showClear]="true" placeholder="(type prices by hand)" [ngModel]="priceListId()" (ngModelChange)="priceListId.set($event)" [ngModelOptions]="{ standalone: true }" />
+            </div>
+
             <his-billing-invoice-lines-editor
               [lines]="form.controls.lines"
               [invoiceDiscount]="form.controls.invoiceDiscount"
@@ -89,6 +96,7 @@ const FULFILLING: SalesOrderStatus[] = ['Confirmed', 'Reserved', 'PartiallyDeliv
               [taxCodes]="lookups.taxCodes()"
               [taxGroups]="lookups.taxGroups()"
               accountLabel="Revenue Account"
+              [priceLookup]="priceLookup"
             />
 
             @if (availability().length > 0) {
@@ -214,9 +222,22 @@ export class SalesOrderListPage {
   private readonly service = inject(SalesOrderService);
   private readonly toastService = inject(ToastService);
   private readonly creditBreach = inject(CreditBreachService);
+  private readonly salesControlBreach = inject(SalesControlBreachService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
   protected readonly lookups = inject(SalesDocumentLookups);
+  private readonly priceListService = inject(PriceListService);
+  protected readonly priceLists = signal<PriceList[]>([]);
+  protected readonly priceListId = signal<string | null>(null);
+
+  /** Fills a line's unit price from the chosen price list, at the document's date and the line's quantity. */
+  protected readonly priceLookup = (itemId: string, quantity: number): Observable<number | null> => {
+    const priceListId = this.priceListId();
+    const asOf = this.form.getRawValue().orderDate;
+    return priceListId && asOf
+      ? this.priceListService.resolvePrice(priceListId, itemId, quantity, asOf).pipe(map((r) => r.price), catchError(() => of(null)))
+      : of(null);
+  };
 
   protected readonly orders = signal<SalesOrder[]>([]);
   protected readonly saving = signal(false);
@@ -239,6 +260,7 @@ export class SalesOrderListPage {
   });
 
   constructor() {
+    this.priceListService.list(false).subscribe((lists) => this.priceLists.set(lists));
     this.load();
 
     this.form.valueChanges
@@ -370,8 +392,9 @@ export class SalesOrderListPage {
         this.load();
       },
       error: async (err) => {
-        const handled = await this.creditBreach.resolve(
-          err, 'SalesOrder', order.id, () => this.service.changeOrder(order.id, action, true), () => this.load());
+        const handled =
+          (await this.creditBreach.resolve(err, 'SalesOrder', order.id, () => this.service.changeOrder(order.id, action, true), () => this.load())) ||
+          (await this.salesControlBreach.resolve(err, 'SalesOrder', order.id, () => this.service.changeOrder(order.id, action, false, true), () => this.load()));
 
         if (!handled) {
           this.toastService.error(err?.error?.detail ?? 'Failed to update sales order.');
@@ -407,16 +430,28 @@ export class SalesOrderListPage {
       return;
     }
 
-    this.service
-      .createDeliveryNote({ salesOrderId: order.id, deliveryDate: this.documentDate(), notes: null, lines }, crypto.randomUUID())
-      .subscribe({
-        next: () => {
-          this.toastService.success('Delivery recorded and stock issued. Invoice it from Delivery Notes.');
-          this.partialQuantities.set({});
-          this.load();
-        },
-        error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to record the delivery.'),
-      });
+    const request = (overrideCreditLimit: boolean) =>
+      this.service.createDeliveryNote(
+        { salesOrderId: order.id, deliveryDate: this.documentDate(), notes: null, lines, overrideCreditLimit },
+        crypto.randomUUID(),
+      );
+    const delivered = () => {
+      this.toastService.success('Delivery recorded and stock issued. Invoice it from Delivery Notes.');
+      this.partialQuantities.set({});
+      this.load();
+    };
+
+    request(false).subscribe({
+      next: delivered,
+      // The customer's credit is checked again before goods leave; an over-limit delivery can be overridden or sent for approval.
+      error: async (err) => {
+        const handled = await this.creditBreach.resolve(err, 'SalesOrder', order.id, () => request(true).pipe(map(() => undefined)), delivered);
+
+        if (!handled) {
+          this.toastService.error(err?.error?.detail ?? 'Failed to record the delivery.');
+        }
+      },
+    });
   }
 
   protected async directInvoice(order: SalesOrder, acceptPricingChanges = false): Promise<void> {

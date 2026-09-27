@@ -23,7 +23,8 @@ internal static class DocumentNumberGenerator
         [NumberingDocumentType.PurchaseInvoice] = "PINV",
         [NumberingDocumentType.Quotation] = "QT",
         [NumberingDocumentType.SalesOrder] = "SO",
-        [NumberingDocumentType.DeliveryNote] = "DN"
+        [NumberingDocumentType.DeliveryNote] = "DN",
+        [NumberingDocumentType.SalesReturn] = "SR"
     };
 
     /// <param name="IsNewSequence">True when this call just created the fiscal year's own sequence

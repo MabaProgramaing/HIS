@@ -281,6 +281,9 @@ interface LineInfo {
                       <p-button severity="success" [text]="true" label="Post" (onClick)="post(row)" />
                       <p-button severity="danger" [text]="true" label="Cancel" (onClick)="cancel(row)" />
                     }
+                    @if (row.status === 'Posted') {
+                      <p-button severity="danger" [text]="true" label="Reverse" (onClick)="reverse(row)" />
+                    }
                   </td>
                 </tr>
               </ng-template>
@@ -378,6 +381,7 @@ export class LandedCostPage {
     { id: 'Draft', label: 'Draft' },
     { id: 'Posted', label: 'Posted' },
     { id: 'Cancelled', label: 'Cancelled' },
+    { id: 'Reversed', label: 'Reversed' },
   ];
 
   private readonly candidates = signal<LandedCostReceiptCandidate[]>([]);
@@ -431,7 +435,7 @@ export class LandedCostPage {
 
   protected statusSeverity(status: LandedCostAllocationStatus): 'secondary' | 'success' | 'danger' {
     if (status === 'Posted') return 'success';
-    if (status === 'Cancelled') return 'danger';
+    if (status === 'Cancelled' || status === 'Reversed') return 'danger';
     return 'secondary';
   }
 
@@ -573,6 +577,28 @@ export class LandedCostPage {
         this.load();
       },
       error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to cancel the landed cost.'),
+    });
+  }
+
+  /** Undoes a posted landed cost: the batches go back to the supplier's cost and the accruals are released. */
+  protected async reverse(row: LandedCostAllocationSummary): Promise<void> {
+    const confirmed = await this.confirmDialogService.confirm({
+      title: 'Reverse landed cost',
+      message: `Reverse ${row.number}? Its charges come back out of the batches' cost (and out of consumption for goods already issued), and the accruals it raised are released.`,
+      confirmLabel: 'Reverse',
+      variant: 'danger',
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.service.reverse(row.id).subscribe({
+      next: () => {
+        this.toastService.success(`${row.number} reversed.`);
+        this.load();
+      },
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to reverse the landed cost.'),
     });
   }
 

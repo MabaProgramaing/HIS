@@ -758,6 +758,14 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<CreditLimitApproval> CreditLimitApprovals => Set<CreditLimitApproval>();
 
+    public DbSet<SalesControlPolicy> SalesControlPolicies => Set<SalesControlPolicy>();
+
+    public DbSet<ItemSalesControl> ItemSalesControls => Set<ItemSalesControl>();
+
+    public DbSet<SalesControlApproval> SalesControlApprovals => Set<SalesControlApproval>();
+
+    public DbSet<SalesReturn> SalesReturns => Set<SalesReturn>();
+
     public DbSet<RoundingPolicy> RoundingPolicies => Set<RoundingPolicy>();
 
     public DbSet<RecurringJournalTemplate> RecurringJournalTemplates => Set<RecurringJournalTemplate>();
@@ -767,6 +775,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<RecurringJournalTemplateLine> RecurringJournalTemplateLines => Set<RecurringJournalTemplateLine>();
 
     public DbSet<RecurringJournalRun> RecurringJournalRuns => Set<RecurringJournalRun>();
+
+    public DbSet<RecurringSalesInvoice> RecurringSalesInvoices => Set<RecurringSalesInvoice>();
+
+    public DbSet<RecurringSalesInvoiceLine> RecurringSalesInvoiceLines => Set<RecurringSalesInvoiceLine>();
+
+    public DbSet<RecurringSalesInvoiceRun> RecurringSalesInvoiceRuns => Set<RecurringSalesInvoiceRun>();
 
     public DbSet<LandedCostAllocation> LandedCostAllocations => Set<LandedCostAllocation>();
 

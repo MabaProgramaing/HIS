@@ -43,6 +43,10 @@ public sealed class PurchaseInvoice : AuditableEntity
     /// per invoice, not per line: the reference itself carries one invoiced amount for the receipt.</summary>
     public Guid? PurchaseInvoiceReferenceId { get; private set; }
 
+    /// <summary>The posted landed cost whose third-party charges this invoice bills (spec §131-132): its lines then debit
+    /// that landed cost's accrual instead of an expense, clearing what the landed cost booked. Null otherwise.</summary>
+    public Guid? LandedCostAllocationId { get; private set; }
+
     /// <summary>The number printed on the supplier's own invoice, as keyed (spec §102 duplicate supplier invoice).</summary>
     public string? SupplierInvoiceNumber { get; private set; }
 
@@ -285,6 +289,29 @@ public sealed class PurchaseInvoice : AuditableEntity
         MatchOverrideReason = null;
         MatchOverriddenBy = null;
         MatchOverriddenAt = null;
+    }
+
+    /// <summary>Bills the third-party charges of a posted landed cost: every line is repointed at the accrual the landed
+    /// cost credited, so posting this invoice clears it rather than booking the charge a second time as expense.</summary>
+    public void LinkToLandedCost(Guid landedCostAllocationId, Guid accrualAccountId)
+    {
+        if (Status != PurchaseInvoiceStatus.Draft)
+            throw new InvalidOperationException($"Cannot link an invoice in {Status} status -- it must still be Draft.");
+
+        if (landedCostAllocationId == Guid.Empty)
+            throw new ArgumentException("Landed cost is required.", nameof(landedCostAllocationId));
+
+        if (accrualAccountId == Guid.Empty)
+            throw new ArgumentException("The landed cost accrual account is required.", nameof(accrualAccountId));
+
+        if (PurchaseInvoiceReferenceId is not null)
+            throw new InvalidOperationException("This invoice bills a goods receipt; a landed cost's third-party charges are billed on their own invoice.");
+
+        LandedCostAllocationId = landedCostAllocationId;
+        ExpenseAccountId = accrualAccountId;
+
+        foreach (var line in _lines)
+            line.RepointExpenseAccount(accrualAccountId);
     }
 
     /// <summary>

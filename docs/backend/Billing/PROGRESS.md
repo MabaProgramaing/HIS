@@ -6314,3 +6314,69 @@ cost / GRNI reversal.
   permanently close a dev fiscal year) -- covered by the test. Test data deleted afterwards.
 - Remaining: inventory bridge (needs a warehouse → company link), order-to-cash documents, standalone tax
   transactions and currency revaluation still post without a company; recurring-line company UI.
+
+### 2026-09-27 (sales controls, sales returns, quotation approval, and the smaller leftovers)
+
+- **Sales controls (spec §124-125).** `SalesControlPolicy` (one admin row: minimum margin %, maximum line discount %,
+  manual-discount approval threshold %, flag loss-making sales, and a Warn/Block/Require-Approval action) plus
+  `ItemSalesControl` (per-item minimum price in base currency, or restricted). `SalesControlEngine` checks an order or
+  invoice line by line (restricted item, below minimum price, discount over the maximum, a large *manual* discount --
+  rule-driven discounts don't count) and as a whole (loss, margin below minimum, costed from `ItemCostState`). Enforced
+  at order submit/confirm and invoice posting, after the credit check; an override needs `billing:sales-control:override`
+  and is recorded, Require-Approval goes through the `billing-sales-control-approval` workflow (`SalesControlApproval`,
+  keyed by a hash of the breaches so an approval only covers what was approved). Page `/sales-controls`; order/invoice
+  pages offer override or approval request on a breach.
+- **Sales returns and voided deliveries (spec §184-185).** A delivery not yet invoiced can be voided: goods go back to
+  Available stock at the cost they left at (`SALES_DELIVERY_VOID`), the order's delivered quantity is handed back.
+  After invoicing, a `SalesReturn` (numbered `SR`) puts the returned quantity back on the shelf (`SALES_RETURN`,
+  delivered cost) and a customer credit note takes exactly those lines' net and *their own* tax transactions off the
+  invoice (refused beyond the open balance or the returnable quantity). The inventory bridge now books a sale's
+  issue to a new `CostOfGoodsSold` mapping (falling back to consumption) and customer returns/voids back out of it.
+  Delivery Notes page: Void, per-line Return quantities, reason.
+- **Quotation approval (spec §16, §55).** With a published `billing-quotation-approval` workflow a sent quotation is
+  held in `PendingApproval` until approved (released as Sent) or rejected (cancelled). **Order approval re-check:** a
+  workflow-approved order is checked for credit and sales controls again before it is confirmed; if either no longer
+  passes it goes back to Submitted for a person to confirm or override.
+- **Price-list lookup on order/quotation lines:** choosing a price list fills each line's unit price as the item is
+  picked (still editable).
+- **Delivery credit check:** creating a delivery checks the customer's credit again (an approval or override already on
+  the order covers it); over-limit deliveries can be overridden or sent for approval from the Sales Orders page.
+- **Per-line three-way match (spec §21):** a linked purchase invoice is now also matched line by line against its goods
+  receipt -- each item's invoiced quantity against what was received, each line's net unit price against the received
+  unit cost, items the receipt never took in -- so errors in opposite directions can't cancel out in the totals.
+  Enforced at posting and in the override check.
+- **Separate sales-discount account (spec §11):** a new `SalesDiscountGranted` posting rule; when its debit account is
+  set, invoices credit revenue at the undiscounted price and debit the discount apart, and credit notes/returns take back
+  the same share of it. Without it nothing changes.
+- **Cash rounding (spec §94):** `RoundingPolicy.CashRoundingIncrement` (smallest coin) and a `CashRoundingDifference`
+  posting rule. A customer payment recorded with "Cash rounding" settles an invoice in full when the cash is within a
+  coin of its balance; the shortfall/excess is booked and kept on the payment (`CashRoundingDifference`).
+- **Recurring journals are editable** (name, lines incl. company per line, schedule; `PUT /billing/recurring-journals/{id}`),
+  and the page has an Edit mode and a company picker per line (closes the "recurring-line company UI" gap).
+  `RecurrenceCalendar` now holds the shared occurrence arithmetic.
+- **Recurring sales invoices (spec §82):** `RecurringSalesInvoice` (customer, lines, schedule, auto-post, currency,
+  company). A nightly Hangfire job (`billing-recurring-invoices`, 02:30) raises each due occurrence through the ordinary
+  create (and, when auto-posting, post) handlers in one transaction with its `RecurringSalesInvoiceRun`, unique per
+  occurrence (spec §164); a failing occurrence (closed period, credit block) is reported and retried. Page
+  `/recurring-invoices`; permissions `billing:recurring-invoices:read/write/run`.
+- **Landed cost reversal and third-party invoice link (spec §131-132):** a posted landed cost can be reversed -- each
+  batch's landed unit cost comes off its receipt line and FIFO layer, the stock value loses what is still on the shelf,
+  the part that left with issued goods is credited back to consumption, and accruals/expenses are reversed. A Draft
+  purchase invoice from a freight forwarder/broker can be linked (`PUT .../link-landed-cost`, found automatically by
+  supplier and pre-tax total) so its lines clear the landed-cost accrual; cancelling/voiding it releases the link, and a
+  landed cost with a linked invoice can't be reversed.
+- One migration: `AddSalesControlsReturnsRecurringInvoices`.
+- Verified: new tests for sales controls (7), returns/voids/delivery credit (6), bridge COGS/returns (4), quotation hold
+  (2 domain), per-line match (4), cash rounding (4), sales discount account (3), recurring invoices (5), recurring
+  journal edit (1 app + 2 domain), landed cost reversal/link (4). Full suite: Domain 2004/2004, API 55/55,
+  Application 2836/2837 (pre-existing EMR `VisitReasonSeed`). Frontend build clean. Live against the local API:
+  new posting-rule events listed; recurring invoice created, "raise due" drafted exactly one September invoice and a
+  second run none; edited to two lines; recurring journal created and edited through the API and the page (edit
+  populates, save round-trips); cash rounding increment saved and shown on the rounding page. Found and fixed live: the
+  recurring-invoice validator used a delegate FluentValidation cannot name (500 on create), and the recurring-journal
+  form rebound stale line controls on edit. Test data, the temporary posting rule, rounding row and numbering sequence
+  deleted afterwards.
+- Still open from the list: company/branch leftovers (warehouse→company for the inventory bridge, company on
+  quotations/orders/deliveries, tax transactions and revaluation, branch on invoices/payments, statement company
+  filter), multi-currency leftovers, consolidation extras, data-scope permissions/view-price/salaries/bank-balance
+  masking, dashboard drill-down/KPIs/caching.

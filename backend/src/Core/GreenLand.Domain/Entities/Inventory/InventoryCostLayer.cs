@@ -74,6 +74,14 @@ public sealed class InventoryCostLayer : AuditableEntity
     /// leaves the shelf at its full cost. Units already consumed went out at the old price and are not
     /// revisited here -- their part of the charge is posted to consumption by the allocation instead.
     /// </summary>
+    public void RemoveLandedCost(decimal perUnit)
+    {
+        if (perUnit < 0 || perUnit > UnitCost)
+            throw new ArgumentOutOfRangeException(nameof(perUnit), "A reversed landed cost must lie between zero and what the goods cost.");
+
+        UnitCost -= perUnit;
+    }
+
     public void AddLandedCost(decimal perUnit)
     {
         if (perUnit < 0)
