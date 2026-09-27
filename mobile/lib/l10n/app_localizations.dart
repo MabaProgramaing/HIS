@@ -571,6 +571,72 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'موافقات فريقي'**
   String get openApprovals;
+
+  /// Title of the staffing pool eligibility screen
+  ///
+  /// In ar, this message translates to:
+  /// **'مجمّع التغطية'**
+  String get poolTitle;
+
+  /// Shown when no active staffing pool exists
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد مجمّع تغطية نشط.'**
+  String get poolNone;
+
+  /// Shown when the pool has no eligible departments configured
+  ///
+  /// In ar, this message translates to:
+  /// **'لم تُحدَّد أقسام مؤهَّلة لهذا المجمّع.'**
+  String get poolNoDepartments;
+
+  /// Member count in the pool header
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} عضوًا'**
+  String poolMembers(int count);
+
+  /// Eligible department count
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} أقسام مؤهَّلة'**
+  String poolDepartments(int count);
+
+  /// Caption under the pass count
+  ///
+  /// In ar, this message translates to:
+  /// **'يجتازون الفحص لـ{department}'**
+  String poolPassing(String department);
+
+  /// Shown when nobody is blocked
+  ///
+  /// In ar, this message translates to:
+  /// **'كل الأعضاء المعروضين مؤهَّلون.'**
+  String get poolAllPass;
+
+  /// Says blocked members are listed with their reason rather than filtered out
+  ///
+  /// In ar, this message translates to:
+  /// **'الباقون ظاهرون بسبب المنع، لا مخفيّون.'**
+  String get poolBlockedShown;
+
+  /// Verdict chip for a member who can cover the department
+  ///
+  /// In ar, this message translates to:
+  /// **'مؤهَّل'**
+  String get poolEligible;
+
+  /// Verdict chip for a member who cannot
+  ///
+  /// In ar, this message translates to:
+  /// **'غير مؤهَّل'**
+  String get poolBlocked;
+
+  /// Home screen tile that opens the staffing pool screen
+  ///
+  /// In ar, this message translates to:
+  /// **'أهلية مجمّع التغطية'**
+  String get openPool;
 }
 
 class _AppLocalizationsDelegate

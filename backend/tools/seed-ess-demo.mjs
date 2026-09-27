@@ -549,6 +549,88 @@ async function main() {
     console.log(`  = licence is ${credential.payload?.credential?.status}`);
   }
 
+  // Spec 163's eligibility check compares a member's real competencies and credentials against
+  // what the target department's positions require. With one department and no requirements every
+  // member passes everywhere, which proves nothing -- so there is a second department that demands
+  // a competency only one of the two holds.
+  console.log('[8b] A staffing pool with two departments that do not want the same thing');
+  const erUnitId = await ensure(
+    'org unit ER-1',
+    `hr/org-units?facilityId=${facilityId}`,
+    (u) => u.code === 'ER-1',
+    'hr/org-units',
+    { facilityId, code: 'ER-1', name: 'Emergency', type: 'Department', parentId: null, costCenterId },
+  );
+
+  const erPositionId = await ensure(
+    'position POS-NUR-ER-001',
+    `hr/positions?facilityId=${facilityId}`,
+    (p) => p.code === 'POS-NUR-ER-001',
+    'hr/positions',
+    {
+      code: 'POS-NUR-ER-001', jobId, facilityId, orgUnitId: erUnitId, employmentType: 'FullTime',
+      costCenterId, jobGradeId, fte: 1, budgetedSalary: null, reportingPositionId: null,
+      functionalManagerPositionId: null, isTemporary: false, isActingRole: false, isBudgeted: true,
+      effectiveDate: daysFromNow(-60),
+    },
+  );
+
+  const competencyId = await ensure(
+    'competency CC-TRIAGE',
+    'hr/competencies',
+    (c) => c.code === 'CC-TRIAGE',
+    'hr/competencies',
+    { code: 'CC-TRIAGE', name: 'Emergency Triage', description: 'Required to float into Emergency.', type: 'Clinical' },
+  );
+
+  const linked = await call('GET', `hr/competencies/positions/${erPositionId}`);
+  if (rows(linked.payload).some((c) => c.competencyId === competencyId)) {
+    console.log('  = competency already required by the Emergency position');
+  } else {
+    await attempt('competency required by Emergency', 'POST', 'hr/competencies/positions', {
+      positionId: erPositionId, competencyId, isMandatory: true, requiredLevel: 'Intermediate',
+    });
+  }
+
+  const assessments = await call('GET', `hr/competencies/assessments?employeeId=${employeeId}&competencyId=${competencyId}`);
+  if (rows(assessments.payload).length > 0) {
+    console.log('  = assessment already recorded');
+  } else {
+    await attempt('one of the two assessed competent', 'POST', 'hr/competencies/assessments', {
+      employeeId, competencyId, assessorId: employeeId, assessmentDate: daysFromNow(-30),
+      assessmentMethod: 'Observation', score: null, result: 'Competent', level: 'Expert',
+      evidence: 'Seeded so eligibility has something to discriminate on.',
+      expiryDate: daysFromNow(300), reassessmentDate: null,
+    });
+  }
+
+  const poolId = await ensure(
+    'staffing pool',
+    'hr/staffing-pools',
+    (p) => p.name === 'Floating Nursing Pool',
+    'hr/staffing-pools',
+    { name: 'Floating Nursing Pool', description: 'Nurses who can cover other departments.' },
+  );
+
+  const pool = await call('GET', `hr/staffing-pools/${poolId}`);
+  const memberIds = rows(pool.payload?.members).map((m) => m.employeeId);
+  for (const [label, id] of [['the manager', employeeId], ['the report', reportId]]) {
+    if (memberIds.includes(id)) {
+      console.log(`  = ${label} already in the pool`);
+    } else {
+      await attempt(`${label} added to the pool`, 'POST', `hr/staffing-pools/${poolId}/members`, { employeeId: id });
+    }
+  }
+
+  const eligibleUnitIds = rows(pool.payload?.eligibleDepartments).map((d) => d.orgUnitId);
+  for (const [label, id] of [['Critical Care', orgUnitId], ['Emergency', erUnitId]]) {
+    if (eligibleUnitIds.includes(id)) {
+      console.log(`  = ${label} already an eligible department`);
+    } else {
+      await attempt(`${label} made an eligible department`, 'POST', `hr/staffing-pools/${poolId}/eligible-departments`, { orgUnitId: id });
+    }
+  }
+
   console.log('\n[9] What the employee can now see');
   const checks = [
     ['profile', 'hr/ess/profile'],
@@ -562,6 +644,7 @@ async function main() {
     ['leave approvals', 'hr/mss/approvals/leave'],
     ['attendance approvals', 'hr/mss/approvals/attendance-corrections'],
     ['overtime approvals', 'hr/mss/approvals/overtime'],
+    ['staffing pools', 'hr/staffing-pools'],
   ];
 
   let green = 0;

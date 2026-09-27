@@ -274,4 +274,45 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get openApprovals => 'Team approvals';
+
+  @override
+  String get poolTitle => 'Staffing pool';
+
+  @override
+  String get poolNone => 'No active staffing pool.';
+
+  @override
+  String get poolNoDepartments =>
+      'This pool has no eligible departments configured.';
+
+  @override
+  String poolMembers(int count) {
+    return '$count members';
+  }
+
+  @override
+  String poolDepartments(int count) {
+    return '$count eligible departments';
+  }
+
+  @override
+  String poolPassing(String department) {
+    return 'pass the check for $department';
+  }
+
+  @override
+  String get poolAllPass => 'Every member listed is eligible.';
+
+  @override
+  String get poolBlockedShown =>
+      'The rest are listed because they are blocked, not hidden.';
+
+  @override
+  String get poolEligible => 'Eligible';
+
+  @override
+  String get poolBlocked => 'Not eligible';
+
+  @override
+  String get openPool => 'Staffing pool eligibility';
 }

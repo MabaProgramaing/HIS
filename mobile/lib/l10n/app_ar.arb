@@ -355,5 +355,64 @@
   "openApprovals": "موافقات فريقي",
   "@openApprovals": {
     "description": "Home screen tile that opens the approvals queue"
+  },
+  "poolTitle": "مجمّع التغطية",
+  "@poolTitle": {
+    "description": "Title of the staffing pool eligibility screen"
+  },
+  "poolNone": "لا يوجد مجمّع تغطية نشط.",
+  "@poolNone": {
+    "description": "Shown when no active staffing pool exists"
+  },
+  "poolNoDepartments": "لم تُحدَّد أقسام مؤهَّلة لهذا المجمّع.",
+  "@poolNoDepartments": {
+    "description": "Shown when the pool has no eligible departments configured"
+  },
+  "poolMembers": "{count} عضوًا",
+  "@poolMembers": {
+    "description": "Member count in the pool header",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "poolDepartments": "{count} أقسام مؤهَّلة",
+  "@poolDepartments": {
+    "description": "Eligible department count",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "poolPassing": "يجتازون الفحص لـ{department}",
+  "@poolPassing": {
+    "description": "Caption under the pass count",
+    "placeholders": {
+      "department": {
+        "type": "String"
+      }
+    }
+  },
+  "poolAllPass": "كل الأعضاء المعروضين مؤهَّلون.",
+  "@poolAllPass": {
+    "description": "Shown when nobody is blocked"
+  },
+  "poolBlockedShown": "الباقون ظاهرون بسبب المنع، لا مخفيّون.",
+  "@poolBlockedShown": {
+    "description": "Says blocked members are listed with their reason rather than filtered out"
+  },
+  "poolEligible": "مؤهَّل",
+  "@poolEligible": {
+    "description": "Verdict chip for a member who can cover the department"
+  },
+  "poolBlocked": "غير مؤهَّل",
+  "@poolBlocked": {
+    "description": "Verdict chip for a member who cannot"
+  },
+  "openPool": "أهلية مجمّع التغطية",
+  "@openPool": {
+    "description": "Home screen tile that opens the staffing pool screen"
   }
 }

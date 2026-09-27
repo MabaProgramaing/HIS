@@ -271,4 +271,43 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get openApprovals => 'موافقات فريقي';
+
+  @override
+  String get poolTitle => 'مجمّع التغطية';
+
+  @override
+  String get poolNone => 'لا يوجد مجمّع تغطية نشط.';
+
+  @override
+  String get poolNoDepartments => 'لم تُحدَّد أقسام مؤهَّلة لهذا المجمّع.';
+
+  @override
+  String poolMembers(int count) {
+    return '$count عضوًا';
+  }
+
+  @override
+  String poolDepartments(int count) {
+    return '$count أقسام مؤهَّلة';
+  }
+
+  @override
+  String poolPassing(String department) {
+    return 'يجتازون الفحص لـ$department';
+  }
+
+  @override
+  String get poolAllPass => 'كل الأعضاء المعروضين مؤهَّلون.';
+
+  @override
+  String get poolBlockedShown => 'الباقون ظاهرون بسبب المنع، لا مخفيّون.';
+
+  @override
+  String get poolEligible => 'مؤهَّل';
+
+  @override
+  String get poolBlocked => 'غير مؤهَّل';
+
+  @override
+  String get openPool => 'أهلية مجمّع التغطية';
 }

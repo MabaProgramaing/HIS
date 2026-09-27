@@ -131,6 +131,12 @@ class _HomeBody extends StatelessWidget {
             label: AppLocalizations.of(context)!.openTeamPreferences,
             route: '/team-preferences',
           ),
+          const SizedBox(height: 12),
+          _ManagerTile(
+            icon: Icons.swap_horiz_outlined,
+            label: AppLocalizations.of(context)!.openPool,
+            route: '/staffing-pool',
+          ),
         ],
         const SizedBox(height: 12),
         _PayslipTile(count: data.payslipCount),

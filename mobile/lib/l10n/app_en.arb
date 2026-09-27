@@ -78,5 +78,16 @@
   "approvalFailed": "Could not record the decision.",
   "waitedToday": "Today",
   "waitedDays": "{days} days ago",
-  "openApprovals": "Team approvals"
+  "openApprovals": "Team approvals",
+  "poolTitle": "Staffing pool",
+  "poolNone": "No active staffing pool.",
+  "poolNoDepartments": "This pool has no eligible departments configured.",
+  "poolMembers": "{count} members",
+  "poolDepartments": "{count} eligible departments",
+  "poolPassing": "pass the check for {department}",
+  "poolAllPass": "Every member listed is eligible.",
+  "poolBlockedShown": "The rest are listed because they are blocked, not hidden.",
+  "poolEligible": "Eligible",
+  "poolBlocked": "Not eligible",
+  "openPool": "Staffing pool eligibility"
 }
