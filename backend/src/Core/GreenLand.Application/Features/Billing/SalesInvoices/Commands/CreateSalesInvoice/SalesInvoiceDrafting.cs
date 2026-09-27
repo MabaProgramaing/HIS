@@ -121,6 +121,12 @@ internal static class SalesInvoiceDrafting
         if (currency.IsFailure)
             return Result.Failure<Drafted>(currency.FirstError);
 
+        if (request.CompanyId is { } companyId
+            && !await dbContext.Companies.AsNoTracking().AnyAsync(c => c.Id == companyId && c.IsActive, cancellationToken))
+        {
+            return Fail("SalesInvoice.InvalidCompany", "The specified company does not exist or is deactivated.");
+        }
+
         var numbering = await DocumentNumberGenerator.GenerateNextAsync(
             dbContext, NumberingDocumentType.SalesInvoice, fiscalPeriod.FiscalYearId, cancellationToken);
 
@@ -141,7 +147,8 @@ internal static class SalesInvoiceDrafting
                 taxAccountId,
                 request.Description,
                 request.ContractId,
-                currency.Value);
+                currency.Value,
+                request.CompanyId);
 
             if (source is not null)
                 invoice.RaiseFrom(source.SalesOrderId, source.DeliveryNoteId);

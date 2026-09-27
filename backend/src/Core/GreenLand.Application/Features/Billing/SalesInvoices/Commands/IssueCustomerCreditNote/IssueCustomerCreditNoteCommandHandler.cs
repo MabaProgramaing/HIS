@@ -82,12 +82,12 @@ public sealed class IssueCustomerCreditNoteCommandHandler(IApplicationDbContext 
             var (code, rate) = (money.Currency.Code, money.Currency.Rate);
 
             foreach (var (accountId, amount, baseAmount) in amounts.Accounts.Where(r => r.Amount != 0))
-                journalEntry.AddLine(JournalEntryLine.Create(accountId, amount, 0m, code, rate, baseAmount, 0m));
+                journalEntry.AddLine(JournalEntryLine.Create(accountId, amount, 0m, code, rate, baseAmount, 0m, companyId: invoice.CompanyId));
 
             foreach (var (taxAccountId, amount, baseAmount) in amounts.TaxAccounts)
-                journalEntry.AddLine(JournalEntryLine.Create(taxAccountId, amount, 0m, code, rate, baseAmount, 0m));
+                journalEntry.AddLine(JournalEntryLine.Create(taxAccountId, amount, 0m, code, rate, baseAmount, 0m, companyId: invoice.CompanyId));
 
-            journalEntry.AddLine(JournalEntryLine.Create(invoice.ReceivableAccountId, 0m, request.Amount, code, rate, 0m, amounts.BaseShare));
+            journalEntry.AddLine(JournalEntryLine.Create(invoice.ReceivableAccountId, 0m, request.Amount, code, rate, 0m, amounts.BaseShare, companyId: invoice.CompanyId));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();

@@ -12,6 +12,7 @@ import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
 import { Currency } from '../currencies/currency.models';
+import { Company, CompanyService } from '../shared/company.service';
 import { CurrencyService } from '../currencies/currency.service';
 import { Customer } from '../customers/customer.models';
 import { CustomerService } from '../customers/customer.service';
@@ -98,6 +99,9 @@ function today(): string {
             <div class="inv-page__row">
               <gl-select label="Currency" formControlName="currencyCode" [options]="currencyOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="customerCurrencyPlaceholder()" />
               <gl-input label="Exchange Rate" type="number" formControlName="exchangeRate" placeholder="(recorded rate on the invoice date)" />
+              @if (activeCompanies().length > 0) {
+                <gl-select label="Company" formControlName="companyId" [options]="companyOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="(no company)" />
+              }
             </div>
 
             <his-billing-invoice-lines-editor
@@ -191,6 +195,7 @@ function today(): string {
                   <th>Number</th>
                   <th>Customer</th>
                   <th>Date</th>
+                  <th>Company</th>
                   <th>Currency</th>
                   <th>Net</th>
                   <th>Tax</th>
@@ -210,6 +215,7 @@ function today(): string {
                   <td class="inv-page__number">{{ invoice.number }}</td>
                   <td>{{ invoice.customerCode }} -- {{ invoice.customerName }}</td>
                   <td>{{ invoice.invoiceDate }}</td>
+                  <td>{{ companyCode(invoice.companyId) }}</td>
                   <td>{{ currencyLabel(invoice) }}</td>
                   <td>{{ invoice.subtotal - invoice.discountTotal | number: '1.2-2' }}</td>
                   <td>{{ invoice.taxTotal | number: '1.2-2' }}</td>
@@ -242,7 +248,7 @@ function today(): string {
               </ng-template>
               <ng-template #expandedrow let-invoice>
                 <tr>
-                  <td colspan="13">
+                  <td colspan="14">
                     <table class="inv-page__lines">
                       <thead>
                         <tr>
@@ -293,6 +299,7 @@ export class SalesInvoiceListPage {
   private readonly salesInvoiceService = inject(SalesInvoiceService);
   private readonly customerService = inject(CustomerService);
   private readonly currencyService = inject(CurrencyService);
+  private readonly companyService = inject(CompanyService);
   private readonly accountService = inject(AccountService);
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly salespersonService = inject(SalespersonService);
@@ -307,6 +314,9 @@ export class SalesInvoiceListPage {
   protected readonly invoices = signal<SalesInvoice[]>([]);
   protected readonly customers = signal<Customer[]>([]);
   protected readonly currencies = signal<Currency[]>([]);
+  protected readonly companies = signal<Company[]>([]);
+  protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
+  protected readonly companyOptions = computed<PickerOption[]>(() => this.activeCompanies().map((c) => ({ id: c.id, label: `${c.code} -- ${c.name}` })));
   private readonly selectedCustomerId = signal<string | null>(null);
   protected readonly accounts = signal<Account[]>([]);
   protected readonly salespeople = signal<Salesperson[]>([]);
@@ -360,6 +370,7 @@ export class SalesInvoiceListPage {
     description: [''],
     contractId: [null as string | null],
     currencyCode: [null as string | null],
+    companyId: [null as string | null],
     exchangeRate: [null as number | null, Validators.min(0.00000001)],
     lines: new FormArray([createInvoiceLineForm()], Validators.minLength(1)),
     invoiceDiscount: createInvoiceDiscountForm(),
@@ -369,6 +380,7 @@ export class SalesInvoiceListPage {
     this.loadInvoices();
     this.customerService.list(false).subscribe((customers) => this.customers.set(customers));
     this.currencyService.list(false).subscribe((currencies) => this.currencies.set(currencies));
+    this.companyService.list(true).subscribe((companies) => this.companies.set(companies));
     this.form.controls.customerId.valueChanges.pipe(takeUntilDestroyed()).subscribe((id) => this.selectedCustomerId.set(id));
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
@@ -434,6 +446,10 @@ export class SalesInvoiceListPage {
     return invoice ? `${invoice.number} (balance ${invoice.balance.toFixed(2)} ${invoice.currencyCode ?? this.baseCurrencyCode()})` : '';
   }
 
+  protected companyCode(companyId: string | null): string {
+    return companyId === null ? '--' : (this.companies().find((c) => c.id === companyId)?.code ?? '?');
+  }
+
   /** The invoice's currency, and for a foreign one the rate it was booked at. */
   protected currencyLabel(invoice: SalesInvoice): string {
     const code = invoice.currencyCode ?? this.baseCurrencyCode();
@@ -485,6 +501,7 @@ export class SalesInvoiceListPage {
           contractId: value.contractId,
           currencyCode: value.currencyCode,
           exchangeRate: value.exchangeRate ? Number(value.exchangeRate) : null,
+          companyId: value.companyId,
           ...toInvoiceDiscountRequest(value.invoiceDiscount),
           lines: value.lines.map((line) => {
             const { accountId, ...request } = toInvoiceLineRequest(line);

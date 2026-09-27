@@ -47,6 +47,10 @@ public sealed class ApplyCustomerCreditCommandHandler(IApplicationDbContext dbCo
             return Result.Failure<Guid>(Error.Validation(
                 "CustomerCredit.ExceedsBalance", $"Applying {request.Amount} to invoice '{invoice.Number}' would exceed its remaining balance of {invoice.Balance}."));
 
+        if (invoice.CompanyId != payment.CompanyId)
+            return Result.Failure<Guid>(Error.Validation(
+                "CustomerCredit.CompanyMismatch", $"Invoice '{invoice.Number}' belongs to a different company than this advance -- one company's credit cannot settle another's invoice."));
+
         // Advances are held in the base currency (see CustomerPayment.Create); drawing one down against a foreign-currency
         // invoice would need its own conversion and exchange difference, which this path does not post.
         if (invoice.IsForeignCurrency)
@@ -74,8 +78,8 @@ public sealed class ApplyCustomerCreditCommandHandler(IApplicationDbContext dbCo
 
         try
         {
-            journalEntry.AddLine(JournalEntryLine.Create(payment.AdvanceAccountId.Value, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m));
-            journalEntry.AddLine(JournalEntryLine.Create(invoice.ReceivableAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount));
+            journalEntry.AddLine(JournalEntryLine.Create(payment.AdvanceAccountId.Value, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m, companyId: payment.CompanyId));
+            journalEntry.AddLine(JournalEntryLine.Create(invoice.ReceivableAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount, companyId: payment.CompanyId));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();

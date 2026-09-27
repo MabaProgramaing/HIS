@@ -59,8 +59,8 @@ public sealed class RefundSupplierCreditCommandHandler(IApplicationDbContext dbC
 
         try
         {
-            journalEntry.AddLine(JournalEntryLine.Create(request.CashAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m));
-            journalEntry.AddLine(JournalEntryLine.Create(payment.AdvanceAccountId.Value, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount));
+            journalEntry.AddLine(JournalEntryLine.Create(request.CashAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m, companyId: payment.CompanyId));
+            journalEntry.AddLine(JournalEntryLine.Create(payment.AdvanceAccountId.Value, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount, companyId: payment.CompanyId));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();

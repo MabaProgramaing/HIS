@@ -27,6 +27,8 @@ public sealed class PurchaseInvoiceConfiguration : IEntityTypeConfiguration<Purc
         builder.Ignore(i => i.Balance);
 
         builder.Property(i => i.CurrencyCode).HasMaxLength(3);
+        builder.HasOne<Company>().WithMany().HasForeignKey(i => i.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(i => i.CompanyId);
         builder.Property(i => i.ExchangeRate).HasPrecision(18, 8).IsRequired().HasDefaultValue(1m);
         builder.Property(i => i.ExchangeRateSource).HasConversion<string>().HasMaxLength(32);
         builder.Ignore(i => i.IsForeignCurrency);

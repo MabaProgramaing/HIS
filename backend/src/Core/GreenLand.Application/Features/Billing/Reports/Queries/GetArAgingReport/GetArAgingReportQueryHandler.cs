@@ -16,6 +16,7 @@ public sealed class GetArAgingReportQueryHandler(IApplicationDbContext dbContext
 
         var invoices = await dbContext.SalesInvoices.AsNoTracking()
             .Where(i => i.Status == SalesInvoiceStatus.Posted || i.Status == SalesInvoiceStatus.PartiallyPaid)
+            .Where(i => request.CompanyId == null || i.CompanyId == request.CompanyId)
             .ToListAsync(cancellationToken);
 
         var customerIds = invoices.Select(i => i.CustomerId).Distinct().ToList();

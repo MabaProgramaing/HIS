@@ -82,18 +82,18 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     /// due as of the given date (defaults to today). A snapshot, not tied to a fiscal period.</summary>
     [HttpGet("ar-aging")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ArAging([FromQuery] DateOnly? asOfDate, CancellationToken cancellationToken)
+    public async Task<IActionResult> ArAging([FromQuery] DateOnly? asOfDate, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new GetArAgingReportQuery(asOfDate), cancellationToken);
+        var result = await sender.Send(new GetArAgingReportQuery(asOfDate, companyId), cancellationToken);
         return result.ToActionResult(this);
     }
 
     /// <summary>Mirrors <see cref="ArAging"/> for the AP side.</summary>
     [HttpGet("ap-aging")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ApAging([FromQuery] DateOnly? asOfDate, CancellationToken cancellationToken)
+    public async Task<IActionResult> ApAging([FromQuery] DateOnly? asOfDate, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new GetApAgingReportQuery(asOfDate), cancellationToken);
+        var result = await sender.Send(new GetApAgingReportQuery(asOfDate, companyId), cancellationToken);
         return result.ToActionResult(this);
     }
 

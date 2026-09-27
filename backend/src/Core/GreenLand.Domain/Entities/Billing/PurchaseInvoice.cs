@@ -105,6 +105,11 @@ public sealed class PurchaseInvoice : AuditableEntity
     /// <summary>The transaction currency (spec §44) every document amount above is in. Null only on invoices from
     /// before multi-currency that were never backfilled -- they, like every invoice with no
     /// <see cref="ExchangeRateSource"/>, are in the base currency.</summary>
+    /// <summary>The group company whose books this document belongs to (spec §47): every line it posts is tagged with it,
+    /// so the company's own statements, the intercompany reconciliation and the consolidation see it. Null for a
+    /// single-company setup, where documents post without a company as they always did.</summary>
+    public Guid? CompanyId { get; private set; }
+
     public string? CurrencyCode { get; private set; }
 
     /// <summary>Base-currency units per unit of <see cref="CurrencyCode"/>, fixed when the invoice was drafted.</summary>
@@ -146,9 +151,13 @@ public sealed class PurchaseInvoice : AuditableEntity
         string? description = null,
         string? supplierInvoiceNumber = null,
         Guid? contractId = null,
-        DocumentCurrency? currency = null)
+        DocumentCurrency? currency = null,
+        Guid? companyId = null)
     {
         ArgumentNullException.ThrowIfNull(numberFactory);
+
+        if (companyId == Guid.Empty)
+            throw new ArgumentException("Company cannot be an empty id.", nameof(companyId));
 
         currency = currency?.Validated();
 
@@ -185,6 +194,7 @@ public sealed class PurchaseInvoice : AuditableEntity
             ExchangeRate = currency?.Rate ?? 1m,
             ExchangeRateDate = currency?.RateDate,
             ExchangeRateSource = currency?.Source,
+            CompanyId = companyId,
             Status = PurchaseInvoiceStatus.Draft,
             SupplierInvoiceNumber = supplierKey is null ? null : supplierInvoiceNumber!.Trim(),
             SupplierInvoiceKey = supplierKey,

@@ -66,4 +66,5 @@ public sealed record PurchaseInvoiceDto(
     DateOnly? ExchangeRateDate = null,
     ExchangeRateSource? ExchangeRateSource = null,
     decimal? BaseAmount = null,
-    decimal? BaseBalance = null);
+    decimal? BaseBalance = null,
+    Guid? CompanyId = null);

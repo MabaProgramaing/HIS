@@ -32,6 +32,7 @@ public sealed record PurchaseInvoiceLineInput(
 /// <param name="CurrencyCode">The transaction currency (spec §44); null uses the supplier's currency, else the base
 /// currency. Every amount on the lines is in this currency.</param>
 /// <param name="ExchangeRate">A rate entered by hand; null takes the recorded rate effective on the invoice date.</param>
+/// <param name="CompanyId">The group company whose books the invoice belongs to; null in a single-company setup.</param>
 public sealed record CreatePurchaseInvoiceCommand(
     Guid SupplierId,
     Guid FiscalPeriodId,
@@ -47,7 +48,8 @@ public sealed record CreatePurchaseInvoiceCommand(
     InvoiceDiscountType? DiscountType = null,
     decimal DiscountValue = 0m,
     string? CurrencyCode = null,
-    decimal? ExchangeRate = null)
+    decimal? ExchangeRate = null,
+    Guid? CompanyId = null)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:purchase-invoices:write";

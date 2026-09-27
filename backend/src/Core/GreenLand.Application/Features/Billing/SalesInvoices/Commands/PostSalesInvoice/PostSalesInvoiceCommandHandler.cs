@@ -108,15 +108,15 @@ public sealed class PostSalesInvoiceCommandHandler(
                 invoice.Lines.GroupBy(l => l.RevenueAccountId).Select(g => (g.Key, g.Sum(l => l.NetAmount))).ToList());
 
             journalEntry.AddLine(JournalEntryLine.Create(
-                invoice.ReceivableAccountId, invoice.Amount, 0m, money.Currency.Code, money.Currency.Rate, amounts.DocumentBase, 0m));
+                invoice.ReceivableAccountId, invoice.Amount, 0m, money.Currency.Code, money.Currency.Rate, amounts.DocumentBase, 0m, companyId: invoice.CompanyId));
 
             foreach (var (accountId, net, baseNet) in amounts.Accounts)
-                journalEntry.AddLine(JournalEntryLine.Create(accountId, 0m, net, money.Currency.Code, money.Currency.Rate, 0m, baseNet));
+                journalEntry.AddLine(JournalEntryLine.Create(accountId, 0m, net, money.Currency.Code, money.Currency.Rate, 0m, baseNet, companyId: invoice.CompanyId));
 
             if (invoice.TaxTotal > 0)
             {
                 journalEntry.AddLine(JournalEntryLine.Create(
-                    invoice.TaxAccountId!.Value, 0m, invoice.TaxTotal, money.Currency.Code, money.Currency.Rate, 0m, amounts.TaxBase));
+                    invoice.TaxAccountId!.Value, 0m, invoice.TaxTotal, money.Currency.Code, money.Currency.Rate, 0m, amounts.TaxBase, companyId: invoice.CompanyId));
             }
 
             journalEntry.SubmitForApproval();

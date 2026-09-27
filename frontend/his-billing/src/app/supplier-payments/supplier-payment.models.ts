@@ -28,6 +28,8 @@ export interface SupplierPayment {
   exchangeRate: number;
   /** Realized exchange gain (positive) or loss (negative) in the base currency (spec §46). */
   realizedExchangeDifference: number;
+  /** The group company that received/made the payment; null in a single-company setup. */
+  companyId: string | null;
 }
 
 export interface SupplierPaymentAllocationInput {
@@ -62,6 +64,8 @@ export interface RecordSupplierAdvanceRequest {
   amount: number;
   description: string | null;
   paymentReference: string | null;
+  /** The group company the advance is held for; it can only settle that company's invoices. */
+  companyId: string | null;
 }
 
 export interface ApplySupplierCreditRequest {

@@ -58,6 +58,10 @@ public sealed class CustomerPayment : AuditableEntity
 
     /// <summary>The currency the payment moved in (spec §44) -- always the currency of the invoices it settles. Null only
     /// on payments from before multi-currency; like every payment with no <see cref="ExchangeRateSource"/>, base currency.</summary>
+    /// <summary>The group company that received/made the payment -- its invoices' company, or the one an advance was
+    /// recorded for. Every line the payment, its credit applications and refunds post is tagged with it.</summary>
+    public Guid? CompanyId { get; private set; }
+
     public string? CurrencyCode { get; private set; }
 
     /// <summary>The rate in force on the payment date, at which the cash side was converted to the base currency.</summary>
@@ -116,9 +120,13 @@ public sealed class CustomerPayment : AuditableEntity
         decimal unappliedAmount = 0m,
         Guid? advanceAccountId = null,
         string? paymentReference = null,
-        DocumentCurrency? currency = null)
+        DocumentCurrency? currency = null,
+        Guid? companyId = null)
     {
         ArgumentNullException.ThrowIfNull(numberFactory);
+
+        if (companyId == Guid.Empty)
+            throw new ArgumentException("Company cannot be an empty id.", nameof(companyId));
 
         currency = currency?.Validated();
 
@@ -165,6 +173,7 @@ public sealed class CustomerPayment : AuditableEntity
             ExchangeRate = currency?.Rate ?? 1m,
             ExchangeRateDate = currency?.RateDate,
             ExchangeRateSource = currency?.Source,
+            CompanyId = companyId,
             Status = CustomerPaymentStatus.Posted
         };
 

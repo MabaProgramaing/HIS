@@ -7,7 +7,7 @@ import { ArAgingReport } from './ar-aging.models';
 export class ArAgingService {
   private readonly apiClient = inject(ApiClient);
 
-  get(asOfDate: string | null = null): Observable<ArAgingReport> {
-    return this.apiClient.get<ArAgingReport>('/billing/reports/ar-aging', { asOfDate: asOfDate ?? undefined });
+  get(asOfDate: string | null = null, companyId: string | null = null): Observable<ArAgingReport> {
+    return this.apiClient.get<ArAgingReport>('/billing/reports/ar-aging', { asOfDate: asOfDate ?? undefined, companyId: companyId ?? undefined });
   }
 }

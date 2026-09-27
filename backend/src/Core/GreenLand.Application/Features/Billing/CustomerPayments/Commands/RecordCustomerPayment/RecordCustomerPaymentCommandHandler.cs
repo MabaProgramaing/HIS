@@ -84,6 +84,15 @@ public sealed class RecordCustomerPaymentCommandHandler(IApplicationDbContext db
             return Result.Failure<Guid>(currency.FirstError);
 
         var money = currency.Value;
+
+        // A payment is one company's receipt/disbursement; invoices of different companies are paid separately.
+        var companies = invoices.Select(i => i.CompanyId).Distinct().ToList();
+
+        if (companies.Count > 1)
+            return Result.Failure<Guid>(Error.Validation(
+                "CustomerPayment.MixedCompanies", "One payment belongs to one company, but these invoices belong to different companies."));
+
+        var companyId = companies[0];
         var totalAmount = request.Allocations.Sum(a => a.Amount);
         var cashBase = money.ToBase(totalAmount);
         var baseShares = request.Allocations.ToDictionary(
@@ -135,16 +144,16 @@ public sealed class RecordCustomerPaymentCommandHandler(IApplicationDbContext db
         try
         {
             journalEntry.AddLine(JournalEntryLine.Create(
-                request.CashAccountId, totalAmount, 0m, money.Currency.Code, money.Currency.Rate, cashBase, 0m));
+                request.CashAccountId, totalAmount, 0m, money.Currency.Code, money.Currency.Rate, cashBase, 0m, companyId: companyId));
 
             foreach (var allocation in request.Allocations)
             {
                 var invoice = invoicesById[allocation.SalesInvoiceId];
                 journalEntry.AddLine(JournalEntryLine.Create(
-                    invoice.ReceivableAccountId, 0m, allocation.Amount, money.Currency.Code, invoice.ExchangeRate, 0m, baseShares[invoice.Id]));
+                    invoice.ReceivableAccountId, 0m, allocation.Amount, money.Currency.Code, invoice.ExchangeRate, 0m, baseShares[invoice.Id], companyId: companyId));
             }
 
-            DocumentCurrencies.AddExchangeDifference(journalEntry, exchangeDifference, exchangeAccounts, money.BaseCurrency.Code);
+            DocumentCurrencies.AddExchangeDifference(journalEntry, exchangeDifference, exchangeAccounts, money.BaseCurrency.Code, companyId);
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();
@@ -154,7 +163,7 @@ public sealed class RecordCustomerPaymentCommandHandler(IApplicationDbContext db
                 id => $"RCPT-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
                 request.CustomerId, request.FiscalPeriodId, request.PaymentDate,
                 request.CashAccountId, journalEntry.Id, request.Description, paymentReference: request.PaymentReference,
-                currency: money.Currency);
+                currency: money.Currency, companyId: companyId);
 
             foreach (var allocation in request.Allocations)
             {

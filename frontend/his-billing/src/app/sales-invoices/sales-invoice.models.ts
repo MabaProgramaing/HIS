@@ -71,6 +71,8 @@ export interface SalesInvoice {
   baseAmount: number | null;
   /** The open balance at the invoice's own rate, in the base currency; null until it posts. */
   baseBalance: number | null;
+  /** The group company whose books the invoice belongs to; null in a single-company setup. */
+  companyId: string | null;
 }
 
 export interface CreateSalesInvoiceRequest extends InvoiceDiscountRequest {
@@ -90,6 +92,8 @@ export interface CreateSalesInvoiceRequest extends InvoiceDiscountRequest {
   currencyCode: string | null;
   /** A rate entered by hand; null takes the recorded rate effective on the invoice date. */
   exchangeRate: number | null;
+  /** The group company whose books the invoice belongs to; null in a single-company setup. */
+  companyId: string | null;
 }
 
 export interface IssueCustomerCreditNoteRequest {

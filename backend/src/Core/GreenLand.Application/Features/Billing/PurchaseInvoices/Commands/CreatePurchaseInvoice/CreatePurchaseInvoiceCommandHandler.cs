@@ -128,6 +128,12 @@ public sealed class CreatePurchaseInvoiceCommandHandler(IUnitOfWork unitOfWork, 
         if (currency.IsFailure)
             return Result.Failure<Guid>(currency.FirstError);
 
+        if (request.CompanyId is { } companyId
+            && !await dbContext.Companies.AsNoTracking().AnyAsync(c => c.Id == companyId && c.IsActive, cancellationToken))
+        {
+            return Result.Failure<Guid>(Error.Validation("PurchaseInvoice.InvalidCompany", "The specified company does not exist or is deactivated."));
+        }
+
         var numbering = await DocumentNumberGenerator.GenerateNextAsync(
             dbContext, NumberingDocumentType.PurchaseInvoice, fiscalPeriod.FiscalYearId, cancellationToken);
 
@@ -149,7 +155,8 @@ public sealed class CreatePurchaseInvoiceCommandHandler(IUnitOfWork unitOfWork, 
                 request.Description,
                 request.SupplierInvoiceNumber,
                 request.ContractId,
-                currency.Value);
+                currency.Value,
+                request.CompanyId);
 
             invoice.SetLines(pricing.Value.Lines, pricing.Value.Discounts);
         }

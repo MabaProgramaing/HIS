@@ -6265,3 +6265,25 @@ cost / GRNI reversal.
 - Remaining: invoices, payments and other business documents carry no company (their postings show as Unassigned);
   no unrealized-profit elimination for intercompany stock; single base currency across the group (no translation);
   no minority interest; eliminations computed rather than posted.
+
+### 2026-09-27 (company on receivables/payables documents, spec §47)
+
+- **Gap closed for the AR/AP cycle:** business documents carried no company, so everything they posted showed as
+  Unassigned on the new consolidation worksheet and no company's own books included its sales, purchases or cash.
+  `SalesInvoice`, `PurchaseInvoice`, `CustomerPayment` and `SupplierPayment` now have an optional `CompanyId`
+  (create commands take `CompanyId`; inactive companies refused). Every line posted by invoices, credit/debit notes,
+  payments (including realized FX lines), advances, credit applications and refunds is tagged with it. A payment takes
+  its invoices' company and refuses invoices of different companies (`MixedCompanies`); an advance names its company
+  and can only settle that company's invoices (`CompanyMismatch`). AR/AP aging take an optional company filter (API
+  `companyId`, a picker on both pages, carried into CSV export). Frontend: company picker on invoice and advance forms,
+  company column on invoice and payment lists; the intercompany page now uses the shared `CompanyService`.
+- Verified: 5 new Application tests (`CompanyOnDocumentsTests`). Full suite: Domain 2000/2000, API 55/55,
+  Application 2794/2795 (only the pre-existing EMR `VisitReasonSeed` failure). Frontend build clean. Live against the
+  local API: invoices of 700 (company A) and 300 (company B) posted to their companies; a payment across both was
+  refused; paying A's invoice tagged the receipt with A; a B advance applied to B's invoice and was refused on an open
+  A invoice; B's aging showed 200; the worksheet showed revenue -700/-300 and receivables 0/200 under A/B. Company
+  picker, company column and aging filter checked in the browser. Test data (3 invoices, 3 payments, 7 entries, the
+  customer, both companies and the numbering sequence the test created) deleted afterwards.
+- Remaining: treasury (bank transactions, cheques, petty cash), fixed assets/depreciation, accruals, prepaid
+  schedules, recurring journals, landed costs, the inventory bridge and order-to-cash documents still post without a
+  company; branch is not carried on business documents; financial statements have no company filter of their own.

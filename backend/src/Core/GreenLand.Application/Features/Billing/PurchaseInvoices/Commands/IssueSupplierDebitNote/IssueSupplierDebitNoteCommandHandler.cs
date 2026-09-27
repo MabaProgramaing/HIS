@@ -79,13 +79,13 @@ public sealed class IssueSupplierDebitNoteCommandHandler(IApplicationDbContext d
         {
             var (code, rate) = (money.Currency.Code, money.Currency.Rate);
 
-            journalEntry.AddLine(JournalEntryLine.Create(invoice.PayableAccountId, request.Amount, 0m, code, rate, amounts.BaseShare, 0m));
+            journalEntry.AddLine(JournalEntryLine.Create(invoice.PayableAccountId, request.Amount, 0m, code, rate, amounts.BaseShare, 0m, companyId: invoice.CompanyId));
 
             foreach (var (accountId, amount, baseAmount) in amounts.Accounts.Where(r => r.Amount != 0))
-                journalEntry.AddLine(JournalEntryLine.Create(accountId, 0m, amount, code, rate, 0m, baseAmount));
+                journalEntry.AddLine(JournalEntryLine.Create(accountId, 0m, amount, code, rate, 0m, baseAmount, companyId: invoice.CompanyId));
 
             foreach (var (taxAccountId, amount, baseAmount) in amounts.TaxAccounts)
-                journalEntry.AddLine(JournalEntryLine.Create(taxAccountId, 0m, amount, code, rate, 0m, baseAmount));
+                journalEntry.AddLine(JournalEntryLine.Create(taxAccountId, 0m, amount, code, rate, 0m, baseAmount, companyId: invoice.CompanyId));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();

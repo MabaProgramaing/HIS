@@ -133,13 +133,13 @@ public sealed class PostPurchaseInvoiceCommandHandler(IApplicationDbContext dbCo
             var (currency, rate) = (money.Currency.Code, money.Currency.Rate);
 
             foreach (var (accountId, net, baseNet) in amounts.Accounts)
-                journalEntry.AddLine(JournalEntryLine.Create(accountId, net, 0m, currency, rate, baseNet, 0m));
+                journalEntry.AddLine(JournalEntryLine.Create(accountId, net, 0m, currency, rate, baseNet, 0m, companyId: invoice.CompanyId));
 
             if (invoice.TaxTotal > 0)
-                journalEntry.AddLine(JournalEntryLine.Create(invoice.TaxAccountId!.Value, invoice.TaxTotal, 0m, currency, rate, amounts.TaxBase, 0m));
+                journalEntry.AddLine(JournalEntryLine.Create(invoice.TaxAccountId!.Value, invoice.TaxTotal, 0m, currency, rate, amounts.TaxBase, 0m, companyId: invoice.CompanyId));
 
             journalEntry.AddLine(JournalEntryLine.Create(
-                invoice.PayableAccountId, 0m, invoice.Amount, currency, rate, 0m, amounts.DocumentBase));
+                invoice.PayableAccountId, 0m, invoice.Amount, currency, rate, 0m, amounts.DocumentBase, companyId: invoice.CompanyId));
 
             // The pipeline's Budget Control (spec §54) only sees entries someone posts by hand; this one is built here, so
             // without this an invoice could push a budgeted expense account past its budget unchallenged.

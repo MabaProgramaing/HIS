@@ -18,6 +18,7 @@ import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { SalesInvoice } from '../sales-invoices/sales-invoice.models';
 import { SalesInvoiceService } from '../sales-invoices/sales-invoice.service';
 import { Currency } from '../currencies/currency.models';
+import { Company, CompanyService } from '../shared/company.service';
 import { CurrencyService } from '../currencies/currency.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { CustomerPayment } from './customer-payment.models';
@@ -163,6 +164,12 @@ interface AllocationRow {
             <p class="cpay-page__subtitle">A deposit or prepayment from this customer with no invoice to apply it to yet -- posts Dr Cash, Cr the account below. Uses the customer/period/cash account selected above. Its remaining credit can later be applied to an invoice or refunded back as cash, below.</p>
             <form [formGroup]="advanceForm" (ngSubmit)="saveAdvance()" class="cpay-page__form">
               <div class="cpay-page__row">
+                @if (activeCompanies().length > 0) {
+                  <label class="cpay-page__field">
+                    Company
+                    <p-select formControlName="companyId" [options]="activeCompanies()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="(no company)" />
+                  </label>
+                }
                 <label class="cpay-page__field">
                   Advance / On-Account Account <span class="cpay-page__required" aria-hidden="true">*</span>
                   <p-select formControlName="advanceAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
@@ -264,6 +271,7 @@ interface AllocationRow {
                   <th>Number</th>
                   <th>Reference</th>
                   <th>Customer</th>
+                  <th>Company</th>
                   <th>Invoices</th>
                   <th>Date</th>
                   <th>Amount</th>
@@ -276,6 +284,7 @@ interface AllocationRow {
                   <td class="cpay-page__number">{{ payment.number }}</td>
                   <td>{{ payment.paymentReference ?? '—' }}</td>
                   <td>{{ payment.customerCode }} -- {{ payment.customerName }}</td>
+                  <td>{{ companyCode(payment.companyId) }}</td>
                   <td>{{ invoiceListLabel(payment) || (payment.unappliedAmount > 0 ? 'On account' : '') }}</td>
                   <td>{{ payment.paymentDate }}</td>
                   <td>
@@ -306,6 +315,7 @@ interface AllocationRow {
 export class CustomerPaymentListPage {
   private readonly customerPaymentService = inject(CustomerPaymentService);
   private readonly currencyService = inject(CurrencyService);
+  private readonly companyService = inject(CompanyService);
   private readonly customerService = inject(CustomerService);
   private readonly salesInvoiceService = inject(SalesInvoiceService);
   private readonly accountService = inject(AccountService);
@@ -344,6 +354,7 @@ export class CustomerPaymentListPage {
 
   protected readonly advanceForm = this.formBuilder.nonNullable.group({
     advanceAccountId: [null as string | null, Validators.required],
+    companyId: [null as string | null],
     amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
     paymentReference: [''],
     description: [''],
@@ -372,6 +383,7 @@ export class CustomerPaymentListPage {
   constructor() {
     this.loadPayments();
     this.currencyService.list(false).subscribe((currencies) => this.currencies.set(currencies));
+    this.companyService.list(true).subscribe((companies) => this.companies.set(companies));
     this.customerService.list(false).subscribe((customers) => this.customers.set(customers));
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
@@ -379,7 +391,13 @@ export class CustomerPaymentListPage {
 
   protected balanceOf = balanceOf;
 
+  protected companyCode(companyId: string | null): string {
+    return companyId === null ? '--' : (this.companies().find((c) => c.id === companyId)?.code ?? '?');
+  }
+
   protected readonly currencies = signal<Currency[]>([]);
+  protected readonly companies = signal<Company[]>([]);
+  protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
   protected readonly baseCurrencyCode = computed(() => this.currencies().find((c) => c.isBaseCurrency)?.code ?? '');
   /** The foreign currency the checked invoices are in, if any -- the payment moves in their currency. */
   protected readonly foreignCurrency = computed(() =>
@@ -532,6 +550,7 @@ export class CustomerPaymentListPage {
           paymentDate: this.form.getRawValue().paymentDate,
           cashAccountId,
           advanceAccountId: value.advanceAccountId,
+          companyId: value.companyId,
           amount: value.amount,
           description: value.description || null,
           paymentReference: value.paymentReference || null,
@@ -541,7 +560,7 @@ export class CustomerPaymentListPage {
       .subscribe({
         next: () => {
           this.toastService.success('Advance recorded.');
-          this.advanceForm.reset({ advanceAccountId: null, amount: null, paymentReference: '', description: '' });
+          this.advanceForm.reset({ advanceAccountId: null, amount: null, paymentReference: '', description: '', companyId: null });
           this.recordingAdvance.set(false);
           this.loadPayments();
         },

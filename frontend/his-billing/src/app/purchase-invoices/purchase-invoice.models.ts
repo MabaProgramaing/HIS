@@ -78,6 +78,8 @@ export interface PurchaseInvoice {
   baseAmount: number | null;
   /** The open balance at the invoice's own rate, in the base currency; null until it posts. */
   baseBalance: number | null;
+  /** The group company whose books the invoice belongs to; null in a single-company setup. */
+  companyId: string | null;
 }
 
 /** How a linked invoice reconciles with what was ordered, accepted and invoiced (spec §21). */
@@ -122,6 +124,8 @@ export interface CreatePurchaseInvoiceRequest extends InvoiceDiscountRequest {
   currencyCode: string | null;
   /** A rate entered by hand; null takes the recorded rate effective on the invoice date. */
   exchangeRate: number | null;
+  /** The group company whose books the invoice belongs to; null in a single-company setup. */
+  companyId: string | null;
 }
 
 export interface IssueSupplierDebitNoteRequest {

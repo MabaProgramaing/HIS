@@ -13,16 +13,10 @@ import { AccountService } from '../accounts/account.service';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
+import { Company, CompanyService } from '../shared/company.service';
 
 type TransactionType = 'Sale' | 'Service' | 'CostRecharge' | 'Loan' | 'Settlement';
 type TransactionStatus = 'Draft' | 'Posted' | 'Voided' | 'Cancelled';
-
-interface Company {
-  id: string;
-  code: string;
-  name: string;
-  isActive: boolean;
-}
 
 interface IntercompanyTransaction {
   id: string;
@@ -407,7 +401,7 @@ export class IntercompanyPage {
   constructor() {
     this.form.valueChanges.subscribe(() => this.formValue.set(this.form.getRawValue()));
     this.form.controls.type.valueChanges.subscribe(() => this.form.patchValue({ fromAccountId: null, toAccountId: null }));
-    this.api.get<Company[]>('/billing/companies', { includeInactive: true }).subscribe((companies) => this.companies.set(companies));
+    inject(CompanyService).list(true).subscribe((companies) => this.companies.set(companies));
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
     this.loadTransactions();

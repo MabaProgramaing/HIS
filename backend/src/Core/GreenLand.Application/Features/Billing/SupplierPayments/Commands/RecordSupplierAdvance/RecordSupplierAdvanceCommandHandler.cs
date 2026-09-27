@@ -50,6 +50,12 @@ public sealed class RecordSupplierAdvanceCommandHandler(IApplicationDbContext db
         if (baseCurrency is null)
             return Result.Failure<Guid>(Error.Validation("SupplierAdvance.NoBaseCurrency", "No base currency is configured yet."));
 
+        if (request.CompanyId is { } companyId
+            && !await dbContext.Companies.AsNoTracking().AnyAsync(c => c.Id == companyId && c.IsActive, cancellationToken))
+        {
+            return Result.Failure<Guid>(Error.Validation("SupplierPayment.InvalidCompany", "The specified company does not exist or is deactivated."));
+        }
+
         var fiscalPeriod = await dbContext.FiscalPeriods.AsNoTracking().FirstOrDefaultAsync(p => p.Id == request.FiscalPeriodId, cancellationToken);
 
         if (fiscalPeriod is null || !fiscalPeriod.CanAcceptPostings)
@@ -85,8 +91,8 @@ public sealed class RecordSupplierAdvanceCommandHandler(IApplicationDbContext db
 
         try
         {
-            journalEntry.AddLine(JournalEntryLine.Create(request.AdvanceAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m));
-            journalEntry.AddLine(JournalEntryLine.Create(request.CashAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount));
+            journalEntry.AddLine(JournalEntryLine.Create(request.AdvanceAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m, companyId: request.CompanyId));
+            journalEntry.AddLine(JournalEntryLine.Create(request.CashAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount, companyId: request.CompanyId));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();
@@ -95,7 +101,7 @@ public sealed class RecordSupplierAdvanceCommandHandler(IApplicationDbContext db
             payment = SupplierPayment.Create(
                 id => $"PMT-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
                 request.SupplierId, request.FiscalPeriodId, request.PaymentDate,
-                request.CashAccountId, journalEntry.Id, request.Description, unappliedAmount: request.Amount, advanceAccountId: request.AdvanceAccountId,
+                request.CashAccountId, journalEntry.Id, request.Description, unappliedAmount: request.Amount, advanceAccountId: request.AdvanceAccountId, companyId: request.CompanyId,
                 paymentReference: request.PaymentReference);
         }
         catch (InvalidOperationException ex)
