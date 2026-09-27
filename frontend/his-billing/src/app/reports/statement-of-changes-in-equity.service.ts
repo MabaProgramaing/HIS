@@ -7,7 +7,8 @@ import { StatementOfChangesInEquity } from './statement-of-changes-in-equity.mod
 export class StatementOfChangesInEquityService {
   private readonly apiClient = inject(ApiClient);
 
-  get(fiscalPeriodId: string): Observable<StatementOfChangesInEquity> {
-    return this.apiClient.get<StatementOfChangesInEquity>('/billing/reports/statement-of-changes-in-equity', { fiscalPeriodId });
+  /** One company's statement when <code>companyId</code> is given (spec §47); all companies together otherwise. */
+  get(fiscalPeriodId: string, companyId: string | null = null): Observable<StatementOfChangesInEquity> {
+    return this.apiClient.get<StatementOfChangesInEquity>('/billing/reports/statement-of-changes-in-equity', { fiscalPeriodId, companyId: companyId ?? undefined });
   }
 }

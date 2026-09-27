@@ -23,6 +23,8 @@ import { Supplier } from '../suppliers/supplier.models';
 import { SupplierService } from '../suppliers/supplier.service';
 import { SupplierPayment } from './supplier-payment.models';
 import { SupplierPaymentService } from './supplier-payment.service';
+import { Branch } from '../branches/branch.models';
+import { BranchService } from '../branches/branch.service';
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -148,6 +150,12 @@ interface AllocationRow {
               <input pInputText formControlName="paymentReference" maxlength="64" />
               <span class="spay-page__hint">The same reference cannot be recorded twice for this supplier.</span>
             </label>
+            @if (branches().length > 0) {
+              <label class="spay-page__field">
+                Branch
+                <p-select formControlName="branchId" [options]="branches()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="(no branch)" />
+              </label>
+            }
             <label class="spay-page__field">
               Description
               <input pInputText formControlName="description" />
@@ -346,6 +354,7 @@ export class SupplierPaymentListPage {
     paymentDate: [today(), [Validators.required, Validators.pattern(ISO_DATE_PATTERN)]],
     cashAccountId: [null as string | null, Validators.required],
     exchangeRate: [null as number | null],
+    branchId: [null as string | null],
     paymentReference: [''],
     description: [''],
   });
@@ -381,6 +390,7 @@ export class SupplierPaymentListPage {
   });
 
   constructor() {
+    inject(BranchService).list().subscribe((branches) => this.branches.set(branches));
     this.loadPayments();
     this.currencyService.list(false).subscribe((currencies) => this.currencies.set(currencies));
     this.companyService.list(true).subscribe((companies) => this.companies.set(companies));
@@ -397,6 +407,7 @@ export class SupplierPaymentListPage {
 
   protected readonly currencies = signal<Currency[]>([]);
   protected readonly companies = signal<Company[]>([]);
+  protected readonly branches = signal<Branch[]>([]);
   protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
   protected readonly baseCurrencyCode = computed(() => this.currencies().find((c) => c.isBaseCurrency)?.code ?? '');
   /** The foreign currency the checked invoices are in, if any -- the payment moves in their currency. */
@@ -507,6 +518,7 @@ export class SupplierPaymentListPage {
           allocations: selected.map((r) => ({ purchaseInvoiceId: r.invoice.id, amount: r.amount })),
           paymentReference: value.paymentReference || null,
           exchangeRate: value.exchangeRate ? Number(value.exchangeRate) : null,
+          branchId: value.branchId,
         },
         crypto.randomUUID(),
       )

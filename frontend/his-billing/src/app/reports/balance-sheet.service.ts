@@ -7,7 +7,8 @@ import { BalanceSheet } from './balance-sheet.models';
 export class BalanceSheetService {
   private readonly apiClient = inject(ApiClient);
 
-  get(fiscalPeriodId: string): Observable<BalanceSheet> {
-    return this.apiClient.get<BalanceSheet>('/billing/reports/balance-sheet', { fiscalPeriodId });
+  /** One company's statement when <code>companyId</code> is given (spec §47); all companies together otherwise. */
+  get(fiscalPeriodId: string, companyId: string | null = null): Observable<BalanceSheet> {
+    return this.apiClient.get<BalanceSheet>('/billing/reports/balance-sheet', { fiscalPeriodId, companyId: companyId ?? undefined });
   }
 }

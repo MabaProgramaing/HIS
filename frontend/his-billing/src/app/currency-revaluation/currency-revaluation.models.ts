@@ -12,6 +12,8 @@ export interface CurrencyRevaluation {
 }
 
 export interface RunCurrencyRevaluationRequest {
+  /** Revalue only this company's exposure on the account, booked to it; null for the account as a whole. */
+  companyId?: string | null;
   accountId: string;
   currencyCode: string;
   fiscalPeriodId: string;

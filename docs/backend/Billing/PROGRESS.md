@@ -6380,3 +6380,35 @@ cost / GRNI reversal.
   quotations/orders/deliveries, tax transactions and revaluation, branch on invoices/payments, statement company
   filter), multi-currency leftovers, consolidation extras, data-scope permissions/view-price/salaries/bank-balance
   masking, dashboard drill-down/KPIs/caching.
+
+### 2026-09-27 (company and branch leftovers, spec §47 / §7)
+
+- **Warehouse → company.** Inventory owns warehouses and knows nothing of companies, so the link is Billing's
+  (`WarehouseCompany`, one per warehouse; `GET/PUT /billing/companies/warehouses[/{id}]`, "Warehouse Companies" card on
+  the Intercompany page). The inventory-to-ledger bridge now tags every receipt/issue/adjustment it posts with the
+  warehouse's company -- the last untagged source of stock postings.
+- **Company on quotations and sales orders** (`PricedSalesDocument.CompanyId`). An order with no company takes its
+  warehouse's; one for a company shipping from another company's warehouse is refused
+  (`SalesOrder.WarehouseOfAnotherCompany`). Quotation revisions and quote→order carry it; invoices raised from an order or
+  delivery book to it. Company picker on the order and quotation forms.
+- **Branch on invoices and payments.** Sales/purchase invoices and customer/supplier payments (incl. advances) take an
+  optional `BranchId` (validated active); every line they post -- revenue, tax, receivable, cash, exchange differences,
+  credit notes, returns, debit notes, credit applications and refunds -- carries it. Branch pickers on the invoice and
+  payment forms.
+- **Tax transactions have a company**: set from the invoice at posting (and on reversals), or given on a standalone/group
+  tax transaction; the tax summary takes `companyId` (each legal entity files its own return).
+- **Currency revaluation per company**: an optional `CompanyId` revalues only that company's exposure on the account
+  (its lines, its own prior adjustments) and books the adjustment to it; the whole-account run still works.
+- **Financial statements per company**: trial balance, balance sheet, income statement, cash flow and changes in equity
+  take `companyId` (Company filter on each report page; trial balance export too).
+- One migration: `AddCompanyBranchOnDocuments`.
+- Verified: new tests -- branch on invoice + payment lines, unknown branch refused, statements per company, tax
+  transactions/summary per company, bridge posts to the warehouse's company, order takes the warehouse's company and its
+  invoice books there, conflicting warehouse refused, revaluation for one company (11 total). Full suite: Domain 2004/2004, API 55/55, Application
+  2844/2845 (pre-existing EMR `VisitReasonSeed`). Frontend build clean.
+  Live against the local API: company and branch created, MAIN warehouse assigned (listed) and unassigned, an invoice
+  with company+branch posted with both on every line (checked in the DB), trial balance / income statement / tax summary
+  for that company returned just its figures; the Warehouse Companies card, invoice Branch picker and trial-balance
+  Company filter checked in the browser. Test data deleted afterwards.
+- Remaining: multi-currency leftovers, consolidation extras, data-scope permissions / view-price / salaries /
+  bank-balance masking, dashboard drill-down / KPIs / caching.

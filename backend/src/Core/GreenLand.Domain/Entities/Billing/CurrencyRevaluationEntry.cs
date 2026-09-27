@@ -39,6 +39,17 @@ public sealed class CurrencyRevaluationEntry : AuditableEntity
     {
     }
 
+    /// <summary>The group company whose exposure was revalued; null when the account was revalued as a whole.</summary>
+    public Guid? CompanyId { get; private set; }
+
+    public void AssignCompany(Guid? companyId)
+    {
+        if (companyId == Guid.Empty)
+            throw new ArgumentException("Company cannot be an empty id.", nameof(companyId));
+
+        CompanyId = companyId;
+    }
+
     public static CurrencyRevaluationEntry Create(
         Guid accountId, string currencyCode, DateOnly periodEndDate, decimal foreignBalance, decimal rateUsed, decimal adjustmentAmount, Guid journalEntryId)
     {

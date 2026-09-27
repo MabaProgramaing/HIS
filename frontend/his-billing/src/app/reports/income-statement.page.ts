@@ -7,6 +7,7 @@ import { SelectModule } from 'primeng/select';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
+import { Company, CompanyService } from '../shared/company.service';
 import { IncomeStatement } from './income-statement.models';
 import { IncomeStatementService } from './income-statement.service';
 
@@ -37,6 +38,10 @@ import { IncomeStatementService } from './income-statement.service';
             <label class="is-page__field">
               Fiscal Period
               <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="selectedFiscalPeriodId()" (ngModelChange)="onFiscalPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
+            </label>
+            <label class="is-page__field">
+              Company
+              <p-select [options]="companies()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="All companies" [ngModel]="companyId()" (ngModelChange)="onCompanyChange($event)" [ngModelOptions]="{ standalone: true }" />
             </label>
           </div>
         </p-card>
@@ -116,10 +121,13 @@ export class IncomeStatementPage {
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
   protected readonly selectedFiscalYearId = signal<string | null>(null);
   protected readonly selectedFiscalPeriodId = signal<string | null>(null);
+  protected readonly companyId = signal<string | null>(null);
+  protected readonly companies = signal<Company[]>([]);
   protected readonly incomeStatement = signal<IncomeStatement | null>(null);
   protected readonly loading = signal(false);
 
   constructor() {
+    inject(CompanyService).list().subscribe((companies) => this.companies.set(companies));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
   }
 
@@ -135,6 +143,11 @@ export class IncomeStatementPage {
     }
   }
 
+  protected onCompanyChange(companyId: string | null): void {
+    this.companyId.set(companyId);
+    this.onFiscalPeriodChange(this.selectedFiscalPeriodId());
+  }
+
   protected onFiscalPeriodChange(fiscalPeriodId: string | null): void {
     this.selectedFiscalPeriodId.set(fiscalPeriodId);
 
@@ -144,7 +157,7 @@ export class IncomeStatementPage {
     }
 
     this.loading.set(true);
-    this.incomeStatementService.get(fiscalPeriodId).subscribe({
+    this.incomeStatementService.get(fiscalPeriodId, this.companyId()).subscribe({
       next: (incomeStatement) => {
         this.incomeStatement.set(incomeStatement);
         this.loading.set(false);

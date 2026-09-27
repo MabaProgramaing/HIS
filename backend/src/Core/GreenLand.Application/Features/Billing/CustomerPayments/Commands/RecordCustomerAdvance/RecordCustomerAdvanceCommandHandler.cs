@@ -54,6 +54,9 @@ public sealed class RecordCustomerAdvanceCommandHandler(IApplicationDbContext db
             return Result.Failure<Guid>(Error.Validation(
                 "CustomerAdvance.PeriodClosed", $"Fiscal period is {(fiscalPeriod is null ? "missing" : fiscalPeriod.Status.ToString())} and cannot accept new postings."));
 
+        if (await Branches.BranchChecks.InvalidAsync(dbContext, request.BranchId, "CustomerPayment", cancellationToken) is { } badBranch)
+            return Result.Failure<Guid>(badBranch);
+
         var journalEntry = JournalEntry.Create(
             id => $"JE-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
             request.FiscalPeriodId,
@@ -83,8 +86,8 @@ public sealed class RecordCustomerAdvanceCommandHandler(IApplicationDbContext db
 
         try
         {
-            journalEntry.AddLine(JournalEntryLine.Create(request.CashAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m, companyId: request.CompanyId));
-            journalEntry.AddLine(JournalEntryLine.Create(request.AdvanceAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount, companyId: request.CompanyId));
+            journalEntry.AddLine(JournalEntryLine.Create(request.CashAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m, companyId: request.CompanyId, branchId: request.BranchId));
+            journalEntry.AddLine(JournalEntryLine.Create(request.AdvanceAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount, companyId: request.CompanyId, branchId: request.BranchId));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();
@@ -95,6 +98,8 @@ public sealed class RecordCustomerAdvanceCommandHandler(IApplicationDbContext db
                 request.CustomerId, request.FiscalPeriodId, request.PaymentDate,
                 request.CashAccountId, journalEntry.Id, request.Description, unappliedAmount: request.Amount, advanceAccountId: request.AdvanceAccountId, companyId: request.CompanyId,
                 paymentReference: request.PaymentReference);
+
+            payment.AssignBranch(request.BranchId);
         }
         catch (InvalidOperationException ex)
         {

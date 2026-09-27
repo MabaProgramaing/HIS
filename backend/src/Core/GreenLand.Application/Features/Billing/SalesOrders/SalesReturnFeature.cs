@@ -214,17 +214,17 @@ public sealed class CreateSalesReturnCommandHandler(
                 SalesDiscountPosting.Ratios(returned.Select(r => r.InvoiceLine)), discountAccountId, rounding.Line, money.BaseRounding);
 
             foreach (var (accountId, revenueAmount, baseAmount) in revenue)
-                journalEntry.AddLine(JournalEntryLine.Create(accountId, revenueAmount, 0m, code, rate, baseAmount, 0m, companyId: invoice.CompanyId));
+                journalEntry.AddLine(JournalEntryLine.Create(accountId, revenueAmount, 0m, code, rate, baseAmount, 0m, companyId: invoice.CompanyId, branchId: invoice.BranchId));
 
             if (discount != 0)
-                journalEntry.AddLine(JournalEntryLine.Create(discountAccountId!.Value, 0m, discount, code, rate, 0m, discountBase, "Sales discount", companyId: invoice.CompanyId));
+                journalEntry.AddLine(JournalEntryLine.Create(discountAccountId!.Value, 0m, discount, code, rate, 0m, discountBase, "Sales discount", companyId: invoice.CompanyId, branchId: invoice.BranchId));
 
             foreach (var (accountId, weight) in taxByAccount)
-                journalEntry.AddLine(JournalEntryLine.Create(accountId, taxForeign[accountId], 0m, code, rate, weight, 0m, companyId: invoice.CompanyId));
+                journalEntry.AddLine(JournalEntryLine.Create(accountId, taxForeign[accountId], 0m, code, rate, weight, 0m, companyId: invoice.CompanyId, branchId: invoice.BranchId));
 
             var receivable = revenueByAccount.Sum(r => r.Weight) + taxForeign.Values.Sum();
 
-            journalEntry.AddLine(JournalEntryLine.Create(invoice.ReceivableAccountId, 0m, receivable, code, rate, 0m, baseShare, companyId: invoice.CompanyId));
+            journalEntry.AddLine(JournalEntryLine.Create(invoice.ReceivableAccountId, 0m, receivable, code, rate, 0m, baseShare, companyId: invoice.CompanyId, branchId: invoice.BranchId));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();

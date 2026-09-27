@@ -35,7 +35,7 @@ public sealed class ListSupplierPaymentsQueryHandler(IApplicationDbContext dbCon
             p.Id, p.Number, p.SupplierId, suppliersById[p.SupplierId].Code, suppliersById[p.SupplierId].Name, p.FiscalPeriodId,
             p.PaymentDate, p.Description, p.CashAccountId, p.Amount, p.UnappliedAmount, p.RemainingCredit, p.JournalEntryId, p.Status.ToString(),
             p.Allocations.Select(a => new SupplierPaymentAllocationDto(a.PurchaseInvoiceId, invoiceNumbersById[a.PurchaseInvoiceId], a.Amount)).ToList(),
-            p.PaymentReference, p.CurrencyCode, p.ExchangeRate, p.RealizedExchangeDifference, p.CompanyId))
+            p.PaymentReference, p.CurrencyCode, p.ExchangeRate, p.RealizedExchangeDifference, p.CompanyId, p.BranchId))
             .ToList();
 
         return Result.Success<IReadOnlyList<SupplierPaymentDto>>(dtos);

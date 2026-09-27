@@ -78,8 +78,8 @@ public sealed class ApplyCustomerCreditCommandHandler(IApplicationDbContext dbCo
 
         try
         {
-            journalEntry.AddLine(JournalEntryLine.Create(payment.AdvanceAccountId.Value, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m, companyId: payment.CompanyId));
-            journalEntry.AddLine(JournalEntryLine.Create(invoice.ReceivableAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount, companyId: payment.CompanyId));
+            journalEntry.AddLine(JournalEntryLine.Create(payment.AdvanceAccountId.Value, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m, companyId: payment.CompanyId, branchId: payment.BranchId));
+            journalEntry.AddLine(JournalEntryLine.Create(invoice.ReceivableAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount, companyId: payment.CompanyId, branchId: payment.BranchId));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();

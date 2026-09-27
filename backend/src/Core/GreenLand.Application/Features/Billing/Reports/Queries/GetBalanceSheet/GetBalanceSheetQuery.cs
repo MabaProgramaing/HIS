@@ -12,7 +12,8 @@ namespace GreenLand.Application.Features.Billing.Reports.Queries.GetBalanceSheet
 /// figure here only reflects activity within *this one fiscal year* -- there is no prior-year
 /// carry-forward once a second fiscal year exists. Correct today (this system only has one fiscal
 /// year of demo data); a real multi-year deployment would need Opening Balances (spec §5) first.</summary>
-public sealed record GetBalanceSheetQuery(Guid FiscalPeriodId) : IQuery<Result<BalanceSheetDto>>, IRequirePermission
+/// <param name="CompanyId">One group company's own statement (spec §47); null for all companies together.</param>
+public sealed record GetBalanceSheetQuery(Guid FiscalPeriodId, Guid? CompanyId = null) : IQuery<Result<BalanceSheetDto>>, IRequirePermission
 {
     public string PermissionCode => "billing:journal-entries:read";
 }

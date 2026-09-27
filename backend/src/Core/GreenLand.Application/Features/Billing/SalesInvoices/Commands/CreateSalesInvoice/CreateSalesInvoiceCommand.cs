@@ -48,7 +48,8 @@ public sealed record CreateSalesInvoiceCommand(
     decimal DiscountValue = 0m,
     string? CurrencyCode = null,
     decimal? ExchangeRate = null,
-    Guid? CompanyId = null)
+    Guid? CompanyId = null,
+    Guid? BranchId = null)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:sales-invoices:write";

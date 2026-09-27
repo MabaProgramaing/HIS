@@ -68,7 +68,9 @@ internal static class PeriodToDateActivity
         return new PeriodResolution(fiscalYear, targetPeriod, postedEntryIds);
     }
 
-    public static async Task<Result?> ComputeAsync(IApplicationDbContext dbContext, Guid fiscalPeriodId, CancellationToken cancellationToken)
+    /// <param name="companyId">One group company's own books (spec §47); null for everything posted.</param>
+    public static async Task<Result?> ComputeAsync(
+        IApplicationDbContext dbContext, Guid fiscalPeriodId, CancellationToken cancellationToken, Guid? companyId = null)
     {
         var resolution = await ResolvePeriodAsync(dbContext, fiscalPeriodId, cancellationToken);
 
@@ -76,7 +78,7 @@ internal static class PeriodToDateActivity
             return null;
 
         var lines = await dbContext.JournalEntryLines.AsNoTracking()
-            .Where(l => resolution.PostedEntryIds.Contains(l.JournalEntryId))
+            .Where(l => resolution.PostedEntryIds.Contains(l.JournalEntryId) && (companyId == null || l.CompanyId == companyId))
             .ToListAsync(cancellationToken);
 
         var totals = lines
@@ -117,7 +119,8 @@ internal static class PeriodToDateActivity
     /// Expense, which must still use <see cref="ComputeAsync"/>'s own fiscal-year-scoped figure
     /// since those reset every year (formally, once <c>CloseFiscalYearCommand</c> posts its real
     /// Closing Journal Entry -- informally, by convention, even before that happens).</summary>
-    public static async Task<Result?> ComputeSinceInceptionAsync(IApplicationDbContext dbContext, Guid fiscalPeriodId, CancellationToken cancellationToken)
+    public static async Task<Result?> ComputeSinceInceptionAsync(
+        IApplicationDbContext dbContext, Guid fiscalPeriodId, CancellationToken cancellationToken, Guid? companyId = null)
     {
         var targetPeriod = await dbContext.FiscalPeriods.AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id == fiscalPeriodId, cancellationToken);
@@ -140,7 +143,7 @@ internal static class PeriodToDateActivity
             .ToListAsync(cancellationToken);
 
         var lines = await dbContext.JournalEntryLines.AsNoTracking()
-            .Where(l => postedEntryIds.Contains(l.JournalEntryId))
+            .Where(l => postedEntryIds.Contains(l.JournalEntryId) && (companyId == null || l.CompanyId == companyId))
             .ToListAsync(cancellationToken);
 
         var totals = lines
@@ -159,7 +162,8 @@ internal static class PeriodToDateActivity
     /// Statement of Changes in Equity's own beginning balance per Equity account) rather than the
     /// hardcoded zero either used before this method existed. Empty when nothing predates
     /// <paramref name="beforeDate"/> at all -- the same zero result those two callers already had.</summary>
-    public static async Task<IReadOnlyList<AccountTotals>> ComputeTotalsBeforeDateAsync(IApplicationDbContext dbContext, DateOnly beforeDate, CancellationToken cancellationToken)
+    public static async Task<IReadOnlyList<AccountTotals>> ComputeTotalsBeforeDateAsync(
+        IApplicationDbContext dbContext, DateOnly beforeDate, CancellationToken cancellationToken, Guid? companyId = null)
     {
         var priorPeriodIds = await dbContext.FiscalPeriods.AsNoTracking()
             .Where(p => p.EndDate < beforeDate)
@@ -179,7 +183,7 @@ internal static class PeriodToDateActivity
             return [];
 
         var lines = await dbContext.JournalEntryLines.AsNoTracking()
-            .Where(l => priorEntryIds.Contains(l.JournalEntryId))
+            .Where(l => priorEntryIds.Contains(l.JournalEntryId) && (companyId == null || l.CompanyId == companyId))
             .ToListAsync(cancellationToken);
 
         return lines

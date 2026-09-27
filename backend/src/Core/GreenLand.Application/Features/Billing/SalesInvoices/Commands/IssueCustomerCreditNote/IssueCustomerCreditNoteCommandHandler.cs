@@ -85,15 +85,15 @@ public sealed class IssueCustomerCreditNoteCommandHandler(IApplicationDbContext 
                 amounts.Accounts, SalesDiscountPosting.Ratios(invoice.Lines), discountAccountId, money.Rounding.Line, money.BaseRounding);
 
             foreach (var (accountId, amount, baseAmount) in revenue.Where(r => r.Amount != 0))
-                journalEntry.AddLine(JournalEntryLine.Create(accountId, amount, 0m, code, rate, baseAmount, 0m, companyId: invoice.CompanyId));
+                journalEntry.AddLine(JournalEntryLine.Create(accountId, amount, 0m, code, rate, baseAmount, 0m, companyId: invoice.CompanyId, branchId: invoice.BranchId));
 
             if (discount != 0)
-                journalEntry.AddLine(JournalEntryLine.Create(discountAccountId!.Value, 0m, discount, code, rate, 0m, discountBase, "Sales discount", companyId: invoice.CompanyId));
+                journalEntry.AddLine(JournalEntryLine.Create(discountAccountId!.Value, 0m, discount, code, rate, 0m, discountBase, "Sales discount", companyId: invoice.CompanyId, branchId: invoice.BranchId));
 
             foreach (var (taxAccountId, amount, baseAmount) in amounts.TaxAccounts)
-                journalEntry.AddLine(JournalEntryLine.Create(taxAccountId, amount, 0m, code, rate, baseAmount, 0m, companyId: invoice.CompanyId));
+                journalEntry.AddLine(JournalEntryLine.Create(taxAccountId, amount, 0m, code, rate, baseAmount, 0m, companyId: invoice.CompanyId, branchId: invoice.BranchId));
 
-            journalEntry.AddLine(JournalEntryLine.Create(invoice.ReceivableAccountId, 0m, request.Amount, code, rate, 0m, amounts.BaseShare, companyId: invoice.CompanyId));
+            journalEntry.AddLine(JournalEntryLine.Create(invoice.ReceivableAccountId, 0m, request.Amount, code, rate, 0m, amounts.BaseShare, companyId: invoice.CompanyId, branchId: invoice.BranchId));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();

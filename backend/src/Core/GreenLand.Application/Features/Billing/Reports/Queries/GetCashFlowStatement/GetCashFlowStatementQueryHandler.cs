@@ -18,7 +18,7 @@ public sealed class GetCashFlowStatementQueryHandler(IApplicationDbContext dbCon
             return Result.Failure<CashFlowStatementDto>(Error.NotFound("CashFlowStatement.PeriodNotFound", $"Fiscal period '{request.FiscalPeriodId}' was not found."));
 
         var lines = await dbContext.JournalEntryLines.AsNoTracking()
-            .Where(l => resolution.PostedEntryIds.Contains(l.JournalEntryId))
+            .Where(l => resolution.PostedEntryIds.Contains(l.JournalEntryId) && (request.CompanyId == null || l.CompanyId == request.CompanyId))
             .Select(l => new { l.JournalEntryId, l.AccountId, l.BaseCurrencyDebitAmount, l.BaseCurrencyCreditAmount })
             .ToListAsync(cancellationToken);
 
@@ -65,7 +65,7 @@ public sealed class GetCashFlowStatementQueryHandler(IApplicationDbContext dbCon
         // The true cash balance as of the instant before this fiscal year started -- every prior
         // fiscal year's own cash movement, computed the exact same live-derived way as everything
         // else in this handler rather than a stored opening balance (spec §5).
-        var priorTotals = await PeriodToDateActivity.ComputeTotalsBeforeDateAsync(dbContext, resolution.FiscalYear.StartDate, cancellationToken);
+        var priorTotals = await PeriodToDateActivity.ComputeTotalsBeforeDateAsync(dbContext, resolution.FiscalYear.StartDate, cancellationToken, request.CompanyId);
         var priorAccountIds = priorTotals.Select(t => t.AccountId).ToList();
         var priorAccountsById = priorAccountIds.Count == 0
             ? new Dictionary<Guid, Account>()

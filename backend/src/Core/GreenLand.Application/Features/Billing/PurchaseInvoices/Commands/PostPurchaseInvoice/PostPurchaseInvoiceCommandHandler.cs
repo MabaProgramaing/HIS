@@ -134,13 +134,13 @@ public sealed class PostPurchaseInvoiceCommandHandler(IApplicationDbContext dbCo
             var (currency, rate) = (money.Currency.Code, money.Currency.Rate);
 
             foreach (var (accountId, net, baseNet) in amounts.Accounts)
-                journalEntry.AddLine(JournalEntryLine.Create(accountId, net, 0m, currency, rate, baseNet, 0m, companyId: invoice.CompanyId));
+                journalEntry.AddLine(JournalEntryLine.Create(accountId, net, 0m, currency, rate, baseNet, 0m, companyId: invoice.CompanyId, branchId: invoice.BranchId));
 
             if (invoice.TaxTotal > 0)
-                journalEntry.AddLine(JournalEntryLine.Create(invoice.TaxAccountId!.Value, invoice.TaxTotal, 0m, currency, rate, amounts.TaxBase, 0m, companyId: invoice.CompanyId));
+                journalEntry.AddLine(JournalEntryLine.Create(invoice.TaxAccountId!.Value, invoice.TaxTotal, 0m, currency, rate, amounts.TaxBase, 0m, companyId: invoice.CompanyId, branchId: invoice.BranchId));
 
             journalEntry.AddLine(JournalEntryLine.Create(
-                invoice.PayableAccountId, 0m, invoice.Amount, currency, rate, 0m, amounts.DocumentBase, companyId: invoice.CompanyId));
+                invoice.PayableAccountId, 0m, invoice.Amount, currency, rate, 0m, amounts.DocumentBase, companyId: invoice.CompanyId, branchId: invoice.BranchId));
 
             // The pipeline's Budget Control (spec §54) only sees entries someone posts by hand; this one is built here, so
             // without this an invoice could push a budgeted expense account past its budget unchallenged.
@@ -165,7 +165,10 @@ public sealed class PostPurchaseInvoiceCommandHandler(IApplicationDbContext dbCo
         await unitOfWork.Repository<JournalEntry>().AddAsync(journalEntry, cancellationToken);
 
         foreach (var taxTransaction in taxTransactions.Value)
+        {
+            taxTransaction.AssignCompany(invoice.CompanyId);
             await unitOfWork.Repository<TaxTransaction>().AddAsync(taxTransaction, cancellationToken);
+        }
 
         unitOfWork.Repository<PurchaseInvoice>().Update(invoice);
         await unitOfWork.SaveChangesAsync(cancellationToken);

@@ -134,6 +134,9 @@ public sealed class CreatePurchaseInvoiceCommandHandler(IUnitOfWork unitOfWork, 
             return Result.Failure<Guid>(Error.Validation("PurchaseInvoice.InvalidCompany", "The specified company does not exist or is deactivated."));
         }
 
+        if (await Branches.BranchChecks.InvalidAsync(dbContext, request.BranchId, "PurchaseInvoice", cancellationToken) is { } badBranch)
+            return Result.Failure<Guid>(badBranch);
+
         var numbering = await DocumentNumberGenerator.GenerateNextAsync(
             dbContext, NumberingDocumentType.PurchaseInvoice, fiscalPeriod.FiscalYearId, cancellationToken);
 
@@ -159,6 +162,7 @@ public sealed class CreatePurchaseInvoiceCommandHandler(IUnitOfWork unitOfWork, 
                 request.CompanyId);
 
             invoice.SetLines(pricing.Value.Lines, pricing.Value.Discounts);
+            invoice.AssignBranch(request.BranchId);
         }
         catch (ArgumentException ex)
         {

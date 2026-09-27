@@ -14,7 +14,7 @@ public sealed class GetIncomeStatementQueryHandler(IApplicationDbContext dbConte
 {
     public async Task<Result<IncomeStatementDto>> Handle(GetIncomeStatementQuery request, CancellationToken cancellationToken)
     {
-        var activity = await PeriodToDateActivity.ComputeAsync(dbContext, request.FiscalPeriodId, cancellationToken);
+        var activity = await PeriodToDateActivity.ComputeAsync(dbContext, request.FiscalPeriodId, cancellationToken, request.CompanyId);
 
         if (activity is null)
             return Result.Failure<IncomeStatementDto>(Error.NotFound("IncomeStatement.PeriodNotFound", $"Fiscal period '{request.FiscalPeriodId}' was not found."));

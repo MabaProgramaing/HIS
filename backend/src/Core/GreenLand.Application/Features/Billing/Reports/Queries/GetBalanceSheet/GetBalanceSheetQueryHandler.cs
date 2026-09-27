@@ -16,7 +16,7 @@ public sealed class GetBalanceSheetQueryHandler(IApplicationDbContext dbContext)
         // of the fiscal-year boundary, so they need the since-inception figure (the same reasoning
         // behind Cash Flow Statement's own BeginningCash fix), not ComputeAsync's fiscal-year-scoped
         // one, which would otherwise silently reset every account to zero at each fiscal year's start.
-        var sinceInception = await PeriodToDateActivity.ComputeSinceInceptionAsync(dbContext, request.FiscalPeriodId, cancellationToken);
+        var sinceInception = await PeriodToDateActivity.ComputeSinceInceptionAsync(dbContext, request.FiscalPeriodId, cancellationToken, request.CompanyId);
 
         if (sinceInception is null)
             return Result.Failure<BalanceSheetDto>(Error.NotFound("BalanceSheet.PeriodNotFound", $"Fiscal period '{request.FiscalPeriodId}' was not found."));

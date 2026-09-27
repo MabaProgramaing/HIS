@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { BillingExportService } from '../shared/billing-export.service';
+import { Company, CompanyService } from '../shared/company.service';
 import { AppShellLayoutComponent } from '@greenland/his-shared';
 import { CardModule } from 'primeng/card';
 import { SelectModule } from 'primeng/select';
@@ -44,6 +45,10 @@ import { TrialBalanceService } from './trial-balance.service';
             <label class="tb-page__field">
               Fiscal Period
               <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="selectedFiscalPeriodId()" (ngModelChange)="onFiscalPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
+            </label>
+            <label class="tb-page__field">
+              Company
+              <p-select [options]="companies()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="All companies" [ngModel]="companyId()" (ngModelChange)="onCompanyChange($event)" [ngModelOptions]="{ standalone: true }" />
             </label>
           </div>
         </p-card>
@@ -112,13 +117,15 @@ export class TrialBalancePage {
   protected readonly exporter = inject(BillingExportService);
 
   protected exportCsv(): void {
-    this.exporter.download('/billing/reports/trial-balance', { fiscalPeriodId: this.selectedFiscalPeriodId() ?? undefined }, 'trial-balance');
+    this.exporter.download('/billing/reports/trial-balance', { fiscalPeriodId: this.selectedFiscalPeriodId() ?? undefined, companyId: this.companyId() ?? undefined }, 'trial-balance');
   }
 
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
   protected readonly selectedFiscalYearId = signal<string | null>(null);
   protected readonly selectedFiscalPeriodId = signal<string | null>(null);
+  protected readonly companyId = signal<string | null>(null);
+  protected readonly companies = signal<Company[]>([]);
   protected readonly trialBalance = signal<TrialBalance | null>(null);
   protected readonly loading = signal(false);
 
@@ -128,6 +135,7 @@ export class TrialBalancePage {
   });
 
   constructor() {
+    inject(CompanyService).list().subscribe((companies) => this.companies.set(companies));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
   }
 
@@ -143,6 +151,11 @@ export class TrialBalancePage {
     }
   }
 
+  protected onCompanyChange(companyId: string | null): void {
+    this.companyId.set(companyId);
+    this.onFiscalPeriodChange(this.selectedFiscalPeriodId());
+  }
+
   protected onFiscalPeriodChange(fiscalPeriodId: string | null): void {
     this.selectedFiscalPeriodId.set(fiscalPeriodId);
 
@@ -152,7 +165,7 @@ export class TrialBalancePage {
     }
 
     this.loading.set(true);
-    this.trialBalanceService.get(fiscalPeriodId).subscribe({
+    this.trialBalanceService.get(fiscalPeriodId, this.companyId()).subscribe({
       next: (trialBalance) => {
         this.trialBalance.set(trialBalance);
         this.loading.set(false);

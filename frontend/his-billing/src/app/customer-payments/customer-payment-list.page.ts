@@ -23,6 +23,8 @@ import { CurrencyService } from '../currencies/currency.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { CustomerPayment } from './customer-payment.models';
 import { CustomerPaymentService } from './customer-payment.service';
+import { Branch } from '../branches/branch.models';
+import { BranchService } from '../branches/branch.service';
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -148,6 +150,12 @@ interface AllocationRow {
               <input pInputText formControlName="paymentReference" maxlength="64" />
               <span class="cpay-page__hint">The same reference cannot be recorded twice for this customer.</span>
             </label>
+            @if (branches().length > 0) {
+              <label class="cpay-page__field">
+                Branch
+                <p-select formControlName="branchId" [options]="branches()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="(no branch)" />
+              </label>
+            }
             <label class="cpay-page__field">
               <span><p-checkbox formControlName="applyCashRounding" [binary]="true" inputId="cpay-cash-rounding" /> Cash rounding</span>
               <span class="cpay-page__hint">Cash counted in the smallest coin: an invoice within a coin of its balance is settled in full, the difference written off.</span>
@@ -350,6 +358,7 @@ export class CustomerPaymentListPage {
     paymentDate: [today(), [Validators.required, Validators.pattern(ISO_DATE_PATTERN)]],
     cashAccountId: [null as string | null, Validators.required],
     exchangeRate: [null as number | null],
+    branchId: [null as string | null],
     paymentReference: [''],
     applyCashRounding: [false],
     description: [''],
@@ -386,6 +395,7 @@ export class CustomerPaymentListPage {
   });
 
   constructor() {
+    inject(BranchService).list().subscribe((branches) => this.branches.set(branches));
     this.loadPayments();
     this.currencyService.list(false).subscribe((currencies) => this.currencies.set(currencies));
     this.companyService.list(true).subscribe((companies) => this.companies.set(companies));
@@ -402,6 +412,7 @@ export class CustomerPaymentListPage {
 
   protected readonly currencies = signal<Currency[]>([]);
   protected readonly companies = signal<Company[]>([]);
+  protected readonly branches = signal<Branch[]>([]);
   protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
   protected readonly baseCurrencyCode = computed(() => this.currencies().find((c) => c.isBaseCurrency)?.code ?? '');
   /** The foreign currency the checked invoices are in, if any -- the payment moves in their currency. */
@@ -512,6 +523,7 @@ export class CustomerPaymentListPage {
           allocations: selected.map((r) => ({ salesInvoiceId: r.invoice.id, amount: r.amount })),
           paymentReference: value.paymentReference || null,
           exchangeRate: value.exchangeRate ? Number(value.exchangeRate) : null,
+          branchId: value.branchId,
           applyCashRounding: value.applyCashRounding,
         },
         crypto.randomUUID(),

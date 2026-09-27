@@ -27,7 +27,8 @@ internal static class TaxLegRecorder
         Guid FiscalPeriodId,
         Guid TaxAccountId,
         Guid OffsetAccountId,
-        string? Description);
+        string? Description,
+        Guid? CompanyId = null);
 
     public static async Task<Result<(JournalEntry Entry, TaxTransaction Transaction)>> BuildAsync(
         IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider, Request request, CancellationToken cancellationToken)
@@ -93,13 +94,13 @@ internal static class TaxLegRecorder
         {
             if (request.Direction == TaxDirection.Output)
             {
-                journalEntry.AddLine(JournalEntryLine.Create(request.OffsetAccountId, taxAmount, 0m, baseCurrency.Code, 1m, taxAmount, 0m));
-                journalEntry.AddLine(JournalEntryLine.Create(request.TaxAccountId, 0m, taxAmount, baseCurrency.Code, 1m, 0m, taxAmount));
+                journalEntry.AddLine(JournalEntryLine.Create(request.OffsetAccountId, taxAmount, 0m, baseCurrency.Code, 1m, taxAmount, 0m, companyId: request.CompanyId));
+                journalEntry.AddLine(JournalEntryLine.Create(request.TaxAccountId, 0m, taxAmount, baseCurrency.Code, 1m, 0m, taxAmount, companyId: request.CompanyId));
             }
             else
             {
-                journalEntry.AddLine(JournalEntryLine.Create(request.TaxAccountId, taxAmount, 0m, baseCurrency.Code, 1m, taxAmount, 0m));
-                journalEntry.AddLine(JournalEntryLine.Create(request.OffsetAccountId, 0m, taxAmount, baseCurrency.Code, 1m, 0m, taxAmount));
+                journalEntry.AddLine(JournalEntryLine.Create(request.TaxAccountId, taxAmount, 0m, baseCurrency.Code, 1m, taxAmount, 0m, companyId: request.CompanyId));
+                journalEntry.AddLine(JournalEntryLine.Create(request.OffsetAccountId, 0m, taxAmount, baseCurrency.Code, 1m, 0m, taxAmount, companyId: request.CompanyId));
             }
 
             journalEntry.SubmitForApproval();
@@ -109,6 +110,7 @@ internal static class TaxLegRecorder
             var transaction = TaxTransaction.Create(
                 request.TaxCodeId, request.Direction, request.TransactionDate, request.TaxableAmount, taxCode.Rate,
                 request.FiscalPeriodId, journalEntry.Id, request.TaxAccountId, request.Description, taxRounding);
+            transaction.AssignCompany(request.CompanyId);
 
             return Result.Success((journalEntry, transaction));
         }

@@ -564,6 +564,8 @@ public interface IApplicationDbContext
 
     DbSet<Company> Companies { get; }
 
+    DbSet<WarehouseCompany> WarehouseCompanies { get; }
+
     DbSet<Branch> Branches { get; }
 
     DbSet<Department> Departments { get; }

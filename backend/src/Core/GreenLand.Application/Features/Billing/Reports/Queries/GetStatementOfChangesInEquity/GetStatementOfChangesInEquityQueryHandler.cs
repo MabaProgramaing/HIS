@@ -12,7 +12,7 @@ public sealed class GetStatementOfChangesInEquityQueryHandler(IApplicationDbCont
 {
     public async Task<Result<StatementOfChangesInEquityDto>> Handle(GetStatementOfChangesInEquityQuery request, CancellationToken cancellationToken)
     {
-        var activity = await PeriodToDateActivity.ComputeAsync(dbContext, request.FiscalPeriodId, cancellationToken);
+        var activity = await PeriodToDateActivity.ComputeAsync(dbContext, request.FiscalPeriodId, cancellationToken, request.CompanyId);
 
         if (activity is null)
             return Result.Failure<StatementOfChangesInEquityDto>(
@@ -25,7 +25,7 @@ public sealed class GetStatementOfChangesInEquityQueryHandler(IApplicationDbCont
         // that is the entire point of a "changes in equity for the year" statement -- so an account
         // untouched this year but with real prior-year history still gets its correct BeginningBalance
         // (and EndingBalance) even though it contributes no PeriodActivity row-level activity here.
-        var priorTotals = await PeriodToDateActivity.ComputeTotalsBeforeDateAsync(dbContext, activity.FiscalYear.StartDate, cancellationToken);
+        var priorTotals = await PeriodToDateActivity.ComputeTotalsBeforeDateAsync(dbContext, activity.FiscalYear.StartDate, cancellationToken, request.CompanyId);
         var priorTotalsByAccount = priorTotals.ToDictionary(t => t.AccountId);
 
         var accountIds = activity.Totals.Select(t => t.AccountId).Union(priorTotals.Select(t => t.AccountId)).Distinct().ToList();

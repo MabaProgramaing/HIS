@@ -51,5 +51,21 @@ public sealed class CompaniesController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>Every active warehouse with the company whose books its stock is on (spec §47).</summary>
+    [HttpGet("warehouses")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Warehouses(CancellationToken cancellationToken) =>
+        (await sender.Send(new GreenLand.Application.Features.Billing.Companies.ListWarehouseCompaniesQuery(), cancellationToken)).ToActionResult(this);
+
+    /// <summary>Puts a warehouse's stock on a company's books, or on none with null; later inventory postings carry it.</summary>
+    [HttpPut("warehouses/{warehouseId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> AssignWarehouse(Guid warehouseId, [FromBody] AssignWarehouseRequest request, CancellationToken cancellationToken) =>
+        (await sender.Send(new GreenLand.Application.Features.Billing.Companies.AssignWarehouseCompanyCommand(warehouseId, request.CompanyId), cancellationToken)).ToActionResult(this);
+
     public sealed record SetActiveRequest(bool IsActive);
+
+    public sealed record AssignWarehouseRequest(Guid? CompanyId);
 }

@@ -96,6 +96,9 @@ public sealed class RecordSupplierPaymentCommandHandler(IApplicationDbContext db
                 "SupplierPayment.MixedCompanies", "One payment belongs to one company, but these invoices belong to different companies."));
 
         var companyId = companies[0];
+
+        if (await Branches.BranchChecks.InvalidAsync(dbContext, request.BranchId, "SupplierPayment", cancellationToken) is { } badBranch)
+            return Result.Failure<Guid>(badBranch);
         var totalAmount = request.Allocations.Sum(a => a.Amount);
         var cashBase = money.ToBase(totalAmount);
         var baseShares = request.Allocations.ToDictionary(
@@ -150,13 +153,13 @@ public sealed class RecordSupplierPaymentCommandHandler(IApplicationDbContext db
             {
                 var invoice = invoicesById[allocation.PurchaseInvoiceId];
                 journalEntry.AddLine(JournalEntryLine.Create(
-                    invoice.PayableAccountId, allocation.Amount, 0m, money.Currency.Code, invoice.ExchangeRate, baseShares[invoice.Id], 0m, companyId: companyId));
+                    invoice.PayableAccountId, allocation.Amount, 0m, money.Currency.Code, invoice.ExchangeRate, baseShares[invoice.Id], 0m, companyId: companyId, branchId: request.BranchId));
             }
 
             journalEntry.AddLine(JournalEntryLine.Create(
-                request.CashAccountId, 0m, totalAmount, money.Currency.Code, money.Currency.Rate, 0m, cashBase, companyId: companyId));
+                request.CashAccountId, 0m, totalAmount, money.Currency.Code, money.Currency.Rate, 0m, cashBase, companyId: companyId, branchId: request.BranchId));
 
-            DocumentCurrencies.AddExchangeDifference(journalEntry, exchangeDifference, exchangeAccounts, money.BaseCurrency.Code, companyId);
+            DocumentCurrencies.AddExchangeDifference(journalEntry, exchangeDifference, exchangeAccounts, money.BaseCurrency.Code, companyId, request.BranchId);
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();
@@ -167,6 +170,7 @@ public sealed class RecordSupplierPaymentCommandHandler(IApplicationDbContext db
                 request.SupplierId, request.FiscalPeriodId, request.PaymentDate,
                 request.CashAccountId, journalEntry.Id, request.Description, paymentReference: request.PaymentReference,
                 currency: money.Currency, companyId: companyId);
+            payment.AssignBranch(request.BranchId);
 
             foreach (var allocation in request.Allocations)
             {

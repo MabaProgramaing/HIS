@@ -133,12 +133,13 @@ public static class DocumentCurrencies
     /// <summary>Posts a realized exchange difference in the base currency: a gain (positive) credited to the gain
     /// account, a loss debited to the loss account.</summary>
     public static void AddExchangeDifference(
-        JournalEntry journalEntry, decimal gain, (Guid LossAccountId, Guid GainAccountId) accounts, string baseCurrencyCode, Guid? companyId = null)
+        JournalEntry journalEntry, decimal gain, (Guid LossAccountId, Guid GainAccountId) accounts, string baseCurrencyCode, Guid? companyId = null,
+        Guid? branchId = null)
     {
         if (gain > 0)
-            journalEntry.AddLine(JournalEntryLine.Create(accounts.GainAccountId, 0m, gain, baseCurrencyCode, 1m, 0m, gain, "Realized exchange gain", companyId: companyId));
+            journalEntry.AddLine(JournalEntryLine.Create(accounts.GainAccountId, 0m, gain, baseCurrencyCode, 1m, 0m, gain, "Realized exchange gain", companyId: companyId, branchId: branchId));
         else if (gain < 0)
-            journalEntry.AddLine(JournalEntryLine.Create(accounts.LossAccountId, -gain, 0m, baseCurrencyCode, 1m, -gain, 0m, "Realized exchange loss", companyId: companyId));
+            journalEntry.AddLine(JournalEntryLine.Create(accounts.LossAccountId, -gain, 0m, baseCurrencyCode, 1m, -gain, 0m, "Realized exchange loss", companyId: companyId, branchId: branchId));
     }
 
     private static Result<DocumentCurrencyContext> Fail(string code, string message) =>

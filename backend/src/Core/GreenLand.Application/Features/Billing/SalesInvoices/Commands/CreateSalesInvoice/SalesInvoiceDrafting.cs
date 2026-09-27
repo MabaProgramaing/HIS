@@ -127,6 +127,9 @@ internal static class SalesInvoiceDrafting
             return Fail("SalesInvoice.InvalidCompany", "The specified company does not exist or is deactivated.");
         }
 
+        if (await Branches.BranchChecks.InvalidAsync(dbContext, request.BranchId, "SalesInvoice", cancellationToken) is { } badBranch)
+            return Result.Failure<Drafted>(badBranch);
+
         var numbering = await DocumentNumberGenerator.GenerateNextAsync(
             dbContext, NumberingDocumentType.SalesInvoice, fiscalPeriod.FiscalYearId, cancellationToken);
 
@@ -149,6 +152,8 @@ internal static class SalesInvoiceDrafting
                 request.ContractId,
                 currency.Value,
                 request.CompanyId);
+
+            invoice.AssignBranch(request.BranchId);
 
             if (source is not null)
                 invoice.RaiseFrom(source.SalesOrderId, source.DeliveryNoteId);

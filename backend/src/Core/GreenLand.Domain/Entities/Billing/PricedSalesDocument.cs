@@ -21,6 +21,10 @@ public abstract class PricedSalesDocument : AuditableEntity
 
     public string? Description { get; private set; }
 
+    /// <summary>The group company making the sale (spec §47); carried onto the invoice, which books it. Null in a
+    /// single-company setup.</summary>
+    public Guid? CompanyId { get; private set; }
+
     /// <summary>A discount picked for the whole document -- or <see cref="HeaderDiscountType"/> for a manual
     /// one, never both.</summary>
     public Guid? DiscountRuleSetId { get; private set; }
@@ -42,6 +46,14 @@ public abstract class PricedSalesDocument : AuditableEntity
 
     /// <summary>The date discounts and tax rates are matched against.</summary>
     public abstract DateOnly PricingDate { get; }
+
+    public void AssignCompany(Guid? companyId)
+    {
+        if (companyId == Guid.Empty)
+            throw new ArgumentException("Company cannot be an empty id.", nameof(companyId));
+
+        CompanyId = companyId;
+    }
 
     protected void SetParty(Guid customerId, Guid? contractId, Guid? salespersonId, string? description)
     {

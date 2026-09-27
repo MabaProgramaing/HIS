@@ -10,7 +10,8 @@ namespace GreenLand.Application.Features.Billing.Reports.Queries.GetStatementOfC
 /// Sheet's Equity section already shows); Net Income for the period is shown separately rather than
 /// inside one of them, since this system has no period-end closing to actually move it there yet
 /// (spec §116-119) -- the same documented gap Balance Sheet already carries.</summary>
-public sealed record GetStatementOfChangesInEquityQuery(Guid FiscalPeriodId) : IQuery<Result<StatementOfChangesInEquityDto>>, IRequirePermission
+/// <param name="CompanyId">One group company's own statement (spec §47); null for all companies together.</param>
+public sealed record GetStatementOfChangesInEquityQuery(Guid FiscalPeriodId, Guid? CompanyId = null) : IQuery<Result<StatementOfChangesInEquityDto>>, IRequirePermission
 {
     public string PermissionCode => "billing:journal-entries:read";
 }

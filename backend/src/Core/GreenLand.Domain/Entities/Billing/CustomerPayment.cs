@@ -62,6 +62,17 @@ public sealed class CustomerPayment : AuditableEntity
     /// recorded for. Every line the payment, its credit applications and refunds post is tagged with it.</summary>
     public Guid? CompanyId { get; private set; }
 
+    /// <summary>The branch the document was raised at (spec §7); its journal lines carry it. Null when not tracked.</summary>
+    public Guid? BranchId { get; private set; }
+
+    public void AssignBranch(Guid? branchId)
+    {
+        if (branchId == Guid.Empty)
+            throw new ArgumentException("Branch cannot be an empty id.", nameof(branchId));
+
+        BranchId = branchId;
+    }
+
     public string? CurrencyCode { get; private set; }
 
     /// <summary>The rate in force on the payment date, at which the cash side was converted to the base currency.</summary>

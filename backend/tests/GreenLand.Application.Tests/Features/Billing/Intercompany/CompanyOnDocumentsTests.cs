@@ -3,6 +3,9 @@ using GreenLand.Application.Features.Billing.CustomerPayments.Commands.RecordCus
 using GreenLand.Application.Features.Billing.CustomerPayments.Commands.RecordCustomerPayment;
 using GreenLand.Application.Features.Billing.Intercompany;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetArAgingReport;
+using GreenLand.Application.Features.Billing.Reports.Queries.GetIncomeStatement;
+using GreenLand.Application.Features.Billing.Reports.Queries.GetTrialBalance;
+using GreenLand.Application.Features.Billing.Tax.Queries.GetTaxSummary;
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.CreateSalesInvoice;
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.IssueCustomerCreditNote;
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.PostSalesInvoice;
@@ -55,12 +58,12 @@ public class CompanyOnDocumentsTests : IDisposable
 
     public void Dispose() => _fixture.Dispose();
 
-    private async Task<Guid> PostInvoiceAsync(decimal amount, Guid? companyId)
+    private async Task<Guid> PostInvoiceAsync(decimal amount, Guid? companyId, Guid? branchId = null, Guid? taxCodeId = null, Guid? taxAccountId = null)
     {
         var created = await new CreateSalesInvoiceCommandHandler(_fixture.UnitOfWork, _fixture.DbContext).Handle(
             new CreateSalesInvoiceCommand(
-                _customerId, _periodId, Date, _receivable, _revenue, null, null,
-                [new SalesInvoiceLineInput(null, "Consultation", 1m, amount, null, 0m, null, null, null)], CompanyId: companyId),
+                _customerId, _periodId, Date, _receivable, _revenue, taxAccountId, null,
+                [new SalesInvoiceLineInput(null, "Consultation", 1m, amount, null, 0m, null, taxCodeId, null)], CompanyId: companyId, BranchId: branchId),
             CancellationToken.None);
         Assert.True(created.IsSuccess, created.IsFailure ? created.FirstError.Message : null);
         _fixture.DbContext.ChangeTracker.Clear();
@@ -149,6 +152,80 @@ public class CompanyOnDocumentsTests : IDisposable
         var revenue = worksheet.Lines.Single(l => l.AccountId == _revenue);
         Assert.Equal(["HOSP", "LAB", "UNASSIGNED"], worksheet.Columns.Select(c => c.Code));
         Assert.Equal([-200m, -300m, -50m], revenue.Balances);
+    }
+
+    [Fact]
+    public async Task ABranchOnTheInvoiceAndThePayment_IsOnEveryLineTheyPost()
+    {
+        var branch = Branch.Create("AMM", "Amman");
+        _fixture.DbContext.Branches.Add(branch);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var invoiceId = await PostInvoiceAsync(100m, _hospital, branch.Id);
+        var invoice = await _fixture.DbContext.SalesInvoices.AsNoTracking().SingleAsync(i => i.Id == invoiceId);
+        Assert.All(await LinesAsync(invoice.JournalEntryId!.Value), l => Assert.Equal(branch.Id, l.BranchId));
+
+        var paid = await new RecordCustomerPaymentCommandHandler(_fixture.DbContext, _fixture.UnitOfWork, new FakeDateTimeProvider()).Handle(
+            new RecordCustomerPaymentCommand(_customerId, _periodId, Date, _cash, null, [new CustomerPaymentAllocationInput(invoiceId, 100m)], BranchId: branch.Id),
+            CancellationToken.None);
+        Assert.True(paid.IsSuccess, paid.IsFailure ? paid.FirstError.Message : null);
+
+        var payment = await _fixture.DbContext.CustomerPayments.AsNoTracking().SingleAsync(p => p.Id == paid.Value);
+        Assert.Equal(branch.Id, payment.BranchId);
+        Assert.All(await LinesAsync(payment.JournalEntryId), l => Assert.Equal(branch.Id, l.BranchId));
+    }
+
+    [Fact]
+    public async Task AnUnknownBranch_IsRefused()
+    {
+        var created = await new CreateSalesInvoiceCommandHandler(_fixture.UnitOfWork, _fixture.DbContext).Handle(
+            new CreateSalesInvoiceCommand(
+                _customerId, _periodId, Date, _receivable, _revenue, null, null,
+                [new SalesInvoiceLineInput(null, "Consultation", 1m, 10m, null, 0m, null, null, null)], BranchId: Guid.NewGuid()),
+            CancellationToken.None);
+
+        Assert.Equal("SalesInvoice.InvalidBranch", created.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Statements_CanBeDrawnForOneCompany()
+    {
+        await PostInvoiceAsync(300m, _lab);
+        await PostInvoiceAsync(200m, _hospital);
+
+        var labTrialBalance = (await new GetTrialBalanceQueryHandler(_fixture.DbContext).Handle(new GetTrialBalanceQuery(_periodId, _lab), CancellationToken.None)).Value;
+        Assert.Equal(-300m, labTrialBalance.Lines.Single(l => l.AccountId == _revenue).Balance);
+        Assert.Equal(labTrialBalance.TotalDebit, labTrialBalance.TotalCredit);
+
+        var all = (await new GetTrialBalanceQueryHandler(_fixture.DbContext).Handle(new GetTrialBalanceQuery(_periodId), CancellationToken.None)).Value;
+        Assert.Equal(-500m, all.Lines.Single(l => l.AccountId == _revenue).Balance);
+
+        var hospitalIncome = await new GetIncomeStatementQueryHandler(_fixture.DbContext, new FakeCurrentUserService())
+            .Handle(new GetIncomeStatementQuery(_periodId, _hospital), CancellationToken.None);
+        Assert.Equal(200m, hospitalIncome.Value.TotalRevenue);
+    }
+
+    [Fact]
+    public async Task TaxTransactions_BelongToTheInvoicesCompany_AndTheTaxSummaryCanBeDrawnPerCompany()
+    {
+        var vat = TaxCode.Create("VAT10", "VAT", 10m, new DateOnly(2026, 1, 1), null);
+        var vatPayable = Account.Create("2300", "VAT Payable", AccountType.Liability, isPostingAccount: true);
+        _fixture.DbContext.TaxCodes.Add(vat);
+        _fixture.DbContext.Accounts.Add(vatPayable);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        await PostInvoiceAsync(100m, _lab, taxCodeId: vat.Id, taxAccountId: vatPayable.Id);
+        await PostInvoiceAsync(200m, _hospital, taxCodeId: vat.Id, taxAccountId: vatPayable.Id);
+
+        var transactions = await _fixture.DbContext.TaxTransactions.AsNoTracking().ToListAsync();
+        Assert.Equal(10m, transactions.Single(t => t.CompanyId == _lab).TaxAmount);
+
+        var labTax = (await new GetTaxSummaryQueryHandler(_fixture.DbContext).Handle(new GetTaxSummaryQuery(_periodId, _lab), CancellationToken.None)).Value;
+        Assert.Equal(10m, labTax.TotalOutputTax);
+        var allTax = (await new GetTaxSummaryQueryHandler(_fixture.DbContext).Handle(new GetTaxSummaryQuery(_periodId), CancellationToken.None)).Value;
+        Assert.Equal(30m, allTax.TotalOutputTax);
     }
 
     [Fact]

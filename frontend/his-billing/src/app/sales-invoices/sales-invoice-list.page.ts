@@ -40,6 +40,8 @@ import { CustomerCreditNote, SalesInvoice, SalesInvoiceLine, SalesInvoiceStatus 
 import { SalesInvoiceService } from './sales-invoice.service';
 import { CreditBreachService } from '../credit/credit-breach.service';
 import { SalesControlBreachService } from '../sales-controls/sales-control-breach.service';
+import { Branch } from '../branches/branch.models';
+import { BranchService } from '../branches/branch.service';
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -102,6 +104,7 @@ function today(): string {
               <gl-input label="Exchange Rate" type="number" formControlName="exchangeRate" placeholder="(recorded rate on the invoice date)" />
               @if (activeCompanies().length > 0) {
                 <gl-select label="Company" formControlName="companyId" [options]="companyOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="(no company)" />
+                <gl-select label="Branch" formControlName="branchId" [options]="branchOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="(no branch)" />
               }
             </div>
 
@@ -319,6 +322,8 @@ export class SalesInvoiceListPage {
   protected readonly companies = signal<Company[]>([]);
   protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
   protected readonly companyOptions = computed<PickerOption[]>(() => this.activeCompanies().map((c) => ({ id: c.id, label: `${c.code} -- ${c.name}` })));
+  private readonly branches = signal<Branch[]>([]);
+  protected readonly branchOptions = computed<PickerOption[]>(() => this.branches().map((b) => ({ id: b.id, label: `${b.code} -- ${b.name}` })));
   private readonly selectedCustomerId = signal<string | null>(null);
   protected readonly accounts = signal<Account[]>([]);
   protected readonly salespeople = signal<Salesperson[]>([]);
@@ -373,12 +378,14 @@ export class SalesInvoiceListPage {
     contractId: [null as string | null],
     currencyCode: [null as string | null],
     companyId: [null as string | null],
+    branchId: [null as string | null],
     exchangeRate: [null as number | null, Validators.min(0.00000001)],
     lines: new FormArray([createInvoiceLineForm()], Validators.minLength(1)),
     invoiceDiscount: createInvoiceDiscountForm(),
   });
 
   constructor() {
+    inject(BranchService).list().subscribe((branches) => this.branches.set(branches));
     this.loadInvoices();
     this.customerService.list(false).subscribe((customers) => this.customers.set(customers));
     this.currencyService.list(false).subscribe((currencies) => this.currencies.set(currencies));
@@ -504,6 +511,7 @@ export class SalesInvoiceListPage {
           currencyCode: value.currencyCode,
           exchangeRate: value.exchangeRate ? Number(value.exchangeRate) : null,
           companyId: value.companyId,
+          branchId: value.branchId,
           ...toInvoiceDiscountRequest(value.invoiceDiscount),
           lines: value.lines.map((line) => {
             const { accountId, ...request } = toInvoiceLineRequest(line);

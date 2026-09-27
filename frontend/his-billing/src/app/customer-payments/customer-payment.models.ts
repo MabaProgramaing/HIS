@@ -47,6 +47,8 @@ export interface RecordCustomerPaymentRequest {
   paymentReference: string | null;
   /** The payment-date rate entered by hand; null takes the recorded rate. Only meaningful for foreign-currency invoices. */
   exchangeRate: number | null;
+  /** The branch the payment was taken at; its journal lines carry it. */
+  branchId?: string | null;
   /** Cash counted in the smallest coin in use: settle each invoice in full when within a coin of its balance. */
   applyCashRounding?: boolean;
 }

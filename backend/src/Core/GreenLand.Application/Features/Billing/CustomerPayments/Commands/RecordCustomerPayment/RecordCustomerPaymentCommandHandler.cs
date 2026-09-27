@@ -109,6 +109,9 @@ public sealed class RecordCustomerPaymentCommandHandler(IApplicationDbContext db
                 "CustomerPayment.MixedCompanies", "One payment belongs to one company, but these invoices belong to different companies."));
 
         var companyId = companies[0];
+
+        if (await Branches.BranchChecks.InvalidAsync(dbContext, request.BranchId, "CustomerPayment", cancellationToken) is { } badBranch)
+            return Result.Failure<Guid>(badBranch);
         var totalAmount = request.Allocations.Sum(a => a.Amount);
         var cashBase = money.ToBase(totalAmount);
         var baseShares = request.Allocations.ToDictionary(
@@ -178,23 +181,23 @@ public sealed class RecordCustomerPaymentCommandHandler(IApplicationDbContext db
         try
         {
             journalEntry.AddLine(JournalEntryLine.Create(
-                request.CashAccountId, totalAmount, 0m, money.Currency.Code, money.Currency.Rate, cashBase, 0m, companyId: companyId));
+                request.CashAccountId, totalAmount, 0m, money.Currency.Code, money.Currency.Rate, cashBase, 0m, companyId: companyId, branchId: request.BranchId));
 
             foreach (var allocation in request.Allocations)
             {
                 var invoice = invoicesById[allocation.SalesInvoiceId];
                 journalEntry.AddLine(JournalEntryLine.Create(
-                    invoice.ReceivableAccountId, 0m, settled[invoice.Id], money.Currency.Code, invoice.ExchangeRate, 0m, baseShares[invoice.Id], companyId: companyId));
+                    invoice.ReceivableAccountId, 0m, settled[invoice.Id], money.Currency.Code, invoice.ExchangeRate, 0m, baseShares[invoice.Id], companyId: companyId, branchId: request.BranchId));
             }
 
             if (rounding > 0)
                 journalEntry.AddLine(JournalEntryLine.Create(
-                    roundingAccounts.LossAccountId, rounding, 0m, money.Currency.Code, money.Currency.Rate, roundingBase, 0m, "Cash rounding", companyId: companyId));
+                    roundingAccounts.LossAccountId, rounding, 0m, money.Currency.Code, money.Currency.Rate, roundingBase, 0m, "Cash rounding", companyId: companyId, branchId: request.BranchId));
             else if (rounding < 0)
                 journalEntry.AddLine(JournalEntryLine.Create(
-                    roundingAccounts.GainAccountId, 0m, -rounding, money.Currency.Code, money.Currency.Rate, 0m, -roundingBase, "Cash rounding", companyId: companyId));
+                    roundingAccounts.GainAccountId, 0m, -rounding, money.Currency.Code, money.Currency.Rate, 0m, -roundingBase, "Cash rounding", companyId: companyId, branchId: request.BranchId));
 
-            DocumentCurrencies.AddExchangeDifference(journalEntry, exchangeDifference, exchangeAccounts, money.BaseCurrency.Code, companyId);
+            DocumentCurrencies.AddExchangeDifference(journalEntry, exchangeDifference, exchangeAccounts, money.BaseCurrency.Code, companyId, request.BranchId);
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();
@@ -205,6 +208,7 @@ public sealed class RecordCustomerPaymentCommandHandler(IApplicationDbContext db
                 request.CustomerId, request.FiscalPeriodId, request.PaymentDate,
                 request.CashAccountId, journalEntry.Id, request.Description, paymentReference: request.PaymentReference,
                 currency: money.Currency, companyId: companyId);
+            payment.AssignBranch(request.BranchId);
 
             foreach (var allocation in request.Allocations)
             {

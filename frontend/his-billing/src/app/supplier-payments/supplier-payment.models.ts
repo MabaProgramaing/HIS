@@ -47,6 +47,8 @@ export interface RecordSupplierPaymentRequest {
   paymentReference: string | null;
   /** The payment-date rate entered by hand; null takes the recorded rate. Only meaningful for foreign-currency invoices. */
   exchangeRate: number | null;
+  /** The branch the payment was taken at; its journal lines carry it. */
+  branchId?: string | null;
 }
 
 export interface CancelSupplierPaymentRequest {

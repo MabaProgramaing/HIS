@@ -13,7 +13,8 @@ public sealed record RecordSupplierAdvanceCommand(
     decimal Amount,
     string? Description,
     string? PaymentReference = null,
-    Guid? CompanyId = null)
+    Guid? CompanyId = null,
+    Guid? BranchId = null)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:supplier-payments:write";

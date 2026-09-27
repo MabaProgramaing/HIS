@@ -116,6 +116,28 @@ public class InventoryCostToJournalHandlerTests : IDisposable
             Assert.Single(entry.Lines, l => l.CreditAmount > 0).AccountId);
     }
 
+    /// <summary>Stock is on the books of the company that owns its warehouse (spec §47).</summary>
+    [Fact]
+    public async Task AMovementInACompanysWarehouse_IsPostedToThatCompany()
+    {
+        MapAccounts();
+        var company = Company.Create("LAB", "GreenLand Labs");
+        var warehouse = Warehouse.Create("WH-LAB", "Lab store");
+        _fixture.DbContext.Companies.Add(company);
+        _fixture.DbContext.Warehouses.Add(warehouse);
+        _fixture.DbContext.WarehouseCompanies.Add(WarehouseCompany.Create(warehouse.Id, company.Id));
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var movement = CostEvent(InventoryCostDirection.Issued, 2m, 5m, transactionType: InventoryTransactionType.Issue);
+        ((IDictionary<string, string>)movement.Event.Payload)["warehouseId"] = warehouse.Id.ToString();
+
+        await CreateHandler().Handle(movement, CancellationToken.None);
+
+        var entry = Assert.Single(_sender.JournalEntries);
+        Assert.All(entry.Lines, l => Assert.Equal(company.Id, l.CompanyId));
+    }
+
     /// <summary>A sale's shipment is cost of goods sold, not consumption -- when a COGS account is mapped.</summary>
     [Fact]
     public async Task SalesDelivery_IsCostOfGoodsSold_WhenMapped()

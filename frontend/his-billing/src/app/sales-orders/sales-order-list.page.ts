@@ -25,6 +25,7 @@ import { ISO_DATE_PATTERN, SalesDocumentLookups, today } from './sales-document-
 import { SalesOrderService } from './sales-order.service';
 import { CreditBreachService } from '../credit/credit-breach.service';
 import { SalesControlBreachService } from '../sales-controls/sales-control-breach.service';
+import { CompanyService } from '../shared/company.service';
 
 const FULFILLING: SalesOrderStatus[] = ['Confirmed', 'Reserved', 'PartiallyDelivered'];
 
@@ -71,6 +72,9 @@ const FULFILLING: SalesOrderStatus[] = ['Confirmed', 'Reserved', 'PartiallyDeliv
           <form [formGroup]="form" (ngSubmit)="save()" class="inv-page__form">
             <div class="inv-page__row">
               <gl-select label="Customer" [required]="true" formControlName="customerId" [options]="lookups.customerOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" placeholder="Select customer..." />
+              @if (companyOptions().length > 0) {
+                <gl-select label="Company" formControlName="companyId" [options]="companyOptions()" optionLabel="label" optionValue="id" [showClear]="true" placeholder="(the warehouse's company)" />
+              }
               <gl-input label="Order Date" type="date" [required]="true" formControlName="orderDate" />
               <gl-input label="Requested Delivery" type="date" formControlName="requestedDeliveryDate" />
             </div>
@@ -226,6 +230,7 @@ export class SalesOrderListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
   protected readonly lookups = inject(SalesDocumentLookups);
+  protected readonly companyOptions = signal<{ id: string; label: string }[]>([]);
   private readonly priceListService = inject(PriceListService);
   protected readonly priceLists = signal<PriceList[]>([]);
   protected readonly priceListId = signal<string | null>(null);
@@ -249,6 +254,7 @@ export class SalesOrderListPage {
 
   protected readonly form = this.formBuilder.nonNullable.group({
     customerId: [null as string | null, Validators.required],
+    companyId: [null as string | null],
     orderDate: [today(), [Validators.required, Validators.pattern(ISO_DATE_PATTERN)]],
     requestedDeliveryDate: [''],
     warehouseId: [null as string | null],
@@ -260,6 +266,7 @@ export class SalesOrderListPage {
   });
 
   constructor() {
+    inject(CompanyService).list().subscribe((companies) => this.companyOptions.set(companies.map((c) => ({ id: c.id, label: `${c.code} -- ${c.name}` }))));
     this.priceListService.list(false).subscribe((lists) => this.priceLists.set(lists));
     this.load();
 
@@ -354,6 +361,7 @@ export class SalesOrderListPage {
       .createOrder(
         {
           customerId: value.customerId,
+          companyId: value.companyId,
           orderDate: value.orderDate,
           requestedDeliveryDate: value.requestedDeliveryDate || null,
           warehouseId: value.warehouseId,

@@ -42,7 +42,7 @@ public sealed class RecordTaxGroupTransactionCommandHandler(IApplicationDbContex
                 dbContext, dateTimeProvider,
                 new TaxLegRecorder.Request(
                     member.TaxCodeId, request.Direction, request.TransactionDate, taxableBase,
-                    request.FiscalPeriodId, accountByTaxCode[member.TaxCodeId], request.OffsetAccountId, request.Description),
+                    request.FiscalPeriodId, accountByTaxCode[member.TaxCodeId], request.OffsetAccountId, request.Description, request.CompanyId),
                 cancellationToken);
 
             if (built.IsFailure)

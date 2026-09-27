@@ -7,7 +7,8 @@ import { IncomeStatement } from './income-statement.models';
 export class IncomeStatementService {
   private readonly apiClient = inject(ApiClient);
 
-  get(fiscalPeriodId: string): Observable<IncomeStatement> {
-    return this.apiClient.get<IncomeStatement>('/billing/reports/income-statement', { fiscalPeriodId });
+  /** One company's statement when <code>companyId</code> is given (spec §47); all companies together otherwise. */
+  get(fiscalPeriodId: string, companyId: string | null = null): Observable<IncomeStatement> {
+    return this.apiClient.get<IncomeStatement>('/billing/reports/income-statement', { fiscalPeriodId, companyId: companyId ?? undefined });
   }
 }

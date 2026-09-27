@@ -82,6 +82,7 @@ export interface PurchaseInvoice {
   baseBalance: number | null;
   /** The group company whose books the invoice belongs to; null in a single-company setup. */
   companyId: string | null;
+  branchId?: string | null;
 }
 
 /** How a linked invoice reconciles with what was ordered, accepted and invoiced (spec §21). */
@@ -128,6 +129,8 @@ export interface CreatePurchaseInvoiceRequest extends InvoiceDiscountRequest {
   exchangeRate: number | null;
   /** The group company whose books the invoice belongs to; null in a single-company setup. */
   companyId: string | null;
+  /** The branch the invoice is raised at; its journal lines carry it. */
+  branchId?: string | null;
 }
 
 export interface IssueSupplierDebitNoteRequest {

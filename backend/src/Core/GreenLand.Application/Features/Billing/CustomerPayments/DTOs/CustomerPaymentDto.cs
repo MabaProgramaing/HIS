@@ -22,4 +22,5 @@ public sealed record CustomerPaymentDto(
     string? CurrencyCode = null,
     decimal ExchangeRate = 1m,
     decimal RealizedExchangeDifference = 0m,
-    Guid? CompanyId = null);
+    Guid? CompanyId = null,
+    Guid? BranchId = null);

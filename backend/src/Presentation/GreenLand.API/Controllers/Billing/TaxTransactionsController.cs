@@ -61,9 +61,9 @@ public sealed class TaxTransactionsController(ISender sender) : ControllerBase
     [HttpGet("summary")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
-    public async Task<IActionResult> Summary([FromQuery] Guid fiscalPeriodId, CancellationToken cancellationToken)
+    public async Task<IActionResult> Summary([FromQuery] Guid fiscalPeriodId, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new GetTaxSummaryQuery(fiscalPeriodId), cancellationToken);
+        var result = await sender.Send(new GetTaxSummaryQuery(fiscalPeriodId, companyId), cancellationToken);
         return result.ToActionResult(this);
     }
 

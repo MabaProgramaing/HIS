@@ -565,6 +565,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<Company> Companies => Set<Company>();
 
+    public DbSet<WarehouseCompany> WarehouseCompanies => Set<WarehouseCompany>();
+
     public DbSet<Branch> Branches => Set<Branch>();
 
     public DbSet<Department> Departments => Set<Department>();

@@ -35,8 +35,12 @@ public sealed class RunCurrencyRevaluationCommandHandler(IApplicationDbContext d
         if (lossAccount is null || !lossAccount.IsActive || !lossAccount.IsPostingAccount)
             return Result.Failure<Guid>(Error.Validation("CurrencyRevaluation.InvalidLossAccount", "The specified loss account does not exist, is inactive, or is not a posting account."));
 
+        if (request.CompanyId is { } companyId && !await dbContext.Companies.AsNoTracking().AnyAsync(c => c.Id == companyId && c.IsActive, cancellationToken))
+            return Result.Failure<Guid>(Error.Validation("CurrencyRevaluation.InvalidCompany", "The specified company does not exist or is deactivated."));
+
         var alreadyRun = await dbContext.CurrencyRevaluationEntries.AsNoTracking()
-            .AnyAsync(e => e.AccountId == request.AccountId && e.CurrencyCode == currencyCode && e.PeriodEndDate == request.PeriodEndDate, cancellationToken);
+            .AnyAsync(e => e.AccountId == request.AccountId && e.CurrencyCode == currencyCode && e.PeriodEndDate == request.PeriodEndDate
+                && e.CompanyId == request.CompanyId, cancellationToken);
 
         if (alreadyRun)
             return Result.Failure<Guid>(Error.Conflict("CurrencyRevaluation.AlreadyRun", $"'{account.Code}' has already been revalued in {currencyCode} for {request.PeriodEndDate}."));
@@ -62,7 +66,8 @@ public sealed class RunCurrencyRevaluationCommandHandler(IApplicationDbContext d
             .ToListAsync(cancellationToken);
 
         var foreignLines = await dbContext.JournalEntryLines.AsNoTracking()
-            .Where(l => relevantEntryIds.Contains(l.JournalEntryId) && l.AccountId == request.AccountId && l.CurrencyCode == currencyCode)
+            .Where(l => relevantEntryIds.Contains(l.JournalEntryId) && l.AccountId == request.AccountId && l.CurrencyCode == currencyCode
+                && (request.CompanyId == null || l.CompanyId == request.CompanyId))
             .Select(l => new { l.DebitAmount, l.CreditAmount, l.BaseCurrencyDebitAmount, l.BaseCurrencyCreditAmount })
             .ToListAsync(cancellationToken);
 
@@ -73,7 +78,8 @@ public sealed class RunCurrencyRevaluationCommandHandler(IApplicationDbContext d
         var bookedFromRealTransactions = foreignLines.Sum(l => l.BaseCurrencyDebitAmount) - foreignLines.Sum(l => l.BaseCurrencyCreditAmount);
 
         var priorAdjustments = await dbContext.CurrencyRevaluationEntries.AsNoTracking()
-            .Where(e => e.AccountId == request.AccountId && e.CurrencyCode == currencyCode && e.PeriodEndDate <= request.PeriodEndDate)
+            .Where(e => e.AccountId == request.AccountId && e.CurrencyCode == currencyCode && e.PeriodEndDate <= request.PeriodEndDate
+                && (request.CompanyId == null || e.CompanyId == request.CompanyId))
             .SumAsync(e => e.AdjustmentAmount, cancellationToken);
 
         var currentBookedBase = bookedFromRealTransactions + priorAdjustments;
@@ -115,13 +121,13 @@ public sealed class RunCurrencyRevaluationCommandHandler(IApplicationDbContext d
         {
             if (isGain)
             {
-                journalEntry.AddLine(JournalEntryLine.Create(account.Id, amount, 0m, baseCurrency.Code, 1m, amount, 0m));
-                journalEntry.AddLine(JournalEntryLine.Create(gainAccount.Id, 0m, amount, baseCurrency.Code, 1m, 0m, amount));
+                journalEntry.AddLine(JournalEntryLine.Create(account.Id, amount, 0m, baseCurrency.Code, 1m, amount, 0m, companyId: request.CompanyId));
+                journalEntry.AddLine(JournalEntryLine.Create(gainAccount.Id, 0m, amount, baseCurrency.Code, 1m, 0m, amount, companyId: request.CompanyId));
             }
             else
             {
-                journalEntry.AddLine(JournalEntryLine.Create(lossAccount.Id, amount, 0m, baseCurrency.Code, 1m, amount, 0m));
-                journalEntry.AddLine(JournalEntryLine.Create(account.Id, 0m, amount, baseCurrency.Code, 1m, 0m, amount));
+                journalEntry.AddLine(JournalEntryLine.Create(lossAccount.Id, amount, 0m, baseCurrency.Code, 1m, amount, 0m, companyId: request.CompanyId));
+                journalEntry.AddLine(JournalEntryLine.Create(account.Id, 0m, amount, baseCurrency.Code, 1m, 0m, amount, companyId: request.CompanyId));
             }
 
             journalEntry.SubmitForApproval();
@@ -138,6 +144,7 @@ public sealed class RunCurrencyRevaluationCommandHandler(IApplicationDbContext d
         }
 
         var entry = CurrencyRevaluationEntry.Create(account.Id, currencyCode, request.PeriodEndDate, foreignBalance, rate.Value, adjustment, journalEntry.Id);
+        entry.AssignCompany(request.CompanyId);
 
         await unitOfWork.Repository<JournalEntry>().AddAsync(journalEntry, cancellationToken);
         await unitOfWork.Repository<CurrencyRevaluationEntry>().AddAsync(entry, cancellationToken);

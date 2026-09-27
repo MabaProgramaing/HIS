@@ -19,6 +19,8 @@ public sealed class SupplierPaymentConfiguration : IEntityTypeConfiguration<Supp
         builder.Property(p => p.UnappliedAmount).HasPrecision(18, 4).IsRequired();
         builder.Property(p => p.CurrencyCode).HasMaxLength(3);
         builder.HasOne<Company>().WithMany().HasForeignKey(p => p.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Branch>().WithMany().HasForeignKey(p => p.BranchId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(p => p.BranchId);
         builder.HasIndex(p => p.CompanyId);
         builder.Property(p => p.ExchangeRate).HasPrecision(18, 8).IsRequired().HasDefaultValue(1m);
         builder.Property(p => p.ExchangeRateSource).HasConversion<string>().HasMaxLength(32);

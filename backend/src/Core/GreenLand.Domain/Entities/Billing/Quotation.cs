@@ -214,6 +214,7 @@ public sealed class Quotation : PricedSalesDocument
         next.Number = Number;
         next.Revision = Revision + 1;
         next.PreviousRevisionId = Id;
+        next.AssignCompany(CompanyId);
 
         Status = QuotationStatus.Superseded;
 

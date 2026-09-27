@@ -13,7 +13,7 @@ import { AccountService } from '../accounts/account.service';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
-import { Company, CompanyService } from '../shared/company.service';
+import { Company, CompanyService, WarehouseCompany } from '../shared/company.service';
 
 type TransactionType = 'Sale' | 'Service' | 'CostRecharge' | 'Loan' | 'Settlement';
 type TransactionStatus = 'Draft' | 'Posted' | 'Voided' | 'Cancelled';
@@ -235,6 +235,26 @@ function today(): string {
           }
         </p-card>
 
+        @if (warehouses().length > 0 && companies().length > 0) {
+          <p-card header="Warehouse Companies">
+            <p class="ic-page__subtitle">Which company's books each warehouse's stock is on. Receipts, issues and adjustments posted for the warehouse carry that company, and sales shipping from it must belong to it.</p>
+            <p-table [value]="warehouses()" styleClass="billing-table">
+              <ng-template #header>
+                <tr><th>Warehouse</th><th>Company</th></tr>
+              </ng-template>
+              <ng-template #body let-w>
+                <tr>
+                  <td>{{ w.warehouseCode }} -- {{ w.warehouseName }}</td>
+                  <td>
+                    <p-select [options]="activeCompanies()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="(no company)"
+                      [ngModel]="w.companyId" (ngModelChange)="assignWarehouse(w, $event)" [disabled]="!canManageCompanies()" [ariaLabel]="'Company of ' + w.warehouseCode" />
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          </p-card>
+        }
+
         @if (reconciliation(); as rec) {
           <p-card header="Intercompany Reconciliation">
             <p class="ic-page__subtitle">Each pair's two sides must cancel: what one company's books say it is owed, the other's must say it owes.</p>
@@ -340,6 +360,7 @@ export class IntercompanyPage {
   private readonly api = inject(ApiClient);
   private readonly toast = inject(ToastService);
   private readonly auth = inject(AuthService);
+  private readonly companyService = inject(CompanyService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly accountService = inject(AccountService);
   private readonly fiscalYearService = inject(FiscalYearService);
@@ -347,6 +368,7 @@ export class IntercompanyPage {
 
   protected readonly types = TYPES;
   protected readonly companies = signal<Company[]>([]);
+  protected readonly warehouses = signal<WarehouseCompany[]>([]);
   protected readonly accounts = signal<Account[]>([]);
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly periods = signal<FiscalPeriod[]>([]);
@@ -402,6 +424,7 @@ export class IntercompanyPage {
     this.form.valueChanges.subscribe(() => this.formValue.set(this.form.getRawValue()));
     this.form.controls.type.valueChanges.subscribe(() => this.form.patchValue({ fromAccountId: null, toAccountId: null }));
     inject(CompanyService).list(true).subscribe((companies) => this.companies.set(companies));
+    this.loadWarehouses();
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
     this.loadTransactions();
@@ -543,5 +566,26 @@ export class IntercompanyPage {
 
   private has(code: string): boolean {
     return this.auth.currentUser()?.permissions.includes(code) ?? false;
+  }
+
+  protected canManageCompanies(): boolean {
+    return this.auth.currentUser()?.permissions.includes('billing:companies:write') ?? false;
+  }
+
+  protected assignWarehouse(w: WarehouseCompany, companyId: string | null): void {
+    this.companyService.assignWarehouse(w.warehouseId, companyId).subscribe({
+      next: () => {
+        this.toast.success(`${w.warehouseCode} now ${companyId ? 'belongs to ' + (this.companies().find((c) => c.id === companyId)?.code ?? '') : 'has no company'}.`);
+        this.loadWarehouses();
+      },
+      error: (err) => {
+        this.toast.error(err?.error?.detail ?? 'Failed to assign the warehouse.');
+        this.loadWarehouses();
+      },
+    });
+  }
+
+  private loadWarehouses(): void {
+    this.companyService.warehouses().subscribe({ next: (w) => this.warehouses.set(w), error: () => this.warehouses.set([]) });
   }
 }

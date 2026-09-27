@@ -422,6 +422,45 @@ public class OrderToCashTests : IDisposable
         Assert.Null(note.SalesInvoiceId);
     }
 
+    // ---- company ---------------------------------------------------------------------------------------
+
+    /// <summary>An order takes the company that owns its warehouse, and the invoice raised from it books there too.</summary>
+    [Fact]
+    public async Task AnOrder_TakesItsWarehousesCompany_AndItsInvoiceBooksThere()
+    {
+        var company = Company.Create("LAB", "GreenLand Labs");
+        _fixture.DbContext.Companies.Add(company);
+        _fixture.DbContext.WarehouseCompanies.Add(WarehouseCompany.Create(_warehouseId, company.Id));
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        await StockOnHandAsync(25m);
+        var orderId = await ConfirmedOrderAsync();
+        Assert.Equal(company.Id, (await OrderAsync(orderId)).CompanyId);
+
+        var noteId = await DeliverAsync(orderId);
+        var invoiced = await new CreateInvoiceFromDeliveryCommandHandler(_fixture.UnitOfWork, _fixture.DbContext)
+            .Handle(new CreateInvoiceFromDeliveryCommand(noteId, _fiscalPeriodId, Day), CancellationToken.None);
+        Assert.True(invoiced.IsSuccess, invoiced.IsFailure ? invoiced.FirstError.Message : null);
+        Assert.Equal(company.Id, (await InvoiceAsync(invoiced.Value)).CompanyId);
+    }
+
+    [Fact]
+    public async Task AnOrderForOneCompany_ShippingFromAnothersWarehouse_IsRefused()
+    {
+        var lab = Company.Create("LAB", "GreenLand Labs");
+        var hospital = Company.Create("HOSP", "GreenLand Hospital");
+        _fixture.DbContext.Companies.AddRange(lab, hospital);
+        _fixture.DbContext.WarehouseCompanies.Add(WarehouseCompany.Create(_warehouseId, lab.Id));
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var created = await new CreateSalesOrderCommandHandler(_fixture.UnitOfWork, _fixture.DbContext).Handle(
+            new CreateSalesOrderCommand(_customerId, Day, _warehouseId, null, Lines(), CompanyId: hospital.Id), CancellationToken.None);
+
+        Assert.Equal("SalesOrder.WarehouseOfAnotherCompany", created.FirstError.Code);
+    }
+
     // ---- voids and returns ---------------------------------------------------------------------------
 
     /// <summary>Receives stock at a known cost, so deliveries and returns carry it.</summary>

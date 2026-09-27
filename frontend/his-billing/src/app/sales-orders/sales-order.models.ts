@@ -59,6 +59,8 @@ export interface Quotation {
 }
 
 export interface CreateQuotationRequest extends InvoiceDiscountRequest {
+  /** The group company making the sale (spec §47). */
+  companyId?: string | null;
   customerId: string;
   quotationDate: string;
   validUntil: string;
@@ -114,6 +116,8 @@ export interface SalesOrder {
 }
 
 export interface CreateSalesOrderRequest extends InvoiceDiscountRequest {
+  /** The group company making the sale (spec §47). */
+  companyId?: string | null;
   customerId: string;
   orderDate: string;
   warehouseId: string | null;

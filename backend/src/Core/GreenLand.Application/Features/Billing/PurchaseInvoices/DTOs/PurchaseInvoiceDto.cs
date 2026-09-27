@@ -68,4 +68,5 @@ public sealed record PurchaseInvoiceDto(
     decimal? BaseAmount = null,
     decimal? BaseBalance = null,
     Guid? CompanyId = null,
-    Guid? LandedCostAllocationId = null);
+    Guid? LandedCostAllocationId = null,
+    Guid? BranchId = null);

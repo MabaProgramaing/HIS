@@ -25,7 +25,8 @@ public sealed record RecordCustomerPaymentCommand(
     IReadOnlyList<CustomerPaymentAllocationInput> Allocations,
     string? PaymentReference = null,
     decimal? ExchangeRate = null,
-    bool ApplyCashRounding = false)
+    bool ApplyCashRounding = false,
+    Guid? BranchId = null)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:customer-payments:write";

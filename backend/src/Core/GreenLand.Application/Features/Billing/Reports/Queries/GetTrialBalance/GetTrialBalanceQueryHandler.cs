@@ -18,7 +18,7 @@ public sealed class GetTrialBalanceQueryHandler(IApplicationDbContext dbContext)
         // Since-inception is what makes each account's own reported balance real too, the same
         // reasoning as Balance Sheet's own fix, just applied uniformly here instead of only to the
         // permanent accounts.
-        var activity = await PeriodToDateActivity.ComputeSinceInceptionAsync(dbContext, request.FiscalPeriodId, cancellationToken);
+        var activity = await PeriodToDateActivity.ComputeSinceInceptionAsync(dbContext, request.FiscalPeriodId, cancellationToken, request.CompanyId);
 
         if (activity is null)
             return Result.Failure<TrialBalanceDto>(Error.NotFound("TrialBalance.PeriodNotFound", $"Fiscal period '{request.FiscalPeriodId}' was not found."));

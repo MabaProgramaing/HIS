@@ -25,7 +25,8 @@ public sealed record RecordTaxGroupTransactionCommand(
     Guid FiscalPeriodId,
     IReadOnlyList<TaxGroupMemberAccount> MemberAccounts,
     Guid OffsetAccountId,
-    string? Description)
+    string? Description,
+    Guid? CompanyId = null)
     : ICommand<Result<IReadOnlyList<Guid>>>, IRequirePermission
 {
     public string PermissionCode => "billing:tax-transactions:write";

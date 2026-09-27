@@ -69,7 +69,7 @@ public sealed class ListSalesInvoicesQueryHandler(IApplicationDbContext dbContex
                 linesByInvoice.GetValueOrDefault(i.Id) ?? [],
                 i.ContractId, i.DiscountRuleSetId, codes.SetCode(i.DiscountRuleSetId), i.HeaderDiscountType, i.HeaderDiscountValue,
                 i.CurrencyCode, i.ExchangeRate, i.ExchangeRateDate, i.ExchangeRateSource,
-                i.JournalEntryId is null ? null : i.BaseAmount, i.JournalEntryId is null ? null : i.BaseBalance, i.CompanyId);
+                i.JournalEntryId is null ? null : i.BaseAmount, i.JournalEntryId is null ? null : i.BaseBalance, i.CompanyId, i.BranchId);
         }).ToList();
 
         return Result.Success<IReadOnlyList<SalesInvoiceDto>>(invoices);

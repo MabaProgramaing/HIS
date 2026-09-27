@@ -43,6 +43,9 @@ public sealed class TaxTransaction : AuditableEntity
 
     public bool IsReversal => ReversesTaxTransactionId is not null;
 
+    /// <summary>The group company whose tax this is (spec §47): each legal entity files its own return.</summary>
+    public Guid? CompanyId { get; private set; }
+
     private TaxTransaction()
     {
     }
@@ -179,8 +182,17 @@ public sealed class TaxTransaction : AuditableEntity
             TaxAccountId = TaxAccountId,
             SourceLineNumber = SourceLineNumber,
             ReversesTaxTransactionId = Id,
+            CompanyId = CompanyId,
             Description = description?.Trim()
         };
+    }
+
+    public void AssignCompany(Guid? companyId)
+    {
+        if (companyId == Guid.Empty)
+            throw new ArgumentException("Company cannot be an empty id.", nameof(companyId));
+
+        CompanyId = companyId;
     }
 
     /// <summary>Records which invoice line the tax was charged on.</summary>

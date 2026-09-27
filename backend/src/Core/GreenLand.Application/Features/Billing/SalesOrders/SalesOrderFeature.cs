@@ -38,7 +38,8 @@ public sealed record SalesOrderDto(
     SalesOrderStatus Status,
     DateTimeOffset? ConfirmedAt,
     DateTimeOffset? CancelledAt,
-    IReadOnlyList<SalesDocumentLineDto> Lines);
+    IReadOnlyList<SalesDocumentLineDto> Lines,
+    Guid? CompanyId = null);
 
 /// <summary>The four stock figures spec §126 asks a seller to tell apart, for one item in one warehouse.</summary>
 /// <param name="Incoming">Still owed by suppliers on approved purchase orders into this warehouse.</param>
@@ -58,7 +59,8 @@ public sealed record CreateSalesOrderCommand(
     Guid? SalespersonId = null,
     Guid? DiscountRuleSetId = null,
     InvoiceDiscountType? DiscountType = null,
-    decimal DiscountValue = 0m) : ICommand<Result<Guid>>, IRequirePermission
+    decimal DiscountValue = 0m,
+    Guid? CompanyId = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:sales-orders:write";
 }
@@ -96,7 +98,7 @@ public sealed class CreateSalesOrderCommandHandler(IUnitOfWork unitOfWork, IAppl
             new SalesDocumentHeader(request.CustomerId, request.OrderDate, request.ContractId, request.SalespersonId,
                 request.DiscountRuleSetId, request.DiscountType, request.DiscountValue),
             request.WarehouseId, request.RequestedDeliveryDate, request.Description, sourceQuotationId: null, request.Lines,
-            cancellationToken);
+            cancellationToken, request.CompanyId);
 
         if (drafted.IsFailure)
             return Result.Failure<Guid>(drafted.FirstError);
@@ -148,7 +150,7 @@ public sealed class ConvertQuotationToSalesOrderCommandHandler(IUnitOfWork unitO
                 quotation.DiscountRuleSetId, quotation.HeaderDiscountType, quotation.HeaderDiscountValue),
             request.WarehouseId, request.RequestedDeliveryDate, quotation.Description, quotation.Id,
             sourceLines.Select(l => SalesDocuments.CarryOver(l, l.RevenueAccountId, l.Quantity)).ToList(),
-            cancellationToken);
+            cancellationToken, quotation.CompanyId);
 
         if (drafted.IsFailure)
             return Result.Failure<Guid>(drafted.FirstError);
@@ -181,6 +183,28 @@ public sealed class ConvertQuotationToSalesOrderCommandHandler(IUnitOfWork unitO
     }
 }
 
+/// <summary>Which company a sales document belongs to (spec §47): the one asked for, or -- when none is -- the one that
+/// owns the warehouse it ships from. A warehouse owned by another company is refused: its stock is on that company's books.</summary>
+internal static class SalesDocumentCompany
+{
+    public static async Task<Result<Guid?>> ResolveAsync(
+        IApplicationDbContext dbContext, Guid? companyId, Guid? warehouseId, string errorPrefix, CancellationToken cancellationToken)
+    {
+        if (companyId is { } requested && !await dbContext.Companies.AsNoTracking().AnyAsync(c => c.Id == requested && c.IsActive, cancellationToken))
+            return Result.Failure<Guid?>(Error.Validation($"{errorPrefix}.InvalidCompany", "The specified company does not exist or is deactivated."));
+
+        var warehouseCompany = warehouseId is { } id
+            ? await dbContext.WarehouseCompanies.AsNoTracking().Where(w => w.WarehouseId == id).Select(w => (Guid?)w.CompanyId).FirstOrDefaultAsync(cancellationToken)
+            : null;
+
+        if (companyId is not null && warehouseCompany is not null && companyId != warehouseCompany)
+            return Result.Failure<Guid?>(Error.Validation(
+                $"{errorPrefix}.WarehouseOfAnotherCompany", "The warehouse belongs to another company; its stock cannot be sold on this company's books."));
+
+        return Result.Success(companyId ?? warehouseCompany);
+    }
+}
+
 internal static class SalesOrderDrafting
 {
     public sealed record Drafted(SalesOrder Order, DocumentNumberGenerator.Resolution Numbering);
@@ -193,10 +217,16 @@ internal static class SalesOrderDrafting
         string? description,
         Guid? sourceQuotationId,
         IReadOnlyList<SalesInvoiceLineInput> lines,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? companyId = null)
     {
         if (warehouseId is { } id && !await dbContext.Warehouses.AsNoTracking().AnyAsync(w => w.Id == id && w.IsActive, cancellationToken))
             return Result.Failure<Drafted>(Error.Validation("SalesOrder.InvalidWarehouse", "The specified warehouse does not exist or is deactivated."));
+
+        var company = await SalesDocumentCompany.ResolveAsync(dbContext, companyId, warehouseId, "SalesOrder", cancellationToken);
+
+        if (company.IsFailure)
+            return Result.Failure<Drafted>(company.FirstError);
 
         var pricing = await SalesDocuments.ValidateAndPriceAsync(
             dbContext, "SalesOrder", header, lines.Select(SalesDocuments.SpecFrom).ToList(), cancellationToken);
@@ -216,6 +246,7 @@ internal static class SalesOrderDrafting
                 _ => numbering.Value.Number, header.CustomerId, header.Date, warehouseId, description,
                 header.ContractId, header.SalespersonId, requestedDeliveryDate, sourceQuotationId);
             order.SetLines(pricing.Value.Lines, pricing.Value.Discounts);
+            order.AssignCompany(company.Value);
 
             return Result.Success(new Drafted(order, numbering.Value));
         }
@@ -488,7 +519,7 @@ public sealed class ListSalesOrdersQueryHandler(IApplicationDbContext dbContext)
             o.WarehouseId, o.WarehouseId is { } w ? warehouses.GetValueOrDefault(w) : null, o.RequestedDeliveryDate,
             o.SourceQuotationId, o.Description, o.ContractId, o.SalespersonId, o.DiscountRuleSetId, o.HeaderDiscountType,
             o.HeaderDiscountValue, o.Subtotal, o.DiscountTotal, o.TaxTotal, o.Total, o.Status, o.ConfirmedAt, o.CancelledAt,
-            o.Lines.OrderBy(l => l.LineNumber).Select(l => linesById[l.Id]).ToList())).ToList();
+            o.Lines.OrderBy(l => l.LineNumber).Select(l => linesById[l.Id]).ToList(), o.CompanyId)).ToList();
 
         return Result.Success<IReadOnlyList<SalesOrderDto>>(dtos);
     }

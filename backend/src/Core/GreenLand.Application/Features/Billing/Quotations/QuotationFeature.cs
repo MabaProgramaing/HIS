@@ -38,7 +38,8 @@ public sealed record QuotationDto(
     DateTimeOffset? SentAt,
     DateTimeOffset? ClosedAt,
     Guid? SalesOrderId,
-    IReadOnlyList<SalesDocumentLineDto> Lines);
+    IReadOnlyList<SalesDocumentLineDto> Lines,
+    Guid? CompanyId = null);
 
 // ---- Create --------------------------------------------------------------------------------------
 
@@ -54,7 +55,8 @@ public sealed record CreateQuotationCommand(
     Guid? SalespersonId = null,
     Guid? DiscountRuleSetId = null,
     InvoiceDiscountType? DiscountType = null,
-    decimal DiscountValue = 0m) : ICommand<Result<Guid>>, IRequirePermission
+    decimal DiscountValue = 0m,
+    Guid? CompanyId = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:quotations:write";
 }
@@ -94,6 +96,11 @@ public sealed class CreateQuotationCommandHandler(IUnitOfWork unitOfWork, IAppli
         if (pricing.IsFailure)
             return Result.Failure<Guid>(pricing.FirstError);
 
+        var company = await SalesOrders.SalesDocumentCompany.ResolveAsync(dbContext, request.CompanyId, null, "Quotation", cancellationToken);
+
+        if (company.IsFailure)
+            return Result.Failure<Guid>(company.FirstError);
+
         var numbering = await DocumentNumberGenerator.GenerateNextForDateAsync(
             dbContext, NumberingDocumentType.Quotation, request.QuotationDate, cancellationToken);
 
@@ -108,6 +115,7 @@ public sealed class CreateQuotationCommandHandler(IUnitOfWork unitOfWork, IAppli
                 _ => numbering.Value.Number, request.CustomerId, request.QuotationDate, request.ValidUntil,
                 request.Description, request.ContractId, request.SalespersonId);
             quotation.SetLines(pricing.Value.Lines, pricing.Value.Discounts);
+            quotation.AssignCompany(company.Value);
         }
         catch (ArgumentException ex)
         {
@@ -304,7 +312,7 @@ public sealed class ListQuotationsQueryHandler(IApplicationDbContext dbContext)
             q.Id, q.Number, q.Revision, q.PreviousRevisionId, q.CustomerId, customers[q.CustomerId].Code, customers[q.CustomerId].Name,
             q.QuotationDate, q.ValidUntil, q.Description, q.ContractId, q.SalespersonId, q.DiscountRuleSetId, q.HeaderDiscountType,
             q.HeaderDiscountValue, q.Subtotal, q.DiscountTotal, q.TaxTotal, q.Total, q.Status, q.SentAt, q.ClosedAt, q.SalesOrderId,
-            q.Lines.OrderBy(l => l.LineNumber).Select(l => linesById[l.Id]).ToList())).ToList();
+            q.Lines.OrderBy(l => l.LineNumber).Select(l => linesById[l.Id]).ToList(), q.CompanyId)).ToList();
 
         return Result.Success<IReadOnlyList<QuotationDto>>(dtos);
     }

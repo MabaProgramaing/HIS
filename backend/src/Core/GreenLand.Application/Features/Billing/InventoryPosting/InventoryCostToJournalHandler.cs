@@ -126,6 +126,12 @@ public sealed class InventoryCostToJournalHandler(
 
         var description = $"Inventory {Describe(movement)}: item {movement.ItemId}";
 
+        // Stock is on the books of the company that owns its warehouse (spec §47), if one does.
+        var companyId = await dbContext.WarehouseCompanies.AsNoTracking()
+            .Where(w => w.WarehouseId == movement.WarehouseId)
+            .Select(w => (Guid?)w.CompanyId)
+            .FirstOrDefaultAsync(cancellationToken);
+
         var result = await sender.Send(
             new PostSystemJournalEntryCommand(
                 period.Id,
@@ -135,9 +141,9 @@ public sealed class InventoryCostToJournalHandler(
                 message.EventId,
                 [
                     new CreateJournalEntryLineInput(
-                        accounts.Value.DebitAccountId, amount, 0m, currencyCode, description),
+                        accounts.Value.DebitAccountId, amount, 0m, currencyCode, description, CompanyId: companyId),
                     new CreateJournalEntryLineInput(
-                        accounts.Value.CreditAccountId, 0m, amount, currencyCode, description),
+                        accounts.Value.CreditAccountId, 0m, amount, currencyCode, description, CompanyId: companyId),
                 ]),
             cancellationToken);
 

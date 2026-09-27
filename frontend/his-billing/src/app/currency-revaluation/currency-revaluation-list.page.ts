@@ -17,6 +17,7 @@ import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { CurrencyRevaluation } from './currency-revaluation.models';
 import { CurrencyRevaluationService } from './currency-revaluation.service';
+import { Company, CompanyService } from '../shared/company.service';
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -92,6 +93,12 @@ function today(): string {
                   <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                 </p-select>
               </label>
+              @if (companies().length > 0) {
+                <label class="reval-page__field">
+                  Company
+                  <p-select formControlName="companyId" [options]="companies()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="(the account as a whole)" />
+                </label>
+              }
               <div class="reval-page__form-actions">
                 <p-button type="submit" [loading]="running()" [disabled]="form.invalid" label="Run Revaluation" />
               </div>
@@ -159,6 +166,8 @@ export class CurrencyRevaluationListPage {
   protected readonly postingAccounts = computed(() => this.accounts().filter((a) => a.isPostingAccount && a.isActive));
   protected readonly nonBaseCurrencies = computed(() => this.currencies().filter((c) => !c.isBaseCurrency));
 
+  protected readonly companies = signal<Company[]>([]);
+
   protected readonly form = this.formBuilder.nonNullable.group({
     accountId: [null as string | null, Validators.required],
     currencyCode: [null as string | null, Validators.required],
@@ -166,9 +175,11 @@ export class CurrencyRevaluationListPage {
     periodEndDate: [today(), Validators.required],
     gainAccountId: [null as string | null, Validators.required],
     lossAccountId: [null as string | null, Validators.required],
+    companyId: [null as string | null],
   });
 
   constructor() {
+    inject(CompanyService).list().subscribe((companies) => this.companies.set(companies));
     this.loadRevaluations();
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.currencyService.list(false).subscribe((currencies) => this.currencies.set(currencies));
@@ -206,6 +217,7 @@ export class CurrencyRevaluationListPage {
           periodEndDate: value.periodEndDate,
           gainAccountId: value.gainAccountId,
           lossAccountId: value.lossAccountId,
+          companyId: value.companyId,
         },
         crypto.randomUUID(),
       )

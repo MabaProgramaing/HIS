@@ -116,22 +116,22 @@ public sealed class PostSalesInvoiceCommandHandler(
                 invoice.Lines.GroupBy(l => l.RevenueAccountId).Select(g => (g.Key, g.Sum(l => l.NetAmount))).ToList());
 
             journalEntry.AddLine(JournalEntryLine.Create(
-                invoice.ReceivableAccountId, invoice.Amount, 0m, money.Currency.Code, money.Currency.Rate, amounts.DocumentBase, 0m, companyId: invoice.CompanyId));
+                invoice.ReceivableAccountId, invoice.Amount, 0m, money.Currency.Code, money.Currency.Rate, amounts.DocumentBase, 0m, companyId: invoice.CompanyId, branchId: invoice.BranchId));
 
             var (revenue, discount, discountBase) = SalesDiscountPosting.GrossUp(
                 amounts.Accounts, SalesDiscountPosting.Ratios(invoice.Lines), discountAccountId, money.Rounding.Line, money.BaseRounding);
 
             foreach (var (accountId, net, baseNet) in revenue)
-                journalEntry.AddLine(JournalEntryLine.Create(accountId, 0m, net, money.Currency.Code, money.Currency.Rate, 0m, baseNet, companyId: invoice.CompanyId));
+                journalEntry.AddLine(JournalEntryLine.Create(accountId, 0m, net, money.Currency.Code, money.Currency.Rate, 0m, baseNet, companyId: invoice.CompanyId, branchId: invoice.BranchId));
 
             if (discount != 0)
                 journalEntry.AddLine(JournalEntryLine.Create(
-                    discountAccountId!.Value, discount, 0m, money.Currency.Code, money.Currency.Rate, discountBase, 0m, "Sales discount", companyId: invoice.CompanyId));
+                    discountAccountId!.Value, discount, 0m, money.Currency.Code, money.Currency.Rate, discountBase, 0m, "Sales discount", companyId: invoice.CompanyId, branchId: invoice.BranchId));
 
             if (invoice.TaxTotal > 0)
             {
                 journalEntry.AddLine(JournalEntryLine.Create(
-                    invoice.TaxAccountId!.Value, 0m, invoice.TaxTotal, money.Currency.Code, money.Currency.Rate, 0m, amounts.TaxBase, companyId: invoice.CompanyId));
+                    invoice.TaxAccountId!.Value, 0m, invoice.TaxTotal, money.Currency.Code, money.Currency.Rate, 0m, amounts.TaxBase, companyId: invoice.CompanyId, branchId: invoice.BranchId));
             }
 
             journalEntry.SubmitForApproval();
@@ -152,7 +152,10 @@ public sealed class PostSalesInvoiceCommandHandler(
         await unitOfWork.Repository<JournalEntry>().AddAsync(journalEntry, cancellationToken);
 
         foreach (var taxTransaction in taxTransactions.Value)
+        {
+            taxTransaction.AssignCompany(invoice.CompanyId);
             await unitOfWork.Repository<TaxTransaction>().AddAsync(taxTransaction, cancellationToken);
+        }
 
         unitOfWork.Repository<SalesInvoice>().Update(invoice);
         await unitOfWork.SaveChangesAsync(cancellationToken);

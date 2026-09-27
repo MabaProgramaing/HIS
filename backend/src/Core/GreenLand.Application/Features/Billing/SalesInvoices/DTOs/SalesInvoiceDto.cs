@@ -63,4 +63,5 @@ public sealed record SalesInvoiceDto(
     ExchangeRateSource? ExchangeRateSource = null,
     decimal? BaseAmount = null,
     decimal? BaseBalance = null,
-    Guid? CompanyId = null);
+    Guid? CompanyId = null,
+    Guid? BranchId = null);

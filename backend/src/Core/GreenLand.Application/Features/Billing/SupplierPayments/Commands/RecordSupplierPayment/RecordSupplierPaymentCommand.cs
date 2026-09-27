@@ -16,7 +16,8 @@ public sealed record RecordSupplierPaymentCommand(
     string? Description,
     IReadOnlyList<SupplierPaymentAllocationInput> Allocations,
     string? PaymentReference = null,
-    decimal? ExchangeRate = null)
+    decimal? ExchangeRate = null,
+    Guid? BranchId = null)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:supplier-payments:write";

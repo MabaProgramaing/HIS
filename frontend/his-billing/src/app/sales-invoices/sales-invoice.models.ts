@@ -73,6 +73,7 @@ export interface SalesInvoice {
   baseBalance: number | null;
   /** The group company whose books the invoice belongs to; null in a single-company setup. */
   companyId: string | null;
+  branchId?: string | null;
 }
 
 export interface CreateSalesInvoiceRequest extends InvoiceDiscountRequest {
@@ -94,6 +95,8 @@ export interface CreateSalesInvoiceRequest extends InvoiceDiscountRequest {
   exchangeRate: number | null;
   /** The group company whose books the invoice belongs to; null in a single-company setup. */
   companyId: string | null;
+  /** The branch the invoice is raised at; its journal lines carry it. */
+  branchId?: string | null;
 }
 
 export interface IssueCustomerCreditNoteRequest {
