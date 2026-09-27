@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Billing.BankReconciliations.DTOs;
+using GreenLand.Application.Features.Billing.Security;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +18,7 @@ namespace GreenLand.Application.Features.Billing.BankReconciliations.Queries.Get
 /// <c>Difference</c> should be zero once every real movement is matched -- a nonzero difference
 /// means either a data-entry mistake or a bank-only item (a fee, interest) the books don't have yet,
 /// which shows up as an unmatched statement line rather than being silently absorbed.</summary>
-public sealed class GetBankReconciliationQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetBankReconciliationQueryHandler(IApplicationDbContext dbContext, ICurrentUserService currentUser)
     : IRequestHandler<GetBankReconciliationQuery, Result<BankReconciliationDto>>
 {
     public async Task<Result<BankReconciliationDto>> Handle(GetBankReconciliationQuery request, CancellationToken cancellationToken)
@@ -88,12 +89,14 @@ public sealed class GetBankReconciliationQueryHandler(IApplicationDbContext dbCo
             })
             .ToList();
 
+        var canSeeBalances = currentUser.HasPermission(SensitiveFinancialPermissions.ViewBankBalance);
+
         var dto = new BankReconciliationDto(
             reconciliation.Id, reconciliation.BankAccountId, bankAccount.Code, bankAccount.Name,
-            reconciliation.StatementDate, reconciliation.StatementEndingBalance, reconciliation.Status.ToString(),
+            reconciliation.StatementDate, canSeeBalances ? reconciliation.StatementEndingBalance : null, reconciliation.Status.ToString(),
             statementLines,
             unmatchedTransactions.Select(t => new UnmatchedBankTransactionDto(t.Id, t.Number, t.Type.ToString(), t.Amount, t.TransactionDate, t.Description)).ToList(),
-            bookBalance, adjustedBankBalance, adjustedBankBalance - bookBalance);
+            canSeeBalances ? bookBalance : null, canSeeBalances ? adjustedBankBalance : null, canSeeBalances ? adjustedBankBalance - bookBalance : null);
 
         return Result.Success(dto);
     }

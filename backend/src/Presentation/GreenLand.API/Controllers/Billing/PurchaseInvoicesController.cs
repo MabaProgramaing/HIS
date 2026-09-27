@@ -30,12 +30,14 @@ namespace GreenLand.API.Controllers.Billing;
 [Produces("application/json")]
 public sealed class PurchaseInvoicesController(ISender sender) : ControllerBase
 {
-    /// <summary>Lists purchase invoices, optionally filtered to one supplier.</summary>
+    /// <summary>Lists purchase invoices, optionally filtered to one supplier, branch or company (the last two
+    /// forced to the caller's own assigned data scope where a restriction applies, spec §60).</summary>
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> List([FromQuery] Guid? supplierId, CancellationToken cancellationToken)
+    public async Task<IActionResult> List(
+        [FromQuery] Guid? supplierId, [FromQuery] Guid? branchId, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new ListPurchaseInvoicesQuery(supplierId), cancellationToken);
+        var result = await sender.Send(new ListPurchaseInvoicesQuery(supplierId) { BranchId = branchId, CompanyId = companyId }, cancellationToken);
         return result.ToActionResult(this);
     }
 

@@ -1,0 +1,42 @@
+@use '../shared/billing-page' as page;
+
+.ds-page {
+  @include page.shell;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.ds-page__header {
+  @include page.page-header;
+}
+
+.ds-page__subtitle {
+  @include page.page-subtitle;
+}
+
+.ds-page__empty {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.ds-page__row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr) auto;
+  align-items: end;
+  gap: var(--gl-space-3);
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ds-page__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+}

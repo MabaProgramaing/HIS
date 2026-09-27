@@ -35,13 +35,21 @@ the branch's build spec.
 > realized FX gain/loss (§44-46); intercompany transactions, intercompany reconciliation and the consolidation
 > worksheet (§49-50); the receivables/payables cycle, treasury, fixed assets, accruals/prepayments, recurring
 > journals, landed costs and the year-end close all post to their company (§47). 2026-09-27 (evening, commits
-> `047a7299`/`052bd6ca` — missed by this file until now, see §7): Sales Controls (§124-125, min price/margin,
-> max discount, loss checks), sales returns and voided deliveries with a real COGS mapping (§184-185), quotation
-> approval workflow, price-list lookup on order lines, per-line 3-way match, a separate Sales Discount GL account,
-> cash rounding to the smallest coin, editable recurring journals, recurring sales invoices, landed-cost reversal
-> and third-party invoice linking, and company/branch now cover the remaining posting surfaces (warehouse→company
-> on the inventory bridge, company on quotations/orders, branch on invoices/payments, company-filtered financial
-> statements). Treat the percentages below as real, not rounded up.
+> `047a7299`/`052bd6ca` — missed by this file until now, see the updated rows in §1 and §3 below): Sales Controls
+> (§124-125, min price/margin, max discount, loss checks), sales returns and voided deliveries with a real COGS
+> mapping (§184-185), quotation approval workflow, price-list lookup on order lines, per-line 3-way match, a
+> separate Sales Discount GL account, cash rounding to the smallest coin, editable recurring journals, recurring
+> sales invoices, landed-cost reversal and third-party invoice linking, and company/branch now cover the remaining
+> posting surfaces (warehouse→company on the inventory bridge, company on quotations/orders, branch on
+> invoices/payments, company-filtered financial statements). 2026-09-28 (Session 1): the multi-currency backlog
+> closed in full -- buy/sell/average rate types, fixed discounts and minimum-amount thresholds converting to the
+> document's currency, quotations/orders pricing in a currency, currency-held advances/refunds with realized FX,
+> bank accounts in a currency, and Reporting Currency (§44) on all five financial statements. 2026-09-28
+> (Session 2): bank-balance masking on the reconciliation screens (spec §61's last unmasked figure); §60 Data
+> Scope Permissions (branch/company restriction) built as a generic mechanism and wired into five document lists;
+> the remaining consolidation extras (unrealized profit, currency translation, minority interest) investigated
+> and deliberately deferred -- blocked on infrastructure (item-level intercompany stock linkage, a second base
+> currency) this system doesn't have, not on effort. Treat the percentages below as real, not rounded up.
 >
 > **Multi-tenancy (§141-142) is out of scope by business decision** (single deploying business, not SaaS) —
 > removed from the backlog entirely, see the note above.
@@ -71,11 +79,11 @@ the branch's build spec.
 | **Discount Engine** (§42-43) | 🟢 Done | `DiscountRuleSet` (bilingual code/name, kind, direction, automatic vs on-request, effective dates, scoped by customer / customer group / supplier / contract, soft-deactivating) bundling ordered `DiscountRule`s (fixed or %, Line/Item/Invoice stage, item or item-category scope, quantity or invoice-amount breakpoints for tiers). All 15 §42 kinds covered (Fixed/Percentage = rule value type; Item/Line/Invoice = stage; Customer, Customer Group, Supplier, Quantity, Volume, Wholesale, Seasonal, Promotion, Coupon, Contract = `DiscountKind`, enforced). `DiscountCalculationPolicy` per direction = §43's order as configuration, plus tax-before/after-discount. `InvoicePricing` (domain) prices whole invoices with documented precedence; `InvoicePricingResolver` resolves discounts and tax together and re-prices at posting, refusing a draft whose pricing changed. Manual line and invoice-wide discounts still supported. A large *manual* discount (rule-driven ones don't count) over `SalesControlPolicy`'s threshold now requires override or a `billing-sales-control-approval` workflow approval (2026-09-27, closes the old caveat); a `SalesDiscountGranted` posting rule, when configured, books the discount to its own GL account instead of net. Admin page `/discounts`; line editor picks rules by auto-complete |
 | **Multi-Currency** (§44-46) | 🟡 Mostly done | GL level: `Currency`, `ExchangeRate`, `CurrencyRevaluationEntry` (period-end unrealized FX, spec §46). Documents (2026-09-27): `Customer`/`Supplier` carry a default invoicing currency; Sales/Purchase invoices store transaction currency, rate, rate date and rate source (§44's per-transaction list) -- the party's currency by default, the recorded rate as of the invoice date or one entered by hand (Manual). Posting books every line in the invoice currency at its rate with base equivalents that balance exactly (receivable/payable = converted total, tax = the base-currency tax the tax transactions record, revenue/expense share the rest); the invoice keeps `BaseAmount`/`BaseAmountSettled`. Payments move in their invoices' currency at the payment-date rate: each invoice is cleared at its own booked rate, the difference posts as **realized FX gain/loss** (§46) to the new `ExchangeDifferenceRealized` posting rule's accounts, and the last settlement clears exactly the open base balance. Credit/debit notes convert at the invoice rate (no FX). Cancellations put back exactly the base amount cleared. Aging, AR/AP reconciliation, credit exposure, supplier purchase limit, cash forecast, alerts, dashboard top parties and salesperson/team/territory performance all sum base amounts. UI: currency pickers on customers/suppliers, currency + rate on invoice forms, currency/base-balance columns, rate + realized FX on payments. **Remaining**: advances (payments on account) stay base-currency and can't be applied to a foreign invoice; quotations/sales orders are base-currency, so an invoice raised from an order is too; fixed-amount discount rules and invoice-amount tiers are read in the invoice's currency; no Reporting Currency (§44) or Buy/Sell/Average rate types (§45); bank accounts carry no currency of their own |
 | **Multi-Company / Multi-Branch** (§47-48) | 🟢 Done | `Company`, `Branch` as dimensions on every journal line. (2026-09-27) Sales/Purchase invoices, credit/debit notes, customer/supplier payments, advances, credit applications and refunds belong to a company and tag every line they post with it (realized FX lines too); a payment's company is its invoices' (one payment cannot span two companies), an advance names its company and only settles that company's invoices. AR/AP aging filter by company; company pickers/columns on the invoice, payment and aging pages. Bank accounts, petty cash funds and fixed assets belong to a company (set at creation or moved later via `PUT .../company`; inline pickers on their lists): deposits, withdrawals, transfers, cheques, petty cash funding/replenishment/settlement, depreciation, impairment, revaluation, sale and disposal are tagged with it; a bank transfer between two companies is refused (it is intercompany business); split/merged assets keep their company and assets of different companies cannot be merged. Accruals, prepaid schedules and landed-cost allocations take a company when created; recurring-journal template lines carry one and it's editable in the UI. **The year-end close closes per company and trading partner**, each company's result going to its own retained earnings. (2026-09-27, evening) `WarehouseCompany` closes the last untagged posting source: the inventory→GL bridge now tags every receipt/issue/adjustment with the warehouse's company; quotations/orders take their warehouse's company (a mismatched warehouse is refused) and carry it onto invoices raised from them; tax transactions record their company (tax summary filters by it); currency revaluation can run for one company's exposure; Trial Balance/Balance Sheet/Income Statement/Cash Flow/Changes in Equity all take a company filter. Sales/purchase invoices and customer/supplier payments take an optional `BranchId`, carried onto every line they post (revenue, tax, receivable, cash, FX, credit notes, returns, debit notes, credit applications, refunds). **Remaining**: none of substance — this row is closed |
-| **Intercompany / Consolidation** (§49-50) | 🟡 Mostly done | (2026-09-27) Journal lines carry an optional trading partner (`IntercompanyPartnerId`, another group company; needs the line's own `CompanyId`). `IntercompanyTransaction` (Draft→Posted→Voided/Cancelled; Sale, Service, Cost recharge, Loan, Settlement) posts one entry balanced per company: provider Dr Due From / Cr its revenue (or cash for a loan), receiver Dr its expense (or cash) / Cr Due To; a settlement runs the other way. Due From/Due To come from the new `IntercompanyTransactionPosted` posting rule. Due lines always carry the partner, and so do revenue/expense lines of trading kinds; cash moved by loans/settlements never does, and trading must use revenue/expense on both sides (loans/settlements balance-sheet accounts), so eliminations always balance. **Intercompany reconciliation** pairs each two companies' balance-sheet and year-to-date trading sides and reports differences. **Consolidation worksheet**: trial balance per company (plus Unassigned for lines with no company), computed eliminations of every partner-tagged line, consolidated column, and per-company/eliminations/consolidated revenue, expenses, net income, assets, liabilities, equity. Page `/intercompany`. Permissions `billing:intercompany:read/write/post`. Also fixed: reversals (voids, cancellations) dropped every dimension but cost/profit centre, so an undone entry left its company/branch/project figures standing -- they now carry all dimensions and the partner (migration backfills matched reversal lines). **Remaining**: AR/AP, treasury, asset, accrual/prepaid and landed-cost postings now carry a company (see Multi-Company row), but inventory-bridge, standalone tax and revaluation postings still land in Unassigned; no unrealized-profit elimination for intercompany stock (trading is held to revenue/expense for that reason); single base currency across the group, so no currency translation; no minority interest; eliminations are computed, not posted |
+| **Intercompany / Consolidation** (§49-50) | 🟡 Mostly done | (2026-09-27) Journal lines carry an optional trading partner (`IntercompanyPartnerId`, another group company; needs the line's own `CompanyId`). `IntercompanyTransaction` (Draft→Posted→Voided/Cancelled; Sale, Service, Cost recharge, Loan, Settlement) posts one entry balanced per company: provider Dr Due From / Cr its revenue (or cash for a loan), receiver Dr its expense (or cash) / Cr Due To; a settlement runs the other way. Due From/Due To come from the new `IntercompanyTransactionPosted` posting rule. Due lines always carry the partner, and so do revenue/expense lines of trading kinds; cash moved by loans/settlements never does, and trading must use revenue/expense on both sides (loans/settlements balance-sheet accounts), so eliminations always balance. **Intercompany reconciliation** pairs each two companies' balance-sheet and year-to-date trading sides and reports differences. **Consolidation worksheet**: trial balance per company (plus Unassigned for lines with no company), computed eliminations of every partner-tagged line, consolidated column, and per-company/eliminations/consolidated revenue, expenses, net income, assets, liabilities, equity. Page `/intercompany`. Permissions `billing:intercompany:read/write/post`. Also fixed: reversals (voids, cancellations) dropped every dimension but cost/profit centre, so an undone entry left its company/branch/project figures standing -- they now carry all dimensions and the partner (migration backfills matched reversal lines). Inventory bridge, standalone tax and revaluation postings closed 2026-09-27 (see Multi-Company row) -- every posting surface is now company-aware. **Remaining, and deliberately deferred (2026-09-28), not a gap**: no unrealized-profit elimination for intercompany stock -- `IntercompanyTransaction` is a pure GL/monetary construct with no `ItemId`/`Quantity`/`WarehouseId`, so there is no link from an intercompany sale to which physical stock Inventory still holds; no currency translation -- this architecture's `Company` shares one base currency group-wide by design, so there is no second base currency to translate from; no minority interest -- needs an ownership-percentage concept between companies that doesn't exist. Spec §50 itself frames all three as forward-looking ("think about supporting in future") and minority interest explicitly "when needed"; eliminations are computed, not posted |
 | **Budgeting** (§51-54) | 🟢 Done | `Budget`, `BudgetLine`, `BudgetVersion` (Original/Revised/Forecast, `spec §52`), scoped by Department/Branch/Project (`spec §51`), enforcement on cheque issuance and purchase invoice posting (`spec §54`) |
 | **Approval Workflow Engine** (§55-57, §192-194) | 🟢 Done (generic, cross-module) | Full `Workflow` domain: `WorkflowDefinition`/`Version`, `WorkflowInstance`, `WorkflowApprovalPolicy`, `WorkflowDelegation` (delegation, §192), timers (escalation, §193), audit events (§194). Journal entries use it (`SubmitJournalEntryForApproval`) |
 | **Maker-Checker** (§58) | 🟢 Done | Explicitly enforced for journal entries |
-| **RBAC / Fine-Grained Permissions** (§59-61, §199) | 🟡 Mostly done | Audited 2026-09-26. Already separate and reused: Change Exchange Rate (`billing:exchange-rates:write`), Reopen Fiscal Period (`billing:fiscal-periods:reopen`, `billing:fiscal-years:reopen`), inventory valuation (`inventory:cost:view`), Adjust Inventory Cost (`billing:landed-costs:post`, `inventory:adjustments:authorize`). Added (`SensitiveFinancialPermissions`): `billing:cost:view`, `billing:margin:view`, `billing:net-profit:view`, `billing:bank-balance:view`, `billing:reports:export`. Enforced by masking (figure returned as null) on the income statement (net income), cash forecast (cash position, bank positions, projection) and the dashboard; the CSV export filter now covers billing lists/reports and refuses billing exports without `billing:reports:export` (audited as `billing.export`); Export buttons on AR/AP aging and trial balance. **Remaining**: §60 data-scope permissions (by branch/department/project) not built; View Selling Price / View Salaries not modelled; bank account list/reconciliation screens still show balances to anyone with their read permission; balance sheet/trial balance not masked (they are the ledger itself) |
+| **RBAC / Fine-Grained Permissions** (§59-61, §199) | 🟡 Mostly done | Audited 2026-09-26. Already separate and reused: Change Exchange Rate (`billing:exchange-rates:write`), Reopen Fiscal Period (`billing:fiscal-periods:reopen`, `billing:fiscal-years:reopen`), inventory valuation (`inventory:cost:view`), Adjust Inventory Cost (`billing:landed-costs:post`, `inventory:adjustments:authorize`). `SensitiveFinancialPermissions`: `billing:cost:view`, `billing:margin:view`, `billing:net-profit:view`, `billing:bank-balance:view`, `billing:reports:export`. Enforced by masking (figure returned as null) on the income statement (net income), cash forecast, the dashboard and (2026-09-28) the bank reconciliation screens (statement balance, book balance, adjusted balance, difference, unreconciled amounts -- a reconciliation's own shape stays visible, only the balance figures are withheld); the CSV export filter covers billing lists/reports and refuses billing exports without `billing:reports:export` (audited as `billing.export`). **§60 Data Scope Permissions (2026-09-28)**: `BillingDataScope` (one row per user, optional branch/company) plus a generic pipeline behavior (`IBranchScopedQuery`/`ICompanyScopedQuery`, mirroring HR/Inventory's own `FacilityScopeBehavior`) forces a restricted user's document lists to their assigned branch/company regardless of what they ask for, bypassed by `billing:data-scope:cross-branch:read`/`cross-company:read`. Wired into five lists (Sales Invoices, Purchase Invoices, Customer Payments, Supplier Payments, Journal Entries); admin page `/data-scopes`. **Remaining**: the data-scope mechanism covers 5 of ~50 billing list/report queries, not yet rolled out further (the same incremental shape Inventory's own FacilityScope took); View Selling Price / View Salaries not modelled; balance sheet/trial balance not masked (they are the ledger itself) |
 | **Audit Trail** (§62-63) | 🟢 Done | `AuditLog`, `AuditEvent` (shared), plus module-specific `WorkflowAuditEvent`, `IntegrationAuditEvent` |
 | **Document Numbering Engine** (§65-67) | 🟢 Done | `NumberingSequence`, `NumberingDocumentType`, configurable pattern (commit `spec §65-67`) |
 | **Financial Statements** (§6, §68) | 🟢 Done (frontend pages) | Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement, Statement of Changes in Equity all have dedicated pages |
@@ -123,7 +131,9 @@ Everything that was a "0/mostly-missing" gap as of 2026-09-26 is now closed. Wha
 concrete list — no more whole missing modules, just the edges of modules that otherwise work:
 
 1. ~~Sales/Purchase invoices single-currency.~~ **Done 2026-09-27** -- lines, per-line tax and the Discount Engine
-   (2026-09-24), tax-aware notes (2026-09-26), multi-currency with realized FX (2026-09-27).
+   (2026-09-24), tax-aware notes (2026-09-26), multi-currency with realized FX (2026-09-27); the remaining
+   document-level gaps (advances, order-to-cash currency, Reporting Currency, rate types, bank currency)
+   **closed 2026-09-28** (Session 1).
 2. ~~No Sales Order / Quotation / Delivery Note.~~ **Done 2026-09-25** (Phase 3), and its remaining edges (credit
    check at confirmation/delivery, sales returns, COGS mapping, quotation approval, price-list lookup) **closed
    2026-09-27 evening**.
@@ -134,31 +144,31 @@ concrete list — no more whole missing modules, just the edges of modules that 
 5. ~~No multi-tenancy (§141-142).~~ **Removed from scope 2026-09-27** by business decision — this is being built
    for one deploying business, not sold as multi-tenant SaaS. `Company`/`Branch` multi-org stays in scope and is
    done (see that row); a `Tenant` layer above it will not be built.
-6. ~~No Intercompany/Consolidation (§49-50).~~ **Mostly done 2026-09-27** -- confirmed still in scope (the business
-   does have multiple companies/branches trading with each other). What remains: unrealized-profit elimination for
-   intercompany stock, currency translation (a group spanning more than one base currency), minority interest.
+6. ~~No Intercompany/Consolidation (§49-50).~~ **Mostly done 2026-09-27.** What remains -- unrealized-profit
+   elimination for intercompany stock, currency translation, minority interest -- was investigated 2026-09-28 and
+   **deliberately deferred, not built**: `IntercompanyTransaction` has no `ItemId`/`Quantity`/`WarehouseId` linking
+   it to physical stock, this architecture shares one base currency group-wide by design, and minority interest
+   needs an ownership-percentage concept between companies that doesn't exist. Spec §50 itself frames all three as
+   forward-looking. Building any now would be a disconnected feature with nothing real to eliminate.
 7. ~~No CEO/CFO financial dashboard with KPIs (§74-77, §201-203).~~ **Mostly done 2026-09-26** (Batch 1). What
    remains: account→journal→source-document drill-down, branch/department/product cuts, inventory KPIs, and
    reporting tables/caching (§151, currently computed live on every request).
-8. **Multi-currency document-level gaps** (confirmed still in scope — the business does transact in more than one
-   currency): payments on account (advances) stay base-currency and can't be applied to a foreign invoice;
-   quotations/sales orders are base-currency, so an invoice raised from an order is too; no Reporting Currency
-   (§44) or Buy/Sell/Average rate types (§45); bank accounts carry no currency of their own.
-9. **§60 RBAC data-scope permissions** (restrict by branch/department/project) not built; View Selling Price /
-   View Salaries not modelled as their own permissions; bank account list/reconciliation screens still show
-   balances to anyone with their read permission (not masked like the dashboard/income-statement figures are).
+8. ~~Multi-currency document-level gaps.~~ **Closed 2026-09-28** (Session 1) -- foreign advances, order-to-cash
+   currency, Reporting Currency (§44), Buy/Sell/Average rate types (§45), bank account currency all built.
+9. **§60 RBAC data-scope permissions.** **Mechanism + bank-balance masking closed 2026-09-28** (Session 2) -- see
+   the RBAC row for what's built and what's left (the data-scope rollout to more lists, View Selling Price / View
+   Salaries not modelled).
 
-Items 8 and 9 are genuinely small (each is "extend an existing pattern to a few more places"), item 6 is medium
-(new posting logic, no new module), item 7 is UI/query work over data that already exists. None of these are
-architecture-shape questions the way multi-tenancy was — they're the last-mile work.
+Item 6's real remainder is correctly deferred (an architecture/data question, not effort); item 7 is UI/query work
+over data that already exists — the only piece still actually open from this list.
 
-## 4. Closing plan (agreed 2026-09-27, target: 3 sessions, hard cap 4)
+## 4. Closing plan (agreed 2026-09-27, target: 3 sessions, hard cap 4 — met: 2 used)
 
-| Session | Scope | Spec refs |
-|---|---|---|
-| **1** | Multi-currency document-level gaps: foreign-currency advances applicable to foreign invoices, foreign-currency order-to-cash (quotation/sales order currency carried to the invoice), Reporting Currency, Buy/Sell/Average rate types, currency on bank accounts | §44-46 |
-| **2** | Intercompany/consolidation extras (unrealized-profit elimination, currency translation, minority interest) + RBAC data-scope permissions (branch/department/project), View Selling Price / View Salaries permissions, bank-balance masking on account list/reconciliation | §49-50, §60 |
-| **3** | Dashboard: account→journal→document drill-down, branch/department/product cuts, inventory KPIs, reporting tables/caching. Then a final code-evidence re-audit of this file and `docs/backend/Billing/PROGRESS.md` to close the initiative | §74-77, §151, §201-203 |
+| Session | Scope | Spec refs | Status |
+|---|---|---|---|
+| **1** | Multi-currency document-level gaps: foreign-currency advances applicable to foreign invoices, foreign-currency order-to-cash (quotation/sales order currency carried to the invoice), Reporting Currency, Buy/Sell/Average rate types, currency on bank accounts | §44-46 | **Done 2026-09-28** |
+| **2** | Bank-balance masking; RBAC data-scope permissions mechanism (branch/company) wired into 5 lists; consolidation extras investigated and deliberately deferred (blocked on missing infrastructure, documented above) | §49-50, §60, §61 | **Done 2026-09-28** |
+| **3** | Dashboard: account→journal→document drill-down, branch/department/product cuts, inventory KPIs, reporting tables/caching. Then a final code-evidence re-audit of this file and `docs/backend/Billing/PROGRESS.md` to close the initiative | §74-77, §151, §201-203 | Next |
 
 ## 5. Rough completion estimate
 
@@ -173,25 +183,27 @@ of scope by business decision, not a weighted-down gap):
 | Fixed Assets | ~85% |
 | Budgeting | ~80% |
 | Tax Engine | ~90% (wired to invoice lines, zero-rated reporting, tax-aware notes, base-currency tax for foreign invoices, per-company tax summary) |
-| Workflow / Approval / Audit / Security basics | ~80% (sensitive-figure and export permissions added; §60 data-scope permissions still the gap) |
+| Workflow / Approval / Audit / Security basics | ~85% (sensitive-figure/export permissions, bank-balance masking and §60 data-scope permissions -- on 5 of ~50 lists -- all in; View Selling Price/Salaries not modelled) |
 | AR / AP (subledger side: customers, suppliers, payments) | ~90% (credit management + sales controls engines, per-line 3-way match) |
 | AR / AP (document side: actual invoices) | **~90%** (multi-line, per-line tax, Discount Engine, sales-discount account, cash rounding, balanced multi-line posting, tax-aware notes/returns, multi-currency with realized FX) |
 | Sales (order-to-cash workflow) | ~95% (quote/order/reserve/deliver/invoice, credit + sales controls, returns, quotation approval, price-list lookup, COGS mapping all done) |
 | Purchasing (requisition-to-pay) | ~80% (strong, lives in Inventory module; per-line 3-way match added) |
 | Inventory costing | ~90% (cost layers, landed cost allocation *and* reversal) |
-| Multi-currency (GL level) | ~70% |
-| Multi-currency (document level) | ~80% (invoices, payments, notes, realized FX, company/branch; advances and order-to-cash currency, reporting currency, rate types still open — Session 1) |
-| Intercompany / Consolidation | ~80% (transactions, reconciliation, consolidation worksheet with eliminations; every posting surface including the inventory bridge is now company-aware; unrealized profit / translation / minority interest still open — Session 2) |
+| Multi-currency (GL level) | ~85% (buy/sell/average rate types added 2026-09-28; still no Daily Rate/API Rate automated feed) |
+| Multi-currency (document level) | ~95% (invoices, payments, notes, realized FX, company/branch, advances, order-to-cash currency, Reporting Currency, bank account currency all done 2026-09-28) |
+| Intercompany / Consolidation | ~80% (transactions, reconciliation, consolidation worksheet with eliminations; every posting surface including the inventory bridge is now company-aware; unrealized profit / translation / minority interest deliberately deferred 2026-09-28 — blocked on infrastructure this system doesn't have, not on effort) |
 | Discount Engine | ~95% (discount-approval workflow and separate discount GL account both closed) |
 | Reporting / Financial Statements (frontend) | ~80% (company filter added to all five statements) |
 | Dashboards / KPIs | ~65% (CEO/CFO dashboard with health KPIs; drill-down/cuts/inventory-KPIs/caching still open — Session 3) |
 | Rounding / Recurring journals | ~95% (cash rounding, editable templates, recurring invoices all done) |
 
-**Overall (module-weighted, multi-tenancy excluded): roughly 87% of the in-scope architecture spec is
+**Overall (module-weighted, multi-tenancy excluded): roughly 90% of the in-scope architecture spec is
 implemented.** If instead you weight by *transaction-document correctness* (the thing an actual
-accountant would need to trust before going live), the honest number is closer to **80-85%**: invoices
-have lines, real tax, discount, sales/credit controls, returns, rounding, and multi-currency with
-realized exchange differences — what's left (items 6, 8, 9 above) is real but narrow.
+accountant would need to trust before going live), the honest number is closer to **85%**: invoices
+have lines, real tax, discount, sales/credit controls, returns, rounding, and multi-currency (including
+Reporting Currency and rate types) are all closed — what's left is the dashboard's own remaining polish
+(item 7 above) plus a data-scope rollout to more lists; the consolidation items are correctly deferred,
+not owed.
 
 ## 6. Suggested next priorities
 

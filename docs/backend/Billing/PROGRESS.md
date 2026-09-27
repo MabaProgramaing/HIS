@@ -6479,3 +6479,47 @@ cost / GRNI reversal.
   work is now: consolidation extras (unrealized profit, currency translation, minority interest), data-scope
   permissions / view-price / salaries / bank-balance masking, dashboard drill-down / KPIs / caching -- exactly the
   scope of the two sessions that follow this one.
+
+### 2026-09-28 (bank-balance masking, §60 Data Scope Permissions; re-scopes the consolidation extras)
+
+- **Bank-balance masking (spec §61's last unmasked figure).** `GetBankReconciliationQueryHandler`,
+  `ListBankReconciliationsQueryHandler` and `GetBankUnreconciledSummaryQueryHandler` now withhold their balance
+  figures (`StatementEndingBalance`, `BookBalance`, `AdjustedBankBalance`, `Difference`, `UnmatchedAmount`,
+  `TotalUnmatchedAmount`) from a caller without `billing:bank-balance:view`, the same way the dashboard and cash
+  forecast already do -- a reconciliation's own shape (which transaction matched which statement line) is not
+  itself a balance, so that stays visible. `GetReconciliationCenterQueryHandler`'s existing call site updated
+  for the new constructor parameter.
+- **Data Scope Permissions (spec §60 -- "User can view invoices BUT only for Hebron Branch").** New
+  `BillingDataScope` (one row per user, optional `BranchId`/`CompanyId`) plus the same generic pipeline-behavior
+  shape this codebase's HR/Inventory `FacilityScopeBehavior` already established: `IBranchScopedQuery`/
+  `ICompanyScopedQuery` marker interfaces, `BillingDataScopeBehavior` (registered as an open MediatR behavior)
+  overrides a scoped query's `BranchId`/`CompanyId` to the caller's own assignment whenever one exists and they
+  lack `billing:data-scope:cross-branch:read`/`cross-company:read` -- a client can ask for a different value,
+  never get it. Wired into five representative document lists (Sales Invoices, Purchase Invoices, Customer
+  Payments, Supplier Payments, Journal Entries -- the last filtered by `Lines.Any(...)` since journal entries
+  carry these dimensions per line, not on the header); each controller also takes optional `branchId`/`companyId`
+  query parameters so an unrestricted caller can filter voluntarily. Admin CRUD: `GET/PUT /billing/data-scopes[/{userId}]`
+  (`billing:data-scope:manage`), page `/data-scopes` (user/branch/company pickers, assignments table).
+  One migration: `AddBillingDataScopes`. **Not yet extended** to the remaining ~46 billing list/report queries --
+  this closes the spec's own literal example and proves the mechanism, the same incremental-rollout shape
+  Inventory's own FacilityScope took (sixteen queries at a time, not the whole module at once, per `CHANGELOG.md`
+  HIS-040).
+- **Consolidation extras re-scoped, not built hollow.** Investigated unrealized-profit elimination, currency
+  translation and minority interest (this session's original third target) and confirmed each is blocked on
+  infrastructure that doesn't exist, not on effort: `IntercompanyTransaction` is a pure GL/monetary construct
+  (`FromCompanyId`, `ToCompanyId`, `Amount`, the four GL accounts) with no `ItemId`/`Quantity`/`WarehouseId` --
+  there is no link from an intercompany sale to the physical stock Inventory tracks, so there is no way to know
+  which units of on-hand inventory came from an intercompany transfer to eliminate profit on. Currency
+  translation needs a group spanning more than one *base* currency, and this architecture's own `Company` doc
+  comment is explicit that "the companies share one chart of accounts and one base currency." Minority interest
+  needs an ownership-percentage concept between companies that doesn't exist. Spec §50 itself frames all three
+  as forward-looking ("يجب التفكير مستقبلاً بدعم" -- "should think about supporting in future") and minority
+  interest explicitly "when needed" -- building any of them now would mean inventing a disconnected, unusable
+  feature (an elimination with nothing real to eliminate) rather than closing a real gap. Correctly deferred
+  until an actual intercompany goods-transfer feature and/or a multi-base-currency group exists to hang them off.
+- Verified: 16 new tests (bank-balance masking x2, `BillingDataScopeBehaviorTests` x4, `BillingDataScopeTests`
+  x13 across resolver/admin-CRUD/list, journal-entry branch/company filter x1 -- some counted in both groups).
+  Full suite: Application 2875/2876 (same pre-existing EMR `VisitReasonSeed`), Domain and API test projects and
+  the frontend build clean.
+- Remaining: the incremental data-scope rollout to more lists, View Selling Price / View Salaries permissions
+  (not modelled), consolidation extras (blocked as above), dashboard drill-down / KPIs / caching.

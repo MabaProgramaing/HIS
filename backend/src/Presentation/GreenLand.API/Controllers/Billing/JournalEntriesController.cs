@@ -31,9 +31,10 @@ public sealed class JournalEntriesController(ISender sender) : ControllerBase
     /// <summary>Lists journal entries, optionally filtered to one fiscal period.</summary>
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> List([FromQuery] Guid? fiscalPeriodId, CancellationToken cancellationToken)
+    public async Task<IActionResult> List(
+        [FromQuery] Guid? fiscalPeriodId, [FromQuery] Guid? branchId, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new ListJournalEntriesQuery(fiscalPeriodId), cancellationToken);
+        var result = await sender.Send(new ListJournalEntriesQuery(fiscalPeriodId) { BranchId = branchId, CompanyId = companyId }, cancellationToken);
         return result.ToActionResult(this);
     }
 

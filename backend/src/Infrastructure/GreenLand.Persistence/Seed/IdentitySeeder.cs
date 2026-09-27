@@ -630,7 +630,10 @@ public static class IdentitySeeder
         ("billing:recurring-invoices:read", "View recurring sales invoices, their schedules and the invoices they raised."),
         ("billing:recurring-invoices:write", "Set up and edit recurring sales invoices, and pause or resume them."),
         ("billing:recurring-invoices:run", "Raise the recurring sales invoices that are due now instead of waiting for the nightly run."),
-        ("billing:dashboard:read", "View the CEO/CFO financial dashboard; cost, margin, net profit and cash figures on it need their own grants.")
+        ("billing:dashboard:read", "View the CEO/CFO financial dashboard; cost, margin, net profit and cash figures on it need their own grants."),
+        ("billing:data-scope:manage", "Restrict a user's own billing document lists to one branch and/or company (spec §60 Data Scope Permissions)."),
+        ("billing:data-scope:cross-branch:read", "See every branch's documents regardless of any branch data-scope restriction assigned to you."),
+        ("billing:data-scope:cross-company:read", "See every company's documents regardless of any company data-scope restriction assigned to you.")
     ];
 
     /// <summary>

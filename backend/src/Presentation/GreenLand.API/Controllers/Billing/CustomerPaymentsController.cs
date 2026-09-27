@@ -29,9 +29,10 @@ public sealed class CustomerPaymentsController(ISender sender) : ControllerBase
     /// <summary>Lists customer payments, optionally filtered to one customer.</summary>
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> List([FromQuery] Guid? customerId, CancellationToken cancellationToken)
+    public async Task<IActionResult> List(
+        [FromQuery] Guid? customerId, [FromQuery] Guid? branchId, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new ListCustomerPaymentsQuery(customerId), cancellationToken);
+        var result = await sender.Send(new ListCustomerPaymentsQuery(customerId) { BranchId = branchId, CompanyId = companyId }, cancellationToken);
         return result.ToActionResult(this);
     }
 

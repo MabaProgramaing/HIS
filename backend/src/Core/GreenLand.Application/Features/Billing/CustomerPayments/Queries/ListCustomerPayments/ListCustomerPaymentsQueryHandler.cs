@@ -22,6 +22,12 @@ public sealed class ListCustomerPaymentsQueryHandler(IApplicationDbContext dbCon
         if (request.CustomerId is { } customerId)
             query = query.Where(p => p.CustomerId == customerId);
 
+        if (request.BranchId is { } branchId)
+            query = query.Where(p => p.BranchId == branchId);
+
+        if (request.CompanyId is { } companyId)
+            query = query.Where(p => p.CompanyId == companyId);
+
         var payments = await query
             .OrderByDescending(p => p.PaymentDate)
             .ThenByDescending(p => p.Number)

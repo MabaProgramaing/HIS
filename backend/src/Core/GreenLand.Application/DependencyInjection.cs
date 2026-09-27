@@ -38,6 +38,7 @@ public static class DependencyInjection
             cfg.AddOpenBehavior(typeof(RequestedFacilityBehavior<,>));
             cfg.AddOpenBehavior(typeof(ExportCollectBehavior<,>));
             cfg.AddOpenBehavior(typeof(FacilityScopeBehavior<,>));
+            cfg.AddOpenBehavior(typeof(BillingDataScopeBehavior<,>));
             cfg.AddOpenBehavior(typeof(TransactionBehavior<,>));
             cfg.AddOpenBehavior(typeof(AuditLoggingBehavior<,>));
             cfg.AddOpenBehavior(typeof(PerformanceBehavior<,>));
@@ -60,6 +61,7 @@ public static class DependencyInjection
         services.AddScoped<GreenLand.Application.Features.Integrations.Webhooks.WebhookDispatcher>();
         services.AddScoped<ICurrentEmployeeResolver, CurrentEmployeeResolver>();
         services.AddScoped<ICurrentUserFacilityScopeResolver, CurrentUserFacilityScopeResolver>();
+        services.AddScoped<IBillingDataScopeResolver, GreenLand.Application.Common.Services.BillingDataScopeResolver>();
         services.AddSingleton<GreenLand.Application.Features.Inventory.Dashboard.Queries.GetNavCounts.NavCountsCache>();
         services.AddScoped<IBusinessRuleEvaluationService, BusinessRuleEvaluationService>();
         services.AddScoped<INotificationService, NotificationService>();

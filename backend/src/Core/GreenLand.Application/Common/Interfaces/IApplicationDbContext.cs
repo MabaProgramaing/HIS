@@ -566,6 +566,8 @@ public interface IApplicationDbContext
 
     DbSet<WarehouseCompany> WarehouseCompanies { get; }
 
+    DbSet<BillingDataScope> BillingDataScopes { get; }
+
     DbSet<Branch> Branches { get; }
 
     DbSet<Department> Departments { get; }
