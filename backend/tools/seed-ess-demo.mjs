@@ -289,6 +289,67 @@ async function main() {
   if (!link.ok) fail('link user account', link);
   console.log(`  + ${ADMIN_USER} now resolves to employee ${employeeId}`);
 
+  // A manager with no direct reports has no team, and every MSS read resolves the team as
+  // "employees whose CurrentManagerId is mine" -- so without this second seat the manager-facing
+  // half of the module answers [] however correct it is.
+  console.log('[5b] One direct report, so there is a team to manage');
+  const reportPositionId = await ensure(
+    'position POS-NUR-002',
+    `hr/positions?facilityId=${facilityId}`,
+    (p) => p.code === 'POS-NUR-002',
+    'hr/positions',
+    {
+      code: 'POS-NUR-002',
+      jobId,
+      facilityId,
+      orgUnitId,
+      employmentType: 'FullTime',
+      costCenterId,
+      jobGradeId,
+      fte: 1,
+      budgetedSalary: null,
+      reportingPositionId: positionId,
+      functionalManagerPositionId: null,
+      isTemporary: false,
+      isActingRole: false,
+      isBudgeted: true,
+      effectiveDate: daysFromNow(-60),
+    },
+  );
+
+  const reportId = await ensure(
+    'employee EMP-04182',
+    'hr/employees?pageSize=100',
+    (e) => e.employeeNumber === 'EMP-04182',
+    'hr/employees',
+    {
+      employeeNumber: 'EMP-04182',
+      firstName: 'Sara',
+      lastName: 'H',
+      middleName: null,
+      gender: 'Female',
+      dateOfBirth: '1996-02-20',
+      hireDate: daysFromNow(-60),
+      employeeType: 'FullTime',
+      positionId: reportPositionId,
+      fte: 1,
+      managerId: employeeId,
+      arabicFullName: 'سارة ح.',
+      preferredName: 'Sara',
+      nationality: 'PS',
+      nationalId: null,
+      passportNumber: null,
+      maritalStatus: null,
+      phoneNumber: null,
+      mobileNumber: null,
+      personalEmail: null,
+      workEmail: 'sara.h@greenland.local',
+      addressLine: null,
+      city: null,
+      country: 'PS',
+    },
+  );
+
   console.log('[6] A shift, a published roster, tomorrow on it');
   const shiftId = await ensure(
     'shift D12',
@@ -312,11 +373,16 @@ async function main() {
     },
   );
 
+  // Matched on "covers today" rather than "starts today": a period seeded yesterday still runs,
+  // and looking for one that starts on this exact date would add a fresh overlapping roster every
+  // day the script is run.
   const periodStart = daysFromNow(0);
   const rosterId = await ensure(
     'roster period',
     `hr/roster-periods?orgUnitId=${orgUnitId}`,
-    (r) => String(r.periodStart).slice(0, 10) === periodStart,
+    (r) =>
+      String(r.periodStart).slice(0, 10) <= periodStart &&
+      String(r.periodEnd).slice(0, 10) >= periodStart,
     'hr/roster-periods',
     { orgUnitId, periodStart, periodEnd: daysFromNow(13) },
   );
@@ -426,6 +492,9 @@ async function main() {
     ['leave balance', 'hr/ess/leave-balances'],
     ['credentials', 'hr/ess/credentials'],
     ['payslips', 'hr/ess/payslips'],
+    ['my preferences', 'hr/ess/preferences'],
+    ['team roster', 'hr/mss/team/roster/periods'],
+    ['team preferences', `hr/employee-preferences/by-org-unit/${orgUnitId}`],
   ];
 
   let green = 0;

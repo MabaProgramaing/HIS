@@ -118,6 +118,10 @@ class _HomeBody extends StatelessWidget {
         ],
         const SizedBox(height: 12),
         _PreferencesTile(submitted: data.preferencesOnFile),
+        if (data.managesATeam) ...[
+          const SizedBox(height: 12),
+          const _TeamPreferencesTile(),
+        ],
         const SizedBox(height: 12),
         _PayslipTile(count: data.payslipCount),
       ],
@@ -343,6 +347,25 @@ class _PreferencesTile extends StatelessWidget {
         subtitle: Text(submitted ? l10n.preferencesOnFile : l10n.preferencesNotSubmitted),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => context.go('/preferences'),
+      ),
+    );
+  }
+}
+
+class _TeamPreferencesTile extends StatelessWidget {
+  const _TeamPreferencesTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        leading: const Icon(Icons.groups_outlined),
+        title: Text(l10n.openTeamPreferences),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => context.go('/team-preferences'),
       ),
     );
   }

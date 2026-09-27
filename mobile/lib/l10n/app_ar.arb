@@ -247,5 +247,17 @@
         "type": "int"
       }
     }
+  },
+  "teamPreferencesTitle": "تفضيلات فريقي",
+  "@teamPreferencesTitle": {
+    "description": "Title of the manager's view of team scheduling preferences"
+  },
+  "teamPreferencesEmpty": "لا يوجد فريق مرتبط بجدول منشور.",
+  "@teamPreferencesEmpty": {
+    "description": "Shown when the manager has no team roster to resolve a unit from"
+  },
+  "openTeamPreferences": "تفضيلات فريقي",
+  "@openTeamPreferences": {
+    "description": "Home screen tile that opens the team preferences screen"
   }
 }

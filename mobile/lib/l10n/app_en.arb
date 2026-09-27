@@ -56,5 +56,8 @@
   "weekdaySat": "Sat",
   "weekdaySun": "Sun",
   "loadFailedOffline": "Could not reach the server. Check your connection and try again.",
-  "loadFailedServer": "The server answered with an error ({status}). Try again."
+  "loadFailedServer": "The server answered with an error ({status}). Try again.",
+  "teamPreferencesTitle": "My team's preferences",
+  "teamPreferencesEmpty": "No team on a published roster.",
+  "openTeamPreferences": "My team's preferences"
 }

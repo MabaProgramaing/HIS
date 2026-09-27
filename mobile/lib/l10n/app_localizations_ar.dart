@@ -197,4 +197,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String loadFailedServer(int status) {
     return 'الخادم ردّ بخطأ ($status). حاول مرة أخرى.';
   }
+
+  @override
+  String get teamPreferencesTitle => 'تفضيلات فريقي';
+
+  @override
+  String get teamPreferencesEmpty => 'لا يوجد فريق مرتبط بجدول منشور.';
+
+  @override
+  String get openTeamPreferences => 'تفضيلات فريقي';
 }

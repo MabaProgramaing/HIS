@@ -439,6 +439,24 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'الخادم ردّ بخطأ ({status}). حاول مرة أخرى.'**
   String loadFailedServer(int status);
+
+  /// Title of the manager's view of team scheduling preferences
+  ///
+  /// In ar, this message translates to:
+  /// **'تفضيلات فريقي'**
+  String get teamPreferencesTitle;
+
+  /// Shown when the manager has no team roster to resolve a unit from
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد فريق مرتبط بجدول منشور.'**
+  String get teamPreferencesEmpty;
+
+  /// Home screen tile that opens the team preferences screen
+  ///
+  /// In ar, this message translates to:
+  /// **'تفضيلات فريقي'**
+  String get openTeamPreferences;
 }
 
 class _AppLocalizationsDelegate

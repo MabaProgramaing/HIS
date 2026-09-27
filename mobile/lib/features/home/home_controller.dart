@@ -24,6 +24,7 @@ class EssHome {
     required this.expiringCredential,
     required this.payslipCount,
     required this.preferencesOnFile,
+    required this.managesATeam,
   });
 
   final EssProfile profile;
@@ -34,19 +35,21 @@ class EssHome {
   final EmployeeCredential? expiringCredential;
   final int payslipCount;
   final bool preferencesOnFile;
+  final bool managesATeam;
 }
 
 final essHomeProvider = FutureProvider.autoDispose<EssHome>((ref) async {
   final repository = ref.watch(essRepositoryProvider);
   final now = DateTime.now();
 
-  final (profile, periods, balances, credentials, payslips, preferencesOnFile) = await (
+  final (profile, periods, balances, credentials, payslips, preferencesOnFile, managesATeam) = await (
     repository.profile(),
     repository.rosterPeriods(),
     repository.leaveBalances(),
     repository.credentials(),
     repository.payslipCount(),
     repository.hasPreferences(),
+    repository.managesATeam(),
   ).wait;
 
   return EssHome(
@@ -56,6 +59,7 @@ final essHomeProvider = FutureProvider.autoDispose<EssHome>((ref) async {
     expiringCredential: _soonestExpiring(credentials, now),
     payslipCount: payslips,
     preferencesOnFile: preferencesOnFile,
+    managesATeam: managesATeam,
   );
 });
 

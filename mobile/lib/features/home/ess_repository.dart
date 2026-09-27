@@ -55,6 +55,14 @@ class EssRepository {
         json['preferredOrgUnitId'] != null;
   }
 
+  /// Whether this account manages anyone. MSS resolves a team as "employees whose manager is me",
+  /// so an empty answer is the ordinary case for most staff -- the manager card is shown only to
+  /// people it would actually do something for.
+  Future<bool> managesATeam() async {
+    final response = await _dio.get<dynamic>('/hr/mss/team/roster/periods');
+    return essRows(response.data).isNotEmpty;
+  }
+
   Future<int> payslipCount() async {
     final response = await _dio.get<dynamic>('/hr/ess/payslips');
     return essRows(response.data).length;

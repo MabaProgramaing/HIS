@@ -199,4 +199,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String loadFailedServer(int status) {
     return 'The server answered with an error ($status). Try again.';
   }
+
+  @override
+  String get teamPreferencesTitle => 'My team\'s preferences';
+
+  @override
+  String get teamPreferencesEmpty => 'No team on a published roster.';
+
+  @override
+  String get openTeamPreferences => 'My team\'s preferences';
 }
