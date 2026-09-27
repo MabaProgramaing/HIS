@@ -8,6 +8,7 @@ import '../features/home/home_page.dart';
 import '../features/approvals/approvals_page.dart';
 import '../features/home/splash_page.dart';
 import '../features/pools/pools_page.dart';
+import '../features/service_breaks/service_breaks_page.dart';
 import '../features/preferences/preferences_page.dart';
 import '../features/preferences/team_preferences_page.dart';
 
@@ -61,6 +62,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'staffing-pool',
             builder: (context, state) => const PoolsPage(),
+          ),
+          GoRoute(
+            path: 'service-breaks',
+            builder: (context, state) => const ServiceBreaksPage(),
           ),
           GoRoute(
             path: 'team-preferences',

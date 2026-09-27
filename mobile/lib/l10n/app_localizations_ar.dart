@@ -310,4 +310,94 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get openPool => 'أهلية مجمّع التغطية';
+
+  @override
+  String get breakTitle => 'انقطاع الخدمة';
+
+  @override
+  String get breakNoTeam => 'لا يوجد موظفون تحت إدارتك.';
+
+  @override
+  String get breakEmployee => 'الموظف';
+
+  @override
+  String get breakExisting => 'انقطاعات مسجَّلة';
+
+  @override
+  String get breakNone => 'لا انقطاعات مسجَّلة لهذا الموظف.';
+
+  @override
+  String get breakRecordHeading => 'تسجيل انقطاع جديد';
+
+  @override
+  String get breakFrom => 'من';
+
+  @override
+  String get breakTo => 'إلى';
+
+  @override
+  String get breakReason => 'السبب';
+
+  @override
+  String get breakPresetRehire => 'إعادة تعيين';
+
+  @override
+  String get breakPresetUnpaidLeave => 'إجازة بدون راتب';
+
+  @override
+  String get breakPresetSecondment => 'انتداب';
+
+  @override
+  String get breakSeniority => 'الأقدمية';
+
+  @override
+  String get breakLeave => 'رصيد الإجازات';
+
+  @override
+  String get breakBenefits => 'المزايا';
+
+  @override
+  String get breakEndOfService => 'مكافأة نهاية الخدمة';
+
+  @override
+  String get breakEffectLive => 'يُطبَّق فعليًا على حساب المكافأة اليوم.';
+
+  @override
+  String get breakEffectRecorded => 'يُسجَّل فقط — لا حساب يقرأه بعد.';
+
+  @override
+  String breakCuts(String days, String list) {
+    return 'يُستثنى $days يومًا من: $list';
+  }
+
+  @override
+  String get breakCutsBody =>
+      'الحسابات الأخرى تبقى كما هي — تحقّق أن هذا ما تقوله السياسة.';
+
+  @override
+  String get breakCutsNothing => 'لا يقطع شيئًا';
+
+  @override
+  String get breakCutsNothingBody =>
+      'الانقطاع يُسجَّل للأثر التاريخي فقط، ولا يُخرِج أي يوم من أي حساب.';
+
+  @override
+  String get breakRecord => 'تسجيل الانقطاع';
+
+  @override
+  String get breakConfirmTitle => 'تأكيد التسجيل';
+
+  @override
+  String breakConfirmBody(String name, int days) {
+    return 'سيُسجَّل انقطاع $days يومًا لـ$name. لا يمكن حذفه بعد التسجيل، ويمكن إغلاقه فقط.';
+  }
+
+  @override
+  String get breakRecorded => 'سُجِّل الانقطاع.';
+
+  @override
+  String get breakFailed => 'تعذّر تسجيل الانقطاع.';
+
+  @override
+  String get openBreaks => 'انقطاع الخدمة';
 }

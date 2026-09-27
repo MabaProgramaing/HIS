@@ -137,6 +137,12 @@ class _HomeBody extends StatelessWidget {
             label: AppLocalizations.of(context)!.openPool,
             route: '/staffing-pool',
           ),
+          const SizedBox(height: 12),
+          _ManagerTile(
+            icon: Icons.event_busy_outlined,
+            label: AppLocalizations.of(context)!.openBreaks,
+            route: '/service-breaks',
+          ),
         ],
         const SizedBox(height: 12),
         _PayslipTile(count: data.payslipCount),

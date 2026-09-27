@@ -414,5 +414,133 @@
   "openPool": "أهلية مجمّع التغطية",
   "@openPool": {
     "description": "Home screen tile that opens the staffing pool screen"
+  },
+  "breakTitle": "انقطاع الخدمة",
+  "@breakTitle": {
+    "description": "Title of the service break screen"
+  },
+  "breakNoTeam": "لا يوجد موظفون تحت إدارتك.",
+  "@breakNoTeam": {
+    "description": "Shown when the caller manages nobody"
+  },
+  "breakEmployee": "الموظف",
+  "@breakEmployee": {
+    "description": "Employee picker label"
+  },
+  "breakExisting": "انقطاعات مسجَّلة",
+  "@breakExisting": {
+    "description": "Heading above existing breaks"
+  },
+  "breakNone": "لا انقطاعات مسجَّلة لهذا الموظف.",
+  "@breakNone": {
+    "description": "Shown when the employee has no breaks on record"
+  },
+  "breakRecordHeading": "تسجيل انقطاع جديد",
+  "@breakRecordHeading": {
+    "description": "Heading of the record form"
+  },
+  "breakFrom": "من",
+  "@breakFrom": {
+    "description": "Break start date"
+  },
+  "breakTo": "إلى",
+  "@breakTo": {
+    "description": "Break end date"
+  },
+  "breakReason": "السبب",
+  "@breakReason": {
+    "description": "Free-text reason for the break"
+  },
+  "breakPresetRehire": "إعادة تعيين",
+  "@breakPresetRehire": {
+    "description": "Preset that interrupts all four calculations"
+  },
+  "breakPresetUnpaidLeave": "إجازة بدون راتب",
+  "@breakPresetUnpaidLeave": {
+    "description": "Preset for approved unpaid leave"
+  },
+  "breakPresetSecondment": "انتداب",
+  "@breakPresetSecondment": {
+    "description": "Preset for an external secondment"
+  },
+  "breakSeniority": "الأقدمية",
+  "@breakSeniority": {
+    "description": "Name of the seniority calculation"
+  },
+  "breakLeave": "رصيد الإجازات",
+  "@breakLeave": {
+    "description": "Name of the leave accrual calculation"
+  },
+  "breakBenefits": "المزايا",
+  "@breakBenefits": {
+    "description": "Name of the benefits calculation"
+  },
+  "breakEndOfService": "مكافأة نهاية الخدمة",
+  "@breakEndOfService": {
+    "description": "Name of the end-of-service gratuity calculation"
+  },
+  "breakEffectLive": "يُطبَّق فعليًا على حساب المكافأة اليوم.",
+  "@breakEffectLive": {
+    "description": "Marks the one flag a calculator actually reads"
+  },
+  "breakEffectRecorded": "يُسجَّل فقط — لا حساب يقرأه بعد.",
+  "@breakEffectRecorded": {
+    "description": "Marks the flags that are stored but not yet consumed"
+  },
+  "breakCuts": "يُستثنى {days} يومًا من: {list}",
+  "@breakCuts": {
+    "description": "Live summary of what the toggles exclude",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      },
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "breakCutsBody": "الحسابات الأخرى تبقى كما هي — تحقّق أن هذا ما تقوله السياسة.",
+  "@breakCutsBody": {
+    "description": "Warns the user to check the policy"
+  },
+  "breakCutsNothing": "لا يقطع شيئًا",
+  "@breakCutsNothing": {
+    "description": "Summary when no flag is set"
+  },
+  "breakCutsNothingBody": "الانقطاع يُسجَّل للأثر التاريخي فقط، ولا يُخرِج أي يوم من أي حساب.",
+  "@breakCutsNothingBody": {
+    "description": "Explains a break with no flags set"
+  },
+  "breakRecord": "تسجيل الانقطاع",
+  "@breakRecord": {
+    "description": "Submit button"
+  },
+  "breakConfirmTitle": "تأكيد التسجيل",
+  "@breakConfirmTitle": {
+    "description": "Title of the confirmation dialog"
+  },
+  "breakConfirmBody": "سيُسجَّل انقطاع {days} يومًا لـ{name}. لا يمكن حذفه بعد التسجيل، ويمكن إغلاقه فقط.",
+  "@breakConfirmBody": {
+    "description": "Says what confirming will do and that it cannot be undone",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "breakRecorded": "سُجِّل الانقطاع.",
+  "@breakRecorded": {
+    "description": "Confirmation after recording"
+  },
+  "breakFailed": "تعذّر تسجيل الانقطاع.",
+  "@breakFailed": {
+    "description": "Shown when recording fails"
+  },
+  "openBreaks": "انقطاع الخدمة",
+  "@openBreaks": {
+    "description": "Home screen tile that opens the service break screen"
   }
 }

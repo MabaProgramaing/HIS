@@ -637,6 +637,174 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'أهلية مجمّع التغطية'**
   String get openPool;
+
+  /// Title of the service break screen
+  ///
+  /// In ar, this message translates to:
+  /// **'انقطاع الخدمة'**
+  String get breakTitle;
+
+  /// Shown when the caller manages nobody
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد موظفون تحت إدارتك.'**
+  String get breakNoTeam;
+
+  /// Employee picker label
+  ///
+  /// In ar, this message translates to:
+  /// **'الموظف'**
+  String get breakEmployee;
+
+  /// Heading above existing breaks
+  ///
+  /// In ar, this message translates to:
+  /// **'انقطاعات مسجَّلة'**
+  String get breakExisting;
+
+  /// Shown when the employee has no breaks on record
+  ///
+  /// In ar, this message translates to:
+  /// **'لا انقطاعات مسجَّلة لهذا الموظف.'**
+  String get breakNone;
+
+  /// Heading of the record form
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل انقطاع جديد'**
+  String get breakRecordHeading;
+
+  /// Break start date
+  ///
+  /// In ar, this message translates to:
+  /// **'من'**
+  String get breakFrom;
+
+  /// Break end date
+  ///
+  /// In ar, this message translates to:
+  /// **'إلى'**
+  String get breakTo;
+
+  /// Free-text reason for the break
+  ///
+  /// In ar, this message translates to:
+  /// **'السبب'**
+  String get breakReason;
+
+  /// Preset that interrupts all four calculations
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة تعيين'**
+  String get breakPresetRehire;
+
+  /// Preset for approved unpaid leave
+  ///
+  /// In ar, this message translates to:
+  /// **'إجازة بدون راتب'**
+  String get breakPresetUnpaidLeave;
+
+  /// Preset for an external secondment
+  ///
+  /// In ar, this message translates to:
+  /// **'انتداب'**
+  String get breakPresetSecondment;
+
+  /// Name of the seniority calculation
+  ///
+  /// In ar, this message translates to:
+  /// **'الأقدمية'**
+  String get breakSeniority;
+
+  /// Name of the leave accrual calculation
+  ///
+  /// In ar, this message translates to:
+  /// **'رصيد الإجازات'**
+  String get breakLeave;
+
+  /// Name of the benefits calculation
+  ///
+  /// In ar, this message translates to:
+  /// **'المزايا'**
+  String get breakBenefits;
+
+  /// Name of the end-of-service gratuity calculation
+  ///
+  /// In ar, this message translates to:
+  /// **'مكافأة نهاية الخدمة'**
+  String get breakEndOfService;
+
+  /// Marks the one flag a calculator actually reads
+  ///
+  /// In ar, this message translates to:
+  /// **'يُطبَّق فعليًا على حساب المكافأة اليوم.'**
+  String get breakEffectLive;
+
+  /// Marks the flags that are stored but not yet consumed
+  ///
+  /// In ar, this message translates to:
+  /// **'يُسجَّل فقط — لا حساب يقرأه بعد.'**
+  String get breakEffectRecorded;
+
+  /// Live summary of what the toggles exclude
+  ///
+  /// In ar, this message translates to:
+  /// **'يُستثنى {days} يومًا من: {list}'**
+  String breakCuts(String days, String list);
+
+  /// Warns the user to check the policy
+  ///
+  /// In ar, this message translates to:
+  /// **'الحسابات الأخرى تبقى كما هي — تحقّق أن هذا ما تقوله السياسة.'**
+  String get breakCutsBody;
+
+  /// Summary when no flag is set
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يقطع شيئًا'**
+  String get breakCutsNothing;
+
+  /// Explains a break with no flags set
+  ///
+  /// In ar, this message translates to:
+  /// **'الانقطاع يُسجَّل للأثر التاريخي فقط، ولا يُخرِج أي يوم من أي حساب.'**
+  String get breakCutsNothingBody;
+
+  /// Submit button
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل الانقطاع'**
+  String get breakRecord;
+
+  /// Title of the confirmation dialog
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد التسجيل'**
+  String get breakConfirmTitle;
+
+  /// Says what confirming will do and that it cannot be undone
+  ///
+  /// In ar, this message translates to:
+  /// **'سيُسجَّل انقطاع {days} يومًا لـ{name}. لا يمكن حذفه بعد التسجيل، ويمكن إغلاقه فقط.'**
+  String breakConfirmBody(String name, int days);
+
+  /// Confirmation after recording
+  ///
+  /// In ar, this message translates to:
+  /// **'سُجِّل الانقطاع.'**
+  String get breakRecorded;
+
+  /// Shown when recording fails
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تسجيل الانقطاع.'**
+  String get breakFailed;
+
+  /// Home screen tile that opens the service break screen
+  ///
+  /// In ar, this message translates to:
+  /// **'انقطاع الخدمة'**
+  String get openBreaks;
 }
 
 class _AppLocalizationsDelegate

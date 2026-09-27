@@ -315,4 +315,96 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get openPool => 'Staffing pool eligibility';
+
+  @override
+  String get breakTitle => 'Service break';
+
+  @override
+  String get breakNoTeam => 'You manage nobody.';
+
+  @override
+  String get breakEmployee => 'Employee';
+
+  @override
+  String get breakExisting => 'Recorded breaks';
+
+  @override
+  String get breakNone => 'No breaks on record for this employee.';
+
+  @override
+  String get breakRecordHeading => 'Record a new break';
+
+  @override
+  String get breakFrom => 'From';
+
+  @override
+  String get breakTo => 'To';
+
+  @override
+  String get breakReason => 'Reason';
+
+  @override
+  String get breakPresetRehire => 'Rehire';
+
+  @override
+  String get breakPresetUnpaidLeave => 'Unpaid leave';
+
+  @override
+  String get breakPresetSecondment => 'Secondment';
+
+  @override
+  String get breakSeniority => 'Seniority';
+
+  @override
+  String get breakLeave => 'Leave accrual';
+
+  @override
+  String get breakBenefits => 'Benefits';
+
+  @override
+  String get breakEndOfService => 'End-of-service gratuity';
+
+  @override
+  String get breakEffectLive =>
+      'Actually applied to the gratuity calculation today.';
+
+  @override
+  String get breakEffectRecorded =>
+      'Recorded only — no calculation reads it yet.';
+
+  @override
+  String breakCuts(String days, String list) {
+    return '$days days excluded from: $list';
+  }
+
+  @override
+  String get breakCutsBody =>
+      'The other calculations are unchanged — check this is what the policy says.';
+
+  @override
+  String get breakCutsNothing => 'Excludes nothing';
+
+  @override
+  String get breakCutsNothingBody =>
+      'The break is recorded for history only and takes no day out of any calculation.';
+
+  @override
+  String get breakRecord => 'Record break';
+
+  @override
+  String get breakConfirmTitle => 'Confirm';
+
+  @override
+  String breakConfirmBody(String name, int days) {
+    return 'A $days-day break will be recorded for $name. It cannot be deleted afterwards, only closed.';
+  }
+
+  @override
+  String get breakRecorded => 'Break recorded.';
+
+  @override
+  String get breakFailed => 'Could not record the break.';
+
+  @override
+  String get openBreaks => 'Service break';
 }
