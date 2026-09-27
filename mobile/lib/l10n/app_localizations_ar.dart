@@ -188,4 +188,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get weekdaySun => 'الأحد';
+
+  @override
+  String get loadFailedOffline =>
+      'تعذّر الوصول إلى الخادم. تحقّق من اتصالك ثم أعد المحاولة.';
+
+  @override
+  String loadFailedServer(int status) {
+    return 'الخادم ردّ بخطأ ($status). حاول مرة أخرى.';
+  }
 }

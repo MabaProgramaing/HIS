@@ -54,5 +54,7 @@
   "weekdayThu": "Thu",
   "weekdayFri": "Fri",
   "weekdaySat": "Sat",
-  "weekdaySun": "Sun"
+  "weekdaySun": "Sun",
+  "loadFailedOffline": "Could not reach the server. Check your connection and try again.",
+  "loadFailedServer": "The server answered with an error ({status}). Try again."
 }

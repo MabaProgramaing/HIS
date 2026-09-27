@@ -234,5 +234,18 @@
   "weekdayThu": "الخميس",
   "weekdayFri": "الجمعة",
   "weekdaySat": "السبت",
-  "weekdaySun": "الأحد"
+  "weekdaySun": "الأحد",
+  "loadFailedOffline": "تعذّر الوصول إلى الخادم. تحقّق من اتصالك ثم أعد المحاولة.",
+  "@loadFailedOffline": {
+    "description": "Error state when the request never reached the API"
+  },
+  "loadFailedServer": "الخادم ردّ بخطأ ({status}). حاول مرة أخرى.",
+  "@loadFailedServer": {
+    "description": "Error state when the API answered with a failure",
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  }
 }

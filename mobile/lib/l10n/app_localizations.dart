@@ -427,6 +427,18 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'الأحد'**
   String get weekdaySun;
+
+  /// Error state when the request never reached the API
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر الوصول إلى الخادم. تحقّق من اتصالك ثم أعد المحاولة.'**
+  String get loadFailedOffline;
+
+  /// Error state when the API answered with a failure
+  ///
+  /// In ar, this message translates to:
+  /// **'الخادم ردّ بخطأ ({status}). حاول مرة أخرى.'**
+  String loadFailedServer(int status);
 }
 
 class _AppLocalizationsDelegate

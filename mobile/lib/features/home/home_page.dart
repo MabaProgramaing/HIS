@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -42,7 +43,10 @@ class HomePage extends ConsumerWidget {
         onRefresh: () => ref.refresh(essHomeProvider.future),
         child: home.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, __) => _ErrorState(onRetry: () => ref.invalidate(essHomeProvider)),
+          error: (error, __) => _ErrorState(
+            error: error,
+            onRetry: () => ref.invalidate(essHomeProvider),
+          ),
           data: (data) => _HomeBody(data: data),
         ),
       ),
@@ -51,9 +55,19 @@ class HomePage extends ConsumerWidget {
 }
 
 class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.onRetry});
+  const _ErrorState({required this.error, required this.onRetry});
 
+  final Object error;
   final VoidCallback onRetry;
+
+  /// "Something went wrong" tells the reader nothing they can act on. Whether the request never
+  /// left the phone or the server refused it decides whether to check the signal or call someone,
+  /// so the two say different things.
+  String _message(AppLocalizations l10n) {
+    final status = error is DioException ? (error as DioException).response?.statusCode : null;
+    if (status != null) return l10n.loadFailedServer(status);
+    return error is DioException ? l10n.loadFailedOffline : l10n.loadFailed;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +77,7 @@ class _ErrorState extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
       children: [
-        Text(l10n.loadFailed, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
+        Text(_message(l10n), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 16),
         Center(child: OutlinedButton(onPressed: onRetry, child: Text(l10n.retry))),
       ],

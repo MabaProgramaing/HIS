@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../auth/auth_controller.dart';
 import '../auth/auth_service.dart';
 import '../config/env.dart';
 
@@ -34,7 +35,12 @@ final apiClientProvider = Provider<Dio>((ref) {
         if (!isExpiredToken) return handler.next(error);
 
         final session = await auth.refresh();
-        if (session == null) return handler.next(error);
+        if (session == null) {
+          // Read lazily: this provider is built from authService, and reaching for the controller
+          // at build time would close the loop.
+          ref.read(authControllerProvider.notifier).sessionEnded();
+          return handler.next(error);
+        }
 
         final options = error.requestOptions
           ..extra[retriedFlag] = true

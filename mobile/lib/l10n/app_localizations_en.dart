@@ -190,4 +190,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get weekdaySun => 'Sun';
+
+  @override
+  String get loadFailedOffline =>
+      'Could not reach the server. Check your connection and try again.';
+
+  @override
+  String loadFailedServer(int status) {
+    return 'The server answered with an error ($status). Try again.';
+  }
 }
