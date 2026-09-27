@@ -60,7 +60,7 @@ public sealed class CancelCustomerCreditNoteCommandHandler(IApplicationDbContext
             reversal.Post(dateTimeProvider.UtcNow);
 
             originalEntry.MarkReversed(reversal.Id);
-            invoice.UndoCreditNote(creditNote.Amount);
+            invoice.UndoCreditNote(creditNote.Amount, creditNote.BaseAmount);
             creditNote.Cancel();
         }
         catch (InvalidOperationException ex)

@@ -27,6 +27,10 @@ public sealed class SupplierDebitNote : AuditableEntity
 
     public decimal NetAmount => Amount - TaxAmount;
 
+    /// <summary>What the note cleared off the invoice's account in the base currency, at the invoice's own rate -- kept so
+    /// cancelling it puts back exactly that. <see cref="Amount"/> and <see cref="TaxAmount"/> are in the invoice's currency.</summary>
+    public decimal BaseAmount { get; private set; }
+
     public Guid JournalEntryId { get; private set; }
 
     public SupplierDebitNoteStatus Status { get; private set; }
@@ -44,7 +48,8 @@ public sealed class SupplierDebitNote : AuditableEntity
         Guid journalEntryId,
         decimal amount,
         string? description = null,
-        decimal taxAmount = 0m)
+        decimal taxAmount = 0m,
+        decimal? baseAmount = null)
     {
         ArgumentNullException.ThrowIfNull(numberFactory);
 
@@ -66,6 +71,9 @@ public sealed class SupplierDebitNote : AuditableEntity
         if (taxAmount < 0 || taxAmount > amount)
             throw new ArgumentOutOfRangeException(nameof(taxAmount), "Tax must be between zero and the note's amount.");
 
+        if (baseAmount < 0)
+            throw new ArgumentOutOfRangeException(nameof(baseAmount), "The base-currency amount cannot be negative.");
+
         var debitNote = new SupplierDebitNote
         {
             SupplierId = supplierId,
@@ -75,6 +83,7 @@ public sealed class SupplierDebitNote : AuditableEntity
             Description = description?.Trim(),
             Amount = amount,
             TaxAmount = taxAmount,
+            BaseAmount = baseAmount ?? amount,
             JournalEntryId = journalEntryId,
             Status = SupplierDebitNoteStatus.Posted
         };

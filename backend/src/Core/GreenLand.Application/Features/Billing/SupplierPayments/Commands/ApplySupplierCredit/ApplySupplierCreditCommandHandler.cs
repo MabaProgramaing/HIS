@@ -47,6 +47,12 @@ public sealed class ApplySupplierCreditCommandHandler(IApplicationDbContext dbCo
             return Result.Failure<Guid>(Error.Validation(
                 "SupplierCredit.ExceedsBalance", $"Applying {request.Amount} to invoice '{invoice.Number}' would exceed its remaining balance of {invoice.Balance}."));
 
+        // Advances are held in the base currency (see SupplierPayment.Create); drawing one down against a foreign-currency
+        // invoice would need its own conversion and exchange difference, which this path does not post.
+        if (invoice.IsForeignCurrency)
+            return Result.Failure<Guid>(Error.Validation(
+                "SupplierCredit.ForeignCurrencyInvoice", $"Invoice '{invoice.Number}' is in {invoice.CurrencyCode}; an advance held in the base currency cannot be applied to it -- record a payment in {invoice.CurrencyCode} instead."));
+
         var baseCurrency = await dbContext.Currencies.AsNoTracking().FirstOrDefaultAsync(c => c.IsBaseCurrency, cancellationToken);
 
         if (baseCurrency is null)

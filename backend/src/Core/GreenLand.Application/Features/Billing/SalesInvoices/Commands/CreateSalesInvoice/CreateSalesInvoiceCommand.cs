@@ -29,6 +29,9 @@ public sealed record SalesInvoiceLineInput(
 /// <param name="ContractId">The contract the sale is made under; makes its contract discounts apply.</param>
 /// <param name="DiscountType">A manual invoice-wide discount -- or <paramref name="DiscountRuleSetId"/> to
 /// apply a configured one (e.g. a coupon) instead.</param>
+/// <param name="CurrencyCode">The transaction currency (spec §44); null uses the customer's currency, else the base
+/// currency. Every amount on the lines is in this currency.</param>
+/// <param name="ExchangeRate">A rate entered by hand; null takes the recorded rate effective on the invoice date.</param>
 public sealed record CreateSalesInvoiceCommand(
     Guid CustomerId,
     Guid FiscalPeriodId,
@@ -41,7 +44,9 @@ public sealed record CreateSalesInvoiceCommand(
     Guid? ContractId = null,
     Guid? DiscountRuleSetId = null,
     InvoiceDiscountType? DiscountType = null,
-    decimal DiscountValue = 0m)
+    decimal DiscountValue = 0m,
+    string? CurrencyCode = null,
+    decimal? ExchangeRate = null)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:sales-invoices:write";

@@ -12,6 +12,8 @@ import { TagModule } from 'primeng/tag';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { CREDIT_LIMIT_ACTION_OPTIONS, CreditExposure, CreditLimitAction } from '../credit/credit.models';
 import { CreditService } from '../credit/credit.service';
+import { Currency } from '../currencies/currency.models';
+import { CurrencyService } from '../currencies/currency.service';
 import { Customer, CustomerGroup } from './customer.models';
 import { CustomerService } from './customer.service';
 
@@ -102,6 +104,7 @@ import { CustomerService } from './customer.service';
                     <th>Credit Limit</th>
                     <th>Terms</th>
                     <th>Group</th>
+                    <th>Currency</th>
                     <th>Status</th>
                     <th class="cust-page__actions-col">Actions</th>
                   </tr>
@@ -124,6 +127,19 @@ import { CustomerService } from './customer.service';
                         (ngModelChange)="assignGroup(customer, $event)"
                         [ngModelOptions]="{ standalone: true }"
                         [ariaLabel]="'Customer group of ' + customer.name"
+                      />
+                    </td>
+                    <td>
+                      <p-select
+                        [options]="currencies()"
+                        optionLabel="code"
+                        optionValue="code"
+                        [placeholder]="baseCurrencyCode() + ' (base)'"
+                        [showClear]="true"
+                        [ngModel]="customer.currencyCode"
+                        (ngModelChange)="setCurrency(customer, $event)"
+                        [ngModelOptions]="{ standalone: true }"
+                        [ariaLabel]="'Invoicing currency of ' + customer.name"
                       />
                     </td>
                     <td><p-tag [severity]="customer.isActive ? 'success' : 'secondary'" [value]="customer.isActive ? 'Active' : 'Inactive'" /></td>
@@ -304,6 +320,7 @@ import { CustomerService } from './customer.service';
 })
 export class CustomerListPage {
   private readonly customerService = inject(CustomerService);
+  private readonly currencyService = inject(CurrencyService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
@@ -318,6 +335,8 @@ export class CustomerListPage {
   private readonly drafts = signal<Record<string, { limit: number; action: CreditLimitAction | null }>>({});
 
   protected readonly customers = signal<Customer[]>([]);
+  protected readonly currencies = signal<Currency[]>([]);
+  protected readonly baseCurrencyCode = computed(() => this.currencies().find((c) => c.isBaseCurrency)?.code ?? '');
   protected readonly creating = signal(false);
   protected readonly showInactive = signal(false);
   protected readonly groups = signal<CustomerGroup[]>([]);
@@ -340,6 +359,7 @@ export class CustomerListPage {
 
   constructor() {
     this.loadCustomers();
+    this.currencyService.list(false).subscribe((currencies) => this.currencies.set(currencies));
     this.loadGroups();
     this.loadCredit();
   }
@@ -413,6 +433,17 @@ export class CustomerListPage {
 
     this.creditService.policy().subscribe((policy) => this.policyAction.set(policy.limitAction));
     this.creditService.exposures(this.showInactive()).subscribe((rows) => this.exposures.set(rows));
+  }
+
+  /** Only invoices drafted afterwards pick the new currency up; existing ones keep theirs. */
+  protected setCurrency(customer: Customer, currencyCode: string | null): void {
+    this.customerService.setCurrency(customer.id, currencyCode).subscribe({
+      next: () => {
+        this.toastService.success(`${customer.code} is now invoiced in ${currencyCode ?? this.baseCurrencyCode()}.`);
+        this.loadCustomers();
+      },
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to set the currency.'),
+    });
   }
 
   protected assignGroup(customer: Customer, customerGroupId: string | null): void {

@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Currencies;
 using GreenLand.Application.Features.Billing.Discounts;
 using GreenLand.Application.Features.Billing.Numbering;
 using GreenLand.Application.Features.Billing.PostingRules;
@@ -121,6 +122,12 @@ public sealed class CreatePurchaseInvoiceCommandHandler(IUnitOfWork unitOfWork, 
             }
         }
 
+        var currency = await DocumentCurrencies.ForDraftAsync(
+            dbContext, request.CurrencyCode ?? supplier.CurrencyCode, request.ExchangeRate, request.InvoiceDate, cancellationToken);
+
+        if (currency.IsFailure)
+            return Result.Failure<Guid>(currency.FirstError);
+
         var numbering = await DocumentNumberGenerator.GenerateNextAsync(
             dbContext, NumberingDocumentType.PurchaseInvoice, fiscalPeriod.FiscalYearId, cancellationToken);
 
@@ -141,7 +148,8 @@ public sealed class CreatePurchaseInvoiceCommandHandler(IUnitOfWork unitOfWork, 
                 taxAccountId,
                 request.Description,
                 request.SupplierInvoiceNumber,
-                request.ContractId);
+                request.ContractId,
+                currency.Value);
 
             invoice.SetLines(pricing.Value.Lines, pricing.Value.Discounts);
         }

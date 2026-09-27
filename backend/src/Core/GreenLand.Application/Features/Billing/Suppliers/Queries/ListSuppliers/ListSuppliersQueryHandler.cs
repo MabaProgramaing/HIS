@@ -22,15 +22,15 @@ public sealed class ListSuppliersQueryHandler(IApplicationDbContext dbContext)
         // What is owed to each supplier right now, so the screen can show it against the limit.
         var openPayables = (await dbContext.PurchaseInvoices.AsNoTracking()
                 .Where(i => i.Status == PurchaseInvoiceStatus.Posted || i.Status == PurchaseInvoiceStatus.PartiallyPaid)
-                .Select(i => new { i.SupplierId, i.Amount, i.AmountPaid, i.AmountCredited })
+                .Select(i => new { i.SupplierId, i.BaseAmount, i.BaseAmountSettled })
                 .ToListAsync(cancellationToken))
             .GroupBy(i => i.SupplierId)
-            .ToDictionary(g => g.Key, g => g.Sum(i => i.Amount - i.AmountPaid - i.AmountCredited));
+            .ToDictionary(g => g.Key, g => g.Sum(i => i.BaseAmount - i.BaseAmountSettled));
 
         return Result.Success<IReadOnlyList<SupplierDto>>(suppliers
             .Select(s => new SupplierDto(
                 s.Id, s.Code, s.Name, s.Email, s.PaymentTermsDays, s.IsActive,
-                s.ProcurementStatus.ToString(), s.ProcurementStatusReason, s.PurchaseLimit, openPayables.GetValueOrDefault(s.Id)))
+                s.ProcurementStatus.ToString(), s.ProcurementStatusReason, s.PurchaseLimit, openPayables.GetValueOrDefault(s.Id), s.CurrencyCode))
             .ToList());
     }
 }

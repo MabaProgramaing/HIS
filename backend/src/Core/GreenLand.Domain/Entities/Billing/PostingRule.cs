@@ -18,7 +18,11 @@ public static class PostingRuleEvents
     /// map, not this rule, so stock value lands wherever the receipt itself put it.</summary>
     public const string LandedCostPosted = "LandedCostPosted";
 
-    public static readonly IReadOnlyList<string> All = [SalesInvoicePosted, PurchaseInvoicePosted, LandedCostPosted];
+    /// <summary>A foreign-currency invoice settled at a rate different from the one it was booked at (spec §46 realized
+    /// FX gain/loss). Debit is the exchange loss account, Credit the exchange gain account.</summary>
+    public const string ExchangeDifferenceRealized = "ExchangeDifferenceRealized";
+
+    public static readonly IReadOnlyList<string> All = [SalesInvoicePosted, PurchaseInvoicePosted, LandedCostPosted, ExchangeDifferenceRealized];
 }
 
 /// <summary>Spec §83's Accounting Rules Engine: instead of a command handler hardcoding which GL

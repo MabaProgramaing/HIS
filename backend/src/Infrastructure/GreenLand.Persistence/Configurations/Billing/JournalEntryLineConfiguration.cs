@@ -16,7 +16,7 @@ public sealed class JournalEntryLineConfiguration : IEntityTypeConfiguration<Jou
         builder.Property(l => l.AccountId).IsRequired();
         builder.Property(l => l.Description).HasMaxLength(1000);
         builder.Property(l => l.CurrencyCode).HasMaxLength(3).IsRequired();
-        builder.Property(l => l.ExchangeRate).HasPrecision(18, 6).IsRequired();
+        builder.Property(l => l.ExchangeRate).HasPrecision(18, 8).IsRequired();
         builder.Property(l => l.DebitAmount).HasPrecision(18, 4).IsRequired();
         builder.Property(l => l.CreditAmount).HasPrecision(18, 4).IsRequired();
         builder.Property(l => l.BaseCurrencyDebitAmount).HasPrecision(18, 4).IsRequired();

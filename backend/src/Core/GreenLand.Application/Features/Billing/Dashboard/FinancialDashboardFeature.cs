@@ -213,7 +213,7 @@ public sealed class GetFinancialDashboardQueryHandler(IApplicationDbContext dbCo
         var invoices = await dbContext.SalesInvoices.AsNoTracking()
             .Where(i => i.InvoiceDate >= from && i.InvoiceDate <= to
                 && (i.Status == SalesInvoiceStatus.Posted || i.Status == SalesInvoiceStatus.PartiallyPaid || i.Status == SalesInvoiceStatus.Paid))
-            .Select(i => new { i.CustomerId, i.Amount })
+            .Select(i => new { i.CustomerId, Amount = i.BaseAmount })
             .ToListAsync(cancellationToken);
 
         var top = invoices.GroupBy(i => i.CustomerId)
@@ -232,7 +232,7 @@ public sealed class GetFinancialDashboardQueryHandler(IApplicationDbContext dbCo
         var invoices = await dbContext.PurchaseInvoices.AsNoTracking()
             .Where(i => i.InvoiceDate >= from && i.InvoiceDate <= to
                 && (i.Status == PurchaseInvoiceStatus.Posted || i.Status == PurchaseInvoiceStatus.PartiallyPaid || i.Status == PurchaseInvoiceStatus.Paid))
-            .Select(i => new { i.SupplierId, i.Amount })
+            .Select(i => new { i.SupplierId, Amount = i.BaseAmount })
             .ToListAsync(cancellationToken);
 
         var top = invoices.GroupBy(i => i.SupplierId)

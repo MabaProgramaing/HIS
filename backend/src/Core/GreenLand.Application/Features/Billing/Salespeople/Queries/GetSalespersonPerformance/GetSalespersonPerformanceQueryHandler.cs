@@ -32,7 +32,7 @@ public sealed class GetSalespersonPerformanceQueryHandler(IApplicationDbContext 
 
         var invoices = await dbContext.SalesInvoices.AsNoTracking()
             .Where(i => i.SalespersonId == request.SalespersonId && i.FiscalPeriodId == request.FiscalPeriodId && RevenueStatuses.Contains(i.Status))
-            .Select(i => i.Amount)
+            .Select(i => i.BaseAmount)
             .ToListAsync(cancellationToken);
 
         var revenue = invoices.Sum();

@@ -18,4 +18,7 @@ public sealed record CustomerPaymentDto(
     Guid JournalEntryId,
     string Status,
     IReadOnlyList<CustomerPaymentAllocationDto> Allocations,
-    string? PaymentReference);
+    string? PaymentReference,
+    string? CurrencyCode = null,
+    decimal ExchangeRate = 1m,
+    decimal RealizedExchangeDifference = 0m);

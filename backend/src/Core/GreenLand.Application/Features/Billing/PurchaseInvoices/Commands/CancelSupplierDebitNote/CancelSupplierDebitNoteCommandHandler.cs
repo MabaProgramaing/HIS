@@ -57,7 +57,7 @@ public sealed class CancelSupplierDebitNoteCommandHandler(IApplicationDbContext 
             reversal.Post(dateTimeProvider.UtcNow);
 
             originalEntry.MarkReversed(reversal.Id);
-            invoice.UndoDebitNote(debitNote.Amount);
+            invoice.UndoDebitNote(debitNote.Amount, debitNote.BaseAmount);
             debitNote.Cancel();
         }
         catch (InvalidOperationException ex)

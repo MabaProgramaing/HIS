@@ -65,8 +65,13 @@ public static class PurchaseMatchPolicy
                     break;
             }
 
+            // Amounts in different currencies cannot be compared; the reference records the currency it was captured in.
+            if (reference.Currency is { } capturedIn && invoice.CurrencyCode is { } invoicedIn && capturedIn != invoicedIn)
+            {
+                problems.Add($"The supplier invoice was captured in {capturedIn} but this invoice is in {invoicedIn}.");
+            }
             // Net of tax: the reference's amount is valued against what was received, which carries no tax.
-            if (!AmountAgrees(invoice.NetTotal, reference.InvoicedAmount, reference.PriceTolerance))
+            else if (!AmountAgrees(invoice.NetTotal, reference.InvoicedAmount, reference.PriceTolerance))
             {
                 problems.Add(
                     $"This invoice is for {invoice.NetTotal:0.00} before tax but the supplier invoice was captured at {reference.InvoicedAmount:0.00}.");

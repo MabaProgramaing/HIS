@@ -12,6 +12,7 @@ public sealed class ListPostingRuleEventsQueryHandler : IRequestHandler<ListPost
         [PostingRuleEvents.SalesInvoicePosted] = "Sales invoice created -- Debit is the customer receivable account, Credit is the sales revenue account.",
         [PostingRuleEvents.PurchaseInvoicePosted] = "Purchase invoice created -- Debit is the expense account, Credit is the supplier payable account.",
         [PostingRuleEvents.LandedCostPosted] = "Landed cost posted -- Debit is the default expense account for charges classified as Expense, Credit is the accrual for charges billed by a third party (freight forwarder, customs broker, insurer).",
+        [PostingRuleEvents.ExchangeDifferenceRealized] = "Realized exchange difference -- when a foreign-currency invoice is paid at a rate different from the one it was booked at, Debit is the exchange loss account and Credit the exchange gain account.",
     };
 
     public Task<Result<IReadOnlyList<PostingRuleEventDto>>> Handle(ListPostingRuleEventsQuery request, CancellationToken cancellationToken) =>

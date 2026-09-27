@@ -29,7 +29,7 @@ public sealed class GetTargetAchievementQueryHandler(IApplicationDbContext dbCon
 
         var revenue = await dbContext.SalesInvoices.AsNoTracking()
             .Where(i => i.SalespersonId == request.SalespersonId && i.FiscalPeriodId == request.FiscalPeriodId && RevenueStatuses.Contains(i.Status))
-            .Select(i => i.Amount)
+            .Select(i => i.BaseAmount)
             .SumAsync(cancellationToken);
 
         var variance = revenue - target.TargetAmount;

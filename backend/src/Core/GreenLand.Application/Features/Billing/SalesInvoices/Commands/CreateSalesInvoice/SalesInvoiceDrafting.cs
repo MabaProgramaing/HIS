@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Currencies;
 using GreenLand.Application.Features.Billing.Discounts;
 using GreenLand.Application.Features.Billing.Numbering;
 using GreenLand.Application.Features.Billing.PostingRules;
@@ -110,6 +111,16 @@ internal static class SalesInvoiceDrafting
             ? pricing.Value.Lines
             : pricing.Value.Lines.Select((draft, i) => draft with { SourceLineId = source.SalesOrderLineIds[i] }).ToList();
 
+        // Sales orders are priced in the base currency, so an invoice raised from one is too, whatever the
+        // customer's own currency -- converting agreed prices here would re-price what the customer accepted.
+        var currency = source is not null
+            ? await DocumentCurrencies.ForDraftAsync(dbContext, null, null, request.InvoiceDate, cancellationToken)
+            : await DocumentCurrencies.ForDraftAsync(
+                dbContext, request.CurrencyCode ?? customer.CurrencyCode, request.ExchangeRate, request.InvoiceDate, cancellationToken);
+
+        if (currency.IsFailure)
+            return Result.Failure<Drafted>(currency.FirstError);
+
         var numbering = await DocumentNumberGenerator.GenerateNextAsync(
             dbContext, NumberingDocumentType.SalesInvoice, fiscalPeriod.FiscalYearId, cancellationToken);
 
@@ -129,7 +140,8 @@ internal static class SalesInvoiceDrafting
                 revenueAccountId,
                 taxAccountId,
                 request.Description,
-                request.ContractId);
+                request.ContractId,
+                currency.Value);
 
             if (source is not null)
                 invoice.RaiseFrom(source.SalesOrderId, source.DeliveryNoteId);

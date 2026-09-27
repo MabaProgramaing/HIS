@@ -11,6 +11,8 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
+import { Currency } from '../currencies/currency.models';
+import { CurrencyService } from '../currencies/currency.service';
 import { Customer } from '../customers/customer.models';
 import { CustomerService } from '../customers/customer.service';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
@@ -92,6 +94,10 @@ function today(): string {
               <gl-select label="Receivable Account" formControlName="receivableAccountId" [options]="accountOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="(use posting rule)" />
               <gl-select label="Revenue Account" formControlName="revenueAccountId" [options]="accountOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="(use posting rule)" />
               <gl-select label="Output Tax Account" formControlName="taxAccountId" [options]="accountOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="(use posting rule)" />
+            </div>
+            <div class="inv-page__row">
+              <gl-select label="Currency" formControlName="currencyCode" [options]="currencyOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="customerCurrencyPlaceholder()" />
+              <gl-input label="Exchange Rate" type="number" formControlName="exchangeRate" placeholder="(recorded rate on the invoice date)" />
             </div>
 
             <his-billing-invoice-lines-editor
@@ -185,10 +191,12 @@ function today(): string {
                   <th>Number</th>
                   <th>Customer</th>
                   <th>Date</th>
+                  <th>Currency</th>
                   <th>Net</th>
                   <th>Tax</th>
                   <th>Total</th>
                   <th>Balance</th>
+                  <th>Base Balance</th>
                   <th>Status</th>
                   <th>Salesperson</th>
                   <th class="inv-page__actions-col">Actions</th>
@@ -202,10 +210,12 @@ function today(): string {
                   <td class="inv-page__number">{{ invoice.number }}</td>
                   <td>{{ invoice.customerCode }} -- {{ invoice.customerName }}</td>
                   <td>{{ invoice.invoiceDate }}</td>
+                  <td>{{ currencyLabel(invoice) }}</td>
                   <td>{{ invoice.subtotal - invoice.discountTotal | number: '1.2-2' }}</td>
                   <td>{{ invoice.taxTotal | number: '1.2-2' }}</td>
                   <td>{{ invoice.amount | number: '1.2-2' }}</td>
                   <td>{{ invoice.balance | number: '1.2-2' }}</td>
+                  <td>{{ invoice.baseBalance === null ? '--' : (invoice.baseBalance | number: '1.2-2') }}</td>
                   <td><p-tag [severity]="statusSeverity(invoice.status)" [value]="invoice.status" /></td>
                   <td>
                     <p-select
@@ -232,7 +242,7 @@ function today(): string {
               </ng-template>
               <ng-template #expandedrow let-invoice>
                 <tr>
-                  <td colspan="11">
+                  <td colspan="13">
                     <table class="inv-page__lines">
                       <thead>
                         <tr>
@@ -282,6 +292,7 @@ function today(): string {
 export class SalesInvoiceListPage {
   private readonly salesInvoiceService = inject(SalesInvoiceService);
   private readonly customerService = inject(CustomerService);
+  private readonly currencyService = inject(CurrencyService);
   private readonly accountService = inject(AccountService);
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly salespersonService = inject(SalespersonService);
@@ -295,6 +306,8 @@ export class SalesInvoiceListPage {
 
   protected readonly invoices = signal<SalesInvoice[]>([]);
   protected readonly customers = signal<Customer[]>([]);
+  protected readonly currencies = signal<Currency[]>([]);
+  private readonly selectedCustomerId = signal<string | null>(null);
   protected readonly accounts = signal<Account[]>([]);
   protected readonly salespeople = signal<Salesperson[]>([]);
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
@@ -317,6 +330,13 @@ export class SalesInvoiceListPage {
       .map((a) => ({ id: a.id, label: `${a.code} -- ${a.name}` })),
   );
   protected readonly customerOptions = computed<PickerOption[]>(() => this.customers().map((c) => ({ id: c.id, label: `${c.code} -- ${c.name}` })));
+  protected readonly currencyOptions = computed<PickerOption[]>(() => this.currencies().map((c) => ({ id: c.code, label: `${c.code} -- ${c.name}` })));
+  private readonly baseCurrencyCode = computed(() => this.currencies().find((c) => c.isBaseCurrency)?.code ?? '');
+  /** Left empty, the invoice is drafted in the customer's own currency, else the base currency. */
+  protected readonly customerCurrencyPlaceholder = computed(() => {
+    const customer = this.customers().find((c) => c.id === this.selectedCustomerId());
+    return `(${customer?.currencyCode ?? this.baseCurrencyCode()} -- customer's currency)`;
+  });
   protected readonly creditableInvoices = computed(() =>
     this.invoices().filter((i) => i.status === 'Posted' || i.status === 'PartiallyPaid'),
   );
@@ -339,6 +359,8 @@ export class SalesInvoiceListPage {
     taxAccountId: [null as string | null],
     description: [''],
     contractId: [null as string | null],
+    currencyCode: [null as string | null],
+    exchangeRate: [null as number | null, Validators.min(0.00000001)],
     lines: new FormArray([createInvoiceLineForm()], Validators.minLength(1)),
     invoiceDiscount: createInvoiceDiscountForm(),
   });
@@ -346,6 +368,8 @@ export class SalesInvoiceListPage {
   constructor() {
     this.loadInvoices();
     this.customerService.list(false).subscribe((customers) => this.customers.set(customers));
+    this.currencyService.list(false).subscribe((currencies) => this.currencies.set(currencies));
+    this.form.controls.customerId.valueChanges.pipe(takeUntilDestroyed()).subscribe((id) => this.selectedCustomerId.set(id));
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
     this.salespersonService.list(false).subscribe((salespeople) => this.salespeople.set(salespeople));
@@ -407,7 +431,13 @@ export class SalesInvoiceListPage {
   }
 
   protected creditableInvoiceLabel(invoice: SalesInvoice | undefined): string {
-    return invoice ? `${invoice.number} (balance ${invoice.balance.toFixed(2)})` : '';
+    return invoice ? `${invoice.number} (balance ${invoice.balance.toFixed(2)} ${invoice.currencyCode ?? this.baseCurrencyCode()})` : '';
+  }
+
+  /** The invoice's currency, and for a foreign one the rate it was booked at. */
+  protected currencyLabel(invoice: SalesInvoice): string {
+    const code = invoice.currencyCode ?? this.baseCurrencyCode();
+    return invoice.exchangeRateSource === null ? code : `${code} @ ${invoice.exchangeRate}`;
   }
 
   protected statusSeverity(status: SalesInvoiceStatus): 'secondary' | 'success' | 'info' | 'warn' | 'danger' {
@@ -453,6 +483,8 @@ export class SalesInvoiceListPage {
           taxAccountId: value.taxAccountId,
           description: value.description || null,
           contractId: value.contractId,
+          currencyCode: value.currencyCode,
+          exchangeRate: value.exchangeRate ? Number(value.exchangeRate) : null,
           ...toInvoiceDiscountRequest(value.invoiceDiscount),
           lines: value.lines.map((line) => {
             const { accountId, ...request } = toInvoiceLineRequest(line);

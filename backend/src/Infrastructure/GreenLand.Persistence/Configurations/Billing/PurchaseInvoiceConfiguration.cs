@@ -26,6 +26,14 @@ public sealed class PurchaseInvoiceConfiguration : IEntityTypeConfiguration<Purc
         builder.Property(i => i.Status).IsRequired().HasConversion<string>().HasMaxLength(32);
         builder.Ignore(i => i.Balance);
 
+        builder.Property(i => i.CurrencyCode).HasMaxLength(3);
+        builder.Property(i => i.ExchangeRate).HasPrecision(18, 8).IsRequired().HasDefaultValue(1m);
+        builder.Property(i => i.ExchangeRateSource).HasConversion<string>().HasMaxLength(32);
+        builder.Ignore(i => i.IsForeignCurrency);
+        builder.Property(i => i.BaseAmount).HasPrecision(18, 4).IsRequired();
+        builder.Property(i => i.BaseAmountSettled).HasPrecision(18, 4).IsRequired();
+        builder.Ignore(i => i.BaseBalance);
+
         builder.Property(i => i.CreatedAt).IsRequired();
         builder.Property(i => i.RowVersion).IsConcurrencyToken();
 

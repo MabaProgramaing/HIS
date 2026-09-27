@@ -98,7 +98,7 @@ public sealed class CreditControl(IApplicationDbContext dbContext, ICurrentUserS
             .ToListAsync(cancellationToken);
 
         var invoices = await invoiceQuery
-            .Select(i => new { i.CustomerId, i.InvoiceDate, Balance = i.Amount - i.AmountPaid - i.AmountCredited })
+            .Select(i => new { i.CustomerId, i.InvoiceDate, Balance = i.BaseAmount - i.BaseAmountSettled })
             .ToListAsync(cancellationToken);
 
         var orderLines = await orderQuery

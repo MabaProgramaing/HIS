@@ -49,7 +49,7 @@ public sealed class GetCashForecastQueryHandler(IApplicationDbContext dbContext,
             .ToDictionaryAsync(c => c.Id, cancellationToken);
 
         var scheduledReceipts = BucketByDueDate(
-            salesInvoices.Select(i => (i.Balance, DueDate: i.InvoiceDate.AddDays(customersById[i.CustomerId].PaymentTermsDays))), asOfDate);
+            salesInvoices.Select(i => (i.BaseBalance, DueDate: i.InvoiceDate.AddDays(customersById[i.CustomerId].PaymentTermsDays))), asOfDate);
 
         var purchaseInvoices = await dbContext.PurchaseInvoices.AsNoTracking()
             .Where(i => i.Status == PurchaseInvoiceStatus.Posted || i.Status == PurchaseInvoiceStatus.PartiallyPaid)
@@ -61,7 +61,7 @@ public sealed class GetCashForecastQueryHandler(IApplicationDbContext dbContext,
             .ToDictionaryAsync(s => s.Id, cancellationToken);
 
         var scheduledPayments = BucketByDueDate(
-            purchaseInvoices.Select(i => (i.Balance, DueDate: i.InvoiceDate.AddDays(suppliersById[i.SupplierId].PaymentTermsDays))), asOfDate);
+            purchaseInvoices.Select(i => (i.BaseBalance, DueDate: i.InvoiceDate.AddDays(suppliersById[i.SupplierId].PaymentTermsDays))), asOfDate);
 
         var netCashFlow = new CashForecastBucketDto(
             scheduledReceipts.Overdue - scheduledPayments.Overdue,

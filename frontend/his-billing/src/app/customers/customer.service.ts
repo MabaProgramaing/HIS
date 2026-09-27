@@ -23,6 +23,10 @@ export class CustomerService {
     return this.apiClient.put<void>(`/billing/customers/${id}/group`, { customerGroupId });
   }
 
+  setCurrency(id: string, currencyCode: string | null): Observable<void> {
+    return this.apiClient.put<void>(`/billing/customers/${id}/currency`, { currencyCode });
+  }
+
   listGroups(includeInactive = false): Observable<CustomerGroup[]> {
     return this.apiClient.get<CustomerGroup[]>('/billing/customer-groups', { includeInactive });
   }

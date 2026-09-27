@@ -6193,3 +6193,42 @@ cost / GRNI reversal.
   decision flagged as needing to be made now rather than later), Intercompany/Consolidation (§49-50),
   and RBAC data-scope permissions (§60).
 
+
+### 2026-09-27 (multi-currency documents, spec §44-46)
+
+- **Largest document-side gap closed: multi-currency Sales/Purchase invoices, payments and notes.** Picked as the
+  largest remaining gap from the reconciled tracker; multi-tenancy (§141-142) was left alone because it is an
+  architecture decision for the user, not something to start unasked.
+- What shipped: `Customer`/`Supplier.CurrencyCode` (default invoicing currency, `PUT .../currency`); invoices store
+  transaction currency, rate, rate date and rate source (`DocumentCurrency`), resolved by `DocumentCurrencies` from the
+  requested currency → the party's → base, at a hand-entered rate (Manual) or the recorded rate as of the invoice date.
+  Posting books every line in the invoice currency with base equivalents that balance exactly
+  (`InvoicePostingAmounts`: receivable/payable = converted total, tax = base-currency tax from the tax transactions,
+  revenue/expense share the rest). Tax transactions are recorded in the base currency (taxable converted, tax
+  recomputed). Invoices keep `BaseAmount`/`BaseAmountSettled`; payments clear each invoice at its own booked rate and
+  post the difference against the payment-date rate as **realized FX gain/loss** to the new
+  `ExchangeDifferenceRealized` posting rule (Debit = loss, Credit = gain); the last settlement clears exactly the open
+  base balance. Credit/debit notes convert at the invoice rate (`NoteAmounts`). Allocations and notes remember their
+  base amount so cancellations restore it exactly. Aging, AR/AP reconciliation, credit exposure, supplier purchase
+  limit, cash forecast, alerts, dashboard top parties and sales performance now sum base amounts. 3-way match flags a
+  supplier invoice captured in a different currency. Frontend: currency pickers on customers/suppliers, currency +
+  rate on invoice forms, currency and base-balance columns, rate + realized FX on payments.
+- **Real bug found by the new tests:** tax reconciliation summed journal lines' *transaction-currency* amounts, so any
+  foreign-currency tax line would have shown a false difference. It now compares base-currency amounts. Also widened
+  `JournalEntryLines.ExchangeRate` from 6 to 8 decimals to match the rates table (`RoundingRules.MaxRateDecimals`).
+- Migration `AddMultiCurrencyDocuments` stamps every existing document with the base currency code, books posted
+  invoices at their own amount and counts already-settled amounts at rate 1. Drafting still works with no base
+  currency configured (the draft carries none, as before); posting needs one, as before.
+- Verified: 13 new Application tests (`MultiCurrencyInvoiceTests`) + 5 domain tests. Full suite: Domain 1997/1997,
+  API 55/55, Application 2780/2781 (the one failure is the pre-existing EMR `VisitReasonSeed_CoversEveryDepartment`).
+  Frontend `nx build his-billing` clean. Live against the local API + Postgres (the local DB was also 9 migrations
+  behind and took them all cleanly): a EUR customer's invoice of 1,150 EUR posted at 1.08 = 1,242.00 base; a 575 EUR
+  payment at a hand-entered 1.10 realized an 11.50 gain; a 115 EUR credit note left a 496.80 base balance equal to
+  what the receivable account carries for it; output tax on the ledger (145.80) equals the tax transactions;
+  cancelling the payment restored 1,117.80. Pages checked in the browser (invoices, payments, customers, posting
+  rules), all API calls 200. Test data deleted afterwards (audit events and login sessions left in place). The local
+  AR reconciliation's pre-existing -1.00 and tax reconciliation difference come from older dev data, unchanged.
+- Remaining for multi-currency: advances (payments on account) are base-currency only and cannot be applied to a
+  foreign invoice; quotations/sales orders are base-currency, so order-sourced invoices are too; fixed discount
+  values and invoice-amount tiers are read in the invoice currency; no Reporting Currency or Buy/Sell/Average rate
+  types; bank accounts carry no currency.

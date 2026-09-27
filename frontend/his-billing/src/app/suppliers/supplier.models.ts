@@ -9,8 +9,10 @@ export interface Supplier {
   procurementStatusReason: string | null;
   /** The most that may be owed to this supplier at once (spec §122); null means no limit. */
   purchaseLimit: number | null;
-  /** What is owed to this supplier right now, to read against the limit. */
+  /** What is owed to this supplier right now, in the base currency, to read against the limit. */
   openPayables: number;
+  /** The currency the supplier invoices in by default (spec §44); null means the base currency. */
+  currencyCode: string | null;
 }
 
 /** Whether the business is currently willing to buy from, and pay, a supplier (spec §122). */

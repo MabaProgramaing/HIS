@@ -17,6 +17,8 @@ import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { SalesInvoice } from '../sales-invoices/sales-invoice.models';
 import { SalesInvoiceService } from '../sales-invoices/sales-invoice.service';
+import { Currency } from '../currencies/currency.models';
+import { CurrencyService } from '../currencies/currency.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { CustomerPayment } from './customer-payment.models';
 import { CustomerPaymentService } from './customer-payment.service';
@@ -98,6 +100,7 @@ interface AllocationRow {
                     <tr>
                       <th></th>
                       <th>Invoice</th>
+                      <th>Currency</th>
                       <th>Balance</th>
                       <th>Amount to Apply</th>
                     </tr>
@@ -107,6 +110,7 @@ interface AllocationRow {
                       <tr>
                         <td><p-checkbox [ngModel]="row.selected" (ngModelChange)="toggleRow(row, $event)" [binary]="true" [ngModelOptions]="{ standalone: true }" /></td>
                         <td>{{ row.invoice.number }}</td>
+                        <td>{{ row.invoice.currencyCode ?? baseCurrencyCode() }}</td>
                         <td>{{ balanceOf(row.invoice) | number: '1.2-2' }}</td>
                         <td>
                           <input pInputText type="number" min="0.01" [max]="balanceOf(row.invoice)" step="0.01" [ngModel]="row.amount" (ngModelChange)="setRowAmount(row, $event)" [ngModelOptions]="{ standalone: true }" [disabled]="!row.selected" />
@@ -131,6 +135,13 @@ interface AllocationRow {
                 </p-select>
               </label>
             </div>
+            @if (foreignCurrency(); as currency) {
+              <label class="cpay-page__field">
+                Exchange Rate ({{ currency }} to {{ baseCurrencyCode() }})
+                <input pInputText type="number" min="0" step="any" formControlName="exchangeRate" placeholder="(recorded rate on the payment date)" />
+                <span class="cpay-page__hint">Each invoice is cleared at the rate it was booked at; the difference against this rate posts as realized exchange gain or loss.</span>
+              </label>
+            }
             <label class="cpay-page__field">
               Reference (bank/wire ref. or cheque no.)
               <input pInputText formControlName="paymentReference" maxlength="64" />
@@ -268,7 +279,10 @@ interface AllocationRow {
                   <td>{{ invoiceListLabel(payment) || (payment.unappliedAmount > 0 ? 'On account' : '') }}</td>
                   <td>{{ payment.paymentDate }}</td>
                   <td>
-                    {{ payment.amount | number: '1.2-2' }}
+                    {{ payment.amount | number: '1.2-2' }} {{ payment.currencyCode ?? baseCurrencyCode() }}
+                    @if (payment.realizedExchangeDifference !== 0) {
+                      <span class="cpay-page__on-account">(FX {{ payment.realizedExchangeDifference > 0 ? 'gain' : 'loss' }} {{ (payment.realizedExchangeDifference < 0 ? -payment.realizedExchangeDifference : payment.realizedExchangeDifference) | number: '1.2-2' }} {{ baseCurrencyCode() }})</span>
+                    }
                     @if (payment.unappliedAmount > 0) {
                       <span class="cpay-page__on-account">({{ payment.unappliedAmount | number: '1.2-2' }} on account)</span>
                     }
@@ -291,6 +305,7 @@ interface AllocationRow {
 })
 export class CustomerPaymentListPage {
   private readonly customerPaymentService = inject(CustomerPaymentService);
+  private readonly currencyService = inject(CurrencyService);
   private readonly customerService = inject(CustomerService);
   private readonly salesInvoiceService = inject(SalesInvoiceService);
   private readonly accountService = inject(AccountService);
@@ -320,6 +335,7 @@ export class CustomerPaymentListPage {
     fiscalPeriodId: [null as string | null, Validators.required],
     paymentDate: [today(), [Validators.required, Validators.pattern(ISO_DATE_PATTERN)]],
     cashAccountId: [null as string | null, Validators.required],
+    exchangeRate: [null as number | null],
     paymentReference: [''],
     description: [''],
   });
@@ -355,12 +371,20 @@ export class CustomerPaymentListPage {
 
   constructor() {
     this.loadPayments();
+    this.currencyService.list(false).subscribe((currencies) => this.currencies.set(currencies));
     this.customerService.list(false).subscribe((customers) => this.customers.set(customers));
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
   }
 
   protected balanceOf = balanceOf;
+
+  protected readonly currencies = signal<Currency[]>([]);
+  protected readonly baseCurrencyCode = computed(() => this.currencies().find((c) => c.isBaseCurrency)?.code ?? '');
+  /** The foreign currency the checked invoices are in, if any -- the payment moves in their currency. */
+  protected readonly foreignCurrency = computed(() =>
+    this.allocationRows().find((r) => r.selected && r.invoice.exchangeRateSource !== null)?.invoice.currencyCode ?? null,
+  );
 
   protected accountLabel(account: Account | undefined): string {
     return account ? `${account.code} -- ${account.name}` : '';
@@ -464,13 +488,14 @@ export class CustomerPaymentListPage {
           description: value.description || null,
           allocations: selected.map((r) => ({ salesInvoiceId: r.invoice.id, amount: r.amount })),
           paymentReference: value.paymentReference || null,
+          exchangeRate: value.exchangeRate ? Number(value.exchangeRate) : null,
         },
         crypto.randomUUID(),
       )
       .subscribe({
         next: () => {
           this.toastService.success('Payment recorded.');
-          this.form.patchValue({ description: '', paymentReference: '' });
+          this.form.patchValue({ description: '', paymentReference: '', exchangeRate: null });
           this.recording.set(false);
           this.loadPayments();
           this.onCustomerChange(customerId);

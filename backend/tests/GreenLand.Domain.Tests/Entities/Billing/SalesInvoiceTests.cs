@@ -570,4 +570,79 @@ public class SalesInvoiceTests
 
         Assert.Equal(salespersonId, invoice.SalespersonId);
     }
+
+    private static SalesInvoice PostedInUsd(decimal amount = 100m, decimal baseAmount = 70.9m)
+    {
+        var invoice = SalesInvoice.Create(
+            id => $"INV-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 1, 20), Guid.NewGuid(), Guid.NewGuid(),
+            currency: new DocumentCurrency("usd", 0.709m, new DateOnly(2026, 1, 1), ExchangeRateSource.Manual));
+        invoice.SetLines([new InvoiceLineDraft(null, "Consulting", 1m, amount)]);
+        invoice.MarkPosted(Guid.NewGuid(), baseAmount);
+        return invoice;
+    }
+
+    [Fact]
+    public void ForeignCurrency_KeepsItsCurrencyAndRate_AndMustBePostedWithItsBaseAmount()
+    {
+        var invoice = SalesInvoice.Create(
+            id => $"INV-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 1, 20), Guid.NewGuid(), Guid.NewGuid(),
+            currency: new DocumentCurrency("usd", 0.709m, new DateOnly(2026, 1, 1), ExchangeRateSource.Manual));
+        invoice.SetLines([new InvoiceLineDraft(null, "Consulting", 1m, 100m)]);
+
+        Assert.Equal("USD", invoice.CurrencyCode);
+        Assert.True(invoice.IsForeignCurrency);
+        Assert.Throws<InvalidOperationException>(() => invoice.MarkPosted(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void BaseCurrencyInvoice_IsBookedAndSettledAtItsOwnAmounts()
+    {
+        var invoice = CreateDraft(100m);
+        invoice.MarkPosted(Guid.NewGuid());
+
+        invoice.ApplyPayment(40m);
+
+        Assert.Equal(100m, invoice.BaseAmount);
+        Assert.Equal(60m, invoice.BaseBalance);
+    }
+
+    [Fact]
+    public void BaseShareOf_UsesTheInvoiceRate_AndTheLastSettlementClearsExactlyWhatIsLeft()
+    {
+        var invoice = PostedInUsd();
+        static decimal ToTwoPlaces(decimal x) => Math.Round(x, 2, MidpointRounding.AwayFromZero);
+
+        var first = invoice.BaseShareOf(33.33m, ToTwoPlaces);
+        invoice.ApplyPayment(33.33m, first);
+        var second = invoice.BaseShareOf(33.33m, ToTwoPlaces);
+        invoice.ApplyPayment(33.33m, second);
+        var last = invoice.BaseShareOf(33.34m, ToTwoPlaces);
+        invoice.ApplyPayment(33.34m, last);
+
+        Assert.Equal(23.63m, first);
+        Assert.Equal(70.9m - 23.63m - 23.63m, last);
+        Assert.Equal(0m, invoice.BaseBalance);
+        Assert.Equal(SalesInvoiceStatus.Paid, invoice.Status);
+    }
+
+    [Fact]
+    public void ForeignCurrency_SettlingWithoutABaseShare_OrMoreThanIsOpen_Throws()
+    {
+        var invoice = PostedInUsd();
+
+        Assert.Throws<InvalidOperationException>(() => invoice.ApplyPayment(10m));
+        Assert.Throws<ArgumentOutOfRangeException>(() => invoice.ApplyCreditNote(10m, 80m));
+    }
+
+    [Fact]
+    public void UndoingASettlement_PutsItsBaseShareBack()
+    {
+        var invoice = PostedInUsd();
+        invoice.ApplyPayment(50m, 35.45m);
+
+        invoice.UndoPayment(50m, 35.45m);
+
+        Assert.Equal(70.9m, invoice.BaseBalance);
+        Assert.Equal(SalesInvoiceStatus.Posted, invoice.Status);
+    }
 }

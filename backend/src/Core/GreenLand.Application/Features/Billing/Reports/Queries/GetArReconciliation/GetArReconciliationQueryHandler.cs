@@ -14,7 +14,7 @@ public sealed class GetArReconciliationQueryHandler(IApplicationDbContext dbCont
     {
         var invoices = await dbContext.SalesInvoices.AsNoTracking()
             .Where(i => i.Status == SalesInvoiceStatus.Posted || i.Status == SalesInvoiceStatus.PartiallyPaid)
-            .Select(i => new { i.ReceivableAccountId, Balance = i.Amount - i.AmountPaid - i.AmountCredited })
+            .Select(i => new { i.ReceivableAccountId, Balance = i.BaseAmount - i.BaseAmountSettled })
             .ToListAsync(cancellationToken);
 
         var subledgerByAccount = invoices

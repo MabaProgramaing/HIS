@@ -12,7 +12,8 @@ public sealed record CustomerPaymentAllocationInput(Guid SalesInvoiceId, decimal
 /// (paying a single invoice), but can list several of the same customer's invoices. FiscalPeriodId
 /// is the period the *payment* posts into, independent of any allocated invoice's own period, since
 /// a single payment can no longer assume "the invoice's period" once it may cover several invoices
-/// that could span different periods.</summary>
+/// that could span different periods. The payment moves in the currency of the invoices it settles (all must share
+/// one); ExchangeRate is that currency's rate on the payment date entered by hand, null for the recorded rate.</summary>
 public sealed record RecordCustomerPaymentCommand(
     Guid CustomerId,
     Guid FiscalPeriodId,
@@ -20,7 +21,8 @@ public sealed record RecordCustomerPaymentCommand(
     Guid CashAccountId,
     string? Description,
     IReadOnlyList<CustomerPaymentAllocationInput> Allocations,
-    string? PaymentReference = null)
+    string? PaymentReference = null,
+    decimal? ExchangeRate = null)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:customer-payments:write";

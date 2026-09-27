@@ -8,6 +8,8 @@ public sealed class CreatePurchaseInvoiceCommandValidator : AbstractValidator<Cr
     {
         RuleFor(x => x.SupplierId).NotEmpty();
         RuleFor(x => x.FiscalPeriodId).NotEmpty();
+        RuleFor(x => x.CurrencyCode).Length(3).When(x => x.CurrencyCode is not null);
+        RuleFor(x => x.ExchangeRate).GreaterThan(0m).When(x => x.ExchangeRate is not null);
         // Null means "resolve from the PurchaseInvoicePosted posting rule" (spec §83) -- only an
         // explicitly-empty guid is rejected here; PostingRuleResolver enforces that a real account
         // ends up available either way.

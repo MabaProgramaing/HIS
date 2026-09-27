@@ -10,7 +10,8 @@ namespace GreenLand.Domain.Entities.Billing;
 /// application-layer orchestration -- this aggregate doesn't build its own <see cref="JournalEntry"/>
 /// (that would blur the aggregate boundary); it only records the resulting entry's id once the
 /// application layer has created and posted it, mirroring how <see cref="JournalEntry.CreateReversal"/>
-/// is orchestrated externally too. Single-currency: every amount is in the base currency.
+/// is orchestrated externally too. Every document amount is in the invoice's own transaction currency
+/// (<see cref="CurrencyCode"/>, spec §44), converted at the rate fixed when it was drafted.
 /// <see cref="Balance"/> can be reduced two ways: cash received (<see cref="ApplyPayment"/>) or a non-cash Customer
 /// Credit Note (<see cref="ApplyCreditNote"/>, spec §10) -- tracked in separate fields since only
 /// one of them represents money actually entering the business, even though both equally reduce
@@ -72,6 +73,31 @@ public sealed class SalesInvoice : AuditableEntity
 
     public decimal Balance => Amount - AmountPaid - AmountCredited;
 
+    /// <summary>The transaction currency (spec §44) every document amount above is in. Null only on invoices from
+    /// before multi-currency that were never backfilled -- they, like every invoice with no
+    /// <see cref="ExchangeRateSource"/>, are in the base currency.</summary>
+    public string? CurrencyCode { get; private set; }
+
+    /// <summary>Base-currency units per unit of <see cref="CurrencyCode"/>, fixed when the invoice was drafted.</summary>
+    public decimal ExchangeRate { get; private set; } = 1m;
+
+    public DateOnly? ExchangeRateDate { get; private set; }
+
+    /// <summary>Where <see cref="ExchangeRate"/> came from; null for a base-currency invoice, where nothing was looked up.</summary>
+    public ExchangeRateSource? ExchangeRateSource { get; private set; }
+
+    public bool IsForeignCurrency => ExchangeRateSource is not null;
+
+    /// <summary>What the receivable account was booked at in the base currency when the invoice posted.</summary>
+    public decimal BaseAmount { get; private set; }
+
+    /// <summary>How much of <see cref="BaseAmount"/> payments and credit notes have cleared off the receivable -- at this
+    /// invoice's own rate, so the difference against a settlement rate is realized exchange gain/loss (spec §46), and
+    /// <see cref="BaseBalance"/> always equals what the receivable account still carries for this invoice.</summary>
+    public decimal BaseAmountSettled { get; private set; }
+
+    public decimal BaseBalance => BaseAmount - BaseAmountSettled;
+
     /// <summary>The salesperson this invoice's revenue is attributed to for commission/performance
     /// reporting (spec §19) -- null means unattributed. Assigned separately via
     /// <see cref="AssignSalesperson"/> rather than baked into <see cref="Create"/>'s own parameter
@@ -103,9 +129,12 @@ public sealed class SalesInvoice : AuditableEntity
         Guid revenueAccountId,
         Guid? taxAccountId = null,
         string? description = null,
-        Guid? contractId = null)
+        Guid? contractId = null,
+        DocumentCurrency? currency = null)
     {
         ArgumentNullException.ThrowIfNull(numberFactory);
+
+        currency = currency?.Validated();
 
         if (customerId == Guid.Empty)
             throw new ArgumentException("Customer is required.", nameof(customerId));
@@ -132,6 +161,10 @@ public sealed class SalesInvoice : AuditableEntity
             RevenueAccountId = revenueAccountId,
             TaxAccountId = taxAccountId,
             ContractId = contractId,
+            CurrencyCode = currency?.Code,
+            ExchangeRate = currency?.Rate ?? 1m,
+            ExchangeRateDate = currency?.RateDate,
+            ExchangeRateSource = currency?.Source,
             Status = SalesInvoiceStatus.Draft
         };
 
@@ -211,7 +244,9 @@ public sealed class SalesInvoice : AuditableEntity
     /// its own after-the-fact dimension.</summary>
     public void AssignSalesperson(Guid? salespersonId) => SalespersonId = salespersonId;
 
-    public void MarkPosted(Guid journalEntryId)
+    /// <param name="baseAmount">What the receivable was booked at in the base currency. Required for a foreign-currency
+    /// invoice; a base-currency one is booked at its own <see cref="Amount"/>.</param>
+    public void MarkPosted(Guid journalEntryId, decimal? baseAmount = null)
     {
         if (Status != SalesInvoiceStatus.Draft)
             throw new InvalidOperationException($"Cannot post an invoice in {Status} status.");
@@ -219,6 +254,10 @@ public sealed class SalesInvoice : AuditableEntity
         if (_lines.Count == 0)
             throw new InvalidOperationException("Cannot post an invoice with no lines.");
 
+        if (baseAmount < 0)
+            throw new ArgumentOutOfRangeException(nameof(baseAmount), "The base-currency amount cannot be negative.");
+
+        BaseAmount = baseAmount ?? InBaseCurrency(Amount);
         Status = SalesInvoiceStatus.Posted;
         JournalEntryId = journalEntryId;
 
@@ -246,7 +285,7 @@ public sealed class SalesInvoice : AuditableEntity
     /// the remaining <see cref="Balance"/> -- overpayment is rejected outright (spec §79's Overpaid
     /// status is not built) rather than silently accepted and left for someone to reconcile later.
     /// Transitions to Paid once the balance reaches zero, otherwise PartiallyPaid.</summary>
-    public void ApplyPayment(decimal amount)
+    public void ApplyPayment(decimal amount, decimal? baseAmount = null)
     {
         if (Status is not (SalesInvoiceStatus.Posted or SalesInvoiceStatus.PartiallyPaid))
             throw new InvalidOperationException($"Cannot apply a payment to an invoice in {Status} status -- it must be Posted or PartiallyPaid.");
@@ -257,6 +296,7 @@ public sealed class SalesInvoice : AuditableEntity
         if (amount > Balance)
             throw new ArgumentOutOfRangeException(nameof(amount), $"Payment of {amount} would exceed the remaining balance of {Balance}.");
 
+        BaseAmountSettled += CheckedBaseShare(baseAmount ?? InBaseCurrency(amount));
         AmountPaid += amount;
         Status = Balance == 0 ? SalesInvoiceStatus.Paid : SalesInvoiceStatus.PartiallyPaid;
         RaisePaidIfSettled();
@@ -270,7 +310,7 @@ public sealed class SalesInvoice : AuditableEntity
     /// Same status transitions and overpayment rejection as <see cref="ApplyPayment"/> -- this
     /// system has no separate "Written Off" status, so a balance credited down to zero is still
     /// just <see cref="SalesInvoiceStatus.Paid"/>, a deliberate simplification.</summary>
-    public void ApplyCreditNote(decimal amount)
+    public void ApplyCreditNote(decimal amount, decimal? baseAmount = null)
     {
         if (Status is not (SalesInvoiceStatus.Posted or SalesInvoiceStatus.PartiallyPaid))
             throw new InvalidOperationException($"Cannot apply a credit note to an invoice in {Status} status -- it must be Posted or PartiallyPaid.");
@@ -281,6 +321,7 @@ public sealed class SalesInvoice : AuditableEntity
         if (amount > Balance)
             throw new ArgumentOutOfRangeException(nameof(amount), $"Credit note of {amount} would exceed the remaining balance of {Balance}.");
 
+        BaseAmountSettled += CheckedBaseShare(baseAmount ?? InBaseCurrency(amount));
         AmountCredited += amount;
         Status = Balance == 0 ? SalesInvoiceStatus.Paid : SalesInvoiceStatus.PartiallyPaid;
         RaisePaidIfSettled();
@@ -296,7 +337,7 @@ public sealed class SalesInvoice : AuditableEntity
     /// allocated against this invoice is cancelled. Reachable from Paid or PartiallyPaid only --
     /// there is always a payment to undo by construction, since a payment can only have reached
     /// either status by having applied at least this same amount already.</summary>
-    public void UndoPayment(decimal amount)
+    public void UndoPayment(decimal amount, decimal? baseAmount = null)
     {
         if (Status is not (SalesInvoiceStatus.Paid or SalesInvoiceStatus.PartiallyPaid))
             throw new InvalidOperationException($"Cannot undo a payment on an invoice in {Status} status -- it must be Paid or PartiallyPaid.");
@@ -307,6 +348,7 @@ public sealed class SalesInvoice : AuditableEntity
         if (amount > AmountPaid)
             throw new ArgumentOutOfRangeException(nameof(amount), $"Cannot undo {amount} -- only {AmountPaid} has been paid.");
 
+        BaseAmountSettled -= CheckedBaseUndo(baseAmount ?? InBaseCurrency(amount));
         AmountPaid -= amount;
         Status = Balance == Amount ? SalesInvoiceStatus.Posted : SalesInvoiceStatus.PartiallyPaid;
     }
@@ -315,7 +357,7 @@ public sealed class SalesInvoice : AuditableEntity
     /// is cancelled. Reachable from Paid or PartiallyPaid only -- there is always a credit note to
     /// undo by construction, since a credit note can only have reached either status by having
     /// applied at least this same amount already.</summary>
-    public void UndoCreditNote(decimal amount)
+    public void UndoCreditNote(decimal amount, decimal? baseAmount = null)
     {
         if (Status is not (SalesInvoiceStatus.Paid or SalesInvoiceStatus.PartiallyPaid))
             throw new InvalidOperationException($"Cannot undo a credit note on an invoice in {Status} status -- it must be Paid or PartiallyPaid.");
@@ -326,7 +368,30 @@ public sealed class SalesInvoice : AuditableEntity
         if (amount > AmountCredited)
             throw new ArgumentOutOfRangeException(nameof(amount), $"Cannot undo {amount} -- only {AmountCredited} has been credited.");
 
+        BaseAmountSettled -= CheckedBaseUndo(baseAmount ?? InBaseCurrency(amount));
         AmountCredited -= amount;
         Status = Balance == Amount ? SalesInvoiceStatus.Posted : SalesInvoiceStatus.PartiallyPaid;
     }
+
+    /// <summary>The base-currency value of settling <paramref name="amount"/> of this invoice at the invoice's own rate
+    /// (spec §46: the gap to the settlement rate is realized gain/loss). Settling everything still open clears exactly
+    /// the open base balance, so a run of partial settlements never leaves a rounding residue on the account.</summary>
+    public decimal BaseShareOf(decimal amount, Func<decimal, decimal> toBaseCurrency)
+    {
+        ArgumentNullException.ThrowIfNull(toBaseCurrency);
+
+        return amount >= Balance ? BaseBalance : Math.Min(toBaseCurrency(amount * ExchangeRate), BaseBalance);
+    }
+
+    private decimal InBaseCurrency(decimal amount) => IsForeignCurrency
+        ? throw new InvalidOperationException($"Invoice '{Number}' is in {CurrencyCode} -- its base-currency value must be given.")
+        : amount;
+
+    private decimal CheckedBaseShare(decimal baseShare) => baseShare >= 0 && baseShare <= BaseBalance
+        ? baseShare
+        : throw new ArgumentOutOfRangeException(nameof(baseShare), $"A base-currency share of {baseShare} is outside the open base balance of {BaseBalance}.");
+
+    private decimal CheckedBaseUndo(decimal baseShare) => baseShare >= 0 && baseShare <= BaseAmountSettled
+        ? baseShare
+        : throw new ArgumentOutOfRangeException(nameof(baseShare), $"Cannot undo a base-currency share of {baseShare} -- only {BaseAmountSettled} has been settled.");
 }

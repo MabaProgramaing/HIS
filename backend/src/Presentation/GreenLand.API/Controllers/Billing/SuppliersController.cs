@@ -1,6 +1,7 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Billing.Suppliers.Commands.CreateSupplier;
+using GreenLand.Application.Features.Billing.Suppliers.Commands.SetSupplierCurrency;
 using GreenLand.Application.Features.Billing.Suppliers.Commands.SetSupplierActive;
 using GreenLand.Application.Features.Billing.Suppliers.Commands.SetSupplierProcurementStatus;
 using GreenLand.Application.Features.Billing.Suppliers.Commands.SetSupplierPurchaseLimit;
@@ -86,7 +87,20 @@ public sealed class SuppliersController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>Sets the currency the supplier is invoiced in by default (spec §44), or with null the base currency.</summary>
+    [HttpPut("{id:guid}/currency")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> SetCurrency(Guid id, [FromBody] SetCurrencyRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SetSupplierCurrencyCommand(id, request.CurrencyCode), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     public sealed record SetActiveRequest(bool IsActive);
+
+    public sealed record SetCurrencyRequest(string? CurrencyCode);
 
     public sealed record SetProcurementStatusRequest(SupplierProcurementStatus Status, string? Reason);
 
