@@ -128,6 +128,12 @@ class _HomeBody extends StatelessWidget {
         if (data.managesATeam) ...[
           const SizedBox(height: 12),
           _ManagerTile(
+            icon: Icons.badge_outlined,
+            label: AppLocalizations.of(context)!.openEmployee,
+            route: '/employee',
+          ),
+          const SizedBox(height: 12),
+          _ManagerTile(
             icon: Icons.swap_horiz_outlined,
             label: AppLocalizations.of(context)!.openPool,
             route: '/staffing-pool',

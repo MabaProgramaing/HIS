@@ -472,4 +472,78 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get navAttendance => 'الحضور';
+
+  @override
+  String get employeeTitle => 'ملف الموظف';
+
+  @override
+  String get employeeNoTeam => 'لا يوجد موظفون تحت إدارتك.';
+
+  @override
+  String employeeStarts(String date) {
+    return 'المباشرة $date';
+  }
+
+  @override
+  String get employeeActive => 'نشط';
+
+  @override
+  String get employeeInactive => 'غير نشط';
+
+  @override
+  String get employeeActivationBlocked => 'التنشيط ممنوع';
+
+  @override
+  String get employeeActivationBlockedScope =>
+      'المنع يسري على التنشيط اليدوي وعلى المهمة المجدولة التي تُنشّط موظفي ما قبل التعيين عند تاريخ المباشرة.';
+
+  @override
+  String get employeeOnboarding => 'التهيئة';
+
+  @override
+  String get employeeSkippedCounts =>
+      'المهمة المُتخطّاة تُعدّ منجَزة عند بوابة التنشيط، ولا يُسجَّل من قرّر تخطّيها.';
+
+  @override
+  String get taskDone => 'منجَزة';
+
+  @override
+  String get taskSkipped => 'مُتخطّاة';
+
+  @override
+  String get taskMandatoryPending => 'إلزامية · معلَّقة';
+
+  @override
+  String get taskPending => 'معلَّقة';
+
+  @override
+  String get employeeCredentials => 'الاعتمادات';
+
+  @override
+  String get employeeNoCredentials => 'لا اعتمادات مسجَّلة.';
+
+  @override
+  String get employeeNoExpiry => 'بلا انتهاء';
+
+  @override
+  String get employeeExpired => 'منتهٍ';
+
+  @override
+  String employeeExpiresInDays(int days) {
+    return 'بعد $days يومًا';
+  }
+
+  @override
+  String get employeeServiceBreaks => 'انقطاعات الخدمة';
+
+  @override
+  String employeeBreakCount(int count) {
+    return '$count انقطاع';
+  }
+
+  @override
+  String get navEmployee => 'الملفات';
+
+  @override
+  String get openEmployee => 'ملف الموظف';
 }

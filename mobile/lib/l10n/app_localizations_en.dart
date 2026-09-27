@@ -480,4 +480,78 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get navAttendance => 'Attendance';
+
+  @override
+  String get employeeTitle => 'Employee file';
+
+  @override
+  String get employeeNoTeam => 'You manage nobody.';
+
+  @override
+  String employeeStarts(String date) {
+    return 'Starts $date';
+  }
+
+  @override
+  String get employeeActive => 'Active';
+
+  @override
+  String get employeeInactive => 'Not active';
+
+  @override
+  String get employeeActivationBlocked => 'Activation blocked';
+
+  @override
+  String get employeeActivationBlockedScope =>
+      'This stops activation by hand and the scheduled job that activates pre-employment staff on their start date.';
+
+  @override
+  String get employeeOnboarding => 'Onboarding';
+
+  @override
+  String get employeeSkippedCounts =>
+      'A skipped task satisfies the activation gate, and nothing records who decided to skip it.';
+
+  @override
+  String get taskDone => 'Done';
+
+  @override
+  String get taskSkipped => 'Skipped';
+
+  @override
+  String get taskMandatoryPending => 'Mandatory · open';
+
+  @override
+  String get taskPending => 'Open';
+
+  @override
+  String get employeeCredentials => 'Credentials';
+
+  @override
+  String get employeeNoCredentials => 'No credentials on record.';
+
+  @override
+  String get employeeNoExpiry => 'No expiry';
+
+  @override
+  String get employeeExpired => 'Expired';
+
+  @override
+  String employeeExpiresInDays(int days) {
+    return 'in $days days';
+  }
+
+  @override
+  String get employeeServiceBreaks => 'Service breaks';
+
+  @override
+  String employeeBreakCount(int count) {
+    return '$count on record';
+  }
+
+  @override
+  String get navEmployee => 'Files';
+
+  @override
+  String get openEmployee => 'Employee file';
 }

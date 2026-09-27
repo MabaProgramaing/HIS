@@ -652,5 +652,108 @@
   "navAttendance": "الحضور",
   "@navAttendance": {
     "description": "Bottom navigation label for team attendance"
+  },
+  "employeeTitle": "ملف الموظف",
+  "@employeeTitle": {
+    "description": "Title of the employee file screen"
+  },
+  "employeeNoTeam": "لا يوجد موظفون تحت إدارتك.",
+  "@employeeNoTeam": {
+    "description": "Shown when the caller manages nobody"
+  },
+  "employeeStarts": "المباشرة {date}",
+  "@employeeStarts": {
+    "description": "Hire date in the header",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "employeeActive": "نشط",
+  "@employeeActive": {
+    "description": "Status chip for an active employee"
+  },
+  "employeeInactive": "غير نشط",
+  "@employeeInactive": {
+    "description": "Status chip for an employee not yet activated"
+  },
+  "employeeActivationBlocked": "التنشيط ممنوع",
+  "@employeeActivationBlocked": {
+    "description": "Headline when onboarding blocks activation"
+  },
+  "employeeActivationBlockedScope": "المنع يسري على التنشيط اليدوي وعلى المهمة المجدولة التي تُنشّط موظفي ما قبل التعيين عند تاريخ المباشرة.",
+  "@employeeActivationBlockedScope": {
+    "description": "Says the block also stops the scheduled activation job"
+  },
+  "employeeOnboarding": "التهيئة",
+  "@employeeOnboarding": {
+    "description": "Onboarding section heading"
+  },
+  "employeeSkippedCounts": "المهمة المُتخطّاة تُعدّ منجَزة عند بوابة التنشيط، ولا يُسجَّل من قرّر تخطّيها.",
+  "@employeeSkippedCounts": {
+    "description": "Says a skipped mandatory task satisfies the gate silently"
+  },
+  "taskDone": "منجَزة",
+  "@taskDone": {
+    "description": "Completed onboarding task"
+  },
+  "taskSkipped": "مُتخطّاة",
+  "@taskSkipped": {
+    "description": "Skipped onboarding task"
+  },
+  "taskMandatoryPending": "إلزامية · معلَّقة",
+  "@taskMandatoryPending": {
+    "description": "A mandatory task still open"
+  },
+  "taskPending": "معلَّقة",
+  "@taskPending": {
+    "description": "An optional task still open"
+  },
+  "employeeCredentials": "الاعتمادات",
+  "@employeeCredentials": {
+    "description": "Credentials section heading"
+  },
+  "employeeNoCredentials": "لا اعتمادات مسجَّلة.",
+  "@employeeNoCredentials": {
+    "description": "Empty credentials state"
+  },
+  "employeeNoExpiry": "بلا انتهاء",
+  "@employeeNoExpiry": {
+    "description": "A credential with no expiry date"
+  },
+  "employeeExpired": "منتهٍ",
+  "@employeeExpired": {
+    "description": "A credential past its expiry"
+  },
+  "employeeExpiresInDays": "بعد {days} يومًا",
+  "@employeeExpiresInDays": {
+    "description": "A credential expiring soon",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "employeeServiceBreaks": "انقطاعات الخدمة",
+  "@employeeServiceBreaks": {
+    "description": "Service breaks row"
+  },
+  "employeeBreakCount": "{count} انقطاع",
+  "@employeeBreakCount": {
+    "description": "How many breaks are on record",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "navEmployee": "الملفات",
+  "@navEmployee": {
+    "description": "Bottom navigation label for employee files"
+  },
+  "openEmployee": "ملف الموظف",
+  "@openEmployee": {
+    "description": "Home screen tile that opens an employee file"
   }
 }

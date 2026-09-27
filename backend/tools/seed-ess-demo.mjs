@@ -696,6 +696,56 @@ async function main() {
     });
   }
 
+  // Spec 43's onboarding, and the gate it holds: an in-progress instance with an incomplete
+  // mandatory task blocks activation, both by hand and for the scheduled job that activates
+  // pre-employment staff on their start date. Seeded with one mandatory task still open so the
+  // gate is actually closed -- an instance where everything is done proves nothing about it.
+  console.log('[8d] An onboarding case with the activation gate closed');
+  const templateId = await ensure(
+    'onboarding template',
+    'hr/onboarding-templates',
+    (t) => t.name === 'Nursing Onboarding',
+    'hr/onboarding-templates',
+    {
+      name: 'Nursing Onboarding',
+      description: 'What a new nurse has to finish before they can be activated.',
+      jobId: null,
+      employeeType: null,
+      orgUnitId: null,
+      facilityId,
+      tasks: [
+        { taskName: 'Occupational safety declaration', description: null, ownerRole: 'HR', dueDaysFromStart: 3, isMandatory: true, requiredEvidence: 'Signed form', sequence: 1 },
+        { taskName: 'Professional credential verified', description: null, ownerRole: 'HR', dueDaysFromStart: 5, isMandatory: true, requiredEvidence: null, sequence: 2 },
+        { taskName: 'Infection control training', description: null, ownerRole: 'Manager', dueDaysFromStart: 7, isMandatory: false, requiredEvidence: null, sequence: 3 },
+      ],
+    },
+  );
+
+  const cases = await call('GET', `hr/onboarding?employeeId=${reportId}`);
+  if (rows(cases.payload).length > 0) {
+    console.log('  = an onboarding case already exists');
+  } else {
+    await attempt('onboarding started', 'POST', 'hr/onboarding/start', {
+      employeeId: reportId,
+      templateId,
+    });
+
+    // One of the two mandatory tasks done, the other left open: 1 of 3 complete, and the gate shut
+    // on the one that is not.
+    const started = await call('GET', `hr/onboarding?employeeId=${reportId}`);
+    const caseId = rows(started.payload)[0]?.id;
+    if (caseId) {
+      const detail = await call('GET', `hr/onboarding/${caseId}`);
+      const tasks = detail.payload?.tasks ?? [];
+      const verified = tasks.find((t) => t.taskName === 'Professional credential verified');
+      if (verified) {
+        await attempt('one mandatory task completed', 'PUT', `hr/onboarding/tasks/${verified.id}/complete`, {
+          evidenceNote: 'Seeded as done so the case is genuinely part-finished.',
+        });
+      }
+    }
+  }
+
   console.log('\n[9] What the employee can now see');
   const checks = [
     ['profile', 'hr/ess/profile'],
@@ -711,6 +761,7 @@ async function main() {
     ['overtime approvals', 'hr/mss/approvals/overtime'],
     ['staffing pools', 'hr/staffing-pools'],
     ['team attendance', `hr/mss/team/attendance?dateFrom=${daysFromNow(-7)}&dateTo=${daysFromNow(0)}`],
+    ['onboarding', `hr/onboarding?employeeId=${reportId}`],
   ];
 
   let green = 0;

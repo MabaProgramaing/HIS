@@ -925,6 +925,138 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'الحضور'**
   String get navAttendance;
+
+  /// Title of the employee file screen
+  ///
+  /// In ar, this message translates to:
+  /// **'ملف الموظف'**
+  String get employeeTitle;
+
+  /// Shown when the caller manages nobody
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد موظفون تحت إدارتك.'**
+  String get employeeNoTeam;
+
+  /// Hire date in the header
+  ///
+  /// In ar, this message translates to:
+  /// **'المباشرة {date}'**
+  String employeeStarts(String date);
+
+  /// Status chip for an active employee
+  ///
+  /// In ar, this message translates to:
+  /// **'نشط'**
+  String get employeeActive;
+
+  /// Status chip for an employee not yet activated
+  ///
+  /// In ar, this message translates to:
+  /// **'غير نشط'**
+  String get employeeInactive;
+
+  /// Headline when onboarding blocks activation
+  ///
+  /// In ar, this message translates to:
+  /// **'التنشيط ممنوع'**
+  String get employeeActivationBlocked;
+
+  /// Says the block also stops the scheduled activation job
+  ///
+  /// In ar, this message translates to:
+  /// **'المنع يسري على التنشيط اليدوي وعلى المهمة المجدولة التي تُنشّط موظفي ما قبل التعيين عند تاريخ المباشرة.'**
+  String get employeeActivationBlockedScope;
+
+  /// Onboarding section heading
+  ///
+  /// In ar, this message translates to:
+  /// **'التهيئة'**
+  String get employeeOnboarding;
+
+  /// Says a skipped mandatory task satisfies the gate silently
+  ///
+  /// In ar, this message translates to:
+  /// **'المهمة المُتخطّاة تُعدّ منجَزة عند بوابة التنشيط، ولا يُسجَّل من قرّر تخطّيها.'**
+  String get employeeSkippedCounts;
+
+  /// Completed onboarding task
+  ///
+  /// In ar, this message translates to:
+  /// **'منجَزة'**
+  String get taskDone;
+
+  /// Skipped onboarding task
+  ///
+  /// In ar, this message translates to:
+  /// **'مُتخطّاة'**
+  String get taskSkipped;
+
+  /// A mandatory task still open
+  ///
+  /// In ar, this message translates to:
+  /// **'إلزامية · معلَّقة'**
+  String get taskMandatoryPending;
+
+  /// An optional task still open
+  ///
+  /// In ar, this message translates to:
+  /// **'معلَّقة'**
+  String get taskPending;
+
+  /// Credentials section heading
+  ///
+  /// In ar, this message translates to:
+  /// **'الاعتمادات'**
+  String get employeeCredentials;
+
+  /// Empty credentials state
+  ///
+  /// In ar, this message translates to:
+  /// **'لا اعتمادات مسجَّلة.'**
+  String get employeeNoCredentials;
+
+  /// A credential with no expiry date
+  ///
+  /// In ar, this message translates to:
+  /// **'بلا انتهاء'**
+  String get employeeNoExpiry;
+
+  /// A credential past its expiry
+  ///
+  /// In ar, this message translates to:
+  /// **'منتهٍ'**
+  String get employeeExpired;
+
+  /// A credential expiring soon
+  ///
+  /// In ar, this message translates to:
+  /// **'بعد {days} يومًا'**
+  String employeeExpiresInDays(int days);
+
+  /// Service breaks row
+  ///
+  /// In ar, this message translates to:
+  /// **'انقطاعات الخدمة'**
+  String get employeeServiceBreaks;
+
+  /// How many breaks are on record
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} انقطاع'**
+  String employeeBreakCount(int count);
+
+  /// Bottom navigation label for employee files
+  ///
+  /// In ar, this message translates to:
+  /// **'الملفات'**
+  String get navEmployee;
+
+  /// Home screen tile that opens an employee file
+  ///
+  /// In ar, this message translates to:
+  /// **'ملف الموظف'**
+  String get openEmployee;
 }
 
 class _AppLocalizationsDelegate
