@@ -6232,3 +6232,36 @@ cost / GRNI reversal.
   foreign invoice; quotations/sales orders are base-currency, so order-sourced invoices are too; fixed discount
   values and invoice-amount tiers are read in the invoice currency; no Reporting Currency or Buy/Sell/Average rate
   types; bank accounts carry no currency.
+
+### 2026-09-27 (intercompany and consolidation, spec §49-50)
+
+- **Gap closed (mostly): Intercompany transactions, reconciliation and consolidation.** Chosen by the user over
+  multi-tenancy, which stays an open architecture decision.
+- What shipped: `JournalEntryLine.IntercompanyPartnerId` (trading partner; requires the line's own company, never the
+  same one), accepted on manual journal entries too. `IntercompanyTransaction` (Sale, Service, Cost recharge, Loan,
+  Settlement; Draft→Posted→Voided/Cancelled) posts one entry balanced for each company, Due From/Due To from the new
+  `IntercompanyTransactionPosted` posting rule. Due lines always carry the partner; revenue/expense lines of trading
+  kinds do too; the cash of loans/settlements never does. `GetIntercompanyReconciliationQuery` pairs companies'
+  balance-sheet (since inception) and trading (year to date) sides. `GetConsolidationQuery` gives the trial balance by
+  company plus Unassigned, computed eliminations, consolidated column and headline figures. Controller
+  `/billing/intercompany`, page `/intercompany`, permissions `billing:intercompany:read/write/post`.
+- **Design flaw caught by the tests before it shipped:** the first cut tagged every leg with the partner, so a
+  settlement's or loan's *cash* lines would have been eliminated on consolidation, and the settlement made the
+  reconciliation read 1,000 instead of 600. Fixed by tagging only due balances and trading P&L, and holding trading
+  kinds to revenue/expense accounts and loans/settlements to balance-sheet accounts, which also keeps every elimination
+  balanced.
+- **Pre-existing bug fixed:** `JournalEntry.CreateReversal` copied only cost/profit centre, dropping company, branch,
+  department, project and the other dimensions -- every void or cancellation of a tagged entry left the tagged figures
+  standing. It now copies all of them plus the partner; the migration backfills existing reversal lines that exactly
+  mirror a tagged original (0 rows in the local dev data; dry-run verified in a rolled-back transaction).
+- Verified: 9 new Application tests (`IntercompanyTests`) + 3 domain tests. Full suite: Domain 2000/2000, API 55/55,
+  Application 2787/2790 -- the pre-existing EMR `VisitReasonSeed` failure plus two timing-sensitive tests
+  (`WebhookCommandTests.Deliveries_AreNewestFirst...`, already tracked as flaky, and
+  `GetStockValuationQueryHandlerTests...UsesMostRecentByReceivedDate`) that each pass 3/3 in isolation and touch
+  nothing changed here. Frontend build clean. Live against the local API: a 1,000 service charge and a 400
+  settlement between two test companies reconciled to 600 / -600 (difference 0), the worksheet eliminated the due
+  balances and the 1,000 of intercompany revenue/expense but not the cash, eliminations netted to 0, and voiding the
+  charge reversed both sides with their tags. Page checked in the browser. Test data deleted afterwards.
+- Remaining: invoices, payments and other business documents carry no company (their postings show as Unassigned);
+  no unrealized-profit elimination for intercompany stock; single base currency across the group (no translation);
+  no minority interest; eliminations computed rather than posted.

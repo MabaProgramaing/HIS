@@ -1,0 +1,92 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/billing-page' as page;
+
+.ic-page {
+  @include page.shell;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.ic-page__header {
+  @include page.page-header;
+}
+
+.ic-page__subtitle {
+  @include page.page-subtitle;
+}
+
+.ic-page__empty {
+  @include page.empty-state;
+}
+
+.ic-page__form {
+  @include layout.form-stack;
+}
+
+.ic-page__row,
+.ic-page__period {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: var(--gl-space-3);
+  align-items: end;
+}
+
+.ic-page__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+}
+
+.ic-page__actions {
+  @include layout.form-actions;
+
+  align-items: center;
+}
+
+.ic-page__num {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.ic-page__code {
+  @include layout.code-cell;
+}
+
+.ic-page__actions-col {
+  @include layout.actions-col;
+}
+
+.ic-page__warn {
+  color: var(--gl-color-danger);
+}
+
+.ic-page__muted {
+  color: var(--gl-color-text-muted);
+}
+
+.ic-page__total {
+  font-weight: 600;
+}
+
+.ic-page__scroll {
+  overflow-x: auto;
+  margin-block-start: var(--gl-space-4);
+}
+
+.ic-page__worksheet {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: var(--gl-space-2);
+    border-block-end: 1px solid var(--gl-color-border);
+  }
+
+  th {
+    text-align: start;
+  }
+}

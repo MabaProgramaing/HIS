@@ -23,8 +23,9 @@ the branch's build spec.
 > allocation (§131-132) against goods receipts. Batch 1 (2026-09-26) closed five smaller gaps: Credit Management
 > Engine, Rounding Engine, sensitive financial permissions + export permission, recurring journals, and the CEO/CFO
 > dashboard. 2026-09-26: credit/debit notes reverse tax proportionally and zero-rated tax is reportable. 2026-09-27:
-> multi-currency Sales/Purchase invoices, payments and notes with realized FX gain/loss (§44-46). Treat the percentages
-> below as real, not rounded up.
+> multi-currency Sales/Purchase invoices, payments and notes with realized FX gain/loss (§44-46); intercompany
+> transactions, intercompany reconciliation and the consolidation worksheet (§49-50). Treat the percentages below as
+> real, not rounded up.
 
 ---
 
@@ -51,7 +52,7 @@ the branch's build spec.
 | **Discount Engine** (§42-43) | 🟢 Done | `DiscountRuleSet` (bilingual code/name, kind, direction, automatic vs on-request, effective dates, scoped by customer / customer group / supplier / contract, soft-deactivating) bundling ordered `DiscountRule`s (fixed or %, Line/Item/Invoice stage, item or item-category scope, quantity or invoice-amount breakpoints for tiers). All 15 §42 kinds covered (Fixed/Percentage = rule value type; Item/Line/Invoice = stage; Customer, Customer Group, Supplier, Quantity, Volume, Wholesale, Seasonal, Promotion, Coupon, Contract = `DiscountKind`, enforced). `DiscountCalculationPolicy` per direction = §43's order as configuration, plus tax-before/after-discount. `InvoicePricing` (domain) prices whole invoices with documented precedence; `InvoicePricingResolver` resolves discounts and tax together and re-prices at posting, refusing a draft whose pricing changed. Manual line and invoice-wide discounts still supported. Admin page `/discounts`; line editor picks rules by auto-complete. **Caveat**: no approval workflow for large manual discounts; discounts post net rather than to a separate discount account |
 | **Multi-Currency** (§44-46) | 🟡 Mostly done | GL level: `Currency`, `ExchangeRate`, `CurrencyRevaluationEntry` (period-end unrealized FX, spec §46). Documents (2026-09-27): `Customer`/`Supplier` carry a default invoicing currency; Sales/Purchase invoices store transaction currency, rate, rate date and rate source (§44's per-transaction list) -- the party's currency by default, the recorded rate as of the invoice date or one entered by hand (Manual). Posting books every line in the invoice currency at its rate with base equivalents that balance exactly (receivable/payable = converted total, tax = the base-currency tax the tax transactions record, revenue/expense share the rest); the invoice keeps `BaseAmount`/`BaseAmountSettled`. Payments move in their invoices' currency at the payment-date rate: each invoice is cleared at its own booked rate, the difference posts as **realized FX gain/loss** (§46) to the new `ExchangeDifferenceRealized` posting rule's accounts, and the last settlement clears exactly the open base balance. Credit/debit notes convert at the invoice rate (no FX). Cancellations put back exactly the base amount cleared. Aging, AR/AP reconciliation, credit exposure, supplier purchase limit, cash forecast, alerts, dashboard top parties and salesperson/team/territory performance all sum base amounts. UI: currency pickers on customers/suppliers, currency + rate on invoice forms, currency/base-balance columns, rate + realized FX on payments. **Remaining**: advances (payments on account) stay base-currency and can't be applied to a foreign invoice; quotations/sales orders are base-currency, so an invoice raised from an order is too; fixed-amount discount rules and invoice-amount tiers are read in the invoice's currency; no Reporting Currency (§44) or Buy/Sell/Average rate types (§45); bank accounts carry no currency of their own |
 | **Multi-Company / Multi-Branch** (§47-48) | 🟢 Done | `Company`, `Branch` as first-class dimensions everywhere |
-| **Intercompany / Consolidation** (§49-50) | 🔴 Not started | No `Intercompany*` or `Consolidat*` entities |
+| **Intercompany / Consolidation** (§49-50) | 🟡 Mostly done | (2026-09-27) Journal lines carry an optional trading partner (`IntercompanyPartnerId`, another group company; needs the line's own `CompanyId`). `IntercompanyTransaction` (Draft→Posted→Voided/Cancelled; Sale, Service, Cost recharge, Loan, Settlement) posts one entry balanced per company: provider Dr Due From / Cr its revenue (or cash for a loan), receiver Dr its expense (or cash) / Cr Due To; a settlement runs the other way. Due From/Due To come from the new `IntercompanyTransactionPosted` posting rule. Due lines always carry the partner, and so do revenue/expense lines of trading kinds; cash moved by loans/settlements never does, and trading must use revenue/expense on both sides (loans/settlements balance-sheet accounts), so eliminations always balance. **Intercompany reconciliation** pairs each two companies' balance-sheet and year-to-date trading sides and reports differences. **Consolidation worksheet**: trial balance per company (plus Unassigned for lines with no company), computed eliminations of every partner-tagged line, consolidated column, and per-company/eliminations/consolidated revenue, expenses, net income, assets, liabilities, equity. Page `/intercompany`. Permissions `billing:intercompany:read/write/post`. Also fixed: reversals (voids, cancellations) dropped every dimension but cost/profit centre, so an undone entry left its company/branch/project figures standing -- they now carry all dimensions and the partner (migration backfills matched reversal lines). **Remaining**: business documents (invoices, payments, receipts...) carry no company, so their postings land in Unassigned; no unrealized-profit elimination for intercompany stock (trading is held to revenue/expense for that reason); single base currency across the group, so no currency translation; no minority interest; eliminations are computed, not posted |
 | **Budgeting** (§51-54) | 🟢 Done | `Budget`, `BudgetLine`, `BudgetVersion` (Original/Revised/Forecast, `spec §52`), scoped by Department/Branch/Project (`spec §51`), enforcement on cheque issuance and purchase invoice posting (`spec §54`) |
 | **Approval Workflow Engine** (§55-57, §192-194) | 🟢 Done (generic, cross-module) | Full `Workflow` domain: `WorkflowDefinition`/`Version`, `WorkflowInstance`, `WorkflowApprovalPolicy`, `WorkflowDelegation` (delegation, §192), timers (escalation, §193), audit events (§194). Journal entries use it (`SubmitJournalEntryForApproval`) |
 | **Maker-Checker** (§58) | 🟢 Done | Explicitly enforced for journal entries |
@@ -110,8 +111,8 @@ the branch's build spec.
 5. **No multi-tenancy** (§141-142) — architecturally this is Company/Branch multi-org, not SaaS
    tenant-isolated. Retrofitting a `Tenant` layer later is exactly the kind of rework the spec's
    "Sequence of Implementation" (§229) and "No Simplification Rule" (§231) were meant to prevent.
-6. **No Intercompany/Consolidation** (§49-50) — spec explicitly says "design for it," not necessarily
-   "build it now," so this is lower-severity.
+6. ~~No Intercompany/Consolidation (§49-50).~~ **Mostly done 2026-09-27** -- see its row for what remains (company on
+   business documents, unrealized-profit elimination, currency translation).
 7. ~~No CEO/CFO financial dashboard with KPIs (§74-77, §201-203).~~ **Mostly done 2026-09-26** (Batch 1) -- see the
    Financial Dashboard row for what remains (account→journal→document drill-down, branch/department/product cuts,
    inventory KPIs).
@@ -139,13 +140,14 @@ individually, since many are sub-bullets of the modules above):
 | Inventory costing | ~85% (cost layers and landed cost allocation; no landed-cost reversal) |
 | Multi-currency (GL level) | ~70% |
 | Multi-currency (document level) | ~75% (invoices, payments, notes, realized FX; advances and order-to-cash still base-only) |
+| Intercompany / Consolidation | ~60% (transactions, reconciliation, consolidation worksheet with eliminations; documents carry no company, no unrealized profit, no translation) |
 | Multi-tenancy / SaaS | 0% |
 | Discount Engine | ~90% (no discount-approval workflow, no separate discount GL account) |
 | Reporting / Financial Statements (frontend) | ~70% |
 | Dashboards / KPIs | ~60% (CEO/CFO dashboard with health KPIs; no branch/department/product cuts or inventory KPIs) |
 | Rounding / Recurring journals | ~85% |
 
-**Overall (module-weighted): roughly 68% of the architecture spec is implemented**, but that number is
+**Overall (module-weighted): roughly 71% of the architecture spec is implemented**, but that number is
 generous — it counts breadth (51 controllers, 80+ entities) heavily. If instead you weight by
 *transaction-document correctness* (the thing an actual accountant would need to trust before going
 live — real invoices with lines, tax, discount, multi-currency), the honest number is closer to
@@ -169,8 +171,10 @@ and multi-currency with realized exchange differences.
 6. ~~Build the CEO/CFO KPI dashboard.~~ **Mostly done 2026-09-26.**
 7. ~~Multi-currency on invoices (§44-45).~~ **Mostly done 2026-09-27** (migration `AddMultiCurrencyDocuments`
    stamps every existing document with the base currency, books posted invoices at their own amount and counts what
-   was already settled at rate 1). The largest remaining gaps are now multi-tenancy (a decision) and
-   intercompany/consolidation.
+   was already settled at rate 1).
+8. ~~Intercompany/consolidation (§49-50).~~ **Mostly done 2026-09-27** (migration `AddIntercompanyAndConsolidation`).
+   The largest remaining gap is multi-tenancy (a decision), then company on business documents so they reach the
+   right company's books.
 
 ---
 *Generated from a direct code audit (entities, controllers, doc-comments, git history) — not from commit

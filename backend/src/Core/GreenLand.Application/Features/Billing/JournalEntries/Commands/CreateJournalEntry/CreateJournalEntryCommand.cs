@@ -20,7 +20,8 @@ public sealed record CreateJournalEntryLineInput(
     Guid? SalesChannelId = null,
     Guid? RegionId = null,
     Guid? ContractId = null,
-    Guid? CustomDimensionId = null);
+    Guid? CustomDimensionId = null,
+    Guid? IntercompanyPartnerId = null);
 
 public sealed record CreateJournalEntryCommand(
     Guid FiscalPeriodId, DateOnly EntryDate, string? Description, IReadOnlyList<CreateJournalEntryLineInput> Lines)

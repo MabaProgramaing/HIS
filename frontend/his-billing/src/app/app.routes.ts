@@ -57,6 +57,7 @@ export const appRoutes: Route[] = [
       { path: 'accruals', loadComponent: () => import('./accruals/accrual-list.page').then((m) => m.AccrualListPage) },
       { path: 'rounding-rules', loadComponent: () => import('./rounding/rounding-policy.page').then((m) => m.RoundingPolicyPage) },
       { path: 'recurring-journals', loadComponent: () => import('./recurring-journals/recurring-journal.page').then((m) => m.RecurringJournalPage) },
+      { path: 'intercompany', loadComponent: () => import('./intercompany/intercompany.page').then((m) => m.IntercompanyPage) },
       { path: 'prepaid-schedules', loadComponent: () => import('./prepaid-schedules/prepaid-schedule-list.page').then((m) => m.PrepaidScheduleListPage) },
       {
         path: 'integrations',

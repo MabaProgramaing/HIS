@@ -144,4 +144,54 @@ public class JournalEntryTests
         Assert.Throws<InvalidOperationException>(() =>
             JournalEntry.CreateReversal(draft, id => $"JE-REV-{id:N}"[..12], draft.FiscalPeriodId, DateOnly.FromDateTime(DateTime.UtcNow)));
     }
+
+    [Fact]
+    public void CreateReversal_CarriesEveryDimensionAndTheTradingPartner()
+    {
+        var (company, partner, department, project, branch) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var entry = JournalEntry.Create(id => $"JE-{id:N}"[..8], Guid.NewGuid(), DateOnly.FromDateTime(DateTime.UtcNow));
+        entry.AddLine(JournalEntryLine.Create(
+            Guid.NewGuid(), 100m, 0m, "USD", 1m, 100m, 0m, companyId: company, branchId: branch, departmentId: department, projectId: project,
+            intercompanyPartnerId: partner));
+        entry.AddLine(BalancedCreditLine());
+        entry.SubmitForApproval();
+        entry.Approve();
+        entry.Post(DateTimeOffset.UtcNow);
+
+        var reversal = JournalEntry.CreateReversal(entry, id => $"JE-{id:N}"[..8], Guid.NewGuid(), DateOnly.FromDateTime(DateTime.UtcNow));
+
+        var line = reversal.Lines.Single(l => l.CreditAmount == 100m && l.CompanyId is not null);
+        Assert.Equal((company, branch, department, project, partner), (line.CompanyId!.Value, line.BranchId!.Value, line.DepartmentId!.Value, line.ProjectId!.Value, line.IntercompanyPartnerId!.Value));
+    }
+
+    [Fact]
+    public void ATradingPartner_NeedsTheLinesOwnCompany_AndADifferentOne()
+    {
+        var company = Guid.NewGuid();
+
+        Assert.Throws<ArgumentException>(() => JournalEntryLine.Create(Guid.NewGuid(), 1m, 0m, "USD", 1m, 1m, 0m, intercompanyPartnerId: Guid.NewGuid()));
+        Assert.Throws<ArgumentException>(() => JournalEntryLine.Create(Guid.NewGuid(), 1m, 0m, "USD", 1m, 1m, 0m, companyId: company, intercompanyPartnerId: company));
+    }
+
+    [Fact]
+    public void AnIntercompanyCharge_IsBalancedForEachCompany_AndASettlementRunsTheOtherWay()
+    {
+        var (a, b) = (Guid.NewGuid(), Guid.NewGuid());
+        IntercompanyTransaction Make(IntercompanyTransactionType type) => IntercompanyTransaction.Create(
+            _ => "ICT-1", type, a, b, new DateOnly(2026, 1, 1), Guid.NewGuid(), 50m, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+
+        foreach (var type in new[] { IntercompanyTransactionType.Sale, IntercompanyTransactionType.Settlement })
+        {
+            var legs = Make(type).Legs();
+            Assert.All(new[] { a, b }, company =>
+                Assert.Equal(legs.Where(l => l.CompanyId == company).Sum(l => l.Debit), legs.Where(l => l.CompanyId == company).Sum(l => l.Credit)));
+        }
+
+        var charge = Make(IntercompanyTransactionType.Sale);
+        Assert.Equal(50m, charge.Legs().Single(l => l.AccountId == charge.DueFromAccountId).Debit);
+        var settlement = Make(IntercompanyTransactionType.Settlement);
+        Assert.Equal(50m, settlement.Legs().Single(l => l.AccountId == settlement.DueFromAccountId).Credit);
+        Assert.Throws<ArgumentException>(() => IntercompanyTransaction.Create(
+            _ => "ICT-2", IntercompanyTransactionType.Sale, a, a, new DateOnly(2026, 1, 1), Guid.NewGuid(), 50m, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()));
+    }
 }

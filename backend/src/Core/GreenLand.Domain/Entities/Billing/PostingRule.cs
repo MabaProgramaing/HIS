@@ -22,7 +22,12 @@ public static class PostingRuleEvents
     /// FX gain/loss). Debit is the exchange loss account, Credit the exchange gain account.</summary>
     public const string ExchangeDifferenceRealized = "ExchangeDifferenceRealized";
 
-    public static readonly IReadOnlyList<string> All = [SalesInvoicePosted, PurchaseInvoicePosted, LandedCostPosted, ExchangeDifferenceRealized];
+    /// <summary>A transaction between two group companies (spec §49). Debit is the Due From (intercompany receivable)
+    /// account, Credit the Due To (intercompany payable) account; each side is tagged with its company and partner.</summary>
+    public const string IntercompanyTransactionPosted = "IntercompanyTransactionPosted";
+
+    public static readonly IReadOnlyList<string> All =
+        [SalesInvoicePosted, PurchaseInvoicePosted, LandedCostPosted, ExchangeDifferenceRealized, IntercompanyTransactionPosted];
 }
 
 /// <summary>Spec §83's Accounting Rules Engine: instead of a command handler hardcoding which GL

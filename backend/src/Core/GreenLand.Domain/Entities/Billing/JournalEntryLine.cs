@@ -59,6 +59,12 @@ public sealed class JournalEntryLine : AuditableEntity
 
     public Guid? CustomDimensionId { get; private set; }
 
+    /// <summary>The other group company this line is a transaction with (spec §49, the "trading partner"). Set only
+    /// together with <see cref="CompanyId"/>, and never the same company. Consolidation eliminates every line whose
+    /// company and partner are both in the group (spec §50), so intercompany sales, charges and the due-from/due-to
+    /// balances they leave drop out of the group's figures.</summary>
+    public Guid? IntercompanyPartnerId { get; private set; }
+
     private JournalEntryLine()
     {
     }
@@ -83,7 +89,8 @@ public sealed class JournalEntryLine : AuditableEntity
         Guid? salesChannelId = null,
         Guid? regionId = null,
         Guid? contractId = null,
-        Guid? customDimensionId = null)
+        Guid? customDimensionId = null,
+        Guid? intercompanyPartnerId = null)
     {
         if (accountId == Guid.Empty)
             throw new ArgumentException("Account is required.", nameof(accountId));
@@ -102,6 +109,9 @@ public sealed class JournalEntryLine : AuditableEntity
 
         if (baseCurrencyDebitAmount > 0 != debitAmount > 0 || baseCurrencyCreditAmount > 0 != creditAmount > 0)
             throw new ArgumentException("Base-currency debit/credit sides must match the transaction-currency debit/credit sides.");
+
+        if (intercompanyPartnerId is not null && (companyId is null || intercompanyPartnerId == companyId))
+            throw new ArgumentException("An intercompany partner needs the line's own company, and must be a different company.", nameof(intercompanyPartnerId));
 
         return new JournalEntryLine
         {
@@ -124,7 +134,8 @@ public sealed class JournalEntryLine : AuditableEntity
             SalesChannelId = salesChannelId,
             RegionId = regionId,
             ContractId = contractId,
-            CustomDimensionId = customDimensionId
+            CustomDimensionId = customDimensionId,
+            IntercompanyPartnerId = intercompanyPartnerId
         };
     }
 

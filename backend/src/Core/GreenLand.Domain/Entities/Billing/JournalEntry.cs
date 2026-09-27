@@ -139,7 +139,9 @@ public sealed class JournalEntry : AuditableEntity
     }
 
     /// <summary>Builds the reversing entry for an original Posted entry: same lines with debit/credit
-    /// swapped, so posting it drives the reversed accounts back to zero net effect (spec §158).</summary>
+    /// swapped, so posting it drives the reversed accounts back to zero net effect (spec §158). Every dimension is
+    /// carried over too -- a reversal that dropped them would leave the original's company, branch or project
+    /// figures standing after the entry itself was undone.</summary>
     public static JournalEntry CreateReversal(
         JournalEntry original,
         Func<Guid, string> numberFactory,
@@ -174,7 +176,18 @@ public sealed class JournalEntry : AuditableEntity
                 baseCurrencyCreditAmount: line.BaseCurrencyDebitAmount,
                 line.Description,
                 line.CostCenterId,
-                line.ProfitCenterId));
+                line.ProfitCenterId,
+                line.CompanyId,
+                line.BranchId,
+                line.DepartmentId,
+                line.ProjectId,
+                line.BusinessUnitId,
+                line.EmployeeId,
+                line.SalesChannelId,
+                line.RegionId,
+                line.ContractId,
+                line.CustomDimensionId,
+                line.IntercompanyPartnerId));
         }
 
         return reversal;

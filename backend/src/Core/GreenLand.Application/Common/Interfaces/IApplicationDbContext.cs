@@ -771,6 +771,8 @@ public interface IApplicationDbContext
 
     DbSet<RecurringJournalTemplate> RecurringJournalTemplates { get; }
 
+    DbSet<IntercompanyTransaction> IntercompanyTransactions { get; }
+
     DbSet<RecurringJournalTemplateLine> RecurringJournalTemplateLines { get; }
 
     DbSet<RecurringJournalRun> RecurringJournalRuns { get; }

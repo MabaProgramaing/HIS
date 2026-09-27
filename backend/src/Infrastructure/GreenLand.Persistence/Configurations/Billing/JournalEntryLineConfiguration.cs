@@ -38,6 +38,7 @@ public sealed class JournalEntryLineConfiguration : IEntityTypeConfiguration<Jou
         builder.HasOne<Region>().WithMany().HasForeignKey(l => l.RegionId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Contract>().WithMany().HasForeignKey(l => l.ContractId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<CustomDimension>().WithMany().HasForeignKey(l => l.CustomDimensionId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Company>().WithMany().HasForeignKey(l => l.IntercompanyPartnerId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(l => l.JournalEntryId);
         builder.HasIndex(l => l.AccountId);
@@ -53,5 +54,6 @@ public sealed class JournalEntryLineConfiguration : IEntityTypeConfiguration<Jou
         builder.HasIndex(l => l.RegionId);
         builder.HasIndex(l => l.ContractId);
         builder.HasIndex(l => l.CustomDimensionId);
+        builder.HasIndex(l => l.IntercompanyPartnerId);
     }
 }
