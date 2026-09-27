@@ -1,3 +1,4 @@
+using GreenLand.Application.Features.Billing.Currencies;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Domain.Entities.Billing;
@@ -33,6 +34,14 @@ public sealed class RecordBankDepositCommandHandler(IApplicationDbContext dbCont
         if (baseCurrency is null)
             return Result.Failure<Guid>(Error.Validation("BankDeposit.NoBaseCurrency", "No base currency is configured yet."));
 
+        // The amount is in the bank account's own currency, converted at the day's (or the given) rate.
+        var currency = await DocumentCurrencies.ResolveAsync(dbContext, bankAccount.CurrencyCode, request.ExchangeRate, request.TransactionDate, cancellationToken);
+
+        if (currency.IsFailure)
+            return Result.Failure<Guid>(currency.FirstError);
+
+        var (code, rate, baseAmount) = (currency.Value.Currency.Code, currency.Value.Currency.Rate, currency.Value.ToBase(request.Amount));
+
         var fiscalPeriod = await dbContext.FiscalPeriods.AsNoTracking().FirstOrDefaultAsync(p => p.Id == request.FiscalPeriodId, cancellationToken);
 
         if (fiscalPeriod is null || !fiscalPeriod.CanAcceptPostings)
@@ -51,8 +60,8 @@ public sealed class RecordBankDepositCommandHandler(IApplicationDbContext dbCont
 
         try
         {
-            journalEntry.AddLine(JournalEntryLine.Create(bankAccount.GlAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m, companyId: bankAccount.CompanyId));
-            journalEntry.AddLine(JournalEntryLine.Create(request.OffsetAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount, companyId: bankAccount.CompanyId));
+            journalEntry.AddLine(JournalEntryLine.Create(bankAccount.GlAccountId, request.Amount, 0m, code, rate, baseAmount, 0m, companyId: bankAccount.CompanyId));
+            journalEntry.AddLine(JournalEntryLine.Create(request.OffsetAccountId, 0m, request.Amount, code, rate, 0m, baseAmount, companyId: bankAccount.CompanyId));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();

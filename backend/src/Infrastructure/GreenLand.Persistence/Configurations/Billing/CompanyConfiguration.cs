@@ -15,6 +15,7 @@ public sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
         builder.Property(c => c.Code).HasMaxLength(32).IsRequired();
         builder.Property(c => c.Name).HasMaxLength(200).IsRequired();
         builder.Property(c => c.IsActive).IsRequired();
+        builder.Property(c => c.ReportingCurrencyCode).HasMaxLength(3);
 
         builder.Property(c => c.CreatedAt).IsRequired();
         builder.Property(c => c.RowVersion).IsConcurrencyToken();

@@ -18,4 +18,8 @@ export interface StatementOfChangesInEquity {
   totalEndingEquity: number;
   netIncomeForPeriod: number;
   impliedEndingEquityIfClosed: number;
+  /** Also expressed in this currency (spec §44 Reporting Currency) when the filtered company has one configured. */
+  reportingCurrencyCode: string | null;
+  totalEndingEquityReportingCurrency: number | null;
+  impliedEndingEquityIfClosedReportingCurrency: number | null;
 }

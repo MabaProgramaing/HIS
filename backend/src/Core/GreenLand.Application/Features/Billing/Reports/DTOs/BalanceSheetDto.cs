@@ -12,4 +12,8 @@ public sealed record BalanceSheetDto(
     IReadOnlyList<BalanceSheetLineDto> Liabilities,
     decimal TotalLiabilities,
     IReadOnlyList<BalanceSheetLineDto> Equity,
-    decimal TotalEquity);
+    decimal TotalEquity,
+    string? ReportingCurrencyCode = null,
+    decimal? TotalAssetsReportingCurrency = null,
+    decimal? TotalLiabilitiesReportingCurrency = null,
+    decimal? TotalEquityReportingCurrency = null);

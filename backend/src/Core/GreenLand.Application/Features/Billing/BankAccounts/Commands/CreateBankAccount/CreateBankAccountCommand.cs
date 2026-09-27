@@ -11,7 +11,8 @@ public sealed record CreateBankAccountCommand(
     Guid GlAccountId,
     string? Iban,
     string? Swift,
-    Guid? CompanyId = null)
+    Guid? CompanyId = null,
+    string? CurrencyCode = null)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:bank-accounts:write";

@@ -1,3 +1,4 @@
+using GreenLand.Application.Features.Billing.Currencies;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Domain.Entities.Billing;
@@ -45,10 +46,14 @@ public sealed class RecordSupplierAdvanceCommandHandler(IApplicationDbContext db
         if (request.AdvanceAccountId == request.CashAccountId)
             return Result.Failure<Guid>(Error.Validation("SupplierAdvance.SameAccount", "The advance account must be different from the cash account."));
 
-        var baseCurrency = await dbContext.Currencies.AsNoTracking().FirstOrDefaultAsync(c => c.IsBaseCurrency, cancellationToken);
+        var currency = await DocumentCurrencies.ResolveAsync(
+            dbContext, request.CurrencyCode, request.ExchangeRate, request.PaymentDate, cancellationToken, ExchangeRateType.Selling);
 
-        if (baseCurrency is null)
-            return Result.Failure<Guid>(Error.Validation("SupplierAdvance.NoBaseCurrency", "No base currency is configured yet."));
+        if (currency.IsFailure)
+            return Result.Failure<Guid>(currency.FirstError);
+
+        var money = currency.Value;
+        var baseAmount = money.ToBase(request.Amount);
 
         if (request.CompanyId is { } companyId
             && !await dbContext.Companies.AsNoTracking().AnyAsync(c => c.Id == companyId && c.IsActive, cancellationToken))
@@ -94,8 +99,8 @@ public sealed class RecordSupplierAdvanceCommandHandler(IApplicationDbContext db
 
         try
         {
-            journalEntry.AddLine(JournalEntryLine.Create(request.AdvanceAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m, companyId: request.CompanyId, branchId: request.BranchId));
-            journalEntry.AddLine(JournalEntryLine.Create(request.CashAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount, companyId: request.CompanyId, branchId: request.BranchId));
+            journalEntry.AddLine(JournalEntryLine.Create(request.AdvanceAccountId, request.Amount, 0m, money.Currency.Code, money.Currency.Rate, baseAmount, 0m, companyId: request.CompanyId, branchId: request.BranchId));
+            journalEntry.AddLine(JournalEntryLine.Create(request.CashAccountId, 0m, request.Amount, money.Currency.Code, money.Currency.Rate, 0m, baseAmount, companyId: request.CompanyId, branchId: request.BranchId));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();
@@ -105,7 +110,7 @@ public sealed class RecordSupplierAdvanceCommandHandler(IApplicationDbContext db
                 id => $"PMT-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
                 request.SupplierId, request.FiscalPeriodId, request.PaymentDate,
                 request.CashAccountId, journalEntry.Id, request.Description, unappliedAmount: request.Amount, advanceAccountId: request.AdvanceAccountId, companyId: request.CompanyId,
-                paymentReference: request.PaymentReference);
+                paymentReference: request.PaymentReference, currency: money.Currency);
 
             payment.AssignBranch(request.BranchId);
         }

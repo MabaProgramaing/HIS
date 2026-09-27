@@ -145,6 +145,13 @@ import { CashFlowStatementService } from './cash-flow-statement.service';
               <div class="cf-page__reconciliation-row"><span>Beginning Cash</span><span class="cf-page__amount">{{ cashFlowStatement()!.beginningCash | number: '1.2-2' }}</span></div>
               <div class="cf-page__reconciliation-row cf-page__reconciliation-row--total"><span>Ending Cash</span><span class="cf-page__amount">{{ cashFlowStatement()!.endingCash | number: '1.2-2' }}</span></div>
             </div>
+            @if (cashFlowStatement()!.reportingCurrencyCode; as code) {
+              <p class="cf-page__subtitle">
+                Also in {{ code }}: Net Change {{ cashFlowStatement()!.netChangeInCashReportingCurrency | number: '1.2-2' }},
+                Beginning {{ cashFlowStatement()!.beginningCashReportingCurrency | number: '1.2-2' }},
+                Ending {{ cashFlowStatement()!.endingCashReportingCurrency | number: '1.2-2' }}
+              </p>
+            }
           </p-card>
         }
       </div>

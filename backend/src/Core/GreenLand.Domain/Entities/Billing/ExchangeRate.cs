@@ -17,12 +17,18 @@ public sealed class ExchangeRate : AuditableEntity
 
     public ExchangeRateSource Source { get; private set; }
 
+    public ExchangeRateType RateType { get; private set; } = ExchangeRateType.Average;
+
     private ExchangeRate()
     {
     }
 
-    public static ExchangeRate Create(string currencyCode, decimal rate, DateOnly effectiveDate, ExchangeRateSource source)
+    public static ExchangeRate Create(
+        string currencyCode, decimal rate, DateOnly effectiveDate, ExchangeRateSource source, ExchangeRateType rateType = ExchangeRateType.Average)
     {
+        if (!Enum.IsDefined(rateType))
+            throw new ArgumentException("Rate type must be a recognized value.", nameof(rateType));
+
         if (string.IsNullOrWhiteSpace(currencyCode) || currencyCode.Trim().Length != 3)
             throw new ArgumentException("Currency code must be a 3-letter ISO 4217 code.", nameof(currencyCode));
 
@@ -34,7 +40,8 @@ public sealed class ExchangeRate : AuditableEntity
             CurrencyCode = currencyCode.Trim().ToUpperInvariant(),
             Rate = rate,
             EffectiveDate = effectiveDate,
-            Source = source
+            Source = source,
+            RateType = rateType,
         };
     }
 }

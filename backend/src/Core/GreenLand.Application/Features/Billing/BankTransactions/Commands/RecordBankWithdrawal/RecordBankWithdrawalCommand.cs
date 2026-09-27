@@ -14,7 +14,8 @@ public sealed record RecordBankWithdrawalCommand(
     decimal Amount,
     Guid OffsetAccountId,
     string? Description,
-    string? ReferenceNumber)
+    string? ReferenceNumber,
+    decimal? ExchangeRate = null)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:bank-transactions:write";

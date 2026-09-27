@@ -18,7 +18,7 @@ public sealed class ListCompaniesQueryHandler(IApplicationDbContext dbContext)
 
         var items = await query
             .OrderBy(x => x.Code)
-            .Select(x => new CompanyDto(x.Id, x.Code, x.Name, x.IsActive))
+            .Select(x => new CompanyDto(x.Id, x.Code, x.Name, x.IsActive, x.ReportingCurrencyCode))
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<CompanyDto>>(items);

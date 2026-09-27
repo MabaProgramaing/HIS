@@ -70,12 +70,16 @@ Confirmed by direct codebase inventory:
 | 19 | Integrations | §95-101, §208-210 | **In Progress** -- **§99 client applications and API keys** and **§98 webhooks are built.** An external system (POS, e-commerce, bank feed) is a `ClientApplication` holding scopes and authenticates with an `X-Api-Key` header. Keys are 256-bit random, stored only as a SHA-256 hash with a public prefix, shown once at issue; they can be issued with an expiry, **rotated** (old key keeps working for a chosen grace window, never longer than it already would) and **revoked** (reason required, immediate); deactivating the application kills all its keys at once. Scopes are an allowlist of Billing permissions that excludes every approve / reverse / reopen / override-match / set-status / cancel permission, and a key is refused outright anywhere outside `/billing`. Every issue/rotate/revoke/scope change and every rejected key is audited. **Webhooks:** Billing facts (sales invoice posted / paid, customer payment received, purchase invoice posted, supplier payment made) go through the outbox to a fan-out that queues one signed delivery per subscription, in the same transaction as the change, so a slow or dead receiver can never hold up posting; a background worker delivers with backoff (1m, 5m, 30m, 2h, 6h) and parks a delivery after 6 attempts for a person to retry. An application is only told about data its scopes let it read, and only while active. HMAC-SHA256 signed with a secret that is derived, not stored, and shown once; https-only with a server-side-request-forgery guard checked both when saved and at connect time. Delivery history is pruned automatically (daily, plus an on-demand endpoint) once a delivery is old enough nobody would still be looking at it -- 30 days for a success, 90 for a parked failure -- so the table stays bounded. **In-app alerts (§100):** an Alerts page and navigation badge, worked out from live data on each request (so an alert vanishes the moment its cause is dealt with): overdue sales invoices, supplier payments due within 7 days or overdue, cheques reaching their date, customers over their credit limit, journal entries waiting for approval, and inventory movements that never reached the ledger; each section only shown to someone who could open the records behind it. **Access limits:** per application, an IP allow-list (addresses or CIDR ranges, IPv4 and IPv6; blank means anywhere) and a requests-a-minute limit shared by all its keys (default 600). Admin UI: Integrations, Webhooks, Alerts and Notifications pages. **Notification engine (§101, everything that needs no outside account):** a daily 06:00 run (and a "Check now" button) tells each person about the alerts their permissions let them see, once a day per channel, in English or Arabic, on the channels they chose -- in-app (on by default) and email (through the existing mail service), with SMS / WhatsApp / push built as pluggable ports that say "no provider configured" until an account is registered. A per-person inbox and preferences page. **Not built:** the final hop of SMS, WhatsApp and push (needs a provider account and credentials), admin-editable templates (the wording is built in, Ar/En), alerts for budget exceeded / large discount / suspicious transaction / payment failed (no data behind them yet), the §98 events that need data Billing does not own (PO approved, stock low), OAuth, §208-210 |
 
 Cross-cutting concerns that apply across *every* step above, per spec (not a single step to
-"finish" and move past): Multi-Currency (§44-46, **in progress** — real `ExchangeRate` lookup and
-conversion runs on every Journal Entry line, and §46's Period-End Currency Revaluation now posts a
+"finish" and move past): Multi-Currency (§44-46, **mostly done** — real `ExchangeRate` lookup and
+conversion runs on every Journal Entry line, and §46's Period-End Currency Revaluation posts a
 real Unrealized FX Gain or Loss for any account's own foreign-currency exposure, see the vertical
-slice below; realized gain/loss on an AR/AP invoice settled at a different rate than it was booked
-is still not modeled, since AR/AP itself carries no currency at all yet -- extending it would be an
-architecture decision touching every subledger, not a pure addition), Multi-Company/Consolidation (§47-50),
+slice below; a customer/supplier advance settling an invoice in the same currency, or refunded later,
+realizes its own exchange gain/loss the same way a payment already did (2026-09-27, see
+"multi-currency leftovers" below) -- receivables/payables price at their own buying/selling rate
+rather than the average; every §44 currency role (Base, Transaction, Reporting, Customer, Supplier,
+Bank Account) now exists, Reporting Currency closed 2026-09-28. Genuinely left: §45's Daily Rate/API
+Rate as an *automated* external feed -- only Manual entry and the effective-dated stored rate lookup
+exist, no scheduled fetch job or third-party rate API integration), Multi-Company/Consolidation (§47-50),
 Idempotency/Concurrency (§89-91), Master Data Management (§105-111), Business Document State Machines (§112),
 Validation Engine (§113), Reference System (§159), Change History
 (§161), Background Jobs/Outbox (§162-167), API Versioning (§168), Error Handling (§169-171), CQRS
@@ -6412,3 +6416,66 @@ cost / GRNI reversal.
   Company filter checked in the browser. Test data deleted afterwards.
 - Remaining: multi-currency leftovers, consolidation extras, data-scope permissions / view-price / salaries /
   bank-balance masking, dashboard drill-down / KPIs / caching.
+
+### 2026-09-27 (multi-currency leftovers, spec §44-46)
+
+- **Buying/selling rates (spec §45).** `ExchangeRate` now carries a `RateType` (Average/Buying/Selling); receivables and
+  receipts price at the buying rate, payables and payments at the selling rate, and valuations still at average -- each
+  falling back to the average when its own type isn't recorded for the day (`DocumentCurrencies.LatestRateAsync`).
+- **Fixed discounts and minimum amounts convert to the document's currency (spec §44).** A fixed-amount discount rule and
+  an invoice's minimum-amount threshold are configured in the base currency; `DiscountRule.DiscountOn`/`MatchesInvoice`
+  now take the document's exchange rate so a 7.09 JOD fixed discount is 10 USD on a dollar invoice booked at 0.709, not
+  7.09 dollars, and a base-currency minimum is compared after converting the foreign invoice's own total into base.
+- **Quotations and sales orders price in a currency** (`PricedSalesDocument.CurrencyCode`/`ExchangeRate`, shared by both
+  document types). A quotation revision carries its currency and rate forward; credit exposure values an open order in
+  base currency at the rate it was priced at, not the base currency's own units.
+- **Advances and refunds can be held in a currency** (the base-currency-only restriction on `CustomerPayment`/
+  `SupplierPayment`'s unapplied amount is gone -- `ApplyCustomerCredit`/`ApplySupplierCredit` and
+  `RefundCustomerCredit`/`RefundSupplierCredit` now realize their own exchange gain/loss). An advance in dollars settles
+  a dollar invoice at each side's own booked rate, the gap between the advance's rate and the invoice's posted to the
+  configured `ExchangeDifferenceRealized` accounts (spec §46) the same way a payment already did; a later refund at a
+  different day's rate books its own difference; an advance in one currency is refused against an invoice in another.
+- **Bank accounts can be held in a currency** (`BankAccount.CurrencyCode`). A deposit or withdrawal in that account's
+  currency posts to its GL account in that currency, converted to base at the day's rate; a transfer between accounts of
+  different currencies now requires what arrived on the other side (`ToAmount`) since the two legs' rates never agree
+  exactly.
+- One migration: `AddMultiCurrencyLeftovers`.
+- Verified: 6 new tests (`MultiCurrencyLeftoversTests` -- buying/selling rate fallback, fixed-discount currency
+  conversion, order currency and credit exposure, advance settlement and refund with the exchange difference booked,
+  bank account currency and a cross-currency transfer). Full suite: Domain 2004/2004, API 55/55, Application 2850/2851
+  (pre-existing EMR `VisitReasonSeed`). Live against the local API: a Buying-rate JOD exchange rate and a JOD-currency
+  bank account created and round-tripped through their list endpoints. Found and fixed live: the new test's two GL
+  accounts weren't flagged `isCashAccount`, so creating either leg of the cross-currency-transfer test's bank accounts
+  failed the existing cash-account check -- every other bank-account test in the suite already sets the flag, this one
+  had simply been left out (the session that wrote it was interrupted before a full run caught it). Test data
+  deactivated afterwards (bank accounts and GL accounts are never hard-deleted in this codebase).
+- Remaining: consolidation extras, data-scope permissions / view-price / salaries / bank-balance masking, dashboard
+  drill-down / KPIs / caching.
+
+### 2026-09-28 (Reporting Currency, spec §44; closes the multi-currency backlog)
+
+- **Business decision recorded**: multi-tenancy (§141-142) is out of scope -- this system is built for one deploying
+  business with its own internal Company/Branch multi-org, not sold as multi-tenant SaaS. `Company`/`Branch` and
+  Intercompany/Consolidation stay in scope and in the backlog; only the `Tenant` layer itself is dropped.
+- **Reporting Currency (spec §44's last unbuilt bullet).** `Company.ReportingCurrencyCode` (optional, validated against
+  an active `Currency`; `PUT /billing/companies/{id}/reporting-currency`) names a second currency a company's financial
+  statements are also shown translated into, alongside the group's one shared base currency. `DocumentCurrencies.
+  TranslateFromBaseAsync`/`TranslateManyFromBaseAsync` convert a base-currency total at the latest recorded *average*
+  rate on or before the report's period-end date (identity when the reporting currency is the base currency);
+  `ResolveReportingCurrencyCodeAsync` picks the currency explicitly asked for, else the filtered company's own
+  configured one, else none -- unchanged from base-currency-only. Wired into all five Financial Statements (Trial
+  Balance, Balance Sheet, Income Statement, Cash Flow, Statement of Changes in Equity): each takes an optional
+  `reportingCurrencyCode` query parameter and returns its own handful of headline totals translated alongside the base
+  figures, which remain the ledger of record (never posted, purely presentational). Income Statement's translated Net
+  Income is withheld the same way the base figure already is for a viewer without View Net Profit (spec §61).
+- One migration: `AddCompanyReportingCurrency`.
+- UI: a "Companies" card on the Intercompany page lets an admin pick each company's reporting currency; the five
+  report pages show a second line ("Also in {code}: ...") under their totals when the filtered company has one
+  configured.
+- Verified: 9 new tests (`ReportingCurrencyTests` -- explicit currency, company-default currency, explicit override of
+  a company's default, base-currency identity, no-rate failure, Balance Sheet translation, invalid/clearing the
+  company setting). Full suite: Application 2859/2860 (same pre-existing EMR `VisitReasonSeed`), frontend build clean.
+- This closes every item the multi-currency backlog listed as remaining as of the 2026-09-27 entry above. Remaining
+  work is now: consolidation extras (unrealized profit, currency translation, minority interest), data-scope
+  permissions / view-price / salaries / bank-balance masking, dashboard drill-down / KPIs / caching -- exactly the
+  scope of the two sessions that follow this one.

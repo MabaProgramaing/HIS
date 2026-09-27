@@ -8,6 +8,8 @@ export interface Company {
   code: string;
   name: string;
   isActive: boolean;
+  /** The extra currency this company's financial statements are also shown translated into (spec §44), or null. */
+  reportingCurrencyCode: string | null;
 }
 
 export interface WarehouseCompany {
@@ -38,5 +40,10 @@ export class CompanyService {
   /** Moves a bank account, petty cash fund or fixed asset to a company (or none); later postings carry it. */
   assign(resource: 'bank-accounts' | 'petty-cash-funds' | 'fixed-assets', id: string, companyId: string | null): Observable<void> {
     return this.apiClient.put<void>(`/billing/${resource}/${id}/company`, { companyId });
+  }
+
+  /** Sets, or with null clears, the currency this company's statements are also shown translated into (spec §44). */
+  setReportingCurrency(id: string, currencyCode: string | null): Observable<void> {
+    return this.apiClient.put<void>(`/billing/companies/${id}/reporting-currency`, { currencyCode });
   }
 }

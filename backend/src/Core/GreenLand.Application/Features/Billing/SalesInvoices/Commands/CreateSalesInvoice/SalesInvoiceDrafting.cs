@@ -95,10 +95,19 @@ internal static class SalesInvoiceDrafting
             return Fail("SalesInvoice.InvalidContract", "The specified contract does not exist or is deactivated.");
         }
 
+        // Receivables convert at the buying rate (spec §45). An invoice raised from an order bills in the order's currency
+        // (null: the base currency), never the customer's default -- re-denominating agreed prices would re-price them.
+        var currency = await DocumentCurrencies.ForDraftAsync(
+            dbContext, source is not null ? request.CurrencyCode : request.CurrencyCode ?? customer.CurrencyCode, request.ExchangeRate,
+            request.InvoiceDate, cancellationToken, ExchangeRateType.Buying);
+
+        if (currency.IsFailure)
+            return Result.Failure<Drafted>(currency.FirstError);
+
         var pricing = await new InvoicePricingResolver(dbContext).ResolveAsync(
             new InvoiceHeaderSpec(
                 DiscountDirection.Sales, request.InvoiceDate, request.CustomerId, null, request.ContractId,
-                request.DiscountRuleSetId, request.DiscountType, request.DiscountValue),
+                request.DiscountRuleSetId, request.DiscountType, request.DiscountValue, currency.Value?.Rate ?? 1m),
             request.Lines.Select(l => new InvoiceLineSpec(
                 l.ItemId, l.Description, l.Quantity, l.UnitPrice, l.RevenueAccountId, l.TaxCodeId, l.TaxGroupId,
                 l.DiscountType, l.DiscountValue, l.DiscountRuleSetId)).ToList(),
@@ -111,15 +120,6 @@ internal static class SalesInvoiceDrafting
             ? pricing.Value.Lines
             : pricing.Value.Lines.Select((draft, i) => draft with { SourceLineId = source.SalesOrderLineIds[i] }).ToList();
 
-        // Sales orders are priced in the base currency, so an invoice raised from one is too, whatever the
-        // customer's own currency -- converting agreed prices here would re-price what the customer accepted.
-        var currency = source is not null
-            ? await DocumentCurrencies.ForDraftAsync(dbContext, null, null, request.InvoiceDate, cancellationToken)
-            : await DocumentCurrencies.ForDraftAsync(
-                dbContext, request.CurrencyCode ?? customer.CurrencyCode, request.ExchangeRate, request.InvoiceDate, cancellationToken);
-
-        if (currency.IsFailure)
-            return Result.Failure<Drafted>(currency.FirstError);
 
         if (request.CompanyId is { } companyId
             && !await dbContext.Companies.AsNoTracking().AnyAsync(c => c.Id == companyId && c.IsActive, cancellationToken))

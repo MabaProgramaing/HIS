@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Currencies;
 using GreenLand.Application.Features.Billing.Reports.DTOs;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
@@ -73,13 +74,30 @@ public sealed class GetCashFlowStatementQueryHandler(IApplicationDbContext dbCon
         var beginningCash = priorTotals.Where(t => priorAccountsById[t.AccountId].IsCashAccount).Sum(t => t.TotalDebit - t.TotalCredit);
         var endingCash = beginningCash + netChangeInCash;
 
+        var reportingCurrency = await DocumentCurrencies.ResolveReportingCurrencyCodeAsync(
+            dbContext, request.ReportingCurrencyCode, request.CompanyId, cancellationToken);
+
+        decimal? netChangeReporting = null, beginningReporting = null, endingReporting = null;
+
+        if (reportingCurrency is not null)
+        {
+            var translated = await DocumentCurrencies.TranslateManyFromBaseAsync(dbContext, reportingCurrency, resolution.Period.EndDate, cancellationToken,
+                netChangeInCash, beginningCash, endingCash);
+
+            if (translated.IsFailure)
+                return Result.Failure<CashFlowStatementDto>(translated.FirstError);
+
+            (netChangeReporting, beginningReporting, endingReporting) = (translated.Value[0], translated.Value[1], translated.Value[2]);
+        }
+
         var dto = new CashFlowStatementDto(
             resolution.FiscalYear.Id, resolution.FiscalYear.Name, resolution.Period.Id, resolution.Period.Name,
             operating, operating.Sum(l => l.Amount),
             investing, investing.Sum(l => l.Amount),
             financing, financing.Sum(l => l.Amount),
             uncategorized, uncategorized.Sum(l => l.Amount),
-            netChangeInCash, beginningCash, endingCash);
+            netChangeInCash, beginningCash, endingCash,
+            reportingCurrency, netChangeReporting, beginningReporting, endingReporting);
 
         return Result.Success(dto);
     }

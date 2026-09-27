@@ -114,9 +114,6 @@ public sealed class SupplierPayment : AuditableEntity
 
         currency = currency?.Validated();
 
-        if (unappliedAmount > 0 && currency is { IsBaseCurrency: false })
-            throw new ArgumentException("An advance is held in the base currency only.", nameof(currency));
-
         if (supplierId == Guid.Empty)
             throw new ArgumentException("Supplier is required.", nameof(supplierId));
 

@@ -21,4 +21,9 @@ export interface CashFlowStatement {
   netChangeInCash: number;
   beginningCash: number;
   endingCash: number;
+  /** Also expressed in this currency (spec §44 Reporting Currency) when the filtered company has one configured. */
+  reportingCurrencyCode: string | null;
+  netChangeInCashReportingCurrency: number | null;
+  beginningCashReportingCurrency: number | null;
+  endingCashReportingCurrency: number | null;
 }

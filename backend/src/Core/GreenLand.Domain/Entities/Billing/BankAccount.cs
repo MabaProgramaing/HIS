@@ -27,11 +27,18 @@ public sealed class BankAccount : AuditableEntity
 
     public Guid GlAccountId { get; private set; }
 
+    /// <summary>The currency the account is held in (spec §44); null for the base currency. Its deposits, withdrawals and
+    /// transfers are in this currency and convert to the base currency at the rate of their day.</summary>
+    public string? CurrencyCode { get; private set; }
+
     public bool IsActive { get; private set; } = true;
 
     private BankAccount()
     {
     }
+
+    public void SetCurrency(string? currencyCode) =>
+        CurrencyCode = string.IsNullOrWhiteSpace(currencyCode) ? null : currencyCode.Trim().ToUpperInvariant();
 
     public static BankAccount Create(
         string code, string name, string bankName, string accountNumber, Guid glAccountId, string? iban = null, string? swift = null)

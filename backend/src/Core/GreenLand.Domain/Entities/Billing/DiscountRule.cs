@@ -99,10 +99,16 @@ public sealed class DiscountRule : AuditableEntity
         && (ItemCategoryId is null || ItemCategoryId == itemCategoryId)
         && quantity >= MinimumQuantity;
 
-    public bool MatchesInvoice(decimal invoiceAmount) => Stage == DiscountStage.Invoice && invoiceAmount >= MinimumAmount;
+    /// <param name="exchangeRate">The invoice's rate to the base currency: the minimum is configured in base currency.</param>
+    public bool MatchesInvoice(decimal invoiceAmount, decimal exchangeRate = 1m) =>
+        Stage == DiscountStage.Invoice && invoiceAmount * exchangeRate >= MinimumAmount;
 
     /// <summary>Rounded by the configured rule (spec §94) -- by default to the 4 decimals money is stored at, so the
     /// computed discount is the persisted one.</summary>
-    public decimal DiscountOn(decimal amount, RoundingRule? rounding = null) =>
-        ValueType == InvoiceDiscountType.Percentage ? (rounding ?? RoundingRules.Default.Line).Round(amount * Value / 100m) : Value;
+    /// <param name="exchangeRate">The document's rate to the base currency. A fixed amount is configured in the base currency
+    /// (spec §44), so a foreign-currency document gets its equivalent, not the same number of foreign units.</param>
+    public decimal DiscountOn(decimal amount, RoundingRule? rounding = null, decimal exchangeRate = 1m) =>
+        ValueType == InvoiceDiscountType.Percentage
+            ? (rounding ?? RoundingRules.Default.Line).Round(amount * Value / 100m)
+            : exchangeRate == 1m ? Value : (rounding ?? RoundingRules.Default.Line).Round(Value / exchangeRate);
 }

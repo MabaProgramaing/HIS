@@ -29,7 +29,8 @@ public sealed record InvoiceHeaderSpec(
     Guid? ContractId,
     Guid? DiscountRuleSetId,
     InvoiceDiscountType? DiscountType,
-    decimal DiscountValue);
+    decimal DiscountValue,
+    decimal ExchangeRate = 1m);
 
 public sealed record InvoicePricingInputs(IReadOnlyList<InvoiceLineDraft> Lines, InvoiceDiscountTerms Discounts);
 
@@ -122,6 +123,7 @@ public sealed class InvoicePricingResolver(IApplicationDbContext dbContext)
             DiscountType = header.DiscountType,
             DiscountValue = header.DiscountValue,
             CustomerGroupId = customerGroupId,
+            ExchangeRate = header.ExchangeRate,
         };
 
         return Result.Success(new InvoicePricingInputs(drafts, terms));

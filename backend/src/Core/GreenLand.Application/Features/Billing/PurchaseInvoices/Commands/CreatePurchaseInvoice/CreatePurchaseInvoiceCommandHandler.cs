@@ -92,10 +92,17 @@ public sealed class CreatePurchaseInvoiceCommandHandler(IUnitOfWork unitOfWork, 
             return Result.Failure<Guid>(Error.Validation("PurchaseInvoice.InvalidContract", "The specified contract does not exist or is deactivated."));
         }
 
+        // Payables convert at the selling rate (spec §45); fixed discounts and minimums are converted at it too.
+        var currency = await DocumentCurrencies.ForDraftAsync(
+            dbContext, request.CurrencyCode ?? supplier.CurrencyCode, request.ExchangeRate, request.InvoiceDate, cancellationToken, ExchangeRateType.Selling);
+
+        if (currency.IsFailure)
+            return Result.Failure<Guid>(currency.FirstError);
+
         var pricing = await new InvoicePricingResolver(dbContext).ResolveAsync(
             new InvoiceHeaderSpec(
                 DiscountDirection.Purchase, request.InvoiceDate, null, request.SupplierId, request.ContractId,
-                request.DiscountRuleSetId, request.DiscountType, request.DiscountValue),
+                request.DiscountRuleSetId, request.DiscountType, request.DiscountValue, currency.Value?.Rate ?? 1m),
             request.Lines.Select(l => new InvoiceLineSpec(
                 l.ItemId, l.Description, l.Quantity, l.UnitPrice, l.ExpenseAccountId, l.TaxCodeId, l.TaxGroupId,
                 l.DiscountType, l.DiscountValue, l.DiscountRuleSetId)).ToList(),
@@ -122,11 +129,6 @@ public sealed class CreatePurchaseInvoiceCommandHandler(IUnitOfWork unitOfWork, 
             }
         }
 
-        var currency = await DocumentCurrencies.ForDraftAsync(
-            dbContext, request.CurrencyCode ?? supplier.CurrencyCode, request.ExchangeRate, request.InvoiceDate, cancellationToken);
-
-        if (currency.IsFailure)
-            return Result.Failure<Guid>(currency.FirstError);
 
         if (request.CompanyId is { } companyId
             && !await dbContext.Companies.AsNoTracking().AnyAsync(c => c.Id == companyId && c.IsActive, cancellationToken))

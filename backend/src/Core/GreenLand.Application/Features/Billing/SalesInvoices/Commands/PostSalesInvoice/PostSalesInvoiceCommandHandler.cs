@@ -80,7 +80,7 @@ public sealed class PostSalesInvoiceCommandHandler(
         var unchanged = await pricing.VerifyUnchangedAsync(
             new InvoiceHeaderSpec(
                 DiscountDirection.Sales, invoice.InvoiceDate, invoice.CustomerId, null, invoice.ContractId,
-                invoice.DiscountRuleSetId, invoice.HeaderDiscountType, invoice.HeaderDiscountValue),
+                invoice.DiscountRuleSetId, invoice.HeaderDiscountType, invoice.HeaderDiscountValue, invoice.ExchangeRate),
             lines.Select(l => new InvoiceLineSpec(
                 l.ItemId, l.Description, l.Quantity, l.UnitPrice, l.RevenueAccountId, l.TaxCodeId, l.TaxGroupId,
                 l.DiscountType, l.DiscountValue, l.DiscountRuleSetId)).ToList(),

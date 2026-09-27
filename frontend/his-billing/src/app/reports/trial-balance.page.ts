@@ -102,6 +102,12 @@ import { TrialBalanceService } from './trial-balance.service';
                   </tr>
                 </ng-template>
               </p-table>
+              @if (trialBalance()!.reportingCurrencyCode; as code) {
+                <p class="tb-page__subtitle">
+                  Also in {{ code }}: Debit {{ trialBalance()!.totalDebitReportingCurrency | number: '1.2-2' }},
+                  Credit {{ trialBalance()!.totalCreditReportingCurrency | number: '1.2-2' }}
+                </p>
+              }
             }
           </p-card>
         }

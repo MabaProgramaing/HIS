@@ -81,7 +81,7 @@ public sealed class RecordSupplierPaymentCommandHandler(IApplicationDbContext db
             return Result.Failure<Guid>(Error.Validation(
                 "SupplierPayment.MixedCurrencies", $"One payment moves in one currency, but these invoices are in {string.Join(", ", invoiceCurrencies)}."));
 
-        var currency = await DocumentCurrencies.ResolveAsync(dbContext, invoiceCurrencies[0], request.ExchangeRate, request.PaymentDate, cancellationToken);
+        var currency = await DocumentCurrencies.ResolveAsync(dbContext, invoiceCurrencies[0], request.ExchangeRate, request.PaymentDate, cancellationToken, ExchangeRateType.Selling);
 
         if (currency.IsFailure)
             return Result.Failure<Guid>(currency.FirstError);

@@ -14,6 +14,8 @@ import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { Company, CompanyService, WarehouseCompany } from '../shared/company.service';
+import { Currency } from '../currencies/currency.models';
+import { CurrencyService } from '../currencies/currency.service';
 
 type TransactionType = 'Sale' | 'Service' | 'CostRecharge' | 'Loan' | 'Settlement';
 type TransactionStatus = 'Draft' | 'Posted' | 'Voided' | 'Cancelled';
@@ -235,6 +237,27 @@ function today(): string {
           }
         </p-card>
 
+        @if (companies().length > 0) {
+          <p-card header="Companies">
+            <p class="ic-page__subtitle">Each company's own Reporting Currency (spec §44) -- an extra currency its financial statements are also translated into, alongside the group's one shared base currency. No selection means base currency only, as before this existed.</p>
+            <p-table [value]="companies()" styleClass="billing-table">
+              <ng-template #header>
+                <tr><th>Company</th><th>Reporting Currency</th></tr>
+              </ng-template>
+              <ng-template #body let-c>
+                <tr>
+                  <td>{{ c.code }} -- {{ c.name }}</td>
+                  <td>
+                    <p-select [options]="activeCurrencies()" optionLabel="code" optionValue="code" [showClear]="true" placeholder="(base currency only)"
+                      [ngModel]="c.reportingCurrencyCode" (ngModelChange)="setReportingCurrency(c, $event)" [disabled]="!canManageCompanies()"
+                      [ariaLabel]="'Reporting currency of ' + c.code" />
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          </p-card>
+        }
+
         @if (warehouses().length > 0 && companies().length > 0) {
           <p-card header="Warehouse Companies">
             <p class="ic-page__subtitle">Which company's books each warehouse's stock is on. Receipts, issues and adjustments posted for the warehouse carry that company, and sales shipping from it must belong to it.</p>
@@ -361,6 +384,7 @@ export class IntercompanyPage {
   private readonly toast = inject(ToastService);
   private readonly auth = inject(AuthService);
   private readonly companyService = inject(CompanyService);
+  private readonly currencyService = inject(CurrencyService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly accountService = inject(AccountService);
   private readonly fiscalYearService = inject(FiscalYearService);
@@ -368,6 +392,8 @@ export class IntercompanyPage {
 
   protected readonly types = TYPES;
   protected readonly companies = signal<Company[]>([]);
+  protected readonly currencies = signal<Currency[]>([]);
+  protected readonly activeCurrencies = computed(() => this.currencies().filter((c) => c.isActive));
   protected readonly warehouses = signal<WarehouseCompany[]>([]);
   protected readonly accounts = signal<Account[]>([]);
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
@@ -423,7 +449,8 @@ export class IntercompanyPage {
   constructor() {
     this.form.valueChanges.subscribe(() => this.formValue.set(this.form.getRawValue()));
     this.form.controls.type.valueChanges.subscribe(() => this.form.patchValue({ fromAccountId: null, toAccountId: null }));
-    inject(CompanyService).list(true).subscribe((companies) => this.companies.set(companies));
+    this.loadCompanies();
+    this.currencyService.list().subscribe((currencies) => this.currencies.set(currencies));
     this.loadWarehouses();
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
@@ -570,6 +597,23 @@ export class IntercompanyPage {
 
   protected canManageCompanies(): boolean {
     return this.auth.currentUser()?.permissions.includes('billing:companies:write') ?? false;
+  }
+
+  private loadCompanies(): void {
+    this.companyService.list(true).subscribe({ next: (companies) => this.companies.set(companies), error: () => this.companies.set([]) });
+  }
+
+  protected setReportingCurrency(c: Company, currencyCode: string | null): void {
+    this.companyService.setReportingCurrency(c.id, currencyCode).subscribe({
+      next: () => {
+        this.toast.success(`${c.code} now reports in ${currencyCode ?? 'base currency only'}.`);
+        this.loadCompanies();
+      },
+      error: (err) => {
+        this.toast.error(err?.error?.detail ?? 'Failed to set the reporting currency.');
+        this.loadCompanies();
+      },
+    });
   }
 
   protected assignWarehouse(w: WarehouseCompany, companyId: string | null): void {

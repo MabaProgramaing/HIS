@@ -99,7 +99,7 @@ public sealed class PostPurchaseInvoiceCommandHandler(IApplicationDbContext dbCo
         var unchanged = await pricing.VerifyUnchangedAsync(
             new InvoiceHeaderSpec(
                 DiscountDirection.Purchase, invoice.InvoiceDate, null, invoice.SupplierId, invoice.ContractId,
-                invoice.DiscountRuleSetId, invoice.HeaderDiscountType, invoice.HeaderDiscountValue),
+                invoice.DiscountRuleSetId, invoice.HeaderDiscountType, invoice.HeaderDiscountValue, invoice.ExchangeRate),
             lines.Select(l => new InvoiceLineSpec(
                 l.ItemId, l.Description, l.Quantity, l.UnitPrice, l.ExpenseAccountId, l.TaxCodeId, l.TaxGroupId,
                 l.DiscountType, l.DiscountValue, l.DiscountRuleSetId)).ToList(),

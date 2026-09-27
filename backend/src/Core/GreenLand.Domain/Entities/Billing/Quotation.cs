@@ -215,6 +215,7 @@ public sealed class Quotation : PricedSalesDocument
         next.Revision = Revision + 1;
         next.PreviousRevisionId = Id;
         next.AssignCompany(CompanyId);
+        next.SetCurrency(CurrencyCode, ExchangeRate);
 
         Status = QuotationStatus.Superseded;
 

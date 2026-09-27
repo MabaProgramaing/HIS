@@ -146,9 +146,6 @@ public sealed class CustomerPayment : AuditableEntity
 
         currency = currency?.Validated();
 
-        if (unappliedAmount > 0 && currency is { IsBaseCurrency: false })
-            throw new ArgumentException("An advance is held in the base currency only.", nameof(currency));
-
         if (customerId == Guid.Empty)
             throw new ArgumentException("Customer is required.", nameof(customerId));
 

@@ -38,9 +38,9 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     [HttpGet("trial-balance")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    public async Task<IActionResult> TrialBalance([FromQuery] Guid fiscalPeriodId, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
+    public async Task<IActionResult> TrialBalance([FromQuery] Guid fiscalPeriodId, [FromQuery] Guid? companyId, [FromQuery] string? reportingCurrencyCode, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new GetTrialBalanceQuery(fiscalPeriodId, companyId), cancellationToken);
+        var result = await sender.Send(new GetTrialBalanceQuery(fiscalPeriodId, companyId, reportingCurrencyCode), cancellationToken);
         return result.ToActionResult(this);
     }
 
@@ -49,9 +49,9 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     [HttpGet("balance-sheet")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    public async Task<IActionResult> BalanceSheet([FromQuery] Guid fiscalPeriodId, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
+    public async Task<IActionResult> BalanceSheet([FromQuery] Guid fiscalPeriodId, [FromQuery] Guid? companyId, [FromQuery] string? reportingCurrencyCode, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new GetBalanceSheetQuery(fiscalPeriodId, companyId), cancellationToken);
+        var result = await sender.Send(new GetBalanceSheetQuery(fiscalPeriodId, companyId, reportingCurrencyCode), cancellationToken);
         return result.ToActionResult(this);
     }
 
@@ -60,9 +60,9 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     [HttpGet("income-statement")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    public async Task<IActionResult> IncomeStatement([FromQuery] Guid fiscalPeriodId, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
+    public async Task<IActionResult> IncomeStatement([FromQuery] Guid fiscalPeriodId, [FromQuery] Guid? companyId, [FromQuery] string? reportingCurrencyCode, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new GetIncomeStatementQuery(fiscalPeriodId, companyId), cancellationToken);
+        var result = await sender.Send(new GetIncomeStatementQuery(fiscalPeriodId, companyId, reportingCurrencyCode), cancellationToken);
         return result.ToActionResult(this);
     }
 
@@ -72,9 +72,9 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     [HttpGet("cash-flow-statement")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    public async Task<IActionResult> CashFlowStatement([FromQuery] Guid fiscalPeriodId, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
+    public async Task<IActionResult> CashFlowStatement([FromQuery] Guid fiscalPeriodId, [FromQuery] Guid? companyId, [FromQuery] string? reportingCurrencyCode, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new GetCashFlowStatementQuery(fiscalPeriodId, companyId), cancellationToken);
+        var result = await sender.Send(new GetCashFlowStatementQuery(fiscalPeriodId, companyId, reportingCurrencyCode), cancellationToken);
         return result.ToActionResult(this);
     }
 
@@ -143,9 +143,9 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     [HttpGet("statement-of-changes-in-equity")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    public async Task<IActionResult> StatementOfChangesInEquity([FromQuery] Guid fiscalPeriodId, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
+    public async Task<IActionResult> StatementOfChangesInEquity([FromQuery] Guid fiscalPeriodId, [FromQuery] Guid? companyId, [FromQuery] string? reportingCurrencyCode, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new GetStatementOfChangesInEquityQuery(fiscalPeriodId, companyId), cancellationToken);
+        var result = await sender.Send(new GetStatementOfChangesInEquityQuery(fiscalPeriodId, companyId, reportingCurrencyCode), cancellationToken);
         return result.ToActionResult(this);
     }
 

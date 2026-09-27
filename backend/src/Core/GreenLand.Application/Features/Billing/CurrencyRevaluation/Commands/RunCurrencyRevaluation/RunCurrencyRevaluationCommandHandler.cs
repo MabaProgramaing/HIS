@@ -85,7 +85,7 @@ public sealed class RunCurrencyRevaluationCommandHandler(IApplicationDbContext d
         var currentBookedBase = bookedFromRealTransactions + priorAdjustments;
 
         var rate = await dbContext.ExchangeRates.AsNoTracking()
-            .Where(r => r.CurrencyCode == currencyCode && r.EffectiveDate <= request.PeriodEndDate)
+            .Where(r => r.CurrencyCode == currencyCode && r.EffectiveDate <= request.PeriodEndDate && r.RateType == ExchangeRateType.Average)
             .OrderByDescending(r => r.EffectiveDate)
             .Select(r => (decimal?)r.Rate)
             .FirstOrDefaultAsync(cancellationToken);

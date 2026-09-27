@@ -10,7 +10,10 @@ namespace GreenLand.Application.Features.Billing.Reports.Queries.GetIncomeStatem
 /// accounting (via closing entries this system doesn't build yet, spec §116-119), so "since this
 /// fiscal year started" is exactly what an Income Statement should show, not a gap.</summary>
 /// <param name="CompanyId">One group company's own statement (spec §47); null for all companies together.</param>
-public sealed record GetIncomeStatementQuery(Guid FiscalPeriodId, Guid? CompanyId = null) : IQuery<Result<IncomeStatementDto>>, IRequirePermission
+/// <param name="ReportingCurrencyCode">Also translate the totals into this currency (spec §44); defaults to the
+/// filtered company's own configured reporting currency when left null.</param>
+public sealed record GetIncomeStatementQuery(Guid FiscalPeriodId, Guid? CompanyId = null, string? ReportingCurrencyCode = null)
+    : IQuery<Result<IncomeStatementDto>>, IRequirePermission
 {
     public string PermissionCode => "billing:journal-entries:read";
 }

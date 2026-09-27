@@ -2,6 +2,7 @@ using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Billing.Companies.Commands.CreateCompany;
 using GreenLand.Application.Features.Billing.Companies.Commands.SetCompanyActive;
+using GreenLand.Application.Features.Billing.Companies.Commands.SetCompanyReportingCurrency;
 using GreenLand.Application.Features.Billing.Companies.Queries.ListCompanies;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -65,7 +66,21 @@ public sealed class CompaniesController(ISender sender) : ControllerBase
     public async Task<IActionResult> AssignWarehouse(Guid warehouseId, [FromBody] AssignWarehouseRequest request, CancellationToken cancellationToken) =>
         (await sender.Send(new GreenLand.Application.Features.Billing.Companies.AssignWarehouseCompanyCommand(warehouseId, request.CompanyId), cancellationToken)).ToActionResult(this);
 
+    /// <summary>Sets, or with a null code clears, the extra currency this company's financial statements are also
+    /// shown translated into (spec §44 Reporting Currency).</summary>
+    [HttpPut("{id:guid}/reporting-currency")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> SetReportingCurrency(Guid id, [FromBody] SetReportingCurrencyRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SetCompanyReportingCurrencyCommand(id, request.CurrencyCode), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     public sealed record SetActiveRequest(bool IsActive);
+
+    public sealed record SetReportingCurrencyRequest(string? CurrencyCode);
 
     public sealed record AssignWarehouseRequest(Guid? CompanyId);
 }

@@ -13,7 +13,10 @@ namespace GreenLand.Application.Features.Billing.Reports.Queries.GetBalanceSheet
 /// carry-forward once a second fiscal year exists. Correct today (this system only has one fiscal
 /// year of demo data); a real multi-year deployment would need Opening Balances (spec §5) first.</summary>
 /// <param name="CompanyId">One group company's own statement (spec §47); null for all companies together.</param>
-public sealed record GetBalanceSheetQuery(Guid FiscalPeriodId, Guid? CompanyId = null) : IQuery<Result<BalanceSheetDto>>, IRequirePermission
+/// <param name="ReportingCurrencyCode">Also translate the section totals into this currency (spec §44); defaults to
+/// the filtered company's own configured reporting currency when left null.</param>
+public sealed record GetBalanceSheetQuery(Guid FiscalPeriodId, Guid? CompanyId = null, string? ReportingCurrencyCode = null)
+    : IQuery<Result<BalanceSheetDto>>, IRequirePermission
 {
     public string PermissionCode => "billing:journal-entries:read";
 }

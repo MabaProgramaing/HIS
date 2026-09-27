@@ -17,4 +17,8 @@ public sealed record CashFlowStatementDto(
     decimal NetUncategorizedCashFlow,
     decimal NetChangeInCash,
     decimal BeginningCash,
-    decimal EndingCash);
+    decimal EndingCash,
+    string? ReportingCurrencyCode = null,
+    decimal? NetChangeInCashReportingCurrency = null,
+    decimal? BeginningCashReportingCurrency = null,
+    decimal? EndingCashReportingCurrency = null);

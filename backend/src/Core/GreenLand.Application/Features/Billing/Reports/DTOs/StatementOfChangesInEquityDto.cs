@@ -25,4 +25,7 @@ public sealed record StatementOfChangesInEquityDto(
     decimal TotalPeriodActivity,
     decimal TotalEndingEquity,
     decimal NetIncomeForPeriod,
-    decimal ImpliedEndingEquityIfClosed);
+    decimal ImpliedEndingEquityIfClosed,
+    string? ReportingCurrencyCode = null,
+    decimal? TotalEndingEquityReportingCurrency = null,
+    decimal? ImpliedEndingEquityIfClosedReportingCurrency = null);

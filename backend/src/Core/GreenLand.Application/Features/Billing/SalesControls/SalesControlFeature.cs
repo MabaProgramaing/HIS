@@ -282,7 +282,7 @@ internal static class SalesControlDocuments
     }
 
     public static SalesControlDocument ForOrder(SalesOrder order) =>
-        new(SalesControlDocumentType.SalesOrder, order.Id, order.Number, order.CustomerId, order.Total, 1m, order.Lines.Cast<PricedSalesLine>().ToList());
+        new(SalesControlDocumentType.SalesOrder, order.Id, order.Number, order.CustomerId, order.Total, order.ExchangeRate, order.Lines.Cast<PricedSalesLine>().ToList());
 
     public static SalesControlDocument ForInvoice(SalesInvoice invoice) =>
         new(SalesControlDocumentType.SalesInvoice, invoice.Id, invoice.Number, invoice.CustomerId, invoice.Amount, invoice.ExchangeRate,

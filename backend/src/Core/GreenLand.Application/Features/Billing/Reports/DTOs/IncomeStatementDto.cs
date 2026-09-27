@@ -11,4 +11,8 @@ public sealed record IncomeStatementDto(
     decimal TotalRevenue,
     IReadOnlyList<IncomeStatementLineDto> Expenses,
     decimal TotalExpenses,
-    decimal? NetIncome);
+    decimal? NetIncome,
+    string? ReportingCurrencyCode = null,
+    decimal? TotalRevenueReportingCurrency = null,
+    decimal? TotalExpensesReportingCurrency = null,
+    decimal? NetIncomeReportingCurrency = null);

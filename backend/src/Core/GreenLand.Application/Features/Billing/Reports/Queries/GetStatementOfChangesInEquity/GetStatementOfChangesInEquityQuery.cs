@@ -11,7 +11,10 @@ namespace GreenLand.Application.Features.Billing.Reports.Queries.GetStatementOfC
 /// inside one of them, since this system has no period-end closing to actually move it there yet
 /// (spec §116-119) -- the same documented gap Balance Sheet already carries.</summary>
 /// <param name="CompanyId">One group company's own statement (spec §47); null for all companies together.</param>
-public sealed record GetStatementOfChangesInEquityQuery(Guid FiscalPeriodId, Guid? CompanyId = null) : IQuery<Result<StatementOfChangesInEquityDto>>, IRequirePermission
+/// <param name="ReportingCurrencyCode">Also translate the equity totals into this currency (spec §44); defaults to
+/// the filtered company's own configured reporting currency when left null.</param>
+public sealed record GetStatementOfChangesInEquityQuery(Guid FiscalPeriodId, Guid? CompanyId = null, string? ReportingCurrencyCode = null)
+    : IQuery<Result<StatementOfChangesInEquityDto>>, IRequirePermission
 {
     public string PermissionCode => "billing:journal-entries:read";
 }

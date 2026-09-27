@@ -106,6 +106,15 @@ import { IncomeStatementService } from './income-statement.service';
                 <span class="is-page__amount">{{ incomeStatement()!.netIncome | number: '1.2-2' }}</span>
               }
             </div>
+            @if (incomeStatement()!.reportingCurrencyCode; as code) {
+              <p class="is-page__subtitle">
+                Also in {{ code }}: Revenue {{ incomeStatement()!.totalRevenueReportingCurrency | number: '1.2-2' }},
+                Expenses {{ incomeStatement()!.totalExpensesReportingCurrency | number: '1.2-2' }}
+                @if (incomeStatement()!.netIncomeReportingCurrency !== null) {
+                  , Net Income {{ incomeStatement()!.netIncomeReportingCurrency | number: '1.2-2' }}
+                }
+              </p>
+            }
           </p-card>
         }
       </div>

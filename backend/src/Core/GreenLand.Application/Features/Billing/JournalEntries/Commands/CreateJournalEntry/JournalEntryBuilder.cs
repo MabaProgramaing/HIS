@@ -78,7 +78,7 @@ internal static class JournalEntryBuilder
         foreach (var currencyCode in nonBaseCurrencyCodes)
         {
             var rate = await dbContext.ExchangeRates.AsNoTracking()
-                .Where(r => r.CurrencyCode == currencyCode && r.EffectiveDate <= entryDate)
+                .Where(r => r.CurrencyCode == currencyCode && r.EffectiveDate <= entryDate && r.RateType == ExchangeRateType.Average)
                 .OrderByDescending(r => r.EffectiveDate)
                 .Select(r => (decimal?)r.Rate)
                 .FirstOrDefaultAsync(cancellationToken);

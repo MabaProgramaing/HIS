@@ -39,7 +39,9 @@ public sealed record SalesOrderDto(
     DateTimeOffset? ConfirmedAt,
     DateTimeOffset? CancelledAt,
     IReadOnlyList<SalesDocumentLineDto> Lines,
-    Guid? CompanyId = null);
+    Guid? CompanyId = null,
+    string? CurrencyCode = null,
+    decimal ExchangeRate = 1m);
 
 /// <summary>The four stock figures spec §126 asks a seller to tell apart, for one item in one warehouse.</summary>
 /// <param name="Incoming">Still owed by suppliers on approved purchase orders into this warehouse.</param>
@@ -60,7 +62,8 @@ public sealed record CreateSalesOrderCommand(
     Guid? DiscountRuleSetId = null,
     InvoiceDiscountType? DiscountType = null,
     decimal DiscountValue = 0m,
-    Guid? CompanyId = null) : ICommand<Result<Guid>>, IRequirePermission
+    Guid? CompanyId = null,
+    string? CurrencyCode = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:sales-orders:write";
 }
@@ -98,7 +101,7 @@ public sealed class CreateSalesOrderCommandHandler(IUnitOfWork unitOfWork, IAppl
             new SalesDocumentHeader(request.CustomerId, request.OrderDate, request.ContractId, request.SalespersonId,
                 request.DiscountRuleSetId, request.DiscountType, request.DiscountValue),
             request.WarehouseId, request.RequestedDeliveryDate, request.Description, sourceQuotationId: null, request.Lines,
-            cancellationToken, request.CompanyId);
+            cancellationToken, request.CompanyId, request.CurrencyCode, useCustomerCurrency: true);
 
         if (drafted.IsFailure)
             return Result.Failure<Guid>(drafted.FirstError);
@@ -150,7 +153,7 @@ public sealed class ConvertQuotationToSalesOrderCommandHandler(IUnitOfWork unitO
                 quotation.DiscountRuleSetId, quotation.HeaderDiscountType, quotation.HeaderDiscountValue),
             request.WarehouseId, request.RequestedDeliveryDate, quotation.Description, quotation.Id,
             sourceLines.Select(l => SalesDocuments.CarryOver(l, l.RevenueAccountId, l.Quantity)).ToList(),
-            cancellationToken, quotation.CompanyId);
+            cancellationToken, quotation.CompanyId, quotation.CurrencyCode, useCustomerCurrency: false);
 
         if (drafted.IsFailure)
             return Result.Failure<Guid>(drafted.FirstError);
@@ -218,8 +221,17 @@ internal static class SalesOrderDrafting
         Guid? sourceQuotationId,
         IReadOnlyList<SalesInvoiceLineInput> lines,
         CancellationToken cancellationToken,
-        Guid? companyId = null)
+        Guid? companyId = null,
+        string? currencyCode = null,
+        bool useCustomerCurrency = false)
     {
+        var priced = await SalesDocuments.WithCurrencyAsync(dbContext, header, currencyCode, useCustomerCurrency, cancellationToken);
+
+        if (priced.IsFailure)
+            return Result.Failure<Drafted>(priced.FirstError);
+
+        header = priced.Value;
+
         if (warehouseId is { } id && !await dbContext.Warehouses.AsNoTracking().AnyAsync(w => w.Id == id && w.IsActive, cancellationToken))
             return Result.Failure<Drafted>(Error.Validation("SalesOrder.InvalidWarehouse", "The specified warehouse does not exist or is deactivated."));
 
@@ -247,6 +259,7 @@ internal static class SalesOrderDrafting
                 header.ContractId, header.SalespersonId, requestedDeliveryDate, sourceQuotationId);
             order.SetLines(pricing.Value.Lines, pricing.Value.Discounts);
             order.AssignCompany(company.Value);
+            order.SetCurrency(header.CurrencyCode, header.ExchangeRate);
 
             return Result.Success(new Drafted(order, numbering.Value));
         }
@@ -519,7 +532,7 @@ public sealed class ListSalesOrdersQueryHandler(IApplicationDbContext dbContext)
             o.WarehouseId, o.WarehouseId is { } w ? warehouses.GetValueOrDefault(w) : null, o.RequestedDeliveryDate,
             o.SourceQuotationId, o.Description, o.ContractId, o.SalespersonId, o.DiscountRuleSetId, o.HeaderDiscountType,
             o.HeaderDiscountValue, o.Subtotal, o.DiscountTotal, o.TaxTotal, o.Total, o.Status, o.ConfirmedAt, o.CancelledAt,
-            o.Lines.OrderBy(l => l.LineNumber).Select(l => linesById[l.Id]).ToList(), o.CompanyId)).ToList();
+            o.Lines.OrderBy(l => l.LineNumber).Select(l => linesById[l.Id]).ToList(), o.CompanyId, o.CurrencyCode, o.ExchangeRate)).ToList();
 
         return Result.Success<IReadOnlyList<SalesOrderDto>>(dtos);
     }

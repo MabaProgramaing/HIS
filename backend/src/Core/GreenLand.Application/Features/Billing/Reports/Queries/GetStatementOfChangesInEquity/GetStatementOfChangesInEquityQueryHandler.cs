@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Currencies;
 using GreenLand.Application.Features.Billing.Reports.DTOs;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
@@ -53,6 +54,24 @@ public sealed class GetStatementOfChangesInEquityQueryHandler(IApplicationDbCont
 
         var totalEndingEquity = equityAccounts.Sum(a => a.EndingBalance);
 
+        var impliedEndingEquity = totalEndingEquity + netIncomeForPeriod;
+
+        var reportingCurrency = await DocumentCurrencies.ResolveReportingCurrencyCodeAsync(
+            dbContext, request.ReportingCurrencyCode, request.CompanyId, cancellationToken);
+
+        decimal? endingReporting = null, impliedReporting = null;
+
+        if (reportingCurrency is not null)
+        {
+            var translated = await DocumentCurrencies.TranslateManyFromBaseAsync(dbContext, reportingCurrency, activity.Period.EndDate, cancellationToken,
+                totalEndingEquity, impliedEndingEquity);
+
+            if (translated.IsFailure)
+                return Result.Failure<StatementOfChangesInEquityDto>(translated.FirstError);
+
+            (endingReporting, impliedReporting) = (translated.Value[0], translated.Value[1]);
+        }
+
         var dto = new StatementOfChangesInEquityDto(
             activity.FiscalYear.Id, activity.FiscalYear.Name, activity.Period.Id, activity.Period.Name,
             equityAccounts,
@@ -60,7 +79,8 @@ public sealed class GetStatementOfChangesInEquityQueryHandler(IApplicationDbCont
             equityAccounts.Sum(a => a.PeriodActivity),
             totalEndingEquity,
             netIncomeForPeriod,
-            totalEndingEquity + netIncomeForPeriod);
+            impliedEndingEquity,
+            reportingCurrency, endingReporting, impliedReporting);
 
         return Result.Success(dto);
     }

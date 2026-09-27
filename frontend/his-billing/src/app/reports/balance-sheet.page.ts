@@ -123,6 +123,13 @@ import { BalanceSheetService } from './balance-sheet.service';
               <span>Assets ({{ balanceSheet()!.totalAssets | number: '1.2-2' }}) vs. Liabilities + Equity ({{ liabilitiesPlusEquity() | number: '1.2-2' }})</span>
               <p-tag [severity]="isBalanced() ? 'success' : 'warn'" [value]="isBalanced() ? 'Balanced' : 'Unclosed Net Income of ' + unclosedNetIncome().toFixed(2)" />
             </div>
+            @if (balanceSheet()!.reportingCurrencyCode; as code) {
+              <p class="bs-page__subtitle">
+                Also in {{ code }}: Assets {{ balanceSheet()!.totalAssetsReportingCurrency | number: '1.2-2' }},
+                Liabilities {{ balanceSheet()!.totalLiabilitiesReportingCurrency | number: '1.2-2' }},
+                Equity {{ balanceSheet()!.totalEquityReportingCurrency | number: '1.2-2' }}
+              </p>
+            }
           </p-card>
         }
       </div>

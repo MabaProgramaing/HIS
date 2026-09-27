@@ -102,16 +102,17 @@ public sealed class CreditControl(IApplicationDbContext dbContext, ICurrentUserS
             .ToListAsync(cancellationToken);
 
         var orderLines = await orderQuery
-            .SelectMany(o => o.Lines, (o, l) => new { o.CustomerId, l.Quantity, l.InvoicedQuantity, l.NetAmount, l.TaxAmount })
+            .SelectMany(o => o.Lines, (o, l) => new { o.CustomerId, o.ExchangeRate, l.Quantity, l.InvoicedQuantity, l.NetAmount, l.TaxAmount })
             .ToListAsync(cancellationToken);
 
         var invoicesByCustomer = invoices.ToLookup(i => i.CustomerId);
 
-        // A line's value is billed in proportion to its quantity, which is how partial invoicing carries it over.
+        // A line's value is billed in proportion to its quantity, which is how partial invoicing carries it over; a
+        // foreign-currency order counts at the rate it was priced at (exposure is in the base currency).
         var openOrdersByCustomer = orderLines
             .Where(l => l.Quantity > 0 && l.InvoicedQuantity < l.Quantity)
             .GroupBy(l => l.CustomerId)
-            .ToDictionary(g => g.Key, g => g.Sum(l => (l.NetAmount + l.TaxAmount) * (l.Quantity - l.InvoicedQuantity) / l.Quantity));
+            .ToDictionary(g => g.Key, g => g.Sum(l => (l.NetAmount + l.TaxAmount) * l.ExchangeRate * (l.Quantity - l.InvoicedQuantity) / l.Quantity));
 
         return customers.Select(c =>
         {

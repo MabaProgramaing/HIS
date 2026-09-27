@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Billing.Reports.DTOs;
+using GreenLand.Application.Features.Billing.Currencies;
 using GreenLand.Application.Features.Billing.Security;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
@@ -29,11 +30,29 @@ public sealed class GetIncomeStatementQueryHandler(IApplicationDbContext dbConte
 
         var totalRevenue = revenue.Sum(l => l.Amount);
         var totalExpenses = expenses.Sum(l => l.Amount);
+        var netIncome = currentUser.HasPermission(SensitiveFinancialPermissions.ViewNetProfit) ? totalRevenue - totalExpenses : (decimal?)null;
+
+        var reportingCurrency = await DocumentCurrencies.ResolveReportingCurrencyCodeAsync(
+            dbContext, request.ReportingCurrencyCode, request.CompanyId, cancellationToken);
+
+        decimal? revenueReporting = null, expensesReporting = null, netIncomeReporting = null;
+
+        if (reportingCurrency is not null)
+        {
+            var translated = await DocumentCurrencies.TranslateManyFromBaseAsync(dbContext, reportingCurrency, activity.Period.EndDate, cancellationToken,
+                totalRevenue, totalExpenses);
+
+            if (translated.IsFailure)
+                return Result.Failure<IncomeStatementDto>(translated.FirstError);
+
+            (revenueReporting, expensesReporting) = (translated.Value[0], translated.Value[1]);
+            netIncomeReporting = netIncome is not null ? revenueReporting - expensesReporting : null;
+        }
 
         var dto = new IncomeStatementDto(
             activity.FiscalYear.Id, activity.FiscalYear.Name, activity.Period.Id, activity.Period.Name,
-            revenue, totalRevenue, expenses, totalExpenses,
-            currentUser.HasPermission(SensitiveFinancialPermissions.ViewNetProfit) ? totalRevenue - totalExpenses : null);
+            revenue, totalRevenue, expenses, totalExpenses, netIncome,
+            reportingCurrency, revenueReporting, expensesReporting, netIncomeReporting);
 
         return Result.Success(dto);
     }

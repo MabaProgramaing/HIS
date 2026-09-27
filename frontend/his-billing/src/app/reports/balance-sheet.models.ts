@@ -16,4 +16,9 @@ export interface BalanceSheet {
   totalLiabilities: number;
   equity: BalanceSheetLine[];
   totalEquity: number;
+  /** Also expressed in this currency (spec §44 Reporting Currency) when the filtered company has one configured. */
+  reportingCurrencyCode: string | null;
+  totalAssetsReportingCurrency: number | null;
+  totalLiabilitiesReportingCurrency: number | null;
+  totalEquityReportingCurrency: number | null;
 }

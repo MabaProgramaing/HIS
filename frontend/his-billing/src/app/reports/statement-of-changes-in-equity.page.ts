@@ -98,6 +98,12 @@ import { StatementOfChangesInEquityService } from './statement-of-changes-in-equ
                 <span class="soe-page__amount">{{ statement()!.impliedEndingEquityIfClosed | number: '1.2-2' }}</span>
               </div>
               <p class="soe-page__subtitle">"Total Equity" above matches the Balance Sheet's own Equity section exactly; "Implied Ending Equity if Closed" is what it would become once Net Income is actually closed into Equity -- the same gap the Balance Sheet's Unclosed Net Income tag shows.</p>
+              @if (statement()!.reportingCurrencyCode; as code) {
+                <p class="soe-page__subtitle">
+                  Also in {{ code }}: Total Equity {{ statement()!.totalEndingEquityReportingCurrency | number: '1.2-2' }},
+                  Implied Ending Equity if Closed {{ statement()!.impliedEndingEquityIfClosedReportingCurrency | number: '1.2-2' }}
+                </p>
+              }
             </div>
           </p-card>
         }

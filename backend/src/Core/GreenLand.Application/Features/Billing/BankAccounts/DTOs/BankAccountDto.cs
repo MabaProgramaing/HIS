@@ -12,4 +12,5 @@ public sealed record BankAccountDto(
     string GlAccountCode,
     string GlAccountName,
     bool IsActive,
-    Guid? CompanyId = null);
+    Guid? CompanyId = null,
+    string? CurrencyCode = null);
