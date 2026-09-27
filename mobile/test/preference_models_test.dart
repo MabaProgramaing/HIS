@@ -120,6 +120,50 @@ void main() {
     });
   });
 
+  group('shift and department', () {
+    test('a chosen shift is submitted as the list of one the API stores', () {
+      final picked = const SchedulingPreferences.empty().withShift('shift-1');
+
+      expect(picked.preferredShiftId, 'shift-1');
+      expect(picked.toJson()['preferredShiftIds'], ['shift-1']);
+    });
+
+    test('clearing the shift sends an empty list, not a null in one', () {
+      final cleared = const SchedulingPreferences.empty().withShift('shift-1').withShift(null);
+
+      expect(cleared.preferredShiftId, isNull);
+      expect(cleared.toJson()['preferredShiftIds'], isEmpty);
+    });
+
+    test('picking a shift leaves the dates and weekdays alone', () {
+      final both = const SchedulingPreferences.empty()
+          .toggleDate(DateTime(2026, 10, 3))
+          .toggleWeekday(DateTime.friday)
+          .withShift('shift-1')
+          .withDepartment('unit-1');
+
+      expect(both.unavailableDates, hasLength(1));
+      expect(both.preferredDaysOff, {DateTime.friday});
+      expect(both.preferredOrgUnitId, 'unit-1');
+    });
+
+    test('a set with only a department on it is not empty', () {
+      expect(const SchedulingPreferences.empty().withDepartment('unit-1').isEmpty, isFalse);
+    });
+
+    test('reads both back from what the API returns', () {
+      final parsed = SchedulingPreferences.fromJson({
+        'unavailablePeriods': <dynamic>[],
+        'preferredDaysOff': <dynamic>[],
+        'preferredShiftIds': ['shift-1'],
+        'preferredOrgUnitId': 'unit-1',
+      });
+
+      expect(parsed.preferredShiftId, 'shift-1');
+      expect(parsed.preferredOrgUnitId, 'unit-1');
+    });
+  });
+
   group('toggling', () {
     test('a second tap clears the day', () {
       final once = const SchedulingPreferences.empty().toggleDate(DateTime(2026, 10, 3));

@@ -374,6 +374,22 @@ async function main() {
   // Matched on "covers today" rather than "starts today": a period seeded yesterday still runs,
   // and looking for one that starts on this exact date would add a fresh overlapping roster every
   // day the script is run.
+  // A second shift so "which would you rather work" is a question with more than one answer --
+  // the preference picker hides itself when a facility offers only one, and a control that cannot
+  // be exercised cannot be verified either.
+  await ensure(
+    'shift N12',
+    `hr/shifts?facilityId=${facilityId}`,
+    (s) => s.code === 'N12',
+    'hr/shifts',
+    {
+      facilityId, code: 'N12', name: 'Night 12h', type: 'TwelveHour',
+      startTime: '19:00:00', endTime: '07:00:00', crossesMidnight: true,
+      breakMinutes: 45, gracePeriodMinutes: 10, minimumHours: 11, maximumHours: 12,
+      nightWindowStart: '22:00:00', nightWindowEnd: '06:00:00',
+    },
+  );
+
   const periodStart = daysFromNow(0);
   const rosterId = await ensure(
     'roster period',

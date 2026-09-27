@@ -159,5 +159,8 @@
   "employeeServiceBreaks": "Service breaks",
   "employeeBreakCount": "{count} on record",
   "navEmployee": "Files",
-  "openEmployee": "Employee file"
+  "openEmployee": "Employee file",
+  "preferredShiftTitle": "Preferred shift",
+  "preferredDepartmentTitle": "Preferred department",
+  "noPreference": "No preference"
 }

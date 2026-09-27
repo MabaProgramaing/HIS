@@ -1057,6 +1057,24 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'ملف الموظف'**
   String get openEmployee;
+
+  /// Heading of the preferred shift picker
+  ///
+  /// In ar, this message translates to:
+  /// **'المناوبة المفضَّلة'**
+  String get preferredShiftTitle;
+
+  /// Heading of the preferred department picker
+  ///
+  /// In ar, this message translates to:
+  /// **'القسم المفضَّل'**
+  String get preferredDepartmentTitle;
+
+  /// The option that clears a picker
+  ///
+  /// In ar, this message translates to:
+  /// **'لا تفضيل'**
+  String get noPreference;
 }
 
 class _AppLocalizationsDelegate

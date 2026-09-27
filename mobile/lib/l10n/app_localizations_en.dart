@@ -554,4 +554,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get openEmployee => 'Employee file';
+
+  @override
+  String get preferredShiftTitle => 'Preferred shift';
+
+  @override
+  String get preferredDepartmentTitle => 'Preferred department';
+
+  @override
+  String get noPreference => 'No preference';
 }

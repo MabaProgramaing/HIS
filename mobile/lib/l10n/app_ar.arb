@@ -755,5 +755,17 @@
   "openEmployee": "ملف الموظف",
   "@openEmployee": {
     "description": "Home screen tile that opens an employee file"
+  },
+  "preferredShiftTitle": "المناوبة المفضَّلة",
+  "@preferredShiftTitle": {
+    "description": "Heading of the preferred shift picker"
+  },
+  "preferredDepartmentTitle": "القسم المفضَّل",
+  "@preferredDepartmentTitle": {
+    "description": "Heading of the preferred department picker"
+  },
+  "noPreference": "لا تفضيل",
+  "@noPreference": {
+    "description": "The option that clears a picker"
   }
 }

@@ -546,4 +546,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get openEmployee => 'ملف الموظف';
+
+  @override
+  String get preferredShiftTitle => 'المناوبة المفضَّلة';
+
+  @override
+  String get preferredDepartmentTitle => 'القسم المفضَّل';
+
+  @override
+  String get noPreference => 'لا تفضيل';
 }

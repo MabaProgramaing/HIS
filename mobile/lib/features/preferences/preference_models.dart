@@ -48,6 +48,24 @@ class SchedulingPreferences {
     return copyWith(preferredDaysOff: next);
   }
 
+  /// One shift at a time. The API stores a list, and the designs ask a single question -- "which
+  /// shift would you rather work" -- so the screen asks that and sends a list of one.
+  SchedulingPreferences withShift(String? shiftId) => SchedulingPreferences(
+        unavailableDates: unavailableDates,
+        preferredDaysOff: preferredDaysOff,
+        preferredShiftIds: shiftId == null ? const [] : [shiftId],
+        preferredOrgUnitId: preferredOrgUnitId,
+      );
+
+  SchedulingPreferences withDepartment(String? orgUnitId) => SchedulingPreferences(
+        unavailableDates: unavailableDates,
+        preferredDaysOff: preferredDaysOff,
+        preferredShiftIds: preferredShiftIds,
+        preferredOrgUnitId: orgUnitId,
+      );
+
+  String? get preferredShiftId => preferredShiftIds.firstOrNull;
+
   SchedulingPreferences copyWith({
     Set<DateTime>? unavailableDates,
     Set<int>? preferredDaysOff,

@@ -95,7 +95,7 @@ class _Retry extends StatelessWidget {
   }
 }
 
-class _Editor extends StatelessWidget {
+class _Editor extends ConsumerWidget {
   const _Editor({
     required this.preferences,
     required this.onFile,
@@ -111,7 +111,7 @@ class _Editor extends StatelessWidget {
   final VoidCallback onSubmit;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
@@ -132,6 +132,8 @@ class _Editor extends StatelessWidget {
           preferences: preferences,
           onToggle: (date) => onChanged(preferences.toggleDate(date)),
         ),
+        const SizedBox(height: 24),
+        _OptionPickers(preferences: preferences, onChanged: onChanged),
         const SizedBox(height: 24),
         _SectionHeader(title: l10n.preferredDaysOffTitle, hint: l10n.preferredDaysOffHint),
         const SizedBox(height: 10),
@@ -164,6 +166,86 @@ class _Editor extends StatelessWidget {
   }
 }
 
+/// The two pickers that could not exist until self-service had a lookup for them. Drawn only when
+/// the facility actually offers a choice: a single shift is not a decision, and a picker with one
+/// option in it is a control that cannot do anything.
+class _OptionPickers extends ConsumerWidget {
+  const _OptionPickers({required this.preferences, required this.onChanged});
+
+  final SchedulingPreferences preferences;
+  final ValueChanged<SchedulingPreferences> onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final options = ref.watch(schedulingOptionsProvider).valueOrNull;
+    if (options == null || options.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (options.shifts.length > 1) ...[
+          _SectionHeader(title: l10n.preferredShiftTitle, hint: ''),
+          const SizedBox(height: 8),
+          _OptionChips(
+            options: options.shifts,
+            selectedId: preferences.preferredShiftId,
+            onSelected: (id) => onChanged(preferences.withShift(id)),
+          ),
+          const SizedBox(height: 20),
+        ],
+        if (options.departments.length > 1) ...[
+          _SectionHeader(title: l10n.preferredDepartmentTitle, hint: ''),
+          const SizedBox(height: 8),
+          _OptionChips(
+            options: options.departments,
+            selectedId: preferences.preferredOrgUnitId,
+            onSelected: (id) => onChanged(preferences.withDepartment(id)),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _OptionChips extends StatelessWidget {
+  const _OptionChips({
+    required this.options,
+    required this.selectedId,
+    required this.onSelected,
+  });
+
+  final List<NamedOption> options;
+  final String? selectedId;
+  final ValueChanged<String?> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final option in options)
+          ChoiceChip(
+            label: Text(ltrIsolate(
+                option.detail == null ? option.label : '${option.label} · ${option.detail}')),
+            selected: option.id == selectedId,
+            onSelected: (_) => onSelected(option.id),
+          ),
+        // Leaving it blank has to be sayable: not answering and answering "anywhere" are different
+        // things to a planner, and only one of them can be typed into a chip row.
+        ChoiceChip(
+          label: Text(l10n.noPreference),
+          selected: selectedId == null,
+          onSelected: (_) => onSelected(null),
+        ),
+      ],
+    );
+  }
+}
+
 class _SectionHeader extends StatelessWidget {
   const _SectionHeader({required this.title, required this.hint});
 
@@ -177,8 +259,11 @@ class _SectionHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 2),
-        Text(hint, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+        if (hint.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(hint,
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+        ],
       ],
     );
   }
