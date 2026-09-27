@@ -12,13 +12,15 @@ class SchedulingPreferences {
     required this.preferredDaysOff,
     required this.preferredShiftIds,
     required this.preferredOrgUnitId,
+    this.submittedAt,
   });
 
   const SchedulingPreferences.empty()
       : unavailableDates = const {},
         preferredDaysOff = const {},
         preferredShiftIds = const [],
-        preferredOrgUnitId = null;
+        preferredOrgUnitId = null,
+        submittedAt = null;
 
   /// Held as individual days because that is what the employee taps; [toUnavailablePeriods]
   /// folds runs of them back into the ranges the API stores.
@@ -29,6 +31,14 @@ class SchedulingPreferences {
 
   final List<String> preferredShiftIds;
   final String? preferredOrgUnitId;
+
+  /// When the employee last sent this in, straight from the API. The screen used to infer it from
+  /// whether anything was stored, which could not tell "never answered" from "answered, and the
+  /// answer is no constraints" -- and those are different things to whoever is chasing people
+  /// before a roster goes out.
+  final DateTime? submittedAt;
+
+  bool get isSubmitted => submittedAt != null;
 
   bool get isEmpty =>
       unavailableDates.isEmpty &&
@@ -98,6 +108,7 @@ class SchedulingPreferences {
       preferredShiftIds:
           (json['preferredShiftIds'] as List<dynamic>? ?? const []).map((id) => '$id').toList(),
       preferredOrgUnitId: json['preferredOrgUnitId'] as String?,
+      submittedAt: DateTime.tryParse('${json['submittedAt']}'),
     );
   }
 

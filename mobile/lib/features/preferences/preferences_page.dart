@@ -121,7 +121,7 @@ class _Editor extends ConsumerWidget {
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: Chip(
-            label: Text(onFile.isEmpty ? l10n.preferencesNotSubmitted : l10n.preferencesOnFile),
+            label: Text(onFile.isSubmitted ? l10n.preferencesOnFile : l10n.preferencesNotSubmitted),
             visualDensity: VisualDensity.compact,
           ),
         ),

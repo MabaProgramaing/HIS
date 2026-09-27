@@ -95,7 +95,7 @@ class _TeamMemberCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final language = Localizations.localeOf(context).toString();
-    final submitted = !row.preferences.isEmpty;
+    final submitted = row.preferences.isSubmitted;
 
     return Card(
       margin: EdgeInsets.zero,

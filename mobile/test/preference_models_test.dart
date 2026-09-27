@@ -107,6 +107,33 @@ void main() {
     });
   });
 
+  group('submitted', () {
+    Map<String, dynamic> payload({String? submittedAt}) => {
+          'unavailablePeriods': <dynamic>[],
+          'preferredDaysOff': <dynamic>[],
+          'preferredShiftIds': <dynamic>[],
+          'preferredOrgUnitId': null,
+          'submittedAt': submittedAt,
+        };
+
+    test('an employee who answered "no constraints" counts as submitted', () {
+      // The distinction the old inference could not make: an empty set that was sent in is not
+      // the same as never having been asked.
+      final answered = SchedulingPreferences.fromJson(payload(submittedAt: '2026-09-27T22:08:59+00:00'));
+
+      expect(answered.isEmpty, isTrue);
+      expect(answered.isSubmitted, isTrue);
+    });
+
+    test('one who never answered does not', () {
+      expect(SchedulingPreferences.fromJson(payload()).isSubmitted, isFalse);
+    });
+
+    test('an unreadable timestamp reads as never submitted rather than throwing', () {
+      expect(SchedulingPreferences.fromJson(payload(submittedAt: 'not a date')).isSubmitted, isFalse);
+    });
+  });
+
   group('weekday names', () {
     test('translate both ways between DateTime numbering and the API', () {
       expect(weekdayToApi(DateTime.monday), 'Monday');
