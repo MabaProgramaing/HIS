@@ -25,7 +25,7 @@ public sealed class ListBankAccountsQueryHandler(IApplicationDbContext dbContext
 
         var dtos = bankAccounts.Select(a => new BankAccountDto(
             a.Id, a.Code, a.Name, a.BankName, a.AccountNumber, a.Iban, a.Swift,
-            a.GlAccountId, glAccountsById[a.GlAccountId].Code, glAccountsById[a.GlAccountId].Name, a.IsActive))
+            a.GlAccountId, glAccountsById[a.GlAccountId].Code, glAccountsById[a.GlAccountId].Name, a.IsActive, a.CompanyId))
             .ToList();
 
         return Result.Success<IReadOnlyList<BankAccountDto>>(dtos);

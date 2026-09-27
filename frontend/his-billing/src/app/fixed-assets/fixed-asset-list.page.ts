@@ -20,6 +20,7 @@ import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { DialogModule } from 'primeng/dialog';
+import { Company, CompanyService } from '../shared/company.service';
 import { AssetImpairment, DEPRECIATION_METHOD_OPTIONS, DepreciationEntry, DepreciationMethod, FixedAsset, RevaluationEntry } from './fixed-asset.models';
 import { FixedAssetService } from './fixed-asset.service';
 
@@ -192,6 +193,7 @@ function today(): string {
                   <th>Code</th>
                   <th>Name</th>
                   <th>Cost Center</th>
+                  <th>Company</th>
                   <th>Cost</th>
                   <th>Method</th>
                   <th>Next charge</th>
@@ -207,6 +209,19 @@ function today(): string {
                   <td class="fa-page__code">{{ asset.code }}</td>
                   <td>{{ asset.name }}</td>
                   <td>{{ asset.costCenterCode || '—' }}</td>
+                  <td (click)="$event.stopPropagation()">
+                    <p-select
+                      [options]="activeCompanies()"
+                      optionLabel="code"
+                      optionValue="id"
+                      placeholder="--"
+                      [showClear]="true"
+                      [ngModel]="asset.companyId"
+                      (ngModelChange)="assignCompany(asset, $event)"
+                      [ngModelOptions]="{ standalone: true }"
+                      [ariaLabel]="'Company of ' + asset.code"
+                    />
+                  </td>
                   <td class="fa-page__amount-col">{{ asset.acquisitionCost | number: '1.2-2' }}</td>
                   <td>{{ methodLabel(asset.depreciationMethod) }}</td>
                   <td class="fa-page__amount-col">
@@ -526,6 +541,9 @@ function today(): string {
 })
 export class FixedAssetListPage {
   private readonly fixedAssetService = inject(FixedAssetService);
+  private readonly companyService = inject(CompanyService);
+  protected readonly companies = signal<Company[]>([]);
+  protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
   private readonly accountService = inject(AccountService);
   private readonly costCenterService = inject(CostCenterService);
   private readonly assetCategoryService = inject(AssetCategoryService);
@@ -632,6 +650,7 @@ export class FixedAssetListPage {
   protected readonly unitsValue = signal('');
 
   constructor() {
+    this.companyService.list(true).subscribe((companies) => this.companies.set(companies));
     this.loadAssets();
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.costCenterService.list().subscribe((costCenters) => this.costCenters.set(costCenters));
@@ -1130,6 +1149,17 @@ export class FixedAssetListPage {
         this.selectedAsset.update((current) => (current === null ? null : { ...current, costCenterId }));
       },
       error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to transfer asset.'),
+    });
+  }
+
+  /** Later postings carry the new company; what is already posted keeps its own. */
+  protected assignCompany(item: FixedAsset, companyId: string | null): void {
+    this.companyService.assign('fixed-assets', item.id, companyId).subscribe({
+      next: () => {
+        this.toastService.success(companyId ? 'Company assigned.' : 'Company cleared.');
+        this.loadAssets();
+      },
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to assign the company.'),
     });
   }
 

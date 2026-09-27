@@ -236,10 +236,10 @@ public sealed class PostLandedCostAllocationCommandHandler(
         try
         {
             foreach (var ((accountId, description), amount) in debits)
-                journalEntry.AddLine(JournalEntryLine.Create(accountId, amount, 0m, currency, 1m, amount, 0m, description));
+                journalEntry.AddLine(JournalEntryLine.Create(accountId, amount, 0m, currency, 1m, amount, 0m, description, companyId: allocation.CompanyId));
 
             foreach (var ((accountId, description), amount) in credits)
-                journalEntry.AddLine(JournalEntryLine.Create(accountId, 0m, amount, currency, 1m, 0m, amount, description));
+                journalEntry.AddLine(JournalEntryLine.Create(accountId, 0m, amount, currency, 1m, 0m, amount, description, companyId: allocation.CompanyId));
 
             // Expense charges hit expense accounts a budget may cover (spec §54); an entry built here never
             // passes through the pipeline's own check.

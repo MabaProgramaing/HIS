@@ -10,6 +10,9 @@ namespace GreenLand.Domain.Entities.Billing;
 /// own posting-account check follows.</summary>
 public sealed class BankAccount : AuditableEntity
 {
+    /// <summary>The group company this bank account belongs to (spec §47); null in a single-company setup. Deposits, withdrawals, transfers and cheques through it post to this company's books.</summary>
+    public Guid? CompanyId { get; private set; }
+
     public string Code { get; private set; } = null!;
 
     public string Name { get; private set; } = null!;
@@ -63,4 +66,13 @@ public sealed class BankAccount : AuditableEntity
     public void Deactivate() => IsActive = false;
 
     public void Reactivate() => IsActive = true;
+
+    /// <summary>Which group company the bank account belongs to, or none.</summary>
+    public void AssignCompany(Guid? companyId)
+    {
+        if (companyId == Guid.Empty)
+            throw new ArgumentException("Company cannot be an empty id.", nameof(companyId));
+
+        CompanyId = companyId;
+    }
 }

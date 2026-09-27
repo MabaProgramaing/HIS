@@ -32,6 +32,9 @@ internal static class PeriodToDateActivity
 
     public sealed record Result(FiscalYear FiscalYear, FiscalPeriod Period, IReadOnlyList<AccountTotals> Totals);
 
+    /// <summary>Per-account totals split by the company and trading partner the lines were posted with.</summary>
+    public sealed record CompanyAccountTotals(Guid AccountId, Guid? CompanyId, Guid? PartnerId, decimal TotalDebit, decimal TotalCredit);
+
     /// <summary>Just the period/entry resolution half of <see cref="ComputeAsync"/>, for a consumer
     /// (Cash Flow Statement) that needs the same "which entries count as period-to-date activity"
     /// answer but a different shape of aggregation over their lines than per-account totals.</summary>
@@ -82,6 +85,28 @@ internal static class PeriodToDateActivity
             .ToList();
 
         return new Result(resolution.FiscalYear, resolution.Period, totals);
+    }
+
+    /// <summary><see cref="ComputeAsync"/>'s fiscal-year-to-date scope, kept apart by company and trading partner -- what a
+    /// year-end close needs to close each company's own books (spec §47) without undoing what consolidation eliminates.</summary>
+    public static async Task<IReadOnlyList<CompanyAccountTotals>?> ComputeByCompanyAsync(
+        IApplicationDbContext dbContext, Guid fiscalPeriodId, CancellationToken cancellationToken)
+    {
+        var resolution = await ResolvePeriodAsync(dbContext, fiscalPeriodId, cancellationToken);
+
+        if (resolution is null)
+            return null;
+
+        var lines = await dbContext.JournalEntryLines.AsNoTracking()
+            .Where(l => resolution.PostedEntryIds.Contains(l.JournalEntryId))
+            .Select(l => new { l.AccountId, l.CompanyId, l.IntercompanyPartnerId, l.BaseCurrencyDebitAmount, l.BaseCurrencyCreditAmount })
+            .ToListAsync(cancellationToken);
+
+        return lines
+            .GroupBy(l => (l.AccountId, l.CompanyId, l.IntercompanyPartnerId))
+            .Select(g => new CompanyAccountTotals(
+                g.Key.AccountId, g.Key.CompanyId, g.Key.IntercompanyPartnerId, g.Sum(l => l.BaseCurrencyDebitAmount), g.Sum(l => l.BaseCurrencyCreditAmount)))
+            .ToList();
     }
 
     /// <summary>The permanent-account counterpart to <see cref="ComputeAsync"/>: cumulative across

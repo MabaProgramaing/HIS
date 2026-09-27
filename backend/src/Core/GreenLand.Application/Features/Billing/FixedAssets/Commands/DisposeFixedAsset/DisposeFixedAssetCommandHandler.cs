@@ -61,12 +61,12 @@ public sealed class DisposeFixedAssetCommandHandler(IApplicationDbContext dbCont
         try
         {
             if (accumulatedContra > 0)
-                journalEntry.AddLine(JournalEntryLine.Create(asset.AccumulatedDepreciationAccountId, accumulatedContra, 0m, baseCurrency.Code, 1m, accumulatedContra, 0m));
+                journalEntry.AddLine(JournalEntryLine.Create(asset.AccumulatedDepreciationAccountId, accumulatedContra, 0m, baseCurrency.Code, 1m, accumulatedContra, 0m, companyId: asset.CompanyId));
 
             if (netBookValue > 0)
-                journalEntry.AddLine(JournalEntryLine.Create(request.LossOnDisposalAccountId, netBookValue, 0m, baseCurrency.Code, 1m, netBookValue, 0m));
+                journalEntry.AddLine(JournalEntryLine.Create(request.LossOnDisposalAccountId, netBookValue, 0m, baseCurrency.Code, 1m, netBookValue, 0m, companyId: asset.CompanyId));
 
-            journalEntry.AddLine(JournalEntryLine.Create(asset.AssetAccountId, 0m, asset.AcquisitionCost, baseCurrency.Code, 1m, 0m, asset.AcquisitionCost));
+            journalEntry.AddLine(JournalEntryLine.Create(asset.AssetAccountId, 0m, asset.AcquisitionCost, baseCurrency.Code, 1m, 0m, asset.AcquisitionCost, companyId: asset.CompanyId));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();

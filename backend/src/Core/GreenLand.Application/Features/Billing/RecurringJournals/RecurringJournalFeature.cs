@@ -14,7 +14,7 @@ namespace GreenLand.Application.Features.Billing.RecurringJournals;
 
 public sealed record RecurringJournalLineDto(
     int LineNumber, Guid AccountId, string AccountCode, string AccountName, decimal Debit, decimal Credit, string? Description,
-    Guid? CostCenterId, Guid? DepartmentId, Guid? ProjectId, Guid? BranchId);
+    Guid? CostCenterId, Guid? DepartmentId, Guid? ProjectId, Guid? BranchId, Guid? CompanyId = null);
 
 public sealed record RecurringJournalRunDto(DateOnly OccurrenceDate, Guid JournalEntryId, string JournalEntryNumber, JournalEntryStatus JournalEntryStatus, DateTimeOffset GeneratedAt);
 
@@ -39,7 +39,7 @@ public sealed record RecurringJournalTemplateDto(
 
 public sealed record RecurringJournalLineInput(
     Guid AccountId, decimal Debit, decimal Credit, string? Description = null,
-    Guid? CostCenterId = null, Guid? DepartmentId = null, Guid? ProjectId = null, Guid? BranchId = null);
+    Guid? CostCenterId = null, Guid? DepartmentId = null, Guid? ProjectId = null, Guid? BranchId = null, Guid? CompanyId = null);
 
 /// <summary>What one generation pass did: entries created, and templates that could not generate (with why).</summary>
 public sealed record RecurringJournalGenerationDto(int Generated, IReadOnlyList<string> Skipped);
@@ -109,7 +109,7 @@ public sealed class CreateRecurringJournalCommandHandler(IApplicationDbContext d
             var template = RecurringJournalTemplate.Create(
                 code, request.Name, request.Description,
                 request.Lines.Select(l => new RecurringJournalLineDraft(
-                    l.AccountId, l.Debit, l.Credit, l.Description, l.CostCenterId, l.DepartmentId, l.ProjectId, l.BranchId)).ToList(),
+                    l.AccountId, l.Debit, l.Credit, l.Description, l.CostCenterId, l.DepartmentId, l.ProjectId, l.BranchId, l.CompanyId)).ToList(),
                 request.Frequency, request.IntervalCount, request.StartDate, request.EndDate, request.MaxOccurrences, request.AutoPost);
 
             await unitOfWork.Repository<RecurringJournalTemplate>().AddAsync(template, cancellationToken);
@@ -239,7 +239,7 @@ public sealed class ListRecurringJournalsQueryHandler(IApplicationDbContext dbCo
             t.Lines.OrderBy(l => l.LineNumber).Select(l => new RecurringJournalLineDto(
                 l.LineNumber, l.AccountId, accounts.GetValueOrDefault(l.AccountId)?.Code ?? string.Empty,
                 accounts.GetValueOrDefault(l.AccountId)?.Name ?? string.Empty, l.Debit, l.Credit, l.Description,
-                l.CostCenterId, l.DepartmentId, l.ProjectId, l.BranchId)).ToList(),
+                l.CostCenterId, l.DepartmentId, l.ProjectId, l.BranchId, l.CompanyId)).ToList(),
             runsByTemplate[t.Id].OrderByDescending(r => r.OccurrenceDate).Take(RecentRunCount)
                 .Select(r => new RecurringJournalRunDto(r.OccurrenceDate, r.JournalEntryId, r.Number, r.Status, r.GeneratedAt)).ToList()))
             .ToList());
@@ -379,7 +379,7 @@ public sealed class RecurringJournalGenerator(
         var lines = template.Lines.OrderBy(l => l.LineNumber)
             .Select(l => new CreateJournalEntryLineInput(
                 l.AccountId, l.Debit, l.Credit, baseCurrency, l.Description,
-                CostCenterId: l.CostCenterId, BranchId: l.BranchId, DepartmentId: l.DepartmentId, ProjectId: l.ProjectId))
+                CostCenterId: l.CostCenterId, BranchId: l.BranchId, DepartmentId: l.DepartmentId, ProjectId: l.ProjectId, CompanyId: l.CompanyId))
             .ToList();
 
         return await JournalEntryBuilder.BuildAsync(

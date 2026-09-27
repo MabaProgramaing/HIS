@@ -37,6 +37,11 @@ public sealed class RecordBankTransferCommandHandler(IApplicationDbContext dbCon
             return Result.Failure<Guid>(Error.Validation(
                 "BankTransfer.PeriodClosed", $"Fiscal period is {(fiscalPeriod is null ? "missing" : fiscalPeriod.Status.ToString())} and cannot accept new postings."));
 
+        if (fromAccount.CompanyId != toAccount.CompanyId)
+            return Result.Failure<Guid>(Error.Validation(
+                "BankTransfer.DifferentCompanies",
+                "The two bank accounts belong to different companies -- record it as an intercompany loan or settlement instead."));
+
         var journalEntry = JournalEntry.Create(
             id => $"JE-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
             request.FiscalPeriodId,
@@ -50,8 +55,8 @@ public sealed class RecordBankTransferCommandHandler(IApplicationDbContext dbCon
 
         try
         {
-            journalEntry.AddLine(JournalEntryLine.Create(toAccount.GlAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m));
-            journalEntry.AddLine(JournalEntryLine.Create(fromAccount.GlAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount));
+            journalEntry.AddLine(JournalEntryLine.Create(toAccount.GlAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m, companyId: fromAccount.CompanyId));
+            journalEntry.AddLine(JournalEntryLine.Create(fromAccount.GlAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount, companyId: fromAccount.CompanyId));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();

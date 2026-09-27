@@ -49,13 +49,13 @@ public sealed class RecognizePrepaidScheduleLineCommandHandler(IApplicationDbCon
         {
             if (schedule.Type == PrepaidScheduleType.PrepaidExpense)
             {
-                journalEntry.AddLine(JournalEntryLine.Create(schedule.RecognitionAccountId, line.Amount, 0m, baseCurrency.Code, 1m, line.Amount, 0m));
-                journalEntry.AddLine(JournalEntryLine.Create(schedule.PrepaidAccountId, 0m, line.Amount, baseCurrency.Code, 1m, 0m, line.Amount));
+                journalEntry.AddLine(JournalEntryLine.Create(schedule.RecognitionAccountId, line.Amount, 0m, baseCurrency.Code, 1m, line.Amount, 0m, companyId: schedule.CompanyId));
+                journalEntry.AddLine(JournalEntryLine.Create(schedule.PrepaidAccountId, 0m, line.Amount, baseCurrency.Code, 1m, 0m, line.Amount, companyId: schedule.CompanyId));
             }
             else
             {
-                journalEntry.AddLine(JournalEntryLine.Create(schedule.PrepaidAccountId, line.Amount, 0m, baseCurrency.Code, 1m, line.Amount, 0m));
-                journalEntry.AddLine(JournalEntryLine.Create(schedule.RecognitionAccountId, 0m, line.Amount, baseCurrency.Code, 1m, 0m, line.Amount));
+                journalEntry.AddLine(JournalEntryLine.Create(schedule.PrepaidAccountId, line.Amount, 0m, baseCurrency.Code, 1m, line.Amount, 0m, companyId: schedule.CompanyId));
+                journalEntry.AddLine(JournalEntryLine.Create(schedule.RecognitionAccountId, 0m, line.Amount, baseCurrency.Code, 1m, 0m, line.Amount, companyId: schedule.CompanyId));
             }
 
             journalEntry.SubmitForApproval();

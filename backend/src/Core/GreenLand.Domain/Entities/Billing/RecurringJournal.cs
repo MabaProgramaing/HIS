@@ -231,7 +231,8 @@ public sealed record RecurringJournalLineDraft(
     Guid? CostCenterId = null,
     Guid? DepartmentId = null,
     Guid? ProjectId = null,
-    Guid? BranchId = null);
+    Guid? BranchId = null,
+    Guid? CompanyId = null);
 
 public sealed class RecurringJournalTemplateLine : AuditableEntity
 {
@@ -254,6 +255,8 @@ public sealed class RecurringJournalTemplateLine : AuditableEntity
     public Guid? ProjectId { get; private set; }
 
     public Guid? BranchId { get; private set; }
+
+    public Guid? CompanyId { get; private set; }
 
     private RecurringJournalTemplateLine()
     {
@@ -282,6 +285,7 @@ public sealed class RecurringJournalTemplateLine : AuditableEntity
             DepartmentId = draft.DepartmentId,
             ProjectId = draft.ProjectId,
             BranchId = draft.BranchId,
+            CompanyId = draft.CompanyId,
         };
     }
 }

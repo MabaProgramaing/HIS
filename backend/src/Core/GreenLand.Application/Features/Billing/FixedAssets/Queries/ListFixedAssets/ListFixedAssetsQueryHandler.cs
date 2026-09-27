@@ -73,7 +73,7 @@ public sealed class ListFixedAssetsQueryHandler(IApplicationDbContext dbContext)
                 // What the next run would charge; unknowable for units-of-production, which depends on the period's use.
                 a.Status == FixedAssetStatus.Active && a.DepreciationMethod != DepreciationMethod.UnitsOfProduction
                     ? DepreciationCalculator.Next(a, accumulated, impaired, periodsRunByAsset.GetValueOrDefault(a.Id)).Amount
-                    : null);
+                    : null, a.CompanyId);
         }).ToList();
 
         return Result.Success<IReadOnlyList<FixedAssetDto>>(dtos);

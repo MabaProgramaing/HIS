@@ -65,6 +65,8 @@ public sealed class SplitFixedAssetCommandHandler(IApplicationDbContext dbContex
                 if (asset.CostCenterId is { } costCenterId)
                     child.TransferToCostCenter(costCenterId);
 
+                child.AssignCompany(asset.CompanyId);
+
                 children.Add(child);
             }
 

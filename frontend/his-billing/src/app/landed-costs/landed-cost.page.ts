@@ -28,6 +28,7 @@ import {
   LandedCostReceiptCandidate,
   LandedCostTreatment,
 } from './landed-cost.models';
+import { Company, CompanyService } from '../shared/company.service';
 import { LandedCostService } from './landed-cost.service';
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -151,6 +152,9 @@ interface LineInfo {
             <div class="inv-page__row">
               <gl-input label="Allocation Date" type="date" [required]="true" formControlName="allocationDate" />
               <gl-input label="Description" formControlName="description" />
+              @if (activeCompanies().length > 0) {
+                <gl-select label="Company" formControlName="companyId" [options]="activeCompanies()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="(no company)" />
+              }
             </div>
 
             <div class="inv-page__row">
@@ -360,6 +364,9 @@ export class LandedCostPage {
   private readonly accountService = inject(AccountService);
   private readonly taxService = inject(TaxService);
   private readonly toastService = inject(ToastService);
+  private readonly companyService = inject(CompanyService);
+  protected readonly companies = signal<Company[]>([]);
+  protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
 
@@ -401,11 +408,13 @@ export class LandedCostPage {
   protected readonly form = this.formBuilder.nonNullable.group({
     allocationDate: [today(), [Validators.required, Validators.pattern(ISO_DATE_PATTERN)]],
     description: ['', Validators.maxLength(1000)],
+    companyId: [null as string | null],
     receiptLines: new FormArray([] as ReturnType<typeof createLineForm>[], Validators.minLength(1)),
     charges: new FormArray([createChargeForm(this.formBuilder)], Validators.minLength(1)),
   });
 
   constructor() {
+    this.companyService.list(true).subscribe((companies) => this.companies.set(companies));
     this.load();
     this.service.receiptCandidates().subscribe((receipts) => this.candidates.set(receipts));
     this.supplierService.list(false).subscribe((suppliers) => this.suppliers.set(suppliers));
@@ -573,6 +582,7 @@ export class LandedCostPage {
     return {
       allocationDate: value.allocationDate,
       description: value.description || null,
+      companyId: value.companyId,
       receiptLines: value.receiptLines.map((l) => ({
         goodsReceiptLineId: l.goodsReceiptLineId,
         weightKg: toNumber(l.weightKg),

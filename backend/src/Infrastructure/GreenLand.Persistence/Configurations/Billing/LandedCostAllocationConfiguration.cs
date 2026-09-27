@@ -12,6 +12,8 @@ public sealed class LandedCostAllocationConfiguration : IEntityTypeConfiguration
         builder.ToTable("LandedCostAllocations", "billing");
 
         builder.HasKey(a => a.Id);
+        builder.HasOne<Company>().WithMany().HasForeignKey(a => a.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(a => a.CompanyId);
 
         builder.Property(a => a.Number).HasMaxLength(64).IsRequired();
         builder.Property(a => a.AllocationDate).IsRequired();

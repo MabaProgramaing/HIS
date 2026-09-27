@@ -58,6 +58,12 @@ public sealed class CreateFixedAssetCommandHandler(IUnitOfWork unitOfWork, IAppl
 
         FixedAsset asset;
 
+        if (request.CompanyId is { } companyId
+            && !await dbContext.Companies.AsNoTracking().AnyAsync(c => c.Id == companyId && c.IsActive, cancellationToken))
+        {
+            return Result.Failure<Guid>(Error.Validation("FixedAsset.InvalidCompany", "The specified company does not exist or is deactivated."));
+        }
+
         try
         {
             asset = FixedAsset.Create(
@@ -65,6 +71,8 @@ public sealed class CreateFixedAssetCommandHandler(IUnitOfWork unitOfWork, IAppl
                 request.AcquisitionDate, request.AcquisitionCost, request.ResidualValue, request.UsefulLifeMonths, request.DepreciationStartDate, request.SerialNumber,
                 depreciationMethod: request.DepreciationMethod, totalExpectedUnits: request.TotalExpectedUnits,
                 assetCategoryId: assetCategoryId, assetClassId: assetClassId);
+
+            asset.AssignCompany(request.CompanyId);
         }
         catch (ArgumentException ex)
         {

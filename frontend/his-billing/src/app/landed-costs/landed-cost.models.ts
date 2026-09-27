@@ -134,4 +134,6 @@ export interface LandedCostDraftRequest {
   description: string | null;
   receiptLines: LandedCostReceiptLineInput[];
   charges: LandedCostChargeInput[];
+  /** The group company it belongs to; null in a single-company setup. */
+  companyId: string | null;
 }

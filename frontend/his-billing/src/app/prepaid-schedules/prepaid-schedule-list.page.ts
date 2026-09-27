@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService, type AppError } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
@@ -13,6 +13,7 @@ import { AccountService } from '../accounts/account.service';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
+import { Company, CompanyService } from '../shared/company.service';
 import { PREPAID_SCHEDULE_TYPES, PrepaidSchedule, PrepaidScheduleSummary, PrepaidScheduleType } from './prepaid-schedule.models';
 import { PrepaidScheduleService } from './prepaid-schedule.service';
 
@@ -67,6 +68,12 @@ function today(): string {
                 Description
                 <input pInputText formControlName="description" />
               </label>
+              @if (activeCompanies().length > 0) {
+                <label class="ppd-page__field">
+                  Company
+                  <p-select formControlName="companyId" [options]="activeCompanies()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="(no company)" />
+                </label>
+              }
               <label class="ppd-page__field">
                 Fiscal Year (for schedule lines) <span class="ppd-page__required" aria-hidden="true">*</span>
                 <p-select [options]="fiscalYears()" optionLabel="code" optionValue="id" placeholder="Select fiscal year..." [ngModel]="selectedFiscalYearId()" (ngModelChange)="onSelectFiscalYear($event)" [ngModelOptions]="{ standalone: true }" />
@@ -165,6 +172,9 @@ export class PrepaidScheduleListPage {
   private readonly accountService = inject(AccountService);
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly scheduleService = inject(PrepaidScheduleService);
+  private readonly companyService = inject(CompanyService);
+  protected readonly companies = signal<Company[]>([]);
+  protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
@@ -183,6 +193,7 @@ export class PrepaidScheduleListPage {
     prepaidAccountId: [null as string | null, Validators.required],
     recognitionAccountId: [null as string | null, Validators.required],
     description: [''],
+    companyId: [null as string | null],
     lines: this.formBuilder.array([this.createLineGroup()]),
   });
 
@@ -202,6 +213,7 @@ export class PrepaidScheduleListPage {
   }
 
   constructor() {
+    this.companyService.list(true).subscribe((companies) => this.companies.set(companies));
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
     this.loadSchedules();
@@ -254,7 +266,7 @@ export class PrepaidScheduleListPage {
 
     this.scheduleService
       .create(
-        { type: value.type, prepaidAccountId: value.prepaidAccountId, recognitionAccountId: value.recognitionAccountId, description: value.description || null, lines },
+        { type: value.type, prepaidAccountId: value.prepaidAccountId, recognitionAccountId: value.recognitionAccountId, description: value.description || null, lines, companyId: value.companyId },
         crypto.randomUUID(),
       )
       .subscribe({

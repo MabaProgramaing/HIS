@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService, type AppError } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
@@ -13,6 +13,7 @@ import { AccountService } from '../accounts/account.service';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
+import { Company, CompanyService } from '../shared/company.service';
 import { ACCRUAL_TYPES, Accrual, AccrualType } from './accrual.models';
 import { AccrualService } from './accrual.service';
 
@@ -85,6 +86,12 @@ function today(): string {
                 Description
                 <input pInputText formControlName="description" />
               </label>
+              @if (activeCompanies().length > 0) {
+                <label class="accrual-page__field">
+                  Company
+                  <p-select formControlName="companyId" [options]="activeCompanies()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="(no company)" />
+                </label>
+              }
             </div>
             <div class="accrual-page__form-actions">
               <span></span>
@@ -142,6 +149,9 @@ export class AccrualListPage {
   private readonly accountService = inject(AccountService);
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly accrualService = inject(AccrualService);
+  private readonly companyService = inject(CompanyService);
+  protected readonly companies = signal<Company[]>([]);
+  protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
@@ -162,9 +172,11 @@ export class AccrualListPage {
     fiscalPeriodId: [null as string | null, Validators.required],
     entryDate: [today(), Validators.required],
     description: [''],
+    companyId: [null as string | null],
   });
 
   constructor() {
+    this.companyService.list(true).subscribe((companies) => this.companies.set(companies));
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
     this.loadAccruals();
@@ -208,6 +220,7 @@ export class AccrualListPage {
           fiscalPeriodId: value.fiscalPeriodId,
           entryDate: value.entryDate,
           description: value.description || null,
+          companyId: value.companyId,
         },
         crypto.randomUUID(),
       )

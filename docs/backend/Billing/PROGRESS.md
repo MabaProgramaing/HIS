@@ -6287,3 +6287,30 @@ cost / GRNI reversal.
 - Remaining: treasury (bank transactions, cheques, petty cash), fixed assets/depreciation, accruals, prepaid
   schedules, recurring journals, landed costs, the inventory bridge and order-to-cash documents still post without a
   company; branch is not carried on business documents; financial statements have no company filter of their own.
+
+### 2026-09-27 (company on treasury, assets, accruals, landed costs; per-company year-end close)
+
+- **Extended company ownership beyond AR/AP.** `BankAccount`, `PettyCashFund` and `FixedAsset` have a `CompanyId`
+  (optional on their create commands, changeable via `PUT /billing/{bank-accounts|petty-cash-funds|fixed-assets}/{id}/company`,
+  `AssignCompanyFeature`); `Accrual`, `PrepaidSchedule` and `LandedCostAllocation` take one at creation; recurring
+  template lines carry one like their other dimensions. Every line posted by bank deposits/withdrawals/transfers,
+  cheques, petty cash, depreciation/impairment/revaluation/sale/disposal, accruals (and their reversals), prepaid
+  recognition and landed costs is tagged. A bank transfer between banks of different companies is refused
+  (`BankTransfer.DifferentCompanies` -- that is an intercompany loan/settlement); split assets keep their parent's
+  company and assets of different companies cannot be merged.
+- **Year-end close fixed for multiple companies:** it netted every company's revenue and expense per account into one
+  untagged retained-earnings line, so after closing no company's own P&L was actually closed and consolidation would
+  have kept intercompany trading in retained earnings. It now closes per account, company and trading partner, each
+  company's result going to its own retained earnings with the partner kept. With no companies it posts exactly the
+  same lines as before.
+- Frontend: inline company pickers on the bank account, petty cash fund and fixed asset lists; company picker on the
+  accrual, prepaid schedule and landed cost forms. Recurring-journal line company has API support but no UI yet.
+- Verified: 4 new Application tests (`CompanyOnTreasuryAndAssetsTests`, incl. the per-company close with an
+  intercompany charge: hospital retained earnings 1,300, lab -50, consolidated -1,250, eliminations net 0). Full
+  suite: Domain 2000/2000, API 55/55, Application 2797/2799 (pre-existing EMR `VisitReasonSeed` and the tracked flaky
+  webhook-ordering test). Frontend build clean. Live against the local API: bank A created with company A, bank B
+  assigned to company B afterwards; a deposit into bank A posted to A; the A→B transfer was refused; B's accrual posted
+  to B; the worksheet split them accordingly; pickers checked in the browser. No live year-end close (it would
+  permanently close a dev fiscal year) -- covered by the test. Test data deleted afterwards.
+- Remaining: inventory bridge (needs a warehouse → company link), order-to-cash documents, standalone tax
+  transactions and currency revaluation still post without a company; recurring-line company UI.

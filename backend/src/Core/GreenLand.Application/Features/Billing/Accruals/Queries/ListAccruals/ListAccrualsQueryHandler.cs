@@ -28,7 +28,7 @@ public sealed class ListAccrualsQueryHandler(IApplicationDbContext dbContext)
             a.Id, a.Number, a.Type.ToString(),
             a.AccrualAccountId, accountsById[a.AccrualAccountId].Code, accountsById[a.AccrualAccountId].Name,
             a.RecognitionAccountId, accountsById[a.RecognitionAccountId].Code, accountsById[a.RecognitionAccountId].Name,
-            a.Amount, a.EntryDate, a.Description, a.Status.ToString(), a.JournalEntryId, a.ReversalJournalEntryId))
+            a.Amount, a.EntryDate, a.Description, a.Status.ToString(), a.JournalEntryId, a.ReversalJournalEntryId, a.CompanyId))
             .ToList();
 
         return Result.Success<IReadOnlyList<AccrualDto>>(dtos);

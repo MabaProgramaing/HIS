@@ -32,6 +32,8 @@ export interface FixedAsset {
   totalExpectedUnits: number | null;
   /** What the next run would charge; null for units-of-production (it depends on the period use) and for disposed assets. */
   nextDepreciationAmount: number | null;
+  /** The group company it belongs to; null in a single-company setup. */
+  companyId: string | null;
 }
 
 export type DepreciationMethod = 'StraightLine' | 'DecliningBalance' | 'DoubleDecliningBalance' | 'UnitsOfProduction';

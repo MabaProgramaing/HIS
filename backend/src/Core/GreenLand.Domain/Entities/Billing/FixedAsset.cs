@@ -38,6 +38,9 @@ namespace GreenLand.Domain.Entities.Billing;
 /// </summary>
 public sealed class FixedAsset : AuditableEntity
 {
+    /// <summary>The group company this fixed asset belongs to (spec §47); null in a single-company setup. Depreciation, impairment, revaluation, sale and disposal post to this company's books.</summary>
+    public Guid? CompanyId { get; private set; }
+
     public string Code { get; private set; } = null!;
 
     public string Name { get; private set; } = null!;
@@ -198,5 +201,14 @@ public sealed class FixedAsset : AuditableEntity
                 "Revaluation would leave the acquisition cost at or below the residual value.", nameof(adjustmentAmount));
 
         AcquisitionCost = newAcquisitionCost;
+    }
+
+    /// <summary>Which group company the fixed asset belongs to, or none.</summary>
+    public void AssignCompany(Guid? companyId)
+    {
+        if (companyId == Guid.Empty)
+            throw new ArgumentException("Company cannot be an empty id.", nameof(companyId));
+
+        CompanyId = companyId;
     }
 }

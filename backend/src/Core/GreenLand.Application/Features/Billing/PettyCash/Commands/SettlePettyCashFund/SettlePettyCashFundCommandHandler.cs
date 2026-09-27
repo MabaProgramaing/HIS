@@ -66,8 +66,8 @@ public sealed class SettlePettyCashFundCommandHandler(IApplicationDbContext dbCo
 
             try
             {
-                journalEntry.AddLine(JournalEntryLine.Create(request.DestinationAccountId, balance, 0m, baseCurrency.Code, 1m, balance, 0m));
-                journalEntry.AddLine(JournalEntryLine.Create(fund.FundAccountId, 0m, balance, baseCurrency.Code, 1m, 0m, balance));
+                journalEntry.AddLine(JournalEntryLine.Create(request.DestinationAccountId, balance, 0m, baseCurrency.Code, 1m, balance, 0m, companyId: fund.CompanyId));
+                journalEntry.AddLine(JournalEntryLine.Create(fund.FundAccountId, 0m, balance, baseCurrency.Code, 1m, 0m, balance, companyId: fund.CompanyId));
 
                 journalEntry.SubmitForApproval();
                 journalEntry.Approve();

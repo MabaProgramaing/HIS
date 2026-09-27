@@ -40,29 +40,23 @@ public sealed class CloseFiscalYearCommandHandler(IApplicationDbContext dbContex
             return Result.Failure(Error.Validation(
                 "FiscalYear.LastPeriodClosed", $"The fiscal year's last period ('{lastPeriod.Name}') is {lastPeriod.Status} and can no longer accept the closing entry."));
 
-        var activity = await PeriodToDateActivity.ComputeAsync(dbContext, lastPeriod.Id, cancellationToken);
+        // Closed per company and trading partner, with each company's result going to its own retained earnings: one
+        // closing line per account would net companies against each other and leave every company's own profit and
+        // loss open, and closing intercompany trading without its partner would stop consolidation eliminating it.
+        var activity = await PeriodToDateActivity.ComputeByCompanyAsync(dbContext, lastPeriod.Id, cancellationToken);
 
-        // ComputeAsync only returns null when the period itself isn't found, which lastPeriod already proves it is.
-        var accountIds = activity!.Totals.Select(t => t.AccountId).ToList();
+        // ComputeByCompanyAsync only returns null when the period itself isn't found, which lastPeriod already proves it is.
+        var accountIds = activity!.Select(t => t.AccountId).Distinct().ToList();
         var accountsById = await dbContext.Accounts.AsNoTracking().Where(a => accountIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, cancellationToken);
 
-        var revenueLines = activity.Totals
-            .Where(t => accountsById[t.AccountId].Type == AccountType.Revenue)
-            .Select(t => (AccountId: t.AccountId, Balance: t.TotalCredit - t.TotalDebit))
+        // Signed as revenue: credit-minus-debit, so an expense account's balance comes out negative.
+        var profitAndLoss = activity
+            .Where(t => accountsById[t.AccountId].Type is AccountType.Revenue or AccountType.Expense)
+            .Select(t => (t.AccountId, t.CompanyId, t.PartnerId, Balance: t.TotalCredit - t.TotalDebit))
             .Where(t => t.Balance != 0)
             .ToList();
 
-        var expenseLines = activity.Totals
-            .Where(t => accountsById[t.AccountId].Type == AccountType.Expense)
-            .Select(t => (AccountId: t.AccountId, Balance: t.TotalDebit - t.TotalCredit))
-            .Where(t => t.Balance != 0)
-            .ToList();
-
-        var totalRevenue = revenueLines.Sum(t => t.Balance);
-        var totalExpenses = expenseLines.Sum(t => t.Balance);
-        var netIncome = totalRevenue - totalExpenses;
-
-        if (revenueLines.Count > 0 || expenseLines.Count > 0)
+        if (profitAndLoss.Count > 0)
         {
             var baseCurrency = await dbContext.Currencies.AsNoTracking().FirstOrDefaultAsync(c => c.IsBaseCurrency, cancellationToken);
 
@@ -77,16 +71,33 @@ public sealed class CloseFiscalYearCommandHandler(IApplicationDbContext dbContex
                 sourceType: "FiscalYearClosing",
                 sourceId: fiscalYear.Id);
 
-            foreach (var (accountId, balance) in revenueLines)
-                closingEntry.AddLine(JournalEntryLine.Create(accountId, balance, 0m, baseCurrency.Code, 1m, balance, 0m));
+            var currency = baseCurrency.Code;
 
-            foreach (var (accountId, balance) in expenseLines)
-                closingEntry.AddLine(JournalEntryLine.Create(accountId, 0m, balance, baseCurrency.Code, 1m, 0m, balance));
+            try
+            {
+                foreach (var (accountId, companyId, partnerId, balance) in profitAndLoss)
+                {
+                    closingEntry.AddLine(balance > 0
+                        ? JournalEntryLine.Create(accountId, balance, 0m, currency, 1m, balance, 0m, companyId: companyId, intercompanyPartnerId: partnerId)
+                        : JournalEntryLine.Create(accountId, 0m, -balance, currency, 1m, 0m, -balance, companyId: companyId, intercompanyPartnerId: partnerId));
+                }
 
-            if (netIncome > 0)
-                closingEntry.AddLine(JournalEntryLine.Create(request.RetainedEarningsAccountId, 0m, netIncome, baseCurrency.Code, 1m, 0m, netIncome));
-            else if (netIncome < 0)
-                closingEntry.AddLine(JournalEntryLine.Create(request.RetainedEarningsAccountId, -netIncome, 0m, baseCurrency.Code, 1m, -netIncome, 0m));
+                foreach (var group in profitAndLoss.GroupBy(t => (t.CompanyId, t.PartnerId)))
+                {
+                    var netIncome = group.Sum(t => t.Balance);
+
+                    if (netIncome > 0)
+                        closingEntry.AddLine(JournalEntryLine.Create(
+                            request.RetainedEarningsAccountId, 0m, netIncome, currency, 1m, 0m, netIncome, companyId: group.Key.CompanyId, intercompanyPartnerId: group.Key.PartnerId));
+                    else if (netIncome < 0)
+                        closingEntry.AddLine(JournalEntryLine.Create(
+                            request.RetainedEarningsAccountId, -netIncome, 0m, currency, 1m, -netIncome, 0m, companyId: group.Key.CompanyId, intercompanyPartnerId: group.Key.PartnerId));
+                }
+            }
+            catch (ArgumentException ex)
+            {
+                return Result.Failure(Error.Validation("FiscalYear.InvalidClosingEntry", ex.Message));
+            }
 
             try
             {

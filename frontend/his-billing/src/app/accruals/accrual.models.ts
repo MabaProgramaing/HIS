@@ -17,6 +17,8 @@ export interface Accrual {
   status: AccrualStatus;
   journalEntryId: string;
   reversalJournalEntryId: string | null;
+  /** The group company it belongs to; null in a single-company setup. */
+  companyId: string | null;
 }
 
 export interface CreateAccrualRequest {
@@ -27,6 +29,8 @@ export interface CreateAccrualRequest {
   fiscalPeriodId: string;
   entryDate: string;
   description: string | null;
+  /** The group company it belongs to; null in a single-company setup. */
+  companyId: string | null;
 }
 
 export interface ReverseAccrualRequest {

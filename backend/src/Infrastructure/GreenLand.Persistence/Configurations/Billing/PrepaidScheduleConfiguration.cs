@@ -11,6 +11,8 @@ public sealed class PrepaidScheduleConfiguration : IEntityTypeConfiguration<Prep
         builder.ToTable("PrepaidSchedules", "billing");
 
         builder.HasKey(s => s.Id);
+        builder.HasOne<Company>().WithMany().HasForeignKey(s => s.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(s => s.CompanyId);
 
         builder.Property(s => s.Number).HasMaxLength(64).IsRequired();
         builder.Property(s => s.Type).IsRequired().HasConversion<string>().HasMaxLength(32);

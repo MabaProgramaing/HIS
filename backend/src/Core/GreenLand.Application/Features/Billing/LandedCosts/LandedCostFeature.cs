@@ -71,7 +71,8 @@ public sealed record LandedCostAllocationDto(
     decimal InventoryCostTotal,
     decimal ExpenseTotal,
     IReadOnlyList<LandedCostChargeDto> Charges,
-    IReadOnlyList<LandedCostLineDto> Lines);
+    IReadOnlyList<LandedCostLineDto> Lines,
+    Guid? CompanyId = null);
 
 public sealed record LandedCostAllocationSummaryDto(
     Guid Id,
@@ -139,6 +140,9 @@ public interface ILandedCostDraft
     IReadOnlyList<LandedCostReceiptLineInput> ReceiptLines { get; }
 
     IReadOnlyList<LandedCostChargeInput> Charges { get; }
+
+    /// <summary>The group company the allocation belongs to; null in a single-company setup.</summary>
+    Guid? CompanyId { get; }
 }
 
 public sealed class LandedCostDraftValidator : AbstractValidator<ILandedCostDraft>
@@ -246,9 +250,16 @@ internal static class LandedCostDrafting
             return Result.Failure<LandedCostAllocation>(Error.Validation(
                 "LandedCost.InvalidAccount", $"Expense account '{badAccount}' must be an active posting account."));
 
+        if (request.CompanyId is { } companyId
+            && !await dbContext.Companies.AsNoTracking().AnyAsync(c => c.Id == companyId && c.IsActive, cancellationToken))
+        {
+            return Result.Failure<LandedCostAllocation>(Error.Validation("LandedCost.InvalidCompany", "The specified company does not exist or is deactivated."));
+        }
+
         try
         {
             var allocation = LandedCostAllocation.Create(numberFactory, request.AllocationDate, request.Description);
+            allocation.AssignCompany(request.CompanyId);
 
             foreach (var input in request.ReceiptLines)
             {
@@ -344,7 +355,7 @@ internal static class LandedCostMapping
                 c.SupplierId is { } s ? suppliers.GetValueOrDefault(s) : null, c.Reference, c.Amount, c.TaxCodeId,
                 c.TaxCodeId is { } t ? taxCodes.GetValueOrDefault(t) : null, c.TaxRate, c.TaxAmount, c.IsTaxRecoverable,
                 c.CostAmount, c.ExpenseAccountId)).ToList(),
-            lines);
+            lines, allocation.CompanyId);
     }
 }
 
@@ -356,7 +367,8 @@ public sealed record CreateLandedCostAllocationCommand(
     DateOnly AllocationDate,
     string? Description,
     IReadOnlyList<LandedCostReceiptLineInput> ReceiptLines,
-    IReadOnlyList<LandedCostChargeInput> Charges) : ICommand<Result<Guid>>, IRequirePermission, ILandedCostDraft
+    IReadOnlyList<LandedCostChargeInput> Charges,
+    Guid? CompanyId = null) : ICommand<Result<Guid>>, IRequirePermission, ILandedCostDraft
 {
     public string PermissionCode => "billing:landed-costs:write";
 }
@@ -394,7 +406,8 @@ public sealed record PreviewLandedCostAllocationQuery(
     DateOnly AllocationDate,
     string? Description,
     IReadOnlyList<LandedCostReceiptLineInput> ReceiptLines,
-    IReadOnlyList<LandedCostChargeInput> Charges) : IQuery<Result<LandedCostAllocationDto>>, IRequirePermission, ILandedCostDraft
+    IReadOnlyList<LandedCostChargeInput> Charges,
+    Guid? CompanyId = null) : IQuery<Result<LandedCostAllocationDto>>, IRequirePermission, ILandedCostDraft
 {
     public string PermissionCode => "billing:landed-costs:read";
 }

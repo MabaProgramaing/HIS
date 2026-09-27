@@ -68,17 +68,17 @@ public sealed class SellFixedAssetCommandHandler(IApplicationDbContext dbContext
         try
         {
             if (request.SaleProceeds > 0)
-                journalEntry.AddLine(JournalEntryLine.Create(request.ProceedsAccountId, request.SaleProceeds, 0m, baseCurrency.Code, 1m, request.SaleProceeds, 0m));
+                journalEntry.AddLine(JournalEntryLine.Create(request.ProceedsAccountId, request.SaleProceeds, 0m, baseCurrency.Code, 1m, request.SaleProceeds, 0m, companyId: asset.CompanyId));
 
             if (accumulatedContra > 0)
-                journalEntry.AddLine(JournalEntryLine.Create(asset.AccumulatedDepreciationAccountId, accumulatedContra, 0m, baseCurrency.Code, 1m, accumulatedContra, 0m));
+                journalEntry.AddLine(JournalEntryLine.Create(asset.AccumulatedDepreciationAccountId, accumulatedContra, 0m, baseCurrency.Code, 1m, accumulatedContra, 0m, companyId: asset.CompanyId));
 
             if (gainOrLoss > 0)
-                journalEntry.AddLine(JournalEntryLine.Create(request.GainOrLossAccountId, 0m, gainOrLoss, baseCurrency.Code, 1m, 0m, gainOrLoss));
+                journalEntry.AddLine(JournalEntryLine.Create(request.GainOrLossAccountId, 0m, gainOrLoss, baseCurrency.Code, 1m, 0m, gainOrLoss, companyId: asset.CompanyId));
             else if (gainOrLoss < 0)
-                journalEntry.AddLine(JournalEntryLine.Create(request.GainOrLossAccountId, -gainOrLoss, 0m, baseCurrency.Code, 1m, -gainOrLoss, 0m));
+                journalEntry.AddLine(JournalEntryLine.Create(request.GainOrLossAccountId, -gainOrLoss, 0m, baseCurrency.Code, 1m, -gainOrLoss, 0m, companyId: asset.CompanyId));
 
-            journalEntry.AddLine(JournalEntryLine.Create(asset.AssetAccountId, 0m, asset.AcquisitionCost, baseCurrency.Code, 1m, 0m, asset.AcquisitionCost));
+            journalEntry.AddLine(JournalEntryLine.Create(asset.AssetAccountId, 0m, asset.AcquisitionCost, baseCurrency.Code, 1m, 0m, asset.AcquisitionCost, companyId: asset.CompanyId));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();

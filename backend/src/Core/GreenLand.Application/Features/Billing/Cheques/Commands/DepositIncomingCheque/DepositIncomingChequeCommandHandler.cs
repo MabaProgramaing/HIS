@@ -46,8 +46,8 @@ public sealed class DepositIncomingChequeCommandHandler(IApplicationDbContext db
 
         try
         {
-            journalEntry.AddLine(JournalEntryLine.Create(bankAccount.GlAccountId, cheque.Amount, 0m, baseCurrency.Code, 1m, cheque.Amount, 0m));
-            journalEntry.AddLine(JournalEntryLine.Create(cheque.OffsetAccountId, 0m, cheque.Amount, baseCurrency.Code, 1m, 0m, cheque.Amount));
+            journalEntry.AddLine(JournalEntryLine.Create(bankAccount.GlAccountId, cheque.Amount, 0m, baseCurrency.Code, 1m, cheque.Amount, 0m, companyId: bankAccount.CompanyId));
+            journalEntry.AddLine(JournalEntryLine.Create(cheque.OffsetAccountId, 0m, cheque.Amount, baseCurrency.Code, 1m, 0m, cheque.Amount, companyId: bankAccount.CompanyId));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();

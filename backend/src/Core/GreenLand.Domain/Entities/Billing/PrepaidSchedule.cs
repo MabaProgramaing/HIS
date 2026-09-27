@@ -14,6 +14,9 @@ namespace GreenLand.Domain.Entities.Billing;
 /// between "the thing being scheduled" and "one posted period against it."</summary>
 public sealed class PrepaidSchedule : AuditableEntity
 {
+    /// <summary>The group company this prepaid schedule belongs to (spec §47); null in a single-company setup. Set when it is created; every recognition posts to this company's books.</summary>
+    public Guid? CompanyId { get; private set; }
+
     public string Number { get; private set; } = null!;
 
     public PrepaidScheduleType Type { get; private set; }
@@ -87,5 +90,14 @@ public sealed class PrepaidSchedule : AuditableEntity
             throw new ArgumentException($"Schedule line '{lineId}' was not found on this schedule.", nameof(lineId));
 
         line.MarkRecognized(journalEntryId);
+    }
+
+    /// <summary>Which group company the prepaid schedule belongs to, or none.</summary>
+    public void AssignCompany(Guid? companyId)
+    {
+        if (companyId == Guid.Empty)
+            throw new ArgumentException("Company cannot be an empty id.", nameof(companyId));
+
+        CompanyId = companyId;
     }
 }

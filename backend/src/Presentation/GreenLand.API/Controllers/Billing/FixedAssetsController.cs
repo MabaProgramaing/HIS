@@ -1,5 +1,6 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Billing.Companies;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.CreateFixedAsset;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.DisposeFixedAsset;
 using GreenLand.Application.Features.Billing.FixedAssets.Commands.RecordAssetImpairment;
@@ -72,6 +73,16 @@ public sealed class FixedAssetsController(ISender sender) : ControllerBase
         var result = await sender.Send(new RunDepreciationCommand(id, request.FiscalPeriodId, request.PeriodEndDate, request.UnitsProduced), cancellationToken);
         return result.IsSuccess ? Ok(new { journalEntryId = result.Value }) : result.ToActionResult(this);
     }
+
+    /// <summary>Moves it to a group company, or out of any with null; later postings carry that company.</summary>
+    [HttpPut("{id:guid}/company")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> AssignCompany(Guid id, [FromBody] AssignCompanyRequest request, CancellationToken cancellationToken) =>
+        (await sender.Send(new AssignFixedAssetCompanyCommand(id, request.CompanyId), cancellationToken)).ToActionResult(this);
+
+    public sealed record AssignCompanyRequest(Guid? CompanyId);
 
     public sealed record RunDepreciationRequest(Guid FiscalPeriodId, DateOnly PeriodEndDate, decimal? UnitsProduced = null);
 

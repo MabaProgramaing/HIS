@@ -35,9 +35,16 @@ public sealed class CreatePettyCashFundCommandHandler(IUnitOfWork unitOfWork, IA
 
         PettyCashFund fund;
 
+        if (request.CompanyId is { } companyId
+            && !await dbContext.Companies.AsNoTracking().AnyAsync(c => c.Id == companyId && c.IsActive, cancellationToken))
+        {
+            return Result.Failure<Guid>(Error.Validation("PettyCashFund.InvalidCompany", "The specified company does not exist or is deactivated."));
+        }
+
         try
         {
             fund = PettyCashFund.Create(request.Code, request.Name, request.CustodianName, request.FundAccountId, request.ImprestAmount);
+            fund.AssignCompany(request.CompanyId);
         }
         catch (ArgumentException ex)
         {

@@ -35,9 +35,16 @@ public sealed class CreateBankAccountCommandHandler(IUnitOfWork unitOfWork, IApp
 
         BankAccount bankAccount;
 
+        if (request.CompanyId is { } companyId
+            && !await dbContext.Companies.AsNoTracking().AnyAsync(c => c.Id == companyId && c.IsActive, cancellationToken))
+        {
+            return Result.Failure<Guid>(Error.Validation("BankAccount.InvalidCompany", "The specified company does not exist or is deactivated."));
+        }
+
         try
         {
             bankAccount = BankAccount.Create(request.Code, request.Name, request.BankName, request.AccountNumber, request.GlAccountId, request.Iban, request.Swift);
+            bankAccount.AssignCompany(request.CompanyId);
         }
         catch (ArgumentException ex)
         {

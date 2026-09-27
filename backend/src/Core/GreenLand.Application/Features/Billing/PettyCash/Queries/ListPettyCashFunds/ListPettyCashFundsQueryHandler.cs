@@ -25,7 +25,7 @@ public sealed class ListPettyCashFundsQueryHandler(IApplicationDbContext dbConte
 
         var dtos = funds.Select(f => new PettyCashFundDto(
             f.Id, f.Code, f.Name, f.CustodianName, f.FundAccountId,
-            fundAccountsById[f.FundAccountId].Code, fundAccountsById[f.FundAccountId].Name, f.ImprestAmount, f.IsActive))
+            fundAccountsById[f.FundAccountId].Code, fundAccountsById[f.FundAccountId].Name, f.ImprestAmount, f.IsActive, f.CompanyId))
             .ToList();
 
         return Result.Success<IReadOnlyList<PettyCashFundDto>>(dtos);

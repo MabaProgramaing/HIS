@@ -34,6 +34,12 @@ public sealed class CreateAccrualCommandHandler(IApplicationDbContext dbContext,
             return Result.Failure<Guid>(Error.Validation(
                 "Accrual.PeriodClosed", $"Fiscal period is {(fiscalPeriod is null ? "missing" : fiscalPeriod.Status.ToString())} and cannot accept new postings."));
 
+        if (request.CompanyId is { } companyId
+            && !await dbContext.Companies.AsNoTracking().AnyAsync(c => c.Id == companyId && c.IsActive, cancellationToken))
+        {
+            return Result.Failure<Guid>(Error.Validation("Accrual.InvalidCompany", "The specified company does not exist or is deactivated."));
+        }
+
         var journalEntry = JournalEntry.Create(
             id => $"JE-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
             request.FiscalPeriodId,
@@ -48,13 +54,13 @@ public sealed class CreateAccrualCommandHandler(IApplicationDbContext dbContext,
         {
             if (request.Type == AccrualType.ExpenseAccrual)
             {
-                journalEntry.AddLine(JournalEntryLine.Create(request.RecognitionAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m));
-                journalEntry.AddLine(JournalEntryLine.Create(request.AccrualAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount));
+                journalEntry.AddLine(JournalEntryLine.Create(request.RecognitionAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m, companyId: request.CompanyId));
+                journalEntry.AddLine(JournalEntryLine.Create(request.AccrualAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount, companyId: request.CompanyId));
             }
             else
             {
-                journalEntry.AddLine(JournalEntryLine.Create(request.AccrualAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m));
-                journalEntry.AddLine(JournalEntryLine.Create(request.RecognitionAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount));
+                journalEntry.AddLine(JournalEntryLine.Create(request.AccrualAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m, companyId: request.CompanyId));
+                journalEntry.AddLine(JournalEntryLine.Create(request.RecognitionAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount, companyId: request.CompanyId));
             }
 
             journalEntry.SubmitForApproval();
@@ -64,6 +70,8 @@ public sealed class CreateAccrualCommandHandler(IApplicationDbContext dbContext,
             accrual = Accrual.Create(
                 id => $"ACR-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
                 request.Type, request.AccrualAccountId, request.RecognitionAccountId, request.Amount, request.EntryDate, request.Description, journalEntry.Id);
+
+            accrual.AssignCompany(request.CompanyId);
         }
         catch (InvalidOperationException ex)
         {

@@ -50,8 +50,8 @@ public sealed class RecordBankWithdrawalCommandHandler(IApplicationDbContext dbC
 
         try
         {
-            journalEntry.AddLine(JournalEntryLine.Create(request.OffsetAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m));
-            journalEntry.AddLine(JournalEntryLine.Create(bankAccount.GlAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount));
+            journalEntry.AddLine(JournalEntryLine.Create(request.OffsetAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m, companyId: bankAccount.CompanyId));
+            journalEntry.AddLine(JournalEntryLine.Create(bankAccount.GlAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount, companyId: bankAccount.CompanyId));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();

@@ -37,6 +37,8 @@ public sealed class RecurringJournalTemplateLineConfiguration : IEntityTypeConfi
         builder.ToTable("RecurringJournalTemplateLines", "billing");
 
         builder.HasKey(l => l.Id);
+        builder.HasOne<Company>().WithMany().HasForeignKey(l => l.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(l => l.CompanyId);
 
         builder.Property(l => l.Debit).HasPrecision(18, 4).IsRequired();
         builder.Property(l => l.Credit).HasPrecision(18, 4).IsRequired();

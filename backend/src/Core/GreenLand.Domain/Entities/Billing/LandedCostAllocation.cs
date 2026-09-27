@@ -24,6 +24,9 @@ public sealed record LandedCostShare(Guid ChargeId, Guid ReceiptLineId, decimal 
 /// </summary>
 public sealed class LandedCostAllocation : AuditableEntity
 {
+    /// <summary>The group company this landed cost allocation belongs to (spec §47); null in a single-company setup. Set when it is drafted; its entry posts to this company's books.</summary>
+    public Guid? CompanyId { get; private set; }
+
     public string Number { get; private set; } = null!;
 
     public DateOnly AllocationDate { get; private set; }
@@ -222,5 +225,14 @@ public sealed class LandedCostAllocation : AuditableEntity
         var largest = Array.IndexOf(measures, measures.Max());
         shares[largest] += amount - shares.Sum();
         return shares;
+    }
+
+    /// <summary>Which group company the landed cost allocation belongs to, or none.</summary>
+    public void AssignCompany(Guid? companyId)
+    {
+        if (companyId == Guid.Empty)
+            throw new ArgumentException("Company cannot be an empty id.", nameof(companyId));
+
+        CompanyId = companyId;
     }
 }

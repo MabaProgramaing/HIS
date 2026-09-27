@@ -11,6 +11,8 @@ public sealed class PettyCashFundConfiguration : IEntityTypeConfiguration<PettyC
         builder.ToTable("PettyCashFunds", "billing");
 
         builder.HasKey(f => f.Id);
+        builder.HasOne<Company>().WithMany().HasForeignKey(f => f.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(f => f.CompanyId);
 
         builder.Property(f => f.Code).HasMaxLength(32).IsRequired();
         builder.Property(f => f.Name).HasMaxLength(200).IsRequired();

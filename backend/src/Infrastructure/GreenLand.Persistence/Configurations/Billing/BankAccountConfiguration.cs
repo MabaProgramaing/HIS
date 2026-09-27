@@ -11,6 +11,8 @@ public sealed class BankAccountConfiguration : IEntityTypeConfiguration<BankAcco
         builder.ToTable("BankAccounts", "billing");
 
         builder.HasKey(a => a.Id);
+        builder.HasOne<Company>().WithMany().HasForeignKey(a => a.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(a => a.CompanyId);
 
         builder.Property(a => a.Code).HasMaxLength(32).IsRequired();
         builder.Property(a => a.Name).HasMaxLength(200).IsRequired();
