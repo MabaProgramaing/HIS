@@ -280,11 +280,9 @@ async function main() {
     },
   );
 
-  // Access Management's link, NOT PUT hr/employees/{id}/app-user. Employee carries two separate
-  // columns for "which login is this": LinkAppUser writes AppUserId, LinkUserAccount writes UserId,
-  // and ICurrentEmployeeResolver -- the thing every ESS and MSS endpoint identifies the caller
-  // with -- reads UserId. The employees endpoint therefore reports success and leaves self-service
-  // exactly as broken as it was.
+  // Access Management's link (spec 96), which is the one that owns this relationship. The
+  // employees endpoint reaches the same place now that Employee keeps its two link fields in
+  // step, but this is the door the spec puts it behind.
   const link = await call('PUT', `hr/access-management/employees/${employeeId}/link`, { userId: appUserId });
   if (!link.ok) fail('link user account', link);
   console.log(`  + ${ADMIN_USER} now resolves to employee ${employeeId}`);
