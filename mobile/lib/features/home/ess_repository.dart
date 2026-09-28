@@ -33,6 +33,12 @@ class EssRepository {
     return essRows(response.data).map(RosterEntry.fromJson).nonNulls.toList();
   }
 
+  /// Entries on a published roster with nobody assigned to them.
+  Future<List<RosterEntry>> openShifts(String periodId) async {
+    final response = await _dio.get<dynamic>('/hr/ess/roster/periods/$periodId/open-shifts');
+    return essRows(response.data).map(RosterEntry.fromJson).nonNulls.toList();
+  }
+
   Future<List<LeaveBalance>> leaveBalances() async {
     final response = await _dio.get<dynamic>('/hr/ess/leave-balances');
     return essRows(response.data).map(LeaveBalance.fromJson).toList();

@@ -468,6 +468,48 @@ class AppLocalizationsAr extends AppLocalizations {
       'فترة الرواتب مقفلة، فلا يمكن تعديل هذا الطلب.';
 
   @override
+  String get openShiftsTitle => 'مناوبات مفتوحة';
+
+  @override
+  String get openShiftsNone => 'لا توجد مناوبات مفتوحة.';
+
+  @override
+  String get openShiftsTile => 'مناوبات مفتوحة';
+
+  @override
+  String openShiftsCount(int count) {
+    return '$count بانتظار من يأخذها';
+  }
+
+  @override
+  String get claim => 'تقدَّم لها';
+
+  @override
+  String get claimTitle => 'التقدُّم للمناوبة';
+
+  @override
+  String get claimReason => 'ملاحظة للمسؤول (اختياري)';
+
+  @override
+  String get claimSent => 'انتقل الطلب إلى مسؤولك.';
+
+  @override
+  String get claimFailed => 'تعذّر إرسال الطلب.';
+
+  @override
+  String get claimPending => 'طلبك قيد الدراسة';
+
+  @override
+  String get claimInsufficientRest =>
+      'لا تترك هذه المناوبة راحة كافية بينها وبين مناوباتك الأخرى.';
+
+  @override
+  String get claimAlreadyBooked => 'عندك مناوبة أخرى في نفس اليوم.';
+
+  @override
+  String get claimNoLongerOpen => 'لم تعد هذه المناوبة مفتوحة.';
+
+  @override
   String get openPool => 'أهلية مجمّع التغطية';
 
   @override

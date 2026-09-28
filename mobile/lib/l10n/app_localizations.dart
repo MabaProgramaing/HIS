@@ -854,6 +854,84 @@ abstract class AppLocalizations {
   /// **'فترة الرواتب مقفلة، فلا يمكن تعديل هذا الطلب.'**
   String get leavePayrollLocked;
 
+  /// Title of the open shifts screen
+  ///
+  /// In ar, this message translates to:
+  /// **'مناوبات مفتوحة'**
+  String get openShiftsTitle;
+
+  /// Shown when nothing is unassigned
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد مناوبات مفتوحة.'**
+  String get openShiftsNone;
+
+  /// Home tile that opens the screen
+  ///
+  /// In ar, this message translates to:
+  /// **'مناوبات مفتوحة'**
+  String get openShiftsTile;
+
+  /// Subtitle on the home tile
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} بانتظار من يأخذها'**
+  String openShiftsCount(int count);
+
+  /// Button that claims an open shift
+  ///
+  /// In ar, this message translates to:
+  /// **'تقدَّم لها'**
+  String get claim;
+
+  /// Title of the claim sheet
+  ///
+  /// In ar, this message translates to:
+  /// **'التقدُّم للمناوبة'**
+  String get claimTitle;
+
+  /// Optional note sent with a claim
+  ///
+  /// In ar, this message translates to:
+  /// **'ملاحظة للمسؤول (اختياري)'**
+  String get claimReason;
+
+  /// Confirmation after claiming
+  ///
+  /// In ar, this message translates to:
+  /// **'انتقل الطلب إلى مسؤولك.'**
+  String get claimSent;
+
+  /// Generic failure when the reason is unreadable
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر إرسال الطلب.'**
+  String get claimFailed;
+
+  /// Chip on a shift this employee already claimed
+  ///
+  /// In ar, this message translates to:
+  /// **'طلبك قيد الدراسة'**
+  String get claimPending;
+
+  /// Refusal: the 11-hour rest rule
+  ///
+  /// In ar, this message translates to:
+  /// **'لا تترك هذه المناوبة راحة كافية بينها وبين مناوباتك الأخرى.'**
+  String get claimInsufficientRest;
+
+  /// Refusal: already rostered that day
+  ///
+  /// In ar, this message translates to:
+  /// **'عندك مناوبة أخرى في نفس اليوم.'**
+  String get claimAlreadyBooked;
+
+  /// Refusal: somebody else took it
+  ///
+  /// In ar, this message translates to:
+  /// **'لم تعد هذه المناوبة مفتوحة.'**
+  String get claimNoLongerOpen;
+
   /// Home screen tile that opens the staffing pool screen
   ///
   /// In ar, this message translates to:

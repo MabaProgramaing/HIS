@@ -608,6 +608,63 @@
   "@leavePayrollLocked": {
     "description": "Server refusal: payroll period locked"
   },
+  "openShiftsTitle": "مناوبات مفتوحة",
+  "@openShiftsTitle": {
+    "description": "Title of the open shifts screen"
+  },
+  "openShiftsNone": "لا توجد مناوبات مفتوحة.",
+  "@openShiftsNone": {
+    "description": "Shown when nothing is unassigned"
+  },
+  "openShiftsTile": "مناوبات مفتوحة",
+  "@openShiftsTile": {
+    "description": "Home tile that opens the screen"
+  },
+  "openShiftsCount": "{count} بانتظار من يأخذها",
+  "@openShiftsCount": {
+    "description": "Subtitle on the home tile",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "claim": "تقدَّم لها",
+  "@claim": {
+    "description": "Button that claims an open shift"
+  },
+  "claimTitle": "التقدُّم للمناوبة",
+  "@claimTitle": {
+    "description": "Title of the claim sheet"
+  },
+  "claimReason": "ملاحظة للمسؤول (اختياري)",
+  "@claimReason": {
+    "description": "Optional note sent with a claim"
+  },
+  "claimSent": "انتقل الطلب إلى مسؤولك.",
+  "@claimSent": {
+    "description": "Confirmation after claiming"
+  },
+  "claimFailed": "تعذّر إرسال الطلب.",
+  "@claimFailed": {
+    "description": "Generic failure when the reason is unreadable"
+  },
+  "claimPending": "طلبك قيد الدراسة",
+  "@claimPending": {
+    "description": "Chip on a shift this employee already claimed"
+  },
+  "claimInsufficientRest": "لا تترك هذه المناوبة راحة كافية بينها وبين مناوباتك الأخرى.",
+  "@claimInsufficientRest": {
+    "description": "Refusal: the 11-hour rest rule"
+  },
+  "claimAlreadyBooked": "عندك مناوبة أخرى في نفس اليوم.",
+  "@claimAlreadyBooked": {
+    "description": "Refusal: already rostered that day"
+  },
+  "claimNoLongerOpen": "لم تعد هذه المناوبة مفتوحة.",
+  "@claimNoLongerOpen": {
+    "description": "Refusal: somebody else took it"
+  },
   "openPool": "أهلية مجمّع التغطية",
   "@openPool": {
     "description": "Home screen tile that opens the staffing pool screen"

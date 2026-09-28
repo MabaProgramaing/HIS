@@ -99,12 +99,16 @@ class RosterPeriod {
 
 class RosterEntry {
   const RosterEntry({
+    required this.id,
     required this.date,
     required this.shiftName,
     required this.start,
     required this.end,
     required this.crossesMidnight,
   });
+
+  /// Needed to claim an open one; the home screen only ever reads the shift it describes.
+  final String id;
 
   final DateTime date;
   final String shiftName;
@@ -124,6 +128,7 @@ class RosterEntry {
     final date = _parseDate(json['entryDate'] as String?);
     if (date == null) return null;
     return RosterEntry(
+      id: '${json['id'] ?? ''}',
       date: date,
       shiftName: (json['shiftName'] as String?) ?? '',
       start: parseApiTime(json['shiftStartTime'] as String?),

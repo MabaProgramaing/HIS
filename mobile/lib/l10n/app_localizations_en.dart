@@ -458,6 +458,48 @@ class AppLocalizationsEn extends AppLocalizations {
       'The payroll period is locked, so this request cannot be changed.';
 
   @override
+  String get openShiftsTitle => 'Open shifts';
+
+  @override
+  String get openShiftsNone => 'No open shifts.';
+
+  @override
+  String get openShiftsTile => 'Open shifts';
+
+  @override
+  String openShiftsCount(int count) {
+    return '$count waiting to be taken';
+  }
+
+  @override
+  String get claim => 'Put your hand up';
+
+  @override
+  String get claimTitle => 'Claim this shift';
+
+  @override
+  String get claimReason => 'Note for your manager (optional)';
+
+  @override
+  String get claimSent => 'Sent to your manager.';
+
+  @override
+  String get claimFailed => 'Could not send the request.';
+
+  @override
+  String get claimPending => 'Awaiting a decision';
+
+  @override
+  String get claimInsufficientRest =>
+      'This shift does not leave enough rest between it and your others.';
+
+  @override
+  String get claimAlreadyBooked => 'You already have a shift that day.';
+
+  @override
+  String get claimNoLongerOpen => 'This shift is no longer open.';
+
+  @override
   String get openPool => 'Staffing pool eligibility';
 
   @override

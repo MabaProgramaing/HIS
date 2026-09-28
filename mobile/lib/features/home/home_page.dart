@@ -10,6 +10,7 @@ import '../../core/config/locale_controller.dart';
 import '../../app/theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../leave/leave_page.dart';
+import '../open_shifts/open_shifts_page.dart';
 import 'ess_models.dart';
 import 'home_controller.dart';
 
@@ -118,6 +119,12 @@ class _HomeBody extends StatelessWidget {
         if (data.expiringCredential != null) ...[
           const SizedBox(height: 12),
           _CredentialWarning(credential: data.expiringCredential!, now: now),
+        ],
+        // Only when there is something on the noticeboard. A row that says "none" every day is a
+        // row that stops being read on the day it says three.
+        if (data.openShiftCount > 0) ...[
+          const SizedBox(height: 12),
+          _OpenShiftsTile(count: data.openShiftCount),
         ],
         const SizedBox(height: 12),
         if (!data.managesATeam) _PreferencesTile(submitted: data.preferencesOnFile),
@@ -396,6 +403,28 @@ class _ManagerTile extends StatelessWidget {
           onTap: () => context.go(route),
         ),
       );
+}
+
+class _OpenShiftsTile extends StatelessWidget {
+  const _OpenShiftsTile({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        leading: const Icon(Icons.pan_tool_outlined),
+        title: Text(l10n.openShiftsTile),
+        subtitle: Text(westernDigits(l10n.openShiftsCount(count))),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => context.go(OpenShiftsPage.path),
+      ),
+    );
+  }
 }
 
 class _PayslipTile extends StatelessWidget {

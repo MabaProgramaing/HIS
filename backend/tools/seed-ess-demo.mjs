@@ -913,6 +913,23 @@ async function main() {
   }
 
 
+  // A roster entry with nobody on it. RosterEntry.EmployeeId is nullable for exactly this, and
+  // hr/ess/roster/periods/{id}/open-shifts is the half of the marketplace an employee can act on
+  // alone -- claiming one raises a Pickup request that lands in the manager's swap queue.
+  console.log('[8g] A shift on the roster with nobody on it');
+  const openDate = daysFromNow(5);
+  const withOpen = await call('GET', `hr/roster-periods/${rosterId}/entries`);
+  if (rows(withOpen.payload).some((e) => !e.employeeId && String(e.entryDate).slice(0, 10) === openDate)) {
+    console.log('  = an open shift is already there');
+  } else {
+    await attempt('night shift left unassigned', 'POST', `hr/roster-periods/${rosterId}/entries`, {
+      employeeId: null,
+      shiftId: nightShiftId,
+      entryDate: openDate,
+      notes: 'Seeded so there is something on the noticeboard to volunteer for.',
+    });
+  }
+
   console.log('\n[9] What the employee can now see');
   const checks = [
     ['profile', 'hr/ess/profile'],
@@ -928,6 +945,8 @@ async function main() {
     ['overtime approvals', 'hr/mss/approvals/overtime'],
     ['staffing pools', 'hr/staffing-pools'],
     ['swap approvals', 'hr/mss/approvals/shift-swap'],
+    ['leave types', 'hr/ess/lookups/leave-types'],
+    ['my leave requests', 'hr/ess/leave-requests'],
     ['pool eligibility', `hr/staffing-pools/${poolId}/eligible-for-department/${erUnitId}`],
     ['team attendance', `hr/mss/team/attendance?dateFrom=${daysFromNow(-7)}&dateTo=${daysFromNow(0)}`],
     ['onboarding', `hr/onboarding?employeeId=${reportId}`],

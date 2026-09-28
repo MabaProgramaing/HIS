@@ -25,6 +25,7 @@ class EssHome {
     required this.payslipCount,
     required this.preferencesOnFile,
     required this.managesATeam,
+    required this.openShiftCount,
   });
 
   final EssProfile profile;
@@ -36,6 +37,10 @@ class EssHome {
   final int payslipCount;
   final bool preferencesOnFile;
   final bool managesATeam;
+
+  /// Shifts on a published roster with nobody's name on them. The tile appears only when this is
+  /// above zero: an empty noticeboard is not worth a row on a screen somebody reads standing up.
+  final int openShiftCount;
 }
 
 final essHomeProvider = FutureProvider.autoDispose<EssHome>((ref) async {
@@ -52,9 +57,15 @@ final essHomeProvider = FutureProvider.autoDispose<EssHome>((ref) async {
     repository.managesATeam(),
   ).wait;
 
+  // Read once and shared: an unpublished roster is neither something to turn up for nor something
+  // to volunteer for, so both answers come off the same list.
+  final published = periods.where((p) => p.isPublished).toList();
+  final entriesPerPeriod = await Future.wait(published.map((p) => repository.rosterEntries(p.id)));
+
   return EssHome(
     profile: profile,
-    nextShift: await _nextShift(repository, periods, now),
+    nextShift: _nextShift(published, entriesPerPeriod, now),
+    openShiftCount: await _openShiftCount(repository, published),
     leave: _largestBalance(balances),
     expiringCredential: _soonestExpiring(credentials, now),
     payslipCount: payslips,
@@ -63,18 +74,14 @@ final essHomeProvider = FutureProvider.autoDispose<EssHome>((ref) async {
   );
 });
 
-/// The soonest shift from today onwards across every published period. A draft roster is not
-/// something to tell someone to turn up for, so unpublished periods are not read at all.
-Future<NextShift?> _nextShift(
-  EssRepository repository,
-  List<RosterPeriod> periods,
+/// The soonest shift from today onwards across every published period.
+NextShift? _nextShift(
+  List<RosterPeriod> published,
+  List<List<RosterEntry>> entriesPerPeriod,
   DateTime now,
-) async {
+) {
   final today = DateTime(now.year, now.month, now.day);
-  final published = periods.where((p) => p.isPublished).toList();
   if (published.isEmpty) return null;
-
-  final entriesPerPeriod = await Future.wait(published.map((p) => repository.rosterEntries(p.id)));
 
   NextShift? soonest;
   for (var i = 0; i < published.length; i++) {
@@ -86,6 +93,14 @@ Future<NextShift?> _nextShift(
     }
   }
   return soonest;
+}
+
+/// Counted rather than listed: the tile says how many and the screen behind it says which.
+Future<int> _openShiftCount(EssRepository repository, List<RosterPeriod> published) async {
+  if (published.isEmpty) return 0;
+
+  final perPeriod = await Future.wait(published.map((p) => repository.openShifts(p.id)));
+  return perPeriod.fold<int>(0, (total, entries) => total + entries.length);
 }
 
 /// One number is what the screen has room for, and adding days of different leave types together
