@@ -488,6 +488,42 @@ abstract class AppLocalizations {
   /// **'وقت إضافي'**
   String get approvalsOvertime;
 
+  /// Filter chip for shift swap requests
+  ///
+  /// In ar, this message translates to:
+  /// **'تبديل مناوبات'**
+  String get approvalsShiftSwap;
+
+  /// Two people exchange shifts
+  ///
+  /// In ar, this message translates to:
+  /// **'تبديل مناوبة'**
+  String get swapTypeSwap;
+
+  /// The requester hands their shift over with nothing in return
+  ///
+  /// In ar, this message translates to:
+  /// **'إهداء مناوبة'**
+  String get swapTypeOffer;
+
+  /// An open shift is claimed
+  ///
+  /// In ar, this message translates to:
+  /// **'التقاط مناوبة'**
+  String get swapTypePickup;
+
+  /// The colleague on the other side of a swap, and the shift they give up
+  ///
+  /// In ar, this message translates to:
+  /// **'مع {name} — {shift}'**
+  String swapWith(String name, String shift);
+
+  /// The colleague a shift is handed to, when they give up nothing in exchange
+  ///
+  /// In ar, this message translates to:
+  /// **'إلى {name}'**
+  String swapTo(String name);
+
   /// Count above the queue
   ///
   /// In ar, this message translates to:

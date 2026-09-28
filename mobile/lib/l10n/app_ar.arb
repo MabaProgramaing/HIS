@@ -280,6 +280,43 @@
   "@approvalsOvertime": {
     "description": "Filter chip for overtime requests"
   },
+  "approvalsShiftSwap": "تبديل مناوبات",
+  "@approvalsShiftSwap": {
+    "description": "Filter chip for shift swap requests"
+  },
+  "swapTypeSwap": "تبديل مناوبة",
+  "@swapTypeSwap": {
+    "description": "Two people exchange shifts"
+  },
+  "swapTypeOffer": "إهداء مناوبة",
+  "@swapTypeOffer": {
+    "description": "The requester hands their shift over with nothing in return"
+  },
+  "swapTypePickup": "التقاط مناوبة",
+  "@swapTypePickup": {
+    "description": "An open shift is claimed"
+  },
+  "swapWith": "مع {name} — {shift}",
+  "@swapWith": {
+    "description": "The colleague on the other side of a swap, and the shift they give up",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "shift": {
+        "type": "String"
+      }
+    }
+  },
+  "swapTo": "إلى {name}",
+  "@swapTo": {
+    "description": "The colleague a shift is handed to, when they give up nothing in exchange",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "approvalsWaiting": "{count} طلبًا في انتظارك",
   "@approvalsWaiting": {
     "description": "Count above the queue",

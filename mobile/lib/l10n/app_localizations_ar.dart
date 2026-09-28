@@ -223,6 +223,28 @@ class AppLocalizationsAr extends AppLocalizations {
   String get approvalsOvertime => 'وقت إضافي';
 
   @override
+  String get approvalsShiftSwap => 'تبديل مناوبات';
+
+  @override
+  String get swapTypeSwap => 'تبديل مناوبة';
+
+  @override
+  String get swapTypeOffer => 'إهداء مناوبة';
+
+  @override
+  String get swapTypePickup => 'التقاط مناوبة';
+
+  @override
+  String swapWith(String name, String shift) {
+    return 'مع $name — $shift';
+  }
+
+  @override
+  String swapTo(String name) {
+    return 'إلى $name';
+  }
+
+  @override
   String approvalsWaiting(int count) {
     return '$count طلبًا في انتظارك';
   }

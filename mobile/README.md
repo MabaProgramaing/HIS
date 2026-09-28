@@ -48,8 +48,9 @@ It migrates and seeds on startup; the seeded credentials are in
 A freshly seeded database has an app user and no employee, so every self-service endpoint answers
 `Ess.NoLinkedEmployee` and every screen built on one has nothing to render. `backend/tools/seed-ess-demo.mjs`
 builds the shortest chain that fixes that -- organization through position, one employee linked to
-the signed-in account, a published roster with tomorrow on it, an opening leave balance, and a
-verified licence inside its expiry window:
+the signed-in account plus two who report to them, a published roster with tomorrow on it, an
+opening leave balance, a verified licence inside its expiry window, and one of each thing a manager
+is asked to decide:
 
 ```bash
 node backend/tools/seed-ess-demo.mjs

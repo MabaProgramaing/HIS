@@ -395,6 +395,57 @@ async function main() {
     },
   );
 
+  // A swap is between two colleagues and is decided by a third person, because neither party may
+  // rule on their own request -- ApproveShiftSwapRequest refuses it. With one report the only swap
+  // that can exist is with the manager herself, which she is then barred from deciding, so the
+  // approvals queue can never be exercised. This second seat is what makes that decision possible.
+  console.log('[5c] A second report, so a swap has two parties who are not the manager');
+  const secondPositionId = await ensure(
+    'position POS-NUR-003',
+    `hr/positions?facilityId=${facilityId}`,
+    (p) => p.code === 'POS-NUR-003',
+    'hr/positions',
+    {
+      code: 'POS-NUR-003', jobId, facilityId, orgUnitId, employmentType: 'FullTime',
+      costCenterId, jobGradeId, fte: 1, budgetedSalary: null, reportingPositionId: positionId,
+      functionalManagerPositionId: null, isTemporary: false, isActingRole: false, isBudgeted: true,
+      effectiveDate: daysFromNow(-60),
+    },
+  );
+
+  const colleagueId = await ensure(
+    'employee EMP-04517',
+    'hr/employees?pageSize=100',
+    (e) => e.employeeNumber === 'EMP-04517',
+    'hr/employees',
+    {
+      employeeNumber: 'EMP-04517',
+      firstName: 'Layla',
+      lastName: 'M',
+      middleName: null,
+      gender: 'Female',
+      dateOfBirth: '1993-07-11',
+      hireDate: daysFromNow(-400),
+      employeeType: 'FullTime',
+      positionId: secondPositionId,
+      fte: 1,
+      managerId: employeeId,
+      arabicFullName: 'ليلى م.',
+      preferredName: 'Layla',
+      nationality: 'PS',
+      nationalId: null,
+      passportNumber: null,
+      maritalStatus: null,
+      phoneNumber: null,
+      mobileNumber: null,
+      personalEmail: null,
+      workEmail: 'layla.m@greenland.local',
+      addressLine: null,
+      city: null,
+      country: 'PS',
+    },
+  );
+
   console.log('[6] A shift, a published roster, tomorrow on it');
   const shiftId = await ensure(
     'shift D12',
@@ -424,7 +475,7 @@ async function main() {
   // A second shift so "which would you rather work" is a question with more than one answer --
   // the preference picker hides itself when a facility offers only one, and a control that cannot
   // be exercised cannot be verified either.
-  await ensure(
+  const nightShiftId = await ensure(
     'shift N12',
     `hr/shifts?facilityId=${facilityId}`,
     (s) => s.code === 'N12',
@@ -689,6 +740,14 @@ async function main() {
     'Seeded well outside the window, so the two members do not look alike.',
   );
 
+  // The colleague is not in the pool, so this is not about eligibility -- a nurse without a valid
+  // licence cannot be handed a shift at all, and the swap further down would be refused before it
+  // was ever raised.
+  await ensureVerifiedCredential(
+    'the colleague\'s licence', colleagueId, 'RN-2023-04517', daysFromNow(500),
+    'Seeded so a shift can be handed to her at all.',
+  );
+
   // Attendance is not something an endpoint creates directly: punches come in, then a
   // recalculation turns them into the day's record. Seeded late on purpose -- a clean day proves
   // the screen renders, a late one proves it can tell you something. Twenty minutes rather than
@@ -806,6 +865,54 @@ async function main() {
     }
   }
 
+  // The fourth approval queue. A swap is the only one whose subject is two people, so it needs two
+  // rostered shifts that are worth exchanging -- the report's own day shift proves nothing against
+  // another day shift. It is raised through the admin endpoint rather than self-service because
+  // self-service acts as whoever is signed in, and the request has to come from the report for it
+  // to reach the manager's queue at all.
+  console.log('[8f] A shift swap waiting on the manager');
+  const swapDate = daysFromNow(2);
+  const allEntries = await call('GET', `hr/roster-periods/${rosterId}/entries`);
+  const hasEntry = (id, date) =>
+    rows(allEntries.payload).some((e) => e.employeeId === id && String(e.entryDate).slice(0, 10) === date);
+
+  // Two clear days apart. A night shift handed to someone working the very next morning is
+  // refused outright -- ShiftSwapRequest.InsufficientRest, the 11-hour minimum -- so a seeded pair
+  // that close proves only that the rule works, and leaves the approvals queue empty.
+  for (const [who, id, shift, date] of [
+    ['the report', reportId, nightShiftId, swapDate],
+    ['the colleague', colleagueId, shiftId, daysFromNow(4)],
+  ]) {
+    if (hasEntry(id, date)) continue;
+    await attempt(`${who} rostered for the swap`, 'POST', `hr/roster-periods/${rosterId}/entries`, {
+      employeeId: id, shiftId: shift, entryDate: date,
+      notes: 'Seeded so a swap has two different shifts to weigh.',
+    });
+  }
+
+  const refreshed = await call('GET', `hr/roster-periods/${rosterId}/entries`);
+  const entryFor = (id, date) =>
+    rows(refreshed.payload).find((e) => e.employeeId === id && String(e.entryDate).slice(0, 10) === date);
+  const reportNight = entryFor(reportId, swapDate);
+  const colleagueDay = entryFor(colleagueId, daysFromNow(4));
+
+  const openSwaps = await call('GET', `hr/shift-marketplace?employeeId=${reportId}&status=Pending`);
+  if (rows(openSwaps.payload).length > 0) {
+    console.log('  = a pending swap is already waiting');
+  } else if (!reportNight || !colleagueDay) {
+    console.log('  ! neither entry is there to swap');
+  } else {
+    await attempt('night shift offered in exchange for a day', 'POST', 'hr/shift-marketplace', {
+      type: 'Swap',
+      requesterEmployeeId: reportId,
+      requesterEntryId: reportNight.id,
+      targetEmployeeId: colleagueId,
+      targetEntryId: colleagueDay.id,
+      reason: 'Seeded so the approvals screen has a swap to decide.',
+    });
+  }
+
+
   console.log('\n[9] What the employee can now see');
   const checks = [
     ['profile', 'hr/ess/profile'],
@@ -820,6 +927,7 @@ async function main() {
     ['attendance approvals', 'hr/mss/approvals/attendance-corrections'],
     ['overtime approvals', 'hr/mss/approvals/overtime'],
     ['staffing pools', 'hr/staffing-pools'],
+    ['swap approvals', 'hr/mss/approvals/shift-swap'],
     ['pool eligibility', `hr/staffing-pools/${poolId}/eligible-for-department/${erUnitId}`],
     ['team attendance', `hr/mss/team/attendance?dateFrom=${daysFromNow(-7)}&dateTo=${daysFromNow(0)}`],
     ['onboarding', `hr/onboarding?employeeId=${reportId}`],

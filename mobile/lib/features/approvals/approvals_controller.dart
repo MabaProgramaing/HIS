@@ -10,7 +10,7 @@ final approvalsRepositoryProvider = Provider<ApprovalsRepository>(
   (ref) => ApprovalsRepository(ref.watch(apiClientProvider)),
 );
 
-/// The manager's queue, read from the three MSS endpoints that hold one.
+/// The manager's queue, read from the four MSS endpoints that hold one.
 ///
 /// Each list is scoped server-side to "requests from people who report to me", so there is no team
 /// id to pass and no way to see somebody else's queue by accident.
@@ -23,43 +23,18 @@ class ApprovalsRepository {
     final date = DateFormat.MMMd(languageTag);
     String day(dynamic value) => westernDigits(date.format(DateTime.parse('$value'.split('T').first)));
 
-    final (leave, attendance, overtime) = await (
+    final (leave, attendance, overtime, swaps) = await (
       _dio.get<dynamic>('/hr/mss/approvals/leave'),
       _dio.get<dynamic>('/hr/mss/approvals/attendance-corrections'),
       _dio.get<dynamic>('/hr/mss/approvals/overtime'),
+      _dio.get<dynamic>('/hr/mss/approvals/shift-swap'),
     ).wait;
 
     return [
-      for (final row in essRows(leave.data))
-        PendingApproval(
-          id: '${row['id']}',
-          kind: ApprovalKind.leave,
-          employeeName: '${row['employeeName'] ?? ''}',
-          headline: '${row['leaveTypeName'] ?? ''}',
-          detail: '${day(row['startDate'])} — ${day(row['endDate'])}',
-          reason: row['reason'] as String?,
-          requestedAt: parseWhen(row['createdAt']),
-        ),
-      for (final row in essRows(attendance.data))
-        PendingApproval(
-          id: '${row['id']}',
-          kind: ApprovalKind.attendance,
-          employeeName: '${row['employeeName'] ?? ''}',
-          headline: '${row['adjustmentType'] ?? ''}',
-          detail: day(row['attendanceDate']),
-          reason: row['reason'] as String?,
-          requestedAt: parseWhen(row['createdAt']),
-        ),
-      for (final row in essRows(overtime.data))
-        PendingApproval(
-          id: '${row['id']}',
-          kind: ApprovalKind.overtime,
-          employeeName: '${row['employeeName'] ?? ''}',
-          headline: '${row['type'] ?? ''}',
-          detail: '${day(row['overtimeDate'])} · ${westernDigits('${row['requestedHours'] ?? ''}')}',
-          reason: row['reason'] as String?,
-          requestedAt: parseWhen(row['createdAt']),
-        ),
+      for (final row in essRows(leave.data)) PendingApproval.leave(row, day),
+      for (final row in essRows(attendance.data)) PendingApproval.attendance(row, day),
+      for (final row in essRows(overtime.data)) PendingApproval.overtime(row, day),
+      for (final row in essRows(swaps.data)) PendingApproval.shiftSwap(row, day),
     ];
   }
 
@@ -67,6 +42,7 @@ class ApprovalsRepository {
     ApprovalKind.leave: 'leave',
     ApprovalKind.attendance: 'attendance-corrections',
     ApprovalKind.overtime: 'overtime',
+    ApprovalKind.shiftSwap: 'shift-swap',
   };
 
   Future<void> approve(PendingApproval approval, String? comments) => _dio.put<dynamic>(
@@ -74,7 +50,7 @@ class ApprovalsRepository {
         data: {'comments': comments},
       );
 
-  /// Leave wants a reason and the other two want a comment, under different field names. Sending
+  /// Leave wants a reason and the other three want a comment, under different field names. Sending
   /// both keeps one call site: the endpoint that does not know a field ignores it, and neither
   /// rejection ends up unexplained.
   Future<void> reject(PendingApproval approval, String reason) => _dio.put<dynamic>(

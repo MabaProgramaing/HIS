@@ -225,6 +225,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get approvalsOvertime => 'Overtime';
 
   @override
+  String get approvalsShiftSwap => 'Shift swaps';
+
+  @override
+  String get swapTypeSwap => 'Shift swap';
+
+  @override
+  String get swapTypeOffer => 'Shift handover';
+
+  @override
+  String get swapTypePickup => 'Open shift claim';
+
+  @override
+  String swapWith(String name, String shift) {
+    return 'with $name — $shift';
+  }
+
+  @override
+  String swapTo(String name) {
+    return 'to $name';
+  }
+
+  @override
   String approvalsWaiting(int count) {
     return '$count waiting on you';
   }

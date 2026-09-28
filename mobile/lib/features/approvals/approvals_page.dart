@@ -127,8 +127,10 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
       }
       ref.invalidate(pendingApprovalsProvider(languageTag));
     } on DioException catch (error) {
-      final status = error.response?.statusCode;
-      message = status != null ? l10n.loadFailedServer(status) : l10n.loadFailedOffline;
+      // A refused decision is not a failed load. The server answering at all -- 403 because
+      // somebody else already settled it, 409 because it is no longer pending -- means the phone
+      // reached it, and "could not load" sends the manager looking for a signal problem.
+      message = error.response == null ? l10n.loadFailedOffline : l10n.approvalFailed;
     } catch (_) {
       message = l10n.approvalFailed;
     }
@@ -161,6 +163,7 @@ class _Filters extends StatelessWidget {
       ApprovalKind.leave: l10n.approvalsLeave,
       ApprovalKind.attendance: l10n.approvalsAttendance,
       ApprovalKind.overtime: l10n.approvalsOvertime,
+      ApprovalKind.shiftSwap: l10n.approvalsShiftSwap,
     };
 
     return Wrap(
@@ -227,7 +230,7 @@ class _ApprovalCard extends StatelessWidget {
                         style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       Text(
-                        ltrIsolate(approval.headline),
+                        _headline(approval, l10n),
                         style: theme.textTheme.bodySmall
                             ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       ),
@@ -244,6 +247,13 @@ class _ApprovalCard extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(approval.detail, style: theme.textTheme.bodyMedium),
+            if (approval.counterpartyName != null)
+              Text(
+                approval.counterpartyShift == null
+                    ? l10n.swapTo(approval.counterpartyName!)
+                    : l10n.swapWith(approval.counterpartyName!, approval.counterpartyShift!),
+                style: theme.textTheme.bodyMedium,
+              ),
             if (approval.reason?.isNotEmpty ?? false) ...[
               const SizedBox(height: 4),
               Text(
@@ -278,6 +288,21 @@ class _ApprovalCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Three of the four kinds put server-written text in [PendingApproval.headline] -- a leave type,
+  /// an overtime type -- which is Latin and is isolated. A swap puts the wire's enum name there,
+  /// which is translated instead, and the Arabic that comes back must not be isolated: forcing it
+  /// left-to-right would reverse the words of the phrase.
+  String _headline(PendingApproval approval, AppLocalizations l10n) {
+    if (approval.kind != ApprovalKind.shiftSwap) return ltrIsolate(approval.headline);
+
+    return switch (approval.headline) {
+      'Swap' => l10n.swapTypeSwap,
+      'Offer' => l10n.swapTypeOffer,
+      'Pickup' => l10n.swapTypePickup,
+      _ => approval.headline,
+    };
   }
 
   String _waited(AppLocalizations l10n, DateTime requestedAt) {
