@@ -41,7 +41,7 @@ void main() {
   });
 
   group('reading a row from each queue', () {
-    String day(dynamic value) => '${value}'.split('-').last;
+    String day(dynamic value) => '$value'.split('-').last;
 
     test('leave carries the type and the span it covers', () {
       final row = PendingApproval.leave({

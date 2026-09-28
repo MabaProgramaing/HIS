@@ -378,6 +378,86 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get leaveTitle => 'My leave';
+
+  @override
+  String get leaveNew => 'Request leave';
+
+  @override
+  String get leaveNoRequests => 'No requests yet.';
+
+  @override
+  String get leaveType => 'Leave type';
+
+  @override
+  String leaveDaysCount(int days) {
+    return '$days days';
+  }
+
+  @override
+  String get leaveDates => 'Dates';
+
+  @override
+  String get leavePickDates => 'Pick the dates';
+
+  @override
+  String get leaveHalfDay => 'Half day';
+
+  @override
+  String get leaveReason => 'Reason (optional)';
+
+  @override
+  String get leaveSubmit => 'Send request';
+
+  @override
+  String get leaveSubmitted => 'Request sent.';
+
+  @override
+  String get leaveSubmitFailed => 'Could not send the request.';
+
+  @override
+  String get leaveCancelled => 'Request cancelled.';
+
+  @override
+  String get leaveCancelTitle => 'Cancel request';
+
+  @override
+  String get leaveCancelReason => 'Reason for cancelling (optional)';
+
+  @override
+  String get leaveStatusPending => 'Awaiting a decision';
+
+  @override
+  String get leaveStatusApproved => 'Approved';
+
+  @override
+  String get leaveStatusRejected => 'Rejected';
+
+  @override
+  String get leaveStatusCancelled => 'Cancelled';
+
+  @override
+  String get leaveNoWorkingDays =>
+      'The dates you picked contain no working days.';
+
+  @override
+  String get leaveInsufficientBalance =>
+      'Your balance does not cover this request.';
+
+  @override
+  String get leaveNoPolicy => 'No leave policy applies to this type for you.';
+
+  @override
+  String get leaveOnProbation => 'This type is not available during probation.';
+
+  @override
+  String get leaveCannotCancel => 'This request can no longer be cancelled.';
+
+  @override
+  String get leavePayrollLocked =>
+      'The payroll period is locked, so this request cannot be changed.';
+
+  @override
   String get openPool => 'Staffing pool eligibility';
 
   @override

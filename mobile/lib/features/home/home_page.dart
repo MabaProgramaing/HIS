@@ -9,6 +9,7 @@ import '../../core/auth/auth_controller.dart';
 import '../../core/config/locale_controller.dart';
 import '../../app/theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../leave/leave_page.dart';
 import 'ess_models.dart';
 import 'home_controller.dart';
 
@@ -252,45 +253,51 @@ class _LeaveBalanceCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
+    // The balance has been a number with nowhere to go for as long as this card has existed.
+    // Tapping it opens what it is for: what has already been asked, and asking again.
     return Card(
       margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l10n.leaveBalance, style: theme.textTheme.labelLarge),
-                  const SizedBox(height: 2),
-                  Text(
-                    balance?.leaveTypeName.isNotEmpty == true
-                        ? balance!.leaveTypeName
-                        : l10n.noLeaveBalance,
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                  ),
-                ],
-              ),
-            ),
-            if (balance != null)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(
-                    _days(balance!.remainingDays),
-                    style: theme.textTheme.displaySmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: theme.colorScheme.primary,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.go(LeavePage.path),
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l10n.leaveBalance, style: theme.textTheme.labelLarge),
+                    const SizedBox(height: 2),
+                    Text(
+                      balance?.leaveTypeName.isNotEmpty == true
+                          ? balance!.leaveTypeName
+                          : l10n.noLeaveBalance,
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(l10n.daysUnit, style: theme.textTheme.bodySmall),
-                ],
+                  ],
+                ),
               ),
-          ],
+              if (balance != null)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      _days(balance!.remainingDays),
+                      style: theme.textTheme.displaySmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(l10n.daysUnit, style: theme.textTheme.bodySmall),
+                  ],
+                ),
+            ],
+          ),
         ),
       ),
     );

@@ -134,12 +134,21 @@ class RosterEntry {
 }
 
 class LeaveBalance {
-  const LeaveBalance({required this.leaveTypeName, required this.remainingDays});
+  const LeaveBalance({
+    required this.leaveTypeId,
+    required this.leaveTypeName,
+    required this.remainingDays,
+  });
+
+  /// Carried so a balance can be matched to a leave type by identity rather than by name. Two
+  /// types can be renamed into each other; their ids cannot.
+  final String leaveTypeId;
 
   final String leaveTypeName;
   final double remainingDays;
 
   factory LeaveBalance.fromJson(Map<String, dynamic> json) => LeaveBalance(
+        leaveTypeId: '${json['leaveTypeId'] ?? ''}',
         leaveTypeName: (json['leaveTypeName'] as String?) ?? '',
         remainingDays: (json['remainingBalance'] as num?)?.toDouble() ?? 0,
       );

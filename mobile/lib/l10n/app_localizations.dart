@@ -704,6 +704,156 @@ abstract class AppLocalizations {
   /// **'تنتهي صلاحية {requirement} {days, plural, =0{اليوم} =1{غداً} =2{بعد يومين} few{بعد {days} أيام} many{بعد {days} يوماً} other{بعد {days} يوم}} — وبعدها تسقط الأهلية في هذا القسم.'**
   String poolWarningCompetency(String requirement, int days);
 
+  /// Title of the leave screen
+  ///
+  /// In ar, this message translates to:
+  /// **'إجازاتي'**
+  String get leaveTitle;
+
+  /// Button that opens the request form
+  ///
+  /// In ar, this message translates to:
+  /// **'طلب إجازة'**
+  String get leaveNew;
+
+  /// Shown when the employee has never asked for leave
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد طلبات بعد.'**
+  String get leaveNoRequests;
+
+  /// Label for the leave type picker
+  ///
+  /// In ar, this message translates to:
+  /// **'نوع الإجازة'**
+  String get leaveType;
+
+  /// How many working days a request was charged
+  ///
+  /// In ar, this message translates to:
+  /// **'{days, plural, zero{لا أيام} one{يوم واحد} two{يومان} few{{days} أيام} many{{days} يومًا} other{{days} يوم}}'**
+  String leaveDaysCount(int days);
+
+  /// Label for the date range
+  ///
+  /// In ar, this message translates to:
+  /// **'المدة'**
+  String get leaveDates;
+
+  /// Placeholder before a range is picked
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر التواريخ'**
+  String get leavePickDates;
+
+  /// Toggle for a half-day request
+  ///
+  /// In ar, this message translates to:
+  /// **'نصف يوم'**
+  String get leaveHalfDay;
+
+  /// Label for the free-text reason
+  ///
+  /// In ar, this message translates to:
+  /// **'السبب (اختياري)'**
+  String get leaveReason;
+
+  /// Submits the request
+  ///
+  /// In ar, this message translates to:
+  /// **'إرسال الطلب'**
+  String get leaveSubmit;
+
+  /// Confirmation after a successful submission
+  ///
+  /// In ar, this message translates to:
+  /// **'أُرسل الطلب.'**
+  String get leaveSubmitted;
+
+  /// Generic failure when the reason is unreadable
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر إرسال الطلب.'**
+  String get leaveSubmitFailed;
+
+  /// Confirmation after cancelling
+  ///
+  /// In ar, this message translates to:
+  /// **'أُلغي الطلب.'**
+  String get leaveCancelled;
+
+  /// Title of the cancel dialog
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء الطلب'**
+  String get leaveCancelTitle;
+
+  /// Label in the cancel dialog
+  ///
+  /// In ar, this message translates to:
+  /// **'سبب الإلغاء (اختياري)'**
+  String get leaveCancelReason;
+
+  /// Status chip
+  ///
+  /// In ar, this message translates to:
+  /// **'بانتظار القرار'**
+  String get leaveStatusPending;
+
+  /// Status chip
+  ///
+  /// In ar, this message translates to:
+  /// **'موافَق عليه'**
+  String get leaveStatusApproved;
+
+  /// Status chip
+  ///
+  /// In ar, this message translates to:
+  /// **'مرفوض'**
+  String get leaveStatusRejected;
+
+  /// Status chip
+  ///
+  /// In ar, this message translates to:
+  /// **'ملغى'**
+  String get leaveStatusCancelled;
+
+  /// Server refusal: the range is all weekend or holidays
+  ///
+  /// In ar, this message translates to:
+  /// **'المدة المختارة لا تتضمن أيام عمل.'**
+  String get leaveNoWorkingDays;
+
+  /// Server refusal: not enough balance
+  ///
+  /// In ar, this message translates to:
+  /// **'رصيدك لا يكفي لهذا الطلب.'**
+  String get leaveInsufficientBalance;
+
+  /// Server refusal: no policy matches
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد سياسة إجازات مطبَّقة على هذا النوع لحالتك.'**
+  String get leaveNoPolicy;
+
+  /// Server refusal: still on probation
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا النوع غير متاح خلال فترة التجربة.'**
+  String get leaveOnProbation;
+
+  /// Server refusal: too late to cancel
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يعد بالإمكان إلغاء هذا الطلب.'**
+  String get leaveCannotCancel;
+
+  /// Server refusal: payroll period locked
+  ///
+  /// In ar, this message translates to:
+  /// **'فترة الرواتب مقفلة، فلا يمكن تعديل هذا الطلب.'**
+  String get leavePayrollLocked;
+
   /// Home screen tile that opens the staffing pool screen
   ///
   /// In ar, this message translates to:

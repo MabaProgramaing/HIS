@@ -503,6 +503,111 @@
       }
     }
   },
+  "leaveTitle": "إجازاتي",
+  "@leaveTitle": {
+    "description": "Title of the leave screen"
+  },
+  "leaveNew": "طلب إجازة",
+  "@leaveNew": {
+    "description": "Button that opens the request form"
+  },
+  "leaveNoRequests": "لا توجد طلبات بعد.",
+  "@leaveNoRequests": {
+    "description": "Shown when the employee has never asked for leave"
+  },
+  "leaveType": "نوع الإجازة",
+  "@leaveType": {
+    "description": "Label for the leave type picker"
+  },
+  "leaveDaysCount": "{days, plural, zero{لا أيام} one{يوم واحد} two{يومان} few{{days} أيام} many{{days} يومًا} other{{days} يوم}}",
+  "@leaveDaysCount": {
+    "description": "How many working days a request was charged",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "leaveDates": "المدة",
+  "@leaveDates": {
+    "description": "Label for the date range"
+  },
+  "leavePickDates": "اختر التواريخ",
+  "@leavePickDates": {
+    "description": "Placeholder before a range is picked"
+  },
+  "leaveHalfDay": "نصف يوم",
+  "@leaveHalfDay": {
+    "description": "Toggle for a half-day request"
+  },
+  "leaveReason": "السبب (اختياري)",
+  "@leaveReason": {
+    "description": "Label for the free-text reason"
+  },
+  "leaveSubmit": "إرسال الطلب",
+  "@leaveSubmit": {
+    "description": "Submits the request"
+  },
+  "leaveSubmitted": "أُرسل الطلب.",
+  "@leaveSubmitted": {
+    "description": "Confirmation after a successful submission"
+  },
+  "leaveSubmitFailed": "تعذّر إرسال الطلب.",
+  "@leaveSubmitFailed": {
+    "description": "Generic failure when the reason is unreadable"
+  },
+  "leaveCancelled": "أُلغي الطلب.",
+  "@leaveCancelled": {
+    "description": "Confirmation after cancelling"
+  },
+  "leaveCancelTitle": "إلغاء الطلب",
+  "@leaveCancelTitle": {
+    "description": "Title of the cancel dialog"
+  },
+  "leaveCancelReason": "سبب الإلغاء (اختياري)",
+  "@leaveCancelReason": {
+    "description": "Label in the cancel dialog"
+  },
+  "leaveStatusPending": "بانتظار القرار",
+  "@leaveStatusPending": {
+    "description": "Status chip"
+  },
+  "leaveStatusApproved": "موافَق عليه",
+  "@leaveStatusApproved": {
+    "description": "Status chip"
+  },
+  "leaveStatusRejected": "مرفوض",
+  "@leaveStatusRejected": {
+    "description": "Status chip"
+  },
+  "leaveStatusCancelled": "ملغى",
+  "@leaveStatusCancelled": {
+    "description": "Status chip"
+  },
+  "leaveNoWorkingDays": "المدة المختارة لا تتضمن أيام عمل.",
+  "@leaveNoWorkingDays": {
+    "description": "Server refusal: the range is all weekend or holidays"
+  },
+  "leaveInsufficientBalance": "رصيدك لا يكفي لهذا الطلب.",
+  "@leaveInsufficientBalance": {
+    "description": "Server refusal: not enough balance"
+  },
+  "leaveNoPolicy": "لا توجد سياسة إجازات مطبَّقة على هذا النوع لحالتك.",
+  "@leaveNoPolicy": {
+    "description": "Server refusal: no policy matches"
+  },
+  "leaveOnProbation": "هذا النوع غير متاح خلال فترة التجربة.",
+  "@leaveOnProbation": {
+    "description": "Server refusal: still on probation"
+  },
+  "leaveCannotCancel": "لم يعد بالإمكان إلغاء هذا الطلب.",
+  "@leaveCannotCancel": {
+    "description": "Server refusal: too late to cancel"
+  },
+  "leavePayrollLocked": "فترة الرواتب مقفلة، فلا يمكن تعديل هذا الطلب.",
+  "@leavePayrollLocked": {
+    "description": "Server refusal: payroll period locked"
+  },
   "openPool": "أهلية مجمّع التغطية",
   "@openPool": {
     "description": "Home screen tile that opens the staffing pool screen"

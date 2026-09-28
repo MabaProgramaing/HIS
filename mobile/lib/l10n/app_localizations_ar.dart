@@ -379,6 +379,95 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get leaveTitle => 'إجازاتي';
+
+  @override
+  String get leaveNew => 'طلب إجازة';
+
+  @override
+  String get leaveNoRequests => 'لا توجد طلبات بعد.';
+
+  @override
+  String get leaveType => 'نوع الإجازة';
+
+  @override
+  String leaveDaysCount(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days يوم',
+      many: '$days يومًا',
+      few: '$days أيام',
+      two: 'يومان',
+      one: 'يوم واحد',
+      zero: 'لا أيام',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get leaveDates => 'المدة';
+
+  @override
+  String get leavePickDates => 'اختر التواريخ';
+
+  @override
+  String get leaveHalfDay => 'نصف يوم';
+
+  @override
+  String get leaveReason => 'السبب (اختياري)';
+
+  @override
+  String get leaveSubmit => 'إرسال الطلب';
+
+  @override
+  String get leaveSubmitted => 'أُرسل الطلب.';
+
+  @override
+  String get leaveSubmitFailed => 'تعذّر إرسال الطلب.';
+
+  @override
+  String get leaveCancelled => 'أُلغي الطلب.';
+
+  @override
+  String get leaveCancelTitle => 'إلغاء الطلب';
+
+  @override
+  String get leaveCancelReason => 'سبب الإلغاء (اختياري)';
+
+  @override
+  String get leaveStatusPending => 'بانتظار القرار';
+
+  @override
+  String get leaveStatusApproved => 'موافَق عليه';
+
+  @override
+  String get leaveStatusRejected => 'مرفوض';
+
+  @override
+  String get leaveStatusCancelled => 'ملغى';
+
+  @override
+  String get leaveNoWorkingDays => 'المدة المختارة لا تتضمن أيام عمل.';
+
+  @override
+  String get leaveInsufficientBalance => 'رصيدك لا يكفي لهذا الطلب.';
+
+  @override
+  String get leaveNoPolicy =>
+      'لا توجد سياسة إجازات مطبَّقة على هذا النوع لحالتك.';
+
+  @override
+  String get leaveOnProbation => 'هذا النوع غير متاح خلال فترة التجربة.';
+
+  @override
+  String get leaveCannotCancel => 'لم يعد بالإمكان إلغاء هذا الطلب.';
+
+  @override
+  String get leavePayrollLocked =>
+      'فترة الرواتب مقفلة، فلا يمكن تعديل هذا الطلب.';
+
+  @override
   String get openPool => 'أهلية مجمّع التغطية';
 
   @override

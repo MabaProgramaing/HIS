@@ -9,6 +9,7 @@ import '../features/approvals/approvals_page.dart';
 import '../features/attendance/attendance_page.dart';
 import '../features/employee/employee_page.dart';
 import '../features/home/splash_page.dart';
+import '../features/leave/leave_page.dart';
 import '../features/pools/pools_page.dart';
 import '../features/service_breaks/service_breaks_page.dart';
 import '../features/preferences/preferences_page.dart';
@@ -68,6 +69,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'employee',
             builder: (context, state) => const EmployeePage(),
+          ),
+          GoRoute(
+            path: 'leave',
+            builder: (context, state) => const LeavePage(),
           ),
           GoRoute(
             path: 'staffing-pool',
