@@ -510,6 +510,63 @@ class AppLocalizationsAr extends AppLocalizations {
   String get claimNoLongerOpen => 'لم تعد هذه المناوبة مفتوحة.';
 
   @override
+  String get myAttendanceTitle => 'حضوري';
+
+  @override
+  String get myAttendanceTile => 'حضوري';
+
+  @override
+  String get myAttendanceSubtitle => 'آخر سبعة أيام، وطلب تصحيح';
+
+  @override
+  String get myAttendanceEmpty => 'لا توجد أيام مسجَّلة في آخر أسبوع.';
+
+  @override
+  String get correctionAsk => 'اطلب تصحيحًا';
+
+  @override
+  String get correctionTitle => 'طلب تصحيح';
+
+  @override
+  String get correctionKind => 'ما الذي يحتاج تصحيحًا';
+
+  @override
+  String get correctionMissingPunch => 'بصمة ناقصة';
+
+  @override
+  String get correctionTimeWrong => 'وقت مسجَّل خطأ';
+
+  @override
+  String get correctionWholeDay => 'اليوم كله غير مسجَّل';
+
+  @override
+  String get correctionCheckIn => 'وقت الحضور';
+
+  @override
+  String get correctionCheckOut => 'وقت الانصراف';
+
+  @override
+  String get correctionUnset => 'بلا تغيير';
+
+  @override
+  String get correctionReason => 'ماذا حصل؟';
+
+  @override
+  String get correctionSend => 'أرسل الطلب';
+
+  @override
+  String get correctionSent => 'انتقل الطلب إلى مسؤولك.';
+
+  @override
+  String get correctionFailed => 'تعذّر إرسال الطلب.';
+
+  @override
+  String get correctionNeedsTime => 'حدِّد وقت الحضور أو الانصراف.';
+
+  @override
+  String get correctionPending => 'تصحيح قيد الدراسة';
+
+  @override
   String get openPool => 'أهلية مجمّع التغطية';
 
   @override

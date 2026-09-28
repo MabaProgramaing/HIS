@@ -930,6 +930,39 @@ async function main() {
     });
   }
 
+  // A day the recalculation could not close: a check-in and no check-out. This is what an
+  // attendance correction is for, and without one the employee's own attendance screen has
+  // nothing on it worth asking about.
+  // Two of them, because a correction request is terminal: once a day has been queried the card
+  // stops offering the button, and a screen seeded with exactly one has nothing to try twice.
+  console.log('[8h] Two days with a punch missing, for the manager herself');
+  const missingDays = [daysFromNow(-1), daysFromNow(-2)];
+  const ownAssignments = await call('GET', `hr/employee-shift-assignments?employeeId=${employeeId}`);
+  if (rows(ownAssignments.payload).length === 0) {
+    await attempt('standing shift assigned', 'POST', 'hr/employee-shift-assignments', {
+      employeeId, shiftId, effectiveFrom: daysFromNow(-60),
+    });
+  }
+
+  for (const missingDay of missingDays) {
+    const ownDay = await call('GET', `hr/attendance?employeeId=${employeeId}&dateFrom=${missingDay}&dateTo=${missingDay}`);
+    if (rows(ownDay.payload).length > 0) {
+      console.log(`  = ${missingDay} is already on record`);
+      continue;
+    }
+
+    await attempt(`CheckIn on ${missingDay}, and no CheckOut`, 'POST', 'hr/raw-attendance/manual', {
+      employeeId,
+      punchTimestamp: `${missingDay}T07:05:00+00:00`,
+      punchType: 'CheckIn',
+      source: 'Manual',
+      location: 'Seeded',
+    });
+    await attempt('attendance recalculated', 'POST', 'hr/attendance/recalculate', {
+      employeeId, dateFrom: missingDay, dateTo: missingDay,
+    });
+  }
+
   console.log('\n[9] What the employee can now see');
   const checks = [
     ['profile', 'hr/ess/profile'],
@@ -947,6 +980,7 @@ async function main() {
     ['swap approvals', 'hr/mss/approvals/shift-swap'],
     ['leave types', 'hr/ess/lookups/leave-types'],
     ['my leave requests', 'hr/ess/leave-requests'],
+    ['my attendance', `hr/ess/attendance?dateFrom=${daysFromNow(-7)}&dateTo=${daysFromNow(0)}`],
     ['pool eligibility', `hr/staffing-pools/${poolId}/eligible-for-department/${erUnitId}`],
     ['team attendance', `hr/mss/team/attendance?dateFrom=${daysFromNow(-7)}&dateTo=${daysFromNow(0)}`],
     ['onboarding', `hr/onboarding?employeeId=${reportId}`],

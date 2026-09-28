@@ -158,17 +158,7 @@ class _DayCard extends StatelessWidget {
   }
 
   String _punches(BuildContext context, String language) {
-    final l10n = AppLocalizations.of(context)!;
-    final format = DateFormat.Hm(language);
-    final inAt = day.checkIn, outAt = day.checkOut;
-
-    final range = inAt == null && outAt == null
-        ? l10n.attendanceNoPunches
-        : ltrIsolate(
-            '${inAt == null ? '—' : westernDigits(format.format(inAt.toLocal()))}'
-            ' — '
-            '${outAt == null ? '—' : westernDigits(format.format(outAt.toLocal()))}');
-
+    final range = punchRange(day, language, AppLocalizations.of(context)!);
     final shift = day.shiftName;
     return shift == null || shift.isEmpty ? range : '$range · ${ltrIsolate(shift)}';
   }

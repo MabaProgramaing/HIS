@@ -7,6 +7,7 @@ import '../features/auth/login_page.dart';
 import '../features/home/home_page.dart';
 import '../features/approvals/approvals_page.dart';
 import '../features/attendance/attendance_page.dart';
+import '../features/attendance/my_attendance_page.dart';
 import '../features/employee/employee_page.dart';
 import '../features/home/splash_page.dart';
 import '../features/leave/leave_page.dart';
@@ -74,6 +75,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'leave',
             builder: (context, state) => const LeavePage(),
+          ),
+          GoRoute(
+            path: 'my-attendance',
+            builder: (context, state) => const MyAttendancePage(),
           ),
           GoRoute(
             path: 'open-shifts',

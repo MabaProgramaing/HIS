@@ -932,6 +932,120 @@ abstract class AppLocalizations {
   /// **'لم تعد هذه المناوبة مفتوحة.'**
   String get claimNoLongerOpen;
 
+  /// Title of the employee's own attendance screen
+  ///
+  /// In ar, this message translates to:
+  /// **'حضوري'**
+  String get myAttendanceTitle;
+
+  /// Home tile that opens it
+  ///
+  /// In ar, this message translates to:
+  /// **'حضوري'**
+  String get myAttendanceTile;
+
+  /// Subtitle on the home tile
+  ///
+  /// In ar, this message translates to:
+  /// **'آخر سبعة أيام، وطلب تصحيح'**
+  String get myAttendanceSubtitle;
+
+  /// Shown when the week has no records
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد أيام مسجَّلة في آخر أسبوع.'**
+  String get myAttendanceEmpty;
+
+  /// Opens the correction form for a day
+  ///
+  /// In ar, this message translates to:
+  /// **'اطلب تصحيحًا'**
+  String get correctionAsk;
+
+  /// Title of the correction sheet
+  ///
+  /// In ar, this message translates to:
+  /// **'طلب تصحيح'**
+  String get correctionTitle;
+
+  /// Label for the kind picker
+  ///
+  /// In ar, this message translates to:
+  /// **'ما الذي يحتاج تصحيحًا'**
+  String get correctionKind;
+
+  /// A punch never registered
+  ///
+  /// In ar, this message translates to:
+  /// **'بصمة ناقصة'**
+  String get correctionMissingPunch;
+
+  /// A recorded time is wrong
+  ///
+  /// In ar, this message translates to:
+  /// **'وقت مسجَّل خطأ'**
+  String get correctionTimeWrong;
+
+  /// Nothing was recorded at all
+  ///
+  /// In ar, this message translates to:
+  /// **'اليوم كله غير مسجَّل'**
+  String get correctionWholeDay;
+
+  /// Requested check-in time
+  ///
+  /// In ar, this message translates to:
+  /// **'وقت الحضور'**
+  String get correctionCheckIn;
+
+  /// Requested check-out time
+  ///
+  /// In ar, this message translates to:
+  /// **'وقت الانصراف'**
+  String get correctionCheckOut;
+
+  /// Shown on a time button that has not been set
+  ///
+  /// In ar, this message translates to:
+  /// **'بلا تغيير'**
+  String get correctionUnset;
+
+  /// Required free-text explanation
+  ///
+  /// In ar, this message translates to:
+  /// **'ماذا حصل؟'**
+  String get correctionReason;
+
+  /// Submits the correction
+  ///
+  /// In ar, this message translates to:
+  /// **'أرسل الطلب'**
+  String get correctionSend;
+
+  /// Confirmation
+  ///
+  /// In ar, this message translates to:
+  /// **'انتقل الطلب إلى مسؤولك.'**
+  String get correctionSent;
+
+  /// Generic failure
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر إرسال الطلب.'**
+  String get correctionFailed;
+
+  /// Neither time was set
+  ///
+  /// In ar, this message translates to:
+  /// **'حدِّد وقت الحضور أو الانصراف.'**
+  String get correctionNeedsTime;
+
+  /// Chip on a day with a pending correction
+  ///
+  /// In ar, this message translates to:
+  /// **'تصحيح قيد الدراسة'**
+  String get correctionPending;
+
   /// Home screen tile that opens the staffing pool screen
   ///
   /// In ar, this message translates to:

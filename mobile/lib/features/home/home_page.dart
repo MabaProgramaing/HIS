@@ -10,6 +10,7 @@ import '../../core/config/locale_controller.dart';
 import '../../app/theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../leave/leave_page.dart';
+import '../attendance/my_attendance_page.dart';
 import '../open_shifts/open_shifts_page.dart';
 import 'ess_models.dart';
 import 'home_controller.dart';
@@ -126,6 +127,11 @@ class _HomeBody extends StatelessWidget {
           const SizedBox(height: 12),
           _OpenShiftsTile(count: data.openShiftCount),
         ],
+        const SizedBox(height: 12),
+        // Not a repeat of the navigation bar's "attendance": that one is the manager's view of
+        // their team, and this is the employee's own week -- the only place they can say the
+        // system got a day wrong. A manager needs both, and neither answers the other.
+        _MyAttendanceTile(),
         const SizedBox(height: 12),
         if (!data.managesATeam) _PreferencesTile(submitted: data.preferencesOnFile),
         // What is in the navigation bar is not repeated here -- nothing should have two doors on
@@ -403,6 +409,24 @@ class _ManagerTile extends StatelessWidget {
           onTap: () => context.go(route),
         ),
       );
+}
+
+class _MyAttendanceTile extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        leading: const Icon(Icons.fact_check_outlined),
+        title: Text(l10n.myAttendanceTile),
+        subtitle: Text(l10n.myAttendanceSubtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => context.go(MyAttendancePage.path),
+      ),
+    );
+  }
 }
 
 class _OpenShiftsTile extends StatelessWidget {

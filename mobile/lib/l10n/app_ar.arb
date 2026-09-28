@@ -665,6 +665,82 @@
   "@claimNoLongerOpen": {
     "description": "Refusal: somebody else took it"
   },
+  "myAttendanceTitle": "حضوري",
+  "@myAttendanceTitle": {
+    "description": "Title of the employee's own attendance screen"
+  },
+  "myAttendanceTile": "حضوري",
+  "@myAttendanceTile": {
+    "description": "Home tile that opens it"
+  },
+  "myAttendanceSubtitle": "آخر سبعة أيام، وطلب تصحيح",
+  "@myAttendanceSubtitle": {
+    "description": "Subtitle on the home tile"
+  },
+  "myAttendanceEmpty": "لا توجد أيام مسجَّلة في آخر أسبوع.",
+  "@myAttendanceEmpty": {
+    "description": "Shown when the week has no records"
+  },
+  "correctionAsk": "اطلب تصحيحًا",
+  "@correctionAsk": {
+    "description": "Opens the correction form for a day"
+  },
+  "correctionTitle": "طلب تصحيح",
+  "@correctionTitle": {
+    "description": "Title of the correction sheet"
+  },
+  "correctionKind": "ما الذي يحتاج تصحيحًا",
+  "@correctionKind": {
+    "description": "Label for the kind picker"
+  },
+  "correctionMissingPunch": "بصمة ناقصة",
+  "@correctionMissingPunch": {
+    "description": "A punch never registered"
+  },
+  "correctionTimeWrong": "وقت مسجَّل خطأ",
+  "@correctionTimeWrong": {
+    "description": "A recorded time is wrong"
+  },
+  "correctionWholeDay": "اليوم كله غير مسجَّل",
+  "@correctionWholeDay": {
+    "description": "Nothing was recorded at all"
+  },
+  "correctionCheckIn": "وقت الحضور",
+  "@correctionCheckIn": {
+    "description": "Requested check-in time"
+  },
+  "correctionCheckOut": "وقت الانصراف",
+  "@correctionCheckOut": {
+    "description": "Requested check-out time"
+  },
+  "correctionUnset": "بلا تغيير",
+  "@correctionUnset": {
+    "description": "Shown on a time button that has not been set"
+  },
+  "correctionReason": "ماذا حصل؟",
+  "@correctionReason": {
+    "description": "Required free-text explanation"
+  },
+  "correctionSend": "أرسل الطلب",
+  "@correctionSend": {
+    "description": "Submits the correction"
+  },
+  "correctionSent": "انتقل الطلب إلى مسؤولك.",
+  "@correctionSent": {
+    "description": "Confirmation"
+  },
+  "correctionFailed": "تعذّر إرسال الطلب.",
+  "@correctionFailed": {
+    "description": "Generic failure"
+  },
+  "correctionNeedsTime": "حدِّد وقت الحضور أو الانصراف.",
+  "@correctionNeedsTime": {
+    "description": "Neither time was set"
+  },
+  "correctionPending": "تصحيح قيد الدراسة",
+  "@correctionPending": {
+    "description": "Chip on a day with a pending correction"
+  },
   "openPool": "أهلية مجمّع التغطية",
   "@openPool": {
     "description": "Home screen tile that opens the staffing pool screen"

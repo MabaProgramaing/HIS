@@ -500,6 +500,64 @@ class AppLocalizationsEn extends AppLocalizations {
   String get claimNoLongerOpen => 'This shift is no longer open.';
 
   @override
+  String get myAttendanceTitle => 'My attendance';
+
+  @override
+  String get myAttendanceTile => 'My attendance';
+
+  @override
+  String get myAttendanceSubtitle =>
+      'The last seven days, and asking for a fix';
+
+  @override
+  String get myAttendanceEmpty => 'Nothing recorded in the last week.';
+
+  @override
+  String get correctionAsk => 'Ask for a correction';
+
+  @override
+  String get correctionTitle => 'Correction request';
+
+  @override
+  String get correctionKind => 'What needs correcting';
+
+  @override
+  String get correctionMissingPunch => 'A punch is missing';
+
+  @override
+  String get correctionTimeWrong => 'A recorded time is wrong';
+
+  @override
+  String get correctionWholeDay => 'The whole day is missing';
+
+  @override
+  String get correctionCheckIn => 'Check-in time';
+
+  @override
+  String get correctionCheckOut => 'Check-out time';
+
+  @override
+  String get correctionUnset => 'Unchanged';
+
+  @override
+  String get correctionReason => 'What happened?';
+
+  @override
+  String get correctionSend => 'Send request';
+
+  @override
+  String get correctionSent => 'Sent to your manager.';
+
+  @override
+  String get correctionFailed => 'Could not send the request.';
+
+  @override
+  String get correctionNeedsTime => 'Set a check-in or a check-out time.';
+
+  @override
+  String get correctionPending => 'Correction pending';
+
+  @override
   String get openPool => 'Staffing pool eligibility';
 
   @override
