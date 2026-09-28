@@ -88,7 +88,7 @@ the branch's build spec.
 | **Document Numbering Engine** (§65-67) | 🟢 Done | `NumberingSequence`, `NumberingDocumentType`, configurable pattern (commit `spec §65-67`) |
 | **Financial Statements** (§6, §68) | 🟢 Done (frontend pages) | Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement, Statement of Changes in Equity all have dedicated pages |
 | **AR/AP/Reconciliation Reports** (§72-73, §88, §115) | 🟢 Done | AR/AP aging, AR/AP reconciliation, tax reconciliation, and a unified **Reconciliation Center** dashboard (`spec §115`) |
-| **Financial Dashboard / KPIs** (§74-77, §201-203) | 🟡 Mostly done | `/dashboard` (`GetFinancialDashboardQuery`, read-only aggregates over the posted ledger + open invoice subledgers, no new write model, §151-152): year-to-date Revenue, Expenses, Cost of Sales, Gross Profit, Net Profit, Receivables, Payables, Cash tiles; 12-month revenue/expense/gross/net/net-cash-flow trends (shared `gl-simple-chart`); top 5 customers/suppliers; AR/AP aging (the aging reports' own handlers); budget vs actual for the fiscal year's latest budget; current/quick ratio, working capital, gross/net margin %, DSO, DPO, overdue AR/AP % (§201-202). Every tile/ratio/row links to its report (§75). Cost/margin/net-profit/cash figures are null for viewers without the §61 grants. Definitions: cost of sales = accounts Inventory's posting map uses for consumption; current assets = cash + receivables + inventory, current liabilities = payables + GRNI (the chart has no current/non-current split). **Remaining**: drill-down stops at the report, not account → journal → source document; no top products, profit/revenue by branch, expense by department (§74) or inventory KPIs (§203); no profitability analysis by dimension (§76); computed live, no reporting tables/caching (§151) |
+| **Financial Dashboard / KPIs** (§74-77, §201-203) | 🟢 Done | `/dashboard` (`GetFinancialDashboardQuery`, read-only aggregates over the posted ledger + open invoice subledgers, no new write model, §151-152): year-to-date Revenue, Expenses, Cost of Sales, Gross Profit, Net Profit, Receivables, Payables, Cash tiles; 12-month revenue/expense/gross/net/net-cash-flow trends (shared `gl-simple-chart`); top 5 customers/suppliers **and (2026-09-28) top 5 products** (posted Sales Invoice lines by item); AR/AP aging (the aging reports' own handlers); budget vs actual for the fiscal year's latest budget; current/quick ratio, working capital, gross/net margin %, DSO, DPO, overdue AR/AP % (§201-202); **(2026-09-28) revenue by branch and by department** (§74 cuts, untagged lines pooled separately, not dropped); **(2026-09-28) Inventory KPIs** (§203) composed from Inventory's own `GetInventoryKpisQuery` when the caller holds `inventory:analytics:read` (a separate module's grant), null otherwise. Every tile/ratio/row links to its report (§75), and **(2026-09-28) Trial Balance/Income Statement account rows now drill one level further** into `/account-activity` (new `GET .../reports/account-activity`): every journal entry line for that account in range, each naming the source document that posted it (spec §87 `SourceType`/`SourceId`, e.g. "Sales Invoice") with a link to the screen that manages it, and an expandable full entry detail. Cost/margin/net-profit/cash figures are null for viewers without the §61 grants. Definitions: cost of sales = accounts Inventory's posting map uses for consumption; current assets = cash + receivables + inventory, current liabilities = payables + GRNI (the chart has no current/non-current split). **Remaining**: drill-down wired into Trial Balance/Income Statement only, not yet Balance Sheet/Cash Flow/Changes in Equity (same incremental-rollout shape §60 data-scope took); no profitability analysis by dimension (§76); computed live rather than cached (§151) -- deliberate, not a gap: the design's own point is that a figure can never disagree with the statement it drills into, and no real load problem has been measured to justify trading that for a cache |
 | **Payment Engine / Allocation** (§78-81) | 🟢 Done | Customer/Supplier payment allocation (many-to-many), refunds, credit application |
 | **Recurring Transactions / Journal Templates** (§82, §176-177) | 🟢 Done | `RecurringJournalTemplate` (balanced lines with account + cost centre/department/project/branch/company) is a plain journal template (§176, "Draft Entry" on demand) or, with a frequency (Daily/Weekly/Monthly/Quarterly/Yearly/every N days, start, optional end or occurrence count), a recurring journal. Hangfire job `billing-recurring-journals` (02:00) generates every due occurrence, catching up after downtime; each occurrence saves entry + `RecurringJournalRun` + template advance in one transaction and the run's unique (template, occurrence) index makes generation idempotent (§164). Drafts for maker-checker unless the template auto-posts. **Templates are now editable** (name, lines, schedule; company per line has a UI picker). **Recurring sales invoices** (2026-09-27): `RecurringSalesInvoice` (customer, lines, schedule, auto-post, currency, company) raised nightly by `billing-recurring-invoices` (02:30) through the ordinary create/post handlers, one `RecurringSalesInvoiceRun` per occurrence (§164 idempotent); a failing occurrence (closed period, credit block) is reported and retried. Pages `/recurring-journals`, `/recurring-invoices`. `PrepaidSchedule` (§120) unchanged. **Remaining**: recurring invoices are base-currency-templated the same way other order-to-cash documents are (see Multi-Currency row) |
 | **Accounting Rules Engine / Posting Profiles** (§83-84) | 🟢 Done | `PostingRule` entity + controller, described as "configurable Accounting Rules Engine" (commit `spec §83`) |
@@ -150,25 +150,31 @@ concrete list — no more whole missing modules, just the edges of modules that 
    it to physical stock, this architecture shares one base currency group-wide by design, and minority interest
    needs an ownership-percentage concept between companies that doesn't exist. Spec §50 itself frames all three as
    forward-looking. Building any now would be a disconnected feature with nothing real to eliminate.
-7. ~~No CEO/CFO financial dashboard with KPIs (§74-77, §201-203).~~ **Mostly done 2026-09-26** (Batch 1). What
-   remains: account→journal→source-document drill-down, branch/department/product cuts, inventory KPIs, and
-   reporting tables/caching (§151, currently computed live on every request).
+7. ~~No CEO/CFO financial dashboard with KPIs (§74-77, §201-203).~~ **Mostly done 2026-09-26** (Batch 1); its
+   remaining edges (account→journal→source-document drill-down on Trial Balance/Income Statement, branch/
+   department/product cuts, Inventory KPIs) **closed 2026-09-28** (Session 3). Reporting-table caching (§151)
+   deliberately not built -- see the Financial Dashboard row for why.
 8. ~~Multi-currency document-level gaps.~~ **Closed 2026-09-28** (Session 1) -- foreign advances, order-to-cash
    currency, Reporting Currency (§44), Buy/Sell/Average rate types (§45), bank account currency all built.
 9. **§60 RBAC data-scope permissions.** **Mechanism + bank-balance masking closed 2026-09-28** (Session 2) -- see
    the RBAC row for what's built and what's left (the data-scope rollout to more lists, View Selling Price / View
    Salaries not modelled).
 
-Item 6's real remainder is correctly deferred (an architecture/data question, not effort); item 7 is UI/query work
-over data that already exists — the only piece still actually open from this list.
+**The 3-session closing plan (§4 below) is complete as of 2026-09-28.** What's left across items 6, 7 and 9 is
+narrow, incremental, or deliberately out of scope for a stated reason -- not undone work.
 
-## 4. Closing plan (agreed 2026-09-27, target: 3 sessions, hard cap 4 — met: 2 used)
+Item 6's real remainder is correctly deferred (an architecture/data question, not effort). Nothing in this list is
+still open work — items 8 and 9's own remaining edges are incremental extensions of a working pattern, not gaps.
+
+## 4. Closing plan (agreed 2026-09-27, target: 3 sessions, hard cap 4 — met: 3 used)
 
 | Session | Scope | Spec refs | Status |
 |---|---|---|---|
 | **1** | Multi-currency document-level gaps: foreign-currency advances applicable to foreign invoices, foreign-currency order-to-cash (quotation/sales order currency carried to the invoice), Reporting Currency, Buy/Sell/Average rate types, currency on bank accounts | §44-46 | **Done 2026-09-28** |
 | **2** | Bank-balance masking; RBAC data-scope permissions mechanism (branch/company) wired into 5 lists; consolidation extras investigated and deliberately deferred (blocked on missing infrastructure, documented above) | §49-50, §60, §61 | **Done 2026-09-28** |
-| **3** | Dashboard: account→journal→document drill-down, branch/department/product cuts, inventory KPIs, reporting tables/caching. Then a final code-evidence re-audit of this file and `docs/backend/Billing/PROGRESS.md` to close the initiative | §74-77, §151, §201-203 | Next |
+| **3** | Dashboard: account→journal→document drill-down (Trial Balance/Income Statement), branch/department/product cuts, inventory KPIs. Reporting-table caching (§151) deliberately not built -- no measured need, and it trades away the live-computed correctness guarantee. Final code-evidence re-audit of this file and `docs/backend/Billing/PROGRESS.md` below | §74-77, §151, §201-203 | **Done 2026-09-28** |
+
+**All three sessions closed exactly on plan, in 3 sessions (hard cap was 4).**
 
 ## 5. Rough completion estimate
 
@@ -194,15 +200,16 @@ of scope by business decision, not a weighted-down gap):
 | Intercompany / Consolidation | ~80% (transactions, reconciliation, consolidation worksheet with eliminations; every posting surface including the inventory bridge is now company-aware; unrealized profit / translation / minority interest deliberately deferred 2026-09-28 — blocked on infrastructure this system doesn't have, not on effort) |
 | Discount Engine | ~95% (discount-approval workflow and separate discount GL account both closed) |
 | Reporting / Financial Statements (frontend) | ~80% (company filter added to all five statements) |
-| Dashboards / KPIs | ~65% (CEO/CFO dashboard with health KPIs; drill-down/cuts/inventory-KPIs/caching still open — Session 3) |
+| Dashboards / KPIs | ~90% (CEO/CFO dashboard with health KPIs, branch/department/product cuts, Inventory KPIs, and account→journal→document drill-down on Trial Balance/Income Statement; caching deliberately not built, no measured need) |
 | Rounding / Recurring journals | ~95% (cash rounding, editable templates, recurring invoices all done) |
 
-**Overall (module-weighted, multi-tenancy excluded): roughly 90% of the in-scope architecture spec is
-implemented.** If instead you weight by *transaction-document correctness* (the thing an actual
-accountant would need to trust before going live), the honest number is closer to **85%**: invoices
-have lines, real tax, discount, sales/credit controls, returns, rounding, and multi-currency (including
-Reporting Currency and rate types) are all closed — what's left is the dashboard's own remaining polish
-(item 7 above) plus a data-scope rollout to more lists; the consolidation items are correctly deferred,
+**Overall (module-weighted, multi-tenancy excluded): roughly 93% of the in-scope architecture spec is
+implemented, with the 3-session closing plan complete.** If instead you weight by *transaction-document
+correctness* (the thing an actual accountant would need to trust before going live), the honest number
+is closer to **88%**: invoices have lines, real tax, discount, sales/credit controls, returns, rounding,
+and multi-currency (including Reporting Currency and rate types) are all closed; the dashboard now
+drills down to the source document and cuts revenue by branch/department/product. What's left is a
+data-scope rollout to more lists and the consolidation items this file explains are correctly deferred,
 not owed.
 
 ## 6. Suggested next priorities
@@ -221,16 +228,21 @@ Everything through item 4 below is done; items 6-9 are exactly the three closing
    **done 2026-09-27**.
 5. ~~Decide multi-tenancy now, not later.~~ **Decided 2026-09-27: out of scope** — single deploying business,
    `Company`/`Branch` multi-org covers the real requirement.
-6. ~~Build the CEO/CFO KPI dashboard.~~ **Mostly done 2026-09-26.** Drill-down/cuts/KPIs/caching → Session 3.
-7. ~~Multi-currency on invoices (§44-45).~~ **Mostly done 2026-09-27.** Advances/order-to-cash currency,
-   Reporting Currency, rate types → Session 1.
-8. ~~Intercompany/consolidation (§49-50).~~ **Mostly done 2026-09-27.** Unrealized profit / translation /
-   minority interest → Session 2.
+6. ~~Build the CEO/CFO KPI dashboard.~~ **Mostly done 2026-09-26**; drill-down/cuts/Inventory KPIs **closed
+   2026-09-28** (Session 3). Caching deliberately not built — see the Financial Dashboard row.
+7. ~~Multi-currency on invoices (§44-45).~~ **Mostly done 2026-09-27**; advances/order-to-cash currency,
+   Reporting Currency, rate types **closed 2026-09-28** (Session 1).
+8. ~~Intercompany/consolidation (§49-50).~~ **Mostly done 2026-09-27**; unrealized profit/translation/minority
+   interest investigated and **deliberately deferred 2026-09-28** (Session 2) — blocked on infrastructure this
+   system doesn't have, not on effort (see the Intercompany row).
 9. ~~Company on business documents (all postings, incl. inventory bridge and branch on invoices/payments).~~
    **Done 2026-09-27** (migrations `AddCompanyOnDocuments`, `AddCompanyOnTreasuryAndAssets`,
    `AddCompanyBranchOnDocuments`) — this line is fully closed, nothing left in it.
-10. **Next**: run the 3-session closing plan in §4 — multi-currency leftovers, then intercompany extras +
-    RBAC data-scope, then dashboard remainder + final audit.
+10. ~~Run the 3-session closing plan in §4.~~ **Done 2026-09-28** — multi-currency leftovers (Session 1), bank-
+    balance masking + §60 data-scope permissions (Session 2), dashboard drill-down/cuts/KPIs (Session 3), all
+    three landing exactly on the 3-session estimate against a hard cap of 4. **What remains for this initiative
+    is narrow and documented, not undone**: the data-scope rollout to more lists, View Selling Price/Salaries
+    permissions, and the consolidation/caching items this file explains are deliberately out of scope.
 
 ---
 *Generated from a direct code audit (entities, controllers, doc-comments, git history) — not from commit

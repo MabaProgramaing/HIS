@@ -1,6 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { BillingExportService } from '../shared/billing-export.service';
 import { Company, CompanyService } from '../shared/company.service';
@@ -18,7 +19,7 @@ import { TrialBalanceService } from './trial-balance.service';
 @Component({
   selector: 'his-billing-trial-balance-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, BillingNavComponent, ButtonModule, DecimalPipe, FormsModule, CardModule, SelectModule, TableModule, TagModule],
+  imports: [AppShellLayoutComponent, BillingNavComponent, ButtonModule, DecimalPipe, FormsModule, RouterLink, CardModule, SelectModule, TableModule, TagModule],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -82,7 +83,7 @@ import { TrialBalanceService } from './trial-balance.service';
                   </tr>
                 </ng-template>
                 <ng-template #body let-line>
-                  <tr>
+                  <tr class="tb-page__account-row" routerLink="/account-activity" [queryParams]="activityParams(line.accountId)">
                     <td class="tb-page__code">{{ line.accountCode }}</td>
                     <td>{{ line.accountName }}</td>
                     <td>{{ line.accountType }}</td>
@@ -134,6 +135,19 @@ export class TrialBalancePage {
   protected readonly companies = signal<Company[]>([]);
   protected readonly trialBalance = signal<TrialBalance | null>(null);
   protected readonly loading = signal(false);
+
+  /** Since-inception "from" for the account-activity drill-down (spec §75) -- this report's own scope --
+   * through the selected period's own end date. */
+  protected activityParams(accountId: string): Record<string, string> {
+    const to = this.fiscalPeriods().find((p) => p.id === this.selectedFiscalPeriodId())?.endDate ?? '';
+    const params: Record<string, string> = { accountId, from: '1900-01-01', to };
+
+    if (this.companyId()) {
+      params['companyId'] = this.companyId()!;
+    }
+
+    return params;
+  }
 
   protected readonly isBalanced = computed(() => {
     const tb = this.trialBalance();

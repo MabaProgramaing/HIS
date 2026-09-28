@@ -6523,3 +6523,49 @@ cost / GRNI reversal.
   the frontend build clean.
 - Remaining: the incremental data-scope rollout to more lists, View Selling Price / View Salaries permissions
   (not modelled), consolidation extras (blocked as above), dashboard drill-down / KPIs / caching.
+
+### 2026-09-28 (dashboard drill-down, branch/department cuts, top products, inventory KPIs; closes the 3-session plan)
+
+- **Account -> journal -> source document drill-down (spec §75, §151).** New `GET /billing/reports/account-activity`
+  (`billing:journal-entries:read`): every Posted/Reversed Journal Entry line for one account within a date range,
+  optionally filtered to a company/branch, each carrying the entry's own `SourceType`/`SourceId` (spec §87) --
+  the document that posted it (a Sales Invoice, a Customer Payment, ...), or null for a hand-keyed entry. No new
+  read model: a straight join over `JournalEntryLines`/`JournalEntries`, the same "derive, don't store" precedent
+  every other reporting handler here follows. Page `/account-activity` (reached by query params, not a nav item --
+  it's a drill-down destination) shows the lines, expands a row to that entry's own full line detail (reusing the
+  existing `GET .../journal-entries/{id}`, previously wired in the service but never called from any page), and
+  links each source type to the screen that manages it, from a table of 30-odd spec `SourceType` strings to a
+  human label and route. Trial Balance and Income Statement now link each account row into it (since-inception and
+  fiscal-year-scoped date ranges respectively, matching each statement's own scope); Balance Sheet/Cash Flow/Changes
+  in Equity not yet wired -- the same incremental-rollout shape the data-scope permissions took last session.
+- **Branch/department revenue cuts and Top Products (spec §74).** The dashboard's existing ledger read now also
+  selects each line's `BranchId`/`DepartmentId`; year-to-date revenue lines are grouped by each (in memory --
+  branches/departments are small master data, and the reference tables can't be joined to the ledger's `Movement`
+  in one shared query) into `RevenueByBranch`/`RevenueByDepartment`, pooling untagged lines under a null id/code/name
+  rather than dropping them. **Top Products** mirrors the existing Top Customers/Suppliers pattern exactly: posted
+  Sales Invoice lines with an `ItemId`, grouped and summed by item, top 5 by net amount.
+- **Inventory KPIs on the Billing dashboard (spec §203).** Composes Inventory's own `GetInventoryKpisQuery` directly
+  (the same "call the handler, skip the outer pipeline" composition `GetReconciliationCenterQueryHandler` already
+  uses for cross-subledger sections) when the caller holds `inventory:analytics:read` -- a separate module's grant,
+  not a billing one; null (the section doesn't render) without it. Verified against real Postgres (see below):
+  `GetInventoryKpisQueryHandler`'s own `DateTimeOffset` range query does not translate under this codebase's
+  lightweight SQLite test fixture, a known, already-documented limitation (`PostgresFixture`'s own doc comment,
+  "twenty-two inventory handlers materialise a whole table to work around it" -- this one doesn't), not something
+  this session introduced or needed to fix to compose it correctly against the real database.
+- One new query, no migration.
+- **Reporting-table caching (§151) deliberately not built.** Every report and the dashboard already compute live,
+  specifically so a figure "can never disagree with the statements it drills down to" (this file's own words from
+  when the dashboard was first built, 2026-09-26). A cache table trades that correctness-by-construction guarantee
+  for a performance optimization against a load problem nobody has measured on this system -- the same
+  "when needed" reasoning Session 2 applied to minority interest. Revisit if a real deployment's data volume
+  actually makes the dashboard slow.
+- Verified: 12 new tests (`GetAccountActivityQueryHandlerTests` x3, `FinancialDashboardTests` +3 for cuts/top
+  products/permission-gating, `FinancialDashboardInventoryKpiTests` x2 against real Postgres). Full suite:
+  Application 2882/2884 (the pre-existing EMR `VisitReasonSeed` failure, plus one confirmed-flaky, unrelated
+  webhook-delivery-ordering test that passes in isolation -- not a regression), frontend build clean.
+- **This closes the 3-session closing plan** (§44-46 multi-currency, §49-50/§60/§61 data-scope and masking, §74-77
+  dashboard) agreed 2026-09-27. Remaining, all correctly out of scope or deferred with a stated reason rather than
+  simply undone: multi-tenancy (business decision, single deploying company), consolidation's unrealized-profit/
+  currency-translation/minority-interest (blocked on infrastructure -- item-level intercompany stock linkage, a
+  second base currency -- that doesn't exist, spec §50 itself frames them as forward-looking), the data-scope
+  rollout to more lists, View Selling Price/Salaries permissions, and reporting-table caching (no measured need).

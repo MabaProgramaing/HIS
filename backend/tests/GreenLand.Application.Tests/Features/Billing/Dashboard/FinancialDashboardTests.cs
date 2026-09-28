@@ -1,8 +1,11 @@
 using GreenLand.Application.Features.Billing.Dashboard;
+using GreenLand.Application.Features.Billing.SalesInvoices.Commands.CreateSalesInvoice;
+using GreenLand.Application.Features.Billing.SalesInvoices.Commands.PostSalesInvoice;
 using GreenLand.Application.Features.Billing.Security;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Billing;
 using GreenLand.Domain.Entities.Inventory;
+using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Tests.Features.Billing.Dashboard;
 
@@ -63,6 +66,15 @@ public class FinancialDashboardTests : IDisposable
     [Fact]
     public async Task Kpis_ComeFromThePostedLedger()
     {
+        // Every sensitive-figure grant except inventory:analytics:read -- that one is deliberately left out
+        // here since GetInventoryKpisQueryHandler's own query does not translate under this class's
+        // lightweight SQLite fixture (see InventoryKpis_NullWithoutThePermission's own note); granting it
+        // would exercise that path and fail this test for a reason unrelated to what it actually checks.
+        _user.GrantedPermissions = [
+            "billing:dashboard:read", SensitiveFinancialPermissions.ViewCost, SensitiveFinancialPermissions.ViewMargin,
+            SensitiveFinancialPermissions.ViewNetProfit, SensitiveFinancialPermissions.ViewBankBalance,
+        ];
+
         var d = await DashboardAsync();
 
         Assert.Equal(new DateOnly(2026, 1, 1), d.From);
@@ -108,5 +120,99 @@ public class FinancialDashboardTests : IDisposable
 
         Assert.Equal(400m, d.Kpis.GrossProfit);
         Assert.Null(d.Kpis.NetProfit);
+    }
+
+    [Fact]
+    public async Task RevenueByBranchAndDepartment_ReflectsTaggedLines_AndPoolsUntaggedSeparately()
+    {
+        // Excludes inventory:analytics:read -- see Kpis_ComeFromThePostedLedger's own note.
+        _user.GrantedPermissions = ["billing:dashboard:read"];
+
+        var db = _fixture.DbContext;
+        var branch = Branch.Create("HEB", "Hebron");
+        var department = Department.Create("SALES", "Sales");
+        db.Branches.Add(branch);
+        db.Departments.Add(department);
+
+        var revenue = await db.Accounts.SingleAsync(a => a.Code == "4000");
+        var cash = await db.Accounts.SingleAsync(a => a.Code == "1000");
+
+        var entry = JournalEntry.Create(id => $"JE-{id:N}", (await db.FiscalPeriods.SingleAsync()).Id, new DateOnly(2026, 3, 20), "Tagged sale", null, null);
+        entry.AddLine(JournalEntryLine.Create(cash.Id, 200m, 0m, "USD", 1m, 200m, 0m));
+        entry.AddLine(JournalEntryLine.Create(revenue.Id, 0m, 200m, "USD", 1m, 0m, 200m, branchId: branch.Id, departmentId: department.Id));
+        entry.SubmitForApproval();
+        entry.Approve();
+        entry.Post(_clock.UtcNow);
+        db.JournalEntries.Add(entry);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var d = await DashboardAsync();
+
+        var branchCut = Assert.Single(d.RevenueByBranch, c => c.Id == branch.Id);
+        Assert.Equal("HEB", branchCut.Code);
+        Assert.Equal(200m, branchCut.Revenue);
+
+        var untagged = Assert.Single(d.RevenueByBranch, c => c.Id == null);
+        Assert.Equal(1000m, untagged.Revenue); // the original 1000 cash sale carries no branch
+
+        var departmentCut = Assert.Single(d.RevenueByDepartment, c => c.Id == department.Id);
+        Assert.Equal(200m, departmentCut.Revenue);
+    }
+
+    [Fact]
+    public async Task TopProducts_AggregatesPostedSalesInvoiceLinesByItem()
+    {
+        // Excludes inventory:analytics:read -- see Kpis_ComeFromThePostedLedger's own note.
+        _user.GrantedPermissions = ["billing:dashboard:read", "billing:sales-invoices:write"];
+
+        var db = _fixture.DbContext;
+        var category = ItemCategory.Create("CAT1", "Category 1");
+        var uom = UnitOfMeasure.Create("EA", "Each");
+        var item = Item.Create("WIDGET", "Widget", category.Id, uom.Id);
+        var customer = Customer.Create("CUST1", "Acme Corp", null, 0m, 30);
+        db.Currencies.Add(Currency.Create("USD", "US Dollar", "$", 2, isBaseCurrency: true));
+        db.ItemCategories.Add(category);
+        db.UnitsOfMeasure.Add(uom);
+        db.Items.Add(item);
+        db.Customers.Add(customer);
+        await db.SaveChangesAsync();
+
+        var period = await db.FiscalPeriods.SingleAsync();
+        var receivable = Account.Create("1200", "Accounts Receivable", AccountType.Asset, isPostingAccount: true);
+        db.Accounts.Add(receivable);
+        await db.SaveChangesAsync();
+
+        var revenue = await db.Accounts.SingleAsync(a => a.Code == "4000");
+
+        var created = await new CreateSalesInvoiceCommandHandler(_fixture.UnitOfWork, db).Handle(
+            new CreateSalesInvoiceCommand(customer.Id, period.Id, new DateOnly(2026, 3, 10), receivable.Id, revenue.Id, null, null,
+                [new SalesInvoiceLineInput(item.Id, "Widgets", 2m, 50m, null, 0m, null, null, null)]),
+            CancellationToken.None);
+        Assert.True(created.IsSuccess, created.IsFailure ? created.FirstError.Message : null);
+        db.ChangeTracker.Clear();
+
+        var posted = await new PostSalesInvoiceCommandHandler(db, _fixture.UnitOfWork, _clock, _user).Handle(
+            new PostSalesInvoiceCommand(created.Value), CancellationToken.None);
+        Assert.True(posted.IsSuccess, posted.IsFailure ? posted.FirstError.Message : null);
+        db.ChangeTracker.Clear();
+
+        var d = await DashboardAsync();
+
+        var product = Assert.Single(d.TopProducts);
+        Assert.Equal(item.Id, product.Id);
+        Assert.Equal("WIDGET", product.Code);
+        Assert.Equal(100m, product.Amount);
+    }
+
+    [Fact]
+    public async Task InventoryKpis_NullWithoutThePermission()
+    {
+        _user.GrantedPermissions = ["billing:dashboard:read"];
+        var withoutPermission = await DashboardAsync();
+        Assert.Null(withoutPermission.InventoryKpis);
+        // The positive case (granted -> present) is covered against real Postgres in
+        // FinancialDashboardInventoryKpiTests -- GetInventoryKpisQueryHandler's own DateTimeOffset range
+        // query does not translate under the lightweight SQLite fixture this class otherwise uses.
     }
 }

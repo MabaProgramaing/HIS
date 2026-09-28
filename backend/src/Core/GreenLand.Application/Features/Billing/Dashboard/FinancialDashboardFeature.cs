@@ -5,6 +5,7 @@ using GreenLand.Application.Features.Billing.Reports.DTOs;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetApAgingReport;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetArAgingReport;
 using GreenLand.Application.Features.Billing.Security;
+using GreenLand.Application.Features.Inventory.Analytics;
 using GreenLand.Domain.Entities.Billing;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
@@ -29,6 +30,10 @@ public sealed record DashboardKpisDto(
 public sealed record DashboardTrendPointDto(DateOnly Month, decimal Revenue, decimal Expenses, decimal? GrossProfit, decimal? NetProfit, decimal? NetCashFlow);
 
 public sealed record DashboardPartyDto(Guid Id, string Code, string Name, decimal Amount);
+
+/// <summary>One dimension's share of year-to-date revenue (spec §74 branch/department cuts). Null id/code/name
+/// is the share posted with no branch/department at all.</summary>
+public sealed record DashboardDimensionCutDto(Guid? Id, string? Code, string? Name, decimal Revenue);
 
 public sealed record DashboardBudgetDto(Guid BudgetId, string Code, string Name, BudgetVersion Version, decimal Budgeted, decimal Actual, decimal Variance);
 
@@ -58,7 +63,13 @@ public sealed record FinancialDashboardDto(
     AgingBucketsDto ArAging,
     AgingBucketsDto ApAging,
     DashboardBudgetDto? Budget,
-    DashboardHealthDto Health);
+    DashboardHealthDto Health,
+    IReadOnlyList<DashboardPartyDto> TopProducts,
+    IReadOnlyList<DashboardDimensionCutDto> RevenueByBranch,
+    IReadOnlyList<DashboardDimensionCutDto> RevenueByDepartment,
+    // Null when the caller lacks inventory:analytics:read -- Inventory's own KPI report is a separate
+    // module's permission, not a billing one (spec §203).
+    IReadOnlyList<InventoryKpiDto>? InventoryKpis);
 
 // ---- Query -------------------------------------------------------------------------------------
 
@@ -129,11 +140,11 @@ public sealed class GetFinancialDashboardQueryHandler(IApplicationDbContext dbCo
                 where (e.Status == JournalEntryStatus.Posted || e.Status == JournalEntryStatus.Reversed)
                     && e.EntryDate <= to
                     && (e.EntryDate >= windowStart || balanceAccounts.Contains(l.AccountId))
-                select new { e.EntryDate, l.AccountId, Debit = l.BaseCurrencyDebitAmount, Credit = l.BaseCurrencyCreditAmount })
+                select new { e.EntryDate, l.AccountId, Debit = l.BaseCurrencyDebitAmount, Credit = l.BaseCurrencyCreditAmount, l.BranchId, l.DepartmentId })
             .ToListAsync(cancellationToken);
 
         var ledger = lines.Select(l => new Movement(l.EntryDate, l.AccountId, l.Debit, l.Credit,
-            accounts.TryGetValue(l.AccountId, out var a) ? a.Type : (AccountType?)null)).ToList();
+            accounts.TryGetValue(l.AccountId, out var a) ? a.Type : (AccountType?)null, l.BranchId, l.DepartmentId)).ToList();
 
         var ytd = ledger.Where(m => m.Date >= from).ToList();
         var revenue = ytd.Where(m => m.Type == AccountType.Revenue).Sum(m => m.Credit - m.Debit);
@@ -141,6 +152,12 @@ public sealed class GetFinancialDashboardQueryHandler(IApplicationDbContext dbCo
         var costOfSales = ytd.Where(m => cogsAccounts.Contains(m.AccountId)).Sum(m => m.Debit - m.Credit);
         var grossProfit = revenue - costOfSales;
         var netProfit = revenue - expenses;
+
+        var revenueLines = ytd.Where(m => m.Type == AccountType.Revenue).ToList();
+        var revenueByBranch = await DimensionCutAsync(
+            revenueLines, m => m.BranchId, dbContext.Branches.AsNoTracking(), b => b.Id, b => b.Code, b => b.Name, cancellationToken);
+        var revenueByDepartment = await DimensionCutAsync(
+            revenueLines, m => m.DepartmentId, dbContext.Departments.AsNoTracking(), d => d.Id, d => d.Code, d => d.Name, cancellationToken);
 
         var cash = ledger.Where(m => accounts.TryGetValue(m.AccountId, out var a) && a.IsCashAccount).Sum(m => m.Debit - m.Credit);
         var inventory = ledger.Where(m => inventoryAccounts.Contains(m.AccountId)).Sum(m => m.Debit - m.Credit);
@@ -197,16 +214,34 @@ public sealed class GetFinancialDashboardQueryHandler(IApplicationDbContext dbCo
             ar.Total, ap.Total,
             visibility.BankBalance ? cash : null);
 
+        // Composed the same way ReconciliationCenter composes its own cross-subledger sections: calling
+        // Handle() directly skips the outer pipeline (including FacilityScopeBehavior), so this reads every
+        // facility's stock regardless of the caller's own facility -- accepted here the same way, since only
+        // a caller already holding inventory:analytics:read sees this section at all.
+        IReadOnlyList<InventoryKpiDto>? inventoryKpis = null;
+
+        if (currentUser.HasPermission("inventory:analytics:read"))
+        {
+            var inventoryReport = await new GetInventoryKpisQueryHandler(dbContext).Handle(new GetInventoryKpisQuery(from, to), cancellationToken);
+
+            if (inventoryReport.IsSuccess)
+                inventoryKpis = inventoryReport.Value.Kpis;
+        }
+
         return Result.Success(new FinancialDashboardDto(
             from, to, visibility, kpis, trend,
             await TopCustomersAsync(from, to, cancellationToken),
             await TopSuppliersAsync(from, to, cancellationToken),
             ar, ap,
             await BudgetAsync(to, from, ledger, cancellationToken),
-            health));
+            health,
+            await TopProductsAsync(from, to, cancellationToken),
+            revenueByBranch,
+            revenueByDepartment,
+            inventoryKpis));
     }
 
-    private sealed record Movement(DateOnly Date, Guid AccountId, decimal Debit, decimal Credit, AccountType? Type);
+    private sealed record Movement(DateOnly Date, Guid AccountId, decimal Debit, decimal Credit, AccountType? Type, Guid? BranchId, Guid? DepartmentId);
 
     private async Task<IReadOnlyList<DashboardPartyDto>> TopCustomersAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
@@ -244,6 +279,49 @@ public sealed class GetFinancialDashboardQueryHandler(IApplicationDbContext dbCo
             .ToDictionaryAsync(s => s.Id, s => new { s.Code, s.Name }, cancellationToken);
 
         return top.Select(t => new DashboardPartyDto(t.Id, names[t.Id].Code, names[t.Id].Name, t.Amount)).ToList();
+    }
+
+    private async Task<IReadOnlyList<DashboardPartyDto>> TopProductsAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var lines = await dbContext.SalesInvoices.AsNoTracking()
+            .Where(i => i.InvoiceDate >= from && i.InvoiceDate <= to
+                && (i.Status == SalesInvoiceStatus.Posted || i.Status == SalesInvoiceStatus.PartiallyPaid || i.Status == SalesInvoiceStatus.Paid))
+            .SelectMany(i => i.Lines)
+            .Where(l => l.ItemId != null)
+            .Select(l => new { ItemId = l.ItemId!.Value, l.NetAmount })
+            .ToListAsync(cancellationToken);
+
+        var top = lines.GroupBy(l => l.ItemId)
+            .Select(g => (Id: g.Key, Amount: g.Sum(l => l.NetAmount)))
+            .OrderByDescending(x => x.Amount).Take(TopCount).ToList();
+
+        var ids = top.Select(t => t.Id).ToList();
+        var names = await dbContext.Items.AsNoTracking().Where(i => ids.Contains(i.Id))
+            .ToDictionaryAsync(i => i.Id, i => new { i.Code, i.Name }, cancellationToken);
+
+        return top.Where(t => names.ContainsKey(t.Id)).Select(t => new DashboardPartyDto(t.Id, names[t.Id].Code, names[t.Id].Name, t.Amount)).ToList();
+    }
+
+    /// <summary>Every dimension value revenue was posted with, and its year-to-date share -- spec §74's
+    /// "revenue by branch/department" cuts. Grouped and named in memory: the reference table (branches,
+    /// departments) is small master data, and the group key is a plain in-memory field on <see cref="Movement"/>,
+    /// not something the two different dimension tables could be joined to in one shared SQL query.</summary>
+    private static async Task<IReadOnlyList<DashboardDimensionCutDto>> DimensionCutAsync<T>(
+        IEnumerable<Movement> revenueLines, Func<Movement, Guid?> key, IQueryable<T> table,
+        Func<T, Guid> id, Func<T, string> code, Func<T, string> name, CancellationToken cancellationToken)
+    {
+        var grouped = revenueLines.GroupBy(key).Select(g => (Id: g.Key, Revenue: g.Sum(m => m.Credit - m.Debit))).ToList();
+        var reference = await table.ToListAsync(cancellationToken);
+        var byId = reference.ToDictionary(id);
+
+        return grouped
+            .Select(g => new DashboardDimensionCutDto(
+                g.Id,
+                g.Id is { } gid && byId.TryGetValue(gid, out var row) ? code(row) : null,
+                g.Id is { } gid2 && byId.TryGetValue(gid2, out var row2) ? name(row2) : null,
+                g.Revenue))
+            .OrderByDescending(x => x.Revenue)
+            .ToList();
     }
 
     /// <summary>The most recently created budget of the fiscal year: its lines for periods ended by

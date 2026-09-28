@@ -1,6 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { AppShellLayoutComponent } from '@greenland/his-shared';
 import { CardModule } from 'primeng/card';
 import { SelectModule } from 'primeng/select';
@@ -14,7 +15,7 @@ import { IncomeStatementService } from './income-statement.service';
 @Component({
   selector: 'his-billing-income-statement-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, CardModule, SelectModule],
+  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, RouterLink, CardModule, SelectModule],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -65,7 +66,7 @@ import { IncomeStatementService } from './income-statement.service';
               <table class="is-page__table">
                 <tbody>
                   @for (line of incomeStatement()!.revenue; track line.accountId) {
-                    <tr>
+                    <tr class="is-page__account-row" routerLink="/account-activity" [queryParams]="activityParams(line.accountId)">
                       <td class="is-page__code">{{ line.accountCode }}</td>
                       <td>{{ line.accountName }}</td>
                       <td class="is-page__amount">{{ line.amount | number: '1.2-2' }}</td>
@@ -84,7 +85,7 @@ import { IncomeStatementService } from './income-statement.service';
               <table class="is-page__table">
                 <tbody>
                   @for (line of incomeStatement()!.expenses; track line.accountId) {
-                    <tr>
+                    <tr class="is-page__account-row" routerLink="/account-activity" [queryParams]="activityParams(line.accountId)">
                       <td class="is-page__code">{{ line.accountCode }}</td>
                       <td>{{ line.accountName }}</td>
                       <td class="is-page__amount">{{ line.amount | number: '1.2-2' }}</td>
@@ -134,6 +135,20 @@ export class IncomeStatementPage {
   protected readonly companies = signal<Company[]>([]);
   protected readonly incomeStatement = signal<IncomeStatement | null>(null);
   protected readonly loading = signal(false);
+
+  /** The fiscal year's own start through the selected period's own end for the account-activity drill-down
+   * (spec §75) -- Revenue/Expense accounts reset each fiscal year, unlike Balance Sheet's since-inception scope. */
+  protected activityParams(accountId: string): Record<string, string> {
+    const from = this.fiscalYears().find((y) => y.id === this.selectedFiscalYearId())?.startDate ?? '';
+    const to = this.fiscalPeriods().find((p) => p.id === this.selectedFiscalPeriodId())?.endDate ?? '';
+    const params: Record<string, string> = { accountId, from, to };
+
+    if (this.companyId()) {
+      params['companyId'] = this.companyId()!;
+    }
+
+    return params;
+  }
 
   constructor() {
     inject(CompanyService).list().subscribe((companies) => this.companies.set(companies));

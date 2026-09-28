@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.Application.Features.Billing.Reports.Queries.GetAccountActivity;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetApAgingReport;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetApReconciliation;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetArAgingReport;
@@ -75,6 +76,21 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     public async Task<IActionResult> CashFlowStatement([FromQuery] Guid fiscalPeriodId, [FromQuery] Guid? companyId, [FromQuery] string? reportingCurrencyCode, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetCashFlowStatementQuery(fiscalPeriodId, companyId, reportingCurrencyCode), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Spec §75/§151 drill-down: every Posted/Reversed Journal Entry line for one account within a
+    /// date range, each naming the source document that posted it (a Sales Invoice, a Customer Payment, ...)
+    /// when it did not originate as a hand-keyed journal entry -- the step between a financial statement's
+    /// account row and the document that caused it.</summary>
+    [HttpGet("account-activity")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> AccountActivity(
+        [FromQuery] Guid accountId, [FromQuery] DateOnly from, [FromQuery] DateOnly to,
+        [FromQuery] Guid? companyId, [FromQuery] Guid? branchId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetAccountActivityQuery(accountId, from, to, companyId, branchId), cancellationToken);
         return result.ToActionResult(this);
     }
 

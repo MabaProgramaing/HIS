@@ -19,6 +19,22 @@ interface AgingBuckets {
   total: number;
 }
 
+interface DimensionCut {
+  id: string | null;
+  code: string | null;
+  name: string | null;
+  revenue: number;
+}
+
+interface InventoryKpi {
+  key: string;
+  value: number | null;
+  unit: string;
+  numerator: number | null;
+  denominator: number | null;
+  higherIsBetter: boolean;
+}
+
 interface DashboardParty {
   id: string;
   code: string;
@@ -57,6 +73,11 @@ interface FinancialDashboard {
     overdueReceivablePercent: number | null;
     overduePayablePercent: number | null;
   };
+  topProducts: DashboardParty[];
+  revenueByBranch: DimensionCut[];
+  revenueByDepartment: DimensionCut[];
+  /** Null when the viewer lacks Inventory's own inventory:analytics:read permission -- a separate module's grant. */
+  inventoryKpis: InventoryKpi[] | null;
 }
 
 interface Tile {
@@ -213,7 +234,62 @@ interface TrendChart {
                 }
               </p-card>
             }
+
+            <p-card header="Top Products">
+              @if (d.topProducts.length === 0) {
+                <p class="fin-dash__restricted-note">No item lines invoiced in this period.</p>
+              } @else {
+                <p-table [value]="d.topProducts" styleClass="billing-table">
+                  <ng-template #body let-row>
+                    <tr>
+                      <td><span class="fin-dash__code">{{ row.code }}</span> {{ row.name }}</td>
+                      <td class="fin-dash__num">{{ row.amount | number: '1.0-0' }}</td>
+                    </tr>
+                  </ng-template>
+                </p-table>
+              }
+            </p-card>
           </section>
+
+          <section class="fin-dash__grid" aria-label="Revenue by dimension">
+            @for (cut of dimensionCuts(); track cut.label) {
+              <p-card [header]="cut.label">
+                @if (cut.rows.length === 0) {
+                  <p class="fin-dash__restricted-note">No revenue posted this period.</p>
+                } @else {
+                  <p-table [value]="cut.rows" styleClass="billing-table">
+                    <ng-template #body let-row>
+                      <tr>
+                        <td>{{ row.code ? row.code + ' — ' + row.name : '(unassigned)' }}</td>
+                        <td class="fin-dash__num">{{ row.revenue | number: '1.0-0' }}</td>
+                      </tr>
+                    </ng-template>
+                  </p-table>
+                }
+              </p-card>
+            }
+          </section>
+
+          @if (d.inventoryKpis; as kpis) {
+            <section class="fin-dash__grid" aria-label="Inventory KPIs">
+              <p-card header="Inventory KPIs">
+                <p-table [value]="kpis" styleClass="billing-table">
+                  <ng-template #body let-kpi>
+                    <tr>
+                      <td>{{ kpi.key }}</td>
+                      <td class="fin-dash__num">
+                        @if (kpi.value === null) {
+                          —
+                        } @else {
+                          {{ kpi.value | number: '1.0-2' }}{{ kpi.unit }}
+                        }
+                      </td>
+                    </tr>
+                  </ng-template>
+                </p-table>
+              </p-card>
+            </section>
+          }
         } @else {
           <p class="fin-dash__subtitle">Loading…</p>
         }
@@ -303,6 +379,16 @@ export class FinancialDashboardPage {
       ? [
           { label: 'Top Customers', rows: d.topCustomers, link: '/sales-invoices', query: (row: DashboardParty) => ({ customerId: row.id }) },
           { label: 'Top Suppliers', rows: d.topSuppliers, link: '/purchase-invoices', query: (row: DashboardParty) => ({ supplierId: row.id }) },
+        ]
+      : [];
+  });
+
+  protected readonly dimensionCuts = computed(() => {
+    const d = this.dashboard();
+    return d
+      ? [
+          { label: 'Revenue by Branch', rows: d.revenueByBranch },
+          { label: 'Revenue by Department', rows: d.revenueByDepartment },
         ]
       : [];
   });
