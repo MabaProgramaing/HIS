@@ -314,6 +314,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get poolBlocked => 'Not eligible';
 
   @override
+  String get poolWarned => 'Eligible, with a warning';
+
+  @override
+  String poolGapCredential(String requirement) {
+    return 'Missing or expired credential: $requirement';
+  }
+
+  @override
+  String poolGapCompetency(String requirement) {
+    return 'Missing or expired competency: $requirement';
+  }
+
+  @override
+  String poolWarnedCount(int count) {
+    return '$count of them lose eligibility within the month.';
+  }
+
+  @override
+  String poolWarningCredential(String requirement, int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'in $days days',
+      one: 'tomorrow',
+      zero: 'today',
+    );
+    return '$requirement expires $_temp0 — eligibility drops in every department that requires it.';
+  }
+
+  @override
+  String poolWarningCompetency(String requirement, int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'in $days days',
+      one: 'tomorrow',
+      zero: 'today',
+    );
+    return '$requirement expires $_temp0 — eligibility drops in this department.';
+  }
+
+  @override
   String get openPool => 'Staffing pool eligibility';
 
   @override

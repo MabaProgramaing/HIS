@@ -2,7 +2,7 @@
 
 A Flutter app for the tasks HR people actually do standing up: the next shift, a
 balance, a credential about to expire, an approval, a preference submission. It
-is **not** a small copy of `frontend/his-hr`, which carries 107 nav entries of
+is **not** a small copy of `frontend/his-hr`, which carries 109 nav entries of
 settings, policies and reports nobody opens from a phone.
 
 The structure, and every package except the localization ones, is borrowed from

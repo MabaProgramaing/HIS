@@ -96,6 +96,53 @@ async function attempt(label, method, path, body) {
   return result.ok;
 }
 
+/// A licence the eligibility and expiry-reminder code will actually look at. Both are picky in the
+/// same way: a credential is created as a Draft, and every reader -- CredentialExpiryNotificationJob,
+/// the staffing-pool eligibility check -- ignores anything that is not Verified or Expiring. Taking
+/// it through primary-source verification is what makes it count.
+async function ensureVerifiedCredential(label, employeeId, credentialNumber, expiryDate, notes) {
+  const credentialId = await ensure(
+    label,
+    `hr/credentials?employeeId=${employeeId}`,
+    (c) => c.credentialNumber === credentialNumber,
+    'hr/credentials',
+    {
+      employeeId,
+      category: 'ProfessionalLicense',
+      credentialNumber,
+      issuingAuthority: 'Palestinian Nursing Council',
+      issuingCountry: 'PS',
+      issueDate: daysFromNow(-1090),
+      expiryDate,
+      notes,
+      restrictions: null,
+    },
+  );
+
+  // GET by id answers {credential, verificationHistory}, not the credential on its own.
+  const credential = await call('GET', `hr/credentials/${credentialId}`);
+  if (credential.payload?.credential?.status !== 'Draft') {
+    console.log(`  = ${label} is ${credential.payload?.credential?.status}`);
+    return credentialId;
+  }
+
+  const submitted = await call('POST', `hr/credentials/${credentialId}/submit`);
+  if (!submitted.ok) fail('submit credential', submitted);
+
+  const verificationId = submitted.payload;
+  await attempt('verification started', 'PUT', `hr/credentials/verifications/${verificationId}/start`, {
+    method: 'PrimarySource',
+    source: 'Palestinian Nursing Council',
+  });
+  await attempt('verification completed', 'PUT', `hr/credentials/verifications/${verificationId}/complete`, {
+    verificationResult: 'Verified',
+    evidenceNotes: 'Seeded verification.',
+    isPrimarySourceVerified: true,
+  });
+
+  return credentialId;
+}
+
 async function main() {
   console.log(`\nSeeding ESS demo data against ${API_BASE}\n`);
 
@@ -522,46 +569,10 @@ async function main() {
   }
 
   console.log('[8] A credential that expires in 12 days, verified');
-  const credentialId = await ensure(
-    'nursing licence',
-    `hr/credentials?employeeId=${employeeId}`,
-    (c) => c.credentialNumber === 'RN-2026-04913',
-    'hr/credentials',
-    {
-      employeeId,
-      category: 'ProfessionalLicense',
-      credentialNumber: 'RN-2026-04913',
-      issuingAuthority: 'Palestinian Nursing Council',
-      issuingCountry: 'PS',
-      issueDate: daysFromNow(-1090),
-      expiryDate: daysFromNow(12),
-      notes: 'Seeded to sit inside the expiry-reminder window.',
-      restrictions: null,
-    },
+  await ensureVerifiedCredential(
+    'nursing licence', employeeId, 'RN-2026-04913', daysFromNow(12),
+    'Seeded to sit inside the expiry-reminder window.',
   );
-
-  // A credential is created as a Draft, and CredentialExpiryNotificationJob only looks at Verified
-  // and Expiring ones -- so a draft sits inside the reminder window and still warns nobody. Taking
-  // it through primary-source verification is what makes the expiry warning real.
-  // GET by id answers {credential, verificationHistory}, not the credential on its own.
-  const credential = await call('GET', `hr/credentials/${credentialId}`);
-  if (credential.payload?.credential?.status === 'Draft') {
-    const submitted = await call('POST', `hr/credentials/${credentialId}/submit`);
-    if (!submitted.ok) fail('submit credential', submitted);
-
-    const verificationId = submitted.payload;
-    await attempt('verification started', 'PUT', `hr/credentials/verifications/${verificationId}/start`, {
-      method: 'PrimarySource',
-      source: 'Palestinian Nursing Council',
-    });
-    await attempt('verification completed', 'PUT', `hr/credentials/verifications/${verificationId}/complete`, {
-      verificationResult: 'Verified',
-      evidenceNotes: 'Seeded verification.',
-      isPrimarySourceVerified: true,
-    });
-  } else {
-    console.log(`  = licence is ${credential.payload?.credential?.status}`);
-  }
 
   // Spec 163's eligibility check compares a member's real competencies and credentials against
   // what the target department's positions require. With one department and no requirements every
@@ -645,6 +656,39 @@ async function main() {
     }
   }
 
+  // A nursing licence is only a requirement because a business rule says so -- the eligibility
+  // check reads the Business Rule Engine (spec 101) for "what does this job demand", and with no
+  // rule configured a lapsing licence costs nobody anything and the warning never fires. This is
+  // also what makes the two members differ on the same day: one licence runs out this month, the
+  // other has years on it.
+  console.log('[8c] The rule that makes a licence worth having, and a colleague who has a current one');
+  const ruleId = await ensure(
+    'rule: nursing jobs require a licence',
+    `hr/business-rules?category=Credentialing.RequiredForJob`,
+    (r) => r.key === 'NURSE-GEN-LICENCE',
+    'hr/business-rules',
+    {
+      key: 'NURSE-GEN-LICENCE',
+      name: 'General Nurse requires a professional licence',
+      category: 'Credentialing.RequiredForJob',
+      conditionJson: JSON.stringify({ field: 'Job.Code', operator: 'Equals', value: 'NURSE-GEN' }),
+      actionsJson: JSON.stringify([{ actionType: 'RequireCredentialType', value: 'ProfessionalLicense' }]),
+      priority: 1,
+      effectiveFrom: daysFromNow(-365),
+      effectiveTo: null,
+    },
+  );
+
+  // Rules are created inactive so a half-written one cannot start refusing people mid-edit.
+  const rule = await call('GET', `hr/business-rules/${ruleId}`);
+  if (rule.payload?.isActive) console.log('  = rule already active');
+  else await attempt('rule activated', 'PUT', `hr/business-rules/${ruleId}/activate`);
+
+  await ensureVerifiedCredential(
+    'the report\'s licence', reportId, 'RN-2024-04182', daysFromNow(620),
+    'Seeded well outside the window, so the two members do not look alike.',
+  );
+
   // Attendance is not something an endpoint creates directly: punches come in, then a
   // recalculation turns them into the day's record. Seeded late on purpose -- a clean day proves
   // the screen renders, a late one proves it can tell you something. Twenty minutes rather than
@@ -654,7 +698,7 @@ async function main() {
   // The day has to be one the employee is rostered on, or there is no shift to be late against:
   // with no roster entry the recalculation reads requiredMinutes as zero, records no lateness at
   // all, and books the entire shift as overtime.
-  console.log('[8c] A worked day, clocked in four minutes late');
+  console.log('[8d] A worked day, clocked in four minutes late');
   const attendanceDay = daysFromNow(0);
 
   // The recalculation measures the day against the employee's standing EmployeeShiftAssignment,
@@ -716,7 +760,7 @@ async function main() {
   // mandatory task blocks activation, both by hand and for the scheduled job that activates
   // pre-employment staff on their start date. Seeded with one mandatory task still open so the
   // gate is actually closed -- an instance where everything is done proves nothing about it.
-  console.log('[8d] An onboarding case with the activation gate closed');
+  console.log('[8e] An onboarding case with the activation gate closed');
   const templateId = await ensure(
     'onboarding template',
     'hr/onboarding-templates',
@@ -776,6 +820,7 @@ async function main() {
     ['attendance approvals', 'hr/mss/approvals/attendance-corrections'],
     ['overtime approvals', 'hr/mss/approvals/overtime'],
     ['staffing pools', 'hr/staffing-pools'],
+    ['pool eligibility', `hr/staffing-pools/${poolId}/eligible-for-department/${erUnitId}`],
     ['team attendance', `hr/mss/team/attendance?dateFrom=${daysFromNow(-7)}&dateTo=${daysFromNow(0)}`],
     ['onboarding', `hr/onboarding?employeeId=${reportId}`],
   ];

@@ -632,6 +632,42 @@ abstract class AppLocalizations {
   /// **'غير مؤهَّل'**
   String get poolBlocked;
 
+  /// Verdict chip for a member who can cover today but has a requirement lapsing soon
+  ///
+  /// In ar, this message translates to:
+  /// **'مؤهَّل بتحذير'**
+  String get poolWarned;
+
+  /// A credential the member does not hold, or holds expired
+  ///
+  /// In ar, this message translates to:
+  /// **'اعتماد مفقود أو منتهي الصلاحية: {requirement}'**
+  String poolGapCredential(String requirement);
+
+  /// A competency the member does not hold, or holds expired
+  ///
+  /// In ar, this message translates to:
+  /// **'كفاءة مفقودة أو منتهية الصلاحية: {requirement}'**
+  String poolGapCompetency(String requirement);
+
+  /// Caption noting how many of the passing members have a requirement lapsing soon
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} منهم تسقط أهليتهم خلال شهر.'**
+  String poolWarnedCount(int count);
+
+  /// A credential the member holds today that lapses inside the lookahead window
+  ///
+  /// In ar, this message translates to:
+  /// **'تنتهي صلاحية {requirement} {days, plural, =0{اليوم} =1{غداً} =2{بعد يومين} few{بعد {days} أيام} many{بعد {days} يوماً} other{بعد {days} يوم}} — وبعدها تسقط الأهلية في كل قسم يطلبها.'**
+  String poolWarningCredential(String requirement, int days);
+
+  /// A competency the member holds today that lapses inside the lookahead window
+  ///
+  /// In ar, this message translates to:
+  /// **'تنتهي صلاحية {requirement} {days, plural, =0{اليوم} =1{غداً} =2{بعد يومين} few{بعد {days} أيام} many{بعد {days} يوماً} other{بعد {days} يوم}} — وبعدها تسقط الأهلية في هذا القسم.'**
+  String poolWarningCompetency(String requirement, int days);
+
   /// Home screen tile that opens the staffing pool screen
   ///
   /// In ar, this message translates to:

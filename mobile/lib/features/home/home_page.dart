@@ -311,10 +311,7 @@ class _CredentialWarning extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final days = credential.daysUntilExpiry(now) ?? 0;
-    final name = switch (credential.category) {
-      'ProfessionalLicense' => l10n.credentialProfessionalLicense,
-      _ => l10n.credentialGeneric,
-    };
+    final name = credentialCategoryName(credential.category, l10n);
 
     return Card(
       margin: EdgeInsets.zero,

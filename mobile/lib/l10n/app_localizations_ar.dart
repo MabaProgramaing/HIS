@@ -309,6 +309,54 @@ class AppLocalizationsAr extends AppLocalizations {
   String get poolBlocked => 'غير مؤهَّل';
 
   @override
+  String get poolWarned => 'مؤهَّل بتحذير';
+
+  @override
+  String poolGapCredential(String requirement) {
+    return 'اعتماد مفقود أو منتهي الصلاحية: $requirement';
+  }
+
+  @override
+  String poolGapCompetency(String requirement) {
+    return 'كفاءة مفقودة أو منتهية الصلاحية: $requirement';
+  }
+
+  @override
+  String poolWarnedCount(int count) {
+    return '$count منهم تسقط أهليتهم خلال شهر.';
+  }
+
+  @override
+  String poolWarningCredential(String requirement, int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'بعد $days يوم',
+      many: 'بعد $days يوماً',
+      few: 'بعد $days أيام',
+      two: 'بعد يومين',
+      one: 'غداً',
+      zero: 'اليوم',
+    );
+    return 'تنتهي صلاحية $requirement $_temp0 — وبعدها تسقط الأهلية في كل قسم يطلبها.';
+  }
+
+  @override
+  String poolWarningCompetency(String requirement, int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'بعد $days يوم',
+      many: 'بعد $days يوماً',
+      few: 'بعد $days أيام',
+      two: 'بعد يومين',
+      one: 'غداً',
+      zero: 'اليوم',
+    );
+    return 'تنتهي صلاحية $requirement $_temp0 — وبعدها تسقط الأهلية في هذا القسم.';
+  }
+
+  @override
   String get openPool => 'أهلية مجمّع التغطية';
 
   @override

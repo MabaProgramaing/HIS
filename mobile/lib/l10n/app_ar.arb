@@ -411,6 +411,61 @@
   "@poolBlocked": {
     "description": "Verdict chip for a member who cannot"
   },
+  "poolWarned": "مؤهَّل بتحذير",
+  "poolGapCredential": "اعتماد مفقود أو منتهي الصلاحية: {requirement}",
+  "@poolGapCredential": {
+    "description": "A credential the member does not hold, or holds expired",
+    "placeholders": {
+      "requirement": {
+        "type": "String"
+      }
+    }
+  },
+  "poolGapCompetency": "كفاءة مفقودة أو منتهية الصلاحية: {requirement}",
+  "@poolGapCompetency": {
+    "description": "A competency the member does not hold, or holds expired",
+    "placeholders": {
+      "requirement": {
+        "type": "String"
+      }
+    }
+  },
+  "poolWarnedCount": "{count} منهم تسقط أهليتهم خلال شهر.",
+  "@poolWarnedCount": {
+    "description": "Caption noting how many of the passing members have a requirement lapsing soon",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@poolWarned": {
+    "description": "Verdict chip for a member who can cover today but has a requirement lapsing soon"
+  },
+  "poolWarningCredential": "تنتهي صلاحية {requirement} {days, plural, =0{اليوم} =1{غداً} =2{بعد يومين} few{بعد {days} أيام} many{بعد {days} يوماً} other{بعد {days} يوم}} — وبعدها تسقط الأهلية في كل قسم يطلبها.",
+  "@poolWarningCredential": {
+    "description": "A credential the member holds today that lapses inside the lookahead window",
+    "placeholders": {
+      "requirement": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "poolWarningCompetency": "تنتهي صلاحية {requirement} {days, plural, =0{اليوم} =1{غداً} =2{بعد يومين} few{بعد {days} أيام} many{بعد {days} يوماً} other{بعد {days} يوم}} — وبعدها تسقط الأهلية في هذا القسم.",
+  "@poolWarningCompetency": {
+    "description": "A competency the member holds today that lapses inside the lookahead window",
+    "placeholders": {
+      "requirement": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "openPool": "أهلية مجمّع التغطية",
   "@openPool": {
     "description": "Home screen tile that opens the staffing pool screen"

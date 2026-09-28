@@ -5,6 +5,17 @@
 /// the difference so no caller has to care.
 library;
 
+import '../../l10n/app_localizations.dart';
+
+/// A credential's category is an enum name on the wire ("ProfessionalLicense"), which is a thing to
+/// translate, not a thing to print. Shared rather than repeated because two screens now name the
+/// same licence and the employee should not be told it is "الترخيص المهني" on one and
+/// "ProfessionalLicense" on the other.
+String credentialCategoryName(String category, AppLocalizations l10n) => switch (category) {
+      'ProfessionalLicense' => l10n.credentialProfessionalLicense,
+      _ => l10n.credentialGeneric,
+    };
+
 /// Arabic locale data renders digits as Arabic-Indic (٠١٢). Every number these screens write
 /// themselves -- a balance, a count of days -- comes out Western, and the designs are Western
 /// throughout, so leaving intl's output alone puts both scripts in one card.

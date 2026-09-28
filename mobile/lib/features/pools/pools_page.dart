@@ -149,6 +149,14 @@ class _Eligibility extends ConsumerWidget {
                     style: theme.textTheme.bodySmall
                         ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
+                  // "Everyone is eligible" is true and not the whole answer when two of them lose
+                  // a licence this month -- which is the difference between a roster that holds
+                  // and one that falls apart in three weeks.
+                  if (eligibility.warned > 0)
+                    Text(
+                      l10n.poolWarnedCount(eligibility.warned),
+                      style: theme.textTheme.bodySmall?.copyWith(color: warningInk),
+                    ),
                 ],
               ),
             ),
@@ -174,12 +182,21 @@ class _MemberCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final blocked = !member.isEligible;
+    final warned = member.isWarned;
+
+    final (verdict, ink, fill) = switch ((blocked, warned)) {
+      (true, _) => (l10n.poolBlocked, unavailableInk, unavailableFill),
+      (false, true) => (l10n.poolWarned, warningInk, warningFill),
+      (false, false) => (l10n.poolEligible, shiftInk, shiftFill),
+    };
 
     return Card(
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: blocked ? unavailableInk : theme.colorScheme.outlineVariant),
+        side: BorderSide(
+          color: blocked || warned ? ink : theme.colorScheme.outlineVariant,
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -195,22 +212,30 @@ class _MemberCard extends StatelessWidget {
                   ),
                 ),
                 Chip(
-                  label: Text(blocked ? l10n.poolBlocked : l10n.poolEligible),
+                  label: Text(verdict),
                   visualDensity: VisualDensity.compact,
-                  backgroundColor: blocked ? unavailableFill : shiftFill,
-                  side: BorderSide(color: blocked ? unavailableInk : shiftInk),
-                  labelStyle: theme.textTheme.labelMedium
-                      ?.copyWith(color: blocked ? unavailableInk : shiftInk),
+                  backgroundColor: fill,
+                  side: BorderSide(color: ink),
+                  labelStyle: theme.textTheme.labelMedium?.copyWith(color: ink),
                 ),
               ],
             ),
             // The reason is the point of showing a blocked member at all: "one expired competency"
             // is a thing somebody can fix before the shift.
-            for (final reason in member.gapReasons) ...[
+            for (final gap in member.gaps) ...[
               const SizedBox(height: 6),
               Text(
-                ltrIsolate(reason),
+                _gap(gap, l10n),
                 style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ],
+            // Carried in the member's own colour so a card that is amber at a glance says why
+            // without being opened.
+            for (final warning in member.warnings) ...[
+              const SizedBox(height: 6),
+              Text(
+                _warning(warning, l10n),
+                style: theme.textTheme.bodySmall?.copyWith(color: warningInk),
               ),
             ],
           ],
@@ -219,6 +244,26 @@ class _MemberCard extends StatelessWidget {
     );
   }
 }
+
+/// A credential's requirement is an enum name the app translates; a competency's is a row somebody
+/// typed into the master data, shown as written because it is a name, not a term.
+///
+/// Neither is wrapped in an LTR isolate. A run of Latin inside an Arabic sentence already lays out
+/// correctly on its own, and a competency named in Arabic -- which the master data allows -- would
+/// be taken apart word by word by an isolate. The isolate belongs on runs that are purely numeric,
+/// like "1 / 2", where the characters carry no direction of their own.
+String _gap(EligibilityGap gap, AppLocalizations l10n) => switch (gap.kind) {
+      RequirementKind.credential =>
+        l10n.poolGapCredential(credentialCategoryName(gap.requirement, l10n)),
+      RequirementKind.competency => l10n.poolGapCompetency(gap.requirement),
+    };
+
+String _warning(EligibilityWarning warning, AppLocalizations l10n) => switch (warning.kind) {
+      RequirementKind.credential => l10n.poolWarningCredential(
+          credentialCategoryName(warning.requirement, l10n), warning.daysRemaining),
+      RequirementKind.competency =>
+        l10n.poolWarningCompetency(warning.requirement, warning.daysRemaining),
+    };
 
 class _Empty extends StatelessWidget {
   const _Empty({required this.message});
