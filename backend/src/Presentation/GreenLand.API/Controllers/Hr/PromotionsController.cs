@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.PromotionsTransfers.Commands.PromoteEmployee;
 using GreenLand.Application.Features.Hr.PromotionsTransfers.Queries.ListPromotionHistory;
 using MediatR;
@@ -22,6 +23,7 @@ public sealed class PromotionsController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Promote(PromoteEmployeeCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

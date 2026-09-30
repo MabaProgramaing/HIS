@@ -21,7 +21,13 @@ public sealed record UpdateItemCommand(
     string? Gtin = null,
     string? UdiDeviceIdentifier = null,
     GreenLand.Domain.Entities.Inventory.UdiIssuingAgency? UdiIssuingAgency = null)
-    : ICommand<Result>, IRequirePermission
+    : ICommand<Result>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:items:write";
+
+    public string EntityName => "Item";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Item {Id} updated";
 }

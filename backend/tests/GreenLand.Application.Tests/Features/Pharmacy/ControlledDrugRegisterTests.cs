@@ -1,5 +1,8 @@
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Pharmacy.Acceptance;
+using GreenLand.Application.Features.Pharmacy.ColdChain;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
+using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Emr;
@@ -25,19 +28,26 @@ public class ControlledDrugRegisterTests : IDisposable
     private readonly FakeCurrentUserService _currentUser = new() { UserId = Guid.NewGuid() };
     private readonly MutableDateTimeProvider _clock = new(new DateTimeOffset(2026, 6, 1, 8, 0, 0, TimeSpan.Zero));
 
-    private InventoryStockGateway Gateway() => new(_fixture.DbContext, _fixture.ConcurrencyLock, _clock);
+    private InventoryStockGateway Gateway() => new(_fixture.DbContext, _fixture.ConcurrencyLock, _clock, _fixture.DocumentNumberGenerator);
 
     private ControlledDrugRegistrar Registrar() => new(_fixture.DbContext);
+
+    private LotSelectionService LotSelection() =>
+        new(_fixture.DbContext, new PharmacyUnitConversionService(_fixture.DbContext), new LotSelectionPolicyResolver(_fixture.DbContext), new PharmaceuticalAcceptanceGate(_fixture.DbContext), new ColdChainGate(_fixture.DbContext), _clock);
 
     private FinalizeDispenseCommandHandler DispenseHandler() =>
         new(
             _fixture.UnitOfWork, _fixture.DbContext, Gateway(), Registrar(),
-            _fixture.DocumentNumberGenerator, _currentUser, _clock);
+            _fixture.DocumentNumberGenerator, _currentUser, _clock,
+            new PharmacyUnitConversionService(_fixture.DbContext),
+            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock), PharmacyTestData.RefillGate(_fixture, _clock), PharmacyTestData.HighAlertPolicies(_fixture),
+            _fixture.ConcurrencyLock);
 
     private RecordPharmacyReturnCommandHandler ReturnHandler() =>
         new(
             _fixture.UnitOfWork, _fixture.DbContext, Gateway(), Registrar(),
-            _fixture.DocumentNumberGenerator, _currentUser, _clock);
+            _fixture.DocumentNumberGenerator, _currentUser, _clock,
+            new PharmacyUnitConversionService(_fixture.DbContext), PharmacyTestData.ReturnPolicies(_fixture));
 
     private RecordControlledReconciliationCommandHandler ReconcileHandler() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.DocumentNumberGenerator, _currentUser, _clock);
@@ -231,15 +241,19 @@ public class ControlledDrugRegisterTests : IDisposable
         Assert.True(blocked.IsFailure);
         Assert.Equal("ControlledReconciliation.CannotClose", blocked.FirstError.Code);
 
-        // Resolve the variance, then it closes.
+        // Resolve the variance, then it closes. Investigated by somebody other than the person whose
+        // count produced it: the counter cannot close its own discrepancy (spec §47; HIS-099).
         var discrepancy = await _fixture.DbContext.ControlledDrugDiscrepancies.AsNoTracking().SingleAsync();
+        var counterId = _currentUser.UserId;
+        _currentUser.UserId = world.WitnessId;
         var resolveHandler = new DiscrepancyCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock);
 
         var resolved = await resolveHandler.Handle(
             new ResolveDiscrepancyCommand(discrepancy.Id, world.ResolutionReasonId, "Waste from the night shift was not recorded."),
             CancellationToken.None);
 
-        Assert.True(resolved.IsSuccess);
+        Assert.True(resolved.IsSuccess, resolved.IsFailure ? resolved.FirstError.Message : null);
+        _currentUser.UserId = counterId;
         _fixture.DbContext.ChangeTracker.Clear();
 
         var closed = await close.Handle(new CloseControlledReconciliationCommand(reconciliation.Value), CancellationToken.None);
@@ -377,7 +391,7 @@ public class ControlledDrugRegisterTests : IDisposable
             medicationOrder.Id, patient.Id, encounter.Id, "Morphine 10 mg", MedicationRoute.IV,
             new DateOnly(2026, 6, 1), _clock.UtcNow, concept.Id);
         order.AssignToLocation(location.Id);
-        order.MarkReadyForPreparation();
+        order.MarkReadyForPreparation(DateTimeOffset.UtcNow);
         _fixture.DbContext.PharmacyOrders.Add(order);
 
         _fixture.DbContext.PharmacyVerifications.Add(PharmacyVerification.Create(

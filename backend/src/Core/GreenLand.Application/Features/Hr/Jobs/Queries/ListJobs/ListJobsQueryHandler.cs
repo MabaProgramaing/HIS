@@ -32,7 +32,7 @@ public sealed class ListJobsQueryHandler(IApplicationDbContext dbContext)
             join f in dbContext.JobFamilies.AsNoTracking() on j.JobFamilyId equals f.Id
             join g in dbContext.JobGrades.AsNoTracking() on j.JobGradeId equals g.Id into grades
             from g in grades.DefaultIfEmpty()
-            orderby j.Name
+            orderby j.Name, j.Id
             select new JobDto(
                 j.Id, j.Code, j.Name, j.ArabicName, j.JobFamilyId, f.Name, j.JobGradeId, g != null ? g.Name : null,
                 j.JobFunction, j.JobCategory, j.JobLevel, j.CareerLevel, j.Description, j.Responsibilities,

@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.PerformanceManagement.Reviews.Commands.AcknowledgeReview;
 using GreenLand.Application.Features.Hr.PerformanceManagement.Reviews.Commands.CompleteReviewCalibration;
 using GreenLand.Application.Features.Hr.PerformanceManagement.Reviews.Commands.CreateReview;
@@ -42,6 +43,7 @@ public sealed class PerformanceReviewsController(ISender sender) : ControllerBas
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Create(CreateReviewCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

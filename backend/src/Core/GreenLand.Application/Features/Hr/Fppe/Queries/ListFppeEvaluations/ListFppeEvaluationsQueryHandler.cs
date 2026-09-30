@@ -20,7 +20,7 @@ public sealed class ListFppeEvaluationsQueryHandler(IApplicationDbContext dbCont
             from f in query
             join e in dbContext.Employees.AsNoTracking() on f.EmployeeId equals e.Id
             join r in dbContext.Employees.AsNoTracking() on f.ReviewerId equals r.Id
-            orderby f.PeriodStart descending
+            orderby f.PeriodStart descending, f.Id
             select new { f, e, r };
 
         var totalCount = await joined.CountAsync(cancellationToken);

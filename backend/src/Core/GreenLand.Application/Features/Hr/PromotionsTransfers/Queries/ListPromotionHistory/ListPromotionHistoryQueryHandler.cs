@@ -21,7 +21,7 @@ public sealed class ListPromotionHistoryQueryHandler(IApplicationDbContext dbCon
             from a in query
             join e in dbContext.Employees.AsNoTracking() on a.EmployeeId equals e.Id
             join p in dbContext.Positions.AsNoTracking() on a.PositionId equals p.Id
-            orderby a.EffectiveFrom descending
+            orderby a.EffectiveFrom descending, a.Id
             select new { a, e, p };
 
         var totalCount = await joined.CountAsync(cancellationToken);

@@ -1,10 +1,17 @@
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Inventory.Recalls;
+using GreenLand.Application.Features.Inventory.Replenishment.Queries.GetStockCover;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
+using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
+using GreenLand.Application.Features.Pharmacy.Acceptance;
+using GreenLand.Application.Features.Pharmacy.ColdChain;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.Recalls;
 using GreenLand.Application.Features.Pharmacy.Shortages;
+using GreenLand.Application.Features.Pharmacy.Substitution;
 using GreenLand.Application.Features.Pharmacy.Verification;
 using GreenLand.Application.Tests.TestDoubles;
+using Microsoft.Extensions.Options;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
@@ -21,11 +28,13 @@ namespace GreenLand.Application.Tests.Features.Pharmacy;
 /// </summary>
 public class ShortageAndRecallPipelineTests : IDisposable
 {
-    private readonly SqliteInMemoryFixture _fixture = new();
+    // Postgres since HIS-052: the shortage board reads days of cover through the stock gateway, and
+    // that windows the ledger on CreatedAt -- a DateTimeOffset comparison SQLite cannot translate.
+    private readonly PostgresFixture _fixture = new();
     private readonly FakeCurrentUserService _currentUser = new() { UserId = Guid.NewGuid() };
     private readonly MutableDateTimeProvider _clock = new(new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero));
 
-    private InventoryStockGateway Gateway() => new(_fixture.DbContext, _fixture.ConcurrencyLock, _clock);
+    private InventoryStockGateway Gateway() => new(_fixture.DbContext, _fixture.ConcurrencyLock, _clock, _fixture.DocumentNumberGenerator);
 
     private DeclareShortageCommandHandler DeclareShortage() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock);
@@ -35,13 +44,19 @@ public class ShortageAndRecallPipelineTests : IDisposable
 
     private GetShortageBoardQueryHandler ShortageBoard() => new(_fixture.DbContext, Gateway());
 
+    private LotSelectionService LotSelection() =>
+        new(_fixture.DbContext, new PharmacyUnitConversionService(_fixture.DbContext), new LotSelectionPolicyResolver(_fixture.DbContext), new PharmaceuticalAcceptanceGate(_fixture.DbContext), new ColdChainGate(_fixture.DbContext), _clock);
+
     private FinalizeDispenseCommandHandler DispenseHandler() =>
         new(
             _fixture.UnitOfWork, _fixture.DbContext, Gateway(), new ControlledDrugRegistrar(_fixture.DbContext),
-            _fixture.DocumentNumberGenerator, _currentUser, _clock);
+            _fixture.DocumentNumberGenerator, _currentUser, _clock,
+            new PharmacyUnitConversionService(_fixture.DbContext),
+            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock), PharmacyTestData.RefillGate(_fixture, _clock), PharmacyTestData.HighAlertPolicies(_fixture),
+            _fixture.ConcurrencyLock);
 
     private VerifyPharmacyOrderCommandHandler VerifyHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock);
+        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()), PharmacyTestData.Reservations(_fixture, _clock), PharmacyTestData.DecisionSupport(_fixture), PharmacyTestData.CdsRules(_fixture));
 
     private GenerateRecallFollowUpsCommandHandler GenerateFollowUps() =>
         new(_fixture.UnitOfWork, _fixture.DbContext);
@@ -49,11 +64,12 @@ public class ShortageAndRecallPipelineTests : IDisposable
     private RecordRecallFollowUpCommandHandler RecordFollowUp() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock);
 
-    private GetRecallReconciliationQueryHandler Reconciliation() => new(_fixture.DbContext);
+    private GetRecallReconciliationQueryHandler Reconciliation() =>
+        new(new RecallReconciliationReader(_fixture.DbContext));
 
     // ---- Shortages ------------------------------------------------------------------------------
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task DeclareShortage_TwiceForTheSameScope_IsRefused()
     {
         var world = await BuildWorldAsync();
@@ -73,7 +89,7 @@ public class ShortageAndRecallPipelineTests : IDisposable
         Assert.Equal("MedicationShortage.AlreadyDeclared", duplicate.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ShortageBoard_ReadsLiveStockAndTheOrdersTheShortageWillBite()
     {
         var world = await BuildWorldAsync(onHandQuantity: 40m);
@@ -96,7 +112,68 @@ public class ShortageAndRecallPipelineTests : IDisposable
         Assert.True(row.HasUsableAlternative);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
+    public async Task ShortageBoard_ShowsDaysOfCover_FromInventoryIssuesAndTheSupplierLeadTime()
+    {
+        var world = await BuildWorldAsync(onHandQuantity: 40m);
+
+        // Sixty issued over the cover window -- two a day -- and one delivery ten days after its order.
+        _fixture.DbContext.InventoryTransactions.Add(
+            InventoryTransaction.Create(InventoryTransactionType.Issue, world.ItemId, world.WarehouseId, 60m));
+
+        var supplier = Supplier.Create("SUP-PH", "Pharma Supplier");
+        _fixture.DbContext.Suppliers.Add(supplier);
+        await _fixture.DbContext.SaveChangesAsync();
+
+        var po = PurchaseOrder.Create("PO-PH-1", supplier.Id, world.WarehouseId);
+        po.AddLine(world.ItemId, 100m);
+        po.Submit();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
+        po.Send(_clock.UtcNow.AddDays(-20));
+        _fixture.DbContext.PurchaseOrders.Add(po);
+        await _fixture.DbContext.SaveChangesAsync();
+
+        var receipt = GoodsReceipt.Create(_ => "GRN-PH-1", po.Id, world.WarehouseId, _clock.UtcNow.AddDays(-10));
+        receipt.AddLine(po.Lines.First().Id, world.ItemId, 100m);
+        _fixture.DbContext.GoodsReceipts.Add(receipt);
+        await _fixture.DbContext.SaveChangesAsync();
+
+        await DeclareShortage().Handle(
+            new DeclareShortageCommand(world.ConceptId, ShortageSeverity.Limited, new DateOnly(2026, 6, 1), world.ShortageReasonId),
+            CancellationToken.None);
+
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await ShortageBoard().Handle(new GetShortageBoardQuery(), CancellationToken.None);
+
+        var row = Assert.Single(result.Value);
+
+        Assert.Equal(40m, row.OnHandQuantity);
+        Assert.Equal(20m, row.CoverDays);
+        Assert.Equal(10, row.SupplierLeadTimeDays);
+        // Twenty days of cover against a ten-day lead time: an order placed now lands with a lead time to spare.
+        Assert.Equal(StockCoverStatus.Covered, row.CoverStatus);
+    }
+
+    [RequiresPostgresFact]
+    public async Task ShortageBoard_WithNothingIssued_HasNoCoverFigureAndNoLeadTime()
+    {
+        var world = await BuildWorldAsync(onHandQuantity: 40m);
+
+        await DeclareShortage().Handle(
+            new DeclareShortageCommand(world.ConceptId, ShortageSeverity.Critical, new DateOnly(2026, 6, 1), world.ShortageReasonId),
+            CancellationToken.None);
+
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var row = Assert.Single((await ShortageBoard().Handle(new GetShortageBoardQuery(), CancellationToken.None)).Value);
+
+        Assert.Null(row.CoverDays);
+        Assert.Null(row.SupplierLeadTimeDays);
+        Assert.Equal(StockCoverStatus.Covered, row.CoverStatus);
+    }
+
+    [RequiresPostgresFact]
     public async Task ShortageBoard_WhenTheAlternativeIsAlsoShort_SaysThereIsNoUsableOne()
     {
         var world = await BuildWorldAsync();
@@ -121,7 +198,7 @@ public class ShortageAndRecallPipelineTests : IDisposable
         Assert.True(affected.Shortage.Alternatives.Single().IsAlsoShort);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task ResolveShortage_DropsItOffTheBoard()
     {
         var world = await BuildWorldAsync();
@@ -145,7 +222,7 @@ public class ShortageAndRecallPipelineTests : IDisposable
 
     // ---- Substitution ---------------------------------------------------------------------------
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Dispense_AnUngovernedAlternative_IsRefused()
     {
         var world = await BuildWorldAsync(withAlternative: false);
@@ -161,7 +238,7 @@ public class ShortageAndRecallPipelineTests : IDisposable
         Assert.Equal("Dispense.SubstitutionNotGoverned", result.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Dispense_AGovernedAlternativeWithoutAReason_IsRefused()
     {
         var world = await BuildWorldAsync();
@@ -177,7 +254,7 @@ public class ShortageAndRecallPipelineTests : IDisposable
         Assert.Equal("Dispense.SubstitutionReasonRequired", result.FirstError.Code);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Dispense_AGovernedSubstitution_KeepsWhatWasOrdered()
     {
         var world = await BuildWorldAsync();
@@ -200,7 +277,7 @@ public class ShortageAndRecallPipelineTests : IDisposable
         Assert.Equal(MedicationAlternativeType.ShortageSubstitute, line.SubstitutionType);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Dispense_ASubstitutionThatNeedsThePrescriber_IsRefusedWithoutTheirAgreement()
     {
         var world = await BuildWorldAsync(alternativeRequiresApproval: true);
@@ -215,7 +292,10 @@ public class ShortageAndRecallPipelineTests : IDisposable
         Assert.True(refused.IsFailure);
         Assert.Equal("Dispense.SubstitutionApprovalRequired", refused.FirstError.Code);
 
-        var approved = await DispenseHandler().Handle(
+        // HIS-097: naming a user in the request no longer satisfies the gate. Whoever held the
+        // pharmacist's permission could put their own id there, and an agreement nobody recorded is
+        // not an agreement -- so the dispense looks for a row the prescriber actually answered.
+        var stillRefused = await DispenseHandler().Handle(
             new FinalizeDispenseCommand(
                 world.OrderId, world.LocationId,
                 [
@@ -226,12 +306,48 @@ public class ShortageAndRecallPipelineTests : IDisposable
                 ]),
             CancellationToken.None);
 
-        Assert.True(approved.IsSuccess);
+        Assert.True(stillRefused.IsFailure);
+        Assert.Equal("Dispense.SubstitutionApprovalRequired", stillRefused.FirstError.Code);
+
+        var requested = await new RequestSubstitutionAcknowledgementCommandHandler(
+                _fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock)
+            .Handle(
+                new RequestSubstitutionAcknowledgementCommand(
+                    world.OrderId, world.AlternativeConceptId, world.SubstitutionReasonId),
+                CancellationToken.None);
+
+        Assert.True(requested.IsSuccess, requested.IsFailure ? requested.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        // The prescriber answers, not the pharmacist.
+        var pharmacistId = _currentUser.UserId;
+        _currentUser.UserId = world.PrescriberId;
+
+        var agreed = await new DecideSubstitutionAcknowledgementCommandHandler(
+                _fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock)
+            .Handle(new DecideSubstitutionAcknowledgementCommand(requested.Value, true), CancellationToken.None);
+
+        Assert.True(agreed.IsSuccess, agreed.IsFailure ? agreed.FirstError.Message : null);
+
+        _currentUser.UserId = pharmacistId;
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var approved = await DispenseHandler().Handle(
+            new FinalizeDispenseCommand(
+                world.OrderId, world.LocationId,
+                [
+                    new DispenseLineInput(
+                        world.AlternativeProductId, 10m, world.AlternativeLotId,
+                        SubstitutionReasonItemId: world.SubstitutionReasonId),
+                ]),
+            CancellationToken.None);
+
+        Assert.True(approved.IsSuccess, approved.IsFailure ? approved.FirstError.Message : null);
     }
 
     // ---- Recall follow-up -------------------------------------------------------------------------
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task GenerateFollowUps_ReachesTheDosesThatAlreadyLeft()
     {
         var world = await BuildWorldAsync();
@@ -260,7 +376,63 @@ public class ShortageAndRecallPipelineTests : IDisposable
         Assert.NotNull(followUp.PatientId);
     }
 
-    [Fact]
+    /// <summary>
+    /// The exposure a recall would have missed entirely before HIS-106.
+    ///
+    /// A line that draws from two lots keeps only the <em>primary</em> one on its own column, so a
+    /// recall on the second lot found nothing at all — and a recall on the first claimed the whole
+    /// line quantity had been exposed. Neither is something anybody would notice until they tried to
+    /// retrieve the stock from a ward.
+    /// </summary>
+    [RequiresPostgresFact]
+    public async Task GenerateFollowUps_ReachesALotThatWasOnlyPartOfTheLine()
+    {
+        // The first lot holds 20 of the 30 wanted, so the line spreads onto a second lot.
+        var world = await BuildWorldAsync(onHandQuantity: 20m);
+
+        var secondLot = StockLot.Create(world.ItemId, "LOT-SECOND", new DateOnly(2028, 6, 30));
+        _fixture.DbContext.StockLots.Add(secondLot);
+        _fixture.DbContext.StockBalances.Add(
+            StockBalance.Create(world.ItemId, world.WarehouseId, null, secondLot.Id, StockStatus.Available, 50m));
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        await VerifyAsync(world);
+
+        var dispensed = await DispenseHandler().Handle(
+            new FinalizeDispenseCommand(world.OrderId, world.LocationId, [new DispenseLineInput(world.ProductId, 30m)]),
+            CancellationToken.None);
+
+        Assert.True(dispensed.IsSuccess, dispensed.IsFailure ? dispensed.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var line = await _fixture.DbContext.DispenseLines.AsNoTracking().SingleAsync();
+        var allocations = await _fixture.DbContext.DispenseLineLotAllocations.AsNoTracking()
+            .Where(a => a.DispenseLineId == line.Id).OrderBy(a => a.Rank).ToListAsync();
+
+        Assert.Equal(2, allocations.Count);
+        Assert.NotEqual(secondLot.Id, line.StockLotId);
+
+        // Recall the lot the line does NOT carry on its own column.
+        var recallId = await RecallLotAsync(secondLot.Id, world.ItemId);
+
+        var generated = await GenerateFollowUps().Handle(new GenerateRecallFollowUpsCommand(recallId), CancellationToken.None);
+
+        Assert.True(generated.IsSuccess, generated.IsFailure ? generated.FirstError.Message : null);
+        Assert.Equal(1, generated.Value);
+
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var followUp = await _fixture.DbContext.RecallFollowUps.AsNoTracking().SingleAsync(f => f.ProductRecallId == recallId);
+
+        Assert.Equal(secondLot.Id, followUp.StockLotId);
+
+        // Ten of the thirty came from this lot, and the exposure says ten -- not the whole line.
+        Assert.Equal(10m, followUp.Quantity);
+        Assert.NotNull(followUp.PatientId);
+    }
+
+    [RequiresPostgresFact]
     public async Task GenerateFollowUps_RunTwice_DoesNotDuplicateWork()
     {
         var world = await BuildWorldAsync();
@@ -283,7 +455,7 @@ public class ShortageAndRecallPipelineTests : IDisposable
         Assert.Equal(1, await _fixture.DbContext.RecallFollowUps.AsNoTracking().CountAsync());
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task Reconciliation_IsNotCompleteUntilEveryFollowUpIsClosed()
     {
         var world = await BuildWorldAsync();
@@ -321,7 +493,7 @@ public class ShortageAndRecallPipelineTests : IDisposable
         Assert.Equal(0, closed.Value.OpenFollowUps);
     }
 
-    [Fact]
+    [RequiresPostgresFact]
     public async Task GenerateFollowUps_ForARecallWithNoLots_IsRefused()
     {
         var world = await BuildWorldAsync();
@@ -341,6 +513,120 @@ public class ShortageAndRecallPipelineTests : IDisposable
     }
 
     // ---- Helpers ---------------------------------------------------------------------------------
+
+    // ---- Closure accounting (HIS-158) --------------------------------------------------------------
+    //
+    // Pharmacy computes QuantityUnaccounted and documents it as "This is what bars closure"; Inventory's
+    // CloseProductRecallCommandHandler called recall.Close(...), a LIFECYCLE guard, and never asked. So a
+    // closed recall could sit alongside its own open follow-ups: two true records contradicting each
+    // other, one saying the recall had run its course while doses were still unchased.
+
+    [RequiresPostgresFact]
+    public async Task ClosingARecallWithDosesStillUnaccountedFor_IsRefused()
+    {
+        var (recallId, _) = await RecallWithOneUnchasedFollowUpAsync();
+
+        var result = await CloseRecall().Handle(
+            new CloseProductRecallCommand(recallId, "Manufacturer notified."), CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Recall.UnaccountedDoses", result.FirstError.Code);
+
+        // The refusal must leave the recall open, or a "failed" closure would still have closed it.
+        var recall = await _fixture.DbContext.ProductRecalls.AsNoTracking().SingleAsync(r => r.Id == recallId);
+        Assert.NotEqual(ProductRecallStatus.Closed, recall.Status);
+    }
+
+    [RequiresPostgresFact]
+    public async Task ClosingARecallWithAnOverride_IsAllowed_AndRecordsWhoWhenAndWhy()
+    {
+        // Closure is sometimes a judgement call -- a ward that has physically gone, a patient who cannot
+        // be reached -- and the answer to a judgement call is to record it, not to forbid it and have it
+        // taken by editing the database instead.
+        var (recallId, quantity) = await RecallWithOneUnchasedFollowUpAsync();
+
+        var result = await CloseRecall().Handle(
+            new CloseProductRecallCommand(recallId, "Manufacturer notified.", "Ward closed; stock destroyed on site."),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var recall = await _fixture.DbContext.ProductRecalls.AsNoTracking().SingleAsync(r => r.Id == recallId);
+        Assert.Equal(ProductRecallStatus.Closed, recall.Status);
+
+        Assert.Contains("OVERRIDE by", recall.ClosureNote);
+        Assert.Contains("Ward closed; stock destroyed on site.", recall.ClosureNote);
+
+        // The outstanding quantity is in the note, because "closed early" means nothing without it.
+        Assert.Contains(quantity.ToString(System.Globalization.CultureInfo.InvariantCulture), recall.ClosureNote);
+
+        // And the original note survives rather than being replaced -- both are things a later reader needs.
+        Assert.Contains("Manufacturer notified.", recall.ClosureNote);
+    }
+
+    [RequiresPostgresFact]
+    public async Task ClosingAFullyAccountedRecall_IsUnchanged()
+    {
+        // The case that must not have become harder: every dose accounted for, so no override is needed.
+        var (recallId, _) = await RecallWithOneUnchasedFollowUpAsync(settle: true);
+
+        var result = await CloseRecall().Handle(
+            new CloseProductRecallCommand(recallId, "All affected units returned."), CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var recall = await _fixture.DbContext.ProductRecalls.AsNoTracking().SingleAsync(r => r.Id == recallId);
+        Assert.Equal(ProductRecallStatus.Closed, recall.Status);
+        Assert.DoesNotContain("OVERRIDE", recall.ClosureNote ?? string.Empty);
+    }
+
+    private CloseProductRecallCommandHandler CloseRecall() =>
+        new(_fixture.UnitOfWork, _fixture.DbContext, _clock, _currentUser,
+            new RecallReconciliationReader(_fixture.DbContext));
+
+    /// <summary>
+    /// A recall with one real, persisted follow-up against a dispensed lot — the same route the pipeline
+    /// tests above use, because a RecallFollowUp has real foreign keys and cannot be conjured.
+    /// </summary>
+    private async Task<(Guid RecallId, decimal Quantity)> RecallWithOneUnchasedFollowUpAsync(bool settle = false)
+    {
+        var world = await BuildWorldAsync();
+        await VerifyAsync(world);
+
+        const decimal Dispensed = 20m;
+
+        var dispensed = await DispenseHandler().Handle(
+            new FinalizeDispenseCommand(world.OrderId, world.LocationId, [new DispenseLineInput(world.ProductId, Dispensed, world.LotId)]),
+            CancellationToken.None);
+
+        Assert.True(dispensed.IsSuccess, dispensed.IsFailure ? dispensed.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var recallId = await RecallLotAsync(world.LotId, world.ItemId);
+
+        var generated = await GenerateFollowUps().Handle(new GenerateRecallFollowUpsCommand(recallId), CancellationToken.None);
+        Assert.True(generated.IsSuccess, generated.IsFailure ? generated.FirstError.Message : null);
+        Assert.Equal(1, generated.Value);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        if (settle)
+        {
+            var followUpId = await _fixture.DbContext.RecallFollowUps.AsNoTracking()
+                .Where(f => f.ProductRecallId == recallId).Select(f => f.Id).SingleAsync();
+
+            var recorded = await RecordFollowUp().Handle(
+                new RecordRecallFollowUpCommand(
+                    followUpId, RecallFollowUpStatus.Returned, null, "GRN-RETURN-1", "Returned in full.", Dispensed),
+                CancellationToken.None);
+
+            Assert.True(recorded.IsSuccess, recorded.IsFailure ? recorded.FirstError.Message : null);
+            _fixture.DbContext.ChangeTracker.Clear();
+        }
+
+        return (recallId, Dispensed);
+    }
 
     private async Task<Guid> RecallLotAsync(Guid stockLotId, Guid itemId)
     {

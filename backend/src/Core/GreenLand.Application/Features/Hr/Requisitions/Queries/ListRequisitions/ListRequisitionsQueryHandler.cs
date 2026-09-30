@@ -32,7 +32,7 @@ public sealed class ListRequisitionsQueryHandler(IApplicationDbContext dbContext
             from rec in recGroup.DefaultIfEmpty()
             join re in dbContext.Employees.AsNoTracking() on r.ReplacementEmployeeId equals re.Id into reGroup
             from re in reGroup.DefaultIfEmpty()
-            orderby r.CreatedAt descending
+            orderby r.CreatedAt descending, r.Id
             select new { r, p, j, ou, hm, rec, re };
 
         var totalCount = await joined.CountAsync(cancellationToken);

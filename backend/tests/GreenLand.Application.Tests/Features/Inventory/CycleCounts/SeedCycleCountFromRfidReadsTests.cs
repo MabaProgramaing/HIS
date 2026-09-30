@@ -59,7 +59,7 @@ public class SeedCycleCountFromRfidReadsTests : IDisposable
 
     private async Task StockAsync(Guid itemId, decimal quantity)
     {
-        var result = await new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock)
+        var result = await new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider())
             .Handle(new PostInventoryTransactionCommand(InventoryTransactionType.OpeningBalance, itemId, _warehouseId, quantity, null, null, null),
                 CancellationToken.None);
         Assert.True(result.IsSuccess);

@@ -3,6 +3,8 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Pharmacy.Substitution;
+using GreenLand.Application.Features.Inventory.Replenishment.Queries.GetStockCover;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -43,15 +45,28 @@ public sealed record MedicationShortageDto(
     IReadOnlyList<ShortageAlternativeDto> Alternatives);
 
 /// <summary>
-/// One row of the shortage board (spec §40): the declared shortage, what is physically left, the open
+/// One row of the shortage board (spec §40): the declared shortage, what is physically left, how long
+/// that lasts at the recent rate of use against how long a delivery takes (§46.3, HIS-052), the open
 /// orders it will bite, and whether there is anywhere to send them.
 /// </summary>
+/// <param name="CoverDays">On-hand across the shortage's locations over their combined daily issues; null when nothing was issued in the window.</param>
+/// <param name="SupplierLeadTimeDays">The shortest measured lead time among the medication's products; null when none has been received lately.</param>
 public sealed record ShortageBoardRowDto(
     MedicationShortageDto Shortage,
     decimal OnHandQuantity,
     int OpenOrderCount,
     int AffectedPatientCount,
-    bool HasUsableAlternative);
+    bool HasUsableAlternative,
+    decimal? CoverDays,
+    int? SupplierLeadTimeDays,
+    StockCoverStatus CoverStatus,
+    /// <summary>Alternatives that are in stock and that the hospital's rules do not forbid (HIS-097).</summary>
+    int EligibleAlternativeCount,
+    /// <summary>
+    /// A shortage with open orders and nothing anybody may dispense instead. The row that needs a
+    /// person rather than a screen — and the one a board that only counts alternatives hides.
+    /// </summary>
+    bool IsUnresolved);
 
 // ---- Reading -----------------------------------------------------------------------------------
 
@@ -242,27 +257,73 @@ public sealed class GetShortageBoardQueryHandler(IApplicationDbContext dbContext
             .Select(o => new { ConceptId = o.MedicationConceptId!.Value, o.PatientId })
             .ToListAsync(cancellationToken);
 
+        var facilityId = request.PharmacyLocationId is { } boardLocationId
+            ? await dbContext.PharmacyLocations.AsNoTracking()
+                .Where(l => l.Id == boardLocationId)
+                .Select(l => dbContext.Warehouses.Where(w => w.Id == l.WarehouseId).Select(w => w.FacilityId).FirstOrDefault())
+                .FirstOrDefaultAsync(cancellationToken)
+            : null;
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var rows = new List<ShortageBoardRowDto>();
 
         foreach (var shortage in shortages)
         {
-            var onHand = await OnHandAsync(shortage, request.PharmacyLocationId, cancellationToken);
+            var cover = await CoverAsync(shortage, request.PharmacyLocationId, cancellationToken);
 
             var orders = openOrders.Where(o => o.ConceptId == shortage.MedicationConceptId).ToList();
 
+            // "Has an alternative" is not the same as "has one anybody may dispense": a hospital that
+            // forbids therapeutic interchange for this class has no answer here, and the board has to
+            // say so rather than showing a number that sends a pharmacist down a dead end.
+            var eligible = 0;
+
+            foreach (var alternative in shortage.Alternatives.Where(a => !a.IsAlsoShort))
+            {
+                var decision = await SubstitutionGate.ResolveAsync(
+                    dbContext,
+                    shortage.MedicationConceptId,
+                    alternative.AlternativeConceptId,
+                    alternative.AlternativeType,
+                    alternative.RequiresPrescriberApproval,
+                    facilityId,
+                    today,
+                    cancellationToken);
+
+                if (decision.Decision is not SubstitutionDecision.Forbidden)
+                    eligible++;
+            }
+
             rows.Add(new ShortageBoardRowDto(
                 shortage,
-                onHand,
+                cover.OnHand,
                 orders.Count,
                 orders.Select(o => o.PatientId).Distinct().Count(),
-                shortage.Alternatives.Any(a => !a.IsAlsoShort)));
+                shortage.Alternatives.Any(a => !a.IsAlsoShort),
+                cover.CoverDays,
+                cover.LeadTimeDays,
+                cover.Status,
+                eligible,
+                eligible == 0 && orders.Count > 0));
         }
 
+        // Unresolved first: patients are waiting on those and nobody can act from the screen alone.
         return Result.Success<IReadOnlyList<ShortageBoardRowDto>>(
-            rows.OrderByDescending(r => r.Shortage.Severity).ThenBy(r => r.Shortage.MedicationName).ToList());
+            rows.OrderByDescending(r => r.IsUnresolved)
+                .ThenByDescending(r => r.Shortage.Severity)
+                .ThenBy(r => r.Shortage.MedicationName)
+                .ToList());
     }
 
-    private async Task<decimal> OnHandAsync(
+    private sealed record ConceptCover(decimal OnHand, decimal? CoverDays, int? LeadTimeDays, StockCoverStatus Status);
+
+    /// <summary>
+    /// The shortage's stock position through Inventory's own cover reader: on-hand and daily issues
+    /// summed over every product of the medication at every location the shortage covers, the cover
+    /// taken on the sums (a shortage is one medication, not one shelf), and the shortest lead time
+    /// among its products -- the medication can in principle be had that fast.
+    /// </summary>
+    private async Task<ConceptCover> CoverAsync(
         MedicationShortageDto shortage, Guid? filterLocationId, CancellationToken cancellationToken)
     {
         var itemIds = await dbContext.MedicationProducts.AsNoTracking()
@@ -274,7 +335,7 @@ public sealed class GetShortageBoardQueryHandler(IApplicationDbContext dbContext
             .ToListAsync(cancellationToken);
 
         if (itemIds.Count == 0)
-            return 0m;
+            return new ConceptCover(0m, null, null, StockCoverStatus.Unknown);
 
         var warehouseIds = await dbContext.PharmacyLocations.AsNoTracking()
             .Where(l => l.IsActive
@@ -284,15 +345,17 @@ public sealed class GetShortageBoardQueryHandler(IApplicationDbContext dbContext
             .Distinct()
             .ToListAsync(cancellationToken);
 
-        var total = 0m;
+        if (warehouseIds.Count == 0)
+            return new ConceptCover(0m, null, null, StockCoverStatus.Unknown);
 
-        foreach (var itemId in itemIds)
-        {
-            foreach (var warehouseId in warehouseIds)
-                total += await stockGateway.GetAvailableQuantityAsync(itemId, warehouseId, null, cancellationToken);
-        }
+        var rows = await stockGateway.GetStockCoverAsync(itemIds, warehouseIds, cancellationToken);
 
-        return total;
+        var onHand = rows.Sum(r => r.OnHand);
+        var daily = rows.Sum(r => r.AverageDailyConsumption);
+        var leadTime = rows.Where(r => r.SupplierLeadTimeDays != null).Select(r => r.SupplierLeadTimeDays).Min();
+        var cover = StockCoverMath.CoverDays(onHand, daily);
+
+        return new ConceptCover(onHand, cover, leadTime, StockCoverMath.Status(cover, leadTime));
     }
 }
 

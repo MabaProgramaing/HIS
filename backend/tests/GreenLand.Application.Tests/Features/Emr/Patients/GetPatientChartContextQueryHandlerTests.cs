@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Features.Emr.Patients.Queries.GetPatientChartContext;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Emr;
@@ -142,6 +143,17 @@ public class GetPatientChartContextQueryHandlerTests : IDisposable
 
         Assert.False(result.IsSuccess);
         Assert.Equal("Patient.NotFound", result.FirstError.Code);
+    }
+
+    [Fact]
+    public void Query_RequiresPatientReadPermission()
+    {
+        // The banner query returns the open encounter, the bed the patient is in, active allergies
+        // and the safety counts, but carried no IRequirePermission -- so AuthorizationBehavior waved
+        // every signed-in user (storekeeper, HR clerk) through to any patient's chart by id.
+        var query = new GetPatientChartContextQuery(Guid.NewGuid());
+
+        Assert.Equal("emr:patients:read", ((IRequirePermission)query).PermissionCode);
     }
 
     public void Dispose() => _fixture.Dispose();

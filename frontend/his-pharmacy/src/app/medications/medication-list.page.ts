@@ -135,7 +135,7 @@ import { MedicationService } from './medication.service';
                 }
               </td>
               <td>
-                <p-button icon="pi pi-eye" [text]="true" [routerLink]="['/medications', medication.id]" />
+                <p-button icon="pi pi-eye" [text]="true" [ariaLabel]="'common.view' | translate" [routerLink]="['/medications', medication.id]" />
                 @if (permissionService.hasPermission('pharmacy:medications:write')) {
                   <p-button
                     [text]="true"

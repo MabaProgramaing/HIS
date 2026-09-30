@@ -329,7 +329,7 @@ public class InventoryCostToJournalHandlerTests : IDisposable
         Assert.Equal(new DateOnly(2026, 9, 15), entry.EntryDate);
 
         // Traceable to the movement that produced it (spec §87).
-        Assert.Equal("InventoryCostEvent", entry.SourceType);
+        Assert.Equal(InventoryPostingSource.SourceType, entry.SourceType);
         Assert.NotEqual(Guid.Empty, entry.SourceId);
 
         var debit = Assert.Single(entry.Lines, l => l.DebitAmount > 0);

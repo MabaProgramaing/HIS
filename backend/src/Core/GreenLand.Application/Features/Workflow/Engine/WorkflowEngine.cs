@@ -368,6 +368,34 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
         return Result.Success();
     }
 
+    /// <summary>
+    /// Notifies a step's recipients, each in their own language (HIS-230, spec §35).
+    ///
+    /// <para>
+    /// <b>What changed and why it had to.</b> HIS-207 made the renderer locale-aware and read the locale from
+    /// the instance context — the only place it could, because the context is serialised at
+    /// <c>StartWorkflowCommandHandler</c> long before recipients are resolved. So one body was rendered
+    /// before this loop and every recipient got it. That met the letter of "locale-aware" and none of §35's
+    /// intent: an Arabic-speaking approver received English whenever an English-speaking colleague happened
+    /// to start the workflow.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>Rendering moved inside the recipient set, but NOT once per person.</b> The locales across the
+    /// recipients are resolved first and each distinct one is rendered once. A step notifying forty people
+    /// costs the same template lookups as one notifying two, as long as they read the same languages — which
+    /// is the number this change could quietly have ruined. With this product's two supported languages the
+    /// worst case is two renders per step regardless of recipient count.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>The fallback is unchanged and is the property that must not regress.</b> A recipient with no
+    /// preference falls to the instance's locale exactly as before; a recipient whose language has no
+    /// published template falls to <c>en</c> inside <see cref="RenderFromTemplateAsync"/>, which HIS-207
+    /// wrote and this task did not touch. A step with no <c>TemplateCode</c> still renders its inline title
+    /// and body once — there is nothing localised to choose between.
+    /// </para>
+    /// </summary>
     private async Task<Result> CreateStepNotificationsAsync(
         WorkflowInstance instance,
         WorkflowGraphStep step,
@@ -378,54 +406,145 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
             return Result.Failure(resolution.FirstError);
 
         var context = ReadContext(instance);
-        string title;
-        string body;
 
-        if (step.TemplateCode is not null)
+        if (step.TemplateCode is null)
         {
-            var rendered = await RenderFromTemplateAsync(step.TemplateCode, context, cancellationToken);
+            // No template, nothing to localise: the inline strings are authored on the definition in one
+            // language and substituting per recipient would render the same text N times.
+            var title = RenderTemplate(step.NotificationTitle!, context);
+            var body = RenderTemplate(step.NotificationBody!, context);
+
+            foreach (var userId in resolution.Value)
+            {
+                await notifier.NotifyAsync(
+                    userId, title, body, WorkflowNotificationCategories.WorkflowStep, instance.Id,
+                    cancellationToken: cancellationToken);
+            }
+
+            Audit(instance, WorkflowAuditEventTypes.NotificationCreated, stepKey: step.Key,
+                details: $"recipients={resolution.Value.Count}");
+
+            return Result.Success();
+        }
+
+        var localeByUser = await RecipientLocalesAsync(resolution.Value, context, cancellationToken);
+        var renderedByLocale = new Dictionary<string, (string Subject, string Body)>(StringComparer.Ordinal);
+
+        foreach (var locale in localeByUser.Values.Distinct(StringComparer.Ordinal))
+        {
+            var rendered = await RenderFromTemplateAsync(step.TemplateCode, context, locale, cancellationToken);
+
+            // One recipient's missing template must not silence the whole step. The en fallback inside the
+            // renderer already covers the ordinary case; reaching here means there is no English template
+            // either, which is the same failure the single-render version returned.
             if (rendered.IsFailure)
                 return Result.Failure(rendered.FirstError);
-            (title, body) = rendered.Value;
-        }
-        else
-        {
-            title = RenderTemplate(step.NotificationTitle!, context);
-            body = RenderTemplate(step.NotificationBody!, context);
+
+            renderedByLocale[locale] = rendered.Value;
         }
 
         foreach (var userId in resolution.Value)
         {
+            var (subject, body) = renderedByLocale[localeByUser[userId]];
+
             await notifier.NotifyAsync(
-                userId, title, body, WorkflowNotificationCategories.WorkflowStep, instance.Id,
+                userId, subject, body, WorkflowNotificationCategories.WorkflowStep, instance.Id,
                 cancellationToken: cancellationToken);
         }
 
         Audit(instance, WorkflowAuditEventTypes.NotificationCreated, stepKey: step.Key,
-            details: $"recipients={resolution.Value.Count}");
+            details: $"recipients={resolution.Value.Count}, locales={renderedByLocale.Count}");
 
         return Result.Success();
     }
 
-    /// <summary>Renders subject/body from the published version of a template code (in-app channel, "en" locale, NTF-TPL rules).</summary>
-    private async Task<Result<(string Subject, string Body)>> RenderFromTemplateAsync(
-        string templateCode,
+    /// <summary>
+    /// Each recipient's locale: their own preferred language when they have one, otherwise the instance's.
+    ///
+    /// <para>
+    /// One query for the whole recipient set rather than one per person, and users who have no row or no
+    /// preference simply do not appear in it — they take the instance locale, which is what they received
+    /// before this task existed.
+    /// </para>
+    /// </summary>
+    private async Task<Dictionary<Guid, string>> RecipientLocalesAsync(
+        IReadOnlyCollection<Guid> userIds,
         Dictionary<string, string> context,
         CancellationToken cancellationToken)
     {
-        var version = await dbContext.WorkflowNotificationTemplates.AsNoTracking()
-            .Where(t => t.Code == templateCode && t.Channel == WorkflowNotificationChannel.InApp && t.Locale == "en")
-            .Join(dbContext.WorkflowNotificationTemplateVersions.AsNoTracking(),
-                template => template.Id,
-                v => v.TemplateId,
-                (template, v) => v)
-            .Where(v => v.Status == WorkflowTemplateStatus.Published)
-            .FirstOrDefaultAsync(cancellationToken);
+        var instanceLocale = NormaliseLocale(context.GetValueOrDefault("locale"));
+
+        var preferences = await dbContext.AppUsers.AsNoTracking()
+            .Where(u => userIds.Contains(u.Id) && u.PreferredLanguage != null)
+            .Select(u => new { u.Id, u.PreferredLanguage })
+            .ToListAsync(cancellationToken);
+
+        var chosen = preferences.ToDictionary(p => p.Id, p => NormaliseLocale(p.PreferredLanguage));
+
+        return userIds.Distinct().ToDictionary(
+            id => id,
+            id => chosen.GetValueOrDefault(id, instanceLocale));
+    }
+
+    /// <summary>The locale a template is rendered in when the instance names none (NTF-TPL rules).</summary>
+    private const string DefaultTemplateLocale = "en";
+
+    /// <summary>
+    /// Renders subject/body from the published version of a template code, in the instance's locale
+    /// (in-app channel, NTF-TPL rules).
+    ///
+    /// <para>
+    /// <b>The locale used to be hard-coded to "en" (HIS-207).</b> The authoring surface takes a locale and
+    /// stores it, so an administrator could author and publish an Arabic template through the supported
+    /// command surface and nothing would ever render it. That contradicted the platform requirements
+    /// directly: <b>NTF-TPL-001</b> — <i>"Templates MUST have stable code, version, channel, locale …"</i> —
+    /// and §32, which makes <i>"Localization and language selection"</i> a responsibility of the notification
+    /// platform. The requirements' own worked example is a template code whose <i>"Arabic equivalent is
+    /// maintained as a separate localized template version."</i>
+    /// </para>
+    ///
+    /// <para>
+    /// <b>Where the locale comes from, and why there.</b> The instance context — the same free-form bag
+    /// <c>deepLink</c> is read from a few lines up. The requirements list <i>"Locale and preferred language"</i>
+    /// among the facts a workflow instance carries, and there is <b>no per-user preferred language anywhere
+    /// in this system</b> to read instead: <c>AppUser</c> has none, and <c>WorkflowNotificationPreference</c>
+    /// carries channel toggles only. Reading the context needs no new column, no migration and no new
+    /// authoring surface; inventing a user preference would have been all three, and a different task.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>Falling back rather than failing</b>: an instance that names a locale with no published template
+    /// falls back to <c>en</c>, so adding a locale to a context never silently stops notifications that
+    /// worked before. The failure message names both locales tried, because one that named only the fallback
+    /// would send a reader looking for the wrong template.
+    /// </para>
+    /// </summary>
+    private async Task<Result<(string Subject, string Body)>> RenderFromTemplateAsync(
+        string templateCode,
+        Dictionary<string, string> context,
+        string requested,
+        CancellationToken cancellationToken)
+    {
+        // HIS-230: the locale is now decided by the CALLER, per recipient, rather than read from the
+        // instance context here. Everything below is HIS-207 unchanged, the en fallback included -- only
+        // the source of "requested" moved, because a per-user preference cannot reach a context that was
+        // serialised before the recipients were known.
+
+        var version = await PublishedInAppVersionAsync(templateCode, requested, cancellationToken);
+
+        if (version is null && requested != DefaultTemplateLocale)
+            version = await PublishedInAppVersionAsync(templateCode, DefaultTemplateLocale, cancellationToken);
 
         if (version is null)
+        {
+            var tried = requested == DefaultTemplateLocale
+                ? $"locale {DefaultTemplateLocale}"
+                : $"locale {requested}, and none for {DefaultTemplateLocale} either";
+
             return Result.Failure<(string, string)>(Error.Conflict(
                 "Workflow.TemplateNotPublished",
-                $"No published in-app template exists for code '{templateCode}' (locale en)."));
+                $"No published in-app template exists for code '{templateCode}' ({tried})."));
+        }
 
         // Only declared variables substitute (NTF-TPL-002); everything else stays literal.
         var allowed = context
@@ -434,6 +553,24 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
 
         return Result.Success((RenderTemplate(version.Subject, allowed), RenderTemplate(version.Body, allowed)));
     }
+
+    private Task<WorkflowNotificationTemplateVersion?> PublishedInAppVersionAsync(
+        string templateCode, string locale, CancellationToken cancellationToken) =>
+        dbContext.WorkflowNotificationTemplates.AsNoTracking()
+            .Where(t => t.Code == templateCode && t.Channel == WorkflowNotificationChannel.InApp && t.Locale == locale)
+            .Join(dbContext.WorkflowNotificationTemplateVersions.AsNoTracking(),
+                template => template.Id,
+                v => v.TemplateId,
+                (template, v) => v)
+            .Where(v => v.Status == WorkflowTemplateStatus.Published)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    /// <summary>
+    /// Matches how <see cref="WorkflowNotificationTemplate.Create"/> stores a locale — trimmed and
+    /// lower-cased — so a context saying "AR" or " ar " finds the template an administrator authored.
+    /// </summary>
+    private static string NormaliseLocale(string? locale) =>
+        string.IsNullOrWhiteSpace(locale) ? DefaultTemplateLocale : locale.Trim().ToLowerInvariant();
 
     private async Task NotifyInitiatorAsync(WorkflowInstance instance, string outcome, CancellationToken cancellationToken)
     {

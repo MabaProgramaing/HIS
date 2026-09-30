@@ -23,7 +23,7 @@ public sealed class ListCommitteeMeetingsQueryHandler(IApplicationDbContext dbCo
         var joined =
             from m in query
             join c in dbContext.Committees.AsNoTracking() on m.CommitteeId equals c.Id
-            orderby m.ScheduledAt descending
+            orderby m.ScheduledAt descending, m.Id
             select new { m, c };
 
         var totalCount = await joined.CountAsync(cancellationToken);

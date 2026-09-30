@@ -115,11 +115,12 @@ public sealed record Gs1ParseResult(
     string? SerialNumber,
     decimal? Quantity,
     IReadOnlyList<string> UnrecognisedSegments,
-    string? Sscc = null)
+    string? Sscc = null,
+    string? InternalReference = null)
 {
     public bool HasAnything =>
         Gtin is not null || LotNumber is not null || ExpiryDate is not null
-        || SerialNumber is not null || Sscc is not null;
+        || SerialNumber is not null || Sscc is not null || InternalReference is not null;
 
     /// <summary>
     /// A label that carries an SSCC and no GTIN is a <i>logistics</i> label — the pallet or shipment
@@ -161,6 +162,9 @@ public static class Gs1Parser
         ["10"] = 20, // batch/lot
         ["21"] = 20, // serial
         ["30"] = 8,  // variable count
+        // Company-internal (AI 91): what a dispense label carries when it has no GTIN to hang the
+        // serial on -- GS1 lets 21 exist only beside 01, and 91 has no such requirement.
+        ["91"] = 90,
     };
 
     public static Gs1ParseResult Parse(string? raw)
@@ -179,7 +183,7 @@ public static class Gs1Parser
         if (input.StartsWith(']') && input.Length > 3)
             input = input[3..];
 
-        string? gtin = null, lot = null, serial = null, sscc = null;
+        string? gtin = null, lot = null, serial = null, sscc = null, internalReference = null;
         DateOnly? expiry = null, production = null;
         decimal? quantity = null;
 
@@ -258,6 +262,9 @@ public static class Gs1Parser
                     case "30":
                         quantity = decimal.TryParse(value, out var parsed) ? parsed : null;
                         break;
+                    case "91":
+                        internalReference = value;
+                        break;
                 }
 
                 continue;
@@ -271,7 +278,7 @@ public static class Gs1Parser
             position = segmentEnd;
         }
 
-        return new Gs1ParseResult(gtin, lot, expiry, production, serial, quantity, unrecognised, sscc);
+        return new Gs1ParseResult(gtin, lot, expiry, production, serial, quantity, unrecognised, sscc, internalReference);
     }
 
     /// <summary>

@@ -40,7 +40,7 @@ public class GetExpiringStockQueryHandlerTests : IDisposable
 
     private async Task PostReceiptAsync(Guid itemId, decimal quantity, string lotNumber, DateOnly expiryDate)
     {
-        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
 
         var result = await handler.Handle(
             new PostInventoryTransactionCommand(
@@ -96,7 +96,7 @@ public class GetExpiringStockQueryHandlerTests : IDisposable
         var expiryDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(30);
         await PostReceiptAsync(itemId, 10m, "LOT-3", expiryDate);
 
-        var issueHandler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        var issueHandler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
         var issueResult = await issueHandler.Handle(
             new PostInventoryTransactionCommand(
                 InventoryTransactionType.Issue, itemId, _warehouseId, 10m, null, null, null,

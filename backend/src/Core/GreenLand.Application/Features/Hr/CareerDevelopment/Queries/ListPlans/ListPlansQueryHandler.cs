@@ -22,7 +22,7 @@ public sealed class ListPlansQueryHandler(IApplicationDbContext dbContext)
         var joined =
             from p in query
             join e in dbContext.Employees.AsNoTracking() on p.EmployeeId equals e.Id
-            orderby p.CreatedAt descending
+            orderby p.CreatedAt descending, p.Id
             select new
             {
                 p.Id, p.EmployeeId, EmployeeName = e.Name.FirstName + " " + e.Name.LastName,

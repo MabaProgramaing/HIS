@@ -1,0 +1,91 @@
+@use '../shared/pharmacy-page' as page;
+
+.fatigue {
+  @include page.shell;
+}
+
+.fatigue__header {
+  @include page.page-header;
+}
+
+.fatigue__subtitle {
+  @include page.page-subtitle;
+}
+
+.fatigue__header-actions {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--gl-space-3);
+}
+
+.fatigue__field,
+.fatigue__dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+}
+
+.fatigue__dialog {
+  gap: var(--gl-space-3);
+}
+
+.fatigue__check {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.fatigue__summary,
+.fatigue__evidence,
+.fatigue__proposer {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+}
+
+.fatigue__proposals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  padding-top: var(--gl-space-4);
+  border-top: 1px solid var(--gl-color-border);
+}
+
+.fatigue__proposals-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+
+  h2 {
+    margin: 0;
+    font-size: var(--gl-font-size-base);
+  }
+}
+
+.fatigue__explanation {
+  max-width: 24rem;
+}
+
+.fatigue__num {
+  text-align: end;
+}
+
+.fatigue__alert {
+  color: var(--gl-color-danger-fg);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.fatigue__explanation,
+.fatigue__hint,
+.fatigue__meta {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs, 0.75rem);
+}
+
+.fatigue__empty {
+  padding: var(--gl-space-8);
+  text-align: center;
+  color: var(--gl-color-text-muted);
+}

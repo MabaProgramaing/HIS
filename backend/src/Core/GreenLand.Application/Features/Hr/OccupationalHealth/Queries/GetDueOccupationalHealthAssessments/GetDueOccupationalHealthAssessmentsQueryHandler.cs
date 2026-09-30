@@ -27,7 +27,7 @@ public sealed class GetDueOccupationalHealthAssessmentsQueryHandler(
         var joined =
             from a in query
             join e in dbContext.Employees.AsNoTracking() on a.EmployeeId equals e.Id
-            orderby a.NextAssessmentDueDate
+            orderby a.NextAssessmentDueDate, a.Id
             select new { a, e };
 
         var totalCount = await joined.CountAsync(cancellationToken);

@@ -53,6 +53,19 @@ and §7 of the requirements restates it for pharmacy. Practical consequences alr
 | 7 — Oncology/TPN | Hazardous and nutrition preparation | **Done** |
 | 8 — Recalls/shortages/automation | Recall tracing, shortage alternatives, ADC/device adapters | **Done** (device adapters deferred — see gaps) |
 | 9 — Analytics | Dashboards, KPIs, read models | **Done** |
+| Pharmacy depth before the UI phase (HIS-052…059) | Days of cover on the shortage board, GS1 dispense labels, unit-dose cycle fill, the patient-parameters card with a staleness policy, dispense reversal, pharmacy alerts through the shared rules, the role model and orphaned-permission guard, and integration events enveloped inside the transaction | **Done** |
+| 14 — Cross-module UI/UX (HIS-061…070) | The queue board with SLA timers and bulk actions, global search and command palette, patient medication profile v2, the notification centre, handheld pick/deliver/count by scan, the reports hub, and dark mode with density preferences | **Done** |
+| 15 — Spec completion (HIS-071…100) | The spec sections phases 0–9 left shallow: catalogue depth, queue/board, cycle fill, floor stock, kits, cold chain, labels, order amendment, outpatient, pickup/counselling, authorization workflow, LASA/high-alert, CDS, dose safety, stewardship, controlled custody, routing/after-hours, attachments, return eligibility, dose disposition, reconciliation/discharge, recall closure, substitution rules, credential gating, SoD/break-glass/concurrency, and the §46 report set | **Done** |
+| 16 — Spec completion, second pass (HIS-103…132) | What phases 0–15 left shallow or decorative: label templates that decide the label, per-day dose limits, multi-lot dispense lines, the policy and floor-stock screens managers could not reach, quantities that say what they count, IV-room and chemotherapy controls, a regulator-checkable controlled statement, patient leaflets, first-dose tracking, consumption/turnaround/alert-fatigue analytics, destruction that leaves the ledger, shortage projection, theatre case supply, profile provenance and the admission delta, the §51 write-path proof, query-count bounds, the accessibility primitives, and demonstration data | **Done** |
+| 17 — Defects, custody and the gates that were never gates (HIS-143…226) | Delivered so far: the reservation number that overflowed `varchar(32)` and broke stock claiming on every verified order against PostgreSQL (HIS-143); per-lot controlled custody, so a drug dispensed from N lots has N entries, with a guard refusing a dispense line that names a lot without saying which (HIS-144); the model/migration drift check moved into CI (HIS-145); and `his-pharmacy` joining CI lint and test, which it had never been in (HIS-146). Since then: the first-dose sweep declares how it is authorised instead of relying on an absent caller (HIS-174), and an EMR alert type that no pharmacy rule governs is named as such rather than counted as unrule-governed noise (HIS-175). Since then the label’s beyond-use date is chosen by preparation time rather than by a UUID whose resolution is one millisecond (HIS-188). Since then a pharmacist is told to reload only for an actual concurrency conflict, not for the 172 business conflicts that share the same 409 (HIS-191). Since then a reviewer can send an authorization request back for more information, the outcome the entity, the resubmission path and the open-requests query all already supported and no command could produce (HIS-196). Since then the two paediatric dose ceilings the calculator has always read — the cumulative-daily and the body-surface-area one — can actually be set, their setter having had no caller outside a test (HIS-200). Since then HIS-080's three storage rules can be set through the medication-concept command, so a cold-chain transit breach can be flagged and a pickup instruction can mention light protection (HIS-201). Since then after-hours routing can actually be switched on — the fallback, the weekly hours, the override-reason flag and the supplying store were read in production and settable only from a test (HIS-198). Since then a product can be declared non-returnable and a narrow-therapeutic-index one un-substitutable, two fields production read while nothing could write them (HIS-199). Since then a guard requires every command dispatched from an integration-event handler — three of the five are pharmacy projectors — to be system-dispatched, so the rule is a property of the design rather than a fact about one handler (HIS-206). Since then a pharmacy authorization can be withdrawn by the person who raised it, recording who and why — the one member of a twenty-entity cancel convention that had no handler (HIS-209). Since then an outpatient prescription whose validity window has closed leaves the active list, through a daily sweep and a date-bounded read — dispensing was never affected, because the refill gate already read the date rather than the status (HIS-210). Since then the pharmacy-locations list and detail screens load at all: they share a projection that did not translate, so both endpoints returned a 500 on every request, and nothing had ever executed either query — the cause was a member access on a positional-record projection, not the join the report named (HIS-214). Since then seventeen pharmacy controllers answer under the version segment their clients actually call: they were routed `api/pharmacy/...` with no `v{version}`, while all eight frontend environment files send `api/v1` and nginx proxies `/api/` with no rewrite, so 126 endpoints 404’d — with a reflection convention test so the next controller cannot inherit the wrong template (HIS-221). Since then the two HR-sourced pharmacy inbox consumers label their rows with HR's own event vocabulary instead of two re-declared string literals — a reporting fix rather than a delivery one, because the HR publisher and the pharmacy consumer are siblings on one in-process domain event and a rename could never have unsubscribed pharmacy from anything (HIS-226). The remainder is queued in `.control/TASKS.md`. | **In progress** |
+
+**On the numbering.** The table jumps from 9 to 14 because phases 10–13 were cross-module efforts
+planned outside this document; the rows above name the task ranges rather than invent phase numbers
+for them. `PharmacyPlanCoverageTests` checks that every pharmacy task in `CHANGELOG.md` is accounted
+for by some row here — it is what found the two missing ranges, which had been absent since the UI
+phase landed, and it is what added the phase 17 row: HIS-146's own entry named a pharmacy path, the
+table did not yet cover it, and the guard refused the push. A phase row goes in when its first task
+ships, not when the phase ends.
 
 ## Delivered in phases 0–1
 
@@ -612,8 +625,137 @@ is reported once rather than divided between locations on a guess.
 - **Restricted-antimicrobial authorization (§23).** The level is visible; routing the authorization
   through the shared workflow platform is not wired yet.
 
+## Delivered in phase 15 (HIS-071…100)
+
+Thirty tasks, each one spec section deep rather than one screen wide. What is worth carrying forward
+rather than re-deriving:
+
+### The gates are static, and that was a decision
+
+`PharmacyAuthorizationGate`, `HighAlertEnforcement`, `LasaGate`, `DoseCalculationService`,
+`AntimicrobialStewardshipGate`, `ControlledAuthorizationGate`, `AfterHoursStamp`,
+`ReturnEligibilityReader`, `SubstitutionGate`, `PharmacyCredentialGate` and `BreakGlassGate` are all
+static entry points taking `IApplicationDbContext` rather than injected services. The dispense and
+verification pipelines already take a long list of collaborators, and every test call site that a new
+constructor parameter would break is a test about something else. Follow the pattern.
+
+### Defaults ship permissive; the strict setting is what a facility opts into
+
+HIS-093 learned this the hard way: `RequirePackagingIntact` started `true` and failed five existing
+tests, because the returns flow has never asked about packaging — every restock would have been
+refused on the morning it deployed. The same rule shaped HIS-097 (with no substitution rule written,
+the alternative row's own flag still decides) and HIS-098 (a user with no HR record, or no licence on
+file, is not blocked). **A new policy's built-in default must leave existing flows working.**
+
+The exception, taken deliberately, is where the loose behaviour was a hole rather than a working
+flow: HIS-097 stopped accepting a user id in the dispense request as proof of the prescriber's
+agreement, and HIS-099 stopped letting a requester approve their own request or a counter close their
+own discrepancy. Each of those broke existing tests whose fixtures used one person for every role,
+and in each case the fixture was what was wrong.
+
+### Two findings that changed what the tasks could be
+
+- **HIS-098: there is no patient coverage or prior-authorization model anywhere in this codebase.**
+  Billing is a general ledger; the only `Insurance*` entities are HR's *employee benefits*. The payer
+  half of §41/§42 was not built and must not be faked from those. It is a module, not a task.
+- **HIS-099: there were never per-feature inboxes.** One shared `inbox.InboxMessages` and one
+  `IInboxGuard` serve every pharmacy subscription, keyed on (messageId, source) with sources `emr`,
+  `hr` and `workflow`. What was missing was visibility, not consolidation.
+
+### Concurrency (HIS-099)
+
+Every table in the `pharmacy` schema now carries an optimistic-concurrency token, and
+`PharmacyConcurrencyTokenTests` is a reflection guard rather than a list — three tables had been
+missed in HIS-095/097/098 precisely because a list goes stale. `GlobalExceptionHandler` maps
+`DbUpdateConcurrencyException` to a 409; **nothing yet proves that under parallel load.**
+
+### The §46 report set (HIS-100)
+
+The audit found §46.1 was eight tiles of nine (near-expiry/recalled lots was missing) and §46.2 six
+figures of eight (reconciliation completion was missing; near-miss records are not a thing pharmacy
+owns). §46.4's dispense register and returns/waste/destruction report did not exist and now do; the
+narcotic register is the dispense register narrowed rather than a second report that could disagree
+with it. Localised CSV export was never the gap — `CsvExportResultFilter` already turns any
+`/pharmacy/` list into one — the gap was that every pharmacy catalogue entry had `exportPath: null`.
+
+## Delivered in phase 16 (HIS-103…132)
+
+Phase 16 was thirty tasks against the spec sections phases 0–9 and 15 had touched but not finished.
+Ten of them were follow-ups this module's own LOG had banked, which is why several read as
+corrections rather than features.
+
+- **Things that were decorative and now decide something.** The label template now determines what
+  the label says (HIS-103); the per-day dose limit can fire because frequency is structured
+  (HIS-105); a TPN number nobody acted on now refuses the bag (HIS-114); a chemotherapy dose has a
+  protocol to be measured against (HIS-113).
+- **Screens for policies that were API-level.** Pharmacy settings (HIS-107) and the ward floor-stock
+  list (HIS-108) — both named in the phase-15 gaps as API-level with no screen.
+- **Correctness found by building on it.** A child line handed to a tracked parent used to fail
+  silently and now fails loudly (HIS-104, swept repo-wide); a dispense line can draw on more than one
+  lot (HIS-106); verification says what it did to the stock (HIS-109); a quantity says what it counts
+  (HIS-110); dispatched is not done (HIS-115); destroyed stock actually leaves the ledger (HIS-124).
+- **Analytics with their provenance.** Consumption cut four ways (HIS-121), turnaround at the tail
+  rather than the mean (HIS-122), which CDS rules are earning their interruption (HIS-123), and what
+  will run out and when (HIS-125).
+- **The clinical records the module lacked.** Patient leaflets as a versioned handout (HIS-119),
+  first-dose tracking with an SLA sweep (HIS-120), theatre case supply reconciled at close (HIS-126),
+  and profile completeness with an admission delta (HIS-127).
+- **Proof rather than assertion.** The §51 concurrency demonstration across twelve commands
+  (HIS-128), query-count bounds on three endpoints (HIS-129), accessibility primitives in
+  `his-shared` (HIS-130), and demonstration activity so the boards show a day (HIS-131).
+- **The migration history, three times.** HIS-134 squashed it and moved the guard somewhere that
+  runs, HIS-135 set the 600,000-line budget, and HIS-141 squashed again to a single `Baseline3`.
+
 ## What the next phases have to establish
 
-All nine phases are delivered. What remains is listed under **Known gaps and deferrals** above — each
-one is a deliberate stop, not an oversight, and most wait on something outside pharmacy: an EMR field,
-a device contract, a workflow routing decision, or a clinical-governance project.
+Phases 0–9 and 15 are delivered. What remains is listed under **Known gaps and deferrals** above and
+in the phase-15 notes — each one is a deliberate stop, not an oversight, and most wait on something
+outside pharmacy: an EMR field, a device contract, a workflow routing decision, a payer model that
+does not exist, or a clinical-governance project.
+
+Still open after phase 15, in the order they block something:
+
+- **Patient coverage / prior authorization (§41).** No model exists. Blocks the payer half of §41/§42.
+- ~~**A 409 proof under parallel load (§51).**~~ **Closed by HIS-128**, and it found something worse
+  on the way. The proof exists: twelve of the most collision-prone commands now run twice against the
+  same row through the real handlers, interleaved rather than thread-raced so the collision is
+  constructed every time rather than won by luck. What it exposed is that the **client half was
+  broken, not merely unfinished** — `errorInterceptor` produces an `AppError` with no `message`
+  property, every page reads `error?.message`, so the server's "changed by someone else, reload"
+  sentence has never reached a user. Twelve write paths were fixed; **roughly 114 call sites across 41
+  files still show a generic fallback instead of any server message**. That remainder is the live
+  item, not the proof.
+- **Near-miss / medication-error records (§46.2).** The dashboard figure still has no source, and
+  pharmacy still owns no such record type. One refinement from reading the code: the platform is not
+  starting from nothing — `Domain/Entities/Hr/SafetyIncidentType` exists. Whoever takes this should
+  decide whether a medication error belongs in that incident model or in a pharmacy-owned record,
+  because building the second one without asking is how a hospital ends up with two incident
+  registers that disagree.
+- **Expiry and waste *value* (§46.3).** Still open, and still for the stated reason: it needs prices
+  pharmacy does not own. **The other half of this item was wrong and is now removed** — *stock cover
+  in days* exists. `IInventoryStockGateway.GetStockCoverAsync` supplies the consumption rate, and
+  HIS-125's `ShortageProjection.DaysUntilShortage` turns it into a projection per location, with
+  `Unknown` returned rather than a large number when the rate is not known. HIS-052 had already put
+  days of cover on the shortage board. Re-derived by reading `ShortageProjectionFeature`, not copied
+  forward.
+- **Screens for policies that are API-level today.** Return eligibility (HIS-093), the narrower
+  substitution rules (HIS-097), break-glass from the patient profile (HIS-099), and the several
+  attachment panels HIS-092 left on one owner of six. Phase 16 closed two others on this list —
+  pharmacy settings (HIS-107) and the ward floor-stock list (HIS-108).
+
+Newly visible from the code after phase 16, none of which the list above anticipated:
+
+- **Free text where arithmetic is wanted.** `AnaesthesiaEvent.Dose` is a string, so a theatre variance
+  cannot be computed from the chart (HIS-126 keeps its own counted quantities rather than parsing it).
+- **The eMAR has no correction linkage.** `LaboratoryResult` carries `CorrectsResultId`;
+  `MedicationAdministration` carries nothing, so a correction can only be inferred from the slot
+  `(MedicationOrderId, ScheduledAt)` — the rule lives in `AdministrationCorrections` (HIS-127).
+- **A child insert does not rotate its parent's concurrency token**, so `IssueToCase` and
+  `AddDestructionLine` have no optimistic protection against a parent somebody else has moved on
+  (HIS-128, pinned by a characterisation test).
+- **Paging.** 23 of the 87 files under `Features/Pharmacy` return a collection; **2** use
+  `PagedResult` (HIS-129).
+- **Accessibility.** `aria-describedby` and `cdkTrapFocus` are **0** across both front-end libraries,
+  so no control links its error text and no dialog traps focus (HIS-130).
+- **`InventorySeeder` cannot run on SQLite**, which constrains any test that needs inventory master
+  data (HIS-131).

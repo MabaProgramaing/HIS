@@ -75,6 +75,8 @@ public sealed class SuggestPickLotsQueryHandler(IApplicationDbContext dbContext,
 }
 
 // ---- Policy CRUD ---------------------------------------------------------------------------------
+[CrossFacilityByDesign(
+    "FacilityId names the facility this record is written FOR, not a filter on a read. Scoping it would silently redirect the write to the caller's own site rather than narrow a result set, which is a different and worse failure than over-disclosure. Who may write for another facility is answered by the permission on this request.")]
 
 public sealed record CreatePickingStrategyPolicyCommand(
     PickingStrategy Strategy,
@@ -83,11 +85,13 @@ public sealed record CreatePickingStrategyPolicyCommand(
     Guid? FacilityId = null,
     int? MinimumShelfLifeDays = null,
     bool BlockBelowMinimumShelfLife = false,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:picking-policies:write";
 
     public string EntityName => "PickingStrategyPolicy";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
 }
 
 public sealed class CreatePickingStrategyPolicyCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -147,11 +151,17 @@ public sealed record UpdatePickingStrategyPolicyCommand(
     PickingStrategy Strategy,
     int? MinimumShelfLifeDays,
     bool BlockBelowMinimumShelfLife,
-    string? Notes) : ICommand<Result>, IRequirePermission, IAuditableAction
+    string? Notes) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:picking-policies:write";
 
     public string EntityName => "PickingStrategyPolicy";
+
+    public string? EntityId => Id.ToString();
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PickingStrategyPolicy;
 }
 
 public sealed class UpdatePickingStrategyPolicyCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -181,11 +191,17 @@ public sealed class UpdatePickingStrategyPolicyCommandHandler(IUnitOfWork unitOf
 }
 
 public sealed record DeactivatePickingStrategyPolicyCommand(Guid Id)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:picking-policies:write";
 
     public string EntityName => "PickingStrategyPolicy";
+
+    public string? EntityId => Id.ToString();
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PickingStrategyPolicy;
 }
 
 /// <summary>

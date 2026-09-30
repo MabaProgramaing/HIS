@@ -16,7 +16,7 @@ public class GetPatientFhirQueryHandlerTests : IDisposable
         _fixture.DbContext.Patients.Add(patient);
         _fixture.DbContext.SaveChanges();
 
-        var handler = new GetPatientFhirQueryHandler(_fixture.DbContext);
+        var handler = new GetPatientFhirQueryHandler(_fixture.DbContext, new FakeAuditService(), new FakeCurrentUserService());
         var result = await handler.Handle(new GetPatientFhirQuery(patient.Id), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -32,7 +32,7 @@ public class GetPatientFhirQueryHandlerTests : IDisposable
     [Fact]
     public async Task Handle_WithUnknownPatient_ReturnsNotFound()
     {
-        var handler = new GetPatientFhirQueryHandler(_fixture.DbContext);
+        var handler = new GetPatientFhirQueryHandler(_fixture.DbContext, new FakeAuditService(), new FakeCurrentUserService());
         var result = await handler.Handle(new GetPatientFhirQuery(Guid.NewGuid()), CancellationToken.None);
 
         Assert.True(result.IsFailure);

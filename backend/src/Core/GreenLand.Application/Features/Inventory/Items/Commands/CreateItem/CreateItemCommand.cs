@@ -21,7 +21,11 @@ public sealed record CreateItemCommand(
     string? Gtin = null,
     string? UdiDeviceIdentifier = null,
     GreenLand.Domain.Entities.Inventory.UdiIssuingAgency? UdiIssuingAgency = null)
-    : ICommand<Result<Guid>>, IRequirePermission
+    : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:items:write";
+
+    public string EntityName => "Item";
+
+    public string? Summary => $"Item {Code} created";
 }

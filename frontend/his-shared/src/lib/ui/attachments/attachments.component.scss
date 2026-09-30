@@ -1,0 +1,67 @@
+.gl-attachments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+}
+
+.gl-attachments__header {
+  align-items: center;
+  display: flex;
+  gap: var(--gl-space-3);
+  justify-content: space-between;
+
+  h3 {
+    font-size: var(--gl-font-size-md);
+    margin: 0;
+  }
+}
+
+.gl-attachments__meta {
+  color: var(--gl-color-text-muted);
+  display: block;
+  font-size: var(--gl-font-size-xs);
+}
+
+.gl-attachments__empty {
+  color: var(--gl-color-text-muted);
+  margin: 0;
+}
+
+.gl-attachments__row--superseded {
+  opacity: 0.65;
+}
+
+.gl-attachments__actions {
+  align-items: center;
+  display: flex;
+  gap: var(--gl-space-2);
+}
+
+// The native input is the accessible control; the label is what a person sees and clicks.
+.gl-attachments__upload {
+  cursor: pointer;
+
+  input[type='file'] {
+    height: 0.0625rem;
+    opacity: 0;
+    position: absolute;
+    width: 0.0625rem;
+  }
+
+  span {
+    border: 1px solid var(--gl-color-border);
+    border-radius: var(--gl-radius);
+    display: inline-block;
+    padding: var(--gl-space-1) var(--gl-space-3);
+  }
+
+  input[type='file']:focus-visible + span {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: var(--gl-focus-ring-offset);
+  }
+}
+
+.gl-attachments__upload--inline span {
+  font-size: var(--gl-font-size-xs);
+  padding: 0 var(--gl-space-2);
+}

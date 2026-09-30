@@ -1,8 +1,12 @@
 using GreenLand.Application.Features.Inventory.Common;
+using GreenLand.Application.Features.Pharmacy.Acceptance;
+using GreenLand.Application.Features.Pharmacy.ColdChain;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
+using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.Verification;
 using GreenLand.Application.Tests.TestDoubles;
+using Microsoft.Extensions.Options;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Inventory;
 using GreenLand.Domain.Entities.Pharmacy;
@@ -22,17 +26,23 @@ public class DispensingPipelineTests : IDisposable
     private readonly FakeCurrentUserService _currentUser = new() { UserId = Guid.NewGuid() };
     private readonly MutableDateTimeProvider _clock = new(new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero));
 
-    private InventoryStockGateway Gateway() => new(_fixture.DbContext, _fixture.ConcurrencyLock, _clock);
+    private InventoryStockGateway Gateway() => new(_fixture.DbContext, _fixture.ConcurrencyLock, _clock, _fixture.DocumentNumberGenerator);
 
     private ControlledDrugRegistrar Registrar() => new(_fixture.DbContext);
+
+    private LotSelectionService LotSelection() =>
+        new(_fixture.DbContext, new PharmacyUnitConversionService(_fixture.DbContext), new LotSelectionPolicyResolver(_fixture.DbContext), new PharmaceuticalAcceptanceGate(_fixture.DbContext), new ColdChainGate(_fixture.DbContext), _clock);
 
     private FinalizeDispenseCommandHandler DispenseHandler() =>
         new(
             _fixture.UnitOfWork, _fixture.DbContext, Gateway(), Registrar(),
-            _fixture.DocumentNumberGenerator, _currentUser, _clock);
+            _fixture.DocumentNumberGenerator, _currentUser, _clock,
+            new PharmacyUnitConversionService(_fixture.DbContext),
+            LotSelection(), PharmacyTestData.Reservations(_fixture, _clock), PharmacyTestData.RefillGate(_fixture, _clock), PharmacyTestData.HighAlertPolicies(_fixture),
+            _fixture.ConcurrencyLock);
 
     private VerifyPharmacyOrderCommandHandler VerifyHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock);
+        new(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock, Options.Create(new PharmacyOptions()), PharmacyTestData.Reservations(_fixture, _clock), PharmacyTestData.DecisionSupport(_fixture), PharmacyTestData.CdsRules(_fixture));
 
     [Fact]
     public async Task Finalize_VerifiedOrder_IssuesStockAndRecordsTheTransactionOnTheLine()
@@ -85,19 +95,106 @@ public class DispensingPipelineTests : IDisposable
         await VerifyAsync(world);
 
         var order = await _fixture.DbContext.PharmacyOrders.FirstAsync(o => o.Id == world.OrderId);
-        order.ApplyAmendment(
+        var amended = order.Amend(
+            DateTimeOffset.UtcNow,
             "Amoxicillin 250 mg", MedicationRoute.Oral, new DateOnly(2026, 6, 1),
             order.MedicationConceptId, "250 mg", 250m, null, "TDS", null, OrderPriority.Routine, null);
-        order.MarkReadyForPreparation();
+        _fixture.DbContext.PharmacyOrders.Add(amended);
+        amended.MarkReadyForPreparation(DateTimeOffset.UtcNow);
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await DispenseHandler().Handle(
+            new FinalizeDispenseCommand(amended.Id, world.LocationId, [new DispenseLineInput(world.ProductId, 20m, world.LotId)]),
+            CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Dispense.NotVerified", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Finalize_AgainstADiscontinuedPharmacyOrder_IsRefusedWithoutARetrospectiveReason()
+    {
+        // Spec §15: a discontinued order stops future dispensing. The refusal names the way through
+        // rather than the generic "not ready", because a pharmacist holding a dose that already left
+        // the shelf needs to know there is a path.
+        var world = await BuildWorldAsync(onHandQuantity: 100m);
+        await VerifyAsync(world);
+        await DiscontinueAsync(world);
 
         var result = await DispenseHandler().Handle(
             new FinalizeDispenseCommand(world.OrderId, world.LocationId, [new DispenseLineInput(world.ProductId, 20m, world.LotId)]),
             CancellationToken.None);
 
         Assert.True(result.IsFailure);
-        Assert.Equal("Dispense.NotVerified", result.FirstError.Code);
+        Assert.Equal("Dispense.OrderDiscontinued", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Finalize_AgainstADiscontinuedPharmacyOrder_NeedsThePermissionAndACodedReason()
+    {
+        // Spec §24's controlled retrospective correction: the permission and the coded reason are
+        // both required, and the reason is recorded on the dispense so the exception is countable.
+        var world = await BuildWorldAsync(onHandQuantity: 100m);
+        await VerifyAsync(world);
+        await DiscontinueAsync(world);
+        var reasonId = await SeedRetrospectiveReasonAsync();
+
+        _currentUser.GrantedPermissions = ["pharmacy:dispensing:dispense"];
+
+        var refused = await DispenseHandler().Handle(
+            new FinalizeDispenseCommand(
+                world.OrderId, world.LocationId, [new DispenseLineInput(world.ProductId, 20m, world.LotId)],
+                RetrospectiveCorrectionReasonItemId: reasonId),
+            CancellationToken.None);
+
+        Assert.True(refused.IsFailure);
+        Assert.Equal("Dispense.RetrospectiveCorrectionNotAllowed", refused.FirstError.Code);
+
+        _currentUser.GrantedPermissions = ["pharmacy:dispensing:dispense", "pharmacy:dispensing:retrospective-correction"];
+
+        var allowed = await DispenseHandler().Handle(
+            new FinalizeDispenseCommand(
+                world.OrderId, world.LocationId, [new DispenseLineInput(world.ProductId, 20m, world.LotId)],
+                RetrospectiveCorrectionReasonItemId: reasonId),
+            CancellationToken.None);
+
+        Assert.True(allowed.IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var dispense = await _fixture.DbContext.Dispenses.AsNoTracking().FirstAsync(d => d.Id == allowed.Value);
+        Assert.Equal(reasonId, dispense.RetrospectiveCorrectionReasonItemId);
+
+        // The correction does not put the order back in play.
+        var order = await _fixture.DbContext.PharmacyOrders.AsNoTracking().FirstAsync(o => o.Id == world.OrderId);
+        Assert.Equal(PharmacyOrderStatus.Discontinued, order.Status);
+        Assert.Equal(20m, order.DispensedQuantity);
+    }
+
+    private async Task DiscontinueAsync(World world)
+    {
+        var order = await _fixture.DbContext.PharmacyOrders.FirstAsync(o => o.Id == world.OrderId);
+        order.MarkReadyForPreparation(_clock.UtcNow);
+        order.Discontinue(_clock.UtcNow, "Course stopped");
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+    }
+
+    private async Task<Guid> SeedRetrospectiveReasonAsync()
+    {
+        var catalog = ClinicalCatalog.Create(
+            FinalizeDispenseCommandHandler.RetrospectiveCorrectionReasonCatalog,
+            "Retrospective Dispense Reasons", null, null);
+        _fixture.DbContext.ClinicalCatalogs.Add(catalog);
+        await _fixture.DbContext.SaveChangesAsync();
+
+        var item = ClinicalCatalogItem.Create(
+            catalog.Id, "DOSE-GIVEN-BEFORE-STOP", "Dose left the shelf before the stop reached pharmacy");
+        _fixture.DbContext.ClinicalCatalogItems.Add(item);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        return item.Id;
     }
 
     [Fact]
@@ -115,7 +212,7 @@ public class DispensingPipelineTests : IDisposable
     }
 
     [Fact]
-    public async Task Finalize_MoreThanIsOnHand_IsRefusedAndNothingIsCommitted()
+    public async Task Finalize_MoreThanIsOnHand_LeavesTheDispensePendingAndCommitsNothing()
     {
         var world = await BuildWorldAsync(onHandQuantity: 5m);
         await VerifyAsync(world);
@@ -124,8 +221,16 @@ public class DispensingPipelineTests : IDisposable
             new FinalizeDispenseCommand(world.OrderId, world.LocationId, [new DispenseLineInput(world.ProductId, 20m, world.LotId)]),
             CancellationToken.None);
 
-        Assert.True(result.IsFailure);
-        Assert.Equal("Stock.InsufficientStock", result.FirstError.Code);
+        // Since HIS-075 a refusal by Inventory is not a failure of the command: rolling the
+        // transaction back would throw the dispense away along with the reason it was refused.
+        // The dispense is recorded, pending, with the refusal on it, and "Retry issue" re-sends it.
+        Assert.True(result.IsSuccess);
+
+        var dispense = await _fixture.DbContext.Dispenses.AsNoTracking().SingleAsync(d => d.Id == result.Value);
+
+        Assert.Equal(DispenseStatus.StockIssuePending, dispense.Status);
+        Assert.Contains("Stock.InsufficientStock", dispense.StockCommitError);
+        Assert.Equal(1, dispense.StockIssueAttemptCount);
 
         var issued = await _fixture.DbContext.InventoryTransactions.AsNoTracking()
             .AnyAsync(t => t.Type == InventoryTransactionType.Issue);
@@ -143,8 +248,10 @@ public class DispensingPipelineTests : IDisposable
             new FinalizeDispenseCommand(world.OrderId, world.LocationId, [new DispenseLineInput(world.ProductId, 20m, world.LotId)]),
             CancellationToken.None);
 
+        // Since HIS-073 the pharmacy refuses the lot itself, before Inventory would (Stock.LotExpired):
+        // an expired lot is not a candidate at all.
         Assert.True(result.IsFailure);
-        Assert.Equal("Stock.LotExpired", result.FirstError.Code);
+        Assert.Equal("Dispense.LotNotEligible", result.FirstError.Code);
     }
 
     [Fact]
@@ -162,8 +269,9 @@ public class DispensingPipelineTests : IDisposable
             new FinalizeDispenseCommand(world.OrderId, world.LocationId, [new DispenseLineInput(world.ProductId, 20m, world.LotId)]),
             CancellationToken.None);
 
+        // Since HIS-073 the pharmacy refuses the lot itself, before Inventory would (Stock.LotRecallBlocked).
         Assert.True(result.IsFailure);
-        Assert.Equal("Stock.LotRecallBlocked", result.FirstError.Code);
+        Assert.Equal("Dispense.LotNotEligible", result.FirstError.Code);
     }
 
     [Fact]

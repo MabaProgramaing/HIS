@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.Vaccination.Commands.CreateVaccinationRecord;
 using GreenLand.Application.Features.Hr.Vaccination.Commands.RecordVaccinationTiterResult;
 using GreenLand.Application.Features.Hr.Vaccination.Queries.GetExpiringVaccinations;
@@ -41,6 +42,7 @@ public sealed class VaccinationsController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Create([FromBody] CreateRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(

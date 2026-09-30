@@ -5,11 +5,11 @@ using Microsoft.EntityFrameworkCore;
 namespace GreenLand.Application.Features.Hr.LeavePolicies;
 
 /// <summary>Picks the single <see cref="LeavePolicy"/> that governs one employee's leave for one
-/// <see cref="LeaveType"/> as of <paramref name="asOfDate"/> (P1 gap-analysis finding: policy versioning
+/// <see cref="LeaveType"/> as of <c>asOfDate</c> (P1 gap-analysis finding: policy versioning
 /// -- see <see cref="LeavePolicy"/>'s own doc comment), following <see cref="OnboardingTemplate"/>'s exact
 /// "all scope fields null = applies to everyone, most-specific-match wins" convention: every non-null scope
 /// field on a candidate policy must agree with the employee, and among agreeing candidates whose
-/// <see cref="LeavePolicy.EffectiveFrom"/> has already arrived by <paramref name="asOfDate"/>, the one with
+/// <see cref="LeavePolicy.EffectiveFrom"/> has already arrived by <c>asOfDate</c>, the one with
 /// the most non-null scope fields set wins; among ties on specificity, the most recently effective version
 /// wins (so a revision only ever changes matching for dates on or after its own effective date, never for
 /// a date the caller is asking about that predates it).</summary>

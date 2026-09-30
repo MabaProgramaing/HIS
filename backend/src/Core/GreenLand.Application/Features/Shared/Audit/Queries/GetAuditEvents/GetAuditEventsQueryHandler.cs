@@ -22,7 +22,7 @@ public sealed class GetAuditEventsQueryHandler(IApplicationDbContext dbContext)
         if (request.SubjectUserId is { } subjectUserId)
             query = query.Where(e => e.SubjectUserId == subjectUserId);
 
-        query = query.OrderByDescending(e => e.OccurredAt);
+        query = query.OrderByDescending(e => e.OccurredAt).ThenBy(e => e.Id);
 
         var totalCount = await query.CountAsync(cancellationToken);
 

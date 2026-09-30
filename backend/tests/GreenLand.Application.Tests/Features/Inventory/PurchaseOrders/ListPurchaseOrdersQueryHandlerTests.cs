@@ -33,10 +33,16 @@ public class ListPurchaseOrdersQueryHandlerTests : IDisposable
 
     private ListPurchaseOrdersQueryHandler CreateHandler() => new(_fixture.DbContext);
 
-    private PurchaseOrder CreatePurchaseOrder(string number, Guid? supplierId = null, Guid? warehouseId = null)
+    private PurchaseOrder CreatePurchaseOrder(
+        string number, Guid? supplierId = null, Guid? warehouseId = null, Action<PurchaseOrder>? configure = null)
     {
         var po = PurchaseOrder.Create(number, supplierId ?? _supplierId, warehouseId ?? _warehouseId);
         po.AddLine(_itemId, 5m);
+
+        // The order reaches the table in the state the test wants. Inserting it and then attaching a
+        // detached copy is the shape the child-insert guard refuses (HIS-104), and it was never needed.
+        configure?.Invoke(po);
+
         _fixture.DbContext.PurchaseOrders.Add(po);
         _fixture.DbContext.SaveChanges();
         _fixture.DbContext.ChangeTracker.Clear();
@@ -97,12 +103,8 @@ public class ListPurchaseOrdersQueryHandlerTests : IDisposable
     [Fact]
     public async Task Handle_FilterByStatus_OnlyReturnsMatchingStatus()
     {
-        var draft = CreatePurchaseOrder("PO-DRAFT");
-        var submitted = CreatePurchaseOrder("PO-SUBMITTED");
-        submitted.Submit();
-        _fixture.DbContext.PurchaseOrders.Update(submitted);
-        _fixture.DbContext.SaveChanges();
-        _fixture.DbContext.ChangeTracker.Clear();
+        CreatePurchaseOrder("PO-DRAFT");
+        CreatePurchaseOrder("PO-SUBMITTED", configure: po => po.Submit());
 
         var result = await CreateHandler().Handle(
             new ListPurchaseOrdersQuery(PurchaseOrderStatus.Submitted, null, null, null, null), CancellationToken.None);

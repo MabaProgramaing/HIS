@@ -28,7 +28,7 @@ public sealed class ListGoalsQueryHandler(IApplicationDbContext dbContext)
         var joined =
             from g in query
             join e in dbContext.Employees.AsNoTracking() on g.EmployeeId equals e.Id
-            orderby g.CreatedAt descending
+            orderby g.CreatedAt descending, g.Id
             select new { g, e };
 
         var totalCount = await joined.CountAsync(cancellationToken);

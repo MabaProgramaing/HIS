@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, input, output, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ScanInputDirective } from '@greenland/his-shared';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ScannerModeService } from './scanner-mode.service';
 
 /** What the last scan did, said the way a glance at the screen needs it: a colour and one line. */
 export interface ScanEcho {
@@ -42,6 +43,7 @@ export interface ScanEcho {
           <input
             #scan="glScanInput"
             glScanInput
+            [terminator]="scannerMode.terminator()"
             pInputText
             class="scan-frame__scan-input"
             [placeholder]="'scanner.scanPlaceholder' | translate"
@@ -98,6 +100,8 @@ export class ScanFrameComponent {
   readonly scanned = output<string>();
 
   private readonly scan = viewChild.required<ScanInputDirective>('scan');
+  /** The wedge terminator this device was set to in the sidebar (HIS-050). */
+  protected readonly scannerMode = inject(ScannerModeService);
 
   /** After any tap that moved focus away, the scanner needs the field back. */
   focusScan(): void {

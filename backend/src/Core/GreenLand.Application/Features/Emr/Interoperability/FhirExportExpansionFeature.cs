@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.Constants;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
@@ -8,6 +9,7 @@ using GreenLand.Application.Features.Emr.Interoperability.Queries.GetEncounterFh
 using GreenLand.Application.Features.Emr.Interoperability.Queries.GetMedicationRequestFhir;
 using GreenLand.Application.Features.Emr.Interoperability.Queries.GetPatientFhir;
 using GreenLand.Domain.Entities.Emr;
+using GreenLand.Domain.ValueObjects;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -80,6 +82,70 @@ internal static class FhirExportMappers
 
     private static FhirCodeableConcept Text(string? text) => new(null, text);
 
+    /// <summary>
+    /// Builds a coded concept from a catalog entry's own terminology mapping. Without this the
+    /// exporters emitted a bare display string for labs, vaccines and procedures — throwing away
+    /// the LOINC and CVX codes their definitions already carry, and leaving a receiving system
+    /// nothing to match on. Falls back to text-only when the definition has no standard code,
+    /// which is honest: a display name is all the record actually knows.
+    /// </summary>
+    public static FhirCodeableConcept Coded(string? standardCode, string? codingSystem, string display) =>
+        string.IsNullOrWhiteSpace(standardCode)
+            ? Text(display)
+            : new([new FhirCoding(CodingSystems.Canonical(codingSystem), standardCode.Trim(), display)], display);
+
+    /// <summary>Definition-id → coded concept for a batch of lab results, resolved in one query.</summary>
+    public static async Task<Dictionary<Guid, FhirCodeableConcept>> LabCodesAsync(
+        IApplicationDbContext dbContext, IEnumerable<LaboratoryResult> labs, CancellationToken cancellationToken)
+    {
+        var ids = labs.Where(l => l.LabTestDefinitionId is not null).Select(l => l.LabTestDefinitionId!.Value).Distinct().ToList();
+
+        if (ids.Count == 0)
+            return [];
+
+        return (await dbContext.LabTestDefinitions.AsNoTracking()
+                .Where(d => ids.Contains(d.Id))
+                .Select(d => new { d.Id, d.StandardCode, d.CodingSystem, d.NameEn })
+                .ToListAsync(cancellationToken))
+            .ToDictionary(d => d.Id, d => Coded(d.StandardCode, d.CodingSystem, d.NameEn));
+    }
+
+    /// <summary>Catalog-item id → coded concept (CVX) for a batch of immunizations, resolved in one query.</summary>
+    public static async Task<Dictionary<Guid, FhirCodeableConcept>> VaccineCodesAsync(
+        IApplicationDbContext dbContext, IEnumerable<Immunization> immunizations, CancellationToken cancellationToken)
+    {
+        var ids = immunizations.Where(i => i.VaccineItemId is not null).Select(i => i.VaccineItemId!.Value).Distinct().ToList();
+
+        if (ids.Count == 0)
+            return [];
+
+        return (await dbContext.ClinicalCatalogItems.AsNoTracking()
+                .Where(i => ids.Contains(i.Id))
+                .Select(i => new { i.Id, i.StandardCode, i.CodingSystem, i.NameEn })
+                .ToListAsync(cancellationToken))
+            .ToDictionary(i => i.Id, i => Coded(i.StandardCode, i.CodingSystem, i.NameEn));
+    }
+
+    /// <summary>Definition-id → coded concept for a batch of procedure records, resolved in one query.</summary>
+    public static async Task<Dictionary<Guid, FhirCodeableConcept>> ProcedureCodesAsync(
+        IApplicationDbContext dbContext, IEnumerable<ProcedureRecord> procedures, CancellationToken cancellationToken)
+    {
+        var ids = procedures.Where(p => p.ProcedureDefinitionId is not null).Select(p => p.ProcedureDefinitionId!.Value).Distinct().ToList();
+
+        if (ids.Count == 0)
+            return [];
+
+        return (await dbContext.ProcedureDefinitions.AsNoTracking()
+                .Where(d => ids.Contains(d.Id))
+                .Select(d => new { d.Id, d.StandardCode, d.CodingSystem, d.NameEn })
+                .ToListAsync(cancellationToken))
+            .ToDictionary(d => d.Id, d => Coded(d.StandardCode, d.CodingSystem, d.NameEn));
+    }
+
+    /// <summary>Picks this record's concept out of a batch lookup; null when the record names no definition.</summary>
+    public static FhirCodeableConcept? For(Dictionary<Guid, FhirCodeableConcept> codes, Guid? definitionId) =>
+        definitionId is { } id && codes.TryGetValue(id, out var concept) ? concept : null;
+
     public static FhirObservation MapVitals(VitalSigns vitals)
     {
         var components = new List<FhirObservationComponent>();
@@ -116,7 +182,7 @@ internal static class FhirExportMappers
             components);
     }
 
-    public static FhirObservation MapLab(LaboratoryResult lab)
+    public static FhirObservation MapLab(LaboratoryResult lab, FhirCodeableConcept? code = null)
     {
         var status = lab.Status switch
         {
@@ -135,7 +201,7 @@ internal static class FhirExportMappers
             lab.Id.ToString(),
             status,
             [Category("laboratory")],
-            Text(lab.TestName),
+            code ?? Text(lab.TestName),
             new FhirReference($"Patient/{lab.PatientId}"),
             (lab.ResultedAt ?? lab.CollectedAt)?.ToString("O"),
             lab.NumericResult.HasValue ? new FhirQuantity(lab.NumericResult, lab.Unit) : null,
@@ -145,12 +211,12 @@ internal static class FhirExportMappers
             null);
     }
 
-    public static FhirImmunization MapImmunization(Immunization immunization) =>
+    public static FhirImmunization MapImmunization(Immunization immunization, FhirCodeableConcept? code = null) =>
         new(
             "Immunization",
             immunization.Id.ToString(),
             "completed",
-            Text(immunization.VaccineName),
+            code ?? Text(immunization.VaccineName),
             new FhirReference($"Patient/{immunization.PatientId}"),
             immunization.AdministeredAt.ToString("O"),
             immunization.BatchNumber,
@@ -158,12 +224,12 @@ internal static class FhirExportMappers
             immunization.Site is null ? null : Text(immunization.Site),
             immunization.DoseNumber.HasValue ? [new FhirImmunizationProtocol(immunization.DoseNumber)] : null);
 
-    public static FhirProcedure MapProcedure(ProcedureRecord procedure) =>
+    public static FhirProcedure MapProcedure(ProcedureRecord procedure, FhirCodeableConcept? code = null) =>
         new(
             "Procedure",
             procedure.Id.ToString(),
             procedure.Outcome == ProcedureOutcome.Aborted ? "stopped" : "completed",
-            Text(procedure.ProcedureName),
+            code ?? Text(procedure.ProcedureName),
             new FhirReference($"Patient/{procedure.PatientId}"),
             procedure.EncounterId is { } encounterId ? new FhirReference($"Encounter/{encounterId}") : null,
             procedure.PerformedAt.ToString("O"),
@@ -245,85 +311,164 @@ internal static class FhirExportMappers
             [new FhirDocumentContent(new FhirAttachment(document.ContentType, document.FileName, document.FileSizeBytes))]);
 }
 
-public sealed class GetVitalsObservationFhirQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetVitalsObservationFhirQueryHandler(
+    IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
     : IRequestHandler<GetVitalsObservationFhirQuery, Result<FhirObservation>>
 {
     public async Task<Result<FhirObservation>> Handle(GetVitalsObservationFhirQuery request, CancellationToken cancellationToken)
     {
         var vitals = await dbContext.VitalSigns.AsNoTracking().FirstOrDefaultAsync(v => v.Id == request.Id, cancellationToken);
 
-        return vitals is null
-            ? Result.Failure<FhirObservation>(Error.NotFound("VitalSigns.NotFound", $"Vital signs record '{request.Id}' was not found."))
-            : Result.Success(FhirExportMappers.MapVitals(vitals));
+        if (vitals is null)
+            return Result.Failure<FhirObservation>(Error.NotFound("VitalSigns.NotFound", $"Vital signs record '{request.Id}' was not found."));
+
+        var resource = FhirExportMappers.MapVitals(vitals);
+
+        // Gated since HIS-187, through the same call that records the export: a confidential patient is
+        // refused here exactly as they are at the internal door, and the refusal is audited against
+        // this door by name. The resource above is built and discarded on a refusal -- nothing is
+        // disclosed, and the alternative (checking before mapping) would put the decision in a
+        // different place in each handler.
+        if (await FhirChartAccessAudit.GateAndRecordAsync(
+            auditService, currentUser, vitals.PatientId,
+            await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, vitals.PatientId, cancellationToken),
+            nameof(VitalSigns), vitals.Id, "Observation", cancellationToken) is { } denied)
+        {
+            return Result.Failure<FhirObservation>(denied);
+        }
+
+        return Result.Success(resource);
     }
 }
 
-public sealed class GetLabObservationFhirQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetLabObservationFhirQueryHandler(
+    IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
     : IRequestHandler<GetLabObservationFhirQuery, Result<FhirObservation>>
 {
     public async Task<Result<FhirObservation>> Handle(GetLabObservationFhirQuery request, CancellationToken cancellationToken)
     {
         var lab = await dbContext.LaboratoryResults.AsNoTracking().FirstOrDefaultAsync(l => l.Id == request.Id, cancellationToken);
 
-        return lab is null
-            ? Result.Failure<FhirObservation>(Error.NotFound("LaboratoryResult.NotFound", $"Laboratory result '{request.Id}' was not found."))
-            : Result.Success(FhirExportMappers.MapLab(lab));
+        if (lab is null)
+            return Result.Failure<FhirObservation>(Error.NotFound("LaboratoryResult.NotFound", $"Laboratory result '{request.Id}' was not found."));
+
+        var codes = await FhirExportMappers.LabCodesAsync(dbContext, [lab], cancellationToken);
+
+        // Gated since HIS-187, through the same call that records the export.
+        if (await FhirChartAccessAudit.GateAndRecordAsync(
+            auditService, currentUser, lab.PatientId,
+            await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, lab.PatientId, cancellationToken),
+            nameof(LaboratoryResult), lab.Id, "Observation", cancellationToken) is { } denied)
+        {
+            return Result.Failure<FhirObservation>(denied);
+        }
+
+        return Result.Success(FhirExportMappers.MapLab(lab, FhirExportMappers.For(codes, lab.LabTestDefinitionId)));
     }
 }
 
-public sealed class GetImmunizationFhirQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetImmunizationFhirQueryHandler(
+    IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
     : IRequestHandler<GetImmunizationFhirQuery, Result<FhirImmunization>>
 {
     public async Task<Result<FhirImmunization>> Handle(GetImmunizationFhirQuery request, CancellationToken cancellationToken)
     {
         var immunization = await dbContext.Immunizations.AsNoTracking().FirstOrDefaultAsync(i => i.Id == request.Id, cancellationToken);
 
-        return immunization is null
-            ? Result.Failure<FhirImmunization>(Error.NotFound("Immunization.NotFound", $"Immunization '{request.Id}' was not found."))
-            : Result.Success(FhirExportMappers.MapImmunization(immunization));
+        if (immunization is null)
+            return Result.Failure<FhirImmunization>(Error.NotFound("Immunization.NotFound", $"Immunization '{request.Id}' was not found."));
+
+        var codes = await FhirExportMappers.VaccineCodesAsync(dbContext, [immunization], cancellationToken);
+
+        // Gated since HIS-187, through the same call that records the export.
+        if (await FhirChartAccessAudit.GateAndRecordAsync(
+            auditService, currentUser, immunization.PatientId,
+            await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, immunization.PatientId, cancellationToken),
+            nameof(Immunization), immunization.Id, "Immunization", cancellationToken) is { } denied)
+        {
+            return Result.Failure<FhirImmunization>(denied);
+        }
+
+        return Result.Success(FhirExportMappers.MapImmunization(immunization, FhirExportMappers.For(codes, immunization.VaccineItemId)));
     }
 }
 
-public sealed class GetProcedureFhirQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetProcedureFhirQueryHandler(
+    IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
     : IRequestHandler<GetProcedureFhirQuery, Result<FhirProcedure>>
 {
     public async Task<Result<FhirProcedure>> Handle(GetProcedureFhirQuery request, CancellationToken cancellationToken)
     {
         var procedure = await dbContext.ProcedureRecords.AsNoTracking().FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken);
 
-        return procedure is null
-            ? Result.Failure<FhirProcedure>(Error.NotFound("Procedure.NotFound", $"Procedure record '{request.Id}' was not found."))
-            : Result.Success(FhirExportMappers.MapProcedure(procedure));
+        if (procedure is null)
+            return Result.Failure<FhirProcedure>(Error.NotFound("Procedure.NotFound", $"Procedure record '{request.Id}' was not found."));
+
+        var codes = await FhirExportMappers.ProcedureCodesAsync(dbContext, [procedure], cancellationToken);
+
+        // Gated since HIS-187, through the same call that records the export.
+        if (await FhirChartAccessAudit.GateAndRecordAsync(
+            auditService, currentUser, procedure.PatientId,
+            await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, procedure.PatientId, cancellationToken),
+            nameof(ProcedureRecord), procedure.Id, "Procedure", cancellationToken) is { } denied)
+        {
+            return Result.Failure<FhirProcedure>(denied);
+        }
+
+        return Result.Success(FhirExportMappers.MapProcedure(procedure, FhirExportMappers.For(codes, procedure.ProcedureDefinitionId)));
     }
 }
 
-public sealed class GetPathologyDiagnosticReportFhirQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetPathologyDiagnosticReportFhirQueryHandler(
+    IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
     : IRequestHandler<GetPathologyDiagnosticReportFhirQuery, Result<FhirDiagnosticReport>>
 {
     public async Task<Result<FhirDiagnosticReport>> Handle(GetPathologyDiagnosticReportFhirQuery request, CancellationToken cancellationToken)
     {
         var report = await dbContext.PathologyReports.AsNoTracking().FirstOrDefaultAsync(r => r.Id == request.Id, cancellationToken);
 
-        return report is null
-            ? Result.Failure<FhirDiagnosticReport>(Error.NotFound("PathologyReport.NotFound", $"Pathology report '{request.Id}' was not found."))
-            : Result.Success(FhirExportMappers.MapPathology(report));
+        if (report is null)
+            return Result.Failure<FhirDiagnosticReport>(Error.NotFound("PathologyReport.NotFound", $"Pathology report '{request.Id}' was not found."));
+
+        // Gated since HIS-187, through the same call that records the export.
+        if (await FhirChartAccessAudit.GateAndRecordAsync(
+            auditService, currentUser, report.PatientId,
+            await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, report.PatientId, cancellationToken),
+            nameof(PathologyReport), report.Id, "DiagnosticReport", cancellationToken) is { } denied)
+        {
+            return Result.Failure<FhirDiagnosticReport>(denied);
+        }
+
+        return Result.Success(FhirExportMappers.MapPathology(report));
     }
 }
 
-public sealed class GetImagingDiagnosticReportFhirQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetImagingDiagnosticReportFhirQueryHandler(
+    IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
     : IRequestHandler<GetImagingDiagnosticReportFhirQuery, Result<FhirDiagnosticReport>>
 {
     public async Task<Result<FhirDiagnosticReport>> Handle(GetImagingDiagnosticReportFhirQuery request, CancellationToken cancellationToken)
     {
         var study = await dbContext.ImagingStudies.AsNoTracking().FirstOrDefaultAsync(s => s.Id == request.Id, cancellationToken);
 
-        return study is null
-            ? Result.Failure<FhirDiagnosticReport>(Error.NotFound("ImagingStudy.NotFound", $"Imaging study '{request.Id}' was not found."))
-            : Result.Success(FhirExportMappers.MapImaging(study));
+        if (study is null)
+            return Result.Failure<FhirDiagnosticReport>(Error.NotFound("ImagingStudy.NotFound", $"Imaging study '{request.Id}' was not found."));
+
+        // Gated since HIS-187, through the same call that records the export.
+        if (await FhirChartAccessAudit.GateAndRecordAsync(
+            auditService, currentUser, study.PatientId,
+            await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, study.PatientId, cancellationToken),
+            nameof(ImagingStudy), study.Id, "DiagnosticReport", cancellationToken) is { } denied)
+        {
+            return Result.Failure<FhirDiagnosticReport>(denied);
+        }
+
+        return Result.Success(FhirExportMappers.MapImaging(study));
     }
 }
 
-public sealed class GetMedicationAdministrationFhirQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetMedicationAdministrationFhirQueryHandler(
+    IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
     : IRequestHandler<GetMedicationAdministrationFhirQuery, Result<FhirMedicationAdministration>>
 {
     public async Task<Result<FhirMedicationAdministration>> Handle(GetMedicationAdministrationFhirQuery request, CancellationToken cancellationToken)
@@ -331,26 +476,72 @@ public sealed class GetMedicationAdministrationFhirQueryHandler(IApplicationDbCo
         var administration = await dbContext.MedicationAdministrations.AsNoTracking()
             .FirstOrDefaultAsync(a => a.Id == request.Id, cancellationToken);
 
-        return administration is null
-            ? Result.Failure<FhirMedicationAdministration>(Error.NotFound("MedicationAdministration.NotFound", $"Administration '{request.Id}' was not found."))
-            : FhirExportMappers.MapAdministration(administration);
+        if (administration is null)
+            return Result.Failure<FhirMedicationAdministration>(Error.NotFound("MedicationAdministration.NotFound", $"Administration '{request.Id}' was not found."));
+
+        var mapped = FhirExportMappers.MapAdministration(administration);
+
+        // Audited even when the mapping itself fails: the row was read out of the database either way, and
+        // the trail records what was looked at rather than what was successfully serialised.
+        // Gated since HIS-187, through the same call that records the export.
+        if (await FhirChartAccessAudit.GateAndRecordAsync(
+            auditService, currentUser, administration.PatientId,
+            await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, administration.PatientId, cancellationToken),
+            nameof(MedicationAdministration), administration.Id, "MedicationAdministration", cancellationToken) is { } denied)
+        {
+            return Result.Failure<FhirMedicationAdministration>(denied);
+        }
+
+        return mapped;
     }
 }
 
-public sealed class GetDocumentReferenceFhirQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetDocumentReferenceFhirQueryHandler(
+    IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
     : IRequestHandler<GetDocumentReferenceFhirQuery, Result<FhirDocumentReference>>
 {
     public async Task<Result<FhirDocumentReference>> Handle(GetDocumentReferenceFhirQuery request, CancellationToken cancellationToken)
     {
         var document = await dbContext.ClinicalDocuments.AsNoTracking().FirstOrDefaultAsync(d => d.Id == request.Id, cancellationToken);
 
-        return document is null
-            ? Result.Failure<FhirDocumentReference>(Error.NotFound("ClinicalDocument.NotFound", $"Document '{request.Id}' was not found."))
-            : Result.Success(FhirExportMappers.MapDocument(document));
+        if (document is null)
+            return Result.Failure<FhirDocumentReference>(Error.NotFound("ClinicalDocument.NotFound", $"Document '{request.Id}' was not found."));
+
+        // Gated since HIS-187, through the same call that records the export.
+        if (await FhirChartAccessAudit.GateAndRecordAsync(
+            auditService, currentUser, document.PatientId,
+            await FhirChartAccessAudit.ConfidentialityOfAsync(dbContext, document.PatientId, cancellationToken),
+            nameof(ClinicalDocument), document.Id, "DocumentReference", cancellationToken) is { } denied)
+        {
+            return Result.Failure<FhirDocumentReference>(denied);
+        }
+
+        return Result.Success(FhirExportMappers.MapDocument(document));
     }
 }
 
-public sealed class GetPatientSummaryBundleQueryHandler(IApplicationDbContext dbContext, ISender sender)
+/// <summary>
+/// The whole chart in one call, and the row that says so (HIS-178).
+///
+/// <para>
+/// <b>Why one row of its own, on top of the per-resource rows.</b> The first tranche below goes through the
+/// five single-resource queries, so each of those already writes its own audit event. The second tranche
+/// maps directly and writes none. Either way, <b>"somebody exported this patient's entire chart" and
+/// "somebody read four of their lab results" are not the same event</b>, and an investigator reading a
+/// scatter of per-resource rows cannot tell which happened. This row is the one that answers it: scope,
+/// and how many entries went out.
+/// </para>
+///
+/// <para>
+/// <b>It is gated for free, and that is worth knowing.</b> The bundle opens by sending
+/// <c>GetPatientFhirQuery</c>, which HIS-177 gated on <c>emr:patients:restricted:read</c> — so a caller
+/// without the tier is refused the whole bundle at its first entry, and the refusal is recorded by that
+/// handler naming the FHIR door. The bundle did not need its own copy of the check, which is the argument
+/// for putting the check in one place rather than at each route.
+/// </para>
+/// </summary>
+public sealed class GetPatientSummaryBundleQueryHandler(
+    IApplicationDbContext dbContext, ISender sender, IAuditService auditService, ICurrentUserService currentUser)
     : IRequestHandler<GetPatientSummaryBundleQuery, Result<FhirBundle>>
 {
     public async Task<Result<FhirBundle>> Handle(GetPatientSummaryBundleQuery request, CancellationToken cancellationToken)
@@ -432,12 +623,16 @@ public sealed class GetPatientSummaryBundleQueryHandler(IApplicationDbContext db
         var immunizations = await dbContext.Immunizations.AsNoTracking()
             .Where(i => i.PatientId == request.PatientId)
             .ToListAsync(cancellationToken);
-        entries.AddRange(immunizations.Select(i => Entry("Immunization", i.Id, FhirExportMappers.MapImmunization(i))));
+        var vaccineCodes = await FhirExportMappers.VaccineCodesAsync(dbContext, immunizations, cancellationToken);
+        entries.AddRange(immunizations.Select(i => Entry(
+            "Immunization", i.Id, FhirExportMappers.MapImmunization(i, FhirExportMappers.For(vaccineCodes, i.VaccineItemId)))));
 
         var procedures = await dbContext.ProcedureRecords.AsNoTracking()
             .Where(p => p.PatientId == request.PatientId)
             .ToListAsync(cancellationToken);
-        entries.AddRange(procedures.Select(p => Entry("Procedure", p.Id, FhirExportMappers.MapProcedure(p))));
+        var procedureCodes = await FhirExportMappers.ProcedureCodesAsync(dbContext, procedures, cancellationToken);
+        entries.AddRange(procedures.Select(p => Entry(
+            "Procedure", p.Id, FhirExportMappers.MapProcedure(p, FhirExportMappers.For(procedureCodes, p.ProcedureDefinitionId)))));
 
         var vitals = (await dbContext.VitalSigns.AsNoTracking()
                 .Where(v => v.PatientId == request.PatientId)
@@ -450,8 +645,24 @@ public sealed class GetPatientSummaryBundleQueryHandler(IApplicationDbContext db
                 .Where(l => l.PatientId == request.PatientId && l.Status != LaboratoryResultStatus.EnteredInError)
                 .ToListAsync(cancellationToken))
             .OrderByDescending(l => l.ResultedAt ?? l.CollectedAt)
-            .Take(20);
-        entries.AddRange(labs.Select(l => Entry("Observation", l.Id, FhirExportMappers.MapLab(l))));
+            .Take(20)
+            .ToList();
+        var labCodes = await FhirExportMappers.LabCodesAsync(dbContext, labs, cancellationToken);
+        entries.AddRange(labs.Select(l => Entry(
+            "Observation", l.Id, FhirExportMappers.MapLab(l, FhirExportMappers.For(labCodes, l.LabTestDefinitionId)))));
+
+        // After the bundle is complete, so the count is the number of resources that actually left. A row
+        // written up front would claim an export that a mid-way permission failure never delivered.
+        await auditService.RecordAsync(
+            ClinicalAuditEventTypes.SensitivePatientChartAccessed,
+            AuditResults.Success,
+            actorUserId: currentUser.UserId,
+            actorUsername: currentUser.Username,
+            patientId: request.PatientId,
+            entityType: nameof(Patient),
+            entityId: request.PatientId,
+            metadata: $"{{\"door\":\"fhir\",\"resourceType\":\"Bundle\",\"scope\":\"whole-chart\",\"entryCount\":{entries.Count}}}",
+            cancellationToken: cancellationToken);
 
         return Result.Success(new FhirBundle("Bundle", request.PatientId.ToString(), "collection", entries.Count, entries));
     }

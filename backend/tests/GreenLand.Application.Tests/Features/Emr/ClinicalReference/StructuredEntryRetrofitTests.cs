@@ -77,7 +77,7 @@ public class StructuredEntryRetrofitTests : IDisposable
     public async Task PrescribeMedication_WithDefinitionId_ResolvesNameAndGeneric()
     {
         var definition = _fixture.DbContext.MedicationDefinitions.First(d => d.NameEn.StartsWith("Metformin"));
-        var handler = new PrescribeMedicationCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _currentUser);
+        var handler = new PrescribeMedicationCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, new FakeCurrentEmployeeResolver(), new FakePhysicianClinicalStatusProvider());
 
         var result = await handler.Handle(new PrescribeMedicationCommand(
             _patientId, _encounterId, null, "500 mg", MedicationRoute.Oral, "BID", new DateOnly(2026, 8, 1),
@@ -98,7 +98,7 @@ public class StructuredEntryRetrofitTests : IDisposable
         _fixture.DbContext.SaveChanges();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var handler = new PrescribeMedicationCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _currentUser);
+        var handler = new PrescribeMedicationCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, new FakeCurrentEmployeeResolver(), new FakePhysicianClinicalStatusProvider());
 
         var result = await handler.Handle(new PrescribeMedicationCommand(
             _patientId, _encounterId, null, "500 mg", MedicationRoute.Oral, "BID", new DateOnly(2026, 8, 1),

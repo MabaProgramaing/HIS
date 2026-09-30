@@ -300,7 +300,9 @@ public sealed class GetTurnaroundReportQueryHandler(IApplicationDbContext dbCont
 public sealed record GetWorkloadReportQuery(
     DateOnly? FromDate = null,
     DateOnly? ToDate = null,
-    bool ByStaff = false) : IQuery<Result<IReadOnlyList<WorkloadRowDto>>>, IRequirePermission
+    bool ByStaff = false,
+    Guid? PharmacyLocationId = null,
+    Guid? UserId = null) : IQuery<Result<IReadOnlyList<WorkloadRowDto>>>, IRequirePermission
 {
     public string PermissionCode => "pharmacy:analytics:read";
 }
@@ -343,12 +345,33 @@ public sealed class GetWorkloadReportQueryHandler(IApplicationDbContext dbContex
             .Select(p => new { p.PreparedByUserId, p.PharmacyLocationId, p.PreparedAt })
             .ToListAsync(cancellationToken);
 
-        var verificationsInWindow = verifications.Where(v => window.Contains(v.VerifiedAt)).ToList();
+        var verificationsInWindow = verifications
+            .Where(v => window.Contains(v.VerifiedAt))
+            .Where(v => request.PharmacyLocationId == null || v.LocationId == request.PharmacyLocationId)
+            .Where(v => request.UserId == null || v.PharmacistUserId == request.UserId)
+            .ToList();
+
         var dispensesInWindow = dispenses
             .Where(d => d.FinalizedAt is { } finalizedAt && window.Contains(finalizedAt))
+            .Where(d => request.PharmacyLocationId == null || d.PharmacyLocationId == request.PharmacyLocationId)
+            .Where(d => request.UserId == null || d.DispensedByUserId == request.UserId)
             .ToList();
-        var interventionsInWindow = interventions.Where(i => window.Contains(i.RaisedAt)).ToList();
-        var preparationsInWindow = preparations.Where(p => window.Contains(p.PreparedAt)).ToList();
+
+        // An intervention carries no location of its own, so a location filter cannot include it
+        // without inventing an attribution. It is dropped rather than guessed at: a count that
+        // silently means "everywhere" inside a report the reader has scoped to one pharmacy is
+        // worse than an absent one (spec §46.4).
+        var interventionsInWindow = interventions
+            .Where(i => window.Contains(i.RaisedAt))
+            .Where(i => request.PharmacyLocationId == null)
+            .Where(i => request.UserId == null || i.PharmacistUserId == request.UserId)
+            .ToList();
+
+        var preparationsInWindow = preparations
+            .Where(p => window.Contains(p.PreparedAt))
+            .Where(p => request.PharmacyLocationId == null || p.PharmacyLocationId == request.PharmacyLocationId)
+            .Where(p => request.UserId == null || p.PreparedByUserId == request.UserId)
+            .ToList();
 
         var rows = request.ByStaff
             ? await ByStaffAsync(

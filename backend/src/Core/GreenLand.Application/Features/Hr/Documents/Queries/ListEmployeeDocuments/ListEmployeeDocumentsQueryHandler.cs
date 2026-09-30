@@ -25,7 +25,7 @@ public sealed class ListEmployeeDocumentsQueryHandler(IApplicationDbContext dbCo
         var joined =
             from d in query
             join e in dbContext.Employees.AsNoTracking() on d.EmployeeId equals e.Id
-            orderby d.CreatedAt descending
+            orderby d.CreatedAt descending, d.Id
             select new { d, e };
 
         var totalCount = await joined.CountAsync(cancellationToken);

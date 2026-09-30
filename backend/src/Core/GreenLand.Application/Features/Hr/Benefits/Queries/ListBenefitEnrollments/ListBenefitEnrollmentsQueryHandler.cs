@@ -25,7 +25,7 @@ public sealed class ListBenefitEnrollmentsQueryHandler(IApplicationDbContext dbC
             join p in dbContext.BenefitPlans.AsNoTracking() on en.BenefitPlanId equals p.Id
             join d in dbContext.EmployeeDependents.AsNoTracking() on en.DependentId equals d.Id into dependentJoin
             from d in dependentJoin.DefaultIfEmpty()
-            orderby en.CreatedAt descending
+            orderby en.CreatedAt descending, en.Id
             select new { en, e, p, d };
 
         var totalCount = await joined.CountAsync(cancellationToken);

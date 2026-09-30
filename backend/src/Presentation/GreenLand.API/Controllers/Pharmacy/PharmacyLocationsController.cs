@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Pharmacy.Locations;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
@@ -37,6 +38,7 @@ public sealed class PharmacyLocationsController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Create(SavePharmacyLocationCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command with { Id = null }, cancellationToken);

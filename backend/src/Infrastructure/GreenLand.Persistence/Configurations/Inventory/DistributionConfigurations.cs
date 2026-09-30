@@ -58,6 +58,8 @@ public sealed class DepartmentRequisitionLineConfiguration : IEntityTypeConfigur
         builder.Property(l => l.IssuedQuantity).HasPrecision(18, 4).IsRequired();
         builder.Property(l => l.UnfulfilledQuantity).HasPrecision(18, 4).IsRequired();
         builder.Property(l => l.UnfulfilledReason).HasMaxLength(512);
+        builder.Property(l => l.SubstitutionAcceptability).HasConversion<string>().HasMaxLength(24).IsRequired();
+        builder.Property(l => l.Priority).HasConversion<string>().HasMaxLength(16).IsRequired();
         builder.Property(l => l.Note).HasMaxLength(512);
 
         builder.Property(l => l.CreatedAt).IsRequired();

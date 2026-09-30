@@ -1,6 +1,7 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Inventory.Replenishment;
+using GreenLand.Application.Features.Inventory.Replenishment.Queries.GetStockCover;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -151,6 +152,27 @@ public sealed class ReplenishmentController(ISender sender) : ControllerBase
     public async Task<IActionResult> RefillBin(Guid id, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new RefillKanbanBinCommand(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Days of cover per item and warehouse (spec §46.3): available stock over the recent daily rate of
+    /// issue, the supplier's measured lead time, and whether one outlasts the other. The pharmacy
+    /// shortage board shows the same figure, read through the stock gateway.
+    /// </summary>
+    /// <param name="warehouseId">One warehouse, or every warehouse the caller may see.</param>
+    /// <param name="itemIds">Restricts the answer to these items.</param>
+    /// <param name="windowDays">How many days of issues the daily rate is averaged over (default 30).</param>
+    [HttpGet("stock-cover")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetStockCover(
+        [FromQuery] Guid? warehouseId,
+        [FromQuery] Guid[]? itemIds,
+        [FromQuery] int windowDays = StockCoverReader.DefaultWindowDays,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new GetStockCoverQuery(warehouseId, itemIds is { Length: > 0 } ? itemIds : null, windowDays);
+        var result = await sender.Send(query, cancellationToken);
         return result.ToActionResult(this);
     }
 

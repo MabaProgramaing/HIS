@@ -54,8 +54,9 @@ export class DisciplinaryCaseService {
     return this.apiClient.post<string>(`/hr/disciplinary-cases/${id}/actions`, { actionType, description, suspensionStartDate, suspensionEndDate });
   }
 
-  approveAction(actionId: string, approvedBy: string): Observable<void> {
-    return this.apiClient.put<void>(`/hr/disciplinary-cases/actions/${actionId}/approve`, { approvedBy });
+  /** HR sign-off. Sends no approver (HIS-179): the server records the signed-in user. */
+  approveAction(actionId: string): Observable<void> {
+    return this.apiClient.put<void>(`/hr/disciplinary-cases/actions/${actionId}/approve`, {});
   }
 
   rejectAction(actionId: string, reason: string): Observable<void> {

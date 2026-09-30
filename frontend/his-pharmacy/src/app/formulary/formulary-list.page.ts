@@ -3,7 +3,6 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { Subject, debounceTime } from 'rxjs';
 import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -17,7 +16,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { FormularyStatus, MedicationConceptLookup } from '../medications/medication.models';
-import { MedicationService } from '../medications/medication.service';
+import { MedicationPickerComponent } from '../shared/medication-picker.component';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import { FormularyEntry, RecordFormularyDecisionRequest } from './formulary.models';
 import { FormularyService } from './formulary.service';
@@ -42,8 +41,8 @@ const FORMULARY_STATUSES: FormularyStatus[] = [
     AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
+    MedicationPickerComponent,
     PharmacyNavComponent,
-    AutoCompleteModule,
     ButtonModule,
     CheckboxModule,
     DatePickerModule,
@@ -115,29 +114,13 @@ const FORMULARY_STATUSES: FormularyStatus[] = [
           <form [formGroup]="decisionForm" (ngSubmit)="saveDecision()" class="formulary__form">
             <p-message severity="info" [closable]="false">{{ 'formulary.versioningNotice' | translate }}</p-message>
 
-            <label class="formulary__field" for="formulary-medication">
-              {{ 'products.medication' | translate }} <span aria-hidden="true">*</span>
-              <p-autocomplete
-                inputId="formulary-medication"
-                [ngModel]="selectedMedication()"
-                [ngModelOptions]="{ standalone: true }"
-                (ngModelChange)="onMedicationChange($event)"
-                [suggestions]="medicationSuggestions()"
-                (completeMethod)="searchMedications($event)"
-                [forceSelection]="true"
-                [delay]="250"
-                [showClear]="true"
-                fluid
-                optionLabel="genericNameEn"
-              >
-                <ng-template let-option #item>
-                  <div class="formulary__option">
-                    <span>{{ option.genericNameEn }} {{ option.strengthDisplay }}</span>
-                    <span class="formulary__meta">{{ option.code }}</span>
-                  </div>
-                </ng-template>
-              </p-autocomplete>
-            </label>
+            <his-pharmacy-medication-picker
+              [label]="'products.medication' | translate"
+              [required]="true"
+              [ngModel]="selectedMedication()"
+              [ngModelOptions]="{ standalone: true }"
+              (ngModelChange)="selectedMedication.set($event)"
+            />
 
             <div class="formulary__grid">
               <label class="formulary__field" for="formulary-status">
@@ -267,7 +250,7 @@ const FORMULARY_STATUSES: FormularyStatus[] = [
               <td>{{ entry.effectiveFrom }}</td>
               <td>{{ entry.reviewDate || '—' }}</td>
               <td>
-                <p-button icon="pi pi-history" [text]="true" (onClick)="showHistory(entry)" />
+                <p-button icon="pi pi-history" [text]="true" [ariaLabel]="'formulary.historyTitle' | translate" (onClick)="showHistory(entry)" />
               </td>
             </tr>
           </ng-template>
@@ -284,7 +267,6 @@ const FORMULARY_STATUSES: FormularyStatus[] = [
 })
 export class FormularyListPage {
   private readonly formularyService = inject(FormularyService);
-  private readonly medicationService = inject(MedicationService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
@@ -302,7 +284,6 @@ export class FormularyListPage {
   protected readonly errorMessage = signal<string | null>(null);
 
   protected readonly selectedMedication = signal<MedicationConceptLookup | null>(null);
-  protected readonly medicationSuggestions = signal<MedicationConceptLookup[]>([]);
 
   protected readonly canGovern = computed(() => this.permissionService.hasPermission('pharmacy:formulary:govern'));
 
@@ -364,17 +345,6 @@ export class FormularyListPage {
       default:
         return 'secondary';
     }
-  }
-
-  protected searchMedications(event: AutoCompleteCompleteEvent): void {
-    this.medicationService.search(event.query, { limit: 20 }).subscribe({
-      next: (rows) => this.medicationSuggestions.set(rows),
-      error: () => this.medicationSuggestions.set([]),
-    });
-  }
-
-  protected onMedicationChange(value: MedicationConceptLookup | string | null): void {
-    this.selectedMedication.set(typeof value === 'string' ? null : value);
   }
 
   protected openDecision(): void {

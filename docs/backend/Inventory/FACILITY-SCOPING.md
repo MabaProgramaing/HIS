@@ -114,3 +114,35 @@ marker — no exemption set.
 hosted services send with no caller (`SweepStockExpiryCommand`, `ExpireStaleReservationsCommand`) declare
 `ISystemDispatchedRequest` instead — a request is one or the other, and the HTTP-facing sweep wraps the
 system one in its own permission-gated command.
+
+## Writes (2026-09-12, HIS-042)
+
+Reads hid another site's warehouses and documents; nothing stopped a facility-bound caller acting on
+them by naming an id. `Common/Behaviors/WarehouseScopeBehavior.cs` (registered after
+`FacilityScopeBehavior`, before the transaction) closes that for two markers in
+`Features/Inventory/Common/WarehouseScope.cs`:
+
+- **`IWarehouseScopedCommand { IEnumerable<Guid?> WarehouseIds }`** — a write that names its
+  warehouse(s) outright (post a transaction, create an order / count / transfer / location / par level /
+  reservation / return …; both ends of a transfer). Every non-null id must lie in the caller's
+  facility, in one `COUNT` query; otherwise the write answers `Warehouse.NotFound`, the same as the
+  HIS-040 reads.
+- **`IDocumentScopedCommand { Guid DocumentId; ScopedDocumentKind DocumentKind }`** — a write that
+  drives a document (approve this order, void that receipt, complete this count, confirm this pick …).
+  `DocumentPlacementResolver` maps each `ScopedDocumentKind` to the warehouse(s) the document names —
+  or the facility it carries itself (purchase requisitions, alert rules, picking policies) — and a
+  document outside the facility answers `<Kind>.NotFound`, indistinguishable from an unknown id. A
+  document that does not exist is left to the handler. A registered RFID tag nobody has read, a
+  group-wide alert rule or a policy with neither warehouse nor facility belongs to everyone.
+
+An unrestricted caller (the `inventory:reports:cross-facility:read` permission, or no linked
+facility) is not checked and costs nothing. 120 commands carry a marker (28 warehouse-naming, 8 of
+which also drive a document; 100 document-bound across 27 kinds).
+`InventoryWriteFacilityScopeTests.EveryWarehouseOrDocumentBoundInventoryCommand_CarriesAScopeMarker`
+holds it with no exemption set: any inventory command with a `*WarehouseId` property must carry the
+first marker; any command in a facility-scoped document family with an `Id` or `<Kind>Id`
+(`TransactionId` / `AgreementId` are aliases) must carry the second.
+
+Not covered, by design: the warehouse master-data commands (`Warehouses` is a facility-agnostic
+family — creating or editing a warehouse is an administrator's act), and item/supplier/RFQ/recall
+writes, which have no warehouse.

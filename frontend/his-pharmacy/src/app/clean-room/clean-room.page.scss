@@ -1,0 +1,71 @@
+@use '../shared/pharmacy-page' as page;
+
+.clean-room {
+  @include page.shell;
+}
+
+.clean-room__header {
+  @include page.page-header;
+}
+
+.clean-room__subtitle {
+  @include page.page-subtitle;
+}
+
+.clean-room__header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+}
+
+.clean-room__check {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+}
+
+.clean-room__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+.clean-room__section-title {
+  margin: 0;
+  font-size: var(--gl-font-size-lg);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.clean-room__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+}
+
+.clean-room__dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+.clean-room__num {
+  text-align: end;
+}
+
+.clean-room__alert {
+  color: var(--gl-color-danger-fg);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.clean-room__meta {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs, 0.75rem);
+}
+
+.clean-room__empty {
+  padding: var(--gl-space-8);
+  text-align: center;
+  color: var(--gl-color-text-muted);
+}

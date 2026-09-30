@@ -19,6 +19,8 @@ public sealed record NutritionComponentProfileDto(
     decimal? KilocaloriesPerUnit,
     decimal? MilliosmolesPerUnit,
     decimal? MillilitresPerUnit,
+    NutritionComponentRole Role,
+    decimal? PrecipitationFactorPerUnit,
     string? Reference,
     bool IsActive);
 
@@ -319,6 +321,8 @@ public sealed class ListNutritionProfilesQueryHandler(IApplicationDbContext dbCo
                 p.KilocaloriesPerUnit,
                 p.MilliosmolesPerUnit,
                 p.MillilitresPerUnit,
+                p.Role,
+                p.PrecipitationFactorPerUnit,
                 p.Reference,
                 p.IsActive))
             .ToListAsync(cancellationToken);
@@ -340,7 +344,9 @@ public sealed record SaveNutritionProfileCommand(
     decimal? KilocaloriesPerUnit,
     decimal? MilliosmolesPerUnit,
     decimal? MillilitresPerUnit,
-    string? Reference) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Reference,
+    NutritionComponentRole Role = NutritionComponentRole.Other,
+    decimal? PrecipitationFactorPerUnit = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "pharmacy:compounding:publish";
 
@@ -401,7 +407,8 @@ public sealed class SaveNutritionProfileCommandHandler(IUnitOfWork unitOfWork, I
                 }
 
                 existing.Update(
-                    request.KilocaloriesPerUnit, request.MilliosmolesPerUnit, request.MillilitresPerUnit, request.Reference);
+                    request.KilocaloriesPerUnit, request.MilliosmolesPerUnit, request.MillilitresPerUnit, request.Reference,
+                    request.Role, request.PrecipitationFactorPerUnit);
 
                 await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -410,7 +417,8 @@ public sealed class SaveNutritionProfileCommandHandler(IUnitOfWork unitOfWork, I
 
             var profile = NutritionComponentProfile.Create(
                 request.NutritionComponentItemId, request.UnitItemId, request.KilocaloriesPerUnit,
-                request.MilliosmolesPerUnit, request.MillilitresPerUnit, request.Reference);
+                request.MilliosmolesPerUnit, request.MillilitresPerUnit, request.Reference,
+                request.Role, request.PrecipitationFactorPerUnit);
 
             await unitOfWork.Repository<NutritionComponentProfile>().AddAsync(profile, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);

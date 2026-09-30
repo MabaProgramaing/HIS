@@ -36,7 +36,7 @@ public class CreateGoodsReceiptCommandHandlerTests : IDisposable
         var po = PurchaseOrder.Create("PO-1", supplier.Id, warehouse.Id);
         po.AddLine(item.Id, 10m);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
 
         _fixture.DbContext.PurchaseOrders.Add(po);
         _fixture.DbContext.SaveChanges();
@@ -172,7 +172,7 @@ public class CreateGoodsReceiptCommandHandlerTests : IDisposable
         var po = PurchaseOrder.Create("PO-2", supplier.Id, warehouse.Id);
         po.AddLine(lotItem.Id, 5m);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
         _fixture.DbContext.PurchaseOrders.Add(po);
         _fixture.DbContext.SaveChanges();
 
@@ -204,7 +204,7 @@ public class CreateGoodsReceiptCommandHandlerTests : IDisposable
         var po = PurchaseOrder.Create("PO-3", supplier.Id, warehouse.Id);
         po.AddLine(expiryItem.Id, 5m);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
         _fixture.DbContext.PurchaseOrders.Add(po);
         _fixture.DbContext.SaveChanges();
 
@@ -235,7 +235,7 @@ public class CreateGoodsReceiptCommandHandlerTests : IDisposable
         var po = PurchaseOrder.Create("PO-4", supplier.Id, warehouse.Id);
         po.AddLine(expiryItem.Id, 5m);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
         _fixture.DbContext.PurchaseOrders.Add(po);
         _fixture.DbContext.SaveChanges();
 
@@ -267,7 +267,7 @@ public class CreateGoodsReceiptCommandHandlerTests : IDisposable
         var po = PurchaseOrder.Create("PO-5", supplier.Id, warehouse.Id);
         po.AddLine(item.Id, 5m);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
         _fixture.DbContext.PurchaseOrders.Add(po);
         _fixture.DbContext.SaveChanges();
 
@@ -296,7 +296,7 @@ public class CreateGoodsReceiptCommandHandlerTests : IDisposable
         var po = PurchaseOrder.Create("PO-BONUS", supplier.Id, warehouse.Id);
         po.AddLine(_itemId, 10m, bonusQuantity: 1m);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
         _fixture.DbContext.PurchaseOrders.Add(po);
         _fixture.DbContext.SaveChanges();
 
@@ -323,7 +323,7 @@ public class CreateGoodsReceiptCommandHandlerTests : IDisposable
         var po = PurchaseOrder.Create("PO-BONUS2", supplier.Id, warehouse.Id);
         po.AddLine(_itemId, 10m, bonusQuantity: 1m);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
         _fixture.DbContext.PurchaseOrders.Add(po);
         _fixture.DbContext.SaveChanges();
 
@@ -352,7 +352,7 @@ public class CreateGoodsReceiptCommandHandlerTests : IDisposable
         var po = PurchaseOrder.Create("PO-CTN", supplier.Id, warehouse.Id);
         po.AddLine(item.Id, 48m);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
         _fixture.DbContext.PurchaseOrders.Add(po);
         _fixture.DbContext.SaveChanges();
 

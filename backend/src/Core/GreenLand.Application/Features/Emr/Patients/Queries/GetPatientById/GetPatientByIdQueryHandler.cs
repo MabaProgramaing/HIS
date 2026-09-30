@@ -13,7 +13,23 @@ namespace GreenLand.Application.Features.Emr.Patients.Queries.GetPatientById;
 /// once on load) -- writes the spec §86 "Patient chart viewed"/"Sensitive chart accessed" audit
 /// event here, the first query handler in this codebase to call IAuditService (every prior caller
 /// was a command handler). See PHASE_19_SECURITY_HARDENING_BLUEPRINT.md.
-/// </summary>
+///
+/// <para>
+/// <b>And, since HIS-149, enforces the classification rather than just naming it.</b> Before that
+/// this handler projected the whole chart -- MRN, national ID, passport, phone, address, guardian --
+/// and only then computed <c>isSensitive</c> to pick between two audit event names. The full DTO
+/// went back either way, so <c>Sensitive</c> and <c>Restricted</c> changed an audit row and nothing
+/// a caller could see.
+/// </para>
+///
+/// <para>
+/// A chart read is <b>refused</b>, not redacted: the two search paths redact because a patient who
+/// cannot be found is looked up another way, but a chart that opens half-empty invites exactly the
+/// workaround the classification exists to prevent. The port is
+/// <c>DownloadEmployeeDocumentQueryHandler</c>, the one of this codebase's four confidentiality
+/// precedents that enforces <c>Restricted</c> as "a real access gate" -- including its rule that the
+/// <b>denial is audited too</b>, so a refused attempt on a sensitive chart leaves a trail.
+/// </para></summary>
 public sealed class GetPatientByIdQueryHandler(IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
     : IRequestHandler<GetPatientByIdQuery, Result<PatientDto>>
 {
@@ -71,7 +87,23 @@ public sealed class GetPatientByIdQueryHandler(IApplicationDbContext dbContext, 
         if (dto is null)
             return Result.Failure<PatientDto>(Error.NotFound("Patient.NotFound", $"Patient '{request.Id}' was not found."));
 
-        var isSensitive = dto.ConfidentialityLevel != nameof(PatientConfidentialityLevel.Normal);
+        var isSensitive = PatientConfidentialityGate.IsConfidential(dto.ConfidentialityLevel);
+
+        // The rule and its denial audit moved into PatientConfidentialityGate (HIS-177), because the FHIR
+        // door was found returning the same patient to the same caller this refuses: a rule written in one
+        // handler is a rule the second door does not have. The behaviour here is unchanged.
+        var denial = await PatientConfidentialityGate.CheckAsync(
+            auditService, currentUser, dto.Id, dto.ConfidentialityLevel, cancellationToken);
+
+        if (denial is { } forbidden)
+        {
+
+            // The DTO was materialised before this check and is discarded here rather than returned. It
+            // never left the handler, so nothing leaked; doing it this way keeps the read at ONE database
+            // round trip instead of adding a classification probe to every chart open, which HIS-129's
+            // query-count discipline would have counted.
+            return Result.Failure<PatientDto>(forbidden);
+        }
 
         await auditService.RecordAsync(
             isSensitive ? ClinicalAuditEventTypes.SensitivePatientChartAccessed : ClinicalAuditEventTypes.PatientChartViewed,

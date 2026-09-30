@@ -35,6 +35,10 @@ public sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
 
         builder.Property(u => u.IsActive).IsRequired();
 
+        // Two-letter codes today (en, ar); 16 leaves room for a regional tag like "ar-sa" without a
+        // migration if the template surface ever grows one. Null means no preference (HIS-230).
+        builder.Property(u => u.PreferredLanguage).HasMaxLength(16);
+
         builder.Property(u => u.FailedLoginAttempts).IsRequired();
         builder.Property(u => u.LockedUntil);
 

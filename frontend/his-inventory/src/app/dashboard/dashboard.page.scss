@@ -99,70 +99,157 @@
   padding: var(--gl-space-6) var(--gl-space-4);
 }
 
-// ---- Triage lane ----------------------------------------------------------------------------
+// ---- What needs me today (HIS-061) ---------------------------------------------------------
 //
 // The one place on the dashboard allowed to use saturated colour. Everything else on the page is
-// deliberately quiet so that a row here is the thing the eye lands on first.
+// deliberately quiet so that a tile with something in it is the thing the eye lands on first.
 
-// A grid rather than one full-width row per alert. Three alerts stacked took three rows of the
-// space above the fold to carry three short sentences, which pushed the KPIs and charts below it;
-// side by side they are all visible at once, which is the point of a triage lane. It still collapses
-// to a single column when there is only room for one.
-.dashboard__triage {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+.dashboard__tiles {
+  display: flex;
+  flex-direction: column;
   gap: var(--gl-space-3);
 }
 
-.dashboard__alert {
+.dashboard__tiles-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
+  justify-content: space-between;
   gap: var(--gl-space-3);
-  height: 100%;
-  padding: var(--gl-space-3) var(--gl-space-4);
-  border: 1px solid transparent;
-  border-radius: var(--gl-radius-lg);
-  text-decoration: none;
-  color: inherit;
-  transition: transform var(--gl-duration-fast) var(--gl-ease-standard);
+  flex-wrap: wrap;
+}
 
-  // A row is a link into the filtered list, so it should feel like one.
+.dashboard__wizard-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-1);
+  color: var(--gl-color-primary);
+  font-size: var(--gl-font-size-sm);
+  text-decoration: none;
+
   &:hover {
-    transform: translateX(2px);
+    text-decoration: underline;
   }
 }
 
-.dashboard__alert-text {
-  flex: 1;
+.dashboard__tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: var(--gl-space-3);
+}
+
+// Heatmap and alert feed side by side above the charts, one column when there is only room for one.
+.dashboard__two-up {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr));
+  gap: var(--gl-space-4);
+}
+
+.dashboard__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
   min-width: 0;
-  font-weight: var(--gl-font-weight-semibold);
+  padding: var(--gl-space-4);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+  background: var(--gl-color-surface);
+
+  .inventory-section-title {
+    margin: 0;
+  }
+
+  .dashboard__chart-caption {
+    margin-top: calc(-1 * var(--gl-space-2));
+  }
 }
 
-// The affordance stays quieter than the message -- the count is what matters, not the verb -- but
-// it is dimmed by weight and size rather than opacity. Opacity here blended the status foreground
-// into its own tinted background and took the pair from a passing contrast ratio down to 3.6,
-// which is below the 4.5 a body-size label has to clear.
-.dashboard__alert-cue {
+.dashboard__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-2);
+  margin: 0;
   font-size: var(--gl-font-size-sm);
-  font-weight: var(--gl-font-weight-normal);
 }
 
-.dashboard__alert--danger {
-  background: var(--gl-color-danger-bg);
-  color: var(--gl-color-danger-fg);
-  border-color: var(--gl-color-danger-border);
+.dashboard__legend-item {
+  padding: 0 var(--gl-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--gl-radius);
+
+  &--danger {
+    background: var(--gl-color-danger-bg);
+    color: var(--gl-color-danger-fg);
+    border-color: var(--gl-color-danger-border);
+  }
+
+  &--warning {
+    background: var(--gl-color-warning-bg);
+    color: var(--gl-color-warning-fg);
+    border-color: var(--gl-color-warning-border);
+  }
+
+  &--success {
+    background: var(--gl-color-success-bg);
+    color: var(--gl-color-success-fg);
+    border-color: var(--gl-color-success-border);
+  }
+
+  &--neutral {
+    background: var(--gl-color-neutral-bg);
+    color: var(--gl-color-neutral-fg);
+    border-color: var(--gl-color-neutral-border);
+  }
 }
 
-.dashboard__alert--warning {
-  background: var(--gl-color-warning-bg);
-  color: var(--gl-color-warning-fg);
-  border-color: var(--gl-color-warning-border);
+// The alert feed: newest first, an unread alert carries a primary edge, and each title is the link
+// into the screen the alert is about.
+.dashboard__alert-feed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.dashboard__alert--info {
-  background: var(--gl-color-info-bg);
-  color: var(--gl-color-info-fg);
-  border-color: var(--gl-color-info-border);
+.dashboard__alert-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  padding: var(--gl-space-2) var(--gl-space-3);
+  border-inline-start: 3px solid transparent;
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface-hover);
+
+  &--unread {
+    border-inline-start-color: var(--gl-color-primary);
+  }
+}
+
+.dashboard__alert-link {
+  font-weight: var(--gl-font-weight-semibold);
+  color: var(--gl-color-text);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.dashboard__alert-body {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.dashboard__alert-time {
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-color-text-subtle);
+}
+
+.dashboard__alert-rules {
+  align-self: flex-start;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-primary);
 }
 
 // "Nothing needs attention" is information worth stating plainly at the start of a shift, not an
@@ -170,7 +257,6 @@
 // Spans the lane: "nothing needs attention" is one statement, not one of several alerts, and
 // squeezing it into a single grid column would make the calm case look like a fourth warning.
 .dashboard__all-clear {
-  grid-column: 1 / -1;
   display: flex;
   align-items: flex-start;
   gap: var(--gl-space-3);

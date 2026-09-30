@@ -1,0 +1,158 @@
+// The palette floats above everything in the shell; tokens only, so it follows the theme and RTL
+// (logical properties throughout) without a rule of its own.
+
+.gl-palette__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: rgb(0 0 0 / 35%);
+}
+
+.gl-palette {
+  position: fixed;
+  inset-inline: 0;
+  top: 10vh;
+  z-index: 1101;
+  display: flex;
+  justify-content: center;
+  padding-inline: var(--gl-space-4);
+  pointer-events: none;
+}
+
+.gl-palette__box {
+  width: min(40rem, 100%);
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--gl-color-bg);
+  color: var(--gl-color-text);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+  box-shadow: var(--gl-shadow-lg);
+  font-family: var(--gl-font-family);
+  pointer-events: auto;
+}
+
+.gl-palette__input-row {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-3) var(--gl-space-4);
+  border-bottom: 1px solid var(--gl-color-border);
+}
+
+.gl-palette__icon {
+  color: var(--gl-color-text-muted);
+}
+
+.gl-palette__input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--gl-font-size-lg);
+
+  &::placeholder {
+    color: var(--gl-color-text-subtle);
+  }
+}
+
+.gl-palette__kbd {
+  padding: 0 var(--gl-space-1);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+  color: var(--gl-color-text-muted);
+  font-family: inherit;
+  font-size: var(--gl-font-size-xs);
+  line-height: 1.5;
+}
+
+.gl-palette__list {
+  flex: 1;
+  min-height: 4rem;
+  overflow-y: auto;
+  padding: var(--gl-space-2);
+}
+
+.gl-palette__section + .gl-palette__section {
+  margin-top: var(--gl-space-2);
+}
+
+.gl-palette__section-title {
+  padding: var(--gl-space-1) var(--gl-space-3);
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs);
+  font-weight: var(--gl-font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.gl-palette__row {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-2) var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  cursor: pointer;
+
+  // The active row is the one Enter opens; said with a background, and a start edge for anyone
+  // who does not see the tint.
+  &--active {
+    background: var(--gl-color-primary-soft);
+    box-shadow: inset 3px 0 0 var(--gl-color-primary);
+  }
+}
+
+[dir='rtl'] .gl-palette__row--active {
+  box-shadow: inset -3px 0 0 var(--gl-color-primary);
+}
+
+.gl-palette__row-icon {
+  color: var(--gl-color-text-muted);
+  width: 1.25rem;
+  text-align: center;
+}
+
+.gl-palette__row-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gl-palette__row-subtitle {
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.gl-palette__row-external {
+  color: var(--gl-color-text-subtle);
+  font-size: var(--gl-font-size-xs);
+}
+
+.gl-palette__empty {
+  margin: 0;
+  padding: var(--gl-space-4);
+  text-align: center;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.gl-palette__footer {
+  display: flex;
+  gap: var(--gl-space-4);
+  padding: var(--gl-space-2) var(--gl-space-4);
+  border-top: 1px solid var(--gl-color-border);
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs);
+}

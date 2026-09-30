@@ -32,6 +32,30 @@ public sealed class PurchaseOrder : AuditableEntity
     /// <summary>Recorded when the order is closed while lines still have open quantity (spec §34).</summary>
     public string? ClosureExplanation { get; private set; }
 
+    /// <summary>
+    /// Who approved this order, and when (HIS-180).
+    ///
+    /// <para>
+    /// <b>Approving a purchase order committed money to a supplier and left no trace of who did it.</b>
+    /// <see cref="Approve"/> took no arguments and this aggregate had no approver field, so the only record
+    /// was <c>AuditableEntity.LastModifiedBy</c> — a mutable username, overwritten by the next edit. The
+    /// absence was the more conspicuous for sitting next to <c>PurchaseOrderAmendment.AmendedByUserId</c>:
+    /// the aggregate already recorded who <em>amended</em> an order.
+    /// </para>
+    ///
+    /// <para>
+    /// Nullable, and the two nulls mean different things. Orders approved before HIS-180 have no approver
+    /// because nothing stored one. New ones can also be null on the <b>workflow replay</b> path, where the
+    /// approval happened on the platform and the recorded decision is looked up rather than assumed — an
+    /// auto-approving definition genuinely has no human actor, and writing a fabricated one would be worse
+    /// than an honest null. <b>The interactive path refuses instead</b>: its handler will not approve for an
+    /// unauthenticated caller.
+    /// </para>
+    /// </summary>
+    public Guid? ApprovedByUserId { get; private set; }
+
+    public DateTimeOffset? ApprovedAt { get; private set; }
+
     public DateTimeOffset? SentAt { get; private set; }
 
     public DateTimeOffset? ClosedAt { get; private set; }
@@ -177,11 +201,15 @@ public sealed class PurchaseOrder : AuditableEntity
         Status = PurchaseOrderStatus.PendingExternalApproval;
     }
 
-    public void Approve()
+    /// <param name="approvedByUserId">The approving user. See <see cref="ApprovedByUserId"/> for why this is
+    /// nullable and what a null means on each path.</param>
+    public void Approve(Guid? approvedByUserId, DateTimeOffset approvedAt)
     {
         if (Status is not (PurchaseOrderStatus.Submitted or PurchaseOrderStatus.PendingExternalApproval))
             throw new InvalidOperationException($"Cannot approve a purchase order in {Status} status.");
 
+        ApprovedByUserId = approvedByUserId;
+        ApprovedAt = approvedAt;
         Status = PurchaseOrderStatus.Approved;
         AddDomainEvent(new PurchaseOrderApprovedDomainEvent(Id, Number, SupplierId, WarehouseId));
     }

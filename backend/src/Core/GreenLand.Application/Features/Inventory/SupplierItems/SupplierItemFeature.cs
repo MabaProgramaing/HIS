@@ -42,9 +42,13 @@ public sealed record CreateSupplierItemCommand(
     string? Currency = null,
     DateOnly? LastPriceEffectiveDate = null,
     bool IsApproved = true,
-    bool IsPreferred = false) : ICommand<Result<Guid>>, IRequirePermission
+    bool IsPreferred = false) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:supplier-items:write";
+
+    public string EntityName => "SupplierItem";
+
+    public string? Summary => $"Supplier {SupplierId} listed for item {ItemId}";
 }
 
 public sealed class CreateSupplierItemCommandValidator : AbstractValidator<CreateSupplierItemCommand>
@@ -100,9 +104,15 @@ public sealed record UpdateSupplierItemCommand(
     string? Currency,
     DateOnly? LastPriceEffectiveDate,
     bool IsApproved,
-    bool IsPreferred) : ICommand<Result>, IRequirePermission
+    bool IsPreferred) : ICommand<Result>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:supplier-items:write";
+
+    public string EntityName => "SupplierItem";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Supplier item {Id} updated";
 }
 
 public sealed class UpdateSupplierItemCommandHandler(IUnitOfWork unitOfWork)
@@ -128,9 +138,15 @@ public sealed class UpdateSupplierItemCommandHandler(IUnitOfWork unitOfWork)
 
 // ---- Delete (soft) -------------------------------------------------------------------------
 
-public sealed record RemoveSupplierItemCommand(Guid Id) : ICommand<Result>, IRequirePermission
+public sealed record RemoveSupplierItemCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:supplier-items:write";
+
+    public string EntityName => "SupplierItem";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Supplier item {Id} removed";
 }
 
 public sealed class RemoveSupplierItemCommandHandler(IUnitOfWork unitOfWork)

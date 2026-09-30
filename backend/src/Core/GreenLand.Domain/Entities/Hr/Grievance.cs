@@ -85,6 +85,27 @@ public sealed class Grievance : AuditableEntity
         };
     }
 
+    /// <summary>
+    /// Puts the grievance under review with a named investigator (spec §81).
+    ///
+    /// <para>
+    /// <b>An interested party cannot investigate (HIS-234).</b> Neither the person the grievance is filed
+    /// <i>against</i> nor the person who filed it may be the investigator. This is the rule this codebase
+    /// already states three times, each time thrown from the entity: <c>PharmacyBreakGlassAccess.Review</c>
+    /// (<i>"Break-glass access is not reviewed by the person who opened it"</i>),
+    /// <c>OnCallAssignment</c> (<i>"An employee cannot be their own backup"</i>) and
+    /// <c>WorkflowDelegation</c> (<i>"A user cannot delegate to themselves"</i>). It lives here rather than
+    /// only in the handler because the entity is the layer that cannot be bypassed.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>Both ids are nullable and the comparison has to survive that.</b> A grievance filed against no
+    /// named person leaves <see cref="AgainstEmployeeId"/> null, and an anonymous one leaves
+    /// <see cref="EmployeeId"/> null by construction -- <see cref="Create"/> refuses an anonymous grievance
+    /// that carries a filing employee. Comparing a Guid to a null Guid? is false, so neither case is
+    /// blocked, which is what keeps this guard from refusing assignments it has no business refusing.
+    /// </para>
+    /// </summary>
     public void AssignInvestigator(Guid investigatorId, DateOnly? slaDueDate)
     {
         if (Status != GrievanceStatus.Filed)
@@ -92,6 +113,12 @@ public sealed class Grievance : AuditableEntity
 
         if (investigatorId == Guid.Empty)
             throw new ArgumentException("Investigator is required.", nameof(investigatorId));
+
+        if (investigatorId == AgainstEmployeeId)
+            throw new ArgumentException("A grievance is not investigated by the person it is filed against.", nameof(investigatorId));
+
+        if (investigatorId == EmployeeId)
+            throw new ArgumentException("A grievance is not investigated by the person who filed it.", nameof(investigatorId));
 
         InvestigatorId = investigatorId;
         SlaDueDate = slaDueDate;

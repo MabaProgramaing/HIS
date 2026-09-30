@@ -1,0 +1,118 @@
+@use '../shared/pharmacy-page' as page;
+
+.pickup {
+  @include page.shell;
+}
+
+.pickup__header {
+  @include page.page-header;
+}
+
+.pickup__subtitle {
+  @include page.page-subtitle;
+}
+
+.pickup__header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+}
+
+.pickup__meta {
+  display: block;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs);
+}
+
+// The ticket is what the pharmacist reads out, so it is the one thing on the row set in figures
+// that line up.
+.pickup__ticket {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.pickup__row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+}
+
+.pickup__form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--gl-space-3);
+  padding-block: var(--gl-space-3);
+}
+
+.pickup__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+}
+
+.pickup__topics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--gl-space-2);
+  margin: 0;
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+
+  legend {
+    padding-inline: var(--gl-space-2);
+    font-size: var(--gl-font-size-sm);
+    color: var(--gl-color-text-muted);
+  }
+}
+
+.pickup__topic {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+}
+
+// The leaflet as it will print: the dir attribute flips it for Arabic.
+.pickup__leaflet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+.pickup__leaflet-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: var(--gl-space-2);
+  border-bottom: 1px solid var(--gl-color-border);
+}
+
+.pickup__leaflet-line {
+  padding: var(--gl-space-2);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+
+  h3 {
+    margin: 0 0 var(--gl-space-1);
+    font-size: var(--gl-font-size-md);
+  }
+
+  p {
+    margin: 0 0 var(--gl-space-1);
+    font-size: var(--gl-font-size-sm);
+  }
+}
+
+.pickup__leaflet-warning {
+  color: var(--gl-color-danger-fg);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.pickup__leaflet-advice {
+  margin: 0;
+  padding-inline-start: var(--gl-space-4);
+  font-size: var(--gl-font-size-sm);
+}

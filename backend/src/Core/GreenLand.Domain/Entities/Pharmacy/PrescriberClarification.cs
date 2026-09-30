@@ -33,6 +33,16 @@ public sealed class PrescriberClarification : AuditableEntity
 
     public Guid? RespondedByUserId { get; private set; }
 
+    /// <summary>
+    /// The allergy record this question is about (spec §19; HIS-087). Set when pharmacy asks the
+    /// prescriber to confirm or correct an allergy rather than the order: the answer belongs to that
+    /// row, and without the link a reviewer cannot tell which of three recorded allergies was queried.
+    /// </summary>
+    public Guid? RelatedAllergyId { get; private set; }
+
+    /// <summary>Links the question to the allergy it is about.</summary>
+    public void AboutAllergy(Guid allergyId) => RelatedAllergyId = allergyId;
+
     public DateTimeOffset? RespondedAt { get; private set; }
 
     private PrescriberClarification()

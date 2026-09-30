@@ -26,6 +26,12 @@ public sealed class SqliteInMemoryFixture : IDisposable
 
     public DocumentNumberGenerator DocumentNumberGenerator { get; }
 
+    /// <summary>
+    /// Counts the SQL one operation sends (HIS-129). Dormant until a test calls
+    /// <see cref="QueryCountInterceptor.Measure"/>, so the other test files pay nothing for it.
+    /// </summary>
+    public QueryCountInterceptor QueryCounter { get; } = new();
+
     public SqliteInMemoryFixture()
     {
         _connection = new SqliteConnection("DataSource=:memory:");
@@ -33,9 +39,10 @@ public sealed class SqliteInMemoryFixture : IDisposable
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlite(_connection)
-            .AddInterceptors(
-                new AuditableEntitySaveChangesInterceptor(new FakeCurrentUserService(), new FakeDateTimeProvider()),
-                new DispatchDomainEventsInterceptor(new NoOpPublisher()))
+            // The production roster, composed in one place (HIS-228). Before this the fixture listed four of
+            // the five by hand and omitted the outbox interceptor, so the property the two outbox tests exist
+            // to prove was not a property the rest of the suite exercised at all.
+            .AddInterceptors([QueryCounter, .. InterceptorRoster.Production()])
             .Options;
 
         DbContext = new ApplicationDbContext(options);

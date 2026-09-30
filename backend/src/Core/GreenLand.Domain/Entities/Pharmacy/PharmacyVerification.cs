@@ -31,6 +31,24 @@ public sealed class PharmacyVerification : AuditableEntity
     /// </summary>
     public bool DecisionSupportDegraded { get; private set; }
 
+    /// <summary>
+    /// Why the safety checks were degraded, when they were (spec §17; HIS-087) -- the source refused,
+    /// or did not answer in time. Kept because "degraded" on its own tells a reviewer nothing about
+    /// whether to re-check the order.
+    /// </summary>
+    public string? DegradedReason { get; private set; }
+
+    /// <summary>
+    /// The knowledge base's own version at the moment of the signature. Without it, a past decision
+    /// can be explained against today's rules and nobody notices the rules moved.
+    /// </summary>
+    public string? KnowledgeSourceVersion { get; private set; }
+
+    private readonly List<VerificationRuleEvaluation> _ruleEvaluations = [];
+
+    /// <summary>Read-side navigation; evaluations are written alongside the verification.</summary>
+    public IReadOnlyCollection<VerificationRuleEvaluation> RuleEvaluations => _ruleEvaluations.AsReadOnly();
+
     private readonly List<VerificationIssue> _issues = [];
 
     /// <summary>Read-side navigation; issues are written by the application layer alongside the verification.</summary>
@@ -47,7 +65,9 @@ public sealed class PharmacyVerification : AuditableEntity
         VerificationOutcome outcome,
         DateTimeOffset verifiedAt,
         string? notes = null,
-        bool decisionSupportDegraded = false)
+        bool decisionSupportDegraded = false,
+        string? degradedReason = null,
+        string? knowledgeSourceVersion = null)
     {
         if (pharmacyOrderId == Guid.Empty)
             throw new ArgumentException("A pharmacy order is required.", nameof(pharmacyOrderId));
@@ -72,6 +92,10 @@ public sealed class PharmacyVerification : AuditableEntity
             VerifiedAt = verifiedAt,
             Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
             DecisionSupportDegraded = decisionSupportDegraded,
+            DegradedReason = decisionSupportDegraded && !string.IsNullOrWhiteSpace(degradedReason)
+                ? degradedReason.Trim()
+                : null,
+            KnowledgeSourceVersion = string.IsNullOrWhiteSpace(knowledgeSourceVersion) ? null : knowledgeSourceVersion.Trim(),
         };
     }
 

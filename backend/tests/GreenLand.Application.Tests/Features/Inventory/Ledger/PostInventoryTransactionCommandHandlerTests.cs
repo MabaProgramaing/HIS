@@ -30,7 +30,7 @@ public class PostInventoryTransactionCommandHandlerTests : IDisposable
     }
 
     private PostInventoryTransactionCommandHandler CreateHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
 
     [Fact]
     public async Task Handle_PostingReceipt_IncreasesBalance()

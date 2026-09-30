@@ -25,7 +25,11 @@ public sealed class EssSubmitTicketCommandValidator : AbstractValidator<EssSubmi
     }
 }
 
-public sealed class EssSubmitTicketCommandHandler(ICurrentEmployeeResolver employeeResolver, IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
+public sealed class EssSubmitTicketCommandHandler(
+    ICurrentEmployeeResolver employeeResolver,
+    IUnitOfWork unitOfWork,
+    IDateTimeProvider dateTimeProvider,
+    IDocumentNumberGenerator documentNumbers)
     : IRequestHandler<EssSubmitTicketCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(EssSubmitTicketCommand request, CancellationToken cancellationToken)
@@ -37,6 +41,7 @@ public sealed class EssSubmitTicketCommandHandler(ICurrentEmployeeResolver emplo
 
         var command = new CreateHrTicketCommand(employeeResult.Value.Id, request.Category, request.Priority, request.Subject, request.Description);
 
-        return await new CreateHrTicketCommandHandler(unitOfWork, dbContext, dateTimeProvider).Handle(command, cancellationToken);
+        return await new CreateHrTicketCommandHandler(unitOfWork, dateTimeProvider, documentNumbers)
+            .Handle(command, cancellationToken);
     }
 }

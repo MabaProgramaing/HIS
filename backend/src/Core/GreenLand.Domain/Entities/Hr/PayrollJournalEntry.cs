@@ -3,8 +3,11 @@ using GreenLand.Domain.Common;
 namespace GreenLand.Domain.Entities.Hr;
 
 /// <summary>The Accounting Integration output for one locked <see cref="PayrollRun"/> (spec §58) -- a
-/// correct, queryable/exportable journal a human keys into a real GL, not an actual posted transaction
-/// (no GL/accounting system exists anywhere in this build to post into). <see cref="BatchNumber"/> is a
+/// correct, queryable/exportable journal a human keys into a real GL, not an actual posted transaction.
+/// CORRECTED (HIS-231): this used to say "no GL/accounting system exists anywhere in this build to post
+/// into", which has not been true since Billing shipped Account, JournalEntry and FiscalPeriod. A ledger
+/// exists; whether payroll should post INTO it is undecided and tracked, and nothing here posts anything.
+/// <see cref="BatchNumber"/> is a
 /// real, human-citable reference (spec §48 financial-controls gap-analysis finding -- this entry previously
 /// had no batch/status/integrity concept at all), generated the same way <c>PayrollBankBatch.BatchNumber</c>
 /// already is. <see cref="Checksum"/> is a SHA-256 hash over the entry's own deterministic content (run id

@@ -22,7 +22,7 @@ public sealed class ListEmployeeLoansQueryHandler(IApplicationDbContext dbContex
         var joined =
             from l in query
             join e in dbContext.Employees.AsNoTracking() on l.EmployeeId equals e.Id
-            orderby l.CreatedAt descending
+            orderby l.CreatedAt descending, l.Id
             select new { l, e };
 
         var totalCount = await joined.CountAsync(cancellationToken);

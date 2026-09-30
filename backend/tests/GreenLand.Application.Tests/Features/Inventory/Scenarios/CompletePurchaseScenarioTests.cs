@@ -145,7 +145,7 @@ public class CompletePurchaseScenarioTests : IDisposable
         order.AddLine(_itemId, 1000m, unitCost: 0.042m);
         order.SetSourceReferences(requisition.Id, quotation.Id);
         order.Submit();
-        order.Approve();
+        order.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
         order.Send(DateTimeOffset.UtcNow);
 
         _fixture.DbContext.PurchaseOrders.Add(order);
@@ -221,7 +221,7 @@ public class CompletePurchaseScenarioTests : IDisposable
         var order = PurchaseOrder.Create(_ => "PO-0002", _supplierId, _mainWarehouseId);
         order.AddLine(_itemId, 100m, unitCost: 1m);
         order.Submit();
-        order.Approve();
+        order.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
         _fixture.DbContext.PurchaseOrders.Add(order);
         await SaveAsync();
 

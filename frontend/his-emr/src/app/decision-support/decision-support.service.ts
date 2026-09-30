@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
 
-export type AlertSeverity = 'Informational' | 'Warning' | 'Critical';
+export type AlertSeverity = 'Info' | 'Warning' | 'Critical';
 
 export interface DrugInteractionRule {
   id: string;

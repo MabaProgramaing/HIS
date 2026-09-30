@@ -18,7 +18,7 @@ public sealed class ProblemConfiguration : IEntityTypeConfiguration<Problem>
 
         builder.OwnsOne(p => p.Code, code =>
         {
-            code.Property(c => c.System).HasColumnName("CodeSystem").HasMaxLength(64);
+            code.Property(c => c.System).HasColumnName("CodeSystem").HasMaxLength(200);
             code.Property(c => c.Code).HasColumnName("Code").HasMaxLength(64);
             code.Property(c => c.Display).HasColumnName("CodeDisplay").HasMaxLength(300);
             code.Property(c => c.SystemVersion).HasColumnName("CodeSystemVersion").HasMaxLength(32);

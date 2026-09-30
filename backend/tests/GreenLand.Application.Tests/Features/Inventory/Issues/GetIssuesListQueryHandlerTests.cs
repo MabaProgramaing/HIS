@@ -43,12 +43,12 @@ public class GetIssuesListQueryHandlerTests : IAsyncLifetime
     private async Task PostTransactionAsync(
         InventoryTransactionType type, Guid itemId, Guid warehouseId, decimal quantity, Guid? destinationWarehouseId = null)
     {
-        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
-
-        var result = await handler.Handle(
+        // Through PostLedgerTransactionAsync, which wraps the post in a transaction the way
+        // TransactionBehavior does in production (HIS-181). Called directly, the handler took the
+        // inventory advisory lock outside a transaction and it protected nothing.
+        var result = await _fixture.PostLedgerTransactionAsync(
             new PostInventoryTransactionCommand(
-                type, itemId, warehouseId, quantity, null, null, null, DestinationWarehouseId: destinationWarehouseId),
-            CancellationToken.None);
+                type, itemId, warehouseId, quantity, null, null, null, DestinationWarehouseId: destinationWarehouseId));
 
         Assert.True(result.IsSuccess);
     }

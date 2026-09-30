@@ -28,7 +28,7 @@ public sealed class ListCompensationChangeRequestsQueryHandler(IApplicationDbCon
         var joined =
             from r in query
             join e in dbContext.Employees.AsNoTracking() on r.EmployeeId equals e.Id
-            orderby r.CreatedAt descending
+            orderby r.CreatedAt descending, r.Id
             select new { r, EmployeeName = e.Name.FirstName + " " + e.Name.LastName };
 
         var totalCount = await joined.CountAsync(cancellationToken);

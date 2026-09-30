@@ -9,9 +9,11 @@ import {
   CompoundingOrderStatus,
   CompoundingType,
   CreateCompoundingOrderRequest,
+  NutritionAccessRoute,
   NutritionComponentInput,
   NutritionComponentProfile,
   NutritionOrder,
+  NutritionSafety,
   PreparationCheckDimension,
   PreparationClinicalContext,
   PreparationParametersRequest,
@@ -149,6 +151,19 @@ export class CompoundingService {
 
   nutrition(compoundingOrderId: string): Observable<NutritionOrder> {
     return this.apiClient.get<NutritionOrder>(`/pharmacy/compounding/orders/${compoundingOrderId}/nutrition`);
+  }
+
+  /** What the governed hard limits make of this bag (spec §36; HIS-114). */
+  nutritionSafety(compoundingOrderId: string): Observable<NutritionSafety> {
+    return this.apiClient.get<NutritionSafety>(`/pharmacy/compounding/orders/${compoundingOrderId}/nutrition/safety`);
+  }
+
+  /** Which vein the bag is for. Without it neither osmolarity ceiling can be applied. */
+  setNutritionAccessRoute(compoundingOrderId: string, accessRoute: NutritionAccessRoute | null): Observable<void> {
+    return this.apiClient.put<void>(
+      `/pharmacy/compounding/orders/${compoundingOrderId}/nutrition/access-route`,
+      { accessRoute },
+    );
   }
 
   saveNutrition(compoundingOrderId: string, components: NutritionComponentInput[]): Observable<void> {

@@ -1,0 +1,409 @@
+# Build and test on every push, so a commit on any branch carries a green (or red) check instead
+# of only a LOG line from a 30–50 minute local run. Three jobs: the backend against a real Postgres
+# service container (PostgresFixture creates one database per test from a template), the two
+# inventory-facing frontend projects, and the two images the deploy ships, built as deploy.yml
+# builds them and thrown away. `deploy.yml` (push to main) is untouched by this file.
+#
+# The images job is NOT a per-commit gate any more (HIS-242). One box runs jobs serially: backend +
+# frontend took 33 minutes on run 218 and the images job another ~15, while commits arrived every
+# ~22 minutes (median of 14 pushes that day), so `cancel-in-progress` killed every run before it
+# could finish and the counter reached 218 with no verdict produced at all. A push to a feature
+# branch now runs backend + frontend and stops there; the images build runs on main, on a pull
+# request, and on workflow_dispatch. This is a policy default the owner can overrule.
+#
+# Every job runs on the self-hosted runner (HIS-101, owner R-017). GitHub-hosted minutes are the
+# billing that has been refused since 2026-09-12, so a hosted job is a job that never runs -- it
+# fails in seconds with the billing annotation and tells you nothing about the commit. One box runs
+# jobs serially, hence the concurrency group and the cleanup steps: what a job leaves behind is
+# still there for the next one.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - '.github/workflows/ci.yml'
+  workflow_dispatch:
+    inputs:
+      full_tests:
+        description: 'Also run the whole Application suite (every module, ~40 min)'
+        type: boolean
+        default: true
+
+# One run per branch at a time; a newer push cancels the older run's queue.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+
+jobs:
+  backend:
+    name: Backend · Release build, Domain + Inventory tests
+    runs-on: self-hosted
+    timeout-minutes: 60
+    services:
+      postgres:
+        # The same major the stack runs (docker-compose.yml: postgres:18); the fixture applies all
+        # migrations to a template database and copies it per test.
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        # A BARE container port on purpose (HIS-240). This publishes 5432 to a RANDOM host port, which
+        # every reference below reads back through job.services.postgres.ports[5432]. It is not "5432:5432"
+        # because this is a self-hosted runner that also runs PostgreSQL natively: a fixed bind either
+        # fails outright or -- far worse -- succeeds and points the tests at the box's own server, so the
+        # fixture builds template databases somewhere real and the suite passes against the wrong one.
+        # A loud failure would have become a silent one.
+        ports:
+          - 5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    # NOTE (HIS-240): GREENLAND_TEST_POSTGRES is composed in the "Require the Postgres service" step
+    # below, not here. The job context that carries the service container's assigned host port is not
+    # available in jobs.<job_id>.env -- a workflow that references it there fails to COMPILE, which
+    # shows up as a run with zero jobs and the file path where the workflow name should be.
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+
+      # setup-dotnet installs into the runner's own tool cache, so it works on the box exactly as it
+      # does on a hosted image -- the first run downloads the SDK, later runs find it cached.
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('backend/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      # [RequiresPostgresFact] tests SKIP when the server is unreachable, so a service container that
+      # never came up would turn this job green while proving nothing. Fail here instead, loudly.
+      #
+      # This step also composes GREENLAND_TEST_POSTGRES (what PostgresFixture reads) and exports it
+      # through $GITHUB_ENV for the Restore/Build/Test steps: the assigned host port is only knowable
+      # from the job context, and that context can only be read inside a step.
+      - name: Require the Postgres service
+        env:
+          POSTGRES_HOST_PORT: ${{ job.services.postgres.ports['5432'] }}
+        run: |
+          if [ -z "${POSTGRES_HOST_PORT:-}" ]; then
+            echo "::error::the runner published no host port for the container's 5432; job.services.postgres.ports is empty"
+            exit 1
+          fi
+
+          # WHY NOT JUST pg_isready (HIS-240). It is the better probe and it is a postgresql-client
+          # binary, which a self-hosted runner need not have -- and with its output discarded, a missing
+          # binary looks exactly like an unreachable server: the loop simply never succeeds. That is what
+          # the first attempt at this fix hit, on a run where the port was already correct and the
+          # container was reported healthy.
+          #
+          # A bash TCP connect needs nothing installed and answers the question this step actually has to
+          # answer. The container carries its own --health-cmd pg_isready gate and GitHub waits for
+          # "healthy" before any step runs, so the server is already accepting connections; what is left
+          # to establish is that the PUBLISHED port is reachable from the host, which is where the tests
+          # connect from. Use pg_isready when it exists -- it proves more -- and fall back otherwise.
+          if command -v pg_isready >/dev/null 2>&1; then
+            echo "Probing with pg_isready."
+            probe() { pg_isready -h localhost -p "$POSTGRES_HOST_PORT" -U postgres; }
+          else
+            echo "note: pg_isready is not installed on this runner; probing the published port over TCP instead."
+            probe() { (exec 3<>"/dev/tcp/127.0.0.1/$POSTGRES_HOST_PORT") && exec 3<&- && exec 3>&-; }
+          fi
+
+          for i in $(seq 1 30); do
+            if probe >/dev/null 2>&1; then
+              echo "Postgres is reachable on localhost:$POSTGRES_HOST_PORT."
+              echo "GREENLAND_TEST_POSTGRES=Host=localhost;Port=$POSTGRES_HOST_PORT;Username=postgres;Password=postgres;Include Error Detail=true" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            sleep 2
+          done
+
+          # The last attempt with its output kept, so a future failure says WHY rather than only that it
+          # happened -- the mistake this step made for two runs in a row.
+          echo "The last probe, with its output:"
+          probe || true
+          echo "::error::the Postgres service container never became reachable on localhost:$POSTGRES_HOST_PORT; the Postgres-backed tests would have skipped silently"
+          exit 1
+
+      - name: Restore
+        run: dotnet restore GreenLand.slnx
+
+      - name: Build (Release)
+        run: dotnet build GreenLand.slnx -c Release --no-restore
+
+      - name: Domain tests
+        run: dotnet test tests/GreenLand.Domain.Tests -c Release --no-build --logger "trx;LogFileName=domain.trx" --results-directory TestResults
+
+      - name: API tests
+        run: dotnet test tests/GreenLand.API.Tests -c Release --no-build --logger "trx;LogFileName=api.trx" --results-directory TestResults
+
+      - name: Application tests (Inventory)
+        run: >-
+          dotnet test tests/GreenLand.Application.Tests -c Release --no-build
+          --filter "FullyQualifiedName~Inventory"
+          --logger "trx;LogFileName=application-inventory.trx" --results-directory TestResults
+
+      # HIS-134: the standing guards, which are the tests that exist to catch drift rather than to
+      # describe a feature -- and so are exactly the ones a feature-shaped filter misses. The
+      # migration line-budget guard had been failing for thirty tasks because every worker task
+      # verified with a narrow filter AND the step above is itself filtered to ~Inventory, so nothing
+      # ran it on a push. Seconds of runtime; it would have caught this on the first Phase 15 push.
+      - name: Application tests (standing guards)
+        run: >-
+          dotnet test tests/GreenLand.Application.Tests -c Release --no-build
+          --filter "FullyQualifiedName~MigrationBaseline|FullyQualifiedName~WorkflowRunnerGuard|FullyQualifiedName~ExportColumnMapGuard|FullyQualifiedName~ConcurrencyToken|FullyQualifiedName~OutboxInSameTransaction|FullyQualifiedName~ChildInsert"
+          --logger "trx;LogFileName=application-guards.trx" --results-directory TestResults
+
+      # HIS-145: the model/migration drift check, in the same place and for the same reason as the
+      # standing guards above. `has-pending-model-changes` appeared ZERO times across all three
+      # workflow files: every task's LOG records running it by hand, so the check was real, was run,
+      # and had never once been run by a push. That is the state the line-budget guard was in before
+      # HIS-134 moved it here, and the only difference was that the worker had been diligent.
+      # Diligence is not a gate.
+      #
+      # It needs no database -- it compares the model to the migrations, both of which are in the
+      # build output -- so it is deliberately not behind the Postgres-backed or manual-only steps.
+      # THE GLOBAL TOOL STORE IS NOT ON PATH ON THIS RUNNER (HIS-240, and this is the cause that was
+      # hiding behind the other two).
+      #
+      # GitHub-hosted images put ~/.dotnet/tools on PATH; this self-hosted box does not. So even a
+      # SUCCESSFUL install left "dotnet ef" unusable in every later step -- the run that finally got here
+      # printed "dotnet-ef 10.0.12 is newer than the pin; using it" and then "a dotnet-prefixed executable
+      # with this name could not be found on the PATH". The version refusals were real and blocked the
+      # step, but fixing them alone would have moved the failure one line down.
+      #
+      # Two version rules, because "install --version X" and "update --version X" BOTH refuse to move to
+      # an older version ("The requested version 10.0.11 is lower than existing version 10.0.12"):
+      #   * absent or older -> install/update to the pin;
+      #   * newer           -> accept it, and say so.
+      # Forcing the pin with --allow-downgrade would work and would be wrong on a shared box, and the pin
+      # is not the thing that has to match: MigrationBaselineTests asserts ProductInfo.GetVersion(), the EF
+      # Core RUNTIME version stamped into the adopt scripts, not the version of the CLI that reads the
+      # model. Any 10.x CLI reads a 10.0.11 model.
+      - name: Install dotnet-ef
+        run: |
+          pin=10.0.11
+          tools="$HOME/.dotnet/tools"
+
+          have=$(dotnet tool list --global | awk '$1 == "dotnet-ef" { print $2 }')
+
+          if [ -z "$have" ]; then
+            echo "dotnet-ef is not installed; installing the pinned $pin."
+            dotnet tool install --global dotnet-ef --version "$pin"
+          elif [ "$have" = "$pin" ]; then
+            echo "dotnet-ef $have is already the pinned version."
+          elif [ "$(printf '%s\n%s\n' "$have" "$pin" | sort -V | tail -1)" = "$have" ]; then
+            echo "dotnet-ef $have is newer than the pin ($pin); using it. Any 10.x CLI reads this model."
+          else
+            echo "dotnet-ef $have is older than the pin ($pin); updating."
+            dotnet tool update --global dotnet-ef --version "$pin"
+          fi
+
+          # $GITHUB_PATH reaches the LATER steps (the drift check); export reaches THIS one, for the
+          # version print below that proves the tool is actually runnable rather than merely listed.
+          echo "$tools" >> "$GITHUB_PATH"
+          export PATH="$tools:$PATH"
+
+          dotnet ef --version
+
+      - name: Migration drift (ApplicationDbContext)
+        run: |
+          set +e
+          output=$(dotnet ef migrations has-pending-model-changes \
+            --project src/Infrastructure/GreenLand.Persistence \
+            --startup-project src/Presentation/GreenLand.API \
+            --context ApplicationDbContext \
+            --configuration Release --no-build 2>&1)
+          set -e
+
+          echo "$output"
+
+          # Three outcomes, not two. A check that could not run must not read as a pass -- the same
+          # reason the Postgres step above fails loudly rather than letting its tests skip silently.
+          if echo "$output" | grep -q "No changes have been made to the model"; then
+            echo "ApplicationDbContext matches its migrations."
+            exit 0
+          fi
+
+          if echo "$output" | grep -q "Changes have been made to the model"; then
+            echo "::error::ApplicationDbContext has model changes that its migrations do not produce. A deploy would build a schema the code does not expect. Run: dotnet ef migrations add <Name> -p src/Infrastructure/GreenLand.Persistence -s src/Presentation/GreenLand.API -c ApplicationDbContext -o Migrations --configuration Release"
+            exit 1
+          fi
+
+          echo "::error::the ApplicationDbContext drift check could not run, so nothing was verified; its output is above"
+          exit 1
+
+      - name: Application tests (whole suite, manual runs only)
+        if: github.event_name == 'workflow_dispatch' && inputs.full_tests
+        run: >-
+          dotnet test tests/GreenLand.Application.Tests -c Release --no-build
+          --logger "trx;LogFileName=application-full.trx" --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-test-results
+          path: backend/TestResults/*.trx
+          if-no-files-found: ignore
+
+  frontend:
+    name: Frontend · his-shared + his-inventory lint, test, build
+    runs-on: self-hosted
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      # Node 24 / npm 11: the version the lock file is maintained with locally. npm 10 (Node 22) read
+      # the same lock as out of sync ("Missing: yaml@2.9.1") and refused npm ci.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      # HIS-146: his-pharmacy appeared in NO workflow file in this repository, while being the app
+      # under active development for two entire phases and carrying the largest spec suite in the
+      # repo (30 files, 132 specs). It was compiled on every push -- the images job builds the
+      # frontend image and the Dockerfile copies dist/his-pharmacy/browser -- so a build break was
+      # caught. A lint violation or a failing spec was not.
+      #
+      # Same shape the backend already paid for, and ci.yml says so about itself eight lines into the
+      # backend job: the line-budget guard "had been failing for thirty tasks" because the step that
+      # would have run it was filtered to ~Inventory. This job carried the identical -p scope and
+      # nobody noticed when pharmacy became the active app.
+      - name: Lint and unit tests
+        run: npx nx run-many -t lint test -p his-shared his-inventory his-pharmacy
+
+      # Deliberately still his-inventory only: the images job below compiles his-pharmacy the way
+      # the deploy does, and a second production build would be runtime spent twice for the same
+      # answer.
+      - name: Production build
+        run: npx nx build his-inventory --configuration=production
+
+  # The two images deploy.yml ships, built the same way (same -f, same context, same domain
+  # substitution) but never pushed or saved. Before this (HIS-048) a Dockerfile, base-image or
+  # packaging error on a feature branch first surfaced at the eventual merge to main, in the deploy.
+  images:
+    name: Images · api + frontend build as the deploy does
+    runs-on: self-hosted
+    needs: [backend, frontend]
+    # Not on an ordinary push to a feature branch (HIS-242): this is a deploy-shape check, and on a
+    # serial box it spends ~15 minutes after waiting ~33 for the two jobs it needs -- which is what
+    # put a full run past the interval between commits, so no run ever finished. The pull_request arm
+    # is inert today because this workflow has no `pull_request:` trigger, and adding one would make
+    # a push to a PR branch start TWO runs on one serial box, which is the opposite of the point.
+    if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      # deploy.yml rewrites the baked-in domain before building; the same step with a throwaway
+      # host keeps the build path identical without pretending to be the staging box.
+      - name: Substitute a throwaway public host in frontend source (as the deploy does)
+        working-directory: frontend
+        run: grep -rl 'his.greenland.com' --include=environment.ts . | xargs -r sed -i "s#his.greenland.com#ci.example.invalid#g"
+
+      # `driver: docker` is load-bearing, not a default restated. Without it this action creates a
+      # throwaway `docker-container` builder for every job -- run 218's log shows both ends of its
+      # life, `buildx create --name builder-e45d3cb4-… --driver docker-container` at 15:09:13 and
+      # `buildx rm` at 15:17:07 -- and BuildKit's cache lives INSIDE that container, so it is created
+      # and destroyed with the job. There is no `cache-from`/`cache-to` here to carry it out, and the
+      # log shows the price three times: the 189.60 MB SDK layer pulled in full, `dotnet restore` in
+      # full, `dotnet publish` in full at 296.8 s. The comment that used to stand here claimed the
+      # box's daemon built these and that its cache persisted; the configuration did the opposite.
+      #
+      # The docker driver really does build on the box's daemon and really does reuse its persistent
+      # layer cache -- and it is also how deploy.yml builds these same two images (plain
+      # `docker build`, no buildx at all), so this job now matches the path it exists to check. What
+      # the docker driver cannot do is export a cache (type=gha, type=local) or build multi-platform;
+      # neither is used here and there is no `platforms:` key anywhere in this file.
+      - uses: docker/setup-buildx-action@v3
+        with:
+          driver: docker
+
+      - name: Build the API image
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          file: backend/src/Presentation/GreenLand.API/Dockerfile
+          tags: greenland-his-api:ci
+          push: false
+          load: true
+          # The docker driver has no exporter that can attach attestations, so this says so rather
+          # than leaving the action to infer it from the driver it finds.
+          provenance: false
+
+      - name: Build the frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          tags: greenland-his-frontend:ci
+          push: false
+          # Explicit under the docker driver, where a build lands in the box's daemon either way, so
+          # this states the output instead of relying on a default and costs nothing: there is no
+          # exported image to import.
+          load: true
+          provenance: false
+
+      # Startup validation must run inside the image: with no connection string the API has to
+      # stop on its own with the configuration error, not hang, and not serve. (Program.cs logs the
+      # fatal and returns normally, so the exit code is 0 either way; the log line is the check.)
+      - name: Smoke · the API image refuses to start without configuration
+        run: |
+          docker run -d --name api-smoke -e ASPNETCORE_ENVIRONMENT=Production greenland-his-api:ci
+
+          # Every capture defaults explicitly (HIS-102): `docker inspect` on a container that has
+          # been removed exits non-zero and prints nothing, and an empty string read as a state is
+          # how a probe silently decides the wrong thing. "unknown" is not "false", so an inspect
+          # that fails keeps the loop waiting rather than declaring the container stopped.
+          running() { docker inspect -f '{{.State.Running}}' api-smoke 2>/dev/null || echo unknown; }
+
+          for i in $(seq 1 30); do
+            if [ "$(running)" = "false" ]; then
+              break
+            fi
+            sleep 2
+          done
+          echo "--- container log ---"
+          docker logs api-smoke 2>&1 | tail -40
+          if [ "$(running)" != "false" ]; then
+            echo "::error::the API kept running for 60 s with no connection string"
+            docker rm -f api-smoke
+            exit 1
+          fi
+          if ! docker logs api-smoke 2>&1 | grep -q "failed to start"; then
+            echo "::error::the API stopped, but not with the startup-validation fatal"
+            exit 1
+          fi
+
+      # The box keeps whatever a run leaves behind, including a container the smoke step exited
+      # early from and the two throwaway images.
+      - name: Clean up the smoke container and CI images
+        if: always()
+        run: |
+          docker rm -f api-smoke >/dev/null 2>&1 || true
+          docker image rm -f greenland-his-api:ci greenland-his-frontend:ci >/dev/null 2>&1 || true

@@ -11,7 +11,9 @@ namespace GreenLand.Application.Features.Emr.Interoperability.Queries.GetEncount
 /// Maps the internal Encounter aggregate to a FHIR R4 Encounter resource (spec §74). `class` uses
 /// the standard HL7 v3-ActCode system, since EncounterType has no direct FHIR equivalent field.
 /// </summary>
-public sealed class GetEncounterFhirQueryHandler(IApplicationDbContext dbContext) : IRequestHandler<GetEncounterFhirQuery, Result<FhirEncounter>>
+public sealed class GetEncounterFhirQueryHandler(
+    IApplicationDbContext dbContext, IAuditService auditService, ICurrentUserService currentUser)
+    : IRequestHandler<GetEncounterFhirQuery, Result<FhirEncounter>>
 {
     private const string ActCodeSystem = "http://terminology.hl7.org/CodeSystem/v3-ActCode";
 
@@ -30,6 +32,10 @@ public sealed class GetEncounterFhirQueryHandler(IApplicationDbContext dbContext
                 e.StartedAt,
                 e.EndedAt,
                 e.Facility,
+                ConfidentialityLevel = dbContext.Patients
+                    .Where(p => p.Id == e.PatientId)
+                    .Select(p => p.ConfidentialityLevel)
+                    .FirstOrDefault(),
             })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -45,6 +51,18 @@ public sealed class GetEncounterFhirQueryHandler(IApplicationDbContext dbContext
             new FhirPeriod(encounter.StartedAt.ToString("O"), encounter.EndedAt?.ToString("O")),
             [new FhirCodeableConcept(null, encounter.Reason)],
             new FhirReference($"Organization/{Uri.EscapeDataString(encounter.Facility)}", encounter.Facility));
+
+        // Gated since HIS-187, through the same call that records the export: a confidential patient is
+        // refused here exactly as they are at the internal door, and the refusal is audited against
+        // this door by name. The resource above is built and discarded on a refusal -- nothing is
+        // disclosed, and the alternative (checking before mapping) would put the decision in a
+        // different place in each handler.
+        if (await FhirChartAccessAudit.GateAndRecordAsync(
+            auditService, currentUser, encounter.PatientId, encounter.ConfidentialityLevel,
+            nameof(Encounter), encounter.Id, "Encounter", cancellationToken) is { } denied)
+        {
+            return Result.Failure<FhirEncounter>(denied);
+        }
 
         return Result.Success(resource);
     }

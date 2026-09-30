@@ -4,6 +4,16 @@ namespace GreenLand.Domain.Tests.Entities.Hr;
 
 public class DisciplinaryActionTests
 {
+    /// <summary>The approving user. A <see cref="Guid"/> rather than the "HR Lead" string these tests used
+    /// before HIS-179 — the entity no longer has a member that could hold a typed-in name.</summary>
+    private static readonly Guid HrApprover = Guid.NewGuid();
+
+    /// <summary>The employee the case is about — the only person who can sign the action (HIS-189).</summary>
+    private static readonly Guid Signatory = Guid.NewGuid();
+
+    /// <summary>The HR user transcribing that signature, which is a different fact from giving it.</summary>
+    private static readonly Guid Recorder = Guid.NewGuid();
+
     [Fact]
     public void Create_Suspension_WithoutDates_Throws()
     {
@@ -37,22 +47,40 @@ public class DisciplinaryActionTests
     }
 
     [Fact]
-    public void ApproveByHr_FromProposed_MovesToHrApproved()
+    public void ApproveByHr_FromProposed_MovesToHrApprovedAndRecordsTheApprover()
     {
         var action = CreateValidAction();
 
-        action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+        action.ApproveByHr(HrApprover, DateTimeOffset.UtcNow);
 
         Assert.Equal(DisciplinaryActionStatus.HrApproved, action.Status);
+
+        // The status assertion was the whole of this test before HIS-179, and a status says nothing about
+        // who was recorded -- which is how an approver nobody authenticated survived here.
+        Assert.Equal(HrApprover, action.HrApprovedByUserId);
+        Assert.NotNull(action.HrApprovedAt);
+
+        // Nothing writes the legacy name field any more; it exists so that rows approved before the change
+        // stay attributable to the name that was typed.
+        Assert.Null(action.HrApprovedBy);
+    }
+
+    [Fact]
+    public void ApproveByHr_WithNoApprover_Throws()
+    {
+        var action = CreateValidAction();
+
+        Assert.Throws<ArgumentException>(() => action.ApproveByHr(Guid.Empty, DateTimeOffset.UtcNow));
+        Assert.Equal(DisciplinaryActionStatus.Proposed, action.Status);
     }
 
     [Fact]
     public void ApproveByHr_WhenAlreadyApproved_Throws()
     {
         var action = CreateValidAction();
-        action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+        action.ApproveByHr(HrApprover, DateTimeOffset.UtcNow);
 
-        Assert.Throws<InvalidOperationException>(() => action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow));
+        Assert.Throws<InvalidOperationException>(() => action.ApproveByHr(HrApprover, DateTimeOffset.UtcNow));
     }
 
     [Fact]
@@ -77,7 +105,7 @@ public class DisciplinaryActionTests
     public void Issue_AfterHrApproval_MovesToIssued()
     {
         var action = CreateValidAction();
-        action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+        action.ApproveByHr(HrApprover, DateTimeOffset.UtcNow);
 
         action.Issue(DateTimeOffset.UtcNow);
 
@@ -88,7 +116,7 @@ public class DisciplinaryActionTests
     public void FileAppeal_BeforeIssued_Throws()
     {
         var action = CreateValidAction();
-        action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+        action.ApproveByHr(HrApprover, DateTimeOffset.UtcNow);
 
         Assert.Throws<InvalidOperationException>(() => action.FileAppeal("Disagree with severity", DateTimeOffset.UtcNow));
     }
@@ -97,7 +125,7 @@ public class DisciplinaryActionTests
     public void FileAppeal_AfterIssued_MovesToAppealed()
     {
         var action = CreateValidAction();
-        action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+        action.ApproveByHr(HrApprover, DateTimeOffset.UtcNow);
         action.Issue(DateTimeOffset.UtcNow);
 
         action.FileAppeal("Disagree with severity", DateTimeOffset.UtcNow);
@@ -109,7 +137,7 @@ public class DisciplinaryActionTests
     public void ResolveAppeal_BeforeAppealFiled_Throws()
     {
         var action = CreateValidAction();
-        action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+        action.ApproveByHr(HrApprover, DateTimeOffset.UtcNow);
         action.Issue(DateTimeOffset.UtcNow);
 
         Assert.Throws<InvalidOperationException>(() => action.ResolveAppeal(DisciplinaryAppealOutcome.Upheld, null, DateTimeOffset.UtcNow));
@@ -119,7 +147,7 @@ public class DisciplinaryActionTests
     public void ResolveAppeal_AfterAppealFiled_MovesToAppealResolved()
     {
         var action = CreateValidAction();
-        action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+        action.ApproveByHr(HrApprover, DateTimeOffset.UtcNow);
         action.Issue(DateTimeOffset.UtcNow);
         action.FileAppeal("Disagree with severity", DateTimeOffset.UtcNow);
 
@@ -144,22 +172,22 @@ public class DisciplinaryActionTests
             case DisciplinaryActionStatus.Proposed:
                 break;
             case DisciplinaryActionStatus.HrApproved:
-                action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+                action.ApproveByHr(HrApprover, DateTimeOffset.UtcNow);
                 break;
             case DisciplinaryActionStatus.Rejected:
                 action.RejectByHr("No basis");
                 break;
             case DisciplinaryActionStatus.Issued:
-                action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+                action.ApproveByHr(HrApprover, DateTimeOffset.UtcNow);
                 action.Issue(DateTimeOffset.UtcNow);
                 break;
             case DisciplinaryActionStatus.Appealed:
-                action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+                action.ApproveByHr(HrApprover, DateTimeOffset.UtcNow);
                 action.Issue(DateTimeOffset.UtcNow);
                 action.FileAppeal("Disagree", DateTimeOffset.UtcNow);
                 break;
             case DisciplinaryActionStatus.AppealResolved:
-                action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+                action.ApproveByHr(HrApprover, DateTimeOffset.UtcNow);
                 action.Issue(DateTimeOffset.UtcNow);
                 action.FileAppeal("Disagree", DateTimeOffset.UtcNow);
                 action.ResolveAppeal(DisciplinaryAppealOutcome.Upheld, null, DateTimeOffset.UtcNow);
@@ -173,33 +201,40 @@ public class DisciplinaryActionTests
     public void AcknowledgeByEmployee_BeforeIssued_Throws()
     {
         var action = CreateValidAction();
-        action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+        action.ApproveByHr(HrApprover, DateTimeOffset.UtcNow);
 
-        Assert.Throws<InvalidOperationException>(() => action.AcknowledgeByEmployee("Jane Doe", DateTimeOffset.UtcNow));
+        Assert.Throws<InvalidOperationException>(() => action.AcknowledgeByEmployee(Signatory, Recorder, DateTimeOffset.UtcNow));
     }
 
     [Fact]
     public void AcknowledgeByEmployee_AfterIssued_SetsAcknowledgedByAndAt()
     {
         var action = CreateValidAction();
-        action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+        action.ApproveByHr(HrApprover, DateTimeOffset.UtcNow);
         action.Issue(DateTimeOffset.UtcNow);
 
-        action.AcknowledgeByEmployee("Jane Doe", DateTimeOffset.UtcNow);
+        action.AcknowledgeByEmployee(Signatory, Recorder, DateTimeOffset.UtcNow);
 
-        Assert.Equal("Jane Doe", action.AcknowledgedBy);
+        // Two facts, not one: who signed and who wrote it down. Before HIS-189 this asserted a typed
+        // string, which recorded neither in a form anything could join to a person.
+        Assert.Equal(Signatory, action.AcknowledgedByEmployeeId);
+        Assert.Equal(Recorder, action.AcknowledgementRecordedByUserId);
         Assert.NotNull(action.AcknowledgedAt);
+
+        // The legacy name column is not written; it exists so rows signed before the change stay
+        // readable, which is the same choice HIS-179 made for the HR approver.
+        Assert.Null(action.AcknowledgedBy);
     }
 
     [Fact]
     public void AcknowledgeByEmployee_WhenAlreadyAcknowledged_Throws()
     {
         var action = CreateValidAction();
-        action.ApproveByHr("HR Lead", DateTimeOffset.UtcNow);
+        action.ApproveByHr(HrApprover, DateTimeOffset.UtcNow);
         action.Issue(DateTimeOffset.UtcNow);
-        action.AcknowledgeByEmployee("Jane Doe", DateTimeOffset.UtcNow);
+        action.AcknowledgeByEmployee(Signatory, Recorder, DateTimeOffset.UtcNow);
 
-        Assert.Throws<InvalidOperationException>(() => action.AcknowledgeByEmployee("Jane Doe", DateTimeOffset.UtcNow));
+        Assert.Throws<InvalidOperationException>(() => action.AcknowledgeByEmployee(Signatory, Recorder, DateTimeOffset.UtcNow));
     }
 
     private static DisciplinaryAction CreateValidAction() =>

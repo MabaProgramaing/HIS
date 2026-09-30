@@ -222,8 +222,34 @@ public sealed class ProductRecallLot : AuditableEntity
     /// <summary>Quantity moved to RecallHold at activation. Zero means the batch was already all issued.</summary>
     public decimal QuantityBlocked { get; private set; }
 
+    /// <summary>
+    /// What pharmacy actually moved into quarantine when the recall was activated (spec §39; HIS-096).
+    ///
+    /// Separate from <see cref="QuantityBlocked"/> because they answer different questions: the
+    /// blocked figure is what the recall says must not be used, and this is what was found and
+    /// physically taken off the shelf. A recall that closes without them being reconciled has not
+    /// been reconciled.
+    /// </summary>
+    public decimal QuantityQuarantined { get; private set; }
+
+    /// <summary>The ledger movement that quarantined it, so the claim can be traced to stock.</summary>
+    public Guid? QuarantineTransactionId { get; private set; }
+
+    public DateTimeOffset? QuarantinedAt { get; private set; }
+
     private ProductRecallLot()
     {
+    }
+
+    /// <summary>Records what came off the shelf. Additive: a second sweep finds what the first missed.</summary>
+    public void RecordQuarantine(decimal quantity, Guid? transactionId, DateTimeOffset at)
+    {
+        if (quantity < 0)
+            throw new ArgumentException("A quarantined quantity cannot be negative.", nameof(quantity));
+
+        QuantityQuarantined += quantity;
+        QuarantineTransactionId = transactionId ?? QuarantineTransactionId;
+        QuarantinedAt = at;
     }
 
     internal static ProductRecallLot Create(Guid productRecallId, Guid stockLotId, string? lotNumber, decimal quantityBlocked) =>

@@ -86,6 +86,78 @@ public class DisposalRequestTests : IDisposable
         return result.Value;
     }
 
+    // ---- Two-person control (HIS-190) ---------------------------------------------------------------
+
+    [Fact]
+    public async Task TheRequester_CannotApproveTheirOwnDisposal()
+    {
+        // The handler's own doc comment has always said "the person who wants stock gone should not be the
+        // only person who agrees it should go" -- and that was enforced by requiring a DIFFERENT
+        // PERMISSION, which one person can hold both of. Destruction is irreversible, so the comment was
+        // the specification and nothing implemented it: the HIS-151 shape, on a path that ends in an
+        // incinerator.
+        await StockAsync(10m, StockStatus.Quarantine);
+        var disposalId = await RequestAsync();
+
+        // _actorId is the id CreateHandler() signs the request with, so this is the requester approving.
+        var result = await ApproveHandler(_actorId).Handle(
+            new ApproveDisposalRequestCommand(disposalId), CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Disposal.CannotApproveOwnRequest", result.FirstError.Code);
+
+        // And nothing moved: a refused approval must leave the request where it was, or a "failed"
+        // approval would still have advanced it toward the ledger.
+        var disposal = await _fixture.DbContext.DisposalRequests.AsNoTracking().SingleAsync(d => d.Id == disposalId);
+        Assert.Equal(DisposalRequestStatus.Submitted, disposal.Status);
+        Assert.Null(disposal.ApprovedByUserId);
+    }
+
+    [Fact]
+    public async Task AnyoneElseApprovesExactlyAsBefore()
+    {
+        // Not optional, and HIS-177 says why: "a gate that refused everybody would also have passed" a
+        // refusal-only test. This is the half that makes the other half mean something.
+        await StockAsync(10m, StockStatus.Quarantine);
+        var disposalId = await RequestAsync();
+
+        var result = await ApproveHandler().Handle(
+            new ApproveDisposalRequestCommand(disposalId), CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+
+        var disposal = await _fixture.DbContext.DisposalRequests.AsNoTracking().SingleAsync(d => d.Id == disposalId);
+        Assert.Equal(DisposalRequestStatus.Approved, disposal.Status);
+        Assert.NotNull(disposal.ApprovedByUserId);
+        Assert.NotEqual(_actorId, disposal.ApprovedByUserId);
+    }
+
+    [Fact]
+    public async Task ADisposalWithNoRecordedRequester_IsNotRefused()
+    {
+        // The "is not null" half of the rule, and it is not a nicety: rows raised before RequestedByUserId
+        // existed have none, and so does the pharmacy gateway path, which creates and approves in one call
+        // because the authorisation happened on its side. A MISSING requester is not evidence that this
+        // approver was the requester -- the same reasoning JournalEntry's maker-checker needed for its own
+        // historical rows.
+        await StockAsync(10m, StockStatus.Quarantine);
+
+        var disposal = DisposalRequest.Create(
+            _ => "DSP-NOREQ", _itemId, 1m, _fixture.DbContext.UnitsOfMeasure.Select(u => u.Id).First(), _warehouseId,
+            DisposalReason.Expired, DisposalMethod.PharmaceuticalWaste, "No recorded requester.", _clock.UtcNow);
+
+        disposal.Submit();
+
+        _fixture.DbContext.DisposalRequests.Add(disposal);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await ApproveHandler(_actorId).Handle(
+            new ApproveDisposalRequestCommand(disposal.Id), CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+    }
+
     [Fact]
     public async Task Create_LeavesTheBalanceUntouched()
     {

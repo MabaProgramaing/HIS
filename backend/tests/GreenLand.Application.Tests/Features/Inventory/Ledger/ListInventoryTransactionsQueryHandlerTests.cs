@@ -32,7 +32,7 @@ public class ListInventoryTransactionsQueryHandlerTests : IDisposable
 
     private async Task PostAsync(Guid itemId, Guid warehouseId, decimal quantity)
     {
-        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        var handler = new PostInventoryTransactionCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
 
         var result = await handler.Handle(
             new PostInventoryTransactionCommand(InventoryTransactionType.Receipt, itemId, warehouseId, quantity, null, null, null),

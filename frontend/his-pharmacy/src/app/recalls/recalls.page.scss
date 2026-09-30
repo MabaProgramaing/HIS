@@ -22,6 +22,10 @@
   font-size: var(--gl-font-size-md, 1rem);
 }
 
+.recalls__notify {
+  margin: var(--gl-space-2) 0 0;
+}
+
 .recalls__form {
   display: flex;
   flex-direction: column;

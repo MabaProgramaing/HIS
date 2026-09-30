@@ -47,11 +47,78 @@ just trains people to ignore red. CI should make the server present rather than 
 Default connection: `Host=localhost;Port=5432;Username=postgres;Password=postgres`.
 Override with `GREENLAND_TEST_POSTGRES` (omit the database — each fixture creates and drops its own).
 
-Each `PostgresFixture` instance creates a uniquely named database, applies the schema with
-`EnsureCreated()`, and drops it on disposal, so tests never see each other's rows.
+Each `PostgresFixture` instance gets a uniquely named database and drops it on disposal, so tests
+never see each other's rows. The schema is built once per process (`EnsureCreated()` into a
+template); each test database is a `CREATE DATABASE ... TEMPLATE` clone of it -- see "How a
+database reaches a test" below.
 `CreateScope()` opens an independent connection: two contexts on one connection are one Postgres
 session, advisory locks are re-entrant within a session, and a concurrency test built that way would
 pass while proving nothing.
+
+## How a database reaches a test (HIS-047)
+
+A template clone is not cheap on a Windows disk: the 400-odd tables are a few thousand files, and
+one `CREATE DATABASE ... TEMPLATE` takes 5-6 s with the server idle (measured 2026-09-12 on this
+machine; the ubuntu CI runner clones in well under a second). The cost is not the bytes but the
+fsyncs: with `fsync = on` every one of those files is synced once, at roughly 1.7 ms each here.
+**When** they are synced is what decides whether a run is 18 minutes or 40, and whether anything
+times out. Until HIS-047 every Postgres-backed test cloned on its own thread behind one global lock
+with Npgsql's 30 s command timeout, and that is the `Npgsql TimeoutException` on `CREATE DATABASE`
+every long run reported.
+
+What the five measured runs taught, in order (all `~Inventory`, ~190 Postgres-backed tests among
+900):
+
+| run | shape | result |
+|---|---|---|
+| before | clone on the test thread behind a lock, drop on disposal | 29.5 min, 4 timeouts (HIS-036) |
+| 1 | warm pool, drops on the test thread | 34 min, clean; 5 leaked databases (`ReportQueryShapeTests` never disposed) |
+| 2 | one drop-worker thread | 25 min, but the worker died mid-run and 74 databases were left |
+| 3 | one background drop at a time, overlapping the clones | 887/902: fifteen tests' own INSERTs hit the 30 s timeout behind checkpoints |
+| 4 | drops in batches of twenty | 901/902, 41 min: 13 checkpoints over 5 s, 1,330 s between them, one of **385 s**, 780,000 files synced |
+| 5 | **`STRATEGY FILE_COPY` clones, one background drop straight after the test** | **907/907, 17 m 47 s, no timeouts, no leftovers, longest checkpoint 2.9 s, 9,735 files synced** |
+
+The mechanism, from the server log: `DROP DATABASE` forgets the dropped database's own pending
+fsyncs and then forces an immediate checkpoint, which syncs every *other* file written since the
+last checkpoint. A WAL_LOG clone (the default) pushes the template through shared buffers and leaves
+its few thousand files pending; so every drop's checkpoint paid for whatever the pool had cloned
+meanwhile, and a batch of twenty drops paid for the other nineteen -- during which every test's
+INSERT and connection attempt waited. `STRATEGY FILE_COPY` copies and syncs each file inside the
+`CREATE DATABASE` statement itself, on the pool's background thread, and leaves nothing pending: the
+run's 571 checkpoints synced 9,735 files between them instead of 780,000.
+
+The fixture now:
+
+- **A warm pool.** `PostgresFixture.WarmPool` clones min(logical cores, 4) databases ahead of time on
+  background threads, at most two at once, `STRATEGY FILE_COPY`, and starts a replacement the
+  moment one is taken. A test takes a finished database; when the pool is empty it waits in-process
+  for the next clone -- a wait with no timeout, not a command that can fail. A clone that does fail
+  (server gone) is handed to the next taker as its exception, so a shrinking pool cannot leave a
+  test waiting forever.
+- **One drop at a time, in the background, straight after the test.** Disposal returns at once.
+  Two drops in parallel measured 6.9 s against 1.1 s each; dropped immediately, a database's files
+  are forgotten before any checkpoint reaches them.
+- **Timeouts that fit the disk:** 180 s command timeout on the maintenance connection and on the
+  test connections, 60 s connection-open timeout on the test connections, so a statement that is
+  merely queued behind a checkpoint is waited for rather than reported.
+- **`WITH (FORCE)` and a retry** on every drop; the drops still queued, the pool's unused databases
+  and the template are dropped when the assembly's run finishes, from `PostgresAwareTestFramework`
+  (`BeforeTestAssemblyFinishedAsync`). `AppDomain.ProcessExit` and the framework's own disposal were
+  both tried first and both observed cut off within two seconds -- the host is already leaving.
+- **A startup sweep** that removes only leftovers older than an hour. Database names carry their
+  creation time (`greenland_test_{yyyyMMddHHmmss}_{id}`, templates
+  `greenland_test_template_{stamp}_{pid}`) because `pg_database` records none; a second run on the
+  same server has unconnected pooled databases by design, and the old "drop anything unconnected"
+  sweep would have deleted them out from under it.
+- **One template per assembly** comes from the template being a process-wide `Lazy`: xunit runs one
+  process per test assembly, so no `[Collection]` attribute is needed to share it (and one would
+  serialise the classes).
+
+Still true: one database per test is a few thousand fsyncs per test, however they are scheduled. A
+**test-only** server can run with `fsync = off` (and `full_page_writes = off`), the standard setting
+for throwaway CI databases, and would remove that cost entirely; the fixture does not set it -- it is
+the operator's server and possibly their development database too. The CI service container was
+not given it either: the ubuntu runner already ran the set in 7 minutes with no timeouts.
 
 ## Local setup on Windows
 

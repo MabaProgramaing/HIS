@@ -28,6 +28,14 @@ public sealed class MedicationAdministrationsController(ISender sender) : Contro
         => (await sender.Send(new RecordAdministrationNotGivenCommand(
             id, request.Status, request.Reason, request.ReasonItemId, request.Notes), cancellationToken)).ToActionResult(this);
 
+    /// <summary>
+    /// Supersedes a recorded administration with a new one (HIS-205). The original is never rewritten; the
+    /// correction starts Scheduled, so record its outcome through the given/not-given actions above.
+    /// </summary>
+    [HttpPost("{id:guid}/corrections")]
+    public async Task<IActionResult> Correct(Guid id, CancellationToken cancellationToken)
+        => (await sender.Send(new CorrectMedicationAdministrationCommand(id), cancellationToken)).ToActionResult(this);
+
     [HttpGet("due-worklist")]
     public async Task<IActionResult> GetDueWorklist([FromQuery] int lookaheadMinutes, CancellationToken cancellationToken)
     {

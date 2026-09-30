@@ -32,14 +32,32 @@ export type PharmacyLookupCatalog =
   | 'reason-pharmacy-return'
   | 'reason-controlled-discrepancy'
   | 'reason-preparation-rejection'
+  | 'reason-acceptance-rejection'
   | 'preparation-safety-check'
+  | 'oncology-dose-deviation'
   | 'bsa-formula'
   | 'nutrition-component-type'
   | 'reason-medication-shortage'
-  | 'reason-medication-substitution';
+  | 'reason-medication-substitution'
+  | 'reason-lot-override'
+  | 'reason-counseling-not-given'
+  | 'counseling-topic'
+  | 'antimicrobial-indication'
+  | 'reason-antimicrobial-stop'
+  | 'reason-reconciliation-change'
+  | 'identification-type'
+  | 'patient-relationship';
 
 /** An Inventory unit of measure, for the quantities a compounding formula is written in. */
 export interface PharmacyUnitOfMeasure {
+  id: string;
+  code: string;
+  name: string;
+  nameAr: string | null;
+}
+
+/** An active facility, for "preferred product at this facility" on the product form (spec §5.2). */
+export interface PharmacyFacility {
   id: string;
   code: string;
   name: string;
@@ -52,6 +70,13 @@ export class PharmacyReferenceService {
 
   lookup(catalog: PharmacyLookupCatalog, search: string | null = null, limit = 20): Observable<PharmacyLookupItem[]> {
     return this.apiClient.get<PharmacyLookupItem[]>(`/pharmacy/reference/lookup/${catalog}`, {
+      search: search ?? undefined,
+      limit,
+    });
+  }
+
+  facilities(search: string | null = null, limit = 20): Observable<PharmacyFacility[]> {
+    return this.apiClient.get<PharmacyFacility[]>('/pharmacy/reference/facilities', {
       search: search ?? undefined,
       limit,
     });

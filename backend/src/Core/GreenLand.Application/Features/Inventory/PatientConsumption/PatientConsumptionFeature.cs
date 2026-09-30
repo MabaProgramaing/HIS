@@ -51,6 +51,7 @@ internal static class ConsumptionPosting
         IInventoryConcurrencyLock concurrencyLock,
         RecordConsumptionInput input,
         ConsumptionSource source,
+        DateOnly today,
         CancellationToken cancellationToken)
     {
         if (input.Quantity <= 0)
@@ -66,6 +67,32 @@ internal static class ConsumptionPosting
 
         if (!await dbContext.Warehouses.AsNoTracking().AnyAsync(w => w.Id == input.SourceWarehouseId, cancellationToken))
             return Result.Failure<Guid>(Error.Validation("PatientConsumption.InvalidWarehouse", "The specified warehouse does not exist."));
+
+        // A named batch must exist and be issuable, whatever system reports the consumption -- the
+        // pharmacy path checked this and the EMR/theatre path did not (HIS-046). Availability below
+        // is per lot already; recall and expiry are the lot's own.
+        if (input.StockLotId is { } namedLotId)
+        {
+            var lot = await dbContext.StockLots.AsNoTracking()
+                .Where(l => l.Id == namedLotId && l.ItemId == input.ItemId)
+                .Select(l => new { l.LotNumber, l.ExpiryDate, l.IsRecallBlocked })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (lot is null)
+                return Result.Failure<Guid>(Error.Validation("PatientConsumption.UnknownLot", "The specified lot does not exist for this item."));
+
+            if (lot.IsRecallBlocked)
+            {
+                return Result.Failure<Guid>(Error.Conflict(
+                    "PatientConsumption.LotRecallBlocked", $"Lot {lot.LotNumber} is blocked by a recall and must not be consumed."));
+            }
+
+            if (lot.ExpiryDate is { } expiry && expiry <= today)
+            {
+                return Result.Failure<Guid>(Error.Conflict(
+                    "PatientConsumption.LotExpired", $"Lot {lot.LotNumber} expired on {expiry:yyyy-MM-dd} and must not be consumed."));
+            }
+        }
 
         await concurrencyLock.AcquireAsync(input.ItemId, input.SourceWarehouseId, cancellationToken);
 
@@ -168,6 +195,7 @@ public sealed class RecordPatientConsumptionCommandHandler(
     IUnitOfWork unitOfWork,
     IApplicationDbContext dbContext,
     IInventoryConcurrencyLock concurrencyLock,
+    IDateTimeProvider dateTimeProvider,
     IInboxGuard inboxGuard)
     : IRequestHandler<RecordPatientConsumptionCommand, Result<Guid>>
 {
@@ -193,7 +221,8 @@ public sealed class RecordPatientConsumptionCommandHandler(
         var input = request.Consumption with { CorrelationId = request.Consumption.CorrelationId ?? request.MessageId };
 
         var result = await ConsumptionPosting.RecordAsync(
-            unitOfWork, dbContext, concurrencyLock, input, request.Source, cancellationToken);
+            unitOfWork, dbContext, concurrencyLock, input, request.Source,
+            DateOnly.FromDateTime(dateTimeProvider.UtcNow.UtcDateTime), cancellationToken);
 
         if (result.IsFailure)
             return result;
@@ -282,7 +311,8 @@ public sealed class RecordPharmacyDispenseConsumptionCommandHandler(
         var input = request.Consumption with { CorrelationId = request.Consumption.CorrelationId ?? request.MessageId };
 
         var result = await ConsumptionPosting.RecordAsync(
-            unitOfWork, dbContext, concurrencyLock, input, ConsumptionSource.Pharmacy, cancellationToken);
+            unitOfWork, dbContext, concurrencyLock, input, ConsumptionSource.Pharmacy,
+            DateOnly.FromDateTime(dateTimeProvider.UtcNow.UtcDateTime), cancellationToken);
 
         if (result.IsFailure)
             return result;
@@ -302,11 +332,17 @@ public sealed record ReversePatientConsumptionCommand(
     Guid PatientConsumptionId,
     string Reason,
     bool ReturnToStock,
-    string? MessageId = null) : ICommand<Result>, IRequirePermission, IAuditableAction
+    string? MessageId = null) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:integration:consume";
 
     public string EntityName => "PatientConsumption";
+
+    public string? EntityId => PatientConsumptionId.ToString();
+
+    public Guid DocumentId => PatientConsumptionId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PatientConsumption;
 }
 
 /// <summary>

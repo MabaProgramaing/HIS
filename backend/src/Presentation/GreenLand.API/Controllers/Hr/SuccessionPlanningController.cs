@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.SuccessionPlanning.Commands.ActivateSuccessionPlan;
 using GreenLand.Application.Features.Hr.SuccessionPlanning.Commands.AddSuccessionCandidate;
 using GreenLand.Application.Features.Hr.SuccessionPlanning.Commands.CreateSuccessionPlan;
@@ -60,6 +61,7 @@ public sealed class SuccessionPlanningController(ISender sender) : ControllerBas
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Create(CreateSuccessionPlanCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

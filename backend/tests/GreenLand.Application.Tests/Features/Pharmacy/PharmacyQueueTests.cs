@@ -55,7 +55,7 @@ public class PharmacyQueueTests : IDisposable
         var cancelled = await AddOrderAsync(context, "Cancelled", OrderPriority.Routine, _clock.UtcNow);
 
         var order = await _fixture.DbContext.PharmacyOrders.FindAsync(cancelled);
-        order!.Cancel();
+        order!.Cancel(DateTimeOffset.UtcNow);
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
 
@@ -98,14 +98,20 @@ public class PharmacyQueueTests : IDisposable
         Assert.True(Assert.Single(beforeAmendment.Value).IsVerifiedForCurrentVersion);
 
         var order = await _fixture.DbContext.PharmacyOrders.FindAsync(orderId);
-        order!.ApplyAmendment(
+        var amended = order!.Amend(
+            DateTimeOffset.UtcNow,
             "Amended 250 mg", MedicationRoute.Oral, new DateOnly(2026, 6, 1), order.MedicationConceptId,
             "250 mg", 250m, null, "TDS", null, OrderPriority.Routine, null);
+        _fixture.DbContext.PharmacyOrders.Add(amended);
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
 
+        // The queue shows the new version, not the frozen one, and it is unverified.
         var afterAmendment = await Handler().Handle(new GetPharmacyQueueQuery(), CancellationToken.None);
-        Assert.False(Assert.Single(afterAmendment.Value).IsVerifiedForCurrentVersion);
+        var card = Assert.Single(afterAmendment.Value);
+        Assert.Equal(amended.Id, card.Id);
+        Assert.Equal(2, card.OrderVersion);
+        Assert.False(card.IsVerifiedForCurrentVersion);
     }
 
     // ---- Fixture -----------------------------------------------------------------------------

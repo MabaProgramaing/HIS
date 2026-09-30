@@ -76,6 +76,12 @@ public sealed record MedicationConceptDto(
     DateOnly? EffectiveFrom,
     DateOnly? EffectiveTo,
     bool IsActive,
+    LotSelectionRule LotSelectionRule,
+    // HIS-080's storage rules, readable since HIS-201. A rule that cannot be read back is a rule
+    // nobody can check, and until HIS-201 nothing could set these either.
+    bool RequiresLightProtection,
+    bool RequiresControlledAmbient,
+    int? MaxTransitMinutes,
     IReadOnlyList<MedicationConceptIngredientDto> Ingredients,
     IReadOnlyList<Guid> RouteItemIds,
     IReadOnlyList<MedicationSynonymDto> Synonyms,
@@ -84,9 +90,11 @@ public sealed record MedicationConceptDto(
 // ---- Search ----------------------------------------------------------------------------------
 
 /// <summary>
-/// Server-side medication autocomplete over code, both names and synonyms (spec §5, §52.1). Never
-/// materializes the catalog client-side, and by default excludes concepts that are inactive or
-/// outside their effective window (spec §7).
+/// Server-side medication autocomplete over code, both generic names, brand names, synonyms and the
+/// therapeutic class (spec §5, §7, §52.1; HIS-071) -- the one picker every pharmacy screen uses.
+/// Never materializes the catalog client-side, ranks an exact code and a name that starts with the
+/// term above a mere substring, and by default excludes concepts that are inactive or outside their
+/// effective window. The substring matches are served by pg_trgm GIN indexes on lower(name).
 /// </summary>
 public sealed record SearchMedicationConceptsQuery(
     string? Search,
@@ -130,18 +138,32 @@ public sealed class SearchMedicationConceptsQueryHandler(IApplicationDbContext d
         if (request.TherapeuticClassItemId is { } classId)
             query = query.Where(c => c.TherapeuticClassItemId == classId);
 
-        if (!string.IsNullOrWhiteSpace(request.Search))
+        var term = string.IsNullOrWhiteSpace(request.Search) ? null : request.Search.Trim().ToLowerInvariant();
+
+        if (term is not null)
         {
-            var term = request.Search.Trim().ToLowerInvariant();
             query = query.Where(c =>
                 c.Code.ToLower().Contains(term)
                 || c.GenericNameEn.ToLower().Contains(term)
                 || (c.GenericNameAr != null && c.GenericNameAr.ToLower().Contains(term))
-                || dbContext.MedicationSynonyms.Any(s => s.MedicationConceptId == c.Id && s.Term.ToLower().Contains(term)));
+                || dbContext.MedicationSynonyms.Any(s => s.MedicationConceptId == c.Id && s.Term.ToLower().Contains(term))
+                || dbContext.MedicationProducts.Any(p => p.MedicationConceptId == c.Id && p.IsActive
+                    && (p.BrandNameEn.ToLower().Contains(term) || (p.BrandNameAr != null && p.BrandNameAr.ToLower().Contains(term))))
+                || dbContext.ClinicalCatalogItems.Any(i => i.Id == c.TherapeuticClassItemId
+                    && (i.NameEn.ToLower().Contains(term) || (i.NameAr != null && i.NameAr.ToLower().Contains(term)))));
         }
 
-        var rows = await query
-            .OrderBy(c => c.GenericNameEn)
+        // Exact code, then a name that begins with the term, then everything else: the pharmacist who
+        // typed "amox" wants amoxicillin before co-amoxiclav, and a code is always meant literally.
+        var ordered = term is null
+            ? query.OrderBy(c => c.GenericNameEn)
+            : query
+                .OrderBy(c => c.Code.ToLower() == term ? 0
+                    : c.GenericNameEn.ToLower().StartsWith(term) || (c.GenericNameAr != null && c.GenericNameAr.StartsWith(term)) ? 1
+                    : 2)
+                .ThenBy(c => c.GenericNameEn);
+
+        var rows = await ordered
             .Take(request.Limit)
             .Select(c => new
             {
@@ -269,6 +291,10 @@ public sealed class GetMedicationConceptQueryHandler(IApplicationDbContext dbCon
             concept.EffectiveFrom,
             concept.EffectiveTo,
             concept.IsActive,
+            concept.LotSelectionRule,
+            concept.RequiresLightProtection,
+            concept.RequiresControlledAmbient,
+            concept.MaxTransitMinutes,
             concept.Ingredients
                 .Select(i => new MedicationConceptIngredientDto(
                     i.IngredientItemId, NameOf(i.IngredientItemId) ?? string.Empty,
@@ -327,7 +353,20 @@ public sealed record SaveMedicationConceptCommand(
     DateOnly? EffectiveTo,
     IReadOnlyList<MedicationIngredientInput>? Ingredients,
     IReadOnlyList<Guid>? RouteItemIds,
-    IReadOnlyList<MedicationSynonymInput>? Synonyms) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    IReadOnlyList<MedicationSynonymInput>? Synonyms,
+    LotSelectionRule? LotSelectionRule = null,
+    // HIS-201. MedicationConcept.SetStorageRules had exactly one caller and it was in tests/, so these
+    // three were false, false and null on every concept that has ever existed. The consequence was not
+    // cosmetic: ColdChainHandoff.ExceedsTransitAllowance is
+    // "MaxTransitMinutes is { } max && MinutesOutOfStorage > max", which is false when the allowance is
+    // always null -- so a screen reported "within allowance" for a vaccine that had sat out for hours.
+    //
+    // Nullable, and null means LEAVE AS IS, exactly as LotSelectionRule above does. A plain bool
+    // defaulting to false would let any caller that does not yet know about these fields silently clear
+    // a rule somebody had set -- and this is a full-save command that every form posts in its entirety.
+    bool? RequiresLightProtection = null,
+    bool? RequiresControlledAmbient = null,
+    int? MaxTransitMinutes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "pharmacy:medications:write";
 
@@ -352,6 +391,10 @@ public sealed class SaveMedicationConceptCommandValidator : AbstractValidator<Sa
         RuleFor(x => x.CodingSystem).MaximumLength(64);
         RuleFor(x => x.ControlledCategoryItemId).NotNull().When(x => x.IsControlled)
             .WithMessage("A controlled medication requires a controlled category.");
+        // The same bound the domain setter enforces, so a bad value is a validation failure rather than
+        // an exception mapped to one.
+        RuleFor(x => x.MaxTransitMinutes).InclusiveBetween(1, 1440).When(x => x.MaxTransitMinutes is not null)
+            .WithMessage("The transit allowance is between 1 and 1440 minutes.");
         RuleForEach(x => x.Ingredients).ChildRules(ingredient =>
         {
             ingredient.RuleFor(i => i.IngredientItemId).NotEmpty();
@@ -427,6 +470,24 @@ public sealed class SaveMedicationConceptCommandHandler(IUnitOfWork unitOfWork, 
                     request.EffectiveFrom, request.EffectiveTo);
 
                 await unitOfWork.Repository<MedicationConcept>().AddAsync(concept, cancellationToken);
+            }
+
+            // Spec §10: FEFO unless a medication-specific rule says otherwise; a null leaves it as is.
+            if (request.LotSelectionRule is { } rule)
+                concept.SetLotSelectionRule(rule);
+
+            // HIS-080's storage rules (HIS-201), called the way the line above is. The setter takes all
+            // three together, so each field that was not supplied is carried through from the concept
+            // rather than defaulted -- otherwise saving a concept to change its name would clear a
+            // transit allowance nobody meant to touch.
+            if (request.RequiresLightProtection is not null
+                || request.RequiresControlledAmbient is not null
+                || request.MaxTransitMinutes is not null)
+            {
+                concept.SetStorageRules(
+                    request.RequiresLightProtection ?? concept.RequiresLightProtection,
+                    request.RequiresControlledAmbient ?? concept.RequiresControlledAmbient,
+                    request.MaxTransitMinutes ?? concept.MaxTransitMinutes);
             }
 
             await ReplaceChildrenAsync(concept.Id, request, cancellationToken);

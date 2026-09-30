@@ -239,15 +239,25 @@ public static class RosterConflictDetector
             }
         }
 
-        // Any OTHER current credential that's expired/suspended/revoked but not actually mandatory for
-        // this employee's job stays informational -- still worth HR's attention, never blocks publish.
-        // Excludes categories already reported above to avoid a contradictory Blocking+Information pair
-        // for the same underlying gap.
+        // Any OTHER current credential that is unusable but not actually mandatory for this employee's job
+        // stays informational -- still worth HR's attention, never blocks publish. Excludes categories
+        // already reported above to avoid a contradictory Blocking+Information pair for the same underlying
+        // gap, and that exclusion is by CATEGORY over every required category of the employee, which is why
+        // widening the query below cannot reintroduce the pair: a date-lapsed mandatory credential is still
+        // skipped here and still reported as Blocking above.
+        //
+        // "Unusable" now includes a credential whose expiry date has passed while its status still says
+        // Verified (HIS-241). Status alone missed those, because Expired is only ever set by hand from
+        // CredentialsController -- so this branch reported the credentials somebody had already noticed and
+        // stayed silent about the ones nobody had.
+        var today = DateOnly.FromDateTime(dateTimeProvider.UtcNow.UtcDateTime);
+
         var currentInvalidCredentials = await (
             from c in dbContext.Credentials.AsNoTracking()
             where employeeIds.Contains(c.EmployeeId) && c.IsCurrentVersion
-                && (c.Status == CredentialVerificationStatus.Expired || c.Status == CredentialVerificationStatus.Suspended || c.Status == CredentialVerificationStatus.Revoked)
-            select new { c.EmployeeId, c.CredentialNumber, c.Category, c.Status })
+                && (c.Status == CredentialVerificationStatus.Expired || c.Status == CredentialVerificationStatus.Suspended || c.Status == CredentialVerificationStatus.Revoked
+                    || (c.ExpiryDate != null && c.ExpiryDate < today))
+            select new { c.EmployeeId, c.CredentialNumber, c.Category, c.Status, c.ExpiryDate })
             .ToListAsync(cancellationToken);
 
         foreach (var item in currentInvalidCredentials)
@@ -255,9 +265,17 @@ public static class RosterConflictDetector
             if (mandatoryCategoriesByEmployee.TryGetValue(item.EmployeeId, out var mandatory) && mandatory.Contains(item.Category.ToString()))
                 continue;
 
+            // The message says WHICH of the two it is, and the second half names the gap itself: a lapsed
+            // credential still recorded as Verified is HR's cue to mark it expired, which is the only way
+            // that status ever changes.
+            var reason = item.Status is CredentialVerificationStatus.Expired
+                or CredentialVerificationStatus.Suspended or CredentialVerificationStatus.Revoked
+                ? $"is {item.Status}"
+                : $"expired on {item.ExpiryDate:yyyy-MM-dd} and is still recorded as {item.Status}";
+
             conflicts.Add(RosterConflict.Create(
                 rosterPeriodId, null, item.EmployeeId, RosterConflictType.InvalidCredential, RosterConflictSeverity.Information,
-                $"Employee's credential '{item.CredentialNumber}' is {item.Status}."));
+                $"Employee's credential '{item.CredentialNumber}' {reason}."));
         }
     }
 

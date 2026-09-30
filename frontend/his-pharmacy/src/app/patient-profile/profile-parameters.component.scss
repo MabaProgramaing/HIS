@@ -1,0 +1,50 @@
+@use '../shared/pharmacy-page' as page;
+
+.parameters {
+  @include page.card;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  min-width: 0;
+  padding: var(--gl-space-4);
+}
+
+.parameters__title {
+  margin: 0;
+  font-size: var(--gl-font-size-lg);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.parameters__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--gl-space-2);
+}
+
+// A required parameter keeps its outline even when it is present, so the card reads the same before
+// and after somebody fills it in.
+.parameters__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  padding: var(--gl-space-2) var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+
+  &--required {
+    border-color: var(--gl-color-primary);
+  }
+}
+
+.parameters__list {
+  margin: 0;
+  padding-inline-start: var(--gl-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+}
+
+.parameters__muted {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}

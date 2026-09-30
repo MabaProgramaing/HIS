@@ -1,5 +1,6 @@
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
+using GreenLand.Application.Features.Pharmacy.MedicationCatalog;
 using GreenLand.Application.Features.Pharmacy.Dispensing;
 using GreenLand.Application.Features.Pharmacy.Verification;
 using GreenLand.Application.Tests.TestDoubles;
@@ -25,14 +26,15 @@ public class ReturnPipelineTests : IDisposable
     private readonly FakeCurrentUserService _currentUser = new() { UserId = Guid.NewGuid() };
     private readonly MutableDateTimeProvider _clock = new(new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero));
 
-    private InventoryStockGateway Gateway() => new(_fixture.DbContext, _fixture.ConcurrencyLock, _clock);
+    private InventoryStockGateway Gateway() => new(_fixture.DbContext, _fixture.ConcurrencyLock, _clock, _fixture.DocumentNumberGenerator);
 
     private ControlledDrugRegistrar Registrar() => new(_fixture.DbContext);
 
     private RecordPharmacyReturnCommandHandler ReturnHandler() =>
         new(
             _fixture.UnitOfWork, _fixture.DbContext, Gateway(), Registrar(),
-            _fixture.DocumentNumberGenerator, _currentUser, _clock);
+            _fixture.DocumentNumberGenerator, _currentUser, _clock,
+            new PharmacyUnitConversionService(_fixture.DbContext), PharmacyTestData.ReturnPolicies(_fixture));
 
     [Fact]
     public async Task Restock_PutsQuantityBackAndFreesTheOrderRemainder()
@@ -173,7 +175,7 @@ public class ReturnPipelineTests : IDisposable
             CancellationToken.None);
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var handler = new GetReturnableLinesQueryHandler(_fixture.DbContext, _clock);
+        var handler = new GetReturnableLinesQueryHandler(_fixture.DbContext, _clock, PharmacyTestData.ReturnPolicies(_fixture));
         var result = await handler.Handle(new GetReturnableLinesQuery(world.DispenseId), CancellationToken.None);
 
         var line = Assert.Single(result.Value);
@@ -194,7 +196,7 @@ public class ReturnPipelineTests : IDisposable
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var handler = new GetReturnableLinesQueryHandler(_fixture.DbContext, _clock);
+        var handler = new GetReturnableLinesQueryHandler(_fixture.DbContext, _clock, PharmacyTestData.ReturnPolicies(_fixture));
         var result = await handler.Handle(new GetReturnableLinesQuery(world.DispenseId), CancellationToken.None);
 
         var line = Assert.Single(result.Value);
@@ -321,8 +323,8 @@ public class ReturnPipelineTests : IDisposable
             medicationOrder.Id, patient.Id, encounter.Id, "Amoxicillin 500 mg", MedicationRoute.Oral,
             new DateOnly(2026, 6, 1), _clock.UtcNow, concept.Id, requestedQuantity: requestedQuantity);
         order.AssignToLocation(location.Id);
-        order.MarkReadyForPreparation();
-        order.RecordDispensed(dispensedQuantity);
+        order.MarkReadyForPreparation(DateTimeOffset.UtcNow);
+        order.RecordDispensed(dispensedQuantity, DateTimeOffset.UtcNow);
         _fixture.DbContext.PharmacyOrders.Add(order);
 
         var dispense = Dispense.Create(
@@ -332,6 +334,11 @@ public class ReturnPipelineTests : IDisposable
         var line = DispenseLine.Create(
             dispense.Id, concept.Id, product.Id, item.Id, dispensedQuantity, lot.Id);
         line.StampLot("LOT-A", expiry);
+
+        // One lot, stated as one share (HIS-144): a line that names a lot has to say which lots it
+        // drew on, or the guard refuses the save.
+        line.AllocateLots([new LotShare(lot.Id, dispensedQuantity, 1, "LOT-A", expiry)]);
+
         _fixture.DbContext.DispenseLines.Add(line);
 
         // A real ledger row, because the dispense line's transaction id is a foreign key -- and
