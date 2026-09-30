@@ -39,6 +39,8 @@ public sealed class ListInventoryPostingAccountMapsQueryHandler(IApplicationDbCo
 /// mapping if there is none. With <paramref name="AccountId"/> null the mapping is switched off instead -- for Cost of
 /// Goods Sold that means deliveries cost to Consumption Expense again, which is what they did before COGS existed.
 /// </summary>
+[CrossFacilityByDesign(
+    "FacilityId names the facility whose posting-account override is being written (null is the central row), not a filter on a read. Scoping it would silently redirect finance's override to the caller's own site. Who may map accounts for another facility is answered by the permission on this request.")]
 public sealed record SetInventoryPostingAccountCommand(InventoryPostingPurpose Purpose, Guid? FacilityId, Guid? AccountId)
     : ICommand<Result>, IRequirePermission
 {

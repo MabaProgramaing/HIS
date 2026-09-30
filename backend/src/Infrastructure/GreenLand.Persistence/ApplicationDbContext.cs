@@ -799,6 +799,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<DeliveryNoteLine> DeliveryNoteLines => Set<DeliveryNoteLine>();
 
     public DbSet<SalesReturn> SalesReturns => Set<SalesReturn>();
+    public DbSet<SalesReturnLine> SalesReturnLines => Set<SalesReturnLine>();
 
     public DbSet<CustomerGroup> CustomerGroups => Set<CustomerGroup>();
 

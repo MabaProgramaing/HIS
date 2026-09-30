@@ -801,6 +801,8 @@ public interface IApplicationDbContext
 
     DbSet<SalesReturn> SalesReturns { get; }
 
+    DbSet<SalesReturnLine> SalesReturnLines { get; }
+
     DbSet<CustomerGroup> CustomerGroups { get; }
 
     DbSet<SalesTarget> SalesTargets { get; }

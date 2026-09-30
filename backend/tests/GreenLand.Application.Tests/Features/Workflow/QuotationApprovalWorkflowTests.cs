@@ -32,7 +32,12 @@ public class QuotationApprovalWorkflowTests : IDisposable
         var customer = Customer.Create("CUST1", "Acme Clinics", null, 0m, 30);
 
         _fixture.DbContext.AppUsers.AddRange(_seller, _manager);
+        // Billing documents are numbered per fiscal year (DocumentNumberGenerator), so the quotation dated
+        // 2026-03-02 below needs a year that covers it.
+        var fiscalYear = FiscalYear.Create("FY2026", "Fiscal Year 2026", new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31));
+
         _fixture.DbContext.Customers.Add(customer);
+        _fixture.DbContext.FiscalYears.Add(fiscalYear);
         _fixture.DbContext.SaveChanges();
         _fixture.DbContext.ChangeTracker.Clear();
         _customerId = customer.Id;
