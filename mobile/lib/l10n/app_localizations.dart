@@ -1046,6 +1046,156 @@ abstract class AppLocalizations {
   /// **'تصحيح قيد الدراسة'**
   String get correctionPending;
 
+  /// Title of the overtime screen
+  ///
+  /// In ar, this message translates to:
+  /// **'الوقت الإضافي'**
+  String get overtimeTitle;
+
+  /// Home tile that opens it
+  ///
+  /// In ar, this message translates to:
+  /// **'وقت إضافي'**
+  String get overtimeTile;
+
+  /// Subtitle on the home tile
+  ///
+  /// In ar, this message translates to:
+  /// **'اطلب ساعات عن يوم عملته'**
+  String get overtimeSubtitle;
+
+  /// Shown when nothing has been asked for
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد طلبات بعد.'**
+  String get overtimeNone;
+
+  /// Opens the form
+  ///
+  /// In ar, this message translates to:
+  /// **'طلب وقت إضافي'**
+  String get overtimeNew;
+
+  /// Label for the type picker
+  ///
+  /// In ar, this message translates to:
+  /// **'نوع الوقت الإضافي'**
+  String get overtimeKind;
+
+  /// Label for the date
+  ///
+  /// In ar, this message translates to:
+  /// **'اليوم'**
+  String get overtimeDate;
+
+  /// Placeholder before a date is picked
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر اليوم'**
+  String get overtimePickDate;
+
+  /// Label for the hours field
+  ///
+  /// In ar, this message translates to:
+  /// **'عدد الساعات'**
+  String get overtimeHours;
+
+  /// Optional explanation
+  ///
+  /// In ar, this message translates to:
+  /// **'السبب (اختياري)'**
+  String get overtimeReason;
+
+  /// Submits the request
+  ///
+  /// In ar, this message translates to:
+  /// **'أرسل الطلب'**
+  String get overtimeSend;
+
+  /// Confirmation
+  ///
+  /// In ar, this message translates to:
+  /// **'انتقل الطلب إلى مسؤولك.'**
+  String get overtimeSent;
+
+  /// Generic failure
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر إرسال الطلب.'**
+  String get overtimeFailed;
+
+  /// Refusal: one request per day
+  ///
+  /// In ar, this message translates to:
+  /// **'عندك طلب وقت إضافي عن هذا اليوم.'**
+  String get overtimeDuplicate;
+
+  /// Planned overtime
+  ///
+  /// In ar, this message translates to:
+  /// **'مخطَّط له'**
+  String get overtimeKindPlanned;
+
+  /// Unplanned overtime
+  ///
+  /// In ar, this message translates to:
+  /// **'غير مخطَّط له'**
+  String get overtimeKindUnplanned;
+
+  /// Emergency overtime
+  ///
+  /// In ar, this message translates to:
+  /// **'طارئ'**
+  String get overtimeKindEmergency;
+
+  /// Roster-driven overtime
+  ///
+  /// In ar, this message translates to:
+  /// **'من الجدول'**
+  String get overtimeKindRoster;
+
+  /// Overtime on a holiday
+  ///
+  /// In ar, this message translates to:
+  /// **'في عطلة'**
+  String get overtimeKindHoliday;
+
+  /// Night overtime
+  ///
+  /// In ar, this message translates to:
+  /// **'ليلي'**
+  String get overtimeKindNight;
+
+  /// Status chip
+  ///
+  /// In ar, this message translates to:
+  /// **'بانتظار القرار'**
+  String get overtimeStatusPending;
+
+  /// Status chip
+  ///
+  /// In ar, this message translates to:
+  /// **'موافَق عليه'**
+  String get overtimeStatusApproved;
+
+  /// Status chip
+  ///
+  /// In ar, this message translates to:
+  /// **'مرفوض'**
+  String get overtimeStatusRejected;
+
+  /// Status chip: the hours were checked against the day
+  ///
+  /// In ar, this message translates to:
+  /// **'مُعتمَد'**
+  String get overtimeStatusValidated;
+
+  /// How many hours were confirmed, when that differs from the request
+  ///
+  /// In ar, this message translates to:
+  /// **'المحتسَب: {hours}'**
+  String overtimeValidated(String hours);
+
   /// Home screen tile that opens the staffing pool screen
   ///
   /// In ar, this message translates to:

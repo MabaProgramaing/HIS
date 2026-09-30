@@ -567,6 +567,83 @@ class AppLocalizationsAr extends AppLocalizations {
   String get correctionPending => 'تصحيح قيد الدراسة';
 
   @override
+  String get overtimeTitle => 'الوقت الإضافي';
+
+  @override
+  String get overtimeTile => 'وقت إضافي';
+
+  @override
+  String get overtimeSubtitle => 'اطلب ساعات عن يوم عملته';
+
+  @override
+  String get overtimeNone => 'لا توجد طلبات بعد.';
+
+  @override
+  String get overtimeNew => 'طلب وقت إضافي';
+
+  @override
+  String get overtimeKind => 'نوع الوقت الإضافي';
+
+  @override
+  String get overtimeDate => 'اليوم';
+
+  @override
+  String get overtimePickDate => 'اختر اليوم';
+
+  @override
+  String get overtimeHours => 'عدد الساعات';
+
+  @override
+  String get overtimeReason => 'السبب (اختياري)';
+
+  @override
+  String get overtimeSend => 'أرسل الطلب';
+
+  @override
+  String get overtimeSent => 'انتقل الطلب إلى مسؤولك.';
+
+  @override
+  String get overtimeFailed => 'تعذّر إرسال الطلب.';
+
+  @override
+  String get overtimeDuplicate => 'عندك طلب وقت إضافي عن هذا اليوم.';
+
+  @override
+  String get overtimeKindPlanned => 'مخطَّط له';
+
+  @override
+  String get overtimeKindUnplanned => 'غير مخطَّط له';
+
+  @override
+  String get overtimeKindEmergency => 'طارئ';
+
+  @override
+  String get overtimeKindRoster => 'من الجدول';
+
+  @override
+  String get overtimeKindHoliday => 'في عطلة';
+
+  @override
+  String get overtimeKindNight => 'ليلي';
+
+  @override
+  String get overtimeStatusPending => 'بانتظار القرار';
+
+  @override
+  String get overtimeStatusApproved => 'موافَق عليه';
+
+  @override
+  String get overtimeStatusRejected => 'مرفوض';
+
+  @override
+  String get overtimeStatusValidated => 'مُعتمَد';
+
+  @override
+  String overtimeValidated(String hours) {
+    return 'المحتسَب: $hours';
+  }
+
+  @override
   String get openPool => 'أهلية مجمّع التغطية';
 
   @override

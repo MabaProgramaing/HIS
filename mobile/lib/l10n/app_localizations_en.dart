@@ -558,6 +558,84 @@ class AppLocalizationsEn extends AppLocalizations {
   String get correctionPending => 'Correction pending';
 
   @override
+  String get overtimeTitle => 'Overtime';
+
+  @override
+  String get overtimeTile => 'Overtime';
+
+  @override
+  String get overtimeSubtitle => 'Claim hours for a day you worked';
+
+  @override
+  String get overtimeNone => 'No requests yet.';
+
+  @override
+  String get overtimeNew => 'Request overtime';
+
+  @override
+  String get overtimeKind => 'Kind of overtime';
+
+  @override
+  String get overtimeDate => 'Day';
+
+  @override
+  String get overtimePickDate => 'Pick the day';
+
+  @override
+  String get overtimeHours => 'Hours';
+
+  @override
+  String get overtimeReason => 'Reason (optional)';
+
+  @override
+  String get overtimeSend => 'Send request';
+
+  @override
+  String get overtimeSent => 'Sent to your manager.';
+
+  @override
+  String get overtimeFailed => 'Could not send the request.';
+
+  @override
+  String get overtimeDuplicate =>
+      'You already have an overtime request for that day.';
+
+  @override
+  String get overtimeKindPlanned => 'Planned';
+
+  @override
+  String get overtimeKindUnplanned => 'Unplanned';
+
+  @override
+  String get overtimeKindEmergency => 'Emergency';
+
+  @override
+  String get overtimeKindRoster => 'From the roster';
+
+  @override
+  String get overtimeKindHoliday => 'On a holiday';
+
+  @override
+  String get overtimeKindNight => 'Night';
+
+  @override
+  String get overtimeStatusPending => 'Awaiting a decision';
+
+  @override
+  String get overtimeStatusApproved => 'Approved';
+
+  @override
+  String get overtimeStatusRejected => 'Rejected';
+
+  @override
+  String get overtimeStatusValidated => 'Confirmed';
+
+  @override
+  String overtimeValidated(String hours) {
+    return 'Counted: $hours';
+  }
+
+  @override
   String get openPool => 'Staffing pool eligibility';
 
   @override

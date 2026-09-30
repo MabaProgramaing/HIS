@@ -741,6 +741,111 @@
   "@correctionPending": {
     "description": "Chip on a day with a pending correction"
   },
+  "overtimeTitle": "الوقت الإضافي",
+  "@overtimeTitle": {
+    "description": "Title of the overtime screen"
+  },
+  "overtimeTile": "وقت إضافي",
+  "@overtimeTile": {
+    "description": "Home tile that opens it"
+  },
+  "overtimeSubtitle": "اطلب ساعات عن يوم عملته",
+  "@overtimeSubtitle": {
+    "description": "Subtitle on the home tile"
+  },
+  "overtimeNone": "لا توجد طلبات بعد.",
+  "@overtimeNone": {
+    "description": "Shown when nothing has been asked for"
+  },
+  "overtimeNew": "طلب وقت إضافي",
+  "@overtimeNew": {
+    "description": "Opens the form"
+  },
+  "overtimeKind": "نوع الوقت الإضافي",
+  "@overtimeKind": {
+    "description": "Label for the type picker"
+  },
+  "overtimeDate": "اليوم",
+  "@overtimeDate": {
+    "description": "Label for the date"
+  },
+  "overtimePickDate": "اختر اليوم",
+  "@overtimePickDate": {
+    "description": "Placeholder before a date is picked"
+  },
+  "overtimeHours": "عدد الساعات",
+  "@overtimeHours": {
+    "description": "Label for the hours field"
+  },
+  "overtimeReason": "السبب (اختياري)",
+  "@overtimeReason": {
+    "description": "Optional explanation"
+  },
+  "overtimeSend": "أرسل الطلب",
+  "@overtimeSend": {
+    "description": "Submits the request"
+  },
+  "overtimeSent": "انتقل الطلب إلى مسؤولك.",
+  "@overtimeSent": {
+    "description": "Confirmation"
+  },
+  "overtimeFailed": "تعذّر إرسال الطلب.",
+  "@overtimeFailed": {
+    "description": "Generic failure"
+  },
+  "overtimeDuplicate": "عندك طلب وقت إضافي عن هذا اليوم.",
+  "@overtimeDuplicate": {
+    "description": "Refusal: one request per day"
+  },
+  "overtimeKindPlanned": "مخطَّط له",
+  "@overtimeKindPlanned": {
+    "description": "Planned overtime"
+  },
+  "overtimeKindUnplanned": "غير مخطَّط له",
+  "@overtimeKindUnplanned": {
+    "description": "Unplanned overtime"
+  },
+  "overtimeKindEmergency": "طارئ",
+  "@overtimeKindEmergency": {
+    "description": "Emergency overtime"
+  },
+  "overtimeKindRoster": "من الجدول",
+  "@overtimeKindRoster": {
+    "description": "Roster-driven overtime"
+  },
+  "overtimeKindHoliday": "في عطلة",
+  "@overtimeKindHoliday": {
+    "description": "Overtime on a holiday"
+  },
+  "overtimeKindNight": "ليلي",
+  "@overtimeKindNight": {
+    "description": "Night overtime"
+  },
+  "overtimeStatusPending": "بانتظار القرار",
+  "@overtimeStatusPending": {
+    "description": "Status chip"
+  },
+  "overtimeStatusApproved": "موافَق عليه",
+  "@overtimeStatusApproved": {
+    "description": "Status chip"
+  },
+  "overtimeStatusRejected": "مرفوض",
+  "@overtimeStatusRejected": {
+    "description": "Status chip"
+  },
+  "overtimeStatusValidated": "مُعتمَد",
+  "@overtimeStatusValidated": {
+    "description": "Status chip: the hours were checked against the day"
+  },
+  "overtimeValidated": "المحتسَب: {hours}",
+  "@overtimeValidated": {
+    "description": "How many hours were confirmed, when that differs from the request",
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
   "openPool": "أهلية مجمّع التغطية",
   "@openPool": {
     "description": "Home screen tile that opens the staffing pool screen"

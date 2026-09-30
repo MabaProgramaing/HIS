@@ -12,6 +12,7 @@ import '../../l10n/app_localizations.dart';
 import '../leave/leave_page.dart';
 import '../attendance/my_attendance_page.dart';
 import '../open_shifts/open_shifts_page.dart';
+import '../overtime/overtime_page.dart';
 import 'ess_models.dart';
 import 'home_controller.dart';
 
@@ -132,6 +133,10 @@ class _HomeBody extends StatelessWidget {
         // their team, and this is the employee's own week -- the only place they can say the
         // system got a day wrong. A manager needs both, and neither answers the other.
         _MyAttendanceTile(),
+        const SizedBox(height: 12),
+        // Beside attendance rather than anywhere else: both are about the hours this person
+        // worked, and the day you want to claim for is the day you just looked at.
+        _OvertimeTile(),
         const SizedBox(height: 12),
         if (!data.managesATeam) _PreferencesTile(submitted: data.preferencesOnFile),
         // What is in the navigation bar is not repeated here -- nothing should have two doors on
@@ -424,6 +429,24 @@ class _MyAttendanceTile extends StatelessWidget {
         subtitle: Text(l10n.myAttendanceSubtitle),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => context.go(MyAttendancePage.path),
+      ),
+    );
+  }
+}
+
+class _OvertimeTile extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        leading: const Icon(Icons.more_time_outlined),
+        title: Text(l10n.overtimeTile),
+        subtitle: Text(l10n.overtimeSubtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => context.go(OvertimePage.path),
       ),
     );
   }

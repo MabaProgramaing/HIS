@@ -963,6 +963,25 @@ async function main() {
     });
   }
 
+  // The approvals screen's third queue. Raised through the admin endpoint rather than
+  // self-service for the same reason the swap is: self-service acts as whoever is signed in, and
+  // this has to come from the report to reach the manager.
+  console.log('[8i] Overtime waiting on the manager');
+  const overtimeDate = daysFromNow(-1);
+  const openOvertime = await call('GET', `hr/overtime?employeeId=${reportId}`);
+  if (rows(openOvertime.payload).some((o) => o.status === 'Pending')) {
+    console.log('  = an overtime request is already waiting');
+  } else {
+    await attempt('two hours claimed for yesterday', 'POST', 'hr/overtime', {
+      employeeId: reportId,
+      requestedByEmployeeId: reportId,
+      type: 'Unplanned',
+      overtimeDate,
+      requestedHours: 2,
+      reason: 'Seeded so the approvals screen has overtime to decide.',
+    });
+  }
+
   console.log('\n[9] What the employee can now see');
   const checks = [
     ['profile', 'hr/ess/profile'],
@@ -981,6 +1000,7 @@ async function main() {
     ['leave types', 'hr/ess/lookups/leave-types'],
     ['my leave requests', 'hr/ess/leave-requests'],
     ['my attendance', `hr/ess/attendance?dateFrom=${daysFromNow(-7)}&dateTo=${daysFromNow(0)}`],
+    ['my overtime', 'hr/ess/overtime-requests'],
     ['pool eligibility', `hr/staffing-pools/${poolId}/eligible-for-department/${erUnitId}`],
     ['team attendance', `hr/mss/team/attendance?dateFrom=${daysFromNow(-7)}&dateTo=${daysFromNow(0)}`],
     ['onboarding', `hr/onboarding?employeeId=${reportId}`],
