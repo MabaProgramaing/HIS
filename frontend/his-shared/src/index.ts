@@ -7,6 +7,7 @@ export * from './lib/auth/auth-broadcast.service';
 export * from './lib/auth/auth.tokens';
 export * from './lib/auth/auth.models';
 export * from './lib/auth/mfa.service';
+export * from './lib/auth/current-profile.service';
 export * from './lib/auth/sessions.service';
 export * from './lib/auth/account.service';
 export * from './lib/auth/webauthn.models';
@@ -53,6 +54,8 @@ export * from './lib/layout/error-boundary.component';
 export * from './lib/layout/admin-page-layout.component';
 export * from './lib/layout/shell-sidebar-layout.component';
 export * from './lib/layout/module-nav.component';
+export * from './lib/layout/welcome-banner.component';
+export * from './lib/layout/user-card.component';
 
 // UI kit
 export * from './lib/ui/button/button.component';

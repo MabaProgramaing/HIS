@@ -1,13 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { CardModule } from 'primeng/card';
 import { MessageModule } from 'primeng/message';
 import {
   assertionCredentialToJson,
   AuthService,
-  ButtonComponent,
-  InputComponent,
   LogoComponent,
   toCredentialRequestOptions,
   WebAuthnService,
@@ -17,7 +14,7 @@ import {
 @Component({
   selector: 'his-shell-login-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink, ButtonComponent, InputComponent, LogoComponent, CardModule, MessageModule],
+  imports: [ReactiveFormsModule, RouterLink, LogoComponent, MessageModule],
   templateUrl: './login.page.html',
   styleUrl: './login.page.scss',
 })
@@ -32,6 +29,25 @@ export class LoginPage {
   protected readonly mfaChallengeToken = signal<string | null>(null);
   protected readonly passkeySubmitting = signal(false);
   protected readonly webAuthnSupported = this.webAuthnService.isSupported;
+  protected readonly passwordVisible = signal(false);
+
+  /** Decorative copy on the photo's mock dashboard chips (the hero is aria-hidden). */
+  protected readonly shiftLabel = '05:30 PM - 12:00 PM';
+
+  /** The hero's week strip shows the real current week, Sunday first, as the design draws it. */
+  protected readonly week = LoginPage.currentWeek(new Date());
+
+  private static currentWeek(today: Date): { name: string; date: number }[] {
+    const sunday = new Date(today);
+    sunday.setDate(today.getDate() - today.getDay());
+    const names = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+
+    return names.map((name, offset) => {
+      const day = new Date(sunday);
+      day.setDate(sunday.getDate() + offset);
+      return { name, date: day.getDate() };
+    });
+  }
 
   protected readonly form = this.fb.nonNullable.group({
     username: ['', Validators.required],
@@ -42,7 +58,17 @@ export class LoginPage {
     code: ['', [Validators.required, Validators.minLength(6)]],
   });
 
+  /** A field's error shows once it has been touched or a submit was attempted, never on first paint. */
+  protected showError(field: 'username' | 'password'): boolean {
+    const control = this.form.controls[field];
+    return control.invalid && (control.touched || this.submitAttempted());
+  }
+
+  private readonly submitAttempted = signal(false);
+
   protected submit(): void {
+    this.submitAttempted.set(true);
+
     if (this.form.invalid || this.submitting()) {
       return;
     }

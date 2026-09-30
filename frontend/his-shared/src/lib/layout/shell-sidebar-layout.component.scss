@@ -1,112 +1,81 @@
+// The shell app's own pages (launcher, security, admin) wear the same Al-Rahma chrome as the module
+// apps: white sidebar with the logo, the navy welcome banner, the menu, and the account card at the
+// foot. See app-shell-layout.component.scss for the module-app counterpart.
 .gl-shell-sidebar {
   display: flex;
   min-height: 100vh;
-  background: var(--gl-color-surface);
+  background: var(--gl-color-canvas);
   font-family: var(--gl-font-family);
 }
 
 .gl-shell-sidebar__nav {
   display: flex;
   flex-direction: column;
-  width: 15.5rem;
+  width: 300px;
   flex-shrink: 0;
-  padding: var(--gl-space-6) var(--gl-space-4);
   background: var(--gl-color-chrome-bg);
   color: var(--gl-color-chrome-text);
+  border-inline-end: 1px solid var(--gl-color-chrome-border);
   position: sticky;
   top: 0;
   height: 100vh;
   overflow-y: auto;
+
+  --gl-module-nav-text: var(--gl-color-chrome-text-muted);
+  --gl-module-nav-hover-bg: var(--gl-color-chrome-hover);
+  --gl-module-nav-hover-text: var(--gl-color-primary);
+  --gl-module-nav-active-bg: var(--gl-color-chrome-active);
+  --gl-module-nav-active-text: var(--gl-color-primary);
+  --gl-module-nav-active-hover-bg: var(--gl-color-chrome-active);
+  --gl-module-nav-border: var(--gl-color-chrome-border);
 }
 
 .gl-shell-sidebar__brand {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-3);
-  padding: 0 var(--gl-space-2) var(--gl-space-6);
+  display: block;
+  padding-block: 40px 32px;
+  padding-inline: 28px var(--gl-space-6);
   text-decoration: none;
-}
 
-.gl-shell-sidebar__brand-text {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.1;
-}
-
-.gl-shell-sidebar__brand-primary {
-  font-weight: 700;
-  font-size: var(--gl-font-size-base);
-  color: var(--gl-color-chrome-text);
-}
-
-.gl-shell-sidebar__brand-secondary {
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  color: var(--gl-color-chrome-text-muted);
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: -4px;
+  }
 }
 
 .gl-shell-sidebar__links {
   flex: 1;
+  padding: var(--gl-space-6) 0;
 
-  // Dark-chrome palette for the shared module nav.
-  --gl-module-nav-text: var(--gl-color-chrome-text-muted);
-  --gl-module-nav-border: var(--gl-color-chrome-border);
-  --gl-module-nav-hover-bg: var(--gl-color-chrome-active);
-  --gl-module-nav-hover-text: var(--gl-color-chrome-text);
-  --gl-module-nav-active-bg: var(--gl-color-chrome-active);
-  --gl-module-nav-active-text: var(--gl-color-chrome-text);
-  --gl-module-nav-active-hover-bg: var(--gl-color-chrome-active);
+  --gl-module-nav-radius: 0;
+  --gl-module-nav-padding-block: 1.125rem;
+  --gl-module-nav-padding-inline: 50px var(--gl-space-6);
+  --gl-module-nav-font-size: 1.0625rem;
+  --gl-module-nav-font-weight: var(--gl-font-weight-medium);
 }
 
 .gl-shell-sidebar__user {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-3);
-  padding-top: var(--gl-space-4);
-  border-top: 1px solid var(--gl-color-chrome-border);
-}
-
-.gl-shell-sidebar__user-info {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-3);
-  padding: 0 var(--gl-space-2);
-}
-
-.gl-shell-sidebar__user-avatar {
-  --p-avatar-background: var(--gl-color-primary);
-  --p-avatar-color: var(--gl-color-text-on-primary);
-  font-size: 0.7rem;
-  font-weight: 700;
-  flex-shrink: 0;
-}
-
-.gl-shell-sidebar__user-name {
-  font-size: var(--gl-font-size-sm);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-// PrimeNG button design tokens re-mapped for the dark chrome sidebar; custom properties
-// inherit into the p-button internals without piercing view encapsulation.
-.gl-shell-sidebar__user {
-  --p-button-outlined-secondary-border-color: var(--gl-color-chrome-border);
-  --p-button-outlined-secondary-color: var(--gl-color-chrome-text-muted);
-  --p-button-outlined-secondary-hover-background: var(--gl-color-chrome-active);
-  --p-button-outlined-secondary-hover-color: var(--gl-color-chrome-text);
-  --p-button-outlined-secondary-hover-border-color: var(--gl-color-chrome-border);
-  --p-button-outlined-secondary-active-background: var(--gl-color-chrome-active);
-  --p-button-outlined-secondary-active-color: var(--gl-color-chrome-text);
-  --p-button-outlined-secondary-active-border-color: var(--gl-color-chrome-border);
-}
-
-.gl-shell-sidebar__logout {
-  width: 100%;
+  padding: var(--gl-space-4) 15px 30px;
 }
 
 .gl-shell-sidebar__main {
   flex: 1;
   min-width: 0;
+}
+
+@media (max-width: 960px) {
+  .gl-shell-sidebar {
+    flex-direction: column;
+  }
+
+  .gl-shell-sidebar__nav {
+    position: static;
+    width: 100%;
+    height: auto;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--gl-color-chrome-border);
+  }
+
+  .gl-shell-sidebar__user {
+    display: none;
+  }
 }

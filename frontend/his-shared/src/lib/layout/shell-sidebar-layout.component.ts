@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { AvatarModule } from 'primeng/avatar';
-import { ButtonModule } from 'primeng/button';
 import { AuthService } from '../auth/auth.service';
 import { LogoComponent } from '../ui/logo/logo.component';
 import { ModuleNavComponent, ModuleNavItem } from './module-nav.component';
+import { UserCardComponent } from './user-card.component';
+import { WelcomeBannerComponent } from './welcome-banner.component';
 
 /**
  * Persistent chrome for every page inside the shell app once a user is signed in (launcher,
@@ -16,39 +16,22 @@ import { ModuleNavComponent, ModuleNavItem } from './module-nav.component';
 @Component({
   selector: 'gl-shell-sidebar-layout',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, LogoComponent, AvatarModule, ButtonModule, ModuleNavComponent],
+  imports: [RouterLink, LogoComponent, ModuleNavComponent, WelcomeBannerComponent, UserCardComponent],
   template: `
     <div class="gl-shell-sidebar">
       <aside class="gl-shell-sidebar__nav">
         <a class="gl-shell-sidebar__brand" routerLink="/">
-          <gl-logo [size]="34" [showWordmark]="false" />
-          <span class="gl-shell-sidebar__brand-text">
-            <span class="gl-shell-sidebar__brand-primary">GreenLand</span>
-            <span class="gl-shell-sidebar__brand-secondary">HIS</span>
-          </span>
+          <gl-logo [size]="50" />
         </a>
+
+        <gl-welcome-banner />
 
         <div class="gl-shell-sidebar__links">
           <gl-module-nav [items]="navItems()" />
         </div>
 
         <div class="gl-shell-sidebar__user">
-          @if (authService.currentUser(); as user) {
-            <div class="gl-shell-sidebar__user-info">
-              <p-avatar [label]="initials(user.username)" shape="circle" class="gl-shell-sidebar__user-avatar" />
-              <span class="gl-shell-sidebar__user-name">{{ user.username }}</span>
-            </div>
-          }
-          <p-button
-            label="Log out"
-            icon="pi pi-sign-out"
-            severity="secondary"
-            [outlined]="true"
-            size="small"
-            class="gl-shell-sidebar__logout"
-            [fluid]="true"
-            (onClick)="logout()"
-          />
+          <gl-user-card />
         </div>
       </aside>
 
@@ -76,12 +59,4 @@ export class ShellSidebarLayoutComponent {
 
     return items;
   });
-
-  protected initials(username: string): string {
-    return username.slice(0, 2).toUpperCase();
-  }
-
-  protected logout(): void {
-    this.authService.logout().subscribe(() => this.authService.redirectToLogin());
-  }
 }
