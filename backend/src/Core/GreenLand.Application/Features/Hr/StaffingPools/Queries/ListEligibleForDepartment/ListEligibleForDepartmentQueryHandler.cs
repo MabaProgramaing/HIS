@@ -20,11 +20,23 @@ namespace GreenLand.Application.Features.Hr.StaffingPools.Queries.ListEligibleFo
 /// (unexpired) and every required credential category has a currently valid <see cref="Credential"/>, mirroring
 /// <c>RosterConflictDetector</c>'s ExpiredCompetency/InvalidCredential checks and
 /// <c>GetEmployeeCredentialComplianceQueryHandler</c>'s compliance logic respectively.
+/// <para>
+/// The same pass also reports what a member still satisfies and is about to stop satisfying, within
+/// <see cref="ExpiryLookaheadDays"/>. It costs nothing extra -- every expiry date it needs is
+/// already loaded for the eligibility test itself -- and it is the difference between a planner
+/// building next month's roster around someone and building it around a licence that runs out
+/// mid-month. It never changes the verdict: a warned member is eligible.
+/// </para>
 /// </summary>
 public sealed class ListEligibleForDepartmentQueryHandler(
     IApplicationDbContext dbContext, IBusinessRuleEvaluationService businessRuleEvaluationService, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<ListEligibleForDepartmentQuery, Result<StaffingPoolEligibilityResultDto>>
 {
+    /// <summary>How far ahead a requirement still held today is reported as expiring. Deliberately the
+    /// same 30 days <see cref="Notifications.Jobs.CredentialExpiryNotificationJob"/> mails on, so the
+    /// planner reading this screen and the employee reading that notice are looking at one window.</summary>
+    public const int ExpiryLookaheadDays = 30;
+
     public async Task<Result<StaffingPoolEligibilityResultDto>> Handle(ListEligibleForDepartmentQuery request, CancellationToken cancellationToken)
     {
         var pool = await dbContext.StaffingPools.AsNoTracking().FirstOrDefaultAsync(p => p.Id == request.StaffingPoolId, cancellationToken);
@@ -99,11 +111,13 @@ public sealed class ListEligibleForDepartmentQueryHandler(
             .ToListAsync(cancellationToken);
 
         var today = DateOnly.FromDateTime(dateTimeProvider.UtcNow.UtcDateTime);
+        var horizon = today.AddDays(ExpiryLookaheadDays);
         var memberResults = new List<StaffingPoolEligibilityMemberDto>();
 
         foreach (var member in members)
         {
-            var gaps = new List<string>();
+            var gaps = new List<StaffingPoolEligibilityGapDto>();
+            var warnings = new List<StaffingPoolEligibilityWarningDto>();
 
             foreach (var competencyId in requiredCompetencyIds)
             {
@@ -115,25 +129,47 @@ public sealed class ListEligibleForDepartmentQueryHandler(
                     && (status.ExpiryDate is null || status.ExpiryDate >= today);
 
                 if (!isSatisfied)
-                    gaps.Add($"Missing or expired competency: {competencyName}");
+                    gaps.Add(new StaffingPoolEligibilityGapDto(StaffingPoolRequirementKind.Competency, competencyName));
+                else if (status!.ExpiryDate is { } competencyExpiry && competencyExpiry <= horizon)
+                    warnings.Add(Expiring(StaffingPoolRequirementKind.Competency, competencyName, competencyExpiry, today));
             }
 
             foreach (var category in requiredCredentialCategories)
             {
-                var hasValidCredential = employeeCredentials.Any(c =>
+                var validCredentials = employeeCredentials.Where(c =>
                     c.EmployeeId == member.EmployeeId && c.Category == category
                     && (c.Status == CredentialVerificationStatus.Verified || c.Status == CredentialVerificationStatus.Expiring)
-                    && (c.ExpiryDate is null || c.ExpiryDate >= today));
+                    && (c.ExpiryDate is null || c.ExpiryDate >= today)).ToList();
 
-                if (!hasValidCredential)
-                    gaps.Add($"Missing or expired credential: {category}");
+                if (validCredentials.Count == 0)
+                {
+                    gaps.Add(new StaffingPoolEligibilityGapDto(StaffingPoolRequirementKind.Credential, category.ToString()));
+                    continue;
+                }
+
+                // Measured against the one that carries them furthest, not the first found: someone
+                // who renewed early holds both the lapsing licence and its replacement, and warning
+                // on the old one would be warning about nothing. A null expiry never lapses at all.
+                if (validCredentials.Any(c => c.ExpiryDate is null))
+                    continue;
+
+                var lastExpiry = validCredentials.Max(c => c.ExpiryDate!.Value);
+
+                if (lastExpiry <= horizon)
+                    warnings.Add(Expiring(StaffingPoolRequirementKind.Credential, category.ToString(), lastExpiry, today));
             }
 
             var employeeName = employeeNames.GetValueOrDefault(member.EmployeeId, member.EmployeeId.ToString());
 
-            memberResults.Add(new StaffingPoolEligibilityMemberDto(member.EmployeeId, employeeName, gaps.Count == 0, gaps));
+            memberResults.Add(new StaffingPoolEligibilityMemberDto(
+                member.EmployeeId, employeeName, gaps.Count == 0, gaps,
+                warnings.OrderBy(w => w.DaysRemaining).ToList()));
         }
 
         return Result.Success(new StaffingPoolEligibilityResultDto(request.StaffingPoolId, request.OrgUnitId, orgUnit.Name, memberResults));
     }
+
+    private static StaffingPoolEligibilityWarningDto Expiring(
+        StaffingPoolRequirementKind kind, string requirement, DateOnly expiresOn, DateOnly today)
+        => new(kind, requirement, expiresOn.DayNumber - today.DayNumber);
 }

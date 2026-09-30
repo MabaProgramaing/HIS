@@ -42,7 +42,7 @@ public sealed class EssSubmitMyPreferencesCommandValidator : AbstractValidator<E
 }
 
 public sealed class EssSubmitMyPreferencesCommandHandler(
-    ICurrentEmployeeResolver employeeResolver, IApplicationDbContext dbContext)
+    ICurrentEmployeeResolver employeeResolver, IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<EssSubmitMyPreferencesCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(EssSubmitMyPreferencesCommand request, CancellationToken cancellationToken)
@@ -93,6 +93,11 @@ public sealed class EssSubmitMyPreferencesCommandHandler(
             var existingDaysOff = await dbContext.EmployeePreferredDaysOff.Where(d => d.EmployeePreferenceId == preference.Id).ToListAsync(cancellationToken);
             dbContext.EmployeePreferredDaysOff.RemoveRange(existingDaysOff);
         }
+
+        // Stamped on every submission, including one that changes nothing: without it the row is
+        // usually untouched by a resubmission (only the children are replaced), EF never marks it
+        // modified, and nothing anywhere records that the employee answered.
+        preference.MarkSubmitted(dateTimeProvider.UtcNow);
 
         // SaveChanges once now so the preference row has an Id (on first submission) before children reference it.
         await dbContext.SaveChangesAsync(cancellationToken);

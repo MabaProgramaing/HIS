@@ -25,9 +25,17 @@ public sealed class MssListPendingShiftSwapApprovalsQueryHandler(ICurrentEmploye
 
         var teamIds = teamResult.Value.DirectReportEmployeeIds;
 
+        // A manager cannot decide a swap they are themselves a party to -- ApproveShiftSwapRequest
+        // and RejectShiftSwapRequest both refuse it as ShiftSwapRequest.CannotApproveOwnRequest.
+        // This list is "what is waiting on me", so one the same API will refuse does not belong in
+        // it: it left a request sitting in a queue with two buttons that could only ever fail, and
+        // no hint that somebody else has to settle it.
+        var managerId = teamResult.Value.Manager.Id;
+
         var items = await (
             from s in dbContext.ShiftSwapRequests.AsNoTracking()
             where teamIds.Contains(s.RequesterEmployeeId) && s.Status == ShiftSwapStatus.Pending
+                && s.RequesterEmployeeId != managerId && s.TargetEmployeeId != managerId
             join requester in dbContext.Employees.AsNoTracking() on s.RequesterEmployeeId equals requester.Id
             join target in dbContext.Employees.AsNoTracking() on s.TargetEmployeeId equals target.Id
             join requesterEntry in dbContext.RosterEntries.AsNoTracking() on s.RequesterEntryId equals requesterEntry.Id
