@@ -409,9 +409,21 @@ public static class PharmacyDemoSeeder
             db.MedicationOrders.Add(medicationOrder);
             await db.SaveChangesAsync(ct);
 
-            var order = PharmacyOrder.Create(
-                medicationOrder.Id, patient.Id, encounter.Id, display, MedicationRoute.Oral,
-                today, now.AddHours(-(i + 1)), product.Concept.Id, requestedQuantity: 3m);
+            // Saving the MedicationOrder above can already have produced the PharmacyOrder:
+            // PharmacyOrderIntake picks inpatient orders up on its own, and PharmacyOrders has a
+            // unique index on MedicationOrderId. Adding a second one threw
+            // IX_PharmacyOrders_MedicationOrderId and took the whole Development startup with it,
+            // so a clean database could not be brought up at all.
+            var order = await db.PharmacyOrders
+                .FirstOrDefaultAsync(o => o.MedicationOrderId == medicationOrder.Id, ct);
+
+            if (order is null)
+            {
+                order = PharmacyOrder.Create(
+                    medicationOrder.Id, patient.Id, encounter.Id, display, MedicationRoute.Oral,
+                    today, now.AddHours(-(i + 1)), product.Concept.Id, requestedQuantity: 3m);
+                db.PharmacyOrders.Add(order);
+            }
 
             // Three orders at three stages, so the board shows a pipeline rather than one column.
             if (i == 1)
@@ -420,7 +432,6 @@ public static class PharmacyDemoSeeder
             if (i == 2)
                 order.MarkReadyForPreparation(now.AddMinutes(-15));
 
-            db.PharmacyOrders.Add(order);
             await db.SaveChangesAsync(ct);
         }
     }

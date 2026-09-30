@@ -291,8 +291,27 @@ public sealed class Employee : AuditableEntity
     /// Links this employee to their login identity. Optional by design — not every HR record has a
     /// system account — but organizational workflow routing (e.g. direct-manager approvals) can only
     /// reach managers whose employee records carry this link.
+    /// <para>
+    /// Writes <see cref="UserId"/> as well, and goes through the same guard
+    /// <see cref="LinkUserAccount"/> applies. The two fields answer the same question -- which login
+    /// is this employee -- and were drifting apart: this method used to set only
+    /// <see cref="AppUserId"/>, while <c>ICurrentEmployeeResolver</c> (and therefore every ESS and
+    /// MSS endpoint) reads only <see cref="UserId"/>. An employee linked here was left unable to use
+    /// self-service at all, and worse, the two could point at different accounts -- which matters
+    /// beyond self-service, because the payroll segregation-of-duties check ("you cannot approve a
+    /// run you created") compares <see cref="AppUserId"/> while the caller's identity everywhere
+    /// else comes from <see cref="UserId"/>.
+    /// </para>
     /// </summary>
-    public void LinkAppUser(Guid? appUserId) => AppUserId = appUserId;
+    public void LinkAppUser(Guid? appUserId)
+    {
+        if (appUserId is { } id)
+            LinkUserAccount(id);
+        else if (UserId is not null)
+            UnlinkUserAccount();
+
+        AppUserId = appUserId;
+    }
 
     /// <summary>Raises <see cref="EmployeeActivatedDomainEvent"/> only when this actually flips
     /// <see cref="IsActive"/> from false to true -- a no-op re-activate stays silent.</summary>
@@ -346,6 +365,8 @@ public sealed class Employee : AuditableEntity
             throw new InvalidOperationException("This employee is already linked to a different user account. Unlink it first.");
 
         UserId = userId;
+        // Kept in step with UserId: the two name the same login, and readers are split between them.
+        AppUserId = userId;
     }
 
     public void UnlinkUserAccount()
@@ -354,5 +375,6 @@ public sealed class Employee : AuditableEntity
             throw new InvalidOperationException("This employee has no linked user account.");
 
         UserId = null;
+        AppUserId = null;
     }
 }

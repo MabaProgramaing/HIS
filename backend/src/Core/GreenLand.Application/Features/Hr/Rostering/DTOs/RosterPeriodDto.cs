@@ -11,6 +11,11 @@ public sealed record RosterPeriodDto(
     DateTimeOffset? LockedAt,
     DateTimeOffset? ClosedAt);
 
+/// <summary>
+/// One rostered shift. The times come from the joined <c>Shift</c> the projection already reads:
+/// without them the only thing a roster can tell someone about their own next shift is its name,
+/// and "Day 12h" is not an answer to "when do I start?".
+/// </summary>
 public sealed record RosterEntryDto(
     Guid Id,
     Guid RosterPeriodId,
@@ -20,7 +25,10 @@ public sealed record RosterEntryDto(
     string ShiftCode,
     string ShiftName,
     DateOnly EntryDate,
-    string? Notes);
+    string? Notes,
+    TimeOnly ShiftStartTime,
+    TimeOnly ShiftEndTime,
+    bool ShiftCrossesMidnight);
 
 public sealed record RosterEntryChangeLogDto(
     Guid Id,
