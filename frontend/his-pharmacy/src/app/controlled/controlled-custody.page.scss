@@ -1,0 +1,19 @@
+@use '../shared/pharmacy-page' as page;
+
+.custody {
+  @include page.shell;
+}
+
+.custody__header {
+  @include page.page-header;
+}
+
+.custody__subtitle {
+  @include page.page-subtitle;
+}
+
+.custody__meta {
+  color: var(--gl-color-text-muted);
+  display: block;
+  font-size: 0.8rem;
+}

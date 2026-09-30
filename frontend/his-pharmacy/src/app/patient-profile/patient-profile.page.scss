@@ -1,0 +1,87 @@
+@use '../shared/pharmacy-page' as page;
+
+// What is left after HIS-172 moved four panels into components: the page's own frame, the two-up grid,
+// the generic panel card the remaining sections share, and the few rules that belong to those sections.
+// 
+// The flag cards, the parameter grid, the pending list and the filter chips left with their markup —
+// each into a component stylesheet of its own, which is why this file is under its budget rather than
+// having had its comments shaved. Shaving moves the number without changing the page, and the next
+// feature re-crosses it.
+
+
+.profile {
+  @include page.shell;
+}
+
+.profile__header {
+  @include page.page-header;
+}
+
+.profile__subtitle {
+  @include page.page-subtitle;
+}
+
+.profile__breadcrumb {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+
+  a {
+    color: inherit;
+  }
+}
+
+.profile__section-title {
+  margin: 0;
+  font-size: var(--gl-font-size-lg);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.profile__muted {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.profile__two-up {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr));
+  gap: var(--gl-space-4);
+}
+
+.profile__panel {
+  @include page.card;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  min-width: 0;
+  padding: var(--gl-space-4);
+}
+
+.profile__flag-list {
+  margin: 0;
+  padding-inline-start: var(--gl-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+}
+
+.profile__timeline-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+}
+
+// Completeness and the admission delta (HIS-127).
+.profile__subheading {
+  margin: var(--gl-space-3) 0 var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+  font-weight: var(--gl-font-weight-semibold);
+  color: var(--gl-color-text-muted);
+}
+
+// A decision that disagrees with the chart: the row to resolve first.
+.profile__discrepancy {
+  color: var(--gl-color-danger-fg);
+  font-size: var(--gl-font-size-sm);
+}
+

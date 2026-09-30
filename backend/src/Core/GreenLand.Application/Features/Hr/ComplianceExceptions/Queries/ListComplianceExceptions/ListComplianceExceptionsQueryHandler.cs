@@ -19,7 +19,7 @@ public sealed class ListComplianceExceptionsQueryHandler(IApplicationDbContext d
         var joined =
             from c in query
             join e in dbContext.Employees.AsNoTracking() on c.ApproverEmployeeId equals e.Id
-            orderby c.CreatedAt descending
+            orderby c.CreatedAt descending, c.Id
             select new { c, e };
 
         var totalCount = await joined.CountAsync(cancellationToken);

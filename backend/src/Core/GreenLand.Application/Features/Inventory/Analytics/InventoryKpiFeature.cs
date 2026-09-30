@@ -24,7 +24,7 @@ public sealed record InventoryKpiDto(
     string Unit,
     decimal? Numerator,
     decimal? Denominator,
-    /// <summary>True when higher is better; drives which direction the UI colours.</summary>
+    // True when higher is better; drives which direction the UI colours.
     bool HigherIsBetter);
 
 public sealed record ExpiryWriteOffDto(
@@ -42,7 +42,7 @@ public sealed record SlowMovingItemDto(
     string? ItemArabicName,
     decimal QuantityOnHand,
     decimal QuantityIssuedInPeriod,
-    /// <summary>Null when nothing was issued — the item has not turned over at all, which is the point.</summary>
+    // Null when nothing was issued — the item has not turned over at all, which is the point.
     decimal? DaysOfStock);
 
 public sealed record InventoryKpiReportDto(

@@ -232,7 +232,7 @@ const SERVICE_TYPES: PharmacyServiceType[] = [
               </td>
               <td>
                 @if (canWrite()) {
-                  <p-button icon="pi pi-pencil" [text]="true" (onClick)="startEdit(location)" />
+                  <p-button icon="pi pi-pencil" [text]="true" [ariaLabel]="'common.edit' | translate" (onClick)="startEdit(location)" />
                   <p-button
                     [text]="true"
                     [label]="(location.isActive ? 'common.deactivate' : 'common.activate') | translate"

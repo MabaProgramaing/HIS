@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Domain.Entities.Inventory;
+using GreenLand.Application.Features.Inventory.Common;
 
 namespace GreenLand.Application.Features.Inventory.GoodsReceipts.Commands.CreateGoodsReceipt;
 
@@ -51,9 +52,13 @@ public sealed record CreateGoodsReceiptCommand(
     bool? ColdChainIntact = null,
     string? Notes = null,
     IReadOnlyList<CreateGoodsReceiptDiscrepancyInput>? Discrepancies = null)
-    : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:goods-receipts:write";
 
     public string EntityName => "GoodsReceipt";
+
+    public Guid DocumentId => PurchaseOrderId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PurchaseOrder;
 }

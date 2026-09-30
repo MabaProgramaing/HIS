@@ -6,6 +6,7 @@ using GreenLand.Application.Features.Inventory.Items.Commands.RemoveItemTag;
 using GreenLand.Application.Features.Inventory.Items.Commands.SetItemActive;
 using GreenLand.Application.Features.Inventory.Items.Commands.UpdateItem;
 using GreenLand.Application.Features.Inventory.Items.Queries.GetItemByBarcode;
+using GreenLand.Application.Features.Inventory.Items.Queries.GetItem360;
 using GreenLand.Application.Features.Inventory.Items.Queries.GetItemById;
 using GreenLand.Application.Features.Inventory.Items.Queries.ListItems;
 using GreenLand.Application.Features.Inventory.ItemUnitConversions;
@@ -43,6 +44,33 @@ public sealed class ItemsController(ISender sender) : ControllerBase
         var query = new ListItemsQuery(search, afterId, pageSize == 0 ? 20 : pageSize, tagIds);
         var result = await sender.Send(query, cancellationToken);
         return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Item 360 (HIS-064): everything about the item on one read. Carries a weak ETag over the parts
+    /// that change; a request with a matching If-None-Match gets 304 and no body.
+    /// </summary>
+    [HttpGet("{id:guid}/360")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status304NotModified)]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Get360(
+        Guid id, [FromQuery] int movementLimit, [FromQuery] int expiringWithinDays, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new GetItem360Query(id, movementLimit == 0 ? 50 : movementLimit, expiringWithinDays == 0 ? 90 : expiringWithinDays),
+            cancellationToken);
+
+        if (result.IsFailure)
+            return result.ToActionResult(this);
+
+        Response.Headers.ETag = result.Value.ETag;
+        Response.Headers.CacheControl = "private, no-cache";
+
+        if (Request.Headers.IfNoneMatch.Any(tag => string.Equals(tag, result.Value.ETag, StringComparison.Ordinal)))
+            return StatusCode(StatusCodes.Status304NotModified);
+
+        return Ok(result.Value);
     }
 
     /// <summary>Gets a single item by id.</summary>

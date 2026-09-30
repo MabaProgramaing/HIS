@@ -29,7 +29,7 @@ public class CorrectTransactionReferenceCommandHandlerTests : IDisposable
     }
 
     private PostInventoryTransactionCommandHandler CreatePostHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
+        new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, new FakeCurrentUserService(), new FakeDateTimeProvider());
 
     private CorrectTransactionReferenceCommandHandler CreateHandler() => new(_fixture.DbContext);
 

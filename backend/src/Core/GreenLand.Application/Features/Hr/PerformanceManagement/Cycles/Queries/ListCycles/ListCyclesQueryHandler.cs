@@ -16,7 +16,7 @@ public sealed class ListCyclesQueryHandler(IApplicationDbContext dbContext)
         if (request.Status is not null)
             query = query.Where(c => c.Status == request.Status);
 
-        query = query.OrderByDescending(c => c.StartDate);
+        query = query.OrderByDescending(c => c.StartDate).ThenBy(c => c.Id);
 
         var totalCount = await query.CountAsync(cancellationToken);
 

@@ -25,6 +25,12 @@ export const ITEMS_ROUTES: Route[] = [
       import('../items/item-form.page').then((m) => m.ItemFormPage),
   },
   {
+    path: ':id/360',
+    canActivate: [permissionGuard],
+    data: { permission: 'inventory:items:read' },
+    loadComponent: () => import('../items/item-360.page').then((m) => m.Item360Page),
+  },
+  {
     path: ':itemId/movement-analysis',
     canActivate: [permissionGuard],
     data: { permission: 'inventory:items:read' },

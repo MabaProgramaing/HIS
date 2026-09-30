@@ -25,7 +25,7 @@ public class GetAllergyIntoleranceFhirQueryHandlerTests : IDisposable
         _fixture.DbContext.Allergies.Add(allergy);
         _fixture.DbContext.SaveChanges();
 
-        var handler = new GetAllergyIntoleranceFhirQueryHandler(_fixture.DbContext);
+        var handler = new GetAllergyIntoleranceFhirQueryHandler(_fixture.DbContext, new FakeAuditService(), new FakeCurrentUserService());
         var result = await handler.Handle(new GetAllergyIntoleranceFhirQuery(allergy.Id), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -42,7 +42,7 @@ public class GetAllergyIntoleranceFhirQueryHandlerTests : IDisposable
     [Fact]
     public async Task Handle_WithUnknownAllergy_ReturnsNotFound()
     {
-        var handler = new GetAllergyIntoleranceFhirQueryHandler(_fixture.DbContext);
+        var handler = new GetAllergyIntoleranceFhirQueryHandler(_fixture.DbContext, new FakeAuditService(), new FakeCurrentUserService());
         var result = await handler.Handle(new GetAllergyIntoleranceFhirQuery(Guid.NewGuid()), CancellationToken.None);
 
         Assert.True(result.IsFailure);

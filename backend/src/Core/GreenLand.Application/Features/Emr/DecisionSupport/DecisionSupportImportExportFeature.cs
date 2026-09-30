@@ -50,7 +50,7 @@ public sealed record DoseRuleImportRow(
 public sealed record ImportDecisionSupportRulesCommand(
     string FileName,
     string Source,
-    /// <summary>Merge adds alongside active rules; Replace retires every active rule first.</summary>
+    // Merge adds alongside active rules; Replace retires every active rule first.
     string Mode,
     IReadOnlyList<InteractionImportRow> Interactions,
     IReadOnlyList<CrossReactivityImportRow> CrossReactivity,

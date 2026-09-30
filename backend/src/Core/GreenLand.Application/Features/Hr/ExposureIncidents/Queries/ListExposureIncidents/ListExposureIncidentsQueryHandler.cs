@@ -25,7 +25,7 @@ public sealed class ListExposureIncidentsQueryHandler(IApplicationDbContext dbCo
         var joined =
             from i in query
             join e in dbContext.Employees.AsNoTracking() on i.EmployeeId equals e.Id
-            orderby i.IncidentDateTime descending
+            orderby i.IncidentDateTime descending, i.Id
             select new { i, e };
 
         var totalCount = await joined.CountAsync(cancellationToken);

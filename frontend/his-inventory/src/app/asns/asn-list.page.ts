@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
@@ -242,6 +242,11 @@ export class AsnListPage {
   }));
 
   constructor() {
+    // A dashboard tile (HIS-061) arrives with the filter it promised in the URL.
+    const status = inject(ActivatedRoute).snapshot.queryParamMap.get('status') as AsnStatus | null;
+    if (status && ASN_STATUSES.includes(status)) {
+      this.statusFilter.set(status);
+    }
     this.load();
   }
 

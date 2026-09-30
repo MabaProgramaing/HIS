@@ -19,4 +19,19 @@ public enum PharmacyOrderStatus
     Rejected = 9,
     OnHold = 10,
     Cancelled = 11,
+
+    /// <summary>
+    /// Replaced by a later version of the same clinical order (spec §15; HIS-082). The row is frozen:
+    /// nothing transitions it and nothing may be dispensed against it, but the dispenses already made
+    /// against this text stay attached to it -- which is the point of versioning rather than
+    /// overwriting.
+    /// </summary>
+    Superseded = 12,
+
+    /// <summary>
+    /// The prescriber stopped the order (spec §15; HIS-082). Distinct from <see cref="Cancelled"/>:
+    /// a discontinued order is one that ran and was stopped, and it keeps everything it dispensed.
+    /// Future dispensing stops either way.
+    /// </summary>
+    Discontinued = 13,
 }

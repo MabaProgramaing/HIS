@@ -102,6 +102,8 @@ export const INVENTORY_NAV_SECTIONS: readonly InventoryNavSection[] = [
       { key: 'nav.expiringStock', icon: 'pi-calendar-times', routerLink: '/expiring-stock', permission: 'inventory:reports:read', badge: 'expiringLots' },
       { key: 'nav.coldChain', icon: 'pi-sun', routerLink: '/cold-chain', permission: 'inventory:coldchain:read' },
       { key: 'nav.stockValuation', icon: 'pi-wallet', routerLink: '/stock-valuation', permission: 'inventory:cost:view' },
+      { key: 'nav.reportsHub', icon: 'pi-folder-open', routerLink: '/reports', permission: 'module:inventory' },
+      { key: 'nav.procurementWizard', icon: 'pi-compass', routerLink: '/procurement/wizard', permission: 'inventory:rfqs:write' },
       { key: 'nav.specReports', icon: 'pi-chart-bar', routerLink: '/spec-reports', permission: 'inventory:reports:read' },
       { key: 'nav.ledger', icon: 'pi-book', routerLink: '/ledger', permission: 'inventory:ledger:read' },
     ],
@@ -115,6 +117,12 @@ export const INVENTORY_NAV_SECTIONS: readonly InventoryNavSection[] = [
       { key: 'nav.traceExplorer', icon: 'pi-sitemap', routerLink: '/trace', permission: 'inventory:stock-lots:read' },
       { key: 'nav.activityLog', icon: 'pi-history', routerLink: '/audit-log', permission: 'audit:log:read' },
       { key: 'nav.integration', icon: 'pi-sync', routerLink: '/integration', permission: 'inventory:integration:read' },
+    ],
+  },
+  {
+    groupKey: 'navGroup.settings',
+    items: [
+      { key: 'nav.alertRules', icon: 'pi-bell', routerLink: '/alert-rules', permission: 'inventory:alert-rules:read' },
     ],
   },
 ];

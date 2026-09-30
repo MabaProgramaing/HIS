@@ -50,7 +50,7 @@ public sealed class GetExecutiveHrDashboardQueryHandler(IApplicationDbContext db
         var averagePerformanceRating = await ComputeAveragePerformanceRatingAsync(request, cancellationToken);
 
         var training = await DashboardMetrics.ComputeTrainingComplianceAsync(dbContext, dateTimeProvider, null, request.FacilityId, cancellationToken);
-        var credentials = await DashboardMetrics.ComputeCredentialComplianceAsync(dbContext, request.FacilityId, cancellationToken);
+        var credentials = await DashboardMetrics.ComputeCredentialComplianceAsync(dbContext, dateTimeProvider, request.FacilityId, cancellationToken);
 
         return Result.Success(new ExecutiveHrDashboardDto(
             request.PeriodStart, request.PeriodEnd, headcount, fte, vacancyRatePercent, turnoverRatePercent,

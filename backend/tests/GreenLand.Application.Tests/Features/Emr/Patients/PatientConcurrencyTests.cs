@@ -34,9 +34,9 @@ public sealed class PatientConcurrencyTests : IDisposable
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlite(_connection)
-            .AddInterceptors(
-                new AuditableEntitySaveChangesInterceptor(new FakeCurrentUserService(), new FakeDateTimeProvider()),
-                new DispatchDomainEventsInterceptor(new NoOpPublisher()))
+            // The production roster (HIS-228): a concurrency test that runs without the guards is not
+            // reproducing the save path it claims to be testing.
+            .AddInterceptors(InterceptorRoster.Production())
             .Options;
 
         return new ApplicationDbContext(options);

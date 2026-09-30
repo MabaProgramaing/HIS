@@ -48,7 +48,7 @@ public class RecordQualityInspectionCommandHandlerTests : IDisposable
         var po = PurchaseOrder.Create("PO-1", supplier.Id, warehouse.Id);
         po.AddLine(item.Id, 10m);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
 
         _fixture.DbContext.PurchaseOrders.Add(po);
         _fixture.DbContext.SaveChanges();

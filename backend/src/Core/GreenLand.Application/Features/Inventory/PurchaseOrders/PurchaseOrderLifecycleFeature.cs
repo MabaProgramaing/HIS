@@ -35,9 +35,19 @@ public sealed record PurchaseOrderLineOpenQuantityDto(
 
 public sealed record SetPurchaseOrderTermsCommand(
     Guid Id, string? Currency, string? PaymentTerms, string? DeliveryTerms, decimal? TaxPercent, decimal? DiscountPercent,
-    Guid? SourceRequisitionId, Guid? SourceQuotationId) : ICommand<Result>, IRequirePermission
+    Guid? SourceRequisitionId, Guid? SourceQuotationId) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand, IAuditableAction
 {
     public string PermissionCode => "inventory:purchase-orders:write";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PurchaseOrder;
+
+    public string EntityName => "PurchaseOrder";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Terms set on purchase order {Id}";
 }
 
 public sealed class SetPurchaseOrderTermsCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -56,9 +66,19 @@ public sealed class SetPurchaseOrderTermsCommandHandler(IUnitOfWork unitOfWork, 
 
 public sealed record AddPurchaseOrderDeliveryScheduleCommand(
     Guid Id, Guid LineId, decimal Quantity, DateOnly RequestedDate, string? Note)
-    : ICommand<Result>, IRequirePermission
+    : ICommand<Result>, IRequirePermission, IDocumentScopedCommand, IAuditableAction
 {
     public string PermissionCode => "inventory:purchase-orders:write";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PurchaseOrder;
+
+    public string EntityName => "PurchaseOrder";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Delivery schedule added to purchase order {Id}";
 }
 
 public sealed class AddPurchaseOrderDeliveryScheduleCommandValidator : AbstractValidator<AddPurchaseOrderDeliveryScheduleCommand>
@@ -83,9 +103,19 @@ public sealed class AddPurchaseOrderDeliveryScheduleCommandHandler(IUnitOfWork u
 
 // ---- Send ------------------------------------------------------------------------------
 
-public sealed record SendPurchaseOrderCommand(Guid Id) : ICommand<Result>, IRequirePermission
+public sealed record SendPurchaseOrderCommand(Guid Id) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand, IAuditableAction
 {
     public string PermissionCode => "inventory:purchase-orders:write";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PurchaseOrder;
+
+    public string EntityName => "PurchaseOrder";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Purchase order {Id} sent to the supplier";
 }
 
 public sealed class SendPurchaseOrderCommandHandler(
@@ -101,9 +131,19 @@ public sealed class SendPurchaseOrderCommandHandler(
 
 public sealed record AmendPurchaseOrderCommand(
     Guid Id, string ChangeSummary, string? Reason, string? Currency, string? PaymentTerms, string? DeliveryTerms,
-    decimal? TaxPercent, decimal? DiscountPercent) : ICommand<Result>, IRequirePermission
+    decimal? TaxPercent, decimal? DiscountPercent) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand, IAuditableAction
 {
     public string PermissionCode => "inventory:purchase-orders:amend";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PurchaseOrder;
+
+    public string EntityName => "PurchaseOrder";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Purchase order {Id} amended";
 }
 
 public sealed class AmendPurchaseOrderCommandValidator : AbstractValidator<AmendPurchaseOrderCommand>
@@ -136,9 +176,19 @@ public sealed record SupplierConfirmationLineInput(
 
 public sealed record RecordSupplierConfirmationCommand(
     Guid PurchaseOrderId, DateOnly ConfirmationDate, string? SupplierReference, string? Note,
-    IReadOnlyList<SupplierConfirmationLineInput> Lines) : ICommand<Result<Guid>>, IRequirePermission
+    IReadOnlyList<SupplierConfirmationLineInput> Lines) : ICommand<Result<Guid>>, IRequirePermission, IDocumentScopedCommand, IAuditableAction
 {
     public string PermissionCode => "inventory:purchase-orders:confirm";
+
+    public Guid DocumentId => PurchaseOrderId;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PurchaseOrder;
+
+    public string EntityName => "PurchaseOrder";
+
+    public string? EntityId => PurchaseOrderId.ToString();
+
+    public string? Summary => $"Supplier confirmation recorded on purchase order {PurchaseOrderId}";
 }
 
 public sealed class RecordSupplierConfirmationCommandValidator : AbstractValidator<RecordSupplierConfirmationCommand>
@@ -202,9 +252,19 @@ public sealed class RecordSupplierConfirmationCommandHandler(IUnitOfWork unitOfW
 
 // ---- Close -----------------------------------------------------------------------------
 
-public sealed record ClosePurchaseOrderCommand(Guid Id, string? Explanation) : ICommand<Result>, IRequirePermission
+public sealed record ClosePurchaseOrderCommand(Guid Id, string? Explanation) : ICommand<Result>, IRequirePermission, IDocumentScopedCommand, IAuditableAction
 {
     public string PermissionCode => "inventory:purchase-orders:close";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.PurchaseOrder;
+
+    public string EntityName => "PurchaseOrder";
+
+    public string? EntityId => Id.ToString();
+
+    public string? Summary => $"Purchase order {Id} closed";
 }
 
 public sealed class ClosePurchaseOrderCommandHandler(
@@ -287,11 +347,11 @@ public sealed record PurchaseOrderLifecycleDto(
     Guid Id, string Number, string Status, Guid? SourceRequisitionId, Guid? SourceQuotationId,
     string? Currency, string? PaymentTerms, string? DeliveryTerms, decimal? TaxPercent, decimal? DiscountPercent,
     decimal TotalOpenQuantity,
-    /// <summary>Line value before the order's own discount and tax.</summary>
+    // Line value before the order's own discount and tax.
     decimal GrossTotal,
     decimal DiscountAmount,
     decimal TaxAmount,
-    /// <summary>What the supplier should invoice: discount first, then tax on the remainder.</summary>
+    // What the supplier should invoice: discount first, then tax on the remainder.
     decimal NetTotal,
     string? ClosureExplanation, DateTimeOffset? SentAt, DateTimeOffset? ClosedAt,
     IReadOnlyList<PurchaseOrderLineOpenQuantityDto> Lines,

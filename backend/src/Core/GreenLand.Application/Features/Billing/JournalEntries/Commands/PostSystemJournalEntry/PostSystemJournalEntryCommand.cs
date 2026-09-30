@@ -11,7 +11,12 @@ namespace GreenLand.Application.Features.Billing.JournalEntries.Commands.PostSys
 /// Deliberately does not implement <c>IRequirePermission</c>. The entry is caused by an event, not by
 /// the person whose request happened to trigger it -- and that person (a storekeeper receiving goods)
 /// will not hold billing write access, so demanding it would make the posting fail exactly when it is
-/// needed. It is never exposed through a controller; only in-process handlers send it.
+/// needed. It is never exposed through a controller; only in-process handlers send it, and it is
+/// <see cref="ISystemDispatchedRequest"/> so the outbox re-drive (no HttpContext) can run it too (HIS-182).
+///
+/// The source reference is an idempotency key: a second posting for the same pair is refused with
+/// <see cref="JournalEntryBuilder.DuplicateSourceReferenceErrorCode"/> (HIS-223). No drafter is recorded,
+/// because nobody drafted it (see <c>JournalEntry.CreatedByUserId</c>).
 /// </summary>
 public sealed record PostSystemJournalEntryCommand(
     Guid FiscalPeriodId,
@@ -20,4 +25,4 @@ public sealed record PostSystemJournalEntryCommand(
     string SourceType,
     Guid SourceId,
     IReadOnlyList<CreateJournalEntryLineInput> Lines)
-    : ICommand<Result<Guid>>;
+    : ICommand<Result<Guid>>, ISystemDispatchedRequest;

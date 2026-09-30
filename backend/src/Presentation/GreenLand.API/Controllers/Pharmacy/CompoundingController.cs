@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Pharmacy.Compounding;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
@@ -39,6 +40,7 @@ public sealed class CompoundingFormulasController(ISender sender) : ControllerBa
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Save(SaveFormulaCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);
@@ -46,6 +48,7 @@ public sealed class CompoundingFormulasController(ISender sender) : ControllerBa
     }
 
     [HttpPost("versions")]
+    [Idempotent]
     public async Task<IActionResult> SaveVersion(SaveFormulaVersionCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);
@@ -53,6 +56,7 @@ public sealed class CompoundingFormulasController(ISender sender) : ControllerBa
     }
 
     [HttpPost("versions/{versionId:guid}/publish")]
+    [Idempotent]
     public async Task<IActionResult> PublishVersion(Guid versionId, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new PublishFormulaVersionCommand(versionId), cancellationToken);
@@ -60,6 +64,7 @@ public sealed class CompoundingFormulasController(ISender sender) : ControllerBa
     }
 
     [HttpPost("versions/{versionId:guid}/retire")]
+    [Idempotent]
     public async Task<IActionResult> RetireVersion(Guid versionId, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new RetireFormulaVersionCommand(versionId), cancellationToken);
@@ -268,6 +273,53 @@ public sealed class PreparationSafetyController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>What the governed hard limits make of this bag, and why any of them could not be applied.</summary>
+    [HttpGet("orders/{compoundingOrderId:guid}/nutrition/safety")]
+    public async Task<IActionResult> NutritionSafety(Guid compoundingOrderId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new NutritionSafetyQuery(compoundingOrderId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Which vein the bag is for. An osmolarity ceiling cannot be applied without it — the same number
+    /// is routine centrally and causes thrombophlebitis peripherally.
+    /// </summary>
+    [HttpPut("orders/{compoundingOrderId:guid}/nutrition/access-route")]
+    public async Task<IActionResult> SetNutritionAccessRoute(
+        Guid compoundingOrderId, [FromBody] NutritionAccessRouteRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new SetNutritionAccessRouteCommand(compoundingOrderId, request.AccessRoute), cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>The configured hard limits.</summary>
+    [HttpGet("nutrition-limits")]
+    public async Task<IActionResult> NutritionLimits([FromQuery] bool? isActive, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ListNutritionSafetyLimitsQuery(isActive), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Sets one hard limit. Governance: these numbers decide whether a bag may be made at all.</summary>
+    [HttpPost("nutrition-limits")]
+    public async Task<IActionResult> SaveNutritionLimit(
+        SaveNutritionSafetyLimitCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("nutrition-limits/{id:guid}/active")]
+    public async Task<IActionResult> SetNutritionLimitActive(
+        Guid id, [FromBody] ActiveStateRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new SetNutritionSafetyLimitActiveCommand(id, request.IsActive), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     [HttpGet("nutrition-profiles")]
     public async Task<IActionResult> NutritionProfiles([FromQuery] bool? isActive, CancellationToken cancellationToken)
     {
@@ -291,6 +343,8 @@ public sealed class PreparationSafetyController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 }
+
+public sealed record NutritionAccessRouteRequest(GreenLand.Domain.Entities.Pharmacy.NutritionAccessRoute? AccessRoute);
 
 public sealed record PreparationParametersRequest(
     decimal? HeightCm,

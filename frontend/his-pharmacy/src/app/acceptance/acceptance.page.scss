@@ -1,0 +1,70 @@
+@use '../shared/pharmacy-page' as page;
+
+.acceptance {
+  @include page.shell;
+}
+
+.acceptance__header {
+  @include page.page-header;
+}
+
+.acceptance__subtitle {
+  @include page.page-subtitle;
+}
+
+.acceptance__header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+}
+
+.acceptance__check {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+}
+
+.acceptance__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+}
+
+.acceptance__dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+.acceptance__required {
+  color: var(--gl-color-danger-fg);
+  font-size: var(--gl-font-size-xs, 0.75rem);
+}
+
+.acceptance__num {
+  text-align: end;
+}
+
+.acceptance__meta {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs, 0.75rem);
+}
+
+.acceptance__meta--warn {
+  color: var(--gl-color-warning-fg);
+}
+
+.acceptance__flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+  margin-top: var(--gl-space-1);
+}
+
+.acceptance__empty {
+  padding: var(--gl-space-8);
+  text-align: center;
+  color: var(--gl-color-text-muted);
+}

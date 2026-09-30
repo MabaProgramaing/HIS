@@ -1,0 +1,59 @@
+@use '../shared/pharmacy-page' as page;
+
+.doses {
+  @include page.shell;
+}
+
+.doses__header {
+  @include page.page-header;
+}
+
+.doses__subtitle {
+  @include page.page-subtitle;
+}
+
+.doses__controls {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-2);
+}
+
+.doses__meta {
+  color: var(--gl-color-text-muted);
+  display: block;
+  font-size: 0.8rem;
+}
+
+.doses__decide {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-2);
+}
+
+/* The three lists of the dose board (HIS-170). */
+.doses__lists {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-2);
+}
+
+.doses__check {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+}
+
+/* The row an escalation link named. Emphasis, not a colour that means a state. */
+.doses__row--linked {
+  outline: 2px solid var(--gl-color-primary-border, var(--gl-color-border));
+  outline-offset: -2px;
+}
+
+.doses__empty {
+  padding: var(--gl-space-8);
+  text-align: center;
+  color: var(--gl-color-text-muted);
+}

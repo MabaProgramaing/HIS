@@ -142,18 +142,18 @@
   }
 
   &--warning &__icon {
-    background: #fef3c7;
-    color: #b45309;
+    background: var(--gl-color-warning-bg);
+    color: var(--gl-color-warning-fg);
   }
 
   &--success &__icon {
-    background: #def7ec;
-    color: #03543f;
+    background: var(--gl-color-success-bg);
+    color: var(--gl-color-success-fg);
   }
 
   &--danger &__icon {
-    background: #fee2e2;
-    color: #b91c1c;
+    background: var(--gl-color-danger-bg);
+    color: var(--gl-color-danger-fg);
   }
 }
 
@@ -170,24 +170,26 @@
   line-height: 1.4;
   white-space: nowrap;
 
+  // The status triads from tokens.scss (HIS-070): the same chip reads in dark mode, where these
+  // pastels would glare, because the tokens swap and this file does not name a colour.
   &--success {
-    background: #def7ec;
-    color: #03543f;
+    background: var(--gl-color-success-bg);
+    color: var(--gl-color-success-fg);
   }
 
   &--warning {
-    background: #fef3c7;
-    color: #92400e;
+    background: var(--gl-color-warning-bg);
+    color: var(--gl-color-warning-fg);
   }
 
   &--danger {
-    background: #fee2e2;
-    color: #b91c1c;
+    background: var(--gl-color-danger-bg);
+    color: var(--gl-color-danger-fg);
   }
 
   &--info {
-    background: #dbeafe;
-    color: #1e40af;
+    background: var(--gl-color-info-bg);
+    color: var(--gl-color-info-fg);
   }
 
   &--neutral {

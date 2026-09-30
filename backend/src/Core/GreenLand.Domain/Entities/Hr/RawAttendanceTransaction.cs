@@ -22,6 +22,9 @@ public sealed class RawAttendanceTransaction : AuditableEntity
 
     public string? RawData { get; private set; }
 
+    /// <summary>The ingesting caller's idempotency key, or null when it claimed none. Read by
+    /// <c>IngestDevicePunchesCommandHandler</c> to refuse a batch that has already been ingested
+    /// (HIS-192).</summary>
     public Guid? ImportBatchId { get; private set; }
 
     public DateTimeOffset ReceivedAt { get; private set; }

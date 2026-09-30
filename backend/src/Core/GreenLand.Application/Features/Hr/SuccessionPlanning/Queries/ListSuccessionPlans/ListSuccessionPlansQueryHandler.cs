@@ -27,7 +27,7 @@ public sealed class ListSuccessionPlansQueryHandler(IApplicationDbContext dbCont
             join pos in dbContext.Positions.AsNoTracking() on p.PositionId equals pos.Id
             join e in dbContext.Employees.AsNoTracking() on p.CurrentHolderEmployeeId equals e.Id into holderJoin
             from e in holderJoin.DefaultIfEmpty()
-            orderby p.CreatedAt descending
+            orderby p.CreatedAt descending, p.Id
             select new
             {
                 p.Id, p.PositionId, pos.Code, p.CurrentHolderEmployeeId,

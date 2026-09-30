@@ -19,7 +19,7 @@ public class GetEncounterFhirQueryHandlerTests : IDisposable
         _fixture.DbContext.Encounters.Add(encounter);
         _fixture.DbContext.SaveChanges();
 
-        var handler = new GetEncounterFhirQueryHandler(_fixture.DbContext);
+        var handler = new GetEncounterFhirQueryHandler(_fixture.DbContext, new FakeAuditService(), new FakeCurrentUserService());
         var result = await handler.Handle(new GetEncounterFhirQuery(encounter.Id), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -33,7 +33,7 @@ public class GetEncounterFhirQueryHandlerTests : IDisposable
     [Fact]
     public async Task Handle_WithUnknownEncounter_ReturnsNotFound()
     {
-        var handler = new GetEncounterFhirQueryHandler(_fixture.DbContext);
+        var handler = new GetEncounterFhirQueryHandler(_fixture.DbContext, new FakeAuditService(), new FakeCurrentUserService());
         var result = await handler.Handle(new GetEncounterFhirQuery(Guid.NewGuid()), CancellationToken.None);
 
         Assert.True(result.IsFailure);

@@ -30,6 +30,12 @@ public sealed class PostSystemJournalEntryCommandHandler(
                 $"Fiscal period is {(period is null ? "missing" : period.Status.ToString())} and cannot accept new postings."));
         }
 
+        var unused = await JournalEntryBuilder.EnsureSourceUnusedAsync(
+            dbContext, request.SourceType, request.SourceId, cancellationToken);
+
+        if (unused.IsFailure)
+            return Result.Failure<Guid>(unused.FirstError);
+
         var built = await JournalEntryBuilder.BuildAsync(
             dbContext, dateTimeProvider, request.FiscalPeriodId, request.EntryDate, request.Description,
             request.Lines, request.SourceType, request.SourceId, cancellationToken);

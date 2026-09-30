@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.LoansAndAdvances.Commands.ApproveEmployeeLoan;
 using GreenLand.Application.Features.Hr.LoansAndAdvances.Commands.CancelEmployeeLoan;
 using GreenLand.Application.Features.Hr.LoansAndAdvances.Commands.CreateEmployeeLoan;
@@ -48,6 +49,7 @@ public sealed class EmployeeLoansController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Create(CreateEmployeeLoanCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

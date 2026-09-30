@@ -63,3 +63,31 @@
   margin-inline-start: auto;
   font-weight: var(--gl-font-weight-semibold);
 }
+
+// The wedge terminator row under the toggle (HIS-050): same palette, one native select so it works
+// with a thumb and with a scanner's own keys.
+.inventory-scanner-terminator {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  margin-bottom: var(--gl-space-3);
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-module-nav-text, var(--gl-color-text));
+  opacity: 0.85;
+}
+
+.inventory-scanner-terminator__select {
+  min-height: 2.25rem;
+  padding: var(--gl-space-1) var(--gl-space-2);
+  border: 1px solid var(--gl-module-nav-border, var(--gl-color-border));
+  border-radius: var(--gl-radius);
+  background: var(--gl-module-nav-hover-bg, var(--gl-color-surface));
+  color: var(--gl-module-nav-text, var(--gl-color-text));
+  font: inherit;
+  font-size: var(--gl-font-size-sm);
+
+  &:focus-visible {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: 2px;
+  }
+}

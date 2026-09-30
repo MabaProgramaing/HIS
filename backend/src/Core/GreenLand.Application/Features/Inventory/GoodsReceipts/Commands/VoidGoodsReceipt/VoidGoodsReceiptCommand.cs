@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 
 namespace GreenLand.Application.Features.Inventory.GoodsReceipts.Commands.VoidGoodsReceipt;
 
@@ -11,11 +12,15 @@ namespace GreenLand.Application.Features.Inventory.GoodsReceipts.Commands.VoidGo
 /// (there's no separate goods-receipts:void code), matching how CancelPurchaseOrder reuses
 /// purchase-orders:write rather than minting a new code for a lifecycle-ending action.
 /// </summary>
-public sealed record VoidGoodsReceiptCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record VoidGoodsReceiptCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:goods-receipts:write";
 
     public string EntityName => "GoodsReceipt";
 
     public string? EntityId => Id.ToString();
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.GoodsReceipt;
 }

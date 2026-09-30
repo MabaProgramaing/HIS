@@ -62,6 +62,44 @@ public sealed class RecordAdministrationGivenCommandHandler(
     }
 }
 
+/// <summary>
+/// Follows <c>CorrectLaboratoryResultCommandHandler</c>, which is the same shape one feature over: load the
+/// original, let the entity decide whether it may be corrected, add the new row, leave the original alone.
+/// </summary>
+public sealed class CorrectMedicationAdministrationCommandHandler(IUnitOfWork unitOfWork)
+    : IRequestHandler<CorrectMedicationAdministrationCommand, Result<Guid>>
+{
+    public async Task<Result<Guid>> Handle(CorrectMedicationAdministrationCommand request, CancellationToken cancellationToken)
+    {
+        var repository = unitOfWork.Repository<MedicationAdministration>();
+        var original = await repository.GetByIdAsync(request.AdministrationId, cancellationToken);
+
+        if (original is null)
+        {
+            return Result.Failure<Guid>(Error.NotFound(
+                "MedicationAdministration.NotFound", $"Administration '{request.AdministrationId}' was not found."));
+        }
+
+        MedicationAdministration correction;
+
+        try
+        {
+            // The entity refuses a Scheduled row -- there is no recorded outcome to correct -- and that is
+            // the only rule about who or what may be corrected. It is not restated here.
+            correction = original.CreateCorrection();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Result.Failure<Guid>(Error.Conflict("MedicationAdministration.InvalidStatus", ex.Message));
+        }
+
+        await repository.AddAsync(correction, cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success(correction.Id);
+    }
+}
+
 public sealed class RecordAdministrationNotGivenCommandHandler(
     IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ICurrentUserService currentUser, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<RecordAdministrationNotGivenCommand, Result>

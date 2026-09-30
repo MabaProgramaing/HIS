@@ -382,6 +382,16 @@ export class LedgerPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly translate = inject(TranslateService);
+
+  /**
+   * The lot refusals (HIS-046) are worded for the person at the ledger page, keyed by the API's
+   * error code (ProblemDetails.title); anything else shows the API's own detail, then the generic line.
+   */
+  private postErrorMessage(problem?: { title?: string; detail?: string }): string {
+    const key = `ledger.errors.${problem?.title ?? ''}`;
+    const worded = problem?.title ? this.translate.instant(key) : key;
+    return worded !== key ? worded : (problem?.detail ?? this.translate.instant('ledger.postError'));
+  }
   private readonly languageService = inject(LanguageService);
 
   private localizedName(entity: { name: string; arabicName?: string | null }): string {
@@ -582,8 +592,8 @@ export class LedgerPage {
           this.postDialogVisible.set(false);
           this.refresh(itemId, warehouseId);
         },
-        error: (error: { error?: { detail?: string } }) => {
-          this.toastService.error(error.error?.detail ?? this.translate.instant('ledger.postError'));
+        error: (error: { error?: { title?: string; detail?: string } }) => {
+          this.toastService.error(this.postErrorMessage(error.error));
           this.posting.set(false);
         },
       });

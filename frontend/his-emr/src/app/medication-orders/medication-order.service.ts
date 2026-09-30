@@ -10,7 +10,7 @@ import {
 
 export interface PreflightFinding {
   type: string;
-  severity: 'Informational' | 'Warning' | 'Critical';
+  severity: 'Info' | 'Warning' | 'Critical';
   message: string;
   recommendation: string;
 }

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { ModuleNavComponent, ModuleNavItem } from '@greenland/his-shared';
-import { TranslateService } from '@ngx-translate/core';
+import { ModuleNavComponent, ModuleNavItem, SCAN_TERMINATORS, isScanTerminator } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { PharmacyScannerModeService } from '../handheld/scanner-mode.service';
 
 interface PharmacyNavEntry {
   key: string;
@@ -20,8 +21,32 @@ interface PharmacyNavEntry {
 @Component({
   selector: 'his-pharmacy-nav',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ModuleNavComponent],
+  imports: [ModuleNavComponent, TranslatePipe],
+  styleUrl: './pharmacy-nav.component.scss',
   template: `
+    <!-- Above the nav, once per module (HIS-067, the HIS-038 toggle for pharmacy): whether this device
+         is a handheld, and while it is, how its wedge ends a code (HIS-050). -->
+    <button
+      type="button"
+      class="pharmacy-scanner-toggle"
+      [class.pharmacy-scanner-toggle--on]="scannerMode.enabled()"
+      [attr.aria-pressed]="scannerMode.enabled()"
+      (click)="scannerMode.toggle()"
+    >
+      <i class="pi pi-barcode" aria-hidden="true"></i>
+      <span>{{ 'handheld.modeToggle' | translate }}</span>
+      <span class="pharmacy-scanner-toggle__state">{{ (scannerMode.enabled() ? 'handheld.modeOn' : 'handheld.modeOff') | translate }}</span>
+    </button>
+    @if (scannerMode.enabled()) {
+      <label class="pharmacy-scanner-terminator">
+        <span>{{ 'handheld.terminator.label' | translate }}</span>
+        <select class="pharmacy-scanner-terminator__select" [value]="scannerMode.terminator()" (change)="onTerminatorChange($event)">
+          @for (option of terminators; track option) {
+            <option [value]="option" [selected]="option === scannerMode.terminator()">{{ 'handheld.terminator.' + option | translate }}</option>
+          }
+        </select>
+      </label>
+    }
     <gl-module-nav
       [items]="items()"
       [searchPlaceholder]="searchText().placeholder"
@@ -32,25 +57,80 @@ interface PharmacyNavEntry {
 })
 export class PharmacyNavComponent {
   private readonly translate = inject(TranslateService);
+  protected readonly scannerMode = inject(PharmacyScannerModeService);
+  protected readonly terminators = SCAN_TERMINATORS;
 
   private readonly staticItems: PharmacyNavEntry[] = [
     { key: 'nav.dashboard', icon: 'pi-home', routerLink: '/dashboard', groupKey: 'navGroup.overview' },
+    { key: 'nav.handheld', icon: 'pi-mobile', routerLink: '/handheld' },
     { key: 'nav.queue', icon: 'pi-list-check', routerLink: '/queue' },
+    { key: 'nav.cycleFill', icon: 'pi-sync', routerLink: '/cycle-fill' },
     { key: 'nav.patientMedications', icon: 'pi-user', routerLink: '/patient-medications' },
     { key: 'nav.interventions', icon: 'pi-comments', routerLink: '/interventions' },
     { key: 'nav.controlled', icon: 'pi-lock', routerLink: '/controlled' },
     { key: 'nav.compounding', icon: 'pi-percentage', routerLink: '/compounding' },
     { key: 'nav.shortages', icon: 'pi-exclamation-triangle', routerLink: '/shortages' },
+    { key: 'nav.lowStock', icon: 'pi-arrow-down', routerLink: '/worklists/low-stock' },
+    { key: 'nav.nearExpiry', icon: 'pi-clock', routerLink: '/worklists/near-expiry' },
+    { key: 'nav.stockOut', icon: 'pi-ban', routerLink: '/worklists/stock-out' },
+    { key: 'nav.replenishment', icon: 'pi-shopping-cart', routerLink: '/replenishment' },
+    { key: 'nav.outpatient', icon: 'pi-id-card', routerLink: '/outpatient' },
+    { key: 'nav.pickup', icon: 'pi-ticket', routerLink: '/pickup' },
+    { key: 'nav.authorizations', icon: 'pi-verified', routerLink: '/authorizations' },
+    { key: 'nav.acceptance', icon: 'pi-check-square', routerLink: '/acceptance' },
+    { key: 'nav.floorStock', icon: 'pi-th-large', routerLink: '/floor-stock' },
+    // The lists behind the ward worklist (HIS-108). Named for what it holds, not 'replenishment':
+    // HIS-076's replenishment page is the pharmacy restocking ITSELF, a different movement entirely.
+    { key: 'nav.floorStockLists', icon: 'pi-list-check', routerLink: '/floor-stock/lists' },
+    { key: 'nav.kits', icon: 'pi-briefcase', routerLink: '/kits' },
+    { key: 'nav.coldChain', icon: 'pi-sun', routerLink: '/cold-chain' },
+    // The room rather than the fridge (HIS-112): clean-room readings and the excursions they raise
+    // over the batches compounded in them.
+    { key: 'nav.cleanRoom', icon: 'pi-cloud', routerLink: '/clean-room' },
     { key: 'nav.recalls', icon: 'pi-undo', routerLink: '/recalls' },
+    // Ordinary waste, not the controlled chain below it (HIS-167): a controlled medication is refused
+    // by these endpoints on purpose, and the two are reported to different people.
+    { key: 'nav.destruction', icon: 'pi-trash', routerLink: '/destruction' },
+    { key: 'nav.alertFatigue', icon: 'pi-bell-slash', routerLink: '/cds/alert-fatigue' },
+    { key: 'nav.wasteReport', icon: 'pi-chart-bar', routerLink: '/destruction/waste-report' },
+    { key: 'nav.custody', icon: 'pi-lock', routerLink: '/controlled/custody' },
+    // The legally required period statement (HIS-116), beside the custody chain it reports on.
+    { key: 'nav.controlledStatement', icon: 'pi-file-check', routerLink: '/controlled/statement' },
+    { key: 'nav.reconciliation', icon: 'pi-sync', routerLink: '/reconciliation' },
+    { key: 'nav.discharge', icon: 'pi-sign-out', routerLink: '/discharge' },
+    { key: 'nav.doses', icon: 'pi-inbox', routerLink: '/doses' },
+    { key: 'nav.stewardship', icon: 'pi-shield', routerLink: '/stewardship' },
     { key: 'nav.analytics', icon: 'pi-chart-bar', routerLink: '/analytics' },
+    { key: 'nav.reportsHub', icon: 'pi-folder-open', routerLink: '/reports' },
 
     { key: 'nav.medications', icon: 'pi-book', routerLink: '/medications', groupKey: 'navGroup.catalog' },
     { key: 'nav.products', icon: 'pi-box', routerLink: '/products' },
     { key: 'nav.formulary', icon: 'pi-verified', routerLink: '/formulary' },
+    // The governance half (HIS-117): the committee that decides what the formulary above says.
+    { key: 'nav.formularyCommittee', icon: 'pi-users', routerLink: '/formulary/committee' },
     { key: 'nav.alternatives', icon: 'pi-arrow-right-arrow-left', routerLink: '/alternatives' },
+    { key: 'nav.substitutionRules', icon: 'pi-sliders-v', routerLink: '/settings/substitution' },
+    { key: 'nav.credentials', icon: 'pi-id-card', routerLink: '/settings/credentials' },
+    { key: 'nav.governance', icon: 'pi-shield', routerLink: '/settings/governance' },
     { key: 'nav.formulas', icon: 'pi-file-edit', routerLink: '/formulas' },
+    // Beside the master formulas because it is the same kind of thing (HIS-113): an approved,
+    // versioned document a preparation is made against.
+    { key: 'nav.protocols', icon: 'pi-sitemap', routerLink: '/protocols' },
 
     { key: 'nav.locations', icon: 'pi-building', routerLink: '/locations', groupKey: 'navGroup.configuration' },
+    // One way in to everything below it (HIS-107); the individual pages keep their own entries so a
+    // pharmacist who knows where they are going does not have to go via the hub.
+    { key: 'nav.pharmacySettings', icon: 'pi-cog', routerLink: '/settings' },
+    { key: 'nav.dispensingPolicies', icon: 'pi-sliders-h', routerLink: '/settings/dispensing' },
+    { key: 'nav.receivingPolicies', icon: 'pi-inbox', routerLink: '/settings/receiving' },
+    { key: 'nav.counterPolicies', icon: 'pi-comments', routerLink: '/settings/counter' },
+    // The documents the counter hands over (HIS-119), beside the policy that says when it must.
+    { key: 'nav.patientLeaflets', icon: 'pi-file', routerLink: '/pickup/leaflets' },
+    { key: 'nav.labelTemplates', icon: 'pi-tag', routerLink: '/settings/label-templates' },
+    { key: 'nav.highAlert', icon: 'pi-exclamation-triangle', routerLink: '/settings/high-alert' },
+    { key: 'nav.decisionSupport', icon: 'pi-shield', routerLink: '/settings/decision-support' },
+    { key: 'nav.parameterPolicies', icon: 'pi-calculator', routerLink: '/settings/parameter-policies' },
+    { key: 'nav.routing', icon: 'pi-directions', routerLink: '/settings/routing' },
     { key: 'nav.nutritionProfiles', icon: 'pi-calculator', routerLink: '/nutrition-profiles' },
   ];
 
@@ -65,6 +145,13 @@ export class PharmacyNavComponent {
       group: entry.groupKey ? this.translate.instant(entry.groupKey) : undefined,
     }));
   });
+
+  protected onTerminatorChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    if (isScanTerminator(value)) {
+      this.scannerMode.setTerminator(value);
+    }
+  }
 
   protected readonly searchText = computed(() => {
     this.translate.currentLang();

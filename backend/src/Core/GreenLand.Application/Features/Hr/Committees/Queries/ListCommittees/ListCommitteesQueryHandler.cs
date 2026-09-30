@@ -16,7 +16,7 @@ public sealed class ListCommitteesQueryHandler(IApplicationDbContext dbContext)
         if (request.IsActive is not null)
             query = query.Where(c => c.IsActive == request.IsActive);
 
-        query = query.OrderBy(c => c.Name);
+        query = query.OrderBy(c => c.Name).ThenBy(c => c.Id);
 
         var totalCount = await query.CountAsync(cancellationToken);
 

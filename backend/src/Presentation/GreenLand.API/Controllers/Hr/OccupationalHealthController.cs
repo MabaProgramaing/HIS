@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.OccupationalHealth.Commands.CancelOccupationalHealthAssessment;
 using GreenLand.Application.Features.Hr.OccupationalHealth.Commands.CompleteOccupationalHealthAssessment;
 using GreenLand.Application.Features.Hr.OccupationalHealth.Commands.ScheduleOccupationalHealthAssessment;
@@ -58,6 +59,7 @@ public sealed class OccupationalHealthController(ISender sender) : ControllerBas
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Schedule([FromBody] ScheduleRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(

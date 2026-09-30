@@ -11,6 +11,14 @@ public sealed class ScheduleMedicationAdministrationCommandValidator : AbstractV
     }
 }
 
+public sealed class CorrectMedicationAdministrationCommandValidator : AbstractValidator<CorrectMedicationAdministrationCommand>
+{
+    public CorrectMedicationAdministrationCommandValidator()
+    {
+        RuleFor(x => x.AdministrationId).NotEmpty();
+    }
+}
+
 public sealed class RecordAdministrationNotGivenCommandValidator : AbstractValidator<RecordAdministrationNotGivenCommand>
 {
     public RecordAdministrationNotGivenCommandValidator()

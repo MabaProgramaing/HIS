@@ -1,4 +1,5 @@
 using GreenLand.Application.Features.Billing.JournalEntries.Commands.CreateJournalEntry;
+using GreenLand.Application.Features.Billing.JournalEntries.Commands.CreateSystemJournalEntry;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Billing;
 using Microsoft.EntityFrameworkCore;
@@ -8,6 +9,7 @@ namespace GreenLand.Application.Tests.Features.Billing.JournalEntries;
 public class CreateJournalEntryCommandHandlerTests : IDisposable
 {
     private readonly SqliteInMemoryFixture _fixture = new();
+    private readonly FakeCurrentUserService _currentUser = new();
     private readonly Guid _fiscalPeriodId;
     private readonly Guid _postingAccountAId;
     private readonly Guid _postingAccountBId;
@@ -44,7 +46,11 @@ public class CreateJournalEntryCommandHandlerTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
     }
 
-    private CreateJournalEntryCommandHandler CreateHandler() => new(_fixture.UnitOfWork, _fixture.DbContext, new FakeDateTimeProvider());
+    // The rule moved into CreateSystemJournalEntryCommandHandler (HIS-182); this handler is now the
+    // permission-gated entry point that supplies the caller as the drafter, so it is wired to the inner
+    // handler rather than to the repositories.
+    private CreateJournalEntryCommandHandler CreateHandler() =>
+        new(new CreateSystemJournalEntryCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, new FakeDateTimeProvider()), _currentUser);
 
     private static CreateJournalEntryLineInput Line(
         Guid accountId, decimal debit, decimal credit, string currency = "USD", Guid? costCenterId = null, Guid? companyId = null) =>

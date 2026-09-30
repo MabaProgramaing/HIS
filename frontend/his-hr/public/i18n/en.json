@@ -5319,7 +5319,7 @@
       "rejected": "Rejected",
       "appeal": "Appeal",
       "appealOutcome": "Appeal Outcome",
-      "approvedBy": "Approved By",
+      "approveAsSignedIn": "You will be recorded as the HR approver.",
       "confirm": "Confirm",
       "reason": "Reason",
       "appealReason": "Appeal Reason",

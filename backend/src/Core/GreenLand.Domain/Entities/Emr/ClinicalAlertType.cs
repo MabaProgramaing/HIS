@@ -8,4 +8,5 @@ public enum ClinicalAlertType
     DoseOutOfRange = 4,
     DuplicateTherapeuticClass = 5,
     AllergyCrossReactivity = 6,
+    HighAlertMedication = 7,
 }

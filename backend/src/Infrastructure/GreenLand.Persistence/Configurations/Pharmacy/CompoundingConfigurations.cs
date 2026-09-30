@@ -77,6 +77,8 @@ public sealed class CompoundingFormulaIngredientConfiguration : IEntityTypeConfi
     {
         builder.ToTable("CompoundingFormulaIngredients", "pharmacy");
 
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.Quantity).HasPrecision(18, 6).IsRequired();
@@ -156,8 +158,12 @@ public sealed class CompoundedPreparationConfiguration : IEntityTypeConfiguratio
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.CheckedByUserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ClinicalCatalogItem>().WithMany()
             .HasForeignKey(x => x.RejectionReasonItemId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CleanRoomWorkArea>().WithMany()
+            .HasForeignKey(x => x.CleanRoomWorkAreaId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(x => x.BatchNumber).IsUnique().HasFilter("\"IsDeleted\" = false");
+        // The excursion sweep asks for one area's batches and filters the window in memory.
+        builder.HasIndex(x => x.CleanRoomWorkAreaId);
         builder.HasIndex(x => new { x.Status, x.PharmacyLocationId });
         builder.HasIndex(x => x.CompoundingOrderId);
     }

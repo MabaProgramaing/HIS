@@ -63,18 +63,41 @@ public class PurchaseOrderTests
     {
         var po = CreateDraftWithOneLine();
 
-        Assert.Throws<InvalidOperationException>(() => po.Approve());
+        Assert.Throws<InvalidOperationException>(() => po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow));
     }
 
     [Fact]
-    public void Approve_AfterSubmit_MovesToApproved()
+    public void Approve_AfterSubmit_MovesToApprovedAndRecordsWhoApprovedIt()
     {
         var po = CreateDraftWithOneLine();
         po.Submit();
+        var approver = Guid.NewGuid();
+        var approvedAt = DateTimeOffset.UtcNow;
 
-        po.Approve();
+        po.Approve(approver, approvedAt);
 
         Assert.Equal(PurchaseOrderStatus.Approved, po.Status);
+
+        // The status was the whole of this test before HIS-180, and approving a purchase order commits money
+        // to a supplier -- a status says nothing about who committed it.
+        Assert.Equal(approver, po.ApprovedByUserId);
+        Assert.Equal(approvedAt, po.ApprovedAt);
+    }
+
+    [Fact]
+    public void Approve_WithNoApprover_IsAllowedByTheEntity_BecauseTheWorkflowReplayMayHaveNoHumanActor()
+    {
+        // Deliberate, and the interactive path does NOT rely on it: ApprovePurchaseOrderCommandHandler
+        // refuses an unauthenticated caller. An auto-approving workflow definition genuinely has no actor,
+        // and a fabricated approver would be worse than an honest null.
+        var po = CreateDraftWithOneLine();
+        po.Submit();
+
+        po.Approve(approvedByUserId: null, DateTimeOffset.UtcNow);
+
+        Assert.Equal(PurchaseOrderStatus.Approved, po.Status);
+        Assert.Null(po.ApprovedByUserId);
+        Assert.NotNull(po.ApprovedAt);
     }
 
     [Fact]
@@ -91,7 +114,7 @@ public class PurchaseOrderTests
     {
         var po = CreateDraftWithOneLine(10m);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
         var lineId = po.Lines.First().Id;
 
         po.RecordReceipt(lineId, 4m);
@@ -106,7 +129,7 @@ public class PurchaseOrderTests
     {
         var po = CreateDraftWithOneLine(10m);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
         var lineId = po.Lines.First().Id;
 
         po.RecordReceipt(lineId, 10m);
@@ -122,7 +145,7 @@ public class PurchaseOrderTests
         po.AddLine(Guid.NewGuid(), 5m);
         po.AddLine(Guid.NewGuid(), 5m);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
 
         var firstLineId = po.Lines.First().Id;
         po.RecordReceipt(firstLineId, 5m);
@@ -140,7 +163,7 @@ public class PurchaseOrderTests
     {
         var po = CreateDraftWithOneLine(10m);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
         var lineId = po.Lines.First().Id;
 
         Assert.Throws<InvalidOperationException>(() => po.RecordReceipt(lineId, 11m));
@@ -151,7 +174,7 @@ public class PurchaseOrderTests
     {
         var po = CreateDraftWithOneLine(10m);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
 
         Assert.Throws<InvalidOperationException>(() => po.RecordReceipt(Guid.NewGuid(), 1m));
     }
@@ -171,7 +194,7 @@ public class PurchaseOrderTests
     {
         var po = CreateDraftWithOneLine(10m);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
         po.RecordReceipt(po.Lines.First().Id, 10m);
 
         Assert.Throws<InvalidOperationException>(() => po.Cancel());
@@ -314,7 +337,7 @@ public class PurchaseOrderTests
         var po = CreateDraftWithOneLine();
         po.Submit();
 
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
 
         Assert.Contains(po.DomainEvents, e => e is PurchaseOrderApprovedDomainEvent);
     }

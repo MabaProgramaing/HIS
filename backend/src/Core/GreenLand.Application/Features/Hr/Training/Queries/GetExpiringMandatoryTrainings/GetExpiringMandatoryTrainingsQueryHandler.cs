@@ -89,7 +89,7 @@ public sealed class GetExpiringMandatoryTrainingsQueryHandler(IApplicationDbCont
             }
         }
 
-        var ordered = results.OrderBy(r => r.ExpiryDate).ToList();
+        var ordered = results.OrderBy(r => r.ExpiryDate).ThenBy(r => r.EmployeeId).ThenBy(r => r.CourseId).ToList();
         var totalCount = ordered.Count;
 
         var page = ordered

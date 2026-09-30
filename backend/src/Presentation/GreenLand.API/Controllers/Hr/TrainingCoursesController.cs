@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.Training.Courses.Commands.ActivateCourse;
 using GreenLand.Application.Features.Hr.Training.Courses.Commands.CreateCourse;
 using GreenLand.Application.Features.Hr.Training.Courses.Commands.DeactivateCourse;
@@ -35,6 +36,7 @@ public sealed class TrainingCoursesController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Create(CreateCourseCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

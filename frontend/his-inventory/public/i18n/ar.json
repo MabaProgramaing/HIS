@@ -61,11 +61,15 @@
     "pageNotFoundTitle": "هذه الصفحة غير موجودة",
     "pageNotFoundHint": "قد يكون الرابط قديمًا أو العنوان مكتوبًا بشكل خاطئ.",
     "switchTheme": "تبديل السمة",
-    "switchToLightMode": "التبديل إلى الوضع الفاتح",
+    "switchToLightMode": "يتبع النظام — التبديل إلى الوضع الفاتح",
     "switchToDarkMode": "التبديل إلى الوضع الداكن",
     "exportReady": "تم تنزيل الملف.",
     "exportTooLarge": "سيتجاوز التصدير 50,000 صف؛ ضيّق عوامل التصفية.",
-    "exportFailed": "تعذّر إنشاء ملف التصدير."
+    "exportFailed": "تعذّر إنشاء ملف التصدير.",
+    "switchToSystemTheme": "اتباع سمة النظام",
+    "switchDensity": "تبديل الكثافة",
+    "switchToCompact": "التبديل إلى التباعد المضغوط",
+    "switchToComfortable": "التبديل إلى التباعد المريح"
   },
   "cycleCounts": {
     "form": {
@@ -202,7 +206,71 @@
     "emptySubtitle": "ستظهر هنا الإجراءات المهمة في المخزون (إنشاء المستودعات، ترحيل المخزون، إتمام الجرد الدوري، إلخ).",
     "loadMore": "تحميل المزيد",
     "loadError": "فشل تحميل سجل النشاط.",
-    "loadMoreError": "فشل تحميل المزيد من النشاط."
+    "loadMoreError": "فشل تحميل المزيد من النشاط.",
+    "actions": {
+      "AddItemTagCommand": "إضافة وسم إلى صنف",
+      "AddPurchaseOrderDeliveryScheduleCommand": "إضافة جدول تسليم",
+      "AmendPurchaseOrderCommand": "تعديل أمر شراء",
+      "AmendRfqCommand": "تعديل طلب عرض أسعار",
+      "ApprovePurchaseOrderCommand": "اعتماد أمر شراء",
+      "AuthorizeInventoryAdjustmentCommand": "تفويض تسوية",
+      "AwardQuotationLinesCommand": "ترسية بنود عرض أسعار",
+      "CancelCycleCountCommand": "إلغاء جرد دوري",
+      "CancelInventoryAdjustmentCommand": "إلغاء تسوية",
+      "CancelPurchaseOrderCommand": "إلغاء أمر شراء",
+      "CancelPurchaseRequisitionCommand": "إلغاء طلب شراء",
+      "CancelPurchaseRequisitionLineCommand": "إلغاء بند طلب شراء",
+      "CancelRfqCommand": "إلغاء طلب عرض أسعار",
+      "CaptureSupplierQuotationCommand": "تسجيل عرض أسعار مورد",
+      "ClosePurchaseOrderCommand": "إغلاق أمر شراء",
+      "CloseRfqCommand": "إغلاق طلب عرض أسعار",
+      "CreateInventoryAdjustmentCommand": "إنشاء تسوية",
+      "CreateItemCategoryCommand": "إنشاء فئة صنف",
+      "CreateItemCommand": "إنشاء صنف",
+      "CreateItemTagCommand": "إنشاء وسم صنف",
+      "CreateItemUnitConversionCommand": "إنشاء تحويل وحدة",
+      "CreateManufacturerCommand": "إنشاء مصنّع",
+      "CreatePurchaseOrderCommand": "إنشاء أمر شراء",
+      "CreatePurchaseRequisitionCommand": "إنشاء طلب شراء",
+      "CreateRfqCommand": "إنشاء طلب عرض أسعار",
+      "CreateSupplierCommand": "إنشاء مورد",
+      "CreateSupplierItemCommand": "إنشاء صنف مورد",
+      "CreateUnitOfMeasureCommand": "إنشاء وحدة قياس",
+      "CreateWarehouseLocationCommand": "إنشاء موقع مستودع",
+      "DeactivateItemUnitConversionCommand": "إيقاف تحويل وحدة",
+      "PostInventoryAdjustmentCommand": "ترحيل تسوية",
+      "ProposeInventoryAdjustmentCommand": "اقتراح تسوية",
+      "RebuildStockBalanceCommand": "إعادة بناء أرصدة المخزون",
+      "RecordCycleCountLinesCommand": "تسجيل بنود الجرد",
+      "RecordPurchaseRequisitionApprovalOutcomeCommand": "تسجيل نتيجة اعتماد طلب شراء",
+      "RecordRfqInvitationResponseCommand": "تسجيل رد على طلب عرض أسعار",
+      "RecordSupplierConfirmationCommand": "تسجيل تأكيد المورد",
+      "ReducePurchaseRequisitionLineCommand": "تخفيض بند طلب شراء",
+      "RemoveItemTagCommand": "إزالة وسم من صنف",
+      "RemoveSupplierItemCommand": "إزالة صنف مورد",
+      "SendPurchaseOrderCommand": "إرسال أمر شراء",
+      "SendRfqCommand": "إرسال طلب عرض أسعار",
+      "SetItemActiveCommand": "تفعيل / إيقاف صنف",
+      "SetItemCategoryActiveCommand": "تفعيل / إيقاف فئة صنف",
+      "SetItemTagActiveCommand": "تفعيل / إيقاف وسم صنف",
+      "SetManufacturerActiveCommand": "تفعيل / إيقاف مصنّع",
+      "SetPurchaseOrderTermsCommand": "تحديد شروط أمر شراء",
+      "SetSupplierActiveCommand": "تفعيل / إيقاف مورد",
+      "SetUnitOfMeasureActiveCommand": "تفعيل / إيقاف وحدة قياس",
+      "SetWarehouseLocationActiveCommand": "تفعيل / إيقاف موقع مستودع",
+      "StartCycleCountCommand": "بدء جرد دوري",
+      "SubmitPurchaseOrderCommand": "تقديم أمر شراء",
+      "SubmitPurchaseRequisitionCommand": "تقديم طلب شراء",
+      "UpdateItemCategoryCommand": "تحديث فئة صنف",
+      "UpdateItemCommand": "تحديث صنف",
+      "UpdateItemTagCommand": "تحديث وسم صنف",
+      "UpdateManufacturerCommand": "تحديث مصنّع",
+      "UpdatePurchaseRequisitionDraftCommand": "تحديث مسودة طلب شراء",
+      "UpdateSupplierCommand": "تحديث مورد",
+      "UpdateSupplierItemCommand": "تحديث صنف مورد",
+      "UpdateUnitOfMeasureCommand": "تحديث وحدة قياس",
+      "UpdateWarehouseLocationCommand": "تحديث موقع مستودع"
+    }
   },
   "purchaseOrders": {
     "list": {
@@ -481,7 +549,8 @@
       "loadMore": "تحميل المزيد",
       "emptyTitle": "لا توجد أصناف",
       "emptySubtitle": "جرّب بحثًا مختلفًا، أو أنشئ صنفًا جديدًا للبدء.",
-      "loadError": "فشل تحميل الأصناف."
+      "loadError": "فشل تحميل الأصناف.",
+      "edit": "تعديل"
     },
     "form": {
       "backToItems": "العودة إلى الأصناف",
@@ -565,7 +634,8 @@
     "stockMovement": "حركة المخزون",
     "stockControl": "ضبط المخزون",
     "analysis": "التحليل",
-    "monitoring": "المراقبة"
+    "monitoring": "المراقبة",
+    "settings": "الإعدادات"
   },
   "nav": {
     "dashboard": "لوحة التحكم",
@@ -614,7 +684,10 @@
     "supplierContracts": "عقود المورّدين",
     "specReports": "تقارير التحليل",
     "rfid": "التعريف اللاسلكي",
-    "asns": "إشعارات الشحن"
+    "asns": "إشعارات الشحن",
+    "alertRules": "قواعد التنبيه",
+    "reportsHub": "التقارير",
+    "procurementWizard": "معالج المشتريات"
   },
   "navSearch": {
     "placeholder": "ابحث في القائمة…",
@@ -724,7 +797,16 @@
       "pendingInspectionNotice": "هذه البضاعة بانتظار الفحص وليست متاحة للصرف بعد.",
       "openDiscrepanciesNotice": "يوجد في هذا التسليم ملاحظات غير معالجة.",
       "notFound": "لم يُعثر على سند الاستلام.",
-      "loadError": "تعذر تحميل سند الاستلام."
+      "loadError": "تعذر تحميل سند الاستلام.",
+      "pharmaceuticalAcceptance": "الاستلام الصيدلاني",
+      "noPharmaceuticalAcceptance": "لا يوجد سطر دواء في هذا السند يحتاج استلامًا صيدلانيًا.",
+      "pharmaceuticalAcceptanceHint": "يقبل الصيدلي هذه الدفعات أو يرفضها من وحدة الصيدلية؛ ولا يمكن صرف الدفعة قبل ذلك.",
+      "decidedBy": "القرار من"
+    },
+    "pharmaceuticalAcceptance": {
+      "Pending": "بانتظار الصيدلي",
+      "Accepted": "مقبولة",
+      "Rejected": "مرفوضة"
     }
   },
   "warehouseShortages": {
@@ -832,7 +914,7 @@
       "dismiss": "إغلاق"
     },
     "loadErrorTitle": "تعذّر تحميل بعض بيانات لوحة التحكم",
-    "partialDataError": "قد تعرض بطاقة أو أكثر من مؤشرات الأداء بيانات قديمة أو جزئية.",
+    "partialDataError": "تعذّر تحميل النظرة العامة. قد تكون البطاقات والتنبيهات قديمة.",
     "kpi": {
       "activeItems": "الأصناف النشطة",
       "openShortages": "النواقص المفتوحة",
@@ -853,17 +935,17 @@
     "analytics": "التحليلات",
     "charts": {
       "topConsumedItems": "الأصناف الأكثر استهلاكًا",
-      "topConsumedItemsCaption": "أعلى 10 أصناف حسب الكمية المصروفة خلال آخر 3 أشهر.",
+      "topConsumedItemsCaption": "أعلى {{top}} أصناف حسب الكمية المصروفة خلال آخر {{months}} شهراً.",
       "quantityIssued": "الكمية المصروفة",
-      "topConsumedItemsAriaLabel": "الأصناف الأكثر استهلاكًا خلال آخر 3 أشهر",
+      "topConsumedItemsAriaLabel": "الأصناف الأكثر استهلاكًا خلال آخر {{months}} شهراً",
       "noConsumptionYet": "لا يوجد استهلاك بعد",
-      "noConsumption3Months": "لم تُرحَّل أي حركات صرف خلال آخر 3 أشهر.",
+      "noConsumptionInWindow": "لم تُرحَّل أي حركات صرف خلال آخر {{months}} شهراً.",
       "consumptionTrend": "اتجاه الاستهلاك",
-      "consumptionTrendCaption": "إجمالي الكمية المصروفة شهريًا خلال آخر 12 شهرًا.",
-      "consumptionTrendAriaLabel": "اتجاه الاستهلاك خلال آخر 12 شهرًا",
-      "noConsumption12Months": "لم تُرحَّل أي حركات صرف خلال آخر 12 شهرًا.",
+      "consumptionTrendCaption": "إجمالي الكمية المصروفة شهريًا خلال آخر {{months}} شهراً.",
+      "consumptionTrendAriaLabel": "اتجاه الاستهلاك خلال آخر {{months}} شهراً",
+      "noTrendInWindow": "لم تُرحَّل أي حركات صرف خلال آخر {{months}} شهراً.",
       "stockMovementByWarehouse": "حركة المخزون حسب المستودع",
-      "stockMovementCaption": "إجمالي الكمية الواردة والصادرة لكل مستودع خلال آخر 3 أشهر.",
+      "stockMovementCaption": "إجمالي الكمية الواردة والصادرة لكل مستودع خلال آخر {{months}} شهراً.",
       "inbound": "وارد",
       "inboundQuantity": "الكمية الواردة",
       "inboundAriaLabel": "حركة المخزون الواردة لكل مستودع",
@@ -871,7 +953,7 @@
       "outboundQuantity": "الكمية الصادرة",
       "outboundAriaLabel": "حركة المخزون الصادرة لكل مستودع",
       "noStockMovementYet": "لا توجد حركة مخزون بعد",
-      "noStockMovementDetail": "لم تُرحَّل أي حركات واردة أو صادرة خلال آخر 3 أشهر."
+      "noStockMovementDetail": "لم تُرحَّل أي حركات واردة أو صادرة خلال آخر {{months}} شهراً."
     },
     "reportsAndViews": "التقارير والعروض",
     "links": {
@@ -887,7 +969,35 @@
       "allClearHint": "ستظهر هنا النواقص والأصناف قاربت على الانتهاء والموافقات المعلّقة.",
       "needsAttention": "يحتاج انتباهك",
       "review": "مراجعة"
-    }
+    },
+    "tiles": {
+      "stockOuts": "نفاد المخزون",
+      "belowMin": "أقل من الحد الأدنى",
+      "expiring": "تنتهي صلاحيتها خلال {{days}} يوماً",
+      "quarantined": "في الحجر",
+      "openRecalls": "استدعاءات مفتوحة",
+      "overduePurchaseOrders": "أوامر شراء متأخرة",
+      "pendingReceipts": "استلامات معلّقة"
+    },
+    "heatmap": {
+      "title": "أيام التغطية",
+      "caption": "أيام المخزون لكل مستودع وفئة وفق معدل الاستهلاك في آخر {{days}} يوماً. اختر خلية لفتح عرض إعادة التزويد الخاص بها.",
+      "corner": "المستودع / الفئة",
+      "dayUnit": "ي",
+      "noConsumption": "—",
+      "short": "نقص",
+      "tight": "محدود",
+      "covered": "مغطّى",
+      "unknown": "لا استهلاك",
+      "empty": "لا توجد أرقام تغطية بعد: لا مستودعات أو فئات لديها مخزون واستهلاك ضمن الفترة."
+    },
+    "alerts": {
+      "title": "تنبيهاتك",
+      "empty": "لا تنبيهات لك",
+      "emptyHint": "ستظهر هنا تنبيهات المخزون الموجّهة إلى أدوارك فور حدوثها.",
+      "manageRules": "إدارة قواعد التنبيه"
+    },
+    "startProcurement": "بدء عملية شراء"
   },
   "warehouses": {
     "list": {
@@ -1013,7 +1123,12 @@
     },
     "available": "متاح",
     "reserved": "محجوز",
-    "unavailable": "غير متاح"
+    "unavailable": "غير متاح",
+    "errors": {
+      "InventoryTransaction.LotNotFound": "هذه الدفعة غير موجودة لهذا الصنف. لا يمكن لحركة صادرة إنشاء دفعة — تحقق من رقم الدفعة.",
+      "InventoryTransaction.LotNotAvailable": "هذه الدفعة غير متاحة للصرف من هذا المستودع (محجورة أو محجوبة باستدعاء أو ليست في حالة \"متاح\").",
+      "InventoryTransaction.LotExpired": "انتهت صلاحية هذه الدفعة. يتطلب الصرف منها صلاحية \"صرف المنتهي\" وسببًا مكتوبًا."
+    }
   },
   "itemMasterData": {
     "title": "بيانات الأصناف الرئيسية",
@@ -2412,6 +2527,16 @@
       "Accepted": "مقبولة",
       "Overridden": "معدّلة",
       "Dismissed": "متجاهَلة"
+    },
+    "cover": "التغطية",
+    "coverDays": "{{days}} يوم",
+    "coverNoUse": "لم يُصرف شيء خلال آخر 30 يومًا — الرف لا ينفد",
+    "measuredLeadTime": "مهلة التوريد المقاسة",
+    "coverStatus": {
+      "Covered": "مغطّى",
+      "Tight": "ضيّق",
+      "Short": "ناقص",
+      "Unknown": "لا مهلة معروفة"
     }
   },
   "classification": {
@@ -2895,6 +3020,342 @@
       "complete": "لا شيء متبقٍ لمسحه لهذا الصنف",
       "recalled": "الدفعة مسحوبة",
       "expired": "الدفعة منتهية الصلاحية"
+    },
+    "terminator": {
+      "label": "ينهي الماسح الرمز بـ",
+      "enter": "مفتاح Enter",
+      "tab": "مفتاح Tab",
+      "both": "Enter أو Tab",
+      "timeout": "توقف الإدخال (بدون لاحقة)"
+    }
+  },
+  "alertRules": {
+    "title": "قواعد التنبيه",
+    "subtitle": "مَن يُبلَّغ عندما ينخفض المخزون، أو تقترب دفعة من انتهاء الصلاحية، أو تنحرف حرارة الثلاجة، أو يصل استدعاء، أو يختلف إيصال، أو يفرغ صندوق كانبان.",
+    "newButton": "قاعدة جديدة",
+    "create": "إنشاء القاعدة",
+    "event": "الحدث",
+    "role": "الدور المُبلَّغ",
+    "facility": "المنشأة",
+    "groupWide": "على مستوى المجموعة",
+    "facilityHint": "اترك المنشأة فارغة لقاعدة تنطبق حيثما لا توجد للمنشأة قاعدة خاصة بها.",
+    "allEvents": "كل الأحداث",
+    "activeToggle": "القاعدة مفعّلة",
+    "duplicate": "هذا الدور مُبلَّغ بالفعل عن هذا الحدث لهذه المنشأة.",
+    "createdToast": "تم إنشاء قاعدة التنبيه.",
+    "createError": "تعذر إنشاء قاعدة التنبيه.",
+    "updateError": "تعذر تحديث قاعدة التنبيه.",
+    "deletedToast": "تم حذف قاعدة التنبيه.",
+    "deleteError": "تعذر حذف قاعدة التنبيه.",
+    "deleteTitle": "حذف قاعدة التنبيه",
+    "deleteMessage": "إيقاف إبلاغ \"{{role}}\" عن \"{{event}}\"؟ لن يُبلَّغ أحد آخر ما لم تُسمِّه قاعدة أخرى.",
+    "loadError": "تعذر تحميل قواعد التنبيه.",
+    "emptyTitle": "لا توجد قواعد تنبيه",
+    "emptySubtitle": "حتى تُسمِّي قاعدةٌ دورًا، تبقى كل تنبيهات المخزون صامتة. أنشئ قاعدة لكل حدث يهم هنا.",
+    "module": "الوحدة",
+    "moduleInventory": "المخزون",
+    "modulePharmacy": "الصيدلية"
+  },
+  "palette": {
+    "title": "البحث والأوامر",
+    "placeholder": "ابحث عن أصناف أو دفعات أو طلبات أو مرضى… أو اكتب أمراً",
+    "results": "النتائج",
+    "commands": "الأوامر",
+    "recent": "الأخيرة",
+    "noResults": "لم يُعثر على شيء",
+    "hint": "اكتب للبحث أو اختر أمراً",
+    "navigate": "تنقّل",
+    "open": "فتح",
+    "toggle": "إظهار/إخفاء",
+    "openAria": "البحث والأوامر (Ctrl+K)",
+    "openTooltip": "بحث (Ctrl+K)",
+    "types": {
+      "item": "الأصناف",
+      "lot": "الدفعات",
+      "purchase-order": "أوامر الشراء",
+      "goods-receipt": "استلامات البضائع",
+      "supplier": "الموردون",
+      "medication": "الأدوية",
+      "pharmacy-order": "طلبات الصيدلية",
+      "patient": "المرضى"
+    },
+    "cmd": {
+      "newPurchaseOrder": "أمر شراء جديد",
+      "newItem": "صنف جديد",
+      "postIssue": "تسجيل صرف",
+      "newAdjustment": "تسوية مخزون جديدة",
+      "startCycleCount": "بدء جرد دوري",
+      "newTransfer": "تحويل جديد بين المستودعات",
+      "newRequisition": "طلب صرف جديد",
+      "receiveGoods": "استلام بضائع",
+      "goDashboard": "الانتقال إلى لوحة المعلومات",
+      "goShortages": "الانتقال إلى نقص المستودعات",
+      "goExpiring": "الانتقال إلى المخزون قريب الانتهاء",
+      "goRecalls": "الانتقال إلى الاستدعاءات",
+      "goReplenishment": "الانتقال إلى إعادة التزويد",
+      "goScan": "مسح باركود",
+      "procurementWizard": "معالج المشتريات"
+    }
+  },
+  "notifications": {
+    "title": "الإشعارات",
+    "unread": "غير مقروء",
+    "markAllRead": "تعليم الكل كمقروء",
+    "markGroupRead": "تعليم كمقروء",
+    "settings": "إعدادات الإشعارات",
+    "settingsTitle": "إعدادات الإشعارات",
+    "settingsSubtitle": "أنواع الإشعارات التي تصل إلى صندوقك وبريدك الإلكتروني.",
+    "preferencesIntro": "اختر أنواع الإشعارات التي تصلك. التصعيدات تصل دائماً.",
+    "category": "الفئة",
+    "inApp": "داخل التطبيق",
+    "email": "البريد الإلكتروني",
+    "locked": "مفعّل دائماً",
+    "loading": "جارٍ التحميل…",
+    "loadError": "تعذّر تحميل الإشعارات.",
+    "empty": "لا شيء لك الآن.",
+    "saved": "تم حفظ تفضيلات الإشعارات.",
+    "saveError": "تعذّر حفظ التفضيلات.",
+    "categories": {
+      "inventory-alert": "تنبيهات المخزون",
+      "pharmacy-alert": "تنبيهات الصيدلية",
+      "task-assigned": "المهام",
+      "workflow-outcome": "نتائج سير العمل",
+      "workflow-step": "خطوات سير العمل",
+      "sla-reminder": "تذكيرات اتفاقية الخدمة",
+      "escalation": "التصعيدات",
+      "system": "النظام"
+    }
+  },
+  "item360": {
+    "loadError": "تعذّر تحميل الصنف.",
+    "lotTracked": "يتتبّع الدفعات",
+    "lastMovement": "آخر حركة",
+    "actions": {
+      "order": "طلب شراء",
+      "adjust": "تسوية",
+      "transfer": "تحويل",
+      "printLabel": "طباعة ملصق",
+      "edit": "تعديل الصنف",
+      "source": "توريد عبر طلب عروض"
+    },
+    "tiles": {
+      "onHand": "المتوفر",
+      "warehouses": "مستودعات",
+      "available": "المتاح",
+      "quarantined": "في الحجر",
+      "expiringLots": "دفعات تنتهي خلال {{days}} يوماً",
+      "openDocuments": "مستندات مفتوحة",
+      "openRecalls": "استدعاءات مفتوحة"
+    },
+    "tabs": {
+      "overview": "نظرة عامة",
+      "lots": "الدفعات",
+      "movements": "الحركات",
+      "suppliers": "الموردون",
+      "documents": "المستندات"
+    },
+    "balances": {
+      "title": "المخزون حسب المستودع",
+      "warehouse": "المستودع",
+      "location": "الموقع",
+      "quantity": "الكمية",
+      "empty": "لا مخزون ضمن نطاقك."
+    },
+    "cover": {
+      "title": "أيام التغطية",
+      "rate": "المعدل",
+      "day": "يوم",
+      "days": "يوماً",
+      "reorderPoint": "إعادة الطلب عند",
+      "par": "الحد المعياري",
+      "leadTime": "مدة التوريد",
+      "openReplenishment": "فتح إعادة التزويد",
+      "empty": "لا يحتفظ أي مستودع بهذا الصنف.",
+      "status": {
+        "Unknown": "لا استهلاك",
+        "Covered": "مغطّى",
+        "Tight": "محدود",
+        "Short": "نقص"
+      }
+    },
+    "recalls": {
+      "title": "الاستدعاءات",
+      "blockedLots": "دفعات محظورة"
+    },
+    "lots": {
+      "number": "الدفعة",
+      "expiry": "الانتهاء",
+      "onHand": "المتوفر",
+      "warehouses": "المستودعات",
+      "empty": "لا دفعات مسجّلة لهذا الصنف.",
+      "blocked": "محظورة (استدعاء)",
+      "expired": "منتهية",
+      "expiringSoon": "قريبة الانتهاء",
+      "ok": "سليمة"
+    },
+    "movements": {
+      "analysis": "فتح تحليل الحركات",
+      "empty": "لا حركات ضمن نطاقك."
+    },
+    "suppliers": {
+      "supplier": "المورد",
+      "leadTime": "مدة التوريد",
+      "catalogPrice": "سعر الكتالوج",
+      "lastReceiptCost": "تكلفة آخر استلام",
+      "preferred": "مفضّل",
+      "catalog": "الكتالوج",
+      "empty": "لا يدرج أي مورد هذا الصنف."
+    },
+    "documents": {
+      "kind": "النوع",
+      "number": "الرقم",
+      "quantity": "الكمية",
+      "outstanding": "المتبقي",
+      "expected": "المتوقع",
+      "empty": "لا شيء مطلوب أو معلن عنه.",
+      "kinds": {
+        "purchase-order": "أمر شراء",
+        "asn": "إشعار شحنة"
+      }
+    },
+    "pharmacy": {
+      "title": "التوافر في الصيدلية",
+      "hint": "ما يمكن لكل موقع صيدلية صرفه الآن، كما تقرأه وحدة الصيدلية من هذا السجل.",
+      "none": "لا يحتفظ أي موقع صيدلية بهذا الصنف.",
+      "panel": {
+        "available": "متاح",
+        "reserved": "محجوز",
+        "quarantined": "في الحجر",
+        "damaged": "تالف",
+        "expired": "منتهي الصلاحية",
+        "inTransit": "في الطريق",
+        "lots": "الدفعات المؤهلة (الأقرب انتهاءً أولاً)",
+        "lot": "الدفعة",
+        "expiry": "الانتهاء",
+        "manufacturer": "الشركة المصنّعة",
+        "quantity": "المتاح",
+        "fefo": "الأقرب انتهاءً",
+        "nearExpiry": "قرب الانتهاء",
+        "noLots": "لا توجد دفعة مؤهلة في هذا الموقع.",
+        "alternatives": "متوفر أيضاً في",
+        "noAlternatives": "لا يحتفظ أي موقع صيدلية آخر بمخزون مؤهل.",
+        "asOf": "حتى",
+        "reservedFor": "محجوز لـ"
+      }
+    }
+  },
+  "reports": {
+    "title": "التقارير",
+    "subtitle": "كل التقارير في مكان واحد: شغّلها، واحتفظ بمرشحاتك، وصدّرها بأي من اللغتين، أو اطبعها.",
+    "loading": "جارٍ التحميل…",
+    "loadError": "تعذّر تحميل فهرس التقارير.",
+    "empty": "لا تقارير متاحة لك.",
+    "savedFilters": "المرشحات المحفوظة",
+    "run": "تشغيل",
+    "print": "طباعة",
+    "toolbar": "إجراءات التقرير",
+    "saveFilters": "حفظ المرشحات",
+    "saveFiltersHint": "تُحفظ المرشحات الموجودة حالياً في شريط العنوان تحت هذا الاسم.",
+    "filterName": "الاسم",
+    "filtersSaved": "تم حفظ المرشحات.",
+    "saveFailed": "تعذّر حفظ المرشحات.",
+    "deleteFilter": "حذف المرشح المحفوظ",
+    "deleteFailed": "تعذّر حذف المرشح المحفوظ.",
+    "exportReady": "التصدير جاهز.",
+    "exportFailed": "تعذّر إنتاج التصدير.",
+    "areas": {
+      "stock": "المخزون",
+      "master-data": "البيانات الرئيسية",
+      "procurement": "المشتريات",
+      "control": "الرقابة",
+      "analytics": "التحليلات",
+      "clinical": "سريري"
+    }
+  },
+  "procurement": {
+    "title": "معالج المشتريات",
+    "subtitle": "من البنود إلى أمر شراء مرسل في مسار واحد: اختر، ادعُ، قارن، أرسِ، اطلب.",
+    "next": "التالي",
+    "back": "رجوع",
+    "days": "ي",
+    "resumed": "استُئنف من",
+    "resumeFailed": "تعذّر تحميل المسودة.",
+    "steps": {
+      "label": "خطوات الشراء",
+      "lines": "البنود",
+      "suppliers": "الموردون",
+      "send": "إرسال طلب العروض",
+      "compare": "مقارنة العروض",
+      "order": "أمر الشراء"
+    },
+    "lines": {
+      "title": "ما الذي تشتريه",
+      "hint": "أضف الأصناف والكميات، أو ابدأ من طلب صرف أو صفحة صنف أو بطاقة نقص.",
+      "pickItem": "اختر صنفاً",
+      "quantity": "الكمية",
+      "add": "إضافة بند",
+      "item": "الصنف",
+      "remove": "إزالة البند",
+      "empty": "لا بنود بعد.",
+      "warehouse": "التسليم إلى",
+      "pickWarehouse": "اختر مستودعاً"
+    },
+    "suppliers": {
+      "title": "من تسأل",
+      "hint": "الموردون المفضّلون لأصنافك محدّدون مسبقاً. تغطي بطاقة الأداء آخر ستة أشهر؛ ويبيّن الكتالوج ما أدرجه كل مورد لهذه الأصناف.",
+      "onTime": "في الوقت",
+      "fill": "التلبية",
+      "unrated": "لا تسليمات في الفترة",
+      "preferred": "مفضّل",
+      "loadError": "تعذّر تحميل الموردين."
+    },
+    "send": {
+      "title": "إرسال طلب عروض الأسعار",
+      "summary": "{{lines}} بند/بنود إلى {{suppliers}} مورد/موردين. الإرسال ينشئ طلب العروض ويدعوهم؛ يمكنك الاستئناف منه في أي وقت.",
+      "draftReady": "{{number}} مسودة لم تُرسل بعد.",
+      "createAndSend": "إنشاء وإرسال",
+      "send": "إرسال",
+      "sent": "تم إرسال {{number}}.",
+      "failed": "تعذّر إرسال طلب العروض.",
+      "rfqNote": "أُنشئ من معالج المشتريات."
+    },
+    "compare": {
+      "title": "مقارنة العروض",
+      "hint": "عمود لكل عرض سعر وصف لكل بند. أفضل سعر مميّز بنجمة ومحدّد مسبقاً؛ اختر خلية أخرى للإرساء على غيره.",
+      "line": "البند",
+      "best": "أفضل سعر",
+      "leadTime": "التوريد",
+      "expired": "منتهي",
+      "stale": "إصدار أقدم من طلب العروض",
+      "belowMoq": "أقل من الحد الأدنى للطلب",
+      "unavailable": "غير معروض",
+      "lastPrice": "الأخير",
+      "noQuotes": "لم يُسجَّل أي عرض سعر لطلب العروض هذا بعد.",
+      "captureQuote": "تسجيل عرض سعر",
+      "noScorecard": "بطاقات أداء الموردين غير مرئية لك؛ تحكم المقارنة على السعر والكتالوج فقط.",
+      "picked": "اختير {{picked}} من {{total}} بند",
+      "total": "إجمالي الإرساء",
+      "award": "إرساء البنود المختارة",
+      "awarded": "تم إرساء البنود.",
+      "awardFailed": "تعذّر تسجيل الإرساء.",
+      "bestPriceRationale": "أفضل سعر في المقارنة.",
+      "loadError": "تعذّر تحميل المقارنة."
+    },
+    "order": {
+      "title": "أوامر الشراء",
+      "hint": "أمر شراء لكل مورد فائز، بأسعار الإرساء، مرتبط بعرض السعر وطلب الصرف. يُقدَّم كل أمر؛ ويُعتمد ويُرسل حيث يُسمح لك.",
+      "create": "إنشاء أوامر الشراء",
+      "created": "تم إنشاء {{count}} أمر/أوامر شراء.",
+      "failed": "تعذّر إنشاء أوامر الشراء.",
+      "awaitingApproval": "بانتظار الاعتماد",
+      "openList": "فتح أوامر الشراء",
+      "state": {
+        "created": "أُنشئ",
+        "submitted": "مقدَّم",
+        "approved": "معتمد",
+        "sent": "مرسَل",
+        "failed": "فشل"
+      }
     }
   }
 }

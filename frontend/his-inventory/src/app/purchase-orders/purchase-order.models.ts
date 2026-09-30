@@ -72,6 +72,8 @@ export interface CreatePurchaseOrderLineInput {
   orderedQuantity: number | null;
   orderedQuantityInCartons: number | null;
   bonusQuantity: number | null;
+  /** The awarded quotation price (HIS-068); the server accepts it as the line's unit cost. */
+  unitCost?: number | null;
 }
 
 export interface CreatePurchaseOrderRequest {

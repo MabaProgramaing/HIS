@@ -22,6 +22,16 @@ public sealed class SkipOnboardingTaskCommandHandler(
         if (task.Status is not (OnboardingTaskStatus.Pending or OnboardingTaskStatus.InProgress))
             return Result.Failure(Error.Conflict("OnboardingTask.InvalidState", "Only a pending or in-progress task can be skipped."));
 
+        // Prechecked as a NAMED failure mirroring the entity guard (HIS-235), the pattern
+        // FileGrievanceCommandHandler documents: the entity is where the rule cannot be bypassed, this is
+        // where it becomes a 400 with a code instead of an unhandled ArgumentException and a 500.
+        if (task.IsMandatory && string.IsNullOrWhiteSpace(request.Reason))
+        {
+            return Result.Failure(Error.Validation(
+                "OnboardingTask.MandatorySkipNeedsReason",
+                "Skipping a mandatory onboarding task requires a reason."));
+        }
+
         var skippedBy = currentUser.Username ?? "system";
         var now = dateTimeProvider.UtcNow;
 

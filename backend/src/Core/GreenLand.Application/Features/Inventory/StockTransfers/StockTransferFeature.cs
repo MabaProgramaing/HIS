@@ -83,11 +83,13 @@ public sealed record CreateStockTransferCommand(
     Guid? DepartmentRequisitionId = null,
     string? ReferenceNumber = null,
     string? Notes = null,
-    bool SubmitImmediately = true) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    bool SubmitImmediately = true) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:transfers:write";
 
     public string EntityName => "StockTransfer";
+
+    public IEnumerable<Guid?> WarehouseIds => [SourceWarehouseId, DestinationWarehouseId];
 }
 
 /// <summary>
@@ -183,11 +185,17 @@ internal static class LotNumberLookup
 // ---- Approve -------------------------------------------------------------------------------------
 
 public sealed record ApproveStockTransferCommand(Guid Id, bool Approved)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:transfers:approve";
 
     public string EntityName => "StockTransfer";
+
+    public string? EntityId => Id.ToString();
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockTransfer;
 }
 
 public sealed class ApproveStockTransferCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -221,11 +229,17 @@ public sealed class ApproveStockTransferCommandHandler(IUnitOfWork unitOfWork, I
 public sealed record DispatchLineInput(Guid LineId, decimal Quantity);
 
 public sealed record DispatchStockTransferCommand(Guid Id, IReadOnlyList<DispatchLineInput> Lines)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:transfers:write";
 
     public string EntityName => "StockTransfer";
+
+    public string? EntityId => Id.ToString();
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockTransfer;
 }
 
 /// <summary>
@@ -265,7 +279,12 @@ public sealed class DispatchStockTransferCommandHandler(
 
         // Verify every line can actually ship before moving any of them: a half-dispatched transfer
         // would leave the document and the ledger disagreeing about what left the building.
-        foreach (var input in request.Lines)
+        // THE ONE THAT MATTERS MOST OF THE NINE: this loop walked request.Lines, so the acquisition
+        // order was whatever order the CLIENT submitted them in. Two users dispatching the same transfer
+        // lines in different sequences could each hold the lock the other was waiting for -- no load
+        // spike or unlucky query plan required, just two people doing an ordinary thing in a different
+        // order. That is the same defect HIS-162 found in the goods-receipt path (HIS-183).
+        foreach (var input in request.Lines.InLockOrder(i => (linesById[i.LineId].ItemId, transfer.SourceWarehouseId)))
         {
             var line = linesById[input.LineId];
 
@@ -358,11 +377,17 @@ public sealed class DispatchStockTransferCommandHandler(
 public sealed record ReceiveLineInput(Guid LineId, decimal Quantity);
 
 public sealed record ReceiveStockTransferCommand(Guid Id, IReadOnlyList<ReceiveLineInput> Lines)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:transfers:receive";
 
     public string EntityName => "StockTransfer";
+
+    public string? EntityId => Id.ToString();
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockTransfer;
 }
 
 /// <summary>
@@ -415,7 +440,8 @@ public sealed class ReceiveStockTransferCommandHandler(
         unitOfWork.Repository<StockTransfer>().Update(transfer);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        foreach (var input in request.Lines)
+        // Client-submitted order again, on the receiving leg (HIS-183).
+        foreach (var input in request.Lines.InLockOrder(i => (linesById[i.LineId].ItemId, transfer.DestinationWarehouseId)))
         {
             var line = linesById[input.LineId];
 
@@ -462,11 +488,17 @@ public sealed class ReceiveStockTransferCommandHandler(
 
 public sealed record ResolveTransferDiscrepancyCommand(
     Guid Id, Guid LineId, TransferDiscrepancyResolution Resolution, string? Note)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:transfers:write";
 
     public string EntityName => "StockTransferLine";
+
+    public string? EntityId => Id.ToString();
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockTransfer;
 }
 
 /// <summary>
@@ -546,11 +578,17 @@ public sealed class ResolveTransferDiscrepancyCommandHandler(
 
 // ---- Close ------------------------------------------------------------------------------------------
 
-public sealed record CloseStockTransferCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record CloseStockTransferCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:transfers:write";
 
     public string EntityName => "StockTransfer";
+
+    public string? EntityId => Id.ToString();
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockTransfer;
 }
 
 public sealed class CloseStockTransferCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)

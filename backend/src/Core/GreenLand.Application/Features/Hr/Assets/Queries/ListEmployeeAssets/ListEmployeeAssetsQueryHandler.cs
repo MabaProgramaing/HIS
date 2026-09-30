@@ -25,7 +25,7 @@ public sealed class ListEmployeeAssetsQueryHandler(IApplicationDbContext dbConte
         var joined =
             from a in query
             join e in dbContext.Employees.AsNoTracking() on a.EmployeeId equals e.Id
-            orderby a.CreatedAt descending
+            orderby a.CreatedAt descending, a.Id
             select new { a, e };
 
         var totalCount = await joined.CountAsync(cancellationToken);

@@ -17,4 +17,22 @@ public interface IAuditableAction
 
     /// <summary>Best-effort id of the primarily affected record, if the request itself carries one up front.</summary>
     string? EntityId => null;
+
+    /// <summary>
+    /// What the row should say, where the request itself can say it ("Approve purchase order …");
+    /// null keeps the generic "executed successfully". A command that needs the outcome -- the
+    /// order's total, the adjustment's value -- implements <see cref="IAuditSummaryProvider"/> instead.
+    /// </summary>
+    string? Summary => null;
+}
+
+/// <summary>
+/// A command whose audit summary is worth a read after it ran: the behaviour calls this once the
+/// handler has succeeded, on the same context, so the row can carry the figure that matters (a
+/// purchase order's net total and supplier on approval, an adjustment's value on posting, the lines
+/// awarded on an RFQ). Null falls back to <see cref="IAuditableAction.Summary"/>.
+/// </summary>
+public interface IAuditSummaryProvider
+{
+    Task<string?> SummarizeAsync(Interfaces.IApplicationDbContext dbContext, CancellationToken cancellationToken);
 }

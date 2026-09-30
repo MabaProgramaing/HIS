@@ -68,7 +68,7 @@ public class ItemClassificationTests : IAsyncLifetime
         var po = PurchaseOrder.Create($"PO-{itemId.ToString()[^6..]}", supplier.Id, _warehouseId);
         po.AddLine(itemId, quantity + 100m);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
         _fixture.DbContext.PurchaseOrders.Add(po);
         await _fixture.DbContext.SaveChangesAsync();
 

@@ -17,7 +17,9 @@ public sealed class PatientMergesController(ISender sender) : ControllerBase
         => (await sender.Send(new ListPatientMergeRequestsQuery(openOnly), cancellationToken)).ToActionResult(this);
 
     [HttpPost]
-    public async Task<IActionResult> Request(RequestPatientMergeCommand command, CancellationToken cancellationToken)
+    // Named Submit, not Request: an action called Request hides ControllerBase.Request, so
+    // HttpContext's request object becomes unreachable by name anywhere in this controller.
+    public async Task<IActionResult> Submit(RequestPatientMergeCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);
 

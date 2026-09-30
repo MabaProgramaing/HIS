@@ -34,6 +34,11 @@ public static class AttendanceCalculator
         DayOfWeek weekendDay1 = DayOfWeek.Friday,
         DayOfWeek? weekendDay2 = DayOfWeek.Saturday)
     {
+        // The pairing rule, stated because HIS-192 had to establish it before it could decide whether a
+        // replayed punch corrupts a day: a day is the EARLIEST check-in and the LATEST check-out in the
+        // window, and worked time is the distance between those two instants. It is not a sum of
+        // in/out intervals. A consequence worth knowing: a duplicated punch -- the same employee, instant
+        // and type arriving twice -- collapses here and changes no computed minute.
         var rawCheckIn = punchesInWindow
             .Where(p => p.PunchType == PunchType.CheckIn)
             .OrderBy(p => p.PunchTimestamp)

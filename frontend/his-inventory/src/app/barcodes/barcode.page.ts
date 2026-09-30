@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild, ElementRef } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
@@ -420,6 +421,7 @@ export class BarcodePage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly route = inject(ActivatedRoute);
   protected readonly permissionService = inject(PermissionService);
 
   private readonly scanInput = viewChild<ElementRef<HTMLInputElement>>('scanInput');
@@ -478,6 +480,18 @@ export class BarcodePage {
 
   constructor() {
     this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
+
+    // Item 360's "Print label" (HIS-064): the tab and the item come in the URL.
+    const params = this.route.snapshot.queryParamMap;
+    const itemId = params.get('itemId');
+    if (itemId) {
+      this.itemFilter.set(itemId);
+      this.codeForm.patchValue({ itemId });
+    }
+    const tab = params.get('tab');
+    if (tab) {
+      this.onTabChange(tab);
+    }
   }
 
   protected onTabChange(value: string | number | undefined): void {

@@ -1,4 +1,5 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Events.Pharmacy;
 
 namespace GreenLand.Domain.Entities.Pharmacy;
 
@@ -70,7 +71,7 @@ public sealed class ControlledDrugDiscrepancy : AuditableEntity
         if (raisedByUserId == Guid.Empty)
             throw new ArgumentException("A raising user is required.", nameof(raisedByUserId));
 
-        return new ControlledDrugDiscrepancy
+        var discrepancy = new ControlledDrugDiscrepancy
         {
             Number = number.Trim(),
             ControlledDrugReconciliationId = controlledDrugReconciliationId,
@@ -81,6 +82,11 @@ public sealed class ControlledDrugDiscrepancy : AuditableEntity
             RaisedAt = raisedAt,
             Status = ControlledDiscrepancyStatus.Open,
         };
+
+        discrepancy.AddDomainEvent(new ControlledDrugDiscrepancyOpenedDomainEvent(
+            discrepancy.Id, discrepancy.Number, controlledDrugReconciliationId, pharmacyLocationId, medicationConceptId, variance, raisedByUserId));
+
+        return discrepancy;
     }
 
     public void AssignOwner(Guid ownerUserId)
@@ -108,10 +114,14 @@ public sealed class ControlledDrugDiscrepancy : AuditableEntity
     /// <summary>
     /// Closes the investigation. A coded reason and findings are both required: "resolved" with
     /// nothing behind it is exactly the outcome the register is meant to make impossible.
+    ///
+    /// <paramref name="countedByUserId"/> is the person whose count produced the variance. They may
+    /// not close it (spec §47): the counter explaining their own discrepancy is the count checking
+    /// itself, which is the one thing a controlled-drug register exists to prevent.
     /// </summary>
     public void Resolve(
         Guid resolutionReasonItemId, string findings, Guid resolvedByUserId, DateTimeOffset resolvedAt,
-        string? evidenceReference = null)
+        string? evidenceReference = null, Guid? countedByUserId = null)
     {
         if (Status is ControlledDiscrepancyStatus.Resolved)
             throw new InvalidOperationException("This discrepancy is already resolved.");
@@ -121,6 +131,12 @@ public sealed class ControlledDrugDiscrepancy : AuditableEntity
 
         if (string.IsNullOrWhiteSpace(findings))
             throw new ArgumentException("The investigation's findings are required.", nameof(findings));
+
+        if (countedByUserId is { } counter && counter == resolvedByUserId)
+        {
+            throw new ArgumentException(
+                "The person who did the count cannot close its own discrepancy.", nameof(resolvedByUserId));
+        }
 
         Status = ControlledDiscrepancyStatus.Resolved;
         ResolutionReasonItemId = resolutionReasonItemId;

@@ -199,6 +199,28 @@ export const appRoutes: Route[] = [
           ),
       },
       {
+        path: 'procurement/wizard',
+        canActivate: [permissionGuard],
+        data: { permission: 'inventory:rfqs:write' },
+        loadComponent: () => import('./procurement/procurement-wizard.page').then((m) => m.ProcurementWizardPage),
+      },
+      {
+        path: 'reports',
+        loadComponent: () => import('./reports/reports-hub.page').then((m) => m.ReportsHubPage),
+      },
+      {
+        path: 'notification-settings',
+        loadComponent: () =>
+          import('./notification-settings/notification-settings.page').then((m) => m.NotificationSettingsPage),
+      },
+      {
+        path: 'alert-rules',
+        loadChildren: () =>
+          import('./routes/alert-rules.routes').then(
+            (m) => m.ALERT_RULES_ROUTES,
+          ),
+      },
+      {
         path: 'adjustments',
         loadChildren: () =>
           import('./routes/adjustments.routes').then(

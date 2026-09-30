@@ -18,6 +18,8 @@ public sealed class ControlledDrugRegisterEntryConfiguration : IEntityTypeConfig
     {
         builder.ToTable("ControlledDrugRegisterEntries", "pharmacy");
 
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.EntryType).HasConversion<string>().HasMaxLength(32).IsRequired();
@@ -38,6 +40,11 @@ public sealed class ControlledDrugRegisterEntryConfiguration : IEntityTypeConfig
         builder.HasOne<InventoryTransaction>().WithMany().HasForeignKey(x => x.InventoryTransactionId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ControlledDrugRegisterEntry>().WithMany().HasForeignKey(x => x.ReversesEntryId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.ReasonItemId).OnDelete(DeleteBehavior.Restrict);
+
+        // The other party in the custody transfer (HIS-090); Restrict, because a user a custody
+        // record names should not be removable out from under it.
+        builder.HasOne<GreenLand.Domain.Entities.Shared.AppUser>().WithMany()
+            .HasForeignKey(x => x.CounterpartyUserId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(x => new { x.PharmacyLocationId, x.MedicationProductId, x.StockLotId, x.OccurredAt });
         builder.HasIndex(x => x.PatientId);

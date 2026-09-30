@@ -22,6 +22,7 @@ public sealed class InventoryAuthorizationTests
 
         public Guid? UserId => authenticated ? Guid.NewGuid() : null;
         public Guid? SessionId => null;
+        public string? IpAddress => null;
         public string? Username => "test-user";
         public bool IsAuthenticated => authenticated;
         public IReadOnlyCollection<string> Permissions => _permissions;

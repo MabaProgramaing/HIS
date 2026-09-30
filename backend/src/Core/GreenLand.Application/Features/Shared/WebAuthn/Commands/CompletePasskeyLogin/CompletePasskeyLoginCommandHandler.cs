@@ -1,4 +1,3 @@
-using System.Text.Json;
 using GreenLand.Application.Common.Constants;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
@@ -29,16 +28,13 @@ public sealed class CompletePasskeyLoginCommandHandler(
         if (challenge is null)
             return Result.Failure<AuthTokensDto>(InvalidChallengeError);
 
-        byte[] credentialId;
-
-        try
-        {
-            credentialId = ExtractCredentialId(request.AssertionResponseJson);
-        }
-        catch (Exception)
-        {
+        // The validator has already asked WebAuthnResponseReader whether this payload is readable, so the
+        // failure branch here is unreachable through the pipeline (HIS-184). It stays because a direct
+        // Handle() call bypasses validation, and because "unreachable" is a property of today's wiring
+        // rather than of this method -- but it is no longer the ONLY thing standing between a malformed
+        // body and a 500, which is what it was when it was a catch around a private parse.
+        if (!WebAuthnResponseReader.TryReadAssertion(request.AssertionResponseJson, out var credentialId, out _))
             return Result.Failure<AuthTokensDto>(InvalidChallengeError);
-        }
 
         var credentialRepository = unitOfWork.Repository<WebAuthnCredential>();
 
@@ -86,18 +82,10 @@ public sealed class CompletePasskeyLoginCommandHandler(
         return Result.Success(tokens);
     }
 
-    /// <summary>
-    /// Pulls just the credential id out of the raw assertion JSON via plain System.Text.Json rather
-    /// than deserializing the full Fido2 response type here -- that type (and the verification it
-    /// needs) stays behind IWebAuthnService so the Application layer never references Fido2NetLib.
-    /// </summary>
-    private static byte[] ExtractCredentialId(string assertionResponseJson)
-    {
-        using var document = JsonDocument.Parse(assertionResponseJson);
-        var base64Url = document.RootElement.GetProperty("id").GetString()!;
-        var base64 = base64Url.Replace('-', '+').Replace('_', '/');
-        base64 = base64.PadRight(base64.Length + ((4 - (base64.Length % 4)) % 4), '=');
-
-        return Convert.FromBase64String(base64);
-    }
+    // ExtractCredentialId lived here until HIS-184. It pulled the credential id out with plain
+    // System.Text.Json rather than deserializing the Fido2 response type -- which is still the right
+    // instinct, and WebAuthnResponseReader keeps it, for the same reason: that type and its verification
+    // stay behind IWebAuthnService so the Application layer never references Fido2NetLib. What moved is
+    // WHERE it lives, so the validator and the handler read the payload with one piece of code instead of
+    // the validator checking .NotEmpty() and the handler finding out.
 }

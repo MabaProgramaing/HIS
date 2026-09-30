@@ -26,7 +26,7 @@ public sealed class ListDiagnosisDefinitionsQueryHandler(IApplicationDbContext d
 
         var totalCount = await query.CountAsync(cancellationToken);
         var items = await query
-            .OrderBy(d => d.DisplayOrder).ThenBy(d => d.NameEn)
+            .OrderBy(d => d.DisplayOrder).ThenBy(d => d.NameEn).ThenBy(d => d.Id)
             .Skip((request.PageNumber - 1) * request.PageSize)
             .Take(request.PageSize)
             .Select(d => new DiagnosisDefinitionDto(
@@ -59,7 +59,7 @@ public sealed class ListMedicationDefinitionsQueryHandler(IApplicationDbContext 
 
         var totalCount = await query.CountAsync(cancellationToken);
         var items = await query
-            .OrderBy(m => m.DisplayOrder).ThenBy(m => m.NameEn)
+            .OrderBy(m => m.DisplayOrder).ThenBy(m => m.NameEn).ThenBy(m => m.Id)
             .Skip((request.PageNumber - 1) * request.PageSize)
             .Take(request.PageSize)
             .Select(m => new MedicationDefinitionDto(
@@ -93,7 +93,7 @@ public sealed class ListProcedureDefinitionsQueryHandler(IApplicationDbContext d
 
         var totalCount = await query.CountAsync(cancellationToken);
         var items = await query
-            .OrderBy(p => p.DisplayOrder).ThenBy(p => p.NameEn)
+            .OrderBy(p => p.DisplayOrder).ThenBy(p => p.NameEn).ThenBy(p => p.Id)
             .Skip((request.PageNumber - 1) * request.PageSize)
             .Take(request.PageSize)
             .Select(p => new ProcedureDefinitionDto(
@@ -127,7 +127,7 @@ public sealed class ListLabTestDefinitionsQueryHandler(IApplicationDbContext dbC
 
         var totalCount = await query.CountAsync(cancellationToken);
         var items = await query
-            .OrderBy(l => l.DisplayOrder).ThenBy(l => l.NameEn)
+            .OrderBy(l => l.DisplayOrder).ThenBy(l => l.NameEn).ThenBy(l => l.Id)
             .Skip((request.PageNumber - 1) * request.PageSize)
             .Take(request.PageSize)
             .Select(l => new LabTestDefinitionDto(
@@ -162,7 +162,7 @@ public sealed class ListRadiologyStudyDefinitionsQueryHandler(IApplicationDbCont
 
         var totalCount = await query.CountAsync(cancellationToken);
         var items = await query
-            .OrderBy(r => r.DisplayOrder).ThenBy(r => r.NameEn)
+            .OrderBy(r => r.DisplayOrder).ThenBy(r => r.NameEn).ThenBy(r => r.Id)
             .Skip((request.PageNumber - 1) * request.PageSize)
             .Take(request.PageSize)
             .Select(r => new RadiologyStudyDefinitionDto(

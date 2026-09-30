@@ -37,6 +37,13 @@ public sealed class ControlledDrugRegisterEntry : AuditableEntity
     /// <summary>Required for waste, destruction and any adjustment (spec §22).</summary>
     public Guid? WitnessUserId { get; private set; }
 
+    /// <summary>
+    /// The person on the other side of the custody transfer (HIS-090): the nurse who handed a
+    /// quantity back, or who signed for it at the ward door. A chain with one name on each link
+    /// records who moved the stock and not who they moved it to or from, which is half a chain.
+    /// </summary>
+    public Guid? CounterpartyUserId { get; private set; }
+
     /// <summary>Patient context, where the event was an issue against a patient's order.</summary>
     public Guid? PatientId { get; private set; }
 
@@ -78,7 +85,8 @@ public sealed class ControlledDrugRegisterEntry : AuditableEntity
         Guid? inventoryTransactionId = null,
         Guid? reversesEntryId = null,
         Guid? reasonItemId = null,
-        string? notes = null)
+        string? notes = null,
+        Guid? counterpartyUserId = null)
     {
         if (pharmacyLocationId == Guid.Empty)
             throw new ArgumentException("A pharmacy location is required.", nameof(pharmacyLocationId));
@@ -117,6 +125,7 @@ public sealed class ControlledDrugRegisterEntry : AuditableEntity
             MedicationConceptId = medicationConceptId,
             MedicationProductId = medicationProductId,
             StockLotId = stockLotId,
+            CounterpartyUserId = counterpartyUserId,
             EntryType = entryType,
             Quantity = quantity,
             OccurredAt = occurredAt,

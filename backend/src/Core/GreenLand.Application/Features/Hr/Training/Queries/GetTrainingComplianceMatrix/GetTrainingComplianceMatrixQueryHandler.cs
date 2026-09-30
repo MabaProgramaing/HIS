@@ -37,7 +37,7 @@ public sealed class GetTrainingComplianceMatrixQueryHandler(IApplicationDbContex
         var totalCount = await employeeQuery.CountAsync(cancellationToken);
 
         var employees = await employeeQuery
-            .OrderBy(x => x.Name.FirstName).ThenBy(x => x.Name.LastName)
+            .OrderBy(x => x.Name.FirstName).ThenBy(x => x.Name.LastName).ThenBy(x => x.Id)
             .Skip((request.PageNumber - 1) * request.PageSize)
             .Take(request.PageSize)
             .Select(x => new

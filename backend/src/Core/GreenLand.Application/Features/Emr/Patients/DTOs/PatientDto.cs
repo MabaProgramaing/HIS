@@ -43,4 +43,20 @@ public sealed record PatientDto(
     string? GuardianAuthorizationInfo = null,
     bool IsDeceased = false,
     DateTimeOffset? DeceasedAt = null,
-    bool IsVip = false);
+    bool IsVip = false)
+{
+    /// <summary>Permission required to read a patient classified <c>Sensitive</c> or <c>Restricted</c>
+    /// (HIS-149) -- a separate tier from the blanket <c>emr:patients:read</c> the patient queries are
+    /// otherwise gated on, the same "own permission tier for a sensitive sub-area" shape
+    /// <c>EmployeeDocumentDto.RestrictedPermissionCode</c> and <c>GrievanceDto.RestrictedPermissionCode</c>
+    /// already established.
+    ///
+    /// <para>
+    /// <b>The threshold is deliberately lower than HR's.</b> HR gates only at <c>Restricted</c> because its
+    /// enum has four levels below it. <see cref="GreenLand.Domain.Entities.Emr.PatientConfidentialityLevel"/>
+    /// has three, and the middle one is <b>named</b> <c>Sensitive</c> -- before this it changed which audit
+    /// event was written and nothing else, which is the defect HIS-149 exists to fix. So anything that is
+    /// not <c>Normal</c> requires this tier.
+    /// </para></summary>
+    public const string RestrictedPermissionCode = "emr:patients:restricted:read";
+}

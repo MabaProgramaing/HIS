@@ -30,6 +30,16 @@ public sealed class VitalSigns : AuditableEntity
 
     public decimal? OxygenSaturation { get; private set; }
 
+    /// <summary>
+    /// Whether the patient was breathing supplemental oxygen when these observations were taken.
+    ///
+    /// Null means nobody recorded it, which is not the same as "on air". NEWS2 adds 2 points for
+    /// supplemental oxygen, so treating an unrecorded value as air would silently under-score every
+    /// oxygen-dependent patient by two — often the difference between routine monitoring and an
+    /// urgent clinical review. Unrecorded is reported as unscored instead.
+    /// </summary>
+    public bool? IsOnSupplementalOxygen { get; private set; }
+
     public decimal? WeightKg { get; private set; }
 
     public decimal? HeightCm { get; private set; }
@@ -68,7 +78,8 @@ public sealed class VitalSigns : AuditableEntity
         decimal? bloodGlucose = null,
         string? consciousnessScore = null,
         string? notes = null,
-        Guid? consciousnessLevelItemId = null)
+        Guid? consciousnessLevelItemId = null,
+        bool? isOnSupplementalOxygen = null)
     {
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient is required.", nameof(patientId));
@@ -94,6 +105,7 @@ public sealed class VitalSigns : AuditableEntity
             HeartRate = heartRate,
             RespiratoryRate = respiratoryRate,
             OxygenSaturation = oxygenSaturation,
+            IsOnSupplementalOxygen = isOnSupplementalOxygen,
             WeightKg = weightKg,
             HeightCm = heightCm,
             PainScore = painScore,
@@ -120,7 +132,8 @@ public sealed class VitalSigns : AuditableEntity
         int? painScore,
         decimal? bloodGlucose,
         string? consciousnessScore,
-        string? notes)
+        string? notes,
+        bool? isOnSupplementalOxygen = null)
     {
         if (painScore is < 0 or > 10)
             throw new ArgumentException("Pain score must be between 0 and 10.", nameof(painScore));
@@ -131,6 +144,7 @@ public sealed class VitalSigns : AuditableEntity
         HeartRate = heartRate;
         RespiratoryRate = respiratoryRate;
         OxygenSaturation = oxygenSaturation;
+        IsOnSupplementalOxygen = isOnSupplementalOxygen;
         WeightKg = weightKg;
         HeightCm = heightCm;
         PainScore = painScore;

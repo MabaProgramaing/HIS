@@ -9,6 +9,7 @@ import {
   ReplenishmentMethod,
   ReplenishmentSuggestion,
   ReplenishmentSuggestionStatus,
+  StockCover,
   StockParLevel,
   UpdateParLevelRequest,
 } from './replenishment.models';
@@ -32,6 +33,14 @@ export class ReplenishmentService {
       method: filters.method ?? undefined,
       breachedOnly: filters.breachedOnly ?? undefined,
       includeInactive: filters.includeInactive ?? undefined,
+    });
+  }
+
+  /** Days of cover per item and warehouse (HIS-052); `itemIds` narrows it to the rows on screen. */
+  stockCover(warehouseId: string | null, itemIds: readonly string[] = []): Observable<StockCover[]> {
+    return this.apiClient.get<StockCover[]>('/inventory/replenishment/stock-cover', {
+      warehouseId: warehouseId ?? undefined,
+      itemIds: itemIds.length > 0 ? [...itemIds] : undefined,
     });
   }
 

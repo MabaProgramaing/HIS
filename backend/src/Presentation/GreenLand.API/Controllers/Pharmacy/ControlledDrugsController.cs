@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Pharmacy.ControlledDrugs;
 using GreenLand.Domain.Entities.Pharmacy;
 using MediatR;
@@ -60,6 +61,7 @@ public sealed class ControlledDrugsController(ISender sender) : ControllerBase
     /// supplied — letting the counter type both numbers would make a variance impossible to have.
     /// </summary>
     [HttpPost("reconciliations")]
+    [Idempotent]
     public async Task<IActionResult> RecordReconciliation(
         RecordControlledReconciliationCommand command, CancellationToken cancellationToken)
     {

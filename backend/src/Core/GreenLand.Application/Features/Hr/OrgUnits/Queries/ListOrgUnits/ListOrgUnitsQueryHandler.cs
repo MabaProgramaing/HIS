@@ -36,7 +36,7 @@ public sealed class ListOrgUnitsQueryHandler(IApplicationDbContext dbContext)
             from cc in costCenters.DefaultIfEmpty()
             join h in dbContext.Employees.AsNoTracking() on u.HeadEmployeeId equals h.Id into heads
             from h in heads.DefaultIfEmpty()
-            orderby u.Name
+            orderby u.Name, u.Id
             select new OrgUnitDto(
                 u.Id, u.FacilityId, f.Name, u.ParentId, p != null ? p.Name : null,
                 u.Code, u.Name, u.ArabicName, u.Type.ToString(),

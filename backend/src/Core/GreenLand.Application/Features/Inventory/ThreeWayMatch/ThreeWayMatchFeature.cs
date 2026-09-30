@@ -54,10 +54,10 @@ public sealed record ThreeWayMatchDto(
     decimal TotalOrderedAmount,
     decimal TotalAcceptedAmount,
     decimal TotalInvoicedAmount,
-    /// <summary>The order's discount and tax in money, so the comparison below can be read.</summary>
+    // The order's discount and tax in money, so the comparison below can be read.
     decimal DiscountAmount,
     decimal TaxAmount,
-    /// <summary>Accepted value with the order's discount and tax applied — what the supplier should invoice.</summary>
+    // Accepted value with the order's discount and tax applied — what the supplier should invoice.
     decimal TotalAcceptedAmountWithTax,
     decimal QuantityVariance,
     decimal AmountVariance,

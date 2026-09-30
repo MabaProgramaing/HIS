@@ -34,6 +34,7 @@ public sealed record CompoundingOrderDto(
     DateTimeOffset RequestedAt,
     DateTimeOffset? RequiredBy,
     bool IsOverdue,
+    NutritionAccessRoute? NutritionAccessRoute,
     string? Notes);
 
 public sealed record IngredientUseDto(
@@ -76,6 +77,7 @@ public sealed record CompoundedPreparationDto(
     DateTimeOffset? BeyondUseDate,
     bool IsDispensable,
     string? WorkAreaReference,
+    Guid? CleanRoomWorkAreaId,
     Guid? RejectionReasonItemId,
     string? RejectionReasonName,
     string? RejectionNotes,
@@ -169,6 +171,7 @@ internal static class CompoundingOrderReader
                 o.RequiredBy is { } due
                     && due < asOf
                     && o.Status is CompoundingOrderStatus.Requested or CompoundingOrderStatus.InPreparation,
+                o.NutritionAccessRoute,
                 o.Notes);
         }).ToList();
     }
@@ -509,6 +512,7 @@ internal static class PreparationReader
                 p.BeyondUseDate,
                 p.IsDispensableOn(asOf),
                 p.WorkAreaReference,
+                p.CleanRoomWorkAreaId,
                 p.RejectionReasonItemId,
                 p.RejectionReasonItemId is { } reason ? reasons.GetValueOrDefault(reason) : null,
                 p.RejectionNotes,
@@ -614,6 +618,7 @@ public sealed record RecordPreparationCommand(
     decimal ActualYield,
     IReadOnlyList<PreparationIngredientInput> Ingredients,
     string? WorkAreaReference = null,
+    Guid? CleanRoomWorkAreaId = null,
     bool YieldVarianceAcknowledged = false,
     string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
@@ -647,7 +652,8 @@ public sealed class RecordPreparationCommandHandler(
     IInventoryStockGateway stockGateway,
     IDocumentNumberGenerator documentNumberGenerator,
     ICurrentUserService currentUser,
-    IDateTimeProvider clock) : IRequestHandler<RecordPreparationCommand, Result<Guid>>
+    IDateTimeProvider clock,
+    INutritionSafetyEvaluator nutritionSafetyEvaluator) : IRequestHandler<RecordPreparationCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(RecordPreparationCommand request, CancellationToken cancellationToken)
     {
@@ -696,6 +702,21 @@ public sealed class RecordPreparationCommandHandler(
         if (hazardGuard is not null)
             return Result.Failure<Guid>(hazardGuard);
 
+        // A breached hard limit refuses the bag outright and names the limit (spec §36). Refused here,
+        // at the moment somebody would physically make it, rather than at release: a precipitating
+        // admixture that has already been compounded is waste and a near miss, not a save.
+        if (formula.CompoundingType is CompoundingType.ParenteralNutrition)
+        {
+            var safety = await nutritionSafetyEvaluator.EvaluateAsync(order.Id, cancellationToken);
+
+            if (!safety.IsSafe)
+            {
+                return Result.Failure<Guid>(Error.Conflict(
+                    "CompoundedPreparation.NutritionLimitBreached",
+                    string.Join(" ", safety.Breaches.Select(b => b.Message))));
+            }
+        }
+
         var recipe = await dbContext.CompoundingFormulaIngredients.AsNoTracking()
             .Where(i => i.CompoundingFormulaVersionId == version.Id)
             .ToListAsync(cancellationToken);
@@ -727,7 +748,7 @@ public sealed class RecordPreparationCommandHandler(
             preparation = CompoundedPreparation.Create(
                 batchNumber, order.Id, version.Id, order.PharmacyLocationId, preparerId, clock.UtcNow,
                 request.ActualYield, version.ExpectedYield, order.PatientId, version.BeyondUseHours,
-                request.WorkAreaReference, request.Notes);
+                request.WorkAreaReference, request.CleanRoomWorkAreaId, request.Notes);
         }
         catch (ArgumentException ex)
         {
@@ -743,9 +764,24 @@ public sealed class RecordPreparationCommandHandler(
             var nutrition = await NutritionCalculator.CalculateAsync(dbContext, order.Id, cancellationToken);
             preparation.RecordNutritionTotals(
                 nutrition.TotalVolumeMl, nutrition.TotalKilocalories, nutrition.OsmolarityMOsmPerL);
+
+            // The factors that produced those totals, as they stood right now. A profile is edited in
+            // place, so without this a bag made last month can be explained only with this month's
+            // numbers (spec §36).
+            foreach (var factor in await NutritionFactorSnapshot.CaptureAsync(dbContext, order.Id, preparation.Id, cancellationToken))
+                dbContext.PreparationNutritionFactors.Add(factor);
         }
 
         var uses = new List<CompoundingIngredientUse>();
+
+        // The unit an ingredient quantity is counted in (HIS-110). It is the item's stock unit, and
+        // saying so is the whole change: the number below goes straight to StockIssueRequest, so it
+        // has always BEEN stock units and nothing in the row said so. Recording it changes no
+        // arithmetic and makes the next reader's assumption checkable instead of inherited.
+        var stockUnits = await dbContext.Items.AsNoTracking()
+            .Where(i => request.Ingredients.Select(x => products[x.MedicationProductId].InventoryItemId).Contains(i.Id))
+            .Select(i => new { i.Id, i.BaseUomId })
+            .ToDictionaryAsync(i => i.Id, i => (Guid?)i.BaseUomId, cancellationToken);
 
         foreach (var input in request.Ingredients)
         {
@@ -758,7 +794,8 @@ public sealed class RecordPreparationCommandHandler(
 
             uses.Add(CompoundingIngredientUse.Create(
                 preparation.Id, product.MedicationConceptId, product.Id, product.InventoryItemId,
-                input.Quantity, input.StockLotId, planned));
+                input.Quantity, input.StockLotId, planned,
+                stockUnits.GetValueOrDefault(product.InventoryItemId)));
         }
 
         foreach (var use in uses)
@@ -945,7 +982,12 @@ public sealed class QuarantinePreparationCommandValidator : AbstractValidator<Qu
 /// asking.
 /// </summary>
 public sealed class PreparationLifecycleHandler(
-    IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ICurrentUserService currentUser, IDateTimeProvider clock)
+    IUnitOfWork unitOfWork,
+    IApplicationDbContext dbContext,
+    ICurrentUserService currentUser,
+    IDateTimeProvider clock,
+    GreenLand.Application.Features.Pharmacy.Environment.IEnvironmentalReleaseGate environmentalReleaseGate,
+    GreenLand.Application.Features.Pharmacy.Oncology.IOncologyProtocolReleaseGate oncologyReleaseGate)
     : IRequestHandler<ReleasePreparationCommand, Result>,
         IRequestHandler<RejectPreparationCommand, Result>,
         IRequestHandler<QuarantinePreparationCommand, Result>,
@@ -975,6 +1017,27 @@ public sealed class PreparationLifecycleHandler(
                 "CompoundedPreparation.DoubleCheckIncomplete",
                 "Releasing a hazardous preparation requires confirming the drug, dose, patient, diluent, concentration and calculated volume."));
         }
+
+        // The room is a control like the second pharmacist is (spec §34): a sterile batch compounded
+        // in an area nobody can vouch for has not been made under the conditions its formula assumes.
+        // Asked of the gate rather than derived here, so the dispensing side and this side cannot
+        // drift apart about what "a valid reading" means.
+        var environment = await environmentalReleaseGate.EvaluateAsync(preparation.Id, cancellationToken);
+
+        if (!environment.IsAllowed)
+        {
+            return Result.Failure(Error.Conflict(
+                $"CompoundedPreparation.{environment.Refusal}",
+                environment.Message ?? "The clean-room conditions for this batch could not be confirmed."));
+        }
+
+        // A chemotherapy dose the regimen does not account for is not refused -- reducing a cytotoxic
+        // for toxicity is ordinary practice -- but it may not be silent. Until the coded reason and
+        // the second pharmacist are both there, the batch stays where it is (spec §35).
+        var protocol = await oncologyReleaseGate.EvaluateAsync(preparation.CompoundingOrderId, cancellationToken);
+
+        if (protocol.IsFailure)
+            return protocol;
 
         try
         {

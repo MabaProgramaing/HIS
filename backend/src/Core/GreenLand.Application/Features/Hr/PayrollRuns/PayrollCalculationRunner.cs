@@ -79,8 +79,17 @@ public static class PayrollCalculationRunner
         if (employee is null)
             return new EmployeeCalculationResult(false, $"Employee '{employeeId}' was not found.");
 
+        // A PERIOD OVERLAP, not a status test alone (HIS-233). Selecting on Status == Active with no date
+        // bound pays a fixed term that simply ran out: nothing sets ContractStatus.Expired -- the entity's
+        // MarkExpired() has no caller anywhere -- so a lapsed contract stays Active for ever and this query
+        // kept finding it. The shape is the one WorkforceCostingCalculator.cs:126 and
+        // WorkforcePlanningCalculator.cs:66 already use for the same question, rather than one invented here:
+        // status AND dates, with the start bound too, so a contract that has not begun yet is also excluded.
+        // EndDate == null is open-ended and must keep matching indefinitely.
         var activeContract = await dbContext.EmploymentContracts.AsNoTracking()
-            .Where(c => c.EmployeeId == employeeId && c.Status == ContractStatus.Active)
+            .Where(c => c.EmployeeId == employeeId && c.Status == ContractStatus.Active
+                && c.StartDate <= run.PayPeriodEnd
+                && (c.EndDate == null || c.EndDate >= run.PayPeriodStart))
             .OrderByDescending(c => c.StartDate)
             .FirstOrDefaultAsync(cancellationToken);
 

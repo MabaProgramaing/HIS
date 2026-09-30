@@ -63,7 +63,7 @@ public class SupplierScorecardTests : IAsyncLifetime
         var po = PurchaseOrder.Create($"PO-{Guid.CreateVersion7().ToString()[^6..]}", supplierId ?? _supplierId, _warehouseId);
         po.AddLine(_itemId, orderedQuantity);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
 
         var line = po.Lines.First();
         po.AddDeliverySchedule(line.Id, orderedQuantity, dueDate, null);
@@ -175,7 +175,7 @@ public class SupplierScorecardTests : IAsyncLifetime
         var po = PurchaseOrder.Create("PO-CONF", _supplierId, _warehouseId);
         po.AddLine(_itemId, 10m);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
 
         var line = po.Lines.First();
         po.AddDeliverySchedule(line.Id, 10m, new DateOnly(2026, 6, 10), null);

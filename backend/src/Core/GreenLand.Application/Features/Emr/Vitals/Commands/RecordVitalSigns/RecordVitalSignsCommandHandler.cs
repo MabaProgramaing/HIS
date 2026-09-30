@@ -49,7 +49,8 @@ public sealed class RecordVitalSignsCommandHandler(IUnitOfWork unitOfWork, IAppl
             request.BloodGlucose,
             consciousnessScore,
             request.Notes,
-            request.ConsciousnessLevelItemId);
+            request.ConsciousnessLevelItemId,
+            request.IsOnSupplementalOxygen);
 
         var repository = unitOfWork.Repository<VitalSignsEntity>();
         await repository.AddAsync(vitalSigns, cancellationToken);

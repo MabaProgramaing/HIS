@@ -118,6 +118,7 @@ export interface CompoundingOrder {
   requestedAt: string;
   requiredBy: string | null;
   isOverdue: boolean;
+  nutritionAccessRoute: NutritionAccessRoute | null;
   notes: string | null;
 }
 
@@ -334,6 +335,32 @@ export interface NutritionOrder {
   compoundingOrderId: string;
   components: NutritionComponent[];
   calculation: NutritionCalculation;
+}
+
+/** Which vein a parenteral nutrition bag is destined for (spec §36; HIS-114). */
+export type NutritionAccessRoute = 'Peripheral' | 'Central';
+
+/** Which hard limit a configured row expresses. */
+export type NutritionSafetyLimitType = 'Osmolarity' | 'CalciumPhosphateProduct';
+
+export type NutritionLimitOutcome = 'WithinLimit' | 'Breached' | 'NotConfigured' | 'CannotEvaluate';
+
+/** One hard limit's verdict on one bag. */
+export interface NutritionLimitCheck {
+  limitType: NutritionSafetyLimitType;
+  accessRoute: NutritionAccessRoute | null;
+  outcome: NutritionLimitOutcome;
+  value: number | null;
+  maximumValue: number | null;
+  reference: string | null;
+  message: string;
+}
+
+export interface NutritionSafety {
+  checks: NutritionLimitCheck[];
+  breaches: NutritionLimitCheck[];
+  unevaluable: NutritionLimitCheck[];
+  isSafe: boolean;
 }
 
 export interface NutritionComponentInput {

@@ -49,7 +49,8 @@ public class ProductRecallTests : IDisposable
             new FakeCurrentUserService { UserId = Guid.NewGuid() });
 
     private CloseProductRecallCommandHandler CloseHandler() =>
-        new(_fixture.UnitOfWork, _fixture.DbContext, _clock, new FakeCurrentUserService { UserId = Guid.NewGuid() });
+        new(_fixture.UnitOfWork, _fixture.DbContext, _clock, new FakeCurrentUserService { UserId = Guid.NewGuid() },
+            new GreenLand.Application.Features.Pharmacy.Recalls.RecallReconciliationReader(_fixture.DbContext));
 
     private CancelProductRecallCommandHandler CancelHandler() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock);
@@ -402,6 +403,11 @@ public class ProductRecallTests : IDisposable
         Assert.Equal(all.Value.QuantityBlocked, page.Value.Items.Sum(r => r.TotalQuantityBlocked));
         Assert.Equal(all.Value.BatchesAffected, page.Value.Items.Sum(r => r.AffectedLotCount));
     }
+
+    // The HIS-158 closure-accounting tests live in ShortageAndRecallPipelineTests, not here: a
+    // RecallFollowUp has real foreign keys (floor-stock line, ward, resolving user), so the only
+    // place one can be PERSISTED is the pipeline world that dispenses a lot and generates the
+    // follow-ups from it. This fixture can raise a recall but cannot give it anything to chase.
 
     public void Dispose() => _fixture.Dispose();
 }
