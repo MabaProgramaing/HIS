@@ -139,6 +139,9 @@ import { SalesDocumentLookups, addDays, today, ISO_DATE_PATTERN } from './sales-
                         }
                         <p-button severity="secondary" [text]="true" label="Revise" (onClick)="revise(quotation)" />
                       }
+                      @case ('PendingApproval') {
+                        <p-button severity="danger" [text]="true" label="Cancel" (onClick)="change(quotation, 'cancel')" />
+                      }
                       @case ('Accepted') {
                         <p-button severity="success" [text]="true" label="Convert to Order" (onClick)="convert(quotation)" />
                       }
@@ -209,6 +212,7 @@ export class QuotationListPage {
   protected statusSeverity(status: QuotationStatus): 'secondary' | 'success' | 'info' | 'warn' | 'danger' {
     if (status === 'Accepted' || status === 'Converted') return 'success';
     if (status === 'Sent') return 'info';
+    if (status === 'PendingApproval') return 'warn';
     if (status === 'Draft' || status === 'Superseded') return 'secondary';
     if (status === 'Expired') return 'warn';
     return 'danger';

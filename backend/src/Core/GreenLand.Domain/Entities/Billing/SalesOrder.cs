@@ -206,6 +206,16 @@ public sealed class SalesOrder : PricedSalesDocument
         return fromReserved;
     }
 
+    /// <summary>Takes back a delivery that was voided: the quantity is open to deliver (and reserve) again.</summary>
+    public void ReverseDelivery(Guid lineId, decimal quantity)
+    {
+        if (Status is not (SalesOrderStatus.Confirmed or SalesOrderStatus.Reserved or SalesOrderStatus.PartiallyDelivered or SalesOrderStatus.Delivered))
+            throw new InvalidOperationException($"A {Status} sales order has no delivery to take back.");
+
+        Line(lineId).ReverseDeliver(quantity);
+        RefreshStatus();
+    }
+
     public void RecordInvoicing(Guid lineId, decimal quantity)
     {
         if (Status is not (SalesOrderStatus.Confirmed or SalesOrderStatus.Reserved or SalesOrderStatus.PartiallyDelivered or SalesOrderStatus.Delivered))
@@ -332,6 +342,16 @@ public sealed class SalesOrderLine : PricedSalesLine
         DeliveredQuantity += quantity;
 
         return fromReserved;
+    }
+
+    internal void ReverseDeliver(decimal quantity)
+    {
+        Positive(quantity);
+
+        if (quantity > DeliveredQuantity - InvoicedQuantity)
+            throw new InvalidOperationException($"Line {LineNumber} has only {DeliveredQuantity - InvoicedQuantity} delivered and not yet invoiced to take back.");
+
+        DeliveredQuantity -= quantity;
     }
 
     internal void Invoice(decimal quantity)

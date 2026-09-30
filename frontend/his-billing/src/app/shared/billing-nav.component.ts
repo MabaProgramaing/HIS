@@ -41,6 +41,7 @@ export class BillingNavComponent {
     { label: 'Quotations', icon: 'pi-file-edit', routerLink: '/quotations' },
     { label: 'Sales Orders', icon: 'pi-shopping-cart', routerLink: '/sales-orders' },
     { label: 'Delivery Notes', icon: 'pi-truck', routerLink: '/delivery-notes' },
+    { label: 'Sales Returns', icon: 'pi-replay', routerLink: '/sales-returns' },
     { label: 'Sales Invoices', icon: 'pi-file', routerLink: '/sales-invoices' },
     { label: 'Customer Payments', icon: 'pi-wallet', routerLink: '/customer-payments' },
     { label: 'Price Lists', icon: 'pi-tags', routerLink: '/price-lists' },

@@ -142,4 +142,12 @@ public sealed class DeliveryNotesController(ISender sender) : ControllerBase
         var result = await sender.Send(command, cancellationToken);
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
     }
+
+    /// <summary>Voids a delivery that has not been invoiced: its goods go back into stock and the order re-opens.</summary>
+    [HttpPut("{id:guid}/void")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Void(Guid id, CancellationToken cancellationToken) =>
+        (await sender.Send(new VoidDeliveryNoteCommand(id), cancellationToken)).ToActionResult(this);
 }

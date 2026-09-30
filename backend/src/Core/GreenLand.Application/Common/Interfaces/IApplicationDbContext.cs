@@ -799,6 +799,10 @@ public interface IApplicationDbContext
 
     DbSet<DeliveryNoteLine> DeliveryNoteLines { get; }
 
+    DbSet<SalesReturn> SalesReturns { get; }
+
+    DbSet<SalesReturnLine> SalesReturnLines { get; }
+
     DbSet<CustomerGroup> CustomerGroups { get; }
 
     DbSet<SalesTarget> SalesTargets { get; }

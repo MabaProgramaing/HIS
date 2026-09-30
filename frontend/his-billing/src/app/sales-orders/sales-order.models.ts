@@ -27,7 +27,7 @@ export interface SalesDocumentLine {
   invoicedQuantity: number;
 }
 
-export type QuotationStatus = 'Draft' | 'Sent' | 'Accepted' | 'Rejected' | 'Expired' | 'Superseded' | 'Converted' | 'Cancelled';
+export type QuotationStatus = 'Draft' | 'PendingApproval' | 'Sent' | 'Accepted' | 'Rejected' | 'Expired' | 'Superseded' | 'Converted' | 'Cancelled';
 
 export type QuotationAction = 'send' | 'accept' | 'reject' | 'expire' | 'cancel';
 
@@ -141,7 +141,7 @@ export interface RaiseInvoiceRequest {
   acceptPricingChanges: boolean;
 }
 
-export type DeliveryNoteStatus = 'Delivered' | 'Invoiced';
+export type DeliveryNoteStatus = 'Delivered' | 'Invoiced' | 'Voided';
 
 export interface DeliveryNoteLine {
   id: string;

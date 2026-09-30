@@ -221,6 +221,49 @@ public class InventoryCostToJournalHandlerTests : IDisposable
         Assert.Empty(_sender.JournalEntries);
     }
 
+    /// <summary>With no Cost of Goods Sold mapping a sales delivery costs to Consumption Expense, as it always did.</summary>
+    [Fact]
+    public async Task SalesDelivery_WithoutACogsMapping_CostsToConsumption()
+    {
+        MapAccounts();
+
+        await CreateHandler().Handle(
+            CostEvent(InventoryCostDirection.Issued, 4m, 3m, transactionType: InventoryTransactionType.Issue, reasonCode: InventoryReasonCodes.SalesDelivery),
+            CancellationToken.None);
+
+        var (debit, credit) = PostedAccounts();
+        Assert.Equal(_expenseAccountId, debit);
+        Assert.Equal(_assetAccountId, credit);
+    }
+
+    [Fact]
+    public async Task SalesDelivery_WithACogsMapping_DebitsCostOfGoodsSold_AndAReturnCreditsItBack()
+    {
+        MapAccounts();
+        var cogs = Account.Create("5000", "Cost of goods sold", AccountType.Expense, isPostingAccount: true);
+        _fixture.DbContext.Accounts.Add(cogs);
+        _fixture.DbContext.InventoryPostingAccountMaps.Add(InventoryPostingAccountMap.Create(InventoryPostingPurpose.CostOfGoodsSold, cogs.Id));
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        await CreateHandler().Handle(
+            CostEvent(InventoryCostDirection.Issued, 4m, 3m, transactionType: InventoryTransactionType.Issue, reasonCode: InventoryReasonCodes.SalesDelivery),
+            CancellationToken.None);
+        await CreateHandler().Handle(
+            CostEvent(InventoryCostDirection.Absorbed, 1m, 3m, transactionType: InventoryTransactionType.ReturnIn, reasonCode: InventoryReasonCodes.SalesReturn),
+            CancellationToken.None);
+
+        Assert.Equal(2, _sender.JournalEntries.Count);
+        var delivery = _sender.JournalEntries[0];
+        Assert.Equal(cogs.Id, Assert.Single(delivery.Lines, l => l.DebitAmount > 0).AccountId);
+        Assert.Equal(_assetAccountId, Assert.Single(delivery.Lines, l => l.CreditAmount > 0).AccountId);
+
+        var salesReturn = _sender.JournalEntries[1];
+        Assert.Equal(_assetAccountId, Assert.Single(salesReturn.Lines, l => l.DebitAmount > 0).AccountId);
+        Assert.Equal(cogs.Id, Assert.Single(salesReturn.Lines, l => l.CreditAmount > 0).AccountId);
+        Assert.Equal(3m, salesReturn.Lines.Sum(l => l.DebitAmount));
+    }
+
     [Fact]
     public async Task OrdinaryIssue_StillCountsAsConsumption()
     {

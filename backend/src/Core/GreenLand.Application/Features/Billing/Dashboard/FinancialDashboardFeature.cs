@@ -116,7 +116,7 @@ public sealed class GetFinancialDashboardQueryHandler(IApplicationDbContext dbCo
             .Select(m => new { m.Purpose, m.AccountId })
             .ToListAsync(cancellationToken);
 
-        var cogsAccounts = maps.Where(m => m.Purpose == InventoryPostingPurpose.ConsumptionExpense).Select(m => m.AccountId).ToHashSet();
+        var cogsAccounts = maps.Where(m => m.Purpose is InventoryPostingPurpose.ConsumptionExpense or InventoryPostingPurpose.CostOfGoodsSold).Select(m => m.AccountId).ToHashSet();
         var inventoryAccounts = maps.Where(m => m.Purpose == InventoryPostingPurpose.InventoryAsset).Select(m => m.AccountId).ToHashSet();
         var grniAccounts = maps.Where(m => m.Purpose == InventoryPostingPurpose.GoodsReceivedNotInvoiced).Select(m => m.AccountId).ToHashSet();
         var balanceAccounts = accounts.Values.Where(a => a.IsCashAccount).Select(a => a.Id)

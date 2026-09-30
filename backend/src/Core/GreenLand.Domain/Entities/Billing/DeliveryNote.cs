@@ -3,11 +3,13 @@ using GreenLand.Domain.Common;
 namespace GreenLand.Domain.Entities.Billing;
 
 /// <summary>A delivery note is recorded once the goods have left -- its stock is issued in the same
-/// transaction -- so it starts <see cref="Delivered"/>; <see cref="Invoiced"/> once billed.</summary>
+/// transaction -- so it starts <see cref="Delivered"/>; <see cref="Invoiced"/> once billed; <see cref="Voided"/>
+/// when it was recorded in error and its goods were put back.</summary>
 public enum DeliveryNoteStatus
 {
     Delivered = 1,
     Invoiced = 2,
+    Voided = 3,
 }
 
 /// <summary>
@@ -35,6 +37,8 @@ public sealed class DeliveryNote : AuditableEntity
     public DeliveryNoteStatus Status { get; private set; }
 
     public Guid? SalesInvoiceId { get; private set; }
+
+    public DateTimeOffset? VoidedAt { get; private set; }
 
     private readonly List<DeliveryNoteLine> _lines = [];
 
@@ -103,6 +107,21 @@ public sealed class DeliveryNote : AuditableEntity
 
         Status = DeliveryNoteStatus.Invoiced;
         SalesInvoiceId = salesInvoiceId;
+    }
+
+    /// <summary>Withdraws a delivery recorded in error. Only before it is billed: invoiced goods come back through
+    /// a sales return, which reverses the revenue as well.</summary>
+    public void Void(DateTimeOffset voidedAt)
+    {
+        if (Status != DeliveryNoteStatus.Delivered)
+        {
+            throw new InvalidOperationException(Status == DeliveryNoteStatus.Invoiced
+                ? $"Delivery note {Number} is invoiced -- take the goods back with a sales return against its invoice instead."
+                : $"Delivery note {Number} is already {Status}.");
+        }
+
+        Status = DeliveryNoteStatus.Voided;
+        VoidedAt = voidedAt;
     }
 
     /// <summary>Makes the delivery billable again when the invoice raised from it is cancelled or voided.</summary>

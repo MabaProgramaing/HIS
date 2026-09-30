@@ -37,6 +37,7 @@ export const appRoutes: Route[] = [
       { path: 'quotations', loadComponent: () => import('./sales-orders/quotation-list.page').then((m) => m.QuotationListPage) },
       { path: 'sales-orders', loadComponent: () => import('./sales-orders/sales-order-list.page').then((m) => m.SalesOrderListPage) },
       { path: 'delivery-notes', loadComponent: () => import('./sales-orders/delivery-note-list.page').then((m) => m.DeliveryNoteListPage) },
+      { path: 'sales-returns', loadComponent: () => import('./sales-returns/sales-return-list.page').then((m) => m.SalesReturnListPage) },
       { path: 'sales-invoices', loadComponent: () => import('./sales-invoices/sales-invoice-list.page').then((m) => m.SalesInvoiceListPage) },
       { path: 'suppliers', loadComponent: () => import('./suppliers/supplier-list.page').then((m) => m.SupplierListPage) },
       { path: 'purchase-invoices', loadComponent: () => import('./purchase-invoices/purchase-invoice-list.page').then((m) => m.PurchaseInvoiceListPage) },
