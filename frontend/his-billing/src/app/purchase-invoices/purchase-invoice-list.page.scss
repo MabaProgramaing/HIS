@@ -69,6 +69,25 @@
   color: var(--gl-color-text-muted);
 }
 
+.pinv-page__toggle-col {
+  width: 3rem;
+}
+
+.pinv-page__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.pinv-page__discount-source {
+  display: block;
+  color: var(--gl-color-text-muted);
+}
+
+.pinv-page__lines,
 .pinv-page__debit-notes {
   width: 100%;
   border-collapse: collapse;
@@ -87,4 +106,22 @@
   display: flex;
   align-items: center;
   gap: var(--gl-space-2);
+}
+
+.pinv-page__override-detail {
+  margin: 0 0 var(--gl-space-3);
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.pinv-page__override-note {
+  margin: var(--gl-space-2) 0 var(--gl-space-3);
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.pinv-page__hint {
+  font-size: var(--gl-font-size-xs, 0.75rem);
+  font-weight: 400;
+  color: var(--gl-color-text-muted);
 }

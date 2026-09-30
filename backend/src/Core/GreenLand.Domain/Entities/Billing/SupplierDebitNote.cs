@@ -21,6 +21,12 @@ public sealed class SupplierDebitNote : AuditableEntity
 
     public decimal Amount { get; private set; }
 
+    /// <summary>The part of <see cref="Amount"/> that is tax taken back off the invoice (spec §11) -- the
+    /// rest reverses revenue/expense. Zero for notes issued before tax was reversed.</summary>
+    public decimal TaxAmount { get; private set; }
+
+    public decimal NetAmount => Amount - TaxAmount;
+
     public Guid JournalEntryId { get; private set; }
 
     public SupplierDebitNoteStatus Status { get; private set; }
@@ -37,7 +43,8 @@ public sealed class SupplierDebitNote : AuditableEntity
         DateOnly debitNoteDate,
         Guid journalEntryId,
         decimal amount,
-        string? description = null)
+        string? description = null,
+        decimal taxAmount = 0m)
     {
         ArgumentNullException.ThrowIfNull(numberFactory);
 
@@ -56,6 +63,9 @@ public sealed class SupplierDebitNote : AuditableEntity
         if (amount <= 0)
             throw new ArgumentOutOfRangeException(nameof(amount), "Debit note amount must be greater than zero.");
 
+        if (taxAmount < 0 || taxAmount > amount)
+            throw new ArgumentOutOfRangeException(nameof(taxAmount), "Tax must be between zero and the note's amount.");
+
         var debitNote = new SupplierDebitNote
         {
             SupplierId = supplierId,
@@ -64,6 +74,7 @@ public sealed class SupplierDebitNote : AuditableEntity
             DebitNoteDate = debitNoteDate,
             Description = description?.Trim(),
             Amount = amount,
+            TaxAmount = taxAmount,
             JournalEntryId = journalEntryId,
             Status = SupplierDebitNoteStatus.Posted
         };

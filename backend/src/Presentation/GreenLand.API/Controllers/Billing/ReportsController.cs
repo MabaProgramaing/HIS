@@ -6,7 +6,9 @@ using GreenLand.Application.Features.Billing.Reports.Queries.GetArReconciliation
 using GreenLand.Application.Features.Billing.Reports.Queries.GetBalanceSheet;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetCashFlowStatement;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetCashForecast;
+using GreenLand.Application.Features.Billing.Reports.Queries.GetFixedAssetReconciliation;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetIncomeStatement;
+using GreenLand.Application.Features.Billing.Reports.Queries.GetReconciliationCenter;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetStatementOfChangesInEquity;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetTrialBalance;
 using MediatR;
@@ -112,6 +114,27 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     public async Task<IActionResult> ApReconciliation(CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetApReconciliationQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Mirrors <see cref="ArReconciliation"/> for Fixed Assets: the register's own total
+    /// (acquisition cost, and separately accumulated depreciation plus impairment) vs. each account's
+    /// own cumulative GL balance.</summary>
+    [HttpGet("fixed-asset-reconciliation")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> FixedAssetReconciliation(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetFixedAssetReconciliationQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Spec §115 Financial Reconciliation Center: AR, AP, Tax, and Fixed Asset reconciliation
+    /// plus the global Bank unreconciled figure, combined into one dashboard call.</summary>
+    [HttpGet("reconciliation-center")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ReconciliationCenter(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetReconciliationCenterQuery(), cancellationToken);
         return result.ToActionResult(this);
     }
 

@@ -14,6 +14,37 @@ public class ItemCostStateTests
         ItemCostState.Create(Guid.NewGuid(), Guid.NewGuid(), "JOD");
 
     [Fact]
+    public void CostPostedEvent_CarriesTheTransactionTypeAndReasonThatCausedIt()
+    {
+        var state = NewState();
+        state.ReceiveAt(10m, 2m, InventoryTransactionType.Receipt);
+        state.IssueAt(4m, InventoryTransactionType.DisposalOut, "EXPIRED");
+        state.AbsorbAt(1m, 2m, InventoryTransactionType.PositiveAdjustment);
+
+        var events = state.DomainEvents
+            .OfType<GreenLand.Domain.Events.Inventory.InventoryCostPostedDomainEvent>().ToList();
+
+        Assert.Equal(3, events.Count);
+        Assert.Equal(InventoryTransactionType.Receipt, events[0].TransactionType);
+        Assert.Equal(InventoryTransactionType.DisposalOut, events[1].TransactionType);
+        Assert.Equal("EXPIRED", events[1].ReasonCode);
+        Assert.Equal(InventoryTransactionType.PositiveAdjustment, events[2].TransactionType);
+    }
+
+    [Fact]
+    public void CostPostedEvent_TypeIsOptional_ForCallersThatDoNotKnowIt()
+    {
+        var state = NewState();
+        state.ReceiveAt(10m, 2m);
+
+        var posted = Assert.Single(state.DomainEvents
+            .OfType<GreenLand.Domain.Events.Inventory.InventoryCostPostedDomainEvent>());
+
+        Assert.Null(posted.TransactionType);
+        Assert.Null(posted.ReasonCode);
+    }
+
+    [Fact]
     public void Create_StartsEmptyRatherThanAtZeroCost()
     {
         var state = NewState();

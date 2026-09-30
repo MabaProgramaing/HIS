@@ -631,16 +631,25 @@ public static class InventoryIntegrationEnvelopes
 
     private static IntegrationEvent Build(InventoryCostPostedDomainEvent e, ICorrelationContext correlation, ICurrentUserService currentUser)
     {
-        return Envelope.Build(InventoryEventTypes.InventoryCostPosted, "Item", e.ItemId, e.OccurredOn,
-                new Dictionary<string, string>
-                {
-                    ["warehouseId"] = e.WarehouseId.ToString(),
-                    ["quantity"] = e.Quantity.ToString(CultureInfo.InvariantCulture),
-                    ["unitCost"] = e.UnitCost.ToString(CultureInfo.InvariantCulture),
-                    ["resultingAverageUnitCost"] = e.ResultingAverageUnitCost.ToString(CultureInfo.InvariantCulture),
-                    ["direction"] = e.Direction.ToString(),
-                    ["currencyCode"] = e.CurrencyCode,
-                },
+        var payload = new Dictionary<string, string>
+        {
+            ["warehouseId"] = e.WarehouseId.ToString(),
+            ["quantity"] = e.Quantity.ToString(CultureInfo.InvariantCulture),
+            ["unitCost"] = e.UnitCost.ToString(CultureInfo.InvariantCulture),
+            ["resultingAverageUnitCost"] = e.ResultingAverageUnitCost.ToString(CultureInfo.InvariantCulture),
+            ["direction"] = e.Direction.ToString(),
+            ["currencyCode"] = e.CurrencyCode,
+        };
+
+        // InventoryCostToJournalHandler cannot tell consumption from a write-off, a count loss, a receipt
+        // void or a transfer leg without these, and books each to a different account.
+        if (e.TransactionType is { } transactionType)
+            payload["transactionType"] = transactionType.ToString();
+
+        if (!string.IsNullOrWhiteSpace(e.ReasonCode))
+            payload["reasonCode"] = e.ReasonCode;
+
+        return Envelope.Build(InventoryEventTypes.InventoryCostPosted, "Item", e.ItemId, e.OccurredOn, payload,
                 correlation, currentUser);
     }
 

@@ -14,6 +14,7 @@ public sealed class DepreciationEntryConfiguration : IEntityTypeConfiguration<De
 
         builder.Property(e => e.PeriodEndDate).IsRequired();
         builder.Property(e => e.Amount).HasPrecision(18, 4).IsRequired();
+        builder.Property(e => e.Units).HasPrecision(18, 4);
 
         builder.Property(e => e.CreatedAt).IsRequired();
         builder.Property(e => e.RowVersion).IsConcurrencyToken();

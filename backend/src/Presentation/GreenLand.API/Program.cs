@@ -1,3 +1,4 @@
+using GreenLand.API.Authentication;
 using System.Net;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
@@ -76,6 +77,33 @@ try
     builder.Services.AddPersistence(builder.Configuration);
     builder.Services.AddInfrastructure(builder.Configuration);
     builder.Services.AddIdentity(builder.Configuration, builder.Environment.EnvironmentName);
+    builder.Services.AddApiKeyAuthentication();
+    builder.Services.AddSingleton(TimeProvider.System);
+    builder.Services.AddSingleton<GreenLand.API.Middleware.ApiKeyRateLimiter>();
+
+    // Outbound webhooks (spec §98). The signing key comes from configuration; with none set the feature stays off
+    // rather than signing with a default anyone could guess.
+    builder.Services.Configure<GreenLand.Application.Features.Integrations.Webhooks.WebhookOptions>(
+        builder.Configuration.GetSection(GreenLand.Application.Features.Integrations.Webhooks.WebhookOptions.SectionName));
+
+    builder.Services.AddHttpClient(GreenLand.API.Services.HttpWebhookSender.ClientName)
+        .ConfigurePrimaryHttpMessageHandler(serviceProvider =>
+        {
+            var allowLocalTargets = serviceProvider
+                .GetRequiredService<Microsoft.Extensions.Options.IOptions<GreenLand.Application.Features.Integrations.Webhooks.WebhookOptions>>()
+                .Value.AllowLocalTargets;
+
+            return new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                UseProxy = false,
+                ConnectTimeout = TimeSpan.FromSeconds(10),
+                ConnectCallback = (context, cancellationToken) =>
+                    GreenLand.API.Services.HttpWebhookSender.ConnectAsync(context, allowLocalTargets, cancellationToken),
+            };
+        });
+
+    builder.Services.AddTransient<GreenLand.Application.Features.Integrations.Webhooks.IWebhookSender, GreenLand.API.Services.HttpWebhookSender>();
 
     builder.Services.AddControllers(options =>
         {
@@ -119,7 +147,9 @@ try
         // where the deploy already looks -- a check nothing queries is a check nobody is kept honest by.
         .AddCheck<GreenLand.Application.Common.HealthChecks.ReservationExpiryHeartbeatHealthCheck>("reservation-expiry-sweep", tags: ["ready"])
         .AddCheck<GreenLand.Application.Common.HealthChecks.FirstDoseSweepHeartbeatHealthCheck>("first-dose-sweep", tags: ["ready"])
-        .AddCheck<GreenLand.Application.Common.HealthChecks.StockExpiryHeartbeatHealthCheck>("stock-expiry-sweep", tags: ["ready"]);
+        .AddCheck<GreenLand.Application.Common.HealthChecks.StockExpiryHeartbeatHealthCheck>("stock-expiry-sweep", tags: ["ready"])
+        .AddCheck<GreenLand.Application.Common.HealthChecks.WebhookDeliveryHeartbeatHealthCheck>(
+            GreenLand.Application.Common.HealthChecks.WebhookDeliveryHeartbeatHealthCheck.JobName, tags: ["ready"]);
 
     builder.Services.AddResponseCompression(options =>
     {
@@ -186,6 +216,8 @@ try
     builder.Services.AddHostedService<GreenLand.API.Services.WorkflowEmailHostedService>();
 
     builder.Services.AddHostedService<GreenLand.API.Services.OutboxDispatcherHostedService>();
+
+    builder.Services.AddHostedService<GreenLand.API.Services.WebhookDeliveryHostedService>();
 
     builder.Services.AddHostedService<GreenLand.API.Services.ReservationExpiryHostedService>();
     builder.Services.AddHostedService<GreenLand.API.Services.FirstDoseSweepHostedService>();
@@ -283,6 +315,18 @@ try
         // Notification Engine scan jobs (spec §102) -- daily is the right cadence for expiry-horizon scans.
         recurringJobManager.AddOrUpdate<CredentialExpiryNotificationJob>(
             "hr-credential-expiry-notifications", job => job.RunAsync(CancellationToken.None), Cron.Daily());
+        // Billing notification engine (spec §100-101): early morning, so the day's alerts are in the inbox when people arrive.
+        recurringJobManager.AddOrUpdate<GreenLand.Application.Features.Billing.Notifications.BillingNotificationJob>(
+            "billing-notifications", job => job.RunAsync(CancellationToken.None), Cron.Daily(6));
+        // Recurring journals (spec §82, §177): before the working day, so the day's rent/subscription entries are waiting
+        // for review. Safe to re-run -- each occurrence is generated once (spec §164).
+        recurringJobManager.AddOrUpdate<GreenLand.Application.Features.Billing.RecurringJournals.RecurringJournalJob>(
+            "billing-recurring-journals", job => job.RunAsync(CancellationToken.None), Cron.Daily(2));
+
+        // Webhook delivery-history cleanup (spec §98): keeps the table bounded once a delivery is old enough that
+        // nobody would still be looking at it.
+        recurringJobManager.AddOrUpdate<GreenLand.Application.Features.Integrations.Webhooks.WebhookDeliveryCleanupJob>(
+            "webhook-delivery-cleanup", job => job.RunAsync(CancellationToken.None), Cron.Daily(7));
         recurringJobManager.AddOrUpdate<ContractExpiryNotificationJob>(
             "hr-contract-expiry-notifications", job => job.RunAsync(CancellationToken.None), Cron.Daily());
         recurringJobManager.AddOrUpdate<ProbationEndingNotificationJob>(
@@ -360,6 +404,8 @@ try
     app.UseRateLimiter();
 
     app.UseAuthentication();
+    app.UseMiddleware<GreenLand.API.Middleware.ApiKeyContainmentMiddleware>();
+    app.UseMiddleware<GreenLand.API.Middleware.ApiKeyRateLimitMiddleware>();
     app.UseAuthorization();
 
     if (app.Environment.IsDevelopment())

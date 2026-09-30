@@ -20,7 +20,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace GreenLand.API.Controllers.Billing;
 
 /// <summary>
-/// Manages fixed assets and their straight-line depreciation (spec §36-38). Creation posts no
+/// Manages fixed assets and their depreciation -- straight-line, declining balance, double declining and units of production (spec §36-38). Creation posts no
 /// Journal Entry -- acquisition is assumed already recorded elsewhere; <see cref="RunDepreciation"/>
 /// and <see cref="Dispose"/> are the events that post real GL movement.
 /// </summary>
@@ -69,11 +69,11 @@ public sealed class FixedAssetsController(ISender sender) : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     public async Task<IActionResult> RunDepreciation(Guid id, [FromBody] RunDepreciationRequest request, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new RunDepreciationCommand(id, request.FiscalPeriodId, request.PeriodEndDate), cancellationToken);
+        var result = await sender.Send(new RunDepreciationCommand(id, request.FiscalPeriodId, request.PeriodEndDate, request.UnitsProduced), cancellationToken);
         return result.IsSuccess ? Ok(new { journalEntryId = result.Value }) : result.ToActionResult(this);
     }
 
-    public sealed record RunDepreciationRequest(Guid FiscalPeriodId, DateOnly PeriodEndDate);
+    public sealed record RunDepreciationRequest(Guid FiscalPeriodId, DateOnly PeriodEndDate, decimal? UnitsProduced = null);
 
     /// <summary>Writes the asset off the books. Posts Dr Accumulated Depreciation (if any), Dr the
     /// caller-chosen Loss on Disposal account for the remaining net book value (if any), Cr the

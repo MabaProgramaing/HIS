@@ -1,14 +1,17 @@
 using GreenLand.Domain.Common;
+using GreenLand.Domain.Events.Billing;
 
 namespace GreenLand.Domain.Entities.Billing;
 
-/// <summary>An AR sales invoice (spec §16). Posting one is an application-layer orchestration --
-/// this aggregate doesn't build its own <see cref="JournalEntry"/> (that would blur the aggregate
-/// boundary); it only records the resulting entry's id once the application layer has created and
-/// posted it, mirroring how <see cref="JournalEntry.CreateReversal"/> is orchestrated externally
-/// too. Only a single receivable/revenue line pair is supported so far -- no line items, no tax,
-/// no multi-currency (spec §39 Tax Engine, §42 Discount Engine are not built). <see cref="Balance"/>
-/// can be reduced two ways: cash received (<see cref="ApplyPayment"/>) or a non-cash Customer
+/// <summary>An AR sales invoice (spec §16): a header plus one or more <see cref="SalesInvoiceLine"/>s,
+/// each with its own quantity, price, discount, revenue account and tax. The header totals are kept in
+/// step with the lines by <see cref="AddLine"/> and stored, so aging, credit-limit and reconciliation
+/// queries keep reading <see cref="Amount"/> (the grand total) straight from the table. Posting is an
+/// application-layer orchestration -- this aggregate doesn't build its own <see cref="JournalEntry"/>
+/// (that would blur the aggregate boundary); it only records the resulting entry's id once the
+/// application layer has created and posted it, mirroring how <see cref="JournalEntry.CreateReversal"/>
+/// is orchestrated externally too. Single-currency: every amount is in the base currency.
+/// <see cref="Balance"/> can be reduced two ways: cash received (<see cref="ApplyPayment"/>) or a non-cash Customer
 /// Credit Note (<see cref="ApplyCreditNote"/>, spec §10) -- tracked in separate fields since only
 /// one of them represents money actually entering the business, even though both equally reduce
 /// what the customer still owes.</summary>
@@ -26,9 +29,36 @@ public sealed class SalesInvoice : AuditableEntity
 
     public Guid ReceivableAccountId { get; private set; }
 
+    /// <summary>The revenue account a line uses when it doesn't name its own, and the one a Customer
+    /// Credit Note debits.</summary>
     public Guid RevenueAccountId { get; private set; }
 
+    /// <summary>Where output tax is credited. Required before any taxed line can be added.</summary>
+    public Guid? TaxAccountId { get; private set; }
+
+    /// <summary>The contract the sale is made under, which makes its contract discounts apply (spec §42).</summary>
+    public Guid? ContractId { get; private set; }
+
+    /// <summary>A discount picked for the whole invoice (e.g. a coupon) -- or <see cref="HeaderDiscountType"/>
+    /// for a manual one, never both. Either feeds the Invoice stage of the calculation order.</summary>
+    public Guid? DiscountRuleSetId { get; private set; }
+
+    public InvoiceDiscountType? HeaderDiscountType { get; private set; }
+
+    public decimal HeaderDiscountValue { get; private set; }
+
+    /// <summary>Sum of every line's quantity x unit price, before discount.</summary>
+    public decimal Subtotal { get; private set; }
+
+    public decimal DiscountTotal { get; private set; }
+
+    public decimal TaxTotal { get; private set; }
+
+    /// <summary>The grand total: <see cref="Subtotal"/> - <see cref="DiscountTotal"/> + <see cref="TaxTotal"/>.
+    /// Kept under its original name because every payment, credit-note and report path reads it.</summary>
     public decimal Amount { get; private set; }
+
+    public decimal NetTotal => Subtotal - DiscountTotal;
 
     public SalesInvoiceStatus Status { get; private set; }
 
@@ -49,6 +79,17 @@ public sealed class SalesInvoice : AuditableEntity
     /// usually gets decided after the fact, not at creation time.</summary>
     public Guid? SalespersonId { get; private set; }
 
+    /// <summary>The Sales Order this invoice bills, when it was raised from one (spec §16, §187) -- directly
+    /// for services, or through <see cref="DeliveryNoteId"/> for delivered goods. Kept so cancelling or
+    /// voiding the invoice can hand the quantities back to the order for invoicing again.</summary>
+    public Guid? SalesOrderId { get; private set; }
+
+    public Guid? DeliveryNoteId { get; private set; }
+
+    private readonly List<SalesInvoiceLine> _lines = [];
+
+    public IReadOnlyCollection<SalesInvoiceLine> Lines => _lines.AsReadOnly();
+
     private SalesInvoice()
     {
     }
@@ -60,13 +101,17 @@ public sealed class SalesInvoice : AuditableEntity
         DateOnly invoiceDate,
         Guid receivableAccountId,
         Guid revenueAccountId,
-        decimal amount,
-        string? description = null)
+        Guid? taxAccountId = null,
+        string? description = null,
+        Guid? contractId = null)
     {
         ArgumentNullException.ThrowIfNull(numberFactory);
 
         if (customerId == Guid.Empty)
             throw new ArgumentException("Customer is required.", nameof(customerId));
+
+        if (contractId == Guid.Empty)
+            throw new ArgumentException("Contract cannot be an empty id.", nameof(contractId));
 
         if (fiscalPeriodId == Guid.Empty)
             throw new ArgumentException("Fiscal period is required.", nameof(fiscalPeriodId));
@@ -74,8 +119,8 @@ public sealed class SalesInvoice : AuditableEntity
         if (receivableAccountId == Guid.Empty || revenueAccountId == Guid.Empty)
             throw new ArgumentException("Receivable and revenue accounts are required.", nameof(receivableAccountId));
 
-        if (amount <= 0)
-            throw new ArgumentOutOfRangeException(nameof(amount), "Invoice amount must be greater than zero.");
+        if (taxAccountId == Guid.Empty)
+            throw new ArgumentException("Tax account cannot be an empty id.", nameof(taxAccountId));
 
         var invoice = new SalesInvoice
         {
@@ -85,7 +130,8 @@ public sealed class SalesInvoice : AuditableEntity
             Description = description?.Trim(),
             ReceivableAccountId = receivableAccountId,
             RevenueAccountId = revenueAccountId,
-            Amount = amount,
+            TaxAccountId = taxAccountId,
+            ContractId = contractId,
             Status = SalesInvoiceStatus.Draft
         };
 
@@ -99,6 +145,67 @@ public sealed class SalesInvoice : AuditableEntity
         return invoice;
     }
 
+    /// <summary>Records the order (and delivery) this draft bills. Only before its lines are set, since
+    /// the lines are what carry the order's quantities over.</summary>
+    public void RaiseFrom(Guid salesOrderId, Guid? deliveryNoteId)
+    {
+        if (salesOrderId == Guid.Empty)
+            throw new ArgumentException("Sales order is required.", nameof(salesOrderId));
+
+        if (deliveryNoteId == Guid.Empty)
+            throw new ArgumentException("Delivery note cannot be an empty id.", nameof(deliveryNoteId));
+
+        if (Status != SalesInvoiceStatus.Draft || _lines.Count > 0)
+            throw new InvalidOperationException("An invoice's source order can only be set on a new draft, before its lines.");
+
+        SalesOrderId = salesOrderId;
+        DeliveryNoteId = deliveryNoteId;
+    }
+
+    /// <summary>The parties and date discounts are matched against. The customer's group is not part of
+    /// the invoice, so the caller supplies it.</summary>
+    public DiscountParty DiscountPartyFor(Guid? customerGroupId) =>
+        new(DiscountDirection.Sales, InvoiceDate, CustomerId, customerGroupId, ContractId: ContractId);
+
+    /// <summary>Prices every line at once through the Discount Engine (<see cref="InvoicePricing"/>) and
+    /// fixes the totals. All at once because an invoice-level discount is shared across the lines, so no
+    /// line's amounts are final until every line is known -- and only once, because a Draft is replaced by
+    /// cancelling it, never edited.</summary>
+    public IReadOnlyList<SalesInvoiceLine> SetLines(IReadOnlyList<InvoiceLineDraft> lines, InvoiceDiscountTerms? discounts = null)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+
+        if (Status != SalesInvoiceStatus.Draft)
+            throw new InvalidOperationException($"Lines can only be set while the invoice is in Draft status (current: {Status}).");
+
+        if (_lines.Count > 0)
+            throw new InvalidOperationException("The invoice already has its lines -- cancel it and create a new one to change them.");
+
+        if (lines.Any(l => l.Tax is not null) && TaxAccountId is null)
+            throw new InvalidOperationException("A taxed line needs the invoice to have a tax account to credit the tax to.");
+
+        discounts ??= InvoiceDiscountTerms.None;
+        var pricing = InvoicePricing.Calculate(lines, DiscountPartyFor(discounts.CustomerGroupId), discounts);
+
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var line = SalesInvoiceLine.Create(i + 1, lines[i], lines[i].AccountId ?? RevenueAccountId, pricing[i]);
+            line.AssignToInvoice(Id);
+            _lines.Add(line);
+        }
+
+        DiscountRuleSetId = discounts.DiscountRuleSet?.Id;
+        HeaderDiscountType = discounts.DiscountType;
+        HeaderDiscountValue = discounts.DiscountValue;
+
+        Subtotal = _lines.Sum(l => l.GrossAmount);
+        DiscountTotal = _lines.Sum(l => l.DiscountAmount);
+        TaxTotal = _lines.Sum(l => l.TaxAmount);
+        Amount = Subtotal - DiscountTotal + TaxTotal;
+
+        return Lines.ToList();
+    }
+
     /// <summary>Retags which salesperson this invoice's revenue is attributed to -- reversible and
     /// unrestricted by <see cref="Status"/>, the same freedom <c>Account.Reclassify</c> allows for
     /// its own after-the-fact dimension.</summary>
@@ -109,8 +216,13 @@ public sealed class SalesInvoice : AuditableEntity
         if (Status != SalesInvoiceStatus.Draft)
             throw new InvalidOperationException($"Cannot post an invoice in {Status} status.");
 
+        if (_lines.Count == 0)
+            throw new InvalidOperationException("Cannot post an invoice with no lines.");
+
         Status = SalesInvoiceStatus.Posted;
         JournalEntryId = journalEntryId;
+
+        AddDomainEvent(new SalesInvoicePostedDomainEvent(Id, Number, CustomerId, Amount, InvoiceDate));
     }
 
     public void MarkVoided(Guid reversalJournalEntryId)
@@ -147,6 +259,7 @@ public sealed class SalesInvoice : AuditableEntity
 
         AmountPaid += amount;
         Status = Balance == 0 ? SalesInvoiceStatus.Paid : SalesInvoiceStatus.PartiallyPaid;
+        RaisePaidIfSettled();
     }
 
     /// <summary>Reduces <see cref="Balance"/> the same way <see cref="ApplyPayment"/> does, but for
@@ -170,6 +283,13 @@ public sealed class SalesInvoice : AuditableEntity
 
         AmountCredited += amount;
         Status = Balance == 0 ? SalesInvoiceStatus.Paid : SalesInvoiceStatus.PartiallyPaid;
+        RaisePaidIfSettled();
+    }
+
+    private void RaisePaidIfSettled()
+    {
+        if (Status == SalesInvoiceStatus.Paid)
+            AddDomainEvent(new SalesInvoicePaidDomainEvent(Id, Number, CustomerId, Amount));
     }
 
     /// <summary>The inverse of <see cref="ApplyPayment"/>, used when a <see cref="CustomerPayment"/>

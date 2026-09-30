@@ -20,9 +20,9 @@ public class ListPurchaseInvoicesQueryHandlerTests : IDisposable
         // Full GUID as the number suffix -- Version 7 GUIDs are time-ordered, so their *first* hex
         // chars (not last) collide when two are created within the same millisecond, which the AR
         // equivalent of this test hit with a naive [..8] slice. Avoided here from the start.
-        var earlierInvoice = PurchaseInvoice.Create(
+        var earlierInvoice = TestInvoices.Purchase(
             id => $"PINV-{id:N}", supplierA.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 5), payable.Id, expense.Id, 100m);
-        var laterInvoice = PurchaseInvoice.Create(
+        var laterInvoice = TestInvoices.Purchase(
             id => $"PINV-{id:N}", supplierB.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 20), payable.Id, expense.Id, 200m);
 
         _fixture.DbContext.BillingSuppliers.AddRange(supplierA, supplierB);

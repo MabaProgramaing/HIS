@@ -17,11 +17,15 @@ public sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         builder.Property(c => c.Email).HasMaxLength(256);
         builder.Property(c => c.CreditLimit).HasPrecision(18, 4).IsRequired();
         builder.Property(c => c.PaymentTermsDays).IsRequired();
+        builder.Property(c => c.CreditAction).HasConversion<string>().HasMaxLength(24);
         builder.Property(c => c.IsActive).IsRequired();
 
         builder.Property(c => c.CreatedAt).IsRequired();
         builder.Property(c => c.RowVersion).IsConcurrencyToken();
 
+        builder.HasOne<CustomerGroup>().WithMany().HasForeignKey(c => c.CustomerGroupId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(c => c.Code).IsUnique();
+        builder.HasIndex(c => c.CustomerGroupId);
     }
 }

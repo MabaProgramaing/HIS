@@ -28,7 +28,7 @@ public sealed class VoidGoodsReceiptCommandHandler(
     IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IInventoryConcurrencyLock concurrencyLock)
     : IRequestHandler<VoidGoodsReceiptCommand, Result>
 {
-    private const string ReasonCode = "GOODS_RECEIPT_VOID";
+    private const string ReasonCode = InventoryReasonCodes.GoodsReceiptVoid;
 
     public async Task<Result> Handle(VoidGoodsReceiptCommand request, CancellationToken cancellationToken)
     {
@@ -41,6 +41,14 @@ public sealed class VoidGoodsReceiptCommandHandler(
 
         if (goodsReceipt.Status is GoodsReceiptStatus.Voided)
             return Result.Failure(Error.Conflict("GoodsReceipt.NotVoidable", "This goods receipt has already been voided."));
+
+        // A void takes the stock back out at the supplier price the receipt brought it in at. Once landed
+        // cost has been capitalised on top, that would strand the landed part in stock value and leave its
+        // accrual with nothing behind it -- so the receipt is no longer voidable; return the goods instead.
+        if (goodsReceipt.Lines.Any(l => l.LandedCostPerUnit > 0))
+            return Result.Failure(Error.Conflict(
+                "GoodsReceipt.HasLandedCost",
+                "Landed cost has been allocated to this goods receipt, so it can no longer be voided. Record a supplier return instead."));
 
         var purchaseOrder = await dbContext.PurchaseOrders
             .Include(p => p.Lines)
@@ -168,7 +176,11 @@ public sealed class VoidGoodsReceiptCommandHandler(
 
             await unitOfWork.Repository<InventoryTransaction>().AddAsync(transaction, cancellationToken);
             await StockBalanceProjector.ApplyAsync(dbContext, transaction, cancellationToken);
-            await InventoryCostProjector.ApplyAsync(dbContext, transaction, cancellationToken);
+            // Taken back at what this receipt added, not at whatever the running average has become:
+            // the general ledger accrued exactly that amount against goods-received-not-invoiced and
+            // needs exactly that amount reversed.
+            await InventoryCostProjector.ApplyAsync(
+                dbContext, transaction, cancellationToken, line.UnitCost is > 0m ? line.UnitCost : null);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

@@ -49,9 +49,18 @@ public sealed class JournalEntryConfiguration : IEntityTypeConfiguration<Journal
         // So what is unique is "at most one ORIGINAL posting per source", which is the rule that actually
         // stops a double post. Reversals are counted by their own ReversalOfJournalEntryId, and an entry
         // can be reversed once because ReversedByJournalEntryId is set on the original.
+        //
+        // SCOPED TO THE INVENTORY SOURCE, because that is the only source reference that is an idempotency
+        // key. Everywhere else the reference names the business DOCUMENT a posting is about, and a document
+        // is legitimately posted against more than once: a second partial payment on the same invoice
+        // (CustomerPayment -> SalesInvoiceId), a second credit note against it (CustomerCreditNote ->
+        // invoice), a second partial refund of a payment, every generation of a recurring journal
+        // (RecurringJournal -> template). Unscoped, each of those was refused by this index -- the first
+        // installment posted and the second threw. "inventory" is InventoryPostingSource.SourceType; it is
+        // spelled here because Persistence does not reference the Application layer.
         builder.HasIndex(e => new { e.SourceType, e.SourceId })
             .IsUnique()
-            .HasFilter("\"SourceType\" IS NOT NULL AND \"ReversalOfJournalEntryId\" IS NULL");
+            .HasFilter("\"SourceType\" = 'inventory' AND \"ReversalOfJournalEntryId\" IS NULL");
 
         builder.HasMany(e => e.Lines)
             .WithOne()

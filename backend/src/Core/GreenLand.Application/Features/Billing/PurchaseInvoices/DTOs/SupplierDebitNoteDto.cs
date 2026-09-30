@@ -11,4 +11,5 @@ public sealed record SupplierDebitNoteDto(
     string? Description,
     decimal Amount,
     SupplierDebitNoteStatus Status,
-    Guid JournalEntryId);
+    Guid JournalEntryId,
+    decimal TaxAmount);

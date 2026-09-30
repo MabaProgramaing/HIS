@@ -21,6 +21,13 @@ public sealed class RecordSupplierPaymentCommandHandler(IApplicationDbContext db
         if (!supplier.IsActive)
             return Result.Failure<Guid>(Error.Validation("SupplierPayment.InactiveSupplier", "The specified supplier is deactivated."));
 
+        if (supplier.ProcurementStatus != SupplierProcurementStatus.Approved)
+        {
+            return Result.Failure<Guid>(Error.Validation(
+                "SupplierPayment.SupplierNotApproved",
+                $"Supplier '{supplier.Code}' is {supplier.ProcurementStatus}: {supplier.ProcurementStatusReason}"));
+        }
+
         var cashAccount = await dbContext.Accounts.AsNoTracking()
             .FirstOrDefaultAsync(a => a.Id == request.CashAccountId, cancellationToken);
 
@@ -80,6 +87,23 @@ public sealed class RecordSupplierPaymentCommandHandler(IApplicationDbContext db
             sourceType: "SupplierPayment",
             sourceId: request.Allocations.Count == 1 ? request.Allocations[0].PurchaseInvoiceId : null);
 
+        // The same external reference cannot be recorded twice for the same supplier (spec §102 duplicate payment).
+        // Only a live payment counts: a cancelled one was undone, so its reference is free to reuse.
+        if (GreenLand.Domain.Common.ExternalReferenceKey.Normalize(request.PaymentReference) is { } referenceKey)
+        {
+            var existing = await dbContext.SupplierPayments.AsNoTracking()
+                .Where(p => p.SupplierId == request.SupplierId && p.PaymentReferenceKey == referenceKey && p.Status != SupplierPaymentStatus.Cancelled)
+                .Select(p => p.Number)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (existing is not null)
+            {
+                return Result.Failure<Guid>(Error.Conflict(
+                    "SupplierPayment.DuplicatePaymentReference",
+                    $"Reference '{request.PaymentReference!.Trim()}' is already recorded as {existing}."));
+            }
+        }
+
         SupplierPayment payment;
 
         try
@@ -100,7 +124,7 @@ public sealed class RecordSupplierPaymentCommandHandler(IApplicationDbContext db
             payment = SupplierPayment.Create(
                 id => $"PMT-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
                 request.SupplierId, request.FiscalPeriodId, request.PaymentDate,
-                request.CashAccountId, journalEntry.Id, request.Description);
+                request.CashAccountId, journalEntry.Id, request.Description, paymentReference: request.PaymentReference);
 
             foreach (var allocation in request.Allocations)
             {

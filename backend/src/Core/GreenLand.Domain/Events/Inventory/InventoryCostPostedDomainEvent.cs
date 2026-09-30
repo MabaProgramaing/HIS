@@ -15,7 +15,9 @@ public sealed class InventoryCostPostedDomainEvent(
     decimal unitCost,
     decimal resultingAverageUnitCost,
     string currencyCode,
-    InventoryCostDirection direction)
+    InventoryCostDirection direction,
+    InventoryTransactionType? transactionType = null,
+    string? reasonCode = null)
     : IDomainEvent
 {
     public Guid ItemId { get; } = itemId;
@@ -37,6 +39,16 @@ public sealed class InventoryCostPostedDomainEvent(
     public decimal ResultingAverageUnitCost { get; } = resultingAverageUnitCost;
 
     public string CurrencyCode { get; } = currencyCode;
+
+    /// <summary>
+    /// The ledger row type that moved the value. Direction alone cannot say whether an outbound
+    /// movement was consumption, a write-off, a count loss or one leg of an internal transfer, and
+    /// finance books each of those differently. Null on events raised before this was carried.
+    /// </summary>
+    public InventoryTransactionType? TransactionType { get; } = transactionType;
+
+    /// <summary>The ledger row's reason code, where one was given (e.g. a receipt void).</summary>
+    public string? ReasonCode { get; } = reasonCode;
 
     public DateTimeOffset OccurredOn { get; } = DateTimeOffset.UtcNow;
 }

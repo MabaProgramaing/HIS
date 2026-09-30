@@ -19,7 +19,7 @@ public class AssignSalespersonToSalesInvoiceCommandHandlerTests : IDisposable
         var fiscalPeriod = FiscalPeriod.Create(fiscalYear.Id, "January", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31));
         var receivable = Account.Create("1200", "Accounts Receivable", AccountType.Asset, isPostingAccount: true);
         var revenue = Account.Create("4000", "Sales Revenue", AccountType.Revenue, isPostingAccount: true);
-        var invoice = SalesInvoice.Create(
+        var invoice = TestInvoices.Sales(
             id => $"INV-{id:N}"[..8], customer.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 15), receivable.Id, revenue.Id, 500m);
         var salesperson = Salesperson.Create("SP1", "Jane Rep", null, 5m);
         var inactiveSalesperson = Salesperson.Create("SP2", "John Rep", null, 5m);

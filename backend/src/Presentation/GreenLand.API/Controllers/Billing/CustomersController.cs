@@ -1,5 +1,6 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Billing.Customers.Commands.AssignCustomerGroup;
 using GreenLand.Application.Features.Billing.Customers.Commands.CreateCustomer;
 using GreenLand.Application.Features.Billing.Customers.Commands.SetCustomerActive;
 using GreenLand.Application.Features.Billing.Customers.Queries.ListCustomers;
@@ -50,5 +51,18 @@ public sealed class CustomersController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>Puts the customer in a customer group, or out of any with a null group.</summary>
+    [HttpPut("{id:guid}/group")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> AssignGroup(Guid id, [FromBody] AssignGroupRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new AssignCustomerGroupCommand(id, request.CustomerGroupId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     public sealed record SetActiveRequest(bool IsActive);
+
+    public sealed record AssignGroupRequest(Guid? CustomerGroupId);
 }

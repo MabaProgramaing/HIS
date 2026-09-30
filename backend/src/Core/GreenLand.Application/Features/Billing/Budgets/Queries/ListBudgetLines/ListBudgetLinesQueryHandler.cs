@@ -23,6 +23,18 @@ public sealed class ListBudgetLinesQueryHandler(IApplicationDbContext dbContext)
         var costCentersById = await dbContext.BillingCostCenters.AsNoTracking()
             .Where(c => costCenterIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Code, cancellationToken);
 
+        var departmentIds = lines.Where(l => l.DepartmentId is not null).Select(l => l.DepartmentId!.Value).Distinct().ToList();
+        var departmentsById = await dbContext.Departments.AsNoTracking()
+            .Where(d => departmentIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id, d => d.Code, cancellationToken);
+
+        var branchIds = lines.Where(l => l.BranchId is not null).Select(l => l.BranchId!.Value).Distinct().ToList();
+        var branchesById = await dbContext.Branches.AsNoTracking()
+            .Where(b => branchIds.Contains(b.Id)).ToDictionaryAsync(b => b.Id, b => b.Code, cancellationToken);
+
+        var projectIds = lines.Where(l => l.ProjectId is not null).Select(l => l.ProjectId!.Value).Distinct().ToList();
+        var projectsById = await dbContext.Projects.AsNoTracking()
+            .Where(p => projectIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Code, cancellationToken);
+
         var fiscalPeriodIds = lines.Select(l => l.FiscalPeriodId).Distinct().ToList();
         var fiscalPeriodsById = await dbContext.FiscalPeriods.AsNoTracking()
             .Where(p => fiscalPeriodIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, cancellationToken);
@@ -32,8 +44,11 @@ public sealed class ListBudgetLinesQueryHandler(IApplicationDbContext dbContext)
             .ThenBy(l => accountsById[l.AccountId])
             .Select(l => new BudgetLineDto(
                 l.Id, l.BudgetId, l.AccountId, accountsById[l.AccountId],
-                l.CostCenterId, l.CostCenterId is { } id ? costCentersById[id] : null,
-                l.FiscalPeriodId, fiscalPeriodsById[l.FiscalPeriodId], l.BudgetedAmount))
+                l.CostCenterId, l.CostCenterId is { } ccId ? costCentersById[ccId] : null,
+                l.FiscalPeriodId, fiscalPeriodsById[l.FiscalPeriodId], l.BudgetedAmount,
+                l.DepartmentId, l.DepartmentId is { } dId ? departmentsById[dId] : null,
+                l.BranchId, l.BranchId is { } brId ? branchesById[brId] : null,
+                l.ProjectId, l.ProjectId is { } pId ? projectsById[pId] : null))
             .ToList();
 
         return Result.Success<IReadOnlyList<BudgetLineDto>>(dtos);

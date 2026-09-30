@@ -10,7 +10,17 @@ public sealed record CreateJournalEntryLineInput(
     string CurrencyCode,
     string? Description,
     Guid? CostCenterId = null,
-    Guid? ProfitCenterId = null);
+    Guid? ProfitCenterId = null,
+    Guid? CompanyId = null,
+    Guid? BranchId = null,
+    Guid? DepartmentId = null,
+    Guid? ProjectId = null,
+    Guid? BusinessUnitId = null,
+    Guid? EmployeeId = null,
+    Guid? SalesChannelId = null,
+    Guid? RegionId = null,
+    Guid? ContractId = null,
+    Guid? CustomDimensionId = null);
 
 /// <param name="SourceType">What produced this entry, e.g. <c>"inventory"</c> — optional, and null for a
 /// hand-written entry. <c>JournalEntry</c> has carried <c>SourceType</c>/<c>SourceId</c> all along and

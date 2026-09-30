@@ -1,0 +1,89 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/billing-page' as page;
+
+.rj-page {
+  @include page.shell;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.rj-page__header {
+  @include page.page-header;
+}
+
+.rj-page__subtitle {
+  @include page.page-subtitle;
+}
+
+.rj-page__empty {
+  @include page.empty-state;
+}
+
+.rj-page__form {
+  @include layout.form-stack;
+}
+
+.rj-page__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: var(--gl-space-3);
+  align-items: end;
+}
+
+.rj-page__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+}
+
+.rj-page__toggle {
+  @include layout.toggle-label;
+}
+
+.rj-page__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+}
+
+.rj-page__line {
+  display: grid;
+  grid-template-columns: minmax(14rem, 2fr) 8rem 8rem minmax(10rem, 2fr) auto;
+  gap: var(--gl-space-2);
+  align-items: center;
+
+  @media (max-width: 800px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rj-page__actions {
+  @include layout.form-actions;
+
+  align-items: center;
+}
+
+.rj-page__unbalanced {
+  color: var(--gl-color-danger);
+}
+
+.rj-page__detail {
+  display: grid;
+  gap: var(--gl-space-3);
+}
+
+.rj-page__num {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.rj-page__code {
+  @include layout.code-cell;
+}
+
+.rj-page__actions-col {
+  @include layout.actions-col;
+}

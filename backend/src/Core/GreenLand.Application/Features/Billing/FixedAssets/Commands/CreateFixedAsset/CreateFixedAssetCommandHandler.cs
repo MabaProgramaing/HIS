@@ -28,13 +28,43 @@ public sealed class CreateFixedAssetCommandHandler(IUnitOfWork unitOfWork, IAppl
                     "FixedAsset.InvalidAccount", $"Every account must be an active posting account (problem: {(accounts.TryGetValue(accountId, out var found) ? found.Code : accountId.ToString())})."));
         }
 
+        var assetCategoryId = request.AssetCategoryId;
+        var assetClassId = request.AssetClassId;
+
+        if (assetClassId is { } classId)
+        {
+            var assetClass = await dbContext.AssetClasses.AsNoTracking().FirstOrDefaultAsync(c => c.Id == classId, cancellationToken);
+
+            if (assetClass is null || !assetClass.IsActive)
+                return Result.Failure<Guid>(Error.Validation(
+                    "FixedAsset.InvalidAssetClass", $"Asset class must be active (was {(assetClass is null ? "not found" : assetClass.Code)})."));
+
+            if (assetCategoryId is not null && assetCategoryId != assetClass.AssetCategoryId)
+                return Result.Failure<Guid>(Error.Validation(
+                    "FixedAsset.CategoryClassMismatch", "The specified asset class does not belong to the specified asset category."));
+
+            // A class implies its own category -- filling it in here means a class alone is enough,
+            // matching the same convenience PostingRuleResolver's own optional-side fallback gives.
+            assetCategoryId = assetClass.AssetCategoryId;
+        }
+        else if (assetCategoryId is { } categoryId)
+        {
+            var category = await dbContext.AssetCategories.AsNoTracking().FirstOrDefaultAsync(c => c.Id == categoryId, cancellationToken);
+
+            if (category is null || !category.IsActive)
+                return Result.Failure<Guid>(Error.Validation(
+                    "FixedAsset.InvalidAssetCategory", $"Asset category must be active (was {(category is null ? "not found" : category.Code)})."));
+        }
+
         FixedAsset asset;
 
         try
         {
             asset = FixedAsset.Create(
                 request.Code, request.Name, request.AssetAccountId, request.AccumulatedDepreciationAccountId, request.DepreciationExpenseAccountId,
-                request.AcquisitionDate, request.AcquisitionCost, request.ResidualValue, request.UsefulLifeMonths, request.DepreciationStartDate, request.SerialNumber);
+                request.AcquisitionDate, request.AcquisitionCost, request.ResidualValue, request.UsefulLifeMonths, request.DepreciationStartDate, request.SerialNumber,
+                depreciationMethod: request.DepreciationMethod, totalExpectedUnits: request.TotalExpectedUnits,
+                assetCategoryId: assetCategoryId, assetClassId: assetClassId);
         }
         catch (ArgumentException ex)
         {

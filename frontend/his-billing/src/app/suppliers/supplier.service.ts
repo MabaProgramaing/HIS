@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { CreateSupplierRequest, Supplier } from './supplier.models';
+import { CreateSupplierRequest, SetProcurementStatusRequest, Supplier, SupplierInvoiceAccuracy } from './supplier.models';
 
 @Injectable({ providedIn: 'root' })
 export class SupplierService {
@@ -17,5 +17,17 @@ export class SupplierService {
 
   setActive(id: string, isActive: boolean): Observable<void> {
     return this.apiClient.put<void>(`/billing/suppliers/${id}/active`, { isActive });
+  }
+
+  setProcurementStatus(id: string, request: SetProcurementStatusRequest): Observable<void> {
+    return this.apiClient.put<void>(`/billing/suppliers/${id}/procurement-status`, request);
+  }
+
+  setPurchaseLimit(id: string, limit: number | null): Observable<void> {
+    return this.apiClient.put<void>(`/billing/suppliers/${id}/purchase-limit`, { limit });
+  }
+
+  invoiceAccuracy(): Observable<SupplierInvoiceAccuracy[]> {
+    return this.apiClient.get<SupplierInvoiceAccuracy[]>('/billing/suppliers/invoice-accuracy');
   }
 }

@@ -21,9 +21,9 @@ public class ListSupplierDebitNotesQueryHandlerTests : IDisposable
         var payable = Account.Create("2100", "Accounts Payable", AccountType.Liability, isPostingAccount: true);
         var expense = Account.Create("5000", "Operating Expense", AccountType.Expense, isPostingAccount: true);
 
-        var invoice = PurchaseInvoice.Create(id => $"PINV-{id:N}", supplier.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 15), payable.Id, expense.Id, 300m);
+        var invoice = TestInvoices.Purchase(id => $"PINV-{id:N}", supplier.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 15), payable.Id, expense.Id, 300m);
         invoice.MarkPosted(Guid.NewGuid());
-        var otherInvoice = PurchaseInvoice.Create(id => $"PINV-{id:N}", supplier.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 15), payable.Id, expense.Id, 200m);
+        var otherInvoice = TestInvoices.Purchase(id => $"PINV-{id:N}", supplier.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 15), payable.Id, expense.Id, 200m);
         otherInvoice.MarkPosted(Guid.NewGuid());
 
         _fixture.DbContext.Currencies.Add(currency);

@@ -37,16 +37,16 @@ public sealed class GetBudgetVsActualQueryHandler(IApplicationDbContext dbContex
             .ToListAsync(cancellationToken);
 
         var budgetedByKey = budgetLines
-            .GroupBy(l => (l.AccountId, l.CostCenterId))
+            .GroupBy(l => (l.AccountId, l.CostCenterId, l.DepartmentId, l.BranchId, l.ProjectId))
             .ToDictionary(g => g.Key, g => g.Sum(l => l.BudgetedAmount));
 
         var actualLines = await dbContext.JournalEntryLines.AsNoTracking()
             .Where(l => resolution.PostedEntryIds.Contains(l.JournalEntryId))
-            .Select(l => new { l.AccountId, l.CostCenterId, l.BaseCurrencyDebitAmount, l.BaseCurrencyCreditAmount })
+            .Select(l => new { l.AccountId, l.CostCenterId, l.DepartmentId, l.BranchId, l.ProjectId, l.BaseCurrencyDebitAmount, l.BaseCurrencyCreditAmount })
             .ToListAsync(cancellationToken);
 
         var actualByKey = actualLines
-            .GroupBy(l => (l.AccountId, l.CostCenterId))
+            .GroupBy(l => (l.AccountId, l.CostCenterId, l.DepartmentId, l.BranchId, l.ProjectId))
             .ToDictionary(g => g.Key, g => (Debit: g.Sum(l => l.BaseCurrencyDebitAmount), Credit: g.Sum(l => l.BaseCurrencyCreditAmount)));
 
         var accountIds = budgetedByKey.Keys.Select(k => k.AccountId).Distinct().ToList();
@@ -57,14 +57,26 @@ public sealed class GetBudgetVsActualQueryHandler(IApplicationDbContext dbContex
         var costCentersById = await dbContext.BillingCostCenters.AsNoTracking()
             .Where(c => costCenterIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Code, cancellationToken);
 
+        var departmentIds = budgetedByKey.Keys.Where(k => k.DepartmentId is not null).Select(k => k.DepartmentId!.Value).Distinct().ToList();
+        var departmentsById = await dbContext.Departments.AsNoTracking()
+            .Where(d => departmentIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id, d => d.Code, cancellationToken);
+
+        var branchIds = budgetedByKey.Keys.Where(k => k.BranchId is not null).Select(k => k.BranchId!.Value).Distinct().ToList();
+        var branchesById = await dbContext.Branches.AsNoTracking()
+            .Where(b => branchIds.Contains(b.Id)).ToDictionaryAsync(b => b.Id, b => b.Code, cancellationToken);
+
+        var projectIds = budgetedByKey.Keys.Where(k => k.ProjectId is not null).Select(k => k.ProjectId!.Value).Distinct().ToList();
+        var projectsById = await dbContext.Projects.AsNoTracking()
+            .Where(p => projectIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Code, cancellationToken);
+
         var result = budgetedByKey
             .Select(kvp =>
             {
-                var (accountId, costCenterId) = kvp.Key;
+                var (accountId, costCenterId, departmentId, branchId, projectId) = kvp.Key;
                 var account = accountsById[accountId];
                 var budgetedAmount = kvp.Value;
 
-                var actual = actualByKey.GetValueOrDefault((accountId, costCenterId));
+                var actual = actualByKey.GetValueOrDefault((accountId, costCenterId, departmentId, branchId, projectId));
                 var actualAmount = account.NormalBalance == NormalBalance.Debit
                     ? actual.Debit - actual.Credit
                     : actual.Credit - actual.Debit;
@@ -74,8 +86,11 @@ public sealed class GetBudgetVsActualQueryHandler(IApplicationDbContext dbContex
 
                 return new BudgetVsActualLineDto(
                     accountId, account.Code, account.Name,
-                    costCenterId, costCenterId is { } id ? costCentersById[id] : null,
-                    budgetedAmount, actualAmount, varianceAmount, variancePercentage);
+                    costCenterId, costCenterId is { } ccId ? costCentersById[ccId] : null,
+                    budgetedAmount, actualAmount, varianceAmount, variancePercentage,
+                    departmentId, departmentId is { } dId ? departmentsById[dId] : null,
+                    branchId, branchId is { } brId ? branchesById[brId] : null,
+                    projectId, projectId is { } pId ? projectsById[pId] : null);
             })
             .OrderBy(l => l.AccountCode)
             .ToList();

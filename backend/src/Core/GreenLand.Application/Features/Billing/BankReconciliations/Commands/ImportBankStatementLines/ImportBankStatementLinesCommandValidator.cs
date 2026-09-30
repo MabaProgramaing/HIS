@@ -7,6 +7,7 @@ public sealed class ImportBankStatementLinesCommandValidator : AbstractValidator
     public ImportBankStatementLinesCommandValidator()
     {
         RuleFor(x => x.BankReconciliationId).NotEmpty();
-        RuleFor(x => x.CsvContent).NotEmpty();
+        RuleFor(x => x.Content).NotEmpty();
+        RuleFor(x => x.Format).NotEmpty();
     }
 }

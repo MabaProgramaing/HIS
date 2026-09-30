@@ -33,7 +33,8 @@ public sealed class CreateExchangeRateCommandHandler(IUnitOfWork unitOfWork, IAp
 
         try
         {
-            exchangeRate = ExchangeRate.Create(currencyCode, request.Rate, request.EffectiveDate, request.Source);
+            var rounding = await Rounding.RoundingRulesLoader.LoadAsync(dbContext, cancellationToken);
+            exchangeRate = ExchangeRate.Create(currencyCode, rounding.ExchangeRate.Round(request.Rate), request.EffectiveDate, request.Source);
         }
         catch (ArgumentException ex)
         {

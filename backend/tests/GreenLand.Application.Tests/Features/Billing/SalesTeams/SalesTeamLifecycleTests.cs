@@ -61,7 +61,7 @@ public class SalesTeamLifecycleTests : IDisposable
 
     private void PostInvoice(Guid salespersonId, decimal amount)
     {
-        var invoice = SalesInvoice.Create(id => $"INV-{id:N}", _customerId, _januaryId, new DateOnly(2026, 1, 15), _receivableId, _revenueId, amount);
+        var invoice = TestInvoices.Sales(id => $"INV-{id:N}", _customerId, _januaryId, new DateOnly(2026, 1, 15), _receivableId, _revenueId, amount);
         invoice.AssignSalesperson(salespersonId);
         invoice.MarkPosted(Guid.NewGuid());
         _fixture.DbContext.SalesInvoices.Add(invoice);

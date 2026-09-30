@@ -25,7 +25,8 @@ public sealed class ListTaxTransactionsQueryHandler(IApplicationDbContext dbCont
         var dtos = transactions
             .Select(t => new TaxTransactionDto(
                 t.Id, t.TaxCodeId, taxCodesById[t.TaxCodeId], t.Direction.ToString(), t.TransactionDate,
-                t.TaxableAmount, t.RateApplied, t.TaxAmount, t.FiscalPeriodId, t.JournalEntryId, t.Description))
+                t.TaxableAmount, t.RateApplied, t.TaxAmount, t.FiscalPeriodId, t.JournalEntryId, t.Description,
+                t.IsReversal, t.SourceLineNumber))
             .ToList();
 
         return Result.Success<IReadOnlyList<TaxTransactionDto>>(dtos);

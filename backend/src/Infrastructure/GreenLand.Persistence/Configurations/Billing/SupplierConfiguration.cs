@@ -20,6 +20,9 @@ public sealed class SupplierConfiguration : IEntityTypeConfiguration<Supplier>
         builder.Property(s => s.Email).HasMaxLength(256);
         builder.Property(s => s.PaymentTermsDays).IsRequired();
         builder.Property(s => s.IsActive).IsRequired();
+        builder.Property(s => s.ProcurementStatus).HasConversion<string>().HasMaxLength(32).HasDefaultValue(SupplierProcurementStatus.Approved).IsRequired();
+        builder.Property(s => s.ProcurementStatusReason).HasMaxLength(500);
+        builder.Property(s => s.PurchaseLimit).HasPrecision(18, 4);
 
         builder.Property(s => s.CreatedAt).IsRequired();
         builder.Property(s => s.RowVersion).IsConcurrencyToken();

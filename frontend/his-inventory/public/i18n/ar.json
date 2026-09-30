@@ -793,6 +793,7 @@
       "resolvedToast": "تمت معالجة الملاحظة.",
       "resolveError": "تعذرت معالجة الملاحظة.",
       "noDiscrepancies": "لا توجد ملاحظات مسجلة على هذا التسليم.",
+      "landedUnitCost": "التكلفة الواصلة للوحدة",
       "pendingInspectionNotice": "هذه البضاعة بانتظار الفحص وليست متاحة للصرف بعد.",
       "openDiscrepanciesNotice": "يوجد في هذا التسليم ملاحظات غير معالجة.",
       "notFound": "لم يُعثر على سند الاستلام.",

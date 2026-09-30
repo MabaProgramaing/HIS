@@ -7,6 +7,10 @@ public sealed record FixedAssetDto(
     string? SerialNumber,
     Guid? CostCenterId,
     string? CostCenterCode,
+    Guid? AssetCategoryId,
+    string? AssetCategoryCode,
+    Guid? AssetClassId,
+    string? AssetClassCode,
     Guid AssetAccountId,
     string AssetAccountCode,
     Guid AccumulatedDepreciationAccountId,
@@ -25,9 +29,11 @@ public sealed record FixedAssetDto(
     decimal AccumulatedImpairment,
     decimal NetBookValue,
     Guid? SplitFromFixedAssetId,
-    Guid? MergedIntoFixedAssetId);
+    Guid? MergedIntoFixedAssetId,
+    decimal? TotalExpectedUnits,
+    decimal? NextDepreciationAmount);
 
-public sealed record DepreciationEntryDto(Guid Id, Guid FixedAssetId, DateOnly PeriodEndDate, decimal Amount, Guid JournalEntryId);
+public sealed record DepreciationEntryDto(Guid Id, Guid FixedAssetId, DateOnly PeriodEndDate, decimal Amount, Guid JournalEntryId, decimal? Units = null);
 
 public sealed record AssetImpairmentDto(Guid Id, Guid FixedAssetId, DateOnly ImpairmentDate, decimal Amount, Guid JournalEntryId);
 

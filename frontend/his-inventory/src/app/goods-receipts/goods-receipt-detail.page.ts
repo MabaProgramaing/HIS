@@ -176,6 +176,7 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
                       <th class="inventory-numeric">{{ 'goodsReceipts.list.receivedQty' | translate }}</th>
                       <th class="inventory-numeric">{{ 'goodsReceipts.list.bonus' | translate }}</th>
                       <th class="inventory-numeric">{{ 'stockValuation.unitCost' | translate }}</th>
+                      <th class="inventory-numeric">{{ 'goodsReceipts.detail.landedUnitCost' | translate }}</th>
                       <th>{{ 'expiringStock.lotNumber' | translate }}</th>
                       <th>{{ 'expiringStock.expiryDate' | translate }}</th>
                       <th>{{ 'common.status' | translate }}</th>
@@ -192,6 +193,7 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
                       <td class="inventory-numeric">{{ line.quantity | number: '1.0-4' }}</td>
                       <td class="inventory-numeric">{{ line.bonusQuantity !== null ? (line.bonusQuantity | number: '1.0-4') : '&mdash;' }}</td>
                       <td class="inventory-numeric">{{ line.unitCost !== null ? (line.unitCost | number: '1.2-2') : '&mdash;' }}</td>
+                      <td class="inventory-numeric">{{ line.landedCostPerUnit > 0 && line.landedUnitCost !== null ? (line.landedUnitCost | number: '1.2-4') : '&mdash;' }}</td>
                       <td class="inventory-identifier">{{ line.lotNumber || '&mdash;' }}</td>
                       <td>{{ line.expiryDate || '&mdash;' }}</td>
                       <td>{{ 'stockStatus.' + line.receivedIntoStatus | translate }}</td>

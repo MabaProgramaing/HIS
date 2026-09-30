@@ -25,9 +25,9 @@ public class ListSalesInvoicesQueryHandlerTests : IDisposable
         // invoices created back-to-back in the same test can never collide on the unique Number
         // index -- Version 7 GUIDs are time-ordered, so their *first* hex chars (not last) collide
         // when created within the same millisecond, which is exactly what a naive [..8] slice hit.
-        var earlierInvoice = SalesInvoice.Create(
+        var earlierInvoice = TestInvoices.Sales(
             id => $"INV-{id:N}", customerA.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 5), receivable.Id, revenue.Id, 100m);
-        var laterInvoice = SalesInvoice.Create(
+        var laterInvoice = TestInvoices.Sales(
             id => $"INV-{id:N}", customerB.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 20), receivable.Id, revenue.Id, 200m);
 
         _fixture.DbContext.Customers.AddRange(customerA, customerB);

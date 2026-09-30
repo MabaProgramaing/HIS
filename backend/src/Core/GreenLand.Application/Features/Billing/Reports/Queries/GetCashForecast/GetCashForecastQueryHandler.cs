@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLand.Application.Features.Billing.Reports.Queries.GetCashForecast;
 
-public sealed class GetCashForecastQueryHandler(IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider)
+public sealed class GetCashForecastQueryHandler(IApplicationDbContext dbContext, IDateTimeProvider dateTimeProvider, ICurrentUserService currentUser)
     : IRequestHandler<GetCashForecastQuery, Result<CashForecastDto>>
 {
     public async Task<Result<CashForecastDto>> Handle(GetCashForecastQuery request, CancellationToken cancellationToken)
@@ -76,8 +76,11 @@ public sealed class GetCashForecastQueryHandler(IApplicationDbContext dbContext,
             currentCashPosition + netCashFlow.Overdue + netCashFlow.Due0To30 + netCashFlow.Due31To60,
             currentCashPosition + netCashFlow.Overdue + netCashFlow.Due0To30 + netCashFlow.Due31To60 + netCashFlow.Due61To90);
 
+        var canSeeBalances = currentUser.HasPermission(Security.SensitiveFinancialPermissions.ViewBankBalance);
+
         return Result.Success(new CashForecastDto(
-            asOfDate, currentCashPosition, bankPositions, scheduledReceipts, scheduledPayments, netCashFlow, projected));
+            asOfDate, canSeeBalances ? currentCashPosition : null, canSeeBalances ? bankPositions : [],
+            scheduledReceipts, scheduledPayments, netCashFlow, canSeeBalances ? projected : null));
     }
 
     private static CashForecastBucketDto BucketByDueDate(IEnumerable<(decimal Balance, DateOnly DueDate)> items, DateOnly asOfDate)

@@ -23,7 +23,7 @@ public class CancelCustomerCreditNoteCommandHandlerTests : IDisposable
         var receivable = Account.Create("1200", "Accounts Receivable", AccountType.Asset, isPostingAccount: true);
         var revenue = Account.Create("4000", "Sales Revenue", AccountType.Revenue, isPostingAccount: true);
 
-        var invoice = SalesInvoice.Create(id => $"INV-{id:N}", customer.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 15), receivable.Id, revenue.Id, 500m);
+        var invoice = TestInvoices.Sales(id => $"INV-{id:N}", customer.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 15), receivable.Id, revenue.Id, 500m);
         invoice.MarkPosted(Guid.NewGuid());
 
         _fixture.DbContext.Currencies.Add(currency);

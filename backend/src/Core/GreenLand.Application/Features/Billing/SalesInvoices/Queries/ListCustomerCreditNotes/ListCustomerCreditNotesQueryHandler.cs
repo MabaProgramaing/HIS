@@ -16,7 +16,7 @@ public sealed class ListCustomerCreditNotesQueryHandler(IApplicationDbContext db
             .OrderByDescending(n => n.CreditNoteDate)
             .ThenByDescending(n => n.Number)
             .Select(n => new CustomerCreditNoteDto(
-                n.Id, n.Number, n.SalesInvoiceId, n.CustomerId, n.CreditNoteDate, n.Description, n.Amount, n.Status, n.JournalEntryId))
+                n.Id, n.Number, n.SalesInvoiceId, n.CustomerId, n.CreditNoteDate, n.Description, n.Amount, n.Status, n.JournalEntryId, n.TaxAmount))
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<CustomerCreditNoteDto>>(creditNotes);

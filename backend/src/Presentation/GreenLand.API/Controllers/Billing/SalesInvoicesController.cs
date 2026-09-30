@@ -16,8 +16,9 @@ using Microsoft.AspNetCore.Mvc;
 namespace GreenLand.API.Controllers.Billing;
 
 /// <summary>
-/// Manages AR sales invoices (spec §16). Posting one creates and posts a Journal Entry (Dr
-/// Receivable, Cr Revenue -- spec §11) automatically; voiding a Posted invoice reverses that entry
+/// Manages AR sales invoices (spec §16) -- multi-line, with per-line discount and tax. Posting one
+/// creates and posts a Journal Entry (Dr Receivable, Cr Revenue per account, Cr Output Tax -- spec
+/// §11, §39) and its tax transactions automatically; voiding a Posted invoice reverses that entry
 /// rather than editing or deleting anything (spec §157-158).
 /// </summary>
 [Authorize]
@@ -47,14 +48,14 @@ public sealed class SalesInvoicesController(ISender sender) : ControllerBase
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
     }
 
-    /// <summary>Posts a Draft invoice: creates and posts its Journal Entry (Dr Receivable, Cr Revenue).</summary>
+    /// <summary>Posts a Draft invoice: creates and posts its Journal Entry (Dr Receivable, Cr Revenue, Cr Output Tax).</summary>
     [HttpPut("{id:guid}/post")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    public async Task<IActionResult> Post(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Post(Guid id, [FromQuery] bool overrideCreditLimit, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new PostSalesInvoiceCommand(id), cancellationToken);
+        var result = await sender.Send(new PostSalesInvoiceCommand(id, overrideCreditLimit), cancellationToken);
         return result.ToActionResult(this);
     }
 

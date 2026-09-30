@@ -26,6 +26,10 @@ public sealed class InventoryCostLayerConfiguration : IEntityTypeConfiguration<I
         // The consuming query is always "oldest unexhausted layer for this item in this warehouse".
         builder.HasIndex(l => new { l.ItemId, l.WarehouseId, l.ReceivedAt });
 
+        // A landed cost finds the layer its receipt batch created by this.
+        builder.HasOne<GoodsReceiptLine>().WithMany().HasForeignKey(l => l.GoodsReceiptLineId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(l => l.GoodsReceiptLineId);
+
         builder.HasQueryFilter(l => !l.IsDeleted);
     }
 }

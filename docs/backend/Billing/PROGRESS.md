@@ -48,36 +48,68 @@ Confirmed by direct codebase inventory:
 | 1 | Domain Model (Financial Core) | §1-3 Accounting Philosophy, GL, JE Lifecycle | **In Progress** |
 | 2 | Accounting Model | §1, §2, §6, §7, §8, §9, §11, §156-158 | **In Progress** — double-entry balance rule, JE lifecycle, and reversal-based correction now run for real through the API, not just domain unit tests; §6 Financial Statements now has its first report (Trial Balance), the rest (Balance Sheet, P&L, Cash Flow, etc.) still not started; §7-9 Dimensions/Cost/Profit Centers only partly built |
 | 3 | Database Architecture | §93, §150, §219, §220 | **In Progress** — `billing` schema + all 9 tables (6 Step-1 + `ExchangeRates` + `BillingCostCenters` + `ProfitCenters`) migrated (see below) |
-| 4 | Accounting Rules | §83-84, §114, §175 | **In Progress** — posting-account-only and active-account checks enforced on every line, plus real exchange-rate-based conversion for non-base-currency lines (was a hard rejection last session); no configurable Accounting Rules Engine or Posting Profiles yet (rules are hardcoded in the command handler, not data-driven) |
-| 5 | Posting Engine | §85-88, §165-167, §172-174 | **In Progress** — Create/Submit/Approve/Post/Cancel/Reverse working end-to-end against the live API, period-closed gate enforced at Post time; no Financial Events/Outbox Pattern (§165-167) — other modules can't yet trigger a posting, only manual JE creation exists |
-| 6 | Financial Dimensions | §7, §8, §9 | **In Progress** — Cost Center (hierarchical) and Profit Center exist and are wired into `JournalEntryLine`, validated, and returned on reads; Company/Branch/Department/Project/Business Unit/Employee/Sales Channel/Region/Contract/Custom Dimension (the other ~10 dimensions §7 lists) not started |
-| 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4); `CloseFiscalYear` now performs real §117 Year-End Closing -- if the year has any Revenue/Expense activity, posts one Closing Journal Entry (Dr every Revenue account/Cr every Expense account to zero them, Dr/Cr the net difference to a caller-chosen Retained Earnings account) before marking the year Closed; §5 Opening Balances needs no separate mechanism since every balance is already derived live from full journal entry history rather than stored, so a closed year's cumulative figures are correct automatically ("New Fiscal Year Opening" from §117's own list). §118 Accruals lets a caller recognize an Expense/Revenue amount before the real invoice arrives (posts immediately, reversible once the invoice arrives); §119 Prepayments/§120 Financial Scheduling Engine let a caller distribute a lump-sum Prepaid Expense or Deferred Revenue across future periods via a schedule of lines, each recognized (posted) independently -- built minimally and inline rather than as the generic engine §120 could otherwise be read to require. §116's Period-End Closing Checklist (the broader procedural workflow across Bank Rec/AR/AP/Inventory/Tax review, not the GL mechanics) not started |
-| 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. No RBAC data-scoping, no configurable approval workflow engine yet |
+| 4 | Accounting Rules | §83-84, §114, §175 | **In Progress** — posting-account-only and active-account checks enforced on every line, plus real exchange-rate-based conversion for non-base-currency lines; §83's Accounting Rules Engine now real: a `PostingRule` configures which Debit/Credit/Tax accounts a business event posts to, resolved by `CreateSalesInvoiceCommand`/`CreatePurchaseInvoiceCommand` whenever a caller leaves an account unspecified (an explicit account always overrides it) -- admin-managed data instead of a hardcoded handler; §84 Posting Profiles (mapping by Customer Group/Item Category/Tax Code/Payment Method, so the same event resolves differently per transaction) and wiring the remaining auto-posting commands (payments, cheques, deposits, depreciation, ...) into the same engine are not part of this slice |
+| 5 | Posting Engine | §85-88, §165-167, §172-174 | **In Progress** — Create/Submit/Approve/Post/Cancel/Reverse working end-to-end against the live API, period-closed gate enforced at Post time; §165-167's own Financial Events/Outbox Pattern is real and already load-bearing, not theoretical -- `InventoryCostToJournalHandler` subscribes to Inventory's own outbox-published `Inventory.Cost.Posted.v1` event and posts a real system Journal Entry via `PostSystemJournalEntryCommand` (no billing permission required of the triggering caller), guarded against redelivery by `IInboxGuard` (§166) and versioned by its own "v1" suffix (§167) -- this row previously read "no Financial Events/Outbox Pattern... only manual JE creation exists", which was stale the moment that Inventory-integration slice shipped (see Step 10's own row) and had simply not been corrected here. What is still genuinely missing: only Inventory triggers a posting this way today -- no other module (HR payroll, Pharmacy, ...) has its own event wired to this same pathway yet, and there is no generic "any module can define a posting rule for its own event" self-service mechanism, only this one purpose-built handler. **Synced from a parallel session:** §82/§176-177 recurring journals and journal templates are now built -- a `RecurringJournalTemplate` (balanced lines with dimensions) is a plain on-demand template without a frequency, or a real recurring journal with one (Daily/Weekly/Monthly/Quarterly/Yearly/every N days); a nightly Hangfire job generates every due occurrence, catching up after downtime, idempotent (§164) via a unique (template, occurrence) index on `RecurringJournalRun` |
+| 6 | Financial Dimensions | §7, §8, §9 | **Done** — every dimension spec §7 lists now exists and is wired into `JournalEntryLine`, validated, and returned on reads: Cost Center (hierarchical) and Profit Center from before, plus Company, Branch, Department, Project, Business Unit, Employee (Billing's own, distinct from HR's), Sales Channel, Region, Contract and Custom Dimension, each its own reference table with its own admin CRUD (create, activate/deactivate, list) and permission pair, matching the Cost/Profit Center pattern exactly |
+| 7 | Fiscal Periods | §4, §5, §116-119 | **In Progress** — full CRUD + lifecycle (Open/SoftClosed/Closed/Locked) working end-to-end (§4); `CloseFiscalYear` now performs real §117 Year-End Closing -- if the year has any Revenue/Expense activity, posts one Closing Journal Entry (Dr every Revenue account/Cr every Expense account to zero them, Dr/Cr the net difference to a caller-chosen Retained Earnings account) before marking the year Closed; §5 Opening Balances needs no separate mechanism since every balance is already derived live from full journal entry history rather than stored, so a closed year's cumulative figures are correct automatically ("New Fiscal Year Opening" from §117's own list). §118 Accruals lets a caller recognize an Expense/Revenue amount before the real invoice arrives (posts immediately, reversible once the invoice arrives); §119 Prepayments/§120 Financial Scheduling Engine let a caller distribute a lump-sum Prepaid Expense or Deferred Revenue across future periods via a schedule of lines, each recognized (posted) independently -- built minimally and inline rather than as the generic engine §120 could otherwise be read to require. §116's Period-End Closing Checklist is now real -- a `PeriodClosingChecklist` seeds a fiscal period with the exact twelve fixed tasks spec §116 lists, in order, each a pointer to the screen that already does the actual work (Bank Reconciliation, AR/AP Aging, Run Depreciation, Currency Revaluation, Tax Summary, Trial Balance, ...); the checklist itself performs none of them, only tracks that a person did, and refuses to check Period Close until every other task already is |
+| 8 | Security / Audit | §55-64, §103, §192-195 | **In Progress** — 14 permissions exist across Accounts/Currencies/Fiscal Years/Fiscal Periods/Journal Entries, including maker-checker-style separation (`journal-entries:write` for drafting vs. `journal-entries:approve` for approve+post) and 2 distinct high-privilege Reopen permissions; Reopen actions write a real audit trail entry. §58's Creator-cannot-be-Approver rule is now actually enforced on Journal Entry approval (it always claimed to be, in its own doc comment, but nothing had ever checked it) -- the same segregation-of-duties check `PurchaseInvoice.OverrideMatch` already enforces for its own maker-checker pair. §55's full configurable multi-threshold Approval Workflow Engine is a separate, much larger undertaking -- a generic, data-driven Workflow engine already exists in this codebase (`WorkflowDefinition`/`WorkflowInstance`/`WorkflowApprovalPolicy`, with HR's own leave-approval flow migrated onto it on 2026-08-28), and wiring Billing's own documents into it as a new `WorkflowEntityType` is the natural path, not a bespoke Billing-only engine -- but that integration itself is substantial enough to deserve its own dedicated slice, not squeezed into this one. **Synced from a parallel session:** §59-61/§199 sensitive financial permissions are now separately grantable -- `billing:cost:view`, `billing:margin:view`, `billing:net-profit:view`, `billing:bank-balance:view`, `billing:reports:export`; a query holding such a figure returns it as `null` to a caller without the grant (income statement's net income, cash forecast's cash position/bank positions/projection, the dashboard) rather than refusing the whole report, and the CSV export filter refuses any billing export without `billing:reports:export` (audited as `billing.export`). No RBAC data-scoping (§60, by branch/department/project) yet |
 | **Phase 2 — Sales + Purchasing + Inventory** | | | |
-| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); AR/AP Aging (bucketed by days past due), Customer Credit Limit Enforcement (checked at invoice-post time), and Customer Credit Notes / Supplier Debit Notes (non-cash balance reductions, spec §10/§14, cancellable the same way payments are), and AR/AP Subledger-to-GL Reconciliation (spec §88, verified live at exactly zero difference across every posting this session ever made) now built; a `PurchaseInvoice` can now also link to one of Inventory's own `PurchaseInvoiceReference` three-way-match records and clear the GRNI liability that record's receipt accrued (see Step 10's own row and the "GRNI Clearing" vertical slice below); still no line items/tax, no Overpaid/Refunded status (spec §79 lists these but they're not modeled), no Sales/Purchase Return (the rest of §81, needs inventory integration) |
-| 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | **In Progress** — a concurrent Inventory-side effort landed `InventoryPostingAccountMap` (facility-overridable GL account mapping by posting purpose) and `InventoryCostToJournalHandler` (a Billing-side handler reacting to Inventory's own `Inventory.Cost.Posted.v1` event, posting Dr Inventory Asset/Cr GRNI on receipt, Dr Consumption Expense/Cr Inventory Asset on issue); this session found and fixed two defects that had kept that bridge from ever actually firing in practice (see "Bug fixes" below) and built GRNI Clearing on top of it (see "Vertical slice" below) — §129-131's broader Inventory Valuation (FIFO/Weighted Average selection, Landed Cost, Cycle Count variance posting) not built |
-| 11 | Sales | §16-19, §124-125, §184 | **In Progress** — Price Lists (§17-18): named per-currency price lists with per-item tiers by minimum quantity and effective date range, resolving deterministically (highest qualifying tier, most recent among ties); the first Billing entity to reference Inventory's `Item` (read-only, no changes to Inventory itself). Sales Representatives (§19): salespeople with a flat commission rate, attributable to a `SalesInvoice` after the fact, with Revenue/Commission by Salesperson computed from actually-posted invoices for a fiscal period; Sales Targets/Target Achievement (§19) compares a `SalesTarget` for one salesperson/fiscal period against that exact same period's Revenue by Salesperson figure; Commission Rules (§19) let a salesperson optionally have tiered `CommissionRule`s (highest-qualifying revenue threshold wins, the same resolution Price Lists' own tiers already use) instead of their flat rate, backward-compatible for every salesperson with none; Sales Territories and Sales Teams (§19) are two independent, structurally identical reporting dimensions a salesperson can be assigned to after the fact -- neither nested under the other -- each with its own Performance rollup summing every assigned salesperson's actually-posted revenue for a fiscal period; Gross Profit by Salesperson not built (needs Inventory Valuation, spec §235.Q) is now the only unbuilt item spec §19 lists. No Quotation/Sales Order/Reservation/Delivery Note pipeline (§16, needs Inventory write integration -- deferred, see Step 10's own note) or Sales Returns (§16, needs Inventory) yet |
-| 12 | Purchasing | §20-21, §122-123, §185 | Not Started **from Billing's side** -- but note: `GreenLand.Domain.Entities.Inventory` already has a real `PurchaseRequisition`/`PurchaseOrder` pipeline (with lines, approval workflow, Create/Submit/Approve/Cancel commands under `Features/Inventory/PurchaseOrders`), built by a concurrent Inventory-side effort (see commit `3ce29ee2` "Add purchase requisitions with a workflow approval boundary", 2026-08-27). **Before starting any Billing-side Purchasing work, check for a Billing-namespaced `PurchaseRequisition`/`PurchaseOrder` -- attempting to add one collided at compile time with the Inventory one (`DbSet<PurchaseRequisition>` ambiguous-reference / duplicate-member errors) on 2026-08-28 and had to be fully reverted.** What (if anything) is still missing on the Billing side -- e.g. wiring Inventory's PO pipeline into Billing's own Supplier/PurchaseInvoice/GL posting -- has not been scoped; that would also cross into Inventory's own domain, which this session has deliberately avoided pending ownership resolution with the team |
-| 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches one or more transactions against a manually-entered statement line (one-to-many, their combined signed amount must equal the line's own amount) and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; Bank Statement Import (§35) bulk-imports CSV files through an extensible `IBankStatementParser` abstraction, reusing the exact same statement-line validation the manual-entry path already uses, all-or-nothing; Cash Forecast (§32 Treasury) reports current cash position across bank accounts plus a forward-looking forecast bucketing every open Sales/Purchase Invoice balance by days until due, the mirror of AR/AP Aging's own backward-looking buckets, with a 30/60/90-day projected position; only CSV import is implemented (Excel/OFX/QIF/live Bank API are spec-listed, not built) |
+| 9 | AR / AP | §10-15, §78-81, §104 | **In Progress** — AR (Customer + Sales Invoice) and AP (Supplier + Purchase Invoice) both auto-posting, plus Customer/Supplier Payments settling invoices in full or in part (Draft→Posted→PartiallyPaid→Paid), across multiple invoices in one payment (spec §80 Payment Allocation, both directions), cancellable (reverses the journal entry, rolls back the invoices' paid amounts -- spec §79's `Cancelled` status), and payment-on-account/Supplier Advances now fully round-trip three ways -- record an advance with no invoice yet, apply its remaining credit against a real invoice, or refund the remaining credit back out as cash (spec §80, §14, §81's Customer/Supplier Refund), each posting its own balanced entry (spec §78 Payment Engine); AR/AP Aging (bucketed by days past due), Customer Credit Limit Enforcement (checked at invoice-post time), and Customer Credit Notes / Supplier Debit Notes (non-cash balance reductions, spec §10/§14, cancellable the same way payments are), and AR/AP Subledger-to-GL Reconciliation (spec §88, verified live at exactly zero difference across every posting this session ever made) now built; a payment cannot reuse a bank/wire reference or cheque number already recorded for the same customer or supplier (spec §102 Duplicate Payment; a cancelled payment frees its reference); a `PurchaseInvoice` can now also link to one of Inventory's own `PurchaseInvoiceReference` three-way-match records and clear the GRNI liability that record's receipt accrued (see Step 10's own row and the "GRNI Clearing" vertical slice below). **Synced from a parallel session (2026-09-24 to 2026-09-26, see "Vertical slices synced from a parallel session" below for detail):** both invoices are now real multi-line documents (`SalesInvoiceLine`/`PurchaseInvoiceLine`: item or service description, qty, price, discount, own revenue/expense account, tax code or group), posting a balanced entry grouped by account plus a `TaxTransaction` per taxed line -- the single-amount placeholder and "no line items/tax" gap this row used to list is closed; Customer Credit Notes / Supplier Debit Notes now reverse their proportional share (amount / invoice total) of every revenue/expense account *and* every tax transaction the invoice recorded, not just the balance (spec §184-185); a Credit Management Engine (§13, §124-125) checks exposure (outstanding + un-invoiced confirmed sales orders) at order submission/confirmation and invoice posting, with a configurable Warn/Block/Require-Approval action and an override permission. Still no Overpaid/Refunded status (spec §79 lists these but they're not modeled -- `SalesInvoice.ApplyPayment` still deliberately rejects overpayment), still single-currency invoices (spec §44-45, now the largest remaining document-side gap) |
+| 10 | Inventory (accounting integration) | §22-27, §129-131, §190-191 | **In Progress** — a concurrent Inventory-side effort landed `InventoryPostingAccountMap` (facility-overridable GL account mapping by posting purpose) and `InventoryCostToJournalHandler` (a Billing-side handler reacting to Inventory's own `Inventory.Cost.Posted.v1` event, posting Dr Inventory Asset/Cr GRNI on receipt, Dr Consumption Expense/Cr Inventory Asset on issue); this session found and fixed two defects that had kept that bridge from ever actually firing in practice (see "Bug fixes" below) and built GRNI Clearing on top of it (see "Vertical slice" below). **Synced from a parallel session:** §131-132 Landed Cost is now built -- a `LandedCostAllocation` spreads shipping/customs/insurance/handling charges over a shipment's received lines by quantity, weight, value, volume or a custom factor, raising the receipt line's landed unit cost, the FIFO `InventoryCostLayer`, and the running average (charges are credited to GRNI or a posting-rule accrual, never AP directly; a receipt carrying landed cost can no longer be voided). §129-130's FIFO/Weighted-Average selection and Cycle Count variance posting still not built |
+| 11 | Sales | §16-19, §124-125, §184 | **In Progress** — Price Lists (§17-18): named per-currency price lists with per-item tiers by minimum quantity and effective date range, resolving deterministically (highest qualifying tier, most recent among ties); the first Billing entity to reference Inventory's `Item` (read-only, no changes to Inventory itself). Sales Representatives (§19): salespeople with a flat commission rate, attributable to a `SalesInvoice` after the fact, with Revenue/Commission by Salesperson computed from actually-posted invoices for a fiscal period; Sales Targets/Target Achievement (§19) compares a `SalesTarget` for one salesperson/fiscal period against that exact same period's Revenue by Salesperson figure; Commission Rules (§19) let a salesperson optionally have tiered `CommissionRule`s (highest-qualifying revenue threshold wins, the same resolution Price Lists' own tiers already use) instead of their flat rate, backward-compatible for every salesperson with none; Sales Territories and Sales Teams (§19) are two independent, structurally identical reporting dimensions a salesperson can be assigned to after the fact -- neither nested under the other -- each with its own Performance rollup summing every assigned salesperson's actually-posted revenue for a fiscal period; Gross Profit by Salesperson not built (needs Inventory Valuation, spec §235.Q) is now the only unbuilt item spec §19 lists. **Synced from a parallel session:** §16's Quotation → Sales Order → Reservation → Delivery Note → Invoice pipeline is now built -- `Quotation` (Draft/Sent/Accepted/Rejected/Expired, numbered revisions), `SalesOrder` (Draft→Submitted→(PendingApproval)→Confirmed→Reserved→PartiallyDelivered→Delivered→Invoiced, status derived from per-line quantities, approval optionally routed through the generic Workflow engine), reservation via Inventory's own hard `StockReservation` (FEFO), and `DeliveryNote` issuing from the reservation first then Available stock; "Invoice from Delivery"/"Direct Invoice" draft a `SalesInvoice` through the normal path, re-priced by the Discount Engine and refused if pricing drifted from what was agreed unless explicitly accepted. Sales Returns (the rest of §16/§185) still not built |
+| 12 | Purchasing | §20-21, §122-123, §185 | **In Progress** -- Inventory owns the front half of the purchasing workflow (`PurchaseRequisition`, quotations, `PurchaseOrder` and its approval, goods receipt, the three-way-match data and tolerances, supplier scorecard), so Billing deliberately builds none of it (a Billing-namespaced `PurchaseOrder` collided at compile time on 2026-08-28 and was reverted). What Billing owns is enforcement and the money side, now built: **§21 three-way-match enforcement** -- a purchase invoice linked to a goods receipt cannot post while the match has a quantity/price variance, is unmatched, or was keyed for a different sum than the captured supplier invoice, unless a person with `billing:purchase-invoices:override-match` (a different person from whoever created the invoice) accepts it with a recorded reason; tolerances come from the reference itself. **§122 procurement controls** -- a supplier can be Approved / On hold / Blacklisted (reason required); anything other than Approved blocks new invoices, posting of drafts, payments and advances. **§123 invoice accuracy** -- per supplier, the share of goods-received invoices that matched cleanly. **§102 duplicate supplier invoice** -- a purchase invoice can carry the number printed on the supplier's own invoice, and the same one (however punctuated) cannot be entered twice for a supplier while the first is live; a cancelled or voided one does not block its corrected replacement. **§54 budget control on invoice posting** -- posting a purchase invoice now meets the same year-to-date budget rule as a hand-posted entry (refused whole, left a Draft). **§122 purchase limit** -- a supplier can carry the most that may be owed to it at once; posting an invoice that would take what is owed (posted and part-paid balances plus the invoice) past it is refused. Outgoing cheques are budget-controlled too (issuing is a decision); recording an already-happened withdrawal or accrual deliberately is not. Not built: §20's RFQ/quotation comparison and PO approval on the Billing side (Inventory's), approval limits (a limit on what one person may approve -- needs a decision on where those limits live), and §185 purchase-return accounting beyond what the inventory bridge already does (receipt void/supplier return reverse GRNI) -- no automatic debit note from a supplier return |
+| 13 | Cash / Bank | §28-35, §180-183 | **In Progress** — `BankAccount` subledger (linked to an active, posting, cash-flagged GL `Account`, mirroring how Customer/Supplier sit above AR/AP) plus Deposit/Withdrawal/Transfer, each auto-posting its own Journal Entry (spec §30-31); Bank Reconciliation (§34) matches one or more transactions against a manually-entered statement line (one-to-many, their combined signed amount must equal the line's own amount) and computes the standard adjusted-balance formula; Petty Cash (§29) is a full imprest cycle -- Fund/Expense/Replenish/Settle, with Expense deliberately posting nothing to the GL until a Replenishment reimburses it; Cheques (§33) now support both directions with a shared lifecycle (Recorded/Deposited/Cleared/Bounced/Cancelled) -- Outgoing posts at issuance, Incoming only at Deposit, and Bounce/Cancel reverse whatever was actually posted; Bank Statement Import (§35) bulk-imports CSV or Excel (.xlsx) files through an extensible `IBankStatementParser` abstraction (multiple parsers registered, resolved by a `Format` field), reusing the exact same statement-line validation the manual-entry path already uses, all-or-nothing; Cash Forecast (§32 Treasury) reports current cash position across bank accounts plus a forward-looking forecast bucketing every open Sales/Purchase Invoice balance by days until due, the mirror of AR/AP Aging's own backward-looking buckets, with a 30/60/90-day projected position; OFX/QIF/live Bank API import are spec-listed, not built (each a further `IBankStatementParser` implementation the same way Excel was added) |
 | **Phase 3 — Advanced Finance** | | | |
-| 14 | Tax | §39-41 | **In Progress** — `TaxCode` holds a named rate effective over a date range (§39 Tax Codes/Tax Effective Dates); recording a `TaxTransaction` posts just the tax portion of a transaction whose taxable base is assumed already posted elsewhere, immediately, as either Output tax (collected on a sale, a liability) or Input tax (paid on a purchase, reclaimable); Tax Summary (§41) reports Total Output/Input Tax and Net Tax Payable cumulative from the fiscal year's start, and Tax Reconciliation (§41) compares what the Tax module believes it posted per account against that account's real cumulative GL balance, verified live to catch a real injected discrepancy and confirmed clean afterward; §39's Multiple/Compound/Withholding Tax, Reverse Charge, Tax Groups, and Tax Rules not modeled, §40's Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type configurability not modeled (only Tax Date is) |
-| 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with straight-line depreciation only (§38 also lists Declining Balance, Double Declining Balance, and Units of Production, deliberately not modeled with no working calculation behind them); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely with no proceeds (Write-Off); `Sell` books real sale proceeds plus a Dr/Cr gain-or-loss plug against net book value; `RecordAssetImpairment` posts a one-off write-down (Dr Impairment Loss/Cr Accumulated Depreciation, the same contra-asset account depreciation uses) without disposing the asset, feeding back into `RunDepreciation`'s own remaining-depreciable clamp; `TransferFixedAsset` reassigns the asset's current Cost Center after the fact (a location change only, nothing posts to the GL, no separate transfer-history ledger); `RevalueFixedAsset` adjusts the asset's carrying value up or down by directly mutating `AcquisitionCost` (Dr/Cr the asset's own cost account against a caller-chosen Revaluation Adjustment account), with `MonthlyDepreciationAmount`/`NetBookValue` and `RunDepreciation`'s own clamp all recalculating automatically since they already read `AcquisitionCost` live rather than a cached value; `SplitFixedAsset` divides an Active asset with no depreciation/impairment/revaluation history yet into two or more independently-tracked children (each inheriting the original's GL accounts, acquisition date, and cost center; the parts' costs must sum exactly to the original's own cost; the original becomes Disposed); `MergeFixedAssets` combines two or more such assets the other way (sources must share all three GL accounts; the merged asset's cost is the sources' costs summed, each source becomes Disposed) -- both post no Journal Entry since the total booked value is unchanged. Every spec §37 Asset Operation is now covered; only §38's Declining/Double-Declining Balance and Units of Production depreciation methods and §36's Asset Categories/Classes as their own entities remain deliberately out of scope (no working calculation/no indirection needed yet, documented in each slice) |
-| 16 | Budget | §51-54 | **In Progress** — a `Budget` holds monthly per-account (optionally per-cost-center) planned amounts via `BudgetLine`, always at the `Original` version (§52 also lists Revised/Forecast/Latest Estimate/Scenario A/B, not modeled); Budget vs Actual (§53) compares budgeted-to-date against real posted GL activity, both cumulative from the fiscal year's start through a selected period, with variance $ and %, drill-down (one row per account/cost center), and period comparison (call again with a different period) all satisfied; Department/Branch/Project Budget scopes not modeled (those dimensions don't exist anywhere in this codebase yet); Budget Control (§54) blocks `PostJournalEntryCommand` when posting would push a budgeted account/cost-center combination past its fiscal-year-to-date budgeted amount, summed across every named budget that targets it -- warning and requiring-approval (the spec's other two listed modes) not built, and only Journal Entry posting is gated (not every other auto-posting command) |
+| 14 | Tax | §39-41 | **In Progress** — `TaxCode` holds a named rate effective over a date range (§39 Tax Codes/Tax Effective Dates); recording a `TaxTransaction` posts just the tax portion of a transaction whose taxable base is assumed already posted elsewhere, immediately, as either Output tax (collected on a sale, a liability) or Input tax (paid on a purchase, reclaimable); Tax Summary (§41) reports Total Output/Input Tax and Net Tax Payable cumulative from the fiscal year's start, and Tax Reconciliation (§41) compares what the Tax module believes it posted per account against that account's real cumulative GL balance, verified live to catch a real injected discrepancy and confirmed clean afterward; `TaxGroup` (§39 Multiple/Compound Taxes, Tax Groups) bundles several tax codes applied together, each posting its own Journal Entry (so Tax Reconciliation still resolves one account per member) with optional compounding (a later member's tax computed on the base plus every earlier compound member's tax). **Synced from a parallel session:** the Tax Engine is now wired into real invoice lines (tax accounts resolved from the posting rule's own `TaxAccountId` or an explicit override, `TaxTransaction` stores its own tax account and the invoice line it was charged on); a zero-rated line now records a `TaxTransaction` with zero tax (previously unrepresentable, since the entity only held positive tax) so the tax summary reports taxable and zero-rated totals separately; a credit/debit note now reverses its proportional share of every tax transaction the original invoice recorded, posted back to the same tax account. §39's Withholding Tax, Reverse Charge, and Tax Rules not modeled, §40's Country/Company/Branch/Customer/Supplier/Item/Item Category/Transaction Type configurability not modeled (only Tax Date is) |
+| 15 | Assets (Fixed Assets) | §36-38 | **In Progress** — Fixed Asset Register with four depreciation methods (§38): straight-line, declining balance (150%), double declining balance (200%) and units of production, all through one calculator that never takes an asset below its residual value (the declining methods switch to straight-line over the remaining months, so the asset reaches its residual value exactly at the end of its life); registering an asset posts nothing (acquisition assumed already recorded elsewhere), `RunDepreciation` posts Dr Depreciation Expense/Cr Accumulated Depreciation each period (clamped to the residual value on the final run), `Dispose` writes the asset off the books entirely with no proceeds (Write-Off); `Sell` books real sale proceeds plus a Dr/Cr gain-or-loss plug against net book value; `RecordAssetImpairment` posts a one-off write-down (Dr Impairment Loss/Cr Accumulated Depreciation, the same contra-asset account depreciation uses) without disposing the asset, feeding back into `RunDepreciation`'s own remaining-depreciable clamp; `TransferFixedAsset` reassigns the asset's current Cost Center after the fact (a location change only, nothing posts to the GL, no separate transfer-history ledger); `RevalueFixedAsset` adjusts the asset's carrying value up or down by directly mutating `AcquisitionCost` (Dr/Cr the asset's own cost account against a caller-chosen Revaluation Adjustment account), with `MonthlyDepreciationAmount`/`NetBookValue` and `RunDepreciation`'s own clamp all recalculating automatically since they already read `AcquisitionCost` live rather than a cached value; `SplitFixedAsset` divides an Active asset with no depreciation/impairment/revaluation history yet into two or more independently-tracked children (each inheriting the original's GL accounts, acquisition date, and cost center; the parts' costs must sum exactly to the original's own cost; the original becomes Disposed); `MergeFixedAssets` combines two or more such assets the other way (sources must share all three GL accounts; the merged asset's cost is the sources' costs summed, each source becomes Disposed) -- both post no Journal Entry since the total booked value is unchanged. Every spec §37 Asset Operation is now covered; §36's Asset Categories and Asset Classes now exist as their own reference entities (a class always belongs to one category), set on `FixedAsset` at registration -- a class alone is enough, its own category filled in automatically -- and validated against each other (a class from a different category than the one also specified is refused); not yet wired into `SplitFixedAsset`/`MergeFixedAssets`, which still don't propagate them to the assets they create |
+| 16 | Budget | §51-54 | **In Progress** — a `Budget` holds monthly per-account (optionally per-cost-center, department, branch and/or project) planned amounts via `BudgetLine`, at three versions (§52): `Original` (fixed once approved), `Revised` (replaces the budget it revises for control and reporting, copying its lines as a starting point) and `Forecast` (an estimate that never controls spending, also copied from a source); Latest Estimate and Scenario A/B not modeled -- the spec lists them alongside Forecast with no described difference, and Forecast already covers "an estimate that isn't the plan"; Budget vs Actual (§53) compares budgeted-to-date against real posted GL activity, both cumulative from the fiscal year's start through a selected period, with variance $ and %, drill-down (one row per account/cost-center/department/branch/project combination), and period comparison (call again with a different period) all satisfied; Budget Control (§54) blocks `PostJournalEntryCommand` when posting would push a budgeted account/dimension-scope combination past its fiscal-year-to-date budgeted amount, summed across every *controlling* budget that targets it -- a revision replaces the budget it revises rather than adding to it, and a forecast is never summed -- and applied to purchase invoice posting and outgoing cheques as well as hand-posted entries; warning and requiring-approval (the spec's other two listed modes) not built, and the other auto-posting commands (deposits, payments, accruals, ...) are deliberately not gated, since they record what has already happened |
 | **Phase 4 — Analytics + Automation** | | | |
-| 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator with two scopes -- `ComputeAsync` (fiscal-year-to-date, correct for temporary Revenue/Expense accounts) and `ComputeSinceInceptionAsync` (across every fiscal year up through the selected period, correct for permanent Asset/Liability/Equity accounts, which carry forward regardless of the fiscal-year boundary); also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped. Balance Sheet now balances across fiscal-year boundaries too: Assets/Liabilities/Equity use the since-inception scope, and its computed "Current Year Earnings" line (Revenue minus Expense, also since-inception rather than fiscal-year-scoped, so an earlier still-Open year's own unclosed income still surfaces correctly even from a later year's own report) is what makes Assets = Liabilities + Equity hold before `CloseFiscalYear` posts its real Closing Journal Entry -- once it does, the line naturally reads zero, no branching on any fiscal year's status needed. Cash Flow's `BeginningCash` also now carries forward for real the same way (every prior fiscal year's own cash activity, summed live, not a stored opening balance) so `EndingCash` matches the true cumulative cash position. All five Financial Statements now verified live against two real fiscal years of this session's own accumulated data, including the specific case of an earlier fiscal year left deliberately un-closed: Trial Balance now uses the since-inception scope uniformly across every account type (its own debit-equals-credit check needs one consistent scope for the whole entry, not a per-account-type split), and Statement of Changes in Equity's own per-Equity-account `BeginningBalance` is now a real since-a-specific-date figure (`PeriodToDateActivity.ComputeTotalsBeforeDateAsync`, the same building block Cash Flow's own `BeginningCash` now shares after being refactored out of its own private helper) rather than the hardcoded zero it started as; `PeriodActivity` there stays correctly scoped to just the selected fiscal year, since that is the entire point of a "changes during the year" statement. All of §68-77's broader Reporting Engine not started |
+| 17 | Reporting | §68-77, §196-203 | **In Progress** — five of spec §6's Financial Statements now exist: Trial Balance, Balance Sheet, Income Statement, Cash Flow Statement (direct method), and Statement of Changes in Equity, correctly counting Posted and Reversed entries while excluding Cancelled ones, sharing a common `PeriodToDateActivity` calculator with two scopes -- `ComputeAsync` (fiscal-year-to-date, correct for temporary Revenue/Expense accounts) and `ComputeSinceInceptionAsync` (across every fiscal year up through the selected period, correct for permanent Asset/Liability/Equity accounts, which carry forward regardless of the fiscal-year boundary); also AR/AP Aging and AR/AP Subledger-to-GL Reconciliation (spec §12, §88), both point-in-time snapshots rather than fiscal-period-scoped. Balance Sheet now balances across fiscal-year boundaries too: Assets/Liabilities/Equity use the since-inception scope, and its computed "Current Year Earnings" line (Revenue minus Expense, also since-inception rather than fiscal-year-scoped, so an earlier still-Open year's own unclosed income still surfaces correctly even from a later year's own report) is what makes Assets = Liabilities + Equity hold before `CloseFiscalYear` posts its real Closing Journal Entry -- once it does, the line naturally reads zero, no branching on any fiscal year's status needed. Cash Flow's `BeginningCash` also now carries forward for real the same way (every prior fiscal year's own cash activity, summed live, not a stored opening balance) so `EndingCash` matches the true cumulative cash position. All five Financial Statements now verified live against two real fiscal years of this session's own accumulated data, including the specific case of an earlier fiscal year left deliberately un-closed: Trial Balance now uses the since-inception scope uniformly across every account type (its own debit-equals-credit check needs one consistent scope for the whole entry, not a per-account-type split), and Statement of Changes in Equity's own per-Equity-account `BeginningBalance` is now a real since-a-specific-date figure (`PeriodToDateActivity.ComputeTotalsBeforeDateAsync`, the same building block Cash Flow's own `BeginningCash` now shares after being refactored out of its own private helper) rather than the hardcoded zero it started as; `PeriodActivity` there stays correctly scoped to just the selected fiscal year, since that is the entire point of a "changes during the year" statement. **Synced from a parallel session:** §74-77/§201-203 now have a real CEO/CFO dashboard (`/dashboard`) -- one read-only query (no new read model) aggregating the posted ledger plus open invoice subledgers into year-to-date Revenue/Expenses/Cost of Sales/Gross Profit/Net Profit/Receivables/Payables/Cash tiles, 12-month trend charts, top customers/suppliers, AR/AP aging, budget vs actual, and health ratios (current/quick ratio, working capital, gross/net margin, DSO, DPO, overdue AR/AP %); every tile links back to the report it's drawn from; cost/margin/net-profit/cash figures are masked for viewers without the §61 sensitive-permission grants. Drill-down still stops at the report (not account → journal → source document); no branch/department/product cuts or inventory KPIs; the rest of §68-77's broader Reporting Engine not started |
 | **Phase 5 — Enterprise Extensions** | | | |
-| 18 | UI | §138-140 | **In Progress** — seven real screens (Chart of Accounts, Currencies, Exchange Rates, Fiscal Years & Periods, Journal Entries with full lifecycle actions, Cost Centers, Profit Centers), everything else still nothing |
-| 19 | Integrations | §95-101, §208-210 | Not Started |
+| 18 | UI | §138-140 | **In Progress** — 37 routed pages across 27 feature folders in `frontend/his-billing`: every accounting area built so far has a real screen (GL, AR/AP, payments, bank/petty cash/cheques, price lists, sales performance, fixed assets, budgets, accruals/prepaid schedules, tax) plus 11 report pages (Trial Balance, Balance Sheet, Income Statement, Cash Flow, Changes in Equity, AR/AP Aging, AR/AP/Tax Reconciliation, Cash Forecast). (This row previously read "seven real screens" and had simply not been kept in sync as slices shipped.) No dashboards and no generic report builder |
+| 19 | Integrations | §95-101, §208-210 | **In Progress** -- **§99 client applications and API keys** and **§98 webhooks are built.** An external system (POS, e-commerce, bank feed) is a `ClientApplication` holding scopes and authenticates with an `X-Api-Key` header. Keys are 256-bit random, stored only as a SHA-256 hash with a public prefix, shown once at issue; they can be issued with an expiry, **rotated** (old key keeps working for a chosen grace window, never longer than it already would) and **revoked** (reason required, immediate); deactivating the application kills all its keys at once. Scopes are an allowlist of Billing permissions that excludes every approve / reverse / reopen / override-match / set-status / cancel permission, and a key is refused outright anywhere outside `/billing`. Every issue/rotate/revoke/scope change and every rejected key is audited. **Webhooks:** Billing facts (sales invoice posted / paid, customer payment received, purchase invoice posted, supplier payment made) go through the outbox to a fan-out that queues one signed delivery per subscription, in the same transaction as the change, so a slow or dead receiver can never hold up posting; a background worker delivers with backoff (1m, 5m, 30m, 2h, 6h) and parks a delivery after 6 attempts for a person to retry. An application is only told about data its scopes let it read, and only while active. HMAC-SHA256 signed with a secret that is derived, not stored, and shown once; https-only with a server-side-request-forgery guard checked both when saved and at connect time. Delivery history is pruned automatically (daily, plus an on-demand endpoint) once a delivery is old enough nobody would still be looking at it -- 30 days for a success, 90 for a parked failure -- so the table stays bounded. **In-app alerts (§100):** an Alerts page and navigation badge, worked out from live data on each request (so an alert vanishes the moment its cause is dealt with): overdue sales invoices, supplier payments due within 7 days or overdue, cheques reaching their date, customers over their credit limit, journal entries waiting for approval, and inventory movements that never reached the ledger; each section only shown to someone who could open the records behind it. **Access limits:** per application, an IP allow-list (addresses or CIDR ranges, IPv4 and IPv6; blank means anywhere) and a requests-a-minute limit shared by all its keys (default 600). Admin UI: Integrations, Webhooks, Alerts and Notifications pages. **Notification engine (§101, everything that needs no outside account):** a daily 06:00 run (and a "Check now" button) tells each person about the alerts their permissions let them see, once a day per channel, in English or Arabic, on the channels they chose -- in-app (on by default) and email (through the existing mail service), with SMS / WhatsApp / push built as pluggable ports that say "no provider configured" until an account is registered. A per-person inbox and preferences page. **Not built:** the final hop of SMS, WhatsApp and push (needs a provider account and credentials), admin-editable templates (the wording is built in, Ar/En), alerts for budget exceeded / large discount / suspicious transaction / payment failed (no data behind them yet), the §98 events that need data Billing does not own (PO approved, stock low), OAuth, §208-210 |
 
 Cross-cutting concerns that apply across *every* step above, per spec (not a single step to
 "finish" and move past): Multi-Currency (§44-46, **in progress** — real `ExchangeRate` lookup and
-conversion now runs on every Journal Entry line, but no FX gain/loss (§46) or period-end
-revaluation yet), Multi-Company/Consolidation (§47-50), Discount
-Engine (§42-43), Document Numbering (§65-67), Idempotency/Concurrency (§89-91), Money/DB Precision
-& Rounding (§92-94), Master Data Management (§105-111), Business Document State Machines (§112),
-Validation Engine (§113), Reconciliation Center (§115), Reference System (§159), Change History
+conversion runs on every Journal Entry line, and §46's Period-End Currency Revaluation now posts a
+real Unrealized FX Gain or Loss for any account's own foreign-currency exposure, see the vertical
+slice below; realized gain/loss on an AR/AP invoice settled at a different rate than it was booked
+is still not modeled, since AR/AP itself carries no currency at all yet -- extending it would be an
+architecture decision touching every subledger, not a pure addition), Multi-Company/Consolidation (§47-50),
+Idempotency/Concurrency (§89-91), Master Data Management (§105-111), Business Document State Machines (§112),
+Validation Engine (§113), Reference System (§159), Change History
 (§161), Background Jobs/Outbox (§162-167), API Versioning (§168), Error Handling (§169-171), CQRS
 Readiness (§152), DDD (§153).
+
+**Discount Engine (§42-43) is now done** -- synced from a parallel session, see "Vertical slices synced
+from a parallel session" below: `DiscountRuleSet`/`DiscountRule` cover all 15 spec-listed discount
+kinds (Fixed/%, Line/Item/Invoice stage, Customer/Group/Supplier/Quantity/Volume/Wholesale/Seasonal/
+Promotion/Coupon/Contract), and `DiscountCalculationPolicy` makes §43's calculation order (and the
+tax-before/after-discount choice) admin-editable configuration rather than a hardcoded order.
+
+**Money/DB Precision & Rounding (§92-94) is now done** -- synced from the same parallel session: a
+`RoundingPolicy` (one admin-edited row) names a rounding rule (decimals + method) per figure kind
+(pricing, line/invoice discounts, tax, exchange rates, currency conversion), read by the Discount
+Engine, tax resolver, `JournalEntryBuilder`, and currency revaluation; no row reproduces the prior
+hardcoded behavior exactly.
+
+**Reconciliation Center (§115) is now done** -- see the vertical slice below: one dashboard combining
+AR, AP, Tax, and (new) Fixed Asset subledger-to-GL reconciliation, plus the (new) global Bank
+unreconciled figure. Inventory's own reconciliation difference, spec §115's sixth bullet, has no
+section there -- Inventory owns that workflow entirely, the same boundary the Period Closing
+Checklist's own Inventory tasks already draw.
+
+**Document Numbering (§65-67) is partly done** -- see the vertical slice below: Sales and Purchase
+Invoice now get real sequential numbers (`INV-2026-000001`) scoped by fiscal year, replacing the
+`$"INV-{date}-{id-suffix}"` string every document-creating handler in this module used before.
+**Synced from a parallel session:** `NumberingDocumentType` was extended to cover the Order-to-Cash
+documents too (`Quotation`, `SalesOrder`, `DeliveryNote`), so every document a customer is actually
+handed carries a real sequential number, not just the invoice. Every other, purely internal document
+type (Journal Entries, Payments, Cheques, Bank Transactions, Petty Cash, Prepaid Schedules, Accruals,
+Fixed Asset operations, Credit/Debit Notes) still uses the same ad-hoc string; retrofitting them was
+deliberately left for a later pass rather than one large, harder-to-review sweep across the entire
+module, and none of them are externally visible to a customer/supplier/tax authority the way an
+invoice, quotation, order, or delivery note is.
 
 ## Final Required Deliverables (§235 A-Z)
 
@@ -241,6 +273,269 @@ The fifth slice, closing the "non-base currencies are rejected" gap called out a
 revaluation, buy/sell/average rate variants (only a single `Rate` per currency/date exists), and
 still no configurable Rounding Engine (spec §94) — rounding is a fixed `MidpointRounding.AwayFromZero`
 call in the handler, not a configurable policy.
+
+## Vertical slice done end-to-end: Period-End Currency Revaluation (spec §46)
+
+Closes the "FX gain/loss / period-end revaluation" gap the Exchange Rates slice above deliberately
+left open, and flagged as the next candidate across many session logs since. Revalues one account's
+own foreign-currency exposure against the current exchange rate and posts the Debit-minus-Credit
+change as an Unrealized FX Gain or Loss -- the standard month-end close procedure for a Balance
+Sheet account carrying a real foreign-currency balance (a foreign bank account, a foreign loan
+booked via a manual Journal Entry, ...).
+
+- **Scoped to the concrete, GL-native half of spec §46** -- Unrealized Gain, Unrealized Loss, and
+  Period-End Currency Revaluation. **Not** part of this slice: *Realized* FX Gain/Loss, which in a
+  real accounting system arises when a foreign-currency-denominated AR/AP invoice is settled at a
+  different rate than it was booked. Sales/Purchase Invoice and Customer/Supplier Payment carry no
+  currency field at all in this codebase today (every one of them is base-currency only) -- adding
+  one would be a genuine architecture decision touching invoice creation, payment matching, Budget
+  Control, Aging, and three-way-match all at once, not a pure addition, so it was deliberately not
+  guessed at here.
+- **`CurrencyRevaluationEntry`** (mirrors `DepreciationEntry`'s own "one immutable row per run"
+  shape): records `AccountId`, `CurrencyCode`, `PeriodEndDate`, the foreign balance revalued, the
+  rate used, and the signed `AdjustmentAmount` actually posted. A unique index on
+  `(AccountId, CurrencyCode, PeriodEndDate)` blocks re-running the same combination twice, the same
+  guard `RunDepreciationCommandHandler` already uses per `(FixedAssetId, PeriodEndDate)`.
+- **A later run nets against every prior one, not the original booking** -- the load-bearing
+  correctness property, proven by a dedicated regression test. `CurrentBookedBase` is the real
+  transaction lines' own base-currency total *plus* the running sum of every past
+  `AdjustmentAmount` for that (account, currency) pair; a prior revaluation is booked purely in the
+  base currency (it isn't a real currency movement) so it never shows up again as foreign-currency
+  activity, and would otherwise be double-counted or ignored by the next run.
+- **One universal sign rule, no branching on the account's own Debit-normal/Credit-normal type** --
+  every balance here is Debit-minus-Credit (the same convention `GetTaxReconciliationQueryHandler`
+  already established); a positive adjustment always means Debit the account / Credit the Gain
+  account, and negative always the reverse, and this is independently correct for both a
+  Debit-normal account (an asset genuinely became more valuable -- a gain) and a Credit-normal one
+  (a liability genuinely became cheaper to settle in base-currency terms -- also a gain), so
+  `Account.NormalBalance` never needs to be consulted.
+- **A run that finds nothing to adjust is rejected**, not silently skipped -- `CurrencyRevaluation
+  .NoAdjustmentNeeded` -- so the revaluation history table only ever holds real postings, mirroring
+  how `RunDepreciationCommandHandler` rejects rather than no-ops a fully-depreciated asset.
+- **API**: `Controllers/Billing/CurrencyRevaluationsController` — `GET/POST /api/v1/billing/currency-revaluations`.
+- **Permissions**: `billing:currency-revaluation:{read,write}` (new, not folded into the existing
+  Exchange Rates permission pair, matching how every other named sub-feature this session has
+  gotten its own pair).
+- **Frontend**: a new Currency Revaluation screen (run form -- account, currency, fiscal period,
+  period end date, and separate Gain/Loss accounts -- plus a history table tagging each run Gain or
+  Loss), linked from the nav next to Exchange Rates.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- 5 new
+  `CurrencyRevaluationLifecycleTests` (a rate strengthening from 1.10 to 1.20 posts a +100 Gain;
+  re-running the identical period end is rejected; a second period's rate then weakening to 1.05
+  nets against the running total -- 1100 booked + 100 prior gain = 1200, so the correct loss is 150,
+  not 50 against the original 1100 booking; an unchanged rate is rejected as nothing to revalue; the
+  base currency itself is rejected outright). Migration `AddCurrencyRevaluationEntries` (one new
+  table) applied to the live database. `nx run his-billing:build:production` clean, new
+  `currency-revaluation-list-page` lazy chunk. Full Application regression suite: 2672/2673 passing
+  (the one pre-existing, already-flagged EMR seed-coverage failure, unrelated). Live end-to-end
+  against the running API: created a real foreign-currency posting account, posted a real manual
+  Journal Entry booking 1000 units of a test currency at 1.10 (1100 base), recorded a period-end
+  rate of 1.25, ran the revaluation and confirmed it posted exactly Dr the account 150 / Cr an
+  Unrealized Gain account 150 (1000 x 1.25 = 1250 target vs 1100 booked), confirmed re-running the
+  same period end was rejected as a duplicate, and confirmed the revaluation history endpoint
+  reported the one run with its exact +150 adjustment -- then deactivated the test account, gain/
+  loss accounts, and currency afterward (the two posted Journal Entries themselves are immutable
+  ledger records, left in place by design, the same as every other posted transaction in this
+  codebase). Confirmed the identical history rendering correctly in a real browser session at
+  `localhost:8090/billing/currency-revaluation` after logging in as `admin`.
+
+## Vertical slice done end-to-end: Period-End Closing Checklist (spec §116)
+
+Closes the one remaining gap the Fiscal Periods step's own row had flagged since it was written:
+spec §116's Period-End Closing Checklist -- the broader procedural month-end workflow across Bank
+Rec/AR/AP/Inventory/Depreciation/Accruals/Prepayments/FX/Tax/Trial Balance review, distinct from the
+GL mechanics those individual screens already perform. Every one of those eleven underlying
+procedures already existed by the time this slice started (the last of them, FX Revaluation, shipped
+immediately before this one); this slice's whole job is tying them together into one trackable list.
+
+- **The checklist performs none of the underlying work itself** -- it is deliberately a thin
+  tracking layer, not a re-implementation of Bank Reconciliation, Depreciation, or any of the other
+  eleven screens. Checking a task off only records that a person went and did it (who, when, and an
+  optional note); the actual work still happens on that task's own dedicated screen, exactly as spec
+  §116 frames it ("a Workflow or Checklist", not "an engine that performs the close").
+- **`PeriodClosingChecklist`/`PeriodClosingChecklistItem`** (mirrors `TaxGroup`/`TaxGroupMember`'s
+  owned-collection shape): one checklist per fiscal period (`CreateForPeriod` seeds exactly the
+  twelve fixed tasks spec §116 lists, in that order, all uncompleted) -- a unique index on
+  `FiscalPeriodId` blocks a second checklist for the same period, the same guard `TaxGroup.Code`'s
+  own uniqueness provides at the database level.
+- **`PeriodClosingTaskType.PeriodClose` is gated behind every other task** -- `CompleteItem` refuses
+  it while any sibling task is still open, so a real closing procedure can't be short-circuited by
+  jumping straight to the last step. It still doesn't perform the close itself; a person does that
+  afterward with the existing Fiscal Period Soft-Close/Close actions this codebase already had.
+- **Reopening is gated the other way**: reopening any earlier task while Period Close is already
+  checked is refused first (it would leave "everything is done" standing on a task that no longer
+  is) -- `PeriodClose` must be reopened before an earlier task can be.
+- **Named "PeriodClosing" as the feature folder, not "PeriodClosingChecklist"** -- a folder (and so
+  namespace segment) with the exact same name as the domain type it contains risks the same class of
+  problem this session's own `PurchaseOrder` naming collision caused on 2026-08-28, so it was
+  side-stepped from the start rather than hit and fixed after the fact.
+- **`InventoryValuation`/`InventoryReconciliation` point outside Billing entirely** -- Inventory owns
+  both (the same "Billing enforces, Inventory owns the workflow" boundary the Purchasing step already
+  draws), so their checklist entries have no linked screen in this frontend, only the task itself to
+  check off once a person has gone and verified them wherever Inventory exposes that.
+- **API**: `Controllers/Billing/PeriodClosingChecklistsController` — `GET/POST /api/v1/billing/period-closing-checklists`, `PUT .../{id}/items/{taskType}/complete`, `PUT .../{id}/items/{taskType}/reopen`.
+- **Permissions**: `billing:period-closing-checklist:{read,write}` (new pair).
+- **Frontend**: a new Period Closing Checklist screen -- a fiscal-period picker, a "Create Checklist"
+  prompt when none exists yet, and the twelve-task list itself, each with an "open" link to its own
+  screen where one exists, a notes field on completion, and a Reopen action once checked.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- 6 new
+  `PeriodClosingChecklistLifecycleTests` (seeding all twelve tasks in exact spec order; a duplicate
+  checklist for the same period rejected; Period Close rejected before the other eleven are done;
+  the full happy path -- eleven tasks then Period Close -- succeeding and reporting fully complete
+  with the right notes/completedBy; double-completing one task rejected; and the reopen gate --
+  reopening an earlier task while Period Close is checked rejected until Period Close itself is
+  reopened first). Migration `AddPeriodClosingChecklist` (two new tables) applied to the live
+  database. `nx run his-billing:build:production` clean, new `period-closing-page` lazy chunk. Full
+  Application regression suite: 2678/2679 passing (the one pre-existing, already-flagged EMR
+  failure). Live end-to-end against the running API: created a real fiscal year/period, confirmed
+  getting its checklist before creation 404s, created one, confirmed a second create for the same
+  period is rejected as a conflict, confirmed all twelve tasks seed uncompleted in spec order,
+  confirmed completing Period Close first is rejected, completed the other eleven with real notes,
+  confirmed Period Close then succeeds and the checklist reports fully complete with the exact
+  notes/completedBy recorded, then confirmed reopening an earlier task while Period Close was still
+  checked was rejected until Period Close itself was reopened first. The fiscal year/period created
+  for this test were left in place afterward -- unlike most of this session's other test data,
+  neither has a deactivate or delete action anywhere in this codebase (by design: a fiscal year is
+  permanent reference data once created, the same reasoning Journal Entries are never deleted).
+  Confirmed the identical checklist state rendering correctly in a real browser session at
+  `localhost:8090/billing/period-closing` after logging in as `admin`.
+
+**Not** part of this slice: the checklist doesn't auto-detect whether a task is genuinely done (e.g.
+checking Bank Reconciliation against whether an actual `BankReconciliation` record exists for that
+period) -- it's an honesty-based manual sign-off, the same as a paper closing checklist a real
+accounting team would use, not a validation engine. Auto-detection would need bespoke logic per task
+type against eleven structurally unrelated subledgers, a much larger and more brittle undertaking
+for a feature spec §116 itself describes as a checklist, not an auditor.
+
+## Vertical slice done end-to-end: Reconciliation Center (spec §115)
+
+One dashboard combining every subledger-to-GL reconciliation this codebase builds, closing spec
+§115's own gap. AR, AP, and Tax reconciliation already existed as separate report pages; this slice
+adds the two pieces spec §115 lists that didn't exist yet -- Fixed Asset reconciliation and a global
+Bank unreconciled figure -- and combines all four (plus Bank) into one screen.
+
+- **Fixed Asset reconciliation is new** (`GetFixedAssetReconciliationQuery`): unlike AR/AP's single
+  receivable/payable account, a fixed asset touches *two* account roles -- the Asset account
+  (register total = sum of Active assets' own acquisition cost) and the Accumulated Depreciation
+  account (register total = accumulated depreciation plus accumulated impairment, both derived from
+  their own append-only ledgers exactly as `ListFixedAssetsQueryHandler` already computes them) --
+  each compared against that account's own cumulative GL balance. Disposed assets are excluded from
+  the register side deliberately: their own Dispose/Sell posting already zeroed out their GL effect,
+  so counting them again would manufacture a difference that was never real, the same reasoning AR/AP
+  reconciliation already applies by only counting open invoices.
+- **A real sign bug caught by its own test before this ever reached the API**: the Accumulated
+  Depreciation side was first written as a *positive* register total, but that account is credited by
+  depreciation, so its own GL balance is negative in this codebase's Debit-minus-Credit convention --
+  comparing a positive register figure against a negative GL figure doubled the apparent difference
+  instead of reporting zero. A dedicated regression test (register exactly matching GL after a real
+  depreciation run) caught this immediately; fixed by subtracting the contra total instead of adding
+  it.
+- **Bank unreconciled is new** (`GetBankUnreconciledSummaryQuery`): across every active bank account,
+  every transaction that has never been matched into any `BankReconciliation`'s own statement lines --
+  a current, global figure, unlike `GetBankReconciliationQuery`'s own "outstanding as of one specific
+  statement date" scope, which is what a dashboard actually needs.
+- **The dashboard composes the existing handlers directly rather than duplicating their logic** --
+  `GetReconciliationCenterQueryHandler` instantiates `GetArReconciliationQueryHandler`,
+  `GetApReconciliationQueryHandler`, `GetTaxReconciliationQueryHandler`, and the two new handlers
+  above and calls `Handle()` on each; every one of them is a pure, stateless read (just `dbContext` in,
+  a DTO out), so this skips only the outer pipeline's own permission check, which the composing
+  query's own `IRequirePermission` already covers for the four sharing its exact permission code.
+- **Bank is the one section gated by its own, different permission** -- omitted (null) rather than
+  failing the whole call for a caller who lacks `billing:bank-reconciliations:read`, the same "each
+  section only shown to someone who could open the records behind it" rule the Alerts dashboard
+  already follows.
+- **API**: two new endpoints on the existing `ReportsController` (`fixed-asset-reconciliation`,
+  `reconciliation-center`) and one on `BankReconciliationsController` (`unreconciled-summary`). No
+  new permissions -- all four reconciliation sections reuse `billing:journal-entries:read`, matching
+  how AR/AP/Tax reconciliation already share it (reconciliation reports are gated by GL read access,
+  not a subledger's own permission), and Bank reuses its own existing read permission.
+- **Frontend**: a new Reconciliation Center page -- a compact difference summary + link to the
+  existing detail page for AR/AP/Tax (which already have one each), and full line-level detail
+  rendered inline for Fixed Assets and Bank (which don't have a dedicated page of their own yet).
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- 6 new tests (3
+  for Fixed Asset reconciliation, including the sign-bug regression and the disposed-asset-exclusion
+  proof; 1 for Bank unreconciled correctly excluding a matched transaction; 2 for the dashboard's own
+  permission-gated Bank section). No migration needed -- pure read-only reporting over existing
+  tables. `nx run his-billing:build:production` clean, new `reconciliation-center-page` lazy chunk.
+  Full Application regression suite: 2687/2688 passing (the one pre-existing EMR failure). Live
+  end-to-end against the running API: confirmed all three new endpoints return real data from this
+  session's own accumulated dev database, and -- the one property that actually needed proving --
+  confirmed the dashboard's own composed `fixedAsset`/`bank` figures are byte-for-byte identical to
+  calling each individual endpoint directly, so the composition introduces no drift of its own.
+  Confirmed the identical figures rendering correctly in a real browser session at
+  `localhost:8090/billing/reconciliation-center` after logging in as `admin`.
+
+**Not** part of this slice: Inventory's own reconciliation difference (spec §115's sixth bullet) --
+Inventory owns that reconciliation entirely, the same boundary the Period Closing Checklist's own
+Inventory tasks already draw.
+
+## Vertical slice done end-to-end: Document Numbering Engine (spec §65-67)
+
+Real sequential document numbers -- `INV-2026-000001`, `INV-2026-000002`, ... -- for Sales and
+Purchase Invoice, replacing the `$"INV-{date:yyyyMMdd}-{id[^8..]}"` id-suffix string every one of the
+44 document-creating handlers in this module used before this. Spec §65 explicitly rules that pattern
+out ("don't use an auto-increment-style id as a business document number"); this closes the gap for
+the two document types an external customer/supplier/tax authority actually sees the number of.
+
+- **Scoped by fiscal year, not globally continuous** -- a `NumberingSequence` row is
+  `(DocumentType, FiscalYearId)`, so a new fiscal year naturally resets the count (spec §67's own
+  "fiscal year reset") by simply having no row yet, rather than needing an explicit year-end reset
+  step that could be forgotten.
+- **Lazily created with sensible defaults, not a required upfront admin step** -- the first invoice
+  of a fiscal year silently provisions its own sequence ("INV"/"PINV", 6-digit padding, starting at 1)
+  the moment it's needed. An administrator can still pre-configure a different prefix/padding/starting
+  value ahead of time via `CreateNumberingSequenceCommand`, but nothing requires it -- the same reason
+  this didn't break any of this module's own dozens of pre-existing invoice-creation tests, none of
+  which ever set one up.
+- **A gap-free guarantee that costs nothing extra**: the sequence's own `NextValue` is mutated in
+  memory the moment a number is resolved, but only actually persisted in the exact same
+  `SaveChangesAsync` call that creates the invoice itself -- so a document that fails validation after
+  its number was resolved (e.g. a zero amount) never actually consumes it, proven by a dedicated
+  regression test (a failed attempt followed by a successful one still gets `000001`, not `000002`).
+- **Concurrency safety relies on the row's own optimistic-concurrency token** (`RowVersion`), the
+  same DB-level guarantee HR's own, structurally identical `NumberingSequence` entity already leans
+  on for the identical problem (spec §67's "concurrent document creation"/"duplicate prevention"),
+  rather than a bespoke distributed lock.
+- **Named `BillingNumberingSequences`, not `NumberingSequences`, and its DbSet property the same** --
+  HR already has its own `NumberingSequence` entity (a different shape, scoped by facility rather than
+  fiscal year), and Postgres schemas keep `"billing"."NumberingSequences"` and
+  `"hr"."NumberingSequences"` apart fine, but the SQLite fixture every test in this codebase runs
+  against has no real per-schema table namespace -- caught immediately by every new test failing with
+  `table "NumberingSequences" already exists` the first time this ran, fixed the same way
+  `BillingCostCenters` already avoids the identical collision with HR's own `CostCenter`.
+- **Only wired into the two invoice-creation handlers this slice covers** -- `CreateSalesInvoiceCommandHandler`
+  and `CreatePurchaseInvoiceCommandHandler` now resolve a real number instead of building the ad-hoc
+  string inline, which also let `IDateTimeProvider` be dropped from both constructors entirely (it was
+  only ever used for that string). The other 42 handlers using the same ad-hoc pattern are untouched.
+- **API**: `Controllers/Billing/NumberingSequencesController` — `GET/POST /api/v1/billing/numbering-sequences`.
+- **Permissions**: `billing:numbering-sequences:{read,write}` (new pair).
+- **Frontend**: a new Numbering Sequences screen (list with a live preview of the next number each
+  sequence will produce, plus a form to pre-configure one).
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- 6 new
+  `DocumentNumberingTests` (two invoices in the same fiscal year getting `000001`/`000002`; a
+  different fiscal year starting its own count at `000001` rather than continuing; a failed-then-
+  successful attempt proving no gap is left behind; a pre-configured custom prefix/padding taking
+  effect; a duplicate sequence configuration for the same document type and year rejected; the list
+  query reflecting the real next value after one use). Migration `AddBillingNumberingSequences` (one
+  new table) applied to the live database. `nx run his-billing:build:production` clean, new
+  `numbering-sequence-list-page` lazy chunk. Full Application regression suite: 2692/2694 passing (the
+  one pre-existing EMR failure, plus the previously-flagged flaky Webhook ordering test recurring once
+  more -- confirmed unrelated to this change, already tracked separately). Live end-to-end against the
+  running API: created a real fiscal year, created two real sales invoices, and confirmed they came
+  back numbered exactly `INV-2032-000001` and `INV-2032-000002`; confirmed the sequence's own listed
+  `nextValue` read `3` afterward; confirmed pre-configuring a second sequence for the same document
+  type and fiscal year was rejected as a conflict. Confirmed the identical sequence and its live
+  preview rendering correctly in a real browser session at `localhost:8090/billing/numbering-sequences`
+  after logging in as `admin`.
+
+**Not** part of this slice: the remaining 42 ad-hoc-numbered document types (Journal Entries,
+Payments, Cheques, Bank Transactions, Petty Cash, Prepaid Schedules, Accruals, Fixed Asset operations,
+Credit/Debit Notes) -- none of them are externally visible to a customer, supplier, or tax authority
+the way an invoice number is, and retrofitting all of them in one pass would be a much larger,
+harder-to-review sweep across nearly the entire module rather than the focused, verifiable slice this
+one is. Numbering patterns configurable by Tenant/Company/Branch (spec §66's own list, beyond Document
+Type/Fiscal Year) are also not modeled -- Billing's own Company/Branch dimensions exist (Step 6), but
+nothing in this codebase's invoices is scoped to one yet, so there is nothing to key a pattern on.
 
 ## Vertical slice done end-to-end: Financial Dimensions (Cost Center / Profit Center)
 
@@ -1901,6 +2196,61 @@ Reconciliation already provides for Customer/Supplier balances.
 slice's own "Not part of this slice" note left open except the tax-configurability and multi-tax
 items already explicitly out of scope there.
 
+## Vertical slice done end-to-end: Tax Groups (spec §39)
+
+Closes the "Multiple Taxes/Compound Taxes/Tax Groups" gap the Tax slice above deliberately left
+open: a named, reusable bundle of tax codes (e.g. a federal tax plus a local tax on the same sale)
+applied together as one unit, with compounding support (a later member's tax computed on the base
+*plus* every earlier compound member's tax, not just the raw base).
+
+- **`TaxGroup` is an aggregate owning an ordered `Members` collection** (`TaxGroupMember`: TaxCode,
+  SortOrder, IsCompound), the same owned-collection EF pattern `Budget`/`BudgetLine` already use.
+  `AddMember` is append-only (a member's position is fixed once added, matching how a real
+  federal/local/state tax stack is defined once and never reordered) and rejects a tax code already
+  in the group.
+- **One Journal Entry per group member, not one combined JE for the whole group** -- the load-
+  bearing design decision of this slice. `GetTaxReconciliationQueryHandler` (from the Tax
+  Reconciliation slice above) finds "the" tax account on a `TaxTransaction` by assuming its Journal
+  Entry has *exactly two lines*; a single JE covering a federal line, a local line, and one combined
+  offset would silently corrupt that lookup for every member but the first. Recording a group
+  transaction therefore posts one `TaxTransaction`/`JournalEntry` pair per member (reusing the exact
+  same two-line posting logic a lone tax code already used), and only commits after every member's
+  entry has been built successfully -- an all-or-nothing group posting, not a partial one.
+- **Extracted `TaxLegRecorder.BuildAsync`** out of `RecordTaxTransactionCommandHandler` so both the
+  single-tax-code and the group path share one real implementation instead of two copies drifting
+  apart -- validates the tax code and its account, builds the JE, and hands back an
+  unsaved `(JournalEntry, TaxTransaction)` pair for the caller to persist, rather than saving itself,
+  so a multi-member group can add all its legs to one transaction and call `SaveChangesAsync` once.
+- **Compounding**: `taxableBase = member.IsCompound ? (TaxableAmount + runningTax) : TaxableAmount`,
+  accumulated member-by-member in `SortOrder`. A federal tax at 10% on a 1000 base plus a compound
+  local tax at 5% therefore posts 100 (1000 x 10%) and 55 (1100 x 5%), not 50 (1000 x 5%).
+- **A group needs one account per member, not one shared account** -- `RecordTaxGroupTransaction`
+  takes a `MemberAccounts` list (`TaxCodeId -> TaxAccountId`) rather than a single tax account,
+  since a federal and a local tax post to two different liability accounts in real chart-of-accounts
+  setups; a member with no matching entry is rejected before anything is built.
+- **Not** part of this slice (same boundary the Tax slice above already drew, still not modeled by
+  Tax Groups): Withholding Tax, Reverse Charge, Tax Rules, and spec §40's Country/Company/Branch/
+  Customer/Supplier/Item/Item Category/Transaction Type tax configurability.
+- **Verified for real**: `dotnet build` clean (0 new warnings). `dotnet test` clean -- 15 Tax-
+  related Application tests passing (5 new `TaxGroupLifecycleTests`: create group, append members in
+  order, reject a duplicate member, record a two-member compound group transaction and assert the
+  exact compounded amounts on both resulting transactions, and -- the critical regression check --
+  confirm Tax Reconciliation reports each member's own account correctly in isolation rather than
+  mixing the two members' amounts together). Migration `AddTaxGroups` (two new tables, `TaxGroups`
+  and `TaxGroupMembers`) applied to the live database. `nx run his-billing:build:production` clean,
+  Tax Groups UI folded into the existing `tax-list-page` lazy chunk. Live end-to-end against the
+  running API: created two real tax codes (10% federal, 5% local), created a tax group, added both
+  as members (local marked compound), confirmed adding the federal code again was rejected as a
+  duplicate (409), recorded a real group transaction on a 1000 taxable base against two different GL
+  accounts and confirmed the federal leg posted exactly 100 and the compound local leg posted
+  exactly 55 (1100 x 5%), confirmed Tax Summary picked up both legs (155 total output tax), and
+  confirmed Tax Reconciliation reported each member's account with its own correct balance (-100 and
+  -55) rather than a corrupted combined figure -- then deactivated the tax group and both tax codes
+  afterward (the transactions and Journal Entries themselves are immutable ledger records, left in
+  place by design, the same as every other posted transaction in this codebase). Confirmed the
+  identical group, members, and Tax Groups table rendering correctly in a real browser session at
+  `localhost:8090/billing/tax` after logging in as `admin`.
+
 ## Vertical slice done end-to-end: Bank Statement Import
 
 A same-day pivot back to Cash/Bank -- rather than another fresh Phase 3 module, this closes one of
@@ -1950,6 +2300,56 @@ needing new matching or forecasting logic.
 **Not** part of this slice: Excel/OFX/QIF/live Bank API import (each a new `IBankStatementParser`
 implementation once needed), RFC 4180 CSV quoting/escaping, one-to-many bank matching, and
 Treasury/Cash Forecasting (spec §32) -- Cash/Bank's other two still-open roadmap gaps.
+
+## Vertical slice done end-to-end: Excel Bank Statement Import (spec §35)
+
+The Bank Statement Import slice's own doc comment predicted this exact next step: "Adding Excel/OFX/QIF
+later is a new class implementing the same interface -- `ImportBankStatementLinesCommandHandler` never
+changes." That held almost entirely -- the handler's own row-by-row logic is untouched; it now just picks
+which registered parser to hand the file to.
+
+- **`ExcelBankStatementParser`** reads the same `Date,Description,Amount,ReferenceNumber` shape as the CSV
+  parser out of the first worksheet of a real `.xlsx` workbook (via ClosedXML, MIT-licensed, no account or
+  service needed), typed cells or plain text either way (a real Excel date cell and a numeric cell both
+  work, and so does someone having pasted the statement in as text) -- same optional-header, same
+  optional-ReferenceNumber, same all-or-nothing rules as CSV.
+- **One seam, two shapes.** `IBankStatementParser.Parse(string content)` did not change: for CSV it is the
+  file's own text; for Excel (binary) it is the file's bytes Base64-encoded, decoded inside the parser.
+  Multiple parsers are now registered against the same interface and `ImportBankStatementLinesCommandHandler`
+  takes `IEnumerable<IBankStatementParser>`, resolving the one whose `Format` matches the request --
+  the one actual change to the handler, and it is a lookup, not new business logic. An unrecognised
+  `Format` is refused before anything is parsed (`BankStatementImport.UnknownFormat`).
+  `ImportBankStatementLinesCommand`'s `CsvContent` was renamed to `Content` with a new `Format` field
+  defaulting to `"CSV"`, so the existing CSV path needed no caller changes beyond the rename.
+- **UI.** The bank reconciliation page's file picker now accepts `.csv` or `.xlsx`; picking an `.xlsx` reads
+  it as bytes (`file.arrayBuffer()`) and Base64-encodes them client-side before sending, picking a `.csv`
+  reads it as text exactly as before -- one "Import" button either way, format decided by the file's own
+  extension rather than asking the person.
+- **Verified for real.** 12 new `ExcelBankStatementParserTests` mirroring the CSV parser's own suite
+  row-for-row (typed cells, text-as-cells, no header, optional reference, blank description, empty/
+  not-really-Base64/not-really-a-workbook/header-only/bad-date/bad-amount rejections) plus 2 new handler
+  tests (Excel routed to the Excel parser, not the CSV one; an unknown format refused before parsing).
+  The existing 3 `ImportBankStatementLinesCommandHandlerTests` pass unchanged (Format defaults to CSV).
+  Full Application suite still green (2617/2618 -- the one failure is a pre-existing, unrelated EMR seed-data
+  gap flagged separately, not touched by this slice). No migration (no schema change; confirmed with
+  `dotnet ef migrations has-pending-model-changes`). `nx run his-billing:build:production` clean.
+  **Live end-to-end** against the running API and a real Postgres database: generated a genuine `.xlsx`
+  workbook (via a throwaway ClosedXML console app, not a hand-crafted fixture), Base64-encoded it exactly
+  the way the browser now does, and POSTed it with `Format: "Excel"` -- both rows landed with the exact
+  right dates, signed amounts and reference numbers; a plain CSV import with `Format` omitted still worked
+  (proving the default); an unknown format (`"OFX"`) was refused with a clean 400 naming the format, not a
+  500. **In the browser:** logged in, opened Bank Reconciliation, selected the account, opened the session
+  those live-imported lines belonged to, and confirmed the page rendered all three lines (one CSV, two
+  Excel) with the updated "Import Statement Lines" copy and single Import button. The client-side file-read
+  branch itself (`arrayBuffer` → Base64 for `.xlsx`) could not be driven through the tool's own file-picker
+  dialog (no file-upload capability in this session's browser tool), so that exact path was proved instead
+  at the API layer with the identical encoding the browser code performs. The test reconciliation and its
+  three statement lines were removed afterward (this feature never posts to the GL, so nothing else
+  referenced them).
+
+**Not** part of this slice: OFX/QIF/live Bank API import (each a further `IBankStatementParser`
+implementation, the same way); RFC 4180 CSV quoting/escaping; one-to-many bank matching and
+Treasury/Cash Forecasting (spec §32, Cash/Bank's other two still-open roadmap gaps, unrelated to import).
 
 ## Vertical slice done end-to-end: Sales Targets (Target Achievement)
 
@@ -2936,6 +3336,839 @@ already exists to flag for review, not something this slice enforces or blocks o
 account resolution (`PurchaseInvoice` has no facility concept of its own — central fallback only), and
 any write-back to `PurchaseInvoiceReference` itself (read-only from Billing's side, consistent with its
 own documented "Inventory doesn't own posting state" design).
+
+## Vertical slice done end-to-end: Purchasing Controls (§21 / §122 / §123)
+
+Step 12 was "Not Started from Billing's side" because Inventory already owns a real purchasing pipeline and
+the earlier attempt to build a Billing one collided with it. On sign-off to proceed, the question that
+mattered was what Billing genuinely owns: not the workflow (requisition -> quotation -> PO -> receipt, all
+Inventory's) but the *controls on the money leaving*. Reading §20-21 and §122-123 against what exists showed
+that three-way matching was computed by Inventory and then ignored -- `PurchaseInvoiceReference.MatchStatus`
+and its tolerances existed, yet an invoice with a variance posted and paid like any other.
+
+- **Three-way-match enforcement (§21).** `PurchaseMatchPolicy` turns a linked invoice plus its
+  `PurchaseInvoiceReference` into Clean / Variance / Overridden (NotApplicable when there is no goods
+  receipt: a service or expense purchase has nothing to match). Variance = the reference is Unmatched or
+  flagged for quantity/price beyond *its own* tolerances (they are supplier/contract terms, so they live on the
+  reference), **or** the invoice was keyed for a different sum than the captured supplier invoice beyond the
+  reference's price tolerance -- nothing else stopped a Draft being keyed for a different amount than the invoice
+  it claims to record. `PostPurchaseInvoiceCommandHandler` refuses a Variance invoice (409
+  `PurchaseInvoice.MatchVariance`, detail says what differs). Because payment requires a Posted invoice, this
+  also gates "prevent payment" without a second check. A missing reference counts as a variance, never a pass.
+- **Override, with accountability.** `PUT /purchase-invoices/{id}/override-match` (own permission
+  `billing:purchase-invoices:override-match`, separate from posting) records reason, who and when on the invoice.
+  Segregation of duties (§103): the invoice's creator cannot override it (403). Only a linked Draft with an
+  unresolved variance can be overridden; re-linking to a different receipt clears the override, since it accepted
+  one specific match. An overridden invoice still shows "Overridden" with the reason, so the exception stays
+  visible after it posts.
+- **Supplier procurement controls (§122).** `Supplier.ProcurementStatus` {Approved, OnHold, Blacklisted} with a
+  mandatory reason for the latter two, deliberately separate from `IsActive` (retire the record) -- a hold is a
+  live relationship with a temporary stop. Everything defaults to Approved so nothing existing changes. Not
+  Approved blocks creating an invoice, posting an already-keyed draft (a hold placed afterwards still bites),
+  supplier payments and supplier advances. `PUT /suppliers/{id}/procurement-status`, own permission
+  `billing:suppliers:set-status`.
+- **Invoice accuracy (§123).** `GET /suppliers/invoice-accuracy`: per supplier, invoices considered, matched,
+  clean / overridden / open variances, and accuracy % = clean over matched. A supplier with nothing to match gets
+  `null`, not 0% (no data is not the same as always wrong). Cancelled invoices are excluded.
+- **Frontend.** Purchase Invoices gains a Match column (Matched / Variance / Overridden, tooltip with the
+  detail or the override reason and who), an Override match action with a reason dialog, and Post disabled while a
+  variance is unresolved. Suppliers gains Procurement and Invoice accuracy columns, Hold / Blacklist (reason
+  dialog) / Approve actions, and the reason as a tooltip.
+- **Migration** `AddPurchasingControls` (six additive columns; existing suppliers default to Approved).
+- **Verified for real.** Domain 1720/1720 (15 new); Application tests for the policy (pure), each gate through
+  the real handlers, override rules incl. SoD/clean/unlinked/twice/posted/re-link, supplier holds across create /
+  post / pay, the status command and its validator, and accuracy counting (30+ new); the existing GRNI tests now
+  record a clean match, which is precisely the behaviour change. **Live against the running API:** Inventory
+  computed `VarianceBoth` for a 10-unit receipt with 8 accepted invoiced at 200 vs 160; posting was refused
+  (409), the creator's own override refused (403), a storekeeper without the permission refused (403), a second
+  authorized user's override recorded and the invoice then posted Dr GRNI 200 / Cr Payable 200; a hold without a
+  reason 400, with a reason it blocked a new invoice ("Supplier 'SUP-ACME' is OnHold: Under audit review"), and
+  approving lifted it; accuracy read 66.7% (2 clean of 3). **In the browser** as a second authorized user:
+  Match column and tags, the override dialog (Accept disabled until a reason is typed) turning a Variance row into
+  Overridden with Post enabled, and Hold (reason required) / Approve on the Suppliers page.
+
+**Not** part of this slice: approval limits and purchase limits (§122), budget validation when posting a
+purchase invoice (Budget Control still only gates `PostJournalEntryCommand`; invoice posting builds its own entry
+and bypasses it), automatic supplier debit notes from a supplier return (§185), duplicate supplier invoice
+detection (§102, since built -- see "Duplicate Supplier Invoice" below), and any RFQ/quotation/PO screen on the Billing side (Inventory's).
+
+## Vertical slice done end-to-end: Integrations -- Client Applications & API Keys (spec §99)
+
+Step 19 covers §95-101 (API-first, webhooks, API keys, notifications). The key material and its lifecycle are
+the part everything else depends on -- a webhook secret, an inbound key and an audit trail all share the same
+"credential that lives in someone else's system" problem -- so it was built first, security-first.
+
+- **Model.** `ClientApplication` (name, scopes, active flag) owns many `ApiKey`s; a key is `glk_<12 hex prefix>_<43
+  chars base64url>`. Only `SHA-256(fullKey)` and the non-secret prefix are stored; the prefix finds the row, the hash
+  is compared in constant time. The full key is returned exactly once, in the issue/rotate response, and appears in no
+  log, no audit detail and no list. `IntegrationAuditEntry` is append-only. New `integration` schema; migration
+  `AddIntegrationClientApplications`.
+- **Scopes are permissions, filtered.** A scope is a permission code, and the key carries them as the same
+  `permission` claims a person's token does, so every existing `IRequirePermission` check applies unchanged.
+  `IntegrationScopes.IsGrantable` admits only `billing:*` and refuses anything ending `:approve :reverse :reopen
+  :override-match :set-status :cancel`: an API key is a long-lived secret in third-party configuration and must not be
+  able to approve its own journal entries, override a match variance, reverse a posting or reopen a period. The filter is
+  applied when a scope is granted **and again when a key authenticates**, so a scope written straight into the
+  database still cannot carry one.
+- **Authentication.** A policy scheme picks `ApiKey` when an `X-Api-Key` header is present, JWT otherwise; a bad key
+  never falls back to a valid token sent alongside it (401). The decision lives in `ApiKeyAuthenticator` (Application
+  layer, so it is tested against a real database) and the ASP.NET handler only turns its result into claims. Failures
+  answer one uniform 401 -- the reason (wrong secret, revoked, expired, application deactivated) goes to the audit
+  trail, not to the caller. `LastUsedAt` is written at most once a minute per key so reads do not become writes.
+- **Containment.** `ApiKeyContainmentMiddleware` returns 403 `Auth.ApiKeyOutOfScope` for a key-authenticated request
+  to anything but `/api/v{n}/billing/...`, before any permission check, whatever scopes the key carries.
+- **Rotation and revocation.** Rotate issues a replacement (fresh lifetime) and shortens the old key to the chosen
+  grace window (0-168 h, default 24) via `ExpireNoLaterThan` -- which can only bring an expiry forward. Revoke needs a
+  reason and records who/when; a second revoke is a 409. At most 5 live keys per application.
+- **Admin UI.** Integrations page: create an application with a scope picker (only grantable scopes offered), issue /
+  rotate / revoke keys, edit scopes, deactivate, and a recent-activity feed. A new key is shown once in a dialog that
+  cannot be dismissed except by "I have copied it".
+- **Verified for real.** Domain 19 new tests; Application 80 new tests (generator shape/round-trip over 2000 keys,
+  scope rules, every command and validator, hash-only storage asserted against the audit text, the authenticator
+  against a controllable clock: expiry exactly at the instant, grace window with both keys valid then one, revoked,
+  deactivated, throttled failure audit, non-grantable scope dropped); API 17 containment cases. **Live against the
+  running API** as admin: in-scope read 200; approve-journal-entry with a read-only key 403; integrations, inventory
+  403; wrong secret / malformed / no key / bad key plus a valid JWT all 401; zero-grace rotation kills the old key at
+  once; revoke without reason 400, with reason 204, again 409; the list contains neither `glk_` nor a hash;
+  deactivating the application 401s its keys; failures appear in the audit. **In the browser** as `controller1`: created
+  an application, issued a key (shown once, 90-day expiry), used it from the page -- the two granted scopes returned
+  200, an ungranted Billing route and the integrations API 403 -- rotated it (both keys 200 during the grace window),
+  revoked the old one (Revoke stays disabled until a reason is typed; the old key then 401, the new 200), edited scopes
+  and saw each step in the activity feed, including the rejected revoked key with its source IP. Test applications were
+  removed afterwards.
+
+**Not** part of this slice: webhooks (§98) and the notification engine (§100-101) -- next; OAuth; per-key rate limits
+and IP allow-lists; a hard delete of an application (deactivate + revoke is the supported path so the audit trail keeps
+its subject).
+
+## Vertical slice done end-to-end: Integrations -- Webhooks (spec §98)
+
+With API keys settled, webhooks are the outbound half of §98: instead of an external system polling Billing, Billing tells it.
+
+- **What is sent.** Five events, each named for the fact and versioned in the envelope (`schemaVersion` 1):
+  `billing.sales-invoice.posted`, `billing.sales-invoice.paid`, `billing.customer-payment.received`,
+  `billing.purchase-invoice.posted`, `billing.supplier-payment.made`. Billing entities had raised no domain events at all,
+  so `SalesInvoice.MarkPosted`, the settling of an invoice's balance (by payment or credit note), `PurchaseInvoice.MarkPosted`
+  and the two payments' `Create` now do, and `BillingDomainEventToOutboxHandlers` turns them into integration events the way
+  Inventory's do. Payloads are identifiers, numbers and amounts only -- never a name or free text. The two payment events carry
+  only the id and read the total after the save, because a payment's total is not final until its allocations are added
+  (verified live: a $1.00 payment reported 1.0000, not the 0 it was created with).
+- **Queued, not sent, in the transaction.** `WebhookFanOutHandler` writes one `WebhookDelivery` per interested subscription in
+  the same transaction as the business change (unique on subscription + event id, so a re-published event cannot be sent twice).
+  Posting an invoice never waits on a receiver. `WebhookDeliveryHostedService` polls every 10 s, so deliveries survive a restart.
+- **Who may be told what.** A subscription belongs to a client application, and each event names the scope that guards its
+  data (`billing:sales-invoices:read` and so on): a webhook is refused if the application could not have fetched the same data
+  through the API, and at delivery time an application that is inactive or has lost the scope is skipped -- taking a scope
+  away silences the matching webhooks at once.
+- **Signing.** `X-Webhook-Signature: v1=HMAC-SHA256(secret, "{timestamp}.{body}")`, with `X-Webhook-Timestamp` (inside the
+  signed text, so a receiver can refuse a replay) and `X-Webhook-Id` (the event id, stable across retries, for de-duplication).
+  The secret is not stored: it is `HMAC(server key, subscription id, version)`, shown once at create/rotate, and rotating is
+  incrementing the version. There is no grace window on rotation -- the receiver has to switch, which is the point when a secret
+  is believed leaked. **Deployment note:** the server key is `Webhooks:SigningKey` (32+ characters). With none set the feature
+  stays off -- creating a webhook says why, and the worker does nothing -- rather than signing with a default anyone could guess.
+  It is set only in `appsettings.Development.json`; production must supply its own, and changing it invalidates every secret.
+- **Retries.** Any 2xx is success. Anything else (a refusal, a timeout, an address that is not allowed) is recorded and retried
+  after 1 min, 5 min, 30 min, 2 h, 6 h; after 6 attempts the delivery is parked as Failed and can be retried from the UI. A retry
+  sends exactly the body the first attempt did. Delivery is at-least-once (a crash between the receiver answering and the result
+  being saved resends), which is what `X-Webhook-Id` is for.
+- **Server-side request forgery.** The server makes these calls from inside the network, so `WebhookUrlPolicy` refuses anything
+  but an absolute `https://` URL to a public host (no credentials, no `localhost`, single-label or `.local/.internal` names,
+  no loopback / private / link-local / cloud-metadata / carrier-NAT / documentation / multicast addresses, however written).
+  That cannot be the only check -- a name that looks public can resolve to a private address -- so the sender validates the
+  address it actually connects to, after resolution, and does not follow redirects. `Webhooks:AllowLocalTargets` (development
+  only) lifts the URL and address rules so a receiver can run locally.
+- **Admin UI.** A Webhooks page: pick an application, the events it may be told about (the rest are disabled with the missing
+  scope named), add; send a test ping, see recent deliveries with status/tries/answer, retry a failed one, edit, rotate the secret
+  (confirmation; shown once), switch off/on.
+- **Migration** `AddIntegrationWebhooks` (two tables; nothing existing touched).
+- **Verified for real.** Domain: 20 new tests (subscription rules, the exact backoff schedule and give-up point, requeue/abandon,
+  the Billing events raised and -- as important -- not raised). Application: 118 new across the URL policy (boundaries of every
+  blocked range, IPv6, mapped, decimal/hex forms), the signer, every command and query, fan-out (scope, inactive, duplicate) and
+  the dispatcher (signature a receiver would recompute, retry with the same body and id, dead receiver parked at the sixth
+  attempt, a throwing sender, switched-off webhook, no key). API: 9 tests of the real sender against a local server (private
+  address refused before any connection, redirect not followed, timeout and refusal as failures, cancellation not swallowed).
+  **Live:** against a local receiver, a real $1 sales invoice was created, posted and paid through the API and the receiver got
+  `sales-invoice.posted`, `customer-payment.received` and `sales-invoice.paid`, each with a valid signature recomputed independently
+  in Node; a receiver answering 500 was retried after ~70 s with the same event id and then delivered; after rotating the secret
+  the next delivery verified with the new secret and not the old; creation was refused (400) for an event outside the
+  application's scopes, an unknown event and a malformed URL; the list leaks no secret. **In the browser:** the scope-aware event
+  picker, create (secret shown once -- and that exact secret verified a real delivery), send test, deliveries panel, edit,
+  rotate with confirmation, switch off (Send test disabled). The test data (applications, deliveries, the invoice, payment and
+  journal entries) was removed afterwards.
+- **Fixed on the way.** The dispatcher first filtered due deliveries in SQL; the SQLite fixture cannot compare a
+  `DateTimeOffset`, so it now decides which are due client-side, paged so a backlog waiting out a pause cannot hide due ones.
+
+**Not** part of this slice: the notification engine (§100-101) -- next; events that need data Billing does not own (credit
+exceeded, PO approved, stock low); per-subscription payload filtering; outbound rate limiting per receiver.
+Delivery-history retention/cleanup was picked up later -- see "Webhook Delivery-History Cleanup" below.
+
+## Vertical slice done end-to-end: Integrations -- Billing Alerts (spec §100, in-app channel)
+
+The existing `INotificationService` is HR's: it addresses an *employee* and writes HR `Notification` rows, and a finance user is
+not necessarily one. Rather than force Billing through it, the Billing side of the Notification Engine is a feed derived from
+live data -- no new tables, nothing to acknowledge, nothing that can go stale.
+
+- **What it reports** (`GET /billing/alerts`, `GetBillingAlertsQuery`): overdue sales invoices (past invoice date + the customer's
+  terms, on what is still owed; High when the oldest is over 60 days), supplier payments due within 7 days or already overdue (High
+  if any are late), cheques reaching their date within 7 days (Recorded/Deposited, so cleared ones drop out; High if past it),
+  customers whose open receivable exceeds a non-zero credit limit (High, amount = the excess), journal entries waiting for approval,
+  and inventory cost events that never reached the ledger (the Step 12 bridge's failures, High).
+- **Access.** Each section is computed only if the caller holds the permission for the records behind it
+  (`billing:sales-invoices:read`, `:purchase-invoices:read`, `:cheques:read`, `:journal-entries:approve`, `:inventory-posting:read`),
+  so the feed cannot reveal what the screens behind it would refuse. Items list the eight most urgent; the count is complete.
+- **UI.** An Alerts page (severity, count, money at stake, the most urgent items linked to their screen) and a badge on the new
+  Alerts navigation item, refreshed at most once a minute.
+- **Verified for real.** 12 new Application tests with the clock pinned (each rule and boundary, part-paid vs settled, no-limit
+  customers, the 7-day window, undated and cleared cheques, ordering, the item cap against the full count, and the per-permission
+  visibility). **Live:** as `admin` and `controller1` the feed reported 5 overdue invoices worth 2,330 -- which the existing AR aging
+  report independently reports as its non-current total (2,330) -- 2 supplier invoices due, and 1 unposted inventory movement; as
+  `storekeeper1` (no Billing permissions) it was empty. **In the browser** the page rendered the three alerts with links to the
+  sales/purchase invoice screens and the navigation showed a badge of 8.
+
+**Not** part of this slice: email / SMS / WhatsApp / push and templates (§101 -- they need provider credentials, which is a
+decision for whoever owns the accounts); a "seen"/snooze state; alerts for budget exceeded, large discount, suspicious transaction
+and payment failed, none of which has data behind it yet; pushing an alert out through the webhook channel.
+
+## Vertical slice done end-to-end: Duplicate Supplier Invoice (§102)
+
+A purchase invoice had only Billing's own number, so the same supplier invoice keyed twice looked like two different invoices and
+would be paid twice.
+
+- **What it does.** `PurchaseInvoice` now optionally carries the supplier's own invoice number (`SupplierInvoiceNumber`, as keyed) and a
+  comparison key (`SupplierInvoiceKey`: letters and digits only, upper-cased), so `INV-0042`, `inv 0042` and `INV0042` are the same
+  invoice. Creating a second live invoice for the same supplier with the same key is refused (409
+  `PurchaseInvoice.DuplicateSupplierInvoice`, naming the invoice already recorded). A **cancelled or voided** invoice has been withdrawn,
+  so its corrected replacement may reuse the number. Another supplier may use the same number.
+- **Race-proof.** A filtered unique index on (supplier, key) where the status is not Cancelled/Voided stops two people entering the same
+  invoice at once; the handler's check gives the friendly answer, the index is the backstop (tested by inserting past the handler).
+- **Deliberately not done: a "same supplier, amount and date" heuristic.** It would wrongly block legitimate repeat purchases (and the
+  existing flows that create several identical drafts), so detection applies to the supplier's number only. An invoice keyed with no
+  supplier number is not protected -- the field is optional so no existing caller breaks, and the UI puts it in the create form with the rule
+  stated. Making it mandatory is a separate decision.
+- **Migration** `AddSupplierInvoiceNumber` (two nullable columns and the filtered index; existing rows untouched). **UI:** a "Supplier
+  invoice no." field on the create form and a column in the list.
+- **Verified for real.** 21 new Application test cases (normalisation incl. Arabic, each way of writing the same number refused, the message,
+  other supplier / other number / no number, cancelled and voided replacement, posted and part-paid still blocking, the validator, the
+  database index). **Live:** created an invoice with `DUPCHK-0042`, a second as `dupchk 0042` got 409 naming the first, after cancelling the
+  first the replacement was accepted; test rows removed. The create form and the new column render in the browser.
+
+**Not** part of this slice: a duplicate *payment* control and unusual-refund detection (also in §102), and blocking on supplier + amount + date.
+
+## Vertical slice done end-to-end: Budget Control on Purchase Invoice Posting (§54)
+
+Budget Control was a pipeline behavior on `PostJournalEntryCommand`, so it only ever saw entries someone posted by hand. A purchase
+invoice builds and posts its own entry inside its handler, so invoices could push a budgeted expense account past its budget with nothing
+objecting -- the rule existed but the largest source of expense postings walked around it.
+
+- **Change.** The rule was extracted from the behavior into `BudgetControlCheck.FindFirstViolationAsync(dbContext, entry)` (the behavior now
+  delegates to it, behavior unchanged), and `PostPurchaseInvoiceCommandHandler` calls it on the entry it has just built, before submitting or
+  posting. The check reads only the entry's lines and posted history, so the unsaved entry is fine. A violation returns the same
+  `JournalEntry.BudgetExceeded` error and leaves the invoice a Draft with no entry created (nothing had been saved).
+- **Semantics unchanged:** only combinations that have a budget line are controlled; the budget is fiscal-year-to-date summed across every
+  budget that has a line for the account; blocking only.
+- **Verified for real.** 5 new Application tests through the real create/post handlers (unbudgeted account posts freely, within budget
+  including exactly the budget, over by a cent refused whole with nothing booked, earlier posted spend counts, one account's budget does
+  not block another) plus the existing 8 Budget Control tests still passing. **Live:** with a 10.00 September budget on 6100 (which
+  already carried 4,000 of posted activity) 12.00 and 6.00 invoices were refused with 400 `JournalEntry.BudgetExceeded` naming the account,
+  the projected 4012 and the budgeted 10; they stayed Draft and no journal entry existed for them. Test budget and drafts removed.
+  (A first live attempt on account 5000 posted freely -- correctly: two other budgets already on that account summed to more than the
+  spend -- and was redone on an account with no other budget.)
+
+**Follow-up in the same area -- outgoing cheques.** `IssueOutgoingChequeCommandHandler` applies the same check (issuing a cheque is a decision
+to spend; an over-budget one is refused and no cheque is issued). It was deliberately **not** applied to the other posting routes that
+build their own entry -- a bank withdrawal, an accrual, petty cash replenishment, depreciation, prepaid recognition, the inventory
+bridge -- because those record something that has already happened or is systematic: refusing to record a withdrawal would not stop the
+spending, it would leave the books disagreeing with the bank. Tests pin both halves (a cheque over budget is refused and counts earlier
+spend; a withdrawal and an accrual over budget are still recorded).
+
+**Not** part of this slice: warn / require-approval modes (§54 lists them), a UI hint before the user tries to post, and a way to see
+committed-but-unposted spend (draft invoices) against the budget.
+
+## Vertical slice done end-to-end: Supplier Purchase Limit (§122)
+
+§122 lists "Approval Limits" and "Purchase Limits". The second is the one with a clear meaning and a precedent in this codebase: a customer's
+credit limit is enforced when a sales invoice posts. The supplier-side mirror is a cap on what the business will owe a supplier at once.
+
+- **Rule.** `Supplier.PurchaseLimit` (null = none, and zero is refused -- remove the limit instead). `PostPurchaseInvoiceCommandHandler`
+  refuses (400 `PurchaseInvoice.PurchaseLimitExceeded`, naming the supplier, what would be owed and the limit) an invoice that would take
+  what is already owed -- the balance of Posted and PartiallyPaid invoices, net of payments and credits -- plus the invoice past the limit.
+  Drafts, cancelled and voided invoices are not owed and do not count; paying down frees headroom; removing the limit lifts the block.
+  A refused invoice stays a Draft with nothing booked.
+- **Who sets it.** `PUT /suppliers/{id}/purchase-limit`, new permission `billing:suppliers:set-limit`, separate from editing the supplier
+  and from `set-status` -- the person raising invoices should not be able to raise their own ceiling.
+- **UI.** Suppliers gains an "Owed / limit" column (red when over, e.g. a limit lowered after the fact) and a Limit action with a dialog
+  (blank removes it; non-positive is refused before it is sent). The supplier list now also returns `openPayables`.
+- **Migration** `AddSupplierPurchaseLimit` (one nullable column).
+- **Verified for real.** 9 new Application tests (no limit, exactly at / one cent over, part-paid counts by its balance and paying frees
+  room, refused invoice stays Draft, per supplier, drafts/cancelled excluded, removal, the list's limit and owed, validator and not-found).
+  **Live:** the storekeeper got 403, a zero limit 400; with the limit set to what was owed + 10 an 11.00 invoice was refused
+  ("would bring what is owed to Acme Office Supplies to 5711, exceeding their purchase limit of 5710") and the list showed limit 5710 /
+  open 5700. **Browser:** the new column and dialog (invalid value disables Save; saving 7,000 showed "5,700.00 / 7,000.00"). Test limit
+  and draft removed.
+
+**Not** part of this slice: **approval limits** -- a cap on what one *person* may approve. That needs a decision on where such limits live
+(per user, per role in the Identity module, or a two-tier permission such as "may post invoices over X"), and it would be inventing an
+authorization model across modules, so it is left for a decision rather than guessed. Also not built: per-invoice caps and a purchase-limit
+line in the Alerts feed.
+
+## Vertical slice done end-to-end: Notification Engine (spec §100-101)
+
+The Alerts page shows what needs attention when someone opens it; the engine goes to the person. Everything about it that does not
+need an outside account is real: who is told what, when, in which language, on which channel, and what is recorded when a channel
+cannot deliver.
+
+- **Who is told what.** `BillingAlertsBuilder` (the Alerts logic, now taking a permission test instead of the current user) is run for each
+  active user who holds any alert permission -- once per distinct set of permissions -- so nobody is told about data they cannot open.
+- **How often.** At most once a day per person per channel per alert (unique on person + channel + alert + day, the engine checks and the
+  index stops a race). The inbox does not pile up: while an earlier in-app item about the same alert is unread, no new one is added.
+- **Channels (§101).** In-app (on unless switched off) and email (through `IEmailService`; every other channel is off until asked for).
+  SMS, WhatsApp and push are ports (`ISmsProvider`, `IWhatsAppProvider`, `IPushProvider`) whose default says "no provider is configured on
+  this server" -- recorded as `NotConfigured` with that reason, not pretended as sent. A missing phone number is `NoAddress`; a provider
+  that throws is `Failed` with only the exception type recorded (a provider's message may hold secrets). A real provider replaces the default
+  in DI without touching the engine.
+- **Wording.** Built-in templates, English and Arabic, with `{count}` and `{amount}` placeholders, short enough for a text message;
+  each person picks their language. An alert type with no template falls back to its own words.
+- **Own controls only.** `GET/PUT /billing/notifications/preferences`, the inbox `GET /billing/notifications`, `PUT .../{id}/read` and
+  `read-all` -- all the caller's own (someone else's notification is a 404); `POST .../run` needs the new `billing:notifications:manage`.
+- **Schedule.** A Hangfire recurring job `billing-notifications` at 06:00; a failed run is logged and retried the next day.
+- **UI.** A Notifications page (inbox with mark read / all read, a language choice, and an alert x channel matrix with the provider-less
+  channels disabled and labelled) and an unread badge on its navigation item. Migration `AddBillingNotifications` (three tables).
+- **Verified for real.** 25 new Application tests (wording in both languages with no placeholder left, the sender for every channel and every
+  failure, the engine: defaults, permission gating, deactivated and unrelated users, once-a-day, inbox not piling, chosen channels,
+  language, own-data-only). **Live:** as admin the engine created 6 notifications for the 2 users who hold alert permissions and a second
+  run created 0; the storekeeper (no Billing access) got none and a 403 on run; controller1 choosing Email + SMS in Arabic got an Arabic
+  email row `Delivered` and an SMS row `NotConfigured` ("No SMS provider is configured on this server"); marking read works, another user's
+  item is 404. **Browser:** inbox, language, the matrix (18 provider-less boxes disabled), and a save round-trip. Test data removed.
+- **Caveat worth knowing.** Email "Delivered" means handed to the mail service. `SmtpEmailService` silently skips when no SMTP host is
+  configured (it logs a warning), so with no mail server set up an email row still says Delivered; production needs the SMTP settings.
+
+**Not** part of this slice: the SMS / WhatsApp / push providers themselves, admin-editable templates, per-alert thresholds, and quiet hours.
+
+## Vertical slice done end-to-end: API Key Access Limits (spec §99)
+
+A leaked key is only as dangerous as where it can be used from and how hard it can be hammered. Both are now limited per client
+application, and both are checked before any request runs.
+
+- **IP allow-list.** `ClientApplication.AllowedIpRanges`: single addresses or CIDR ranges, IPv4 or IPv6, stored in one canonical form
+  (`203.0.113.77/24` becomes `203.0.113.0/24`, a lone address a /32 or /128, an IPv4-mapped IPv6 address its IPv4 form, duplicates dropped,
+  sorted). Empty means from anywhere. `ApiKeyAuthenticator` refuses a valid key presented from outside the list -- audited as
+  `AuthenticationFailed` "source address not allowed" with the source address (throttled like every other rejection), and answered with the
+  same uniform 401, so a thief learns nothing. The key itself stays valid.
+- **Rate limit.** `RateLimitPerMinute` per application (1-100000; null means the server default of 600), enforced by
+  `ApiKeyRateLimitMiddleware` after authentication with a fixed one-minute window per **application**, so all its keys share it and
+  rotating keys does not reset the count. Over the limit: 429 `Auth.ApiKeyRateLimited` with `Retry-After`. People signed in with a token are
+  never touched. It is held in memory, so with several API instances each keeps its own window (the ceiling is the limit times the number
+  of instances): a guard against a runaway client, not a billing quota.
+- **Setting them.** `PUT /integrations/client-applications/{id}/access-limits` (same permission as editing an application; API keys cannot
+  reach it); invalid ranges are refused before anything changes; the change is audited with before and after. The list returns both.
+- **UI.** Each application shows "Calls from" and "Rate limit", with an Access limits dialog (one range per line, blank for none).
+  Migration `AddClientApplicationAccessLimits` (two columns, existing applications unrestricted).
+- **Verified for real.** Domain 47 new cases (canonical forms, malformed input, every prefix boundary, IPv6, mapped, mixed families, the
+  entity's rules); Application 8 (allowed and refused addresses, the audit, lifting the limit, the limit reaching the request, the command
+  and validator, the list); API 7 (window, reset, per-application counting, 500 concurrent callers never exceeding the limit, the middleware,
+  people unaffected). **Live:** a key worked from anywhere; with the list set to 203.0.113.0/24 it got 401 from localhost and the audit
+  recorded the source `::1`; with localhost allowed and 3 a minute, two more requests passed and the third got 429 with `Retry-After: 42`
+  while the person's own token made six in a row untouched; an invalid range was 400. **Browser:** the dialog pre-filled, saved, and showed
+  the normalised, sorted result. Test data removed.
+
+**Not** part of this slice: a distributed limiter shared across instances, per-key (rather than per-application) limits, and burst allowances.
+
+## Vertical slice done end-to-end: Depreciation Methods (spec §38)
+
+The fixed-asset register only ever depreciated straight-line; §38 also lists Declining Balance, Double Declining Balance and Units of
+Production. The enum had deliberately been left without them "rather than as values with no working calculation behind them" -- this
+adds the calculation and then the values.
+
+- **`DepreciationCalculator.Next`** -- a pure function of the asset and its history, used by the run, by the preview on the asset list,
+  and by the tests, so they cannot disagree.
+  - *Straight-line*: (cost - residual) / life, as before.
+  - *Declining balance* (150%) and *Double declining balance* (200%): the book value (cost less depreciation so far and impairment)
+    times factor / life-in-months -- 12,000 over 60 months at 200% charges 400 in month 1, i.e. 40% a year. The charge switches to straight-line
+    over the remaining months once that is larger (standard practice), which is what makes the asset reach its residual value at the end of its
+    life instead of tailing off forever.
+  - *Units of production*: (cost - residual) x units used in the period / total expected units. Needs the period's units; refuses a run that
+    would take cumulative units past the expected total.
+  - Whatever the method, the charge is capped at what is left to depreciate after depreciation already run **and** impairment, so it can never
+    take the asset below its residual value.
+- **Model.** `FixedAsset.DepreciationMethod` (the value is chosen at registration) and `TotalExpectedUnits` (required for, and only allowed on,
+  units-of-production); `DepreciationEntry.Units`. Migration `AddDepreciationMethods` (two nullable columns; existing assets stay straight-line).
+- **Run and list.** `RunDepreciationCommand` takes `UnitsProduced` (ignored except for units-of-production). The asset list now shows each
+  asset's method and what the **next run would charge** (blank "by use" for units-of-production).
+- **Split and merge.** Parts of a declining-balance asset inherit its method; assets can only be merged when they share a method; a
+  units-of-production asset can be neither split nor merged (each part would need its own share of the expected units).
+- **UI.** A method selector (and the expected units when relevant) on the create form, Method and Next charge columns, and a "units used this
+  period" dialog when running depreciation on a units-of-production asset.
+- **Verified for real.** 19 new Application tests: exact first-month figures for each method, full depreciation by the end of life for both
+  declining methods with a residual value (sum exactly cost - residual, never before or past it), the switch to straight-line, impairment
+  interplay, units-of-production proportions and refusals, entity rules, and the handlers end to end (DDB 400 then 386.6667, list preview 373.7778
+  after, units recorded, cap at the expected total, split and merge rules). The existing 50 fixed-asset, split and merge tests still pass. **Live:** a
+  double-declining asset charged 400.00 and showed 386.67 as its next charge; a units-of-production asset with 1,000 expected units charged
+  3,000.00 for 250 units; a run without units and one that would exceed the expected total were refused (400); registering units-of-production
+  without an expected total was refused. **Browser:** the list columns, and the units dialog with its button disabled until a value is entered.
+  Test data removed.
+
+**Not** part of this slice: switching an existing asset's method, a custom declining factor, depreciation by days rather than whole months, and
+half-year or mid-month conventions.
+
+## Vertical slice done end-to-end: Budget Versions (spec §52)
+
+A budget only ever existed as the `Original` -- there was no way to record a mid-year revision or keep a forecast alongside
+the approved plan, and Budget Control had no notion that a revision should replace what it revises rather than add to it.
+
+- **Three versions.** `Original` (created empty, built up with `AddBudgetLine`, then fixed), `Revised` (`Budget.CreateVersion`
+  copies every line from its source as a starting point, since a revision is usually a change to a plan, not a rewrite of
+  it) and `Forecast` (same, but never controls spending). A budget can only be the source of one *revision* -- revising
+  something already revised is refused, naming the revision that already exists, so the year never forks into two live
+  plans -- but any number of *forecasts*, since those are just estimates and never compete for authority. A forecast cannot
+  itself be revised or forecast further.
+- **An Original's lines are fixed once approved.** Change the plan by revising it: `SetBudgetLineAmount` and
+  `RemoveBudgetLine` are refused on an Original (`Budget.LinesFixed`) and on a budget a revision has already replaced
+  (`Budget.Superseded`, whichever version it is) -- editing history would silently change what a past revision was measured
+  against. Only a `Revised` or `Forecast` budget's lines can be changed.
+- **Only the current plan controls.** `BudgetVersioning.ControllingIds` is what `BudgetControlCheck` now sums: every budget
+  except forecasts and whatever a revision has replaced. Revising a budget therefore does not double its effective limit --
+  the revision's lines are what count from the moment it exists, and the original stops mattering for control (it stays as
+  the record of what was first approved).
+- **UI.** The Budgets list marks each row's role (a superseded original, what a revision or forecast was made from, whether
+  it currently controls spending) and offers Revise / Forecast actions (Revise disabled once a budget has been superseded or
+  is itself a forecast); a revision or forecast's lines gain inline amount editing and a Remove action.
+- **Verified for real.** 38 Application tests (all existing Budget tests plus new ones): entity rules for versioning and line
+  editability, which budgets control and which are superseded, a revision replacing -- not adding to -- the original's limit
+  in a real Budget Control check, a forecast never controlling even at a lower amount, the one-revision rule, building on a
+  forecast refused, editing an Original or a superseded budget refused through the real handlers, and the list's role flags.
+  **Live:** created a 10-limit original, its line was refused for editing (409); created a revision with a 100 limit, after
+  which editing the original was refused as superseded and a second revision of it was refused naming the first; a $1
+  invoice against the same account was refused citing the revision's 100 limit specifically (not the original's 10, not
+  merely "already over budget"). **In the browser:** Revise disabled on the superseded original but not on the revision,
+  a Forecast created from the revision showing "from LIVE-VER-CHECK-REV1" and not controlling, and an inline amount edit
+  on the revision (250) that reloaded correctly. Test data removed.
+
+**Not** part of this slice: Latest Estimate and Scenario A/B (§52 lists them with no described difference from Forecast);
+warning/require-approval Budget Control modes; a UI diff between a revision and what it replaced.
+
+## Vertical slice done end-to-end: Duplicate Payment (spec §102)
+
+After duplicate supplier invoices (§102), the next fraud control in the same list with a clear, unambiguous meaning was
+Duplicate Payment -- recording the same real-world payment (a wire, a bank transfer, a cheque) twice, usually a data-entry
+slip or a double-click.
+
+- **What it does.** `CustomerPayment` and `SupplierPayment` can now carry a `PaymentReference` -- the bank/wire reference or
+  cheque number the payment was recorded from, as keyed -- with the same normalised comparison key as the supplier-invoice
+  check (`ExternalReferenceKey`, pulled out of `PurchaseInvoice` into `GreenLand.Domain.Common` so both share one rule
+  instead of two copies of the same logic). The same reference recorded twice for the same customer or supplier is refused
+  (409, naming the payment already recorded), however it is punctuated (`WIRE-0042`, `wire 0042`, `WIRE0042`). A cancelled
+  payment has been undone, so its reference is free to reuse.
+- **All four ways a payment is recorded, covered.** `RecordCustomerPayment`, `RecordCustomerAdvance`,
+  `RecordSupplierPayment` and `RecordSupplierAdvance` all write the same two tables, so a reference used as a normal payment
+  blocks reuse as an advance and vice versa -- they share one reference space per customer or supplier, not four separate ones.
+- **Race-proof.** A filtered unique index on (customer or supplier, key) where the status is not Cancelled backs the check,
+  the same pattern as the supplier-invoice rule.
+- **UI.** A "Reference" field on both the payment and advance forms on Customer Payments and Supplier Payments, and a
+  Reference column in each list.
+- **Verified for real.** 19 new Application tests (the normaliser, every one of the four commands, cross-checked that an
+  advance and a normal payment share one reference space, a cancelled payment freeing its reference, a different
+  customer/supplier reusing the same reference, validators, the database index as a backstop). The existing 146
+  customer/supplier-payment and purchase-invoice tests still pass unchanged. **Live:** a wire reference was accepted, a
+  second use of it (differently punctuated) was refused naming the exact payment number, recording with no reference at all
+  still worked, cancelling the first payment freed its reference for reuse, and the supplier side behaved identically with a
+  bank transaction reference. Test payments and their journal entries were removed afterward, and the two invoices they
+  had touched were restored to their exact prior `AmountPaid`/`Status` (0 / Posted), since deleting a payment record
+  directly does not itself roll back the invoice run-state the way the real Cancel command does.
+
+**Not** part of this slice: Unusual Refund, Unusual Discount, High-value Transaction, Repeated Cancellations and Backdated
+Transaction (§102's other listed controls) -- each needs a threshold or a policy decision (what counts as "unusual" or
+"high-value") that is a business call, not something to guess at; Suspicious Stock Adjustment is Inventory's, not Billing's.
+
+## Vertical slice done end-to-end: Webhook Delivery-History Cleanup (spec §98)
+
+The webhooks slice above shipped with this explicitly deferred: "delivery-history retention/cleanup (deliveries
+accumulate)". `WebhookDelivery` rows are never pruned by anything else, so a busy subscription's history grows without
+bound; this closes that gap.
+
+- **What it does.** `WebhookDeliveryCleaner` removes a delivery once it is old enough that nobody would still be
+  looking at it: 30 days after `DeliveredAt` for a `Delivered` record (kept only as proof it was sent), 90 days after
+  `LastAttemptAt` for a `Failed` one (kept longer, since that is exactly the case someone comes back to investigate or
+  retry). A `Pending` delivery -- still waiting for its next retry -- is never touched, however old, since the
+  dispatcher itself owns that lifecycle.
+  - Runs daily via Hangfire (`webhook-delivery-cleanup`, `Cron.Daily(7)`), following the same job-wrapper pattern as
+    the billing-notifications job: a failed run is logged and never takes the scheduler down, so the next daily run
+    tries again.
+  - Also reachable on demand: `POST /api/v1/integrations/webhooks/deliveries/prune` (`integrations:webhooks:write`),
+    for someone who does not want to wait for the next scheduled run.
+  - Batched (500 rows at a time) so a large backlog does not hold one long-running query or transaction; safe to run
+    back-to-back (idempotent -- a second run immediately after finds nothing due).
+  - Like everything else in this codebase, "removed" is the global soft-delete convention (`IsDeleted` +
+    interceptor): the row stops appearing in any normal query but the audit trail underneath is not physically erased.
+    This bounds *query* cost, not disk usage -- consistent with how the rest of the system treats deletion.
+- **No migration.** No new columns or tables -- pure Application/Presentation-layer code reading and soft-deleting the
+  existing `WebhookDelivery` rows. Confirmed with `dotnet ef migrations has-pending-model-changes` after the change:
+  "No changes have been made to the model since the last migration."
+- **Verified for real.** 7 new Application tests (retention-window boundary for both statuses, Pending never removed
+  however old, no-op when nothing is due, the soft-delete proof via `IgnoreQueryFilters()`, batching across 30 records,
+  and that a second run right after the first deletes nothing). The existing 174 integration/webhook/API-key tests
+  still pass unchanged. **Live:** a test client application and webhook subscription were created through the real
+  API, then four `WebhookDelivery` rows were seeded directly in Postgres spanning every case -- a `Delivered` row 40
+  days old, a `Failed` row 100 days old, a `Delivered` row 5 days old, and a `Pending` row 10 years old. Calling
+  `POST .../deliveries/prune` reported `{"deleted":2}`, and the deliveries list afterward showed exactly the 5-day-old
+  `Delivered` row and the `Pending` row remaining -- the two due ones gone. A direct query confirmed the two pruned
+  rows are `IsDeleted = true` rather than physically removed, matching the documented convention. The seeded
+  subscription, client application and all four delivery rows (soft-deleted or not) were then deleted for real, since
+  they were test fixtures with nothing else referencing them.
+
+**Not** part of this slice: per-subscription retention overrides; archiving a pruned delivery elsewhere before it ages
+out of the soft-delete window (nothing currently reads soft-deleted rows, so there is nowhere to archive to yet).
+
+## Vertical slice done end-to-end: The remaining Financial Dimensions (spec §7)
+
+Step 6 shipped with only Cost Center and Profit Center built; the other ten dimensions spec §7 lists were
+explicitly deferred. This closes that gap completely.
+
+- **Ten new reference tables, one design decision.** Two designs were considered: one dedicated entity per
+  dimension (matching Cost/Profit Center exactly -- ten tables, ten CRUD verticals, ten admin pages) versus
+  one generic `FinancialDimensionValue` table with a `Type` discriminator and a join table (far fewer files,
+  but a different shape from the two dimensions already shipped). Went with the dedicated-entity design to
+  match the established precedent exactly, at the cost of more files: `Company`, `Branch`, `Department`,
+  `Project`, `BusinessUnit`, `Employee` (Billing's own, distinct from HR's the same way `CostCenter` is kept
+  separate from HR's own -- see that entity's doc comment), `SalesChannel`, `Region`, `Contract`,
+  `CustomDimension` (the spec's own catch-all slot). Each is flat (Code/Name/IsActive, no parent) since only
+  Cost Center is described as hierarchical; each gets its own `Create`/`SetActive`/`List` CQRS trio, controller,
+  and permission pair (`billing:<dimension>:read`/`write`), identical in shape to Cost/Profit Center's own.
+- **`JournalEntryLine`** gained ten more nullable FK columns (`CompanyId`, `BranchId`, ... `CustomDimensionId`),
+  all optional so every existing line/caller keeps working unchanged. `JournalEntryBuilder` validates each the
+  same existence-only way Cost/Profit Center already were (one query per dimension actually referenced, not
+  ten unconditional ones), and `GetJournalEntryByIdQueryHandler`/`JournalEntryDto` resolve and return each
+  one's code the same lookup-by-id way Cost/Profit Center's own codes are resolved.
+- **Naming collisions, resolved the established way.** `Employee` collides with HR's own `Employee` type and
+  `Employee`s `DbSet` name; fixed by fully-qualifying HR's reference in `IApplicationDbContext`/
+  `ApplicationDbContext` (two lines) and aliasing Billing's own to `BillingEmployee` everywhere it's used,
+  the exact pattern `BillingCostCenters`/`BillingSuppliers` already established for the same kind of collision.
+  The route and permission are `dimension-employees`/`billing:dimension-employees:*` to avoid reading as HR's
+  own employee endpoints.
+- **Migration** `AddRemainingFinancialDimensions` (ten `CREATE TABLE`s, ten new nullable FK columns + indexes
+  on `JournalEntryLines`; nothing existing altered).
+- **Verified for real.** 30 new domain tests (three per dimension: starts active, deactivate/reactivate
+  toggles, empty name rejected) and 20 new Application tests (two per dimension: create succeeds, duplicate
+  code conflicts) -- all ten dimensions' own code paths individually covered. `JournalEntryBuilder`'s shared
+  validation/carry-through mechanism itself is covered by two new representative tests using Company (an
+  invalid-id rejection and a valid-id-carried-onto-the-line case) rather than duplicating that same test ten
+  times for a code path that is mechanically identical per dimension. Full Application suite: 2630/2640 (the
+  one pre-existing EMR failure already flagged separately, plus nine Inventory tests that failed only inside
+  the full 2640-test parallel run and passed cleanly -- 53/53 -- when re-run together in isolation, so treated
+  as this run's own resource contention rather than a regression: nothing in this slice touches Inventory
+  code, and the DbContext/permission-seeder changes it does touch are purely additive). No conflict with the
+  already-committed webhook-cleanup or Excel-import work earlier in this session. **Live:** created a real
+  value through all ten new endpoints, then a journal entry with one line tagging all ten at once -- the read
+  back showed every one of the ten codes resolved correctly, the untagged second line showed all ten as null,
+  and posting a line with a nonexistent region id was refused with `JournalEntry.InvalidRegion` before
+  anything was written. All test fixtures (the journal entry, its lines, and all ten seeded dimension values)
+  were deleted afterward.
+
+**Not** part of this slice: hierarchy for any of the new ten (only Cost Center is hierarchical per spec);
+wiring these into Budget scoping, Fixed Asset assignment, or report drill-down beyond the Journal Entry level
+itself -- Budget's own Department/Branch/Project scopes (spec §51, Step 16) are the next natural consumer now
+that the dimensions they need finally exist.
+
+## Vertical slice done end-to-end: Budget Department/Branch/Project Scopes (spec §51)
+
+The remaining piece of spec §51's scope list, unblocked the moment the Financial Dimensions slice above
+landed. `BudgetLine` now carries the same optional Department/Branch/Project ids `JournalEntryLine` does, and
+every consumer that already grouped by `(AccountId, CostCenterId)` -- `GetBudgetVsActualQueryHandler` and
+`BudgetControlCheck` -- now groups by all five (`AccountId, CostCenterId, DepartmentId, BranchId, ProjectId`)
+instead, so a department-scoped line, a branch-scoped line and an unscoped line for the same account and
+period are tracked, reported and controlled completely independently.
+
+- **A real bug caught by a real test, not shipped.** The existing filtered-unique-index pair on `BudgetLines`
+  (one for `CostCenterId IS NULL`, one for `IS NOT NULL`) only ever discriminated on Cost Center. The moment a
+  second optional scope existed, two legitimate lines sharing no Cost Center but different Departments
+  collided on that index and failed to save -- caught immediately by the first new test written, before this
+  ever reached the API. Fixed by dropping both filtered indexes: correctly extending them to all four optional
+  scopes would need one filtered index per null/not-null combination (2⁴ = 16) for a genuine NULL-safe
+  guarantee, disproportionate for a low-concurrency admin action. `AddBudgetLineCommandHandler`'s own
+  duplicate check (equality across all four scope ids, not just Cost Center) is the real guarantee now, backed
+  by a plain (non-unique) index for lookups.
+- **A second real bug caught live, not by a unit test.** `BudgetsController.AddLine`'s own request DTO never
+  had Department/Branch/Project fields at all -- every test used the command/handler directly, so nothing
+  caught that the HTTP layer would silently drop them. Live curl testing against the real running API is what
+  surfaced it: a "department-scoped" line came back as an exact duplicate of the unscoped one, because the
+  department id never left the controller. Fixed by adding the three fields to `AddBudgetLineRequest` and
+  threading them through to the command.
+- **Frontend.** Minimal `Department`/`Branch`/`Project` Angular services (list/create/setActive, matching
+  `CostCenterService`'s own shape) were added purely to power three new optional dropdowns and three new
+  table columns on the existing Add Budget Line form, Budget Lines table and Budget vs Actual table --
+  dedicated admin list/create pages for these three (and the other seven from the Financial Dimensions slice)
+  are not part of this slice; they're reachable via the API today and a natural follow-up.
+- **Verified for real.** 2 new representative tests (one in `BudgetLifecycleTests` proving a Department-scoped
+  line and an unscoped line for the same account/period coexist and report their own budgeted/actual amounts
+  separately; one in `BudgetControlBehaviorTests` proving a Department-scoped budget only controls entries
+  tagged with that same department, not unscoped activity on the same account) -- Branch and Project follow
+  the identical grouping-key mechanism, so this is coverage of the mechanism itself, not three repeats of the
+  same scenario. Full Application suite 2641/2642 (the one pre-existing EMR failure, unrelated and already
+  flagged, unchanged). Migration `AddBudgetLineDimensionScopes` (three new nullable FK columns, the two
+  flawed filtered indexes dropped, one plain index added). `nx run his-billing:build:production` clean.
+  **Live end-to-end** against the running API and real Postgres: created a real Department, a budget with an
+  unscoped line (1000) and a Department-scoped line (2000) for the same account and period, then posted two
+  real journal entries -- one unscoped, one tagged with that Department. Budget Control evaluated each key
+  independently: the unscoped posting was refused (its own key's cumulative activity, pre-existing plus new,
+  exceeded 1000) while the Department-scoped posting succeeded (its own key had room within 2000) --
+  definitive proof the two scopes are tracked, not conflated. Budget vs Actual then reported both lines
+  separately with the exact right actual amounts. **In the browser:** logged in, opened the existing live
+  budget, and confirmed the new Department/Branch/Project dropdowns and table columns render on the Add
+  Budget Line form, the Budget Lines table and the Budget vs Actual table. The posted entry was reversed and
+  the unposted one deleted directly (its own state machine refuses `Cancel` once `Approved`, a pre-existing
+  rule this slice didn't touch), then the budget, its lines and the test Department were removed.
+
+**Not** part of this slice: dedicated admin management UI for any of the eleven non-Cost-Center dimensions
+(reachable via the API only); a DB-level uniqueness guarantee spanning all four optional scopes (documented
+trade-off above, application-layer enforced instead); wiring these three dimensions into Fixed Asset
+assignment or the Financial Statement reports.
+
+## Vertical slice done end-to-end: Accounting Rules Engine (spec §83)
+
+The spec's own literal example: "Event: SalesInvoicePosted / Debit: Customer Receivable Account / Credit:
+Sales Revenue Account" -- admin-configured data instead of a command handler hardcoding which accounts a
+business event posts to. Every existing caller (this session's own tests, the UI) already passed explicit
+accounts on every invoice; this makes that optional rather than replacing it.
+
+- **`PostingRule`** maps one of a fixed catalog of events (`SalesInvoicePosted`, `PurchaseInvoicePosted` --
+  a closed set a handler looks up by exact string, not free text an admin types in, the same reasoning
+  `WebhookEventTypes` already follows) to a Debit/Credit/Tax account, named generically rather than
+  "Receivable"/"Revenue" so the same shape serves every event (for `PurchaseInvoicePosted` the debit side is
+  the expense account, the credit side is payable). One row per event exists for the life of the system,
+  edited in place (`UpdatePostingRuleCommand`) rather than superseded by a new row the way this session's
+  other reference data revises -- a config value, not a history.
+- **`PostingRuleResolver`**, shared by both wired commands: if the caller already supplied both an account,
+  the rule is never even queried; otherwise it fills in whichever side (or both) is missing from the active
+  rule for that event. Neither `CreateSalesInvoiceCommand` nor `CreatePurchaseInvoiceCommand`'s own account
+  parameters changed meaning -- they are simply optional now, and an explicit value always wins over the
+  rule, so nothing that already worked changed behavior.
+- **A lesson applied from the slice above.** `AddBudgetLineCommand`'s controller silently dropped its new
+  fields because they lived on an intermediate request DTO the controller had to remember to forward. Sales
+  and Purchase Invoice's controllers bind `CreateSalesInvoiceCommand`/`CreatePurchaseInvoiceCommand` directly
+  from the request body with no such DTO in between, so there was no second place to forget to wire the new
+  optional parameters through -- confirmed live rather than assumed.
+- **Admin UI.** A Posting Rules page: pick an unconfigured event, set its Debit/Credit/Tax accounts, edit an
+  existing mapping in place, activate/deactivate. The Sales/Purchase Invoice creation forms' own account
+  pickers are now optional (placeholder "(use posting rule)"), clearable, with no other change to either page.
+- **Verified for real.** 7 new domain tests (`PostingRule`'s own validation, `SetAccounts` editing in place),
+  7 new Application tests (create/duplicate-event conflict/inactive-account rejection/update/activate/list
+  event catalog), and 5 new tests across the two invoice handlers (resolves from a configured rule, fails
+  clearly with none configured, an explicit override still wins over a configured rule) -- Purchase Invoice's
+  own two tests are the second-event proof that the mechanism generalizes, not a repeat of Sales Invoice's
+  scenarios. Full Application suite 2653/2654 (the one pre-existing EMR failure, unchanged). Migration
+  `AddPostingRules` (one new table; nothing existing altered). `nx run his-billing:build:production` clean.
+  **Live end-to-end** against the running API and real Postgres: creating a sales invoice with no accounts
+  specified and no rule configured was refused with `PostingRule.NoAccountConfigured`; configuring a
+  `SalesInvoicePosted` rule and retrying the identical request succeeded, with the created invoice's own
+  receivable/revenue accounts confirmed to be exactly the rule's; an explicit override with different
+  accounts still worked unchanged; deactivating the rule reverted to requiring explicit accounts again;
+  updating the rule's mapping and re-listing confirmed the edit landed on the same row, not a new one; the
+  identical resolve-then-post-then-verify sequence was repeated for `PurchaseInvoicePosted` as the second-event
+  proof. **In the browser:** the Posting Rules page listed both live-created rules with resolved account
+  codes, and the Sales Invoice page's account fields showed the new "(use posting rule)" placeholder. All
+  test invoices (still Draft, so no GL side effect) and both posting rules were removed afterward.
+
+**Not** part of this slice: spec §84 Posting Profiles (mapping by Customer Group/Item Category/Tax Code/
+Payment Method, so the same event resolves to different accounts depending on the transaction -- a real
+further step once a concrete need for per-transaction account variation shows up); wiring the remaining
+auto-posting commands (customer/supplier payments, deposits/withdrawals, cheques, depreciation, tax
+transactions, ...) into the same engine, each a mechanical repeat of this same pattern.
+
+## Vertical slice done end-to-end: Asset Categories and Asset Classes (spec §36)
+
+The last named gap in spec §36's own Fixed Asset field list: "Asset Categories. Asset Classes." -- read as a
+two-level classification (a category like "IT Equipment", a class within it like "Laptops"), since the spec
+lists them as two separate items with no further elaboration.
+
+- **`AssetCategory`** (flat, matching `ProfitCenter`'s own pattern) and **`AssetClass`** (always belongs to
+  exactly one category, unlike `CostCenter`'s optional parent) -- each with the same Create/SetActive/List
+  CQRS trio and permission pair every other reference dimension this session added already has.
+- **Set at registration, not after the fact.** Unlike `CostCenterId` (only ever assigned later via
+  `TransferFixedAsset`, since where an asset currently sits can change), a category is intrinsic to what the
+  asset is, so both are optional `FixedAsset.Create` parameters. Specifying a class alone is enough --
+  `CreateFixedAssetCommandHandler` fills in its own category automatically; specifying both requires them to
+  actually agree, refused with `FixedAsset.CategoryClassMismatch` otherwise.
+- **Verified for real.** 7 new domain tests, 7 new Application tests (create/duplicate-code conflict/
+  inactive-category rejection for both entities), and 3 new `FixedAsset` creation tests (category+class both
+  carried, class-alone implies its category, mismatched category+class refused). Full Application suite
+  2662/2663 (the one pre-existing EMR failure, unchanged). Migration `AddAssetCategoriesAndClasses` (two new
+  tables, two new nullable FK columns + indexes on `FixedAssets`). `nx run his-billing:build:production`
+  clean. **Live end-to-end** against the running API and real Postgres: created a category and a class under
+  it, registered a real asset by class alone and confirmed its category was filled in automatically on read,
+  then confirmed a mismatched category+class combination was refused before anything was written. **In the
+  browser:** the Fixed Asset creation form showed the new Asset Category/Asset Class dropdowns (the second
+  filtered to the first's own classes). The test asset (registration only, no depreciation run, so no GL
+  side effect) and both reference values were removed afterward.
+
+**Not** part of this slice: propagating category/class to the assets `SplitFixedAsset`/`MergeFixedAssets`
+create (both currently leave them unset on the new asset); dedicated admin management pages for either
+entity (reachable via the API only, matching this session's other supporting-dimension slices).
+
+## Vertical slices synced from a parallel session (2026-09-24 to 2026-09-26)
+
+The user ran a separate session on another device across these three days, working from its own
+fresh code audit against the 237-section spec rather than continuing this file (that audit ended up
+at the repo root as `progress.md`, superseded by this sync -- kept for now as raw source material, not
+deleted). This section reconciles that work into the canonical tracker: each entry below is drawn from
+the actual commit and its message, not independently re-verified live by this session the way this
+file's other entries are (no "Verified for real" claim is made here beyond what each commit's own
+message documents). 17 commits, `1183047b..908c2ba7`.
+
+### Multi-line Sales/Purchase Invoices with per-line tax (spec §14, §16, §39)
+
+Both invoices were single-amount placeholders -- the single biggest gap this file had flagged
+repeatedly. `SalesInvoiceLine`/`PurchaseInvoiceLine` now carry an Inventory item or service
+description, quantity, price, a fixed/percentage discount, their own revenue/expense account, and a
+tax code or tax group. The header's `Amount` stays the stored grand total (so payments, credit/debit
+notes, aging, and credit/purchase-limit checks keep reading the same column unchanged), but posting
+now builds one balanced entry grouped by account (Dr AR / Cr Revenue per account / Cr Output Tax,
+mirrored for AP) plus a `TaxTransaction` per taxed line and tax code -- the Tax Engine finally has
+real per-line data to report on. `TaxTransaction` now stores its own tax account (tax accounts come
+from the posting rule's `TaxAccountId`, configured but never read before); tax summary and
+reconciliation skip reversed entries so a voided invoice drops out of both. Posting re-checks the
+line's tax against current configuration and refuses if a tax group changed since drafting. GRNI
+linking repoints every line, and the three-way match now compares the net (pre-tax) total. Migration
+`AddSalesPurchaseInvoiceLines` backfills every existing invoice as one untaxed line.
+
+### Discount Engine (spec §42-43)
+
+`DiscountRuleSet` (bilingual, soft-deactivating, append-only, mirroring the `TaxGroup`/`TaxGroupMember`
+pattern) bundles ordered `DiscountRule`s, scoped by customer / customer group (`CustomerGroup`, added
+alongside) / supplier / contract, each fixed or percentage, staged Line/Item/Invoice, scoped to an
+item or category, with quantity/invoice-amount tiers (the same resolution `PriceListLine` tiers
+already use). `DiscountKind` enforces meaning for all 15 spec-listed kinds (e.g. a coupon can't be
+automatic). `DiscountCalculationPolicy` (one per direction, the `PostingRule` shape) holds §43's
+calculation order as configuration plus a tax-before/after-discount switch, defaulting to the spec's
+own example order. `InvoicePricing` prices a whole invoice at once (the invoice-level discount is
+shared across lines); `InvoicePricingResolver` resolves discount and tax together and re-prices at
+posting, refusing a draft whose pricing changed since it was quoted. Migration `AddDiscountEngine`
+backfills every existing line's discount as its manual Line-stage discount.
+
+### Order-to-Cash: Quotations, Sales Orders, Reservation, Delivery Notes (spec §16, §126, §187)
+
+The sell-side mirror of Inventory's existing Requisition→PO→GRN pipeline. `Quotation`
+(Draft/Sent/Accepted/Rejected/Expired, numbered revisions, an old one Superseded, Accepted→Converted
+into a Sales Order with no re-keying) → `SalesOrder` (Draft→Submitted→(PendingApproval)→Confirmed,
+then Reserved/PartiallyDelivered/Delivered/Invoiced derived from per-line quantities so the header
+can never disagree with its lines; approval optionally routed through the same generic Workflow
+engine purchase orders already use) → reservation via Inventory's own hard `StockReservation` (a new
+`SalesOrder` type, per lot/location bucket, FEFO) → `DeliveryNote` (partial or full, issuing from the
+line's own reservation first, then Available stock). "Invoice from Delivery"/"Direct Invoice" (for
+services) draft a `SalesInvoice` through the normal drafting path, carrying the order's price/
+discount/tax/account choices over (fixed discounts prorated to the part billed), re-priced by the
+same Discount Engine, and refused if today's rules would price a line differently unless explicitly
+accepted; cancelling/voiding the invoice hands quantities back to the order and delivery. Quotation,
+order, and invoice lines share one `PricedSalesLine` base. Migration `AddSalesOrderToCash` is purely
+additive (six new tables plus three nullable source-link columns on sales invoices/lines).
+
+### Landed Cost allocation against goods receipts (spec §131-132)
+
+`LandedCostAllocation` (Draft→Posted/Cancelled) spreads a shipment's inventory-cost charges
+(shipping/customs/insurance/handling) over its received lines by quantity, weight, value, volume, or
+a custom factor, rounded to 4dp with the remainder on the largest line so shares always sum back to
+the charge exactly. Posting raises the receipt line's landed unit cost (the supplier's own `UnitCost`
+stays intact, so the three-way match is unaffected), the batch's FIFO `InventoryCostLayer`, and the
+running average, so later issues carry the landed price -- the share belonging to units already
+issued goes to Consumption Expense instead of stock. Charges are credited to GRNI (goods-supplier
+charges, cleared by their linked purchase invoice) or a new `LandedCostPosted` posting rule's accrual
+(third-party charges) -- never AP directly, so the AP subledger stays exactly the set of posted
+purchase invoices. A receipt carrying landed cost can no longer be voided (a void takes stock out at
+the supplier price alone and would strand the capitalized part). Maker-checker permissions
+`billing:landed-costs:read/write/post`; page `/landed-costs` (receipt picker, charge editor, per-line
+cost-impact preview).
+
+### Credit Management Engine (spec §13, §124-125)
+
+Exposure = outstanding invoice balances + un-invoiced value of confirmed sales orders (overdue shown
+as the part of outstanding past its terms), checked at sales order submission *and* confirmation
+(both re-checked against exposure without the document itself, so re-checks never double-count) and
+at invoice posting -- closing the gap where an order could be confirmed for a customer already over
+their limit before anyone noticed. What a breach does is configuration: a system-wide
+`CreditControlPolicy` with a per-customer override (Warn / Block / Require Approval; no row = Block,
+matching the prior hardcoded behavior). Require Approval routes a `CreditLimitApproval` through the
+generic Workflow engine (`billing-credit-limit-approval`, refused outright if unpublished, the same
+seam Sales Order approval uses); `billing:credit:override` lets a document through on the spot and
+records who did it. Customers page shows exposure and edits limit/action; order/invoice pages offer
+override or approval request on a breach.
+
+### Rounding Engine (spec §94)
+
+`RoundingPolicy` (one admin-edited row, the `PostingRule`/`DiscountCalculationPolicy` shape) names a
+rule (decimals + method: half-even, half-away-from-zero, truncate, always-up) per figure kind:
+pricing (qty × unit price), line discounts, invoice discounts and their share-out, tax components,
+recorded exchange rates, and the method for converting into a currency at its own precision. Read by
+the Discount Engine, invoice tax resolver, `TaxTransaction`, the manual tax leg, `JournalEntryBuilder`,
+currency revaluation, and exchange-rate entry -- replacing the previously scattered `Math.Round` calls
+each of those made independently (4dp half-even in pricing/tax, half-away-from-zero elsewhere). No
+row = `RoundingRules.Default`, reproducing every prior figure exactly. Page `/rounding-rules`.
+
+### Sensitive Financial Permissions + Export Gating (spec §59-61, §199)
+
+Audited what already existed as separately-grantable sensitive permissions (Change Exchange Rate,
+Reopen Fiscal Period/Year, inventory valuation view, Adjust Inventory Cost) and added the five §61
+explicitly calls for: `billing:cost:view`, `billing:margin:view`, `billing:net-profit:view`,
+`billing:bank-balance:view`, and `billing:reports:export` (§199). A query holding one of these figures
+returns it as `null` to a caller without the grant (income statement's net income; cash forecast's
+cash position, bank positions, and projection; the dashboard) rather than refusing the whole report.
+The CSV export filter now covers billing lists/reports, refuses any billing export without
+`billing:reports:export` (audited as `billing.export`), and AR/AP aging plus trial balance gained an
+Export CSV button for holders.
+
+### Recurring Journals and Journal Templates (spec §82, §164, §176-177)
+
+`RecurringJournalTemplate` is a balanced set of lines (account + dimensions). Without a frequency it's
+a plain on-demand template (§176, "Draft Entry" button); with one (Daily/Weekly/Monthly/Quarterly/
+Yearly/every N days, a start date, an optional end date or occurrence count) it's a real recurring
+journal, generated by a nightly Hangfire job (`billing-recurring-journals`, 02:00) that catches up
+every occurrence due after downtime -- monthly steps count from the start date so a schedule starting
+on the 31st lands on each month end rather than drifting. Generation is idempotent (§164): each
+occurrence saves its entry, a `RecurringJournalRun`, and the template's own advance together in one
+transaction, and the run's unique (template, occurrence) index makes a retried or overlapping run
+fail to double-post rather than actually double-post. An occurrence that can't generate (period
+closed, account deactivated) stops that template rather than silently skipping forward. Entries draft
+for normal maker-checker review unless the template auto-posts, and go through the same
+`JournalEntryBuilder` as hand-keyed ones. Page `/recurring-journals` with a "Generate Due Now" action.
+
+### CEO/CFO Financial Dashboard (spec §74-77, §201-203)
+
+`/dashboard` is read-only (§151-152: one query aggregating the posted ledger and open invoice
+subledgers, no new read model of its own, so it can never disagree with the statements it links to).
+Year-to-date (as of a chosen date) Revenue/Expenses/Cost of Sales/Gross Profit/Net Profit/
+Receivables/Payables/Cash tiles; 12-month revenue/expense/gross/net/net-cash-flow trend charts; top 5
+customers/suppliers; AR/AP aging (the aging reports' own handlers, not reimplemented); budget vs
+actual for the fiscal year's latest budget; current/quick ratio, working capital, gross/net margin %,
+DSO, DPO, overdue AR/AP % (§201-202). Every tile/ratio/row links to the report it's drawn from (§75).
+Cost of sales = the accounts Inventory's own posting map costs consumption to; current assets/
+liabilities = cash + receivables + inventory / payables + GRNI, since the chart of accounts has no
+current/non-current split. Cost/margin/net-profit/cash figures are `null` for viewers without the §61
+grants. New `billing:dashboard:read`.
+
+### Credit/Debit Notes reverse tax proportionally; zero-rated tax is reportable (spec §10-11, §39-41, §81, §184-185)
+
+A credit or debit note used to reduce the invoice balance against a single revenue/expense account
+and leave the output/input tax untouched, overstating the tax return whenever a customer or supplier
+was credited. A note now takes back its own share (amount ÷ invoice total) of every revenue/expense
+account *and* every tax transaction the invoice recorded, posting the tax leg to the original tax
+account and recording negative `TaxTransaction`s that point at what they reverse -- each reversal
+capped at what's still open, so a run of partial notes always nets to zero regardless of rounding.
+Cancelling a note reverses its entry, which already drops its tax transactions out of summary/
+reconciliation. Separately, a zero-rated line now records a `TaxTransaction` with the taxable amount
+and zero tax (previously unrepresentable -- the entity only ever held positive tax, so zero-rated
+sales were invisible to reporting), and `TaxTransaction` now remembers which invoice line it was
+charged on (backfilled from its own description for existing rows), so a return can reverse a
+specific line's own tax rather than guessing.
+
+**Not covered by any of the above** (per the parallel session's own audit, `progress.md`, unchanged by
+this sync): multi-currency invoices (now the single largest remaining document-side gap -- GL-level
+multi-currency already exists via `Currency`/`ExchangeRate`/`CurrencyRevaluationEntry`, but
+`SalesInvoice`/`PurchaseInvoice` themselves are base-currency only); multi-tenancy/SaaS isolation
+(§141-142, not started at all -- flagged there as a decision to make *now*, not a feature to schedule
+later, since retrofitting a `Tenant` layer above `Company` after 80+ entities already reference
+`CompanyId` directly is exactly the "rewrite the financial core" scenario §230 warns against);
+Intercompany/Consolidation (§49-50, not started, lower severity per the spec's own wording); RBAC
+data-scope permissions (§60, by branch/department/project); a discount-approval workflow for large
+manual discounts; a separate discount/rounding-difference GL contra-revenue account (discounts post
+net); Sales Returns; §124-125's minimum-price/maximum-discount/minimum-margin sales controls; landed
+cost / GRNI reversal.
 
 ## Session log
 
@@ -4697,8 +5930,266 @@ own documented "Inventory doesn't own posting state" design).
   the row flip to "Linked", clicked "Post", watched status flip straight to Posted, and confirmed via
   the database that this second real UI-driven cycle also posted the correct Dr GRNI/Cr Payable entry
   and left the GRNI account's net balance at exactly $0.00 across all entries.
+  **Correction (2026-09-21): that "$0.00" was measured wrongly.** It summed every line on the account
+  regardless of journal-entry status. The inventory bridge's receipt entries were Draft at the time and
+  reports count Posted only, so in the real ledger GRNI held only the invoices' debits and no accrual
+  credits. See the 2026-09-21 entry; the mechanism is fixed and re-verified there.
 - Next: no specific slice chosen yet. Step 19 Integrations remains flagged for the user (see prior
   entry); Step 10 Inventory's accounting integration now has real GRNI clearing but still no
   Inventory Valuation (§129-131 FIFO/Weighted-Average selection, Landed Cost, Cycle Count variance
-  posting) or Consumption-Expense/Write-Off/Adjustment-Variance postings wired up on Billing's side
-  (the account-map purposes exist; only `Received` movements have a Billing-side consumer so far).
+  posting) or Write-Off/Adjustment-Variance postings wired up on Billing's side (the account-map
+  purposes exist; `InventoryCostToJournalHandler` consumes Received and Issued movements only --
+  an earlier version of this note wrongly said Received only).
+
+### 2026-09-21
+- Added regression tests for both GL-bridge fixes from 2026-09-14 (`UnitOfWorkTransactionTests`,
+  two `InventoryCostToJournalHandlerTests` cases) and confirmed they bite: with both source fixes
+  temporarily reverted, three of them fail. Corrected two stale statements in this file (Step 18's
+  "seven real screens" -> 37 routed pages; the bridge consumes Received *and* Issued movements).
+- **Defect found and fixed (with sign-off to change Inventory's cost pipeline): the GL bridge booked
+  every outbound movement as consumption.** `Inventory.Cost.Posted.v1` carried only `direction`, so
+  anything leaving stock became Dr Consumption Expense / Cr Inventory Asset. Reproduced live: receive
+  10 units at 7.00 (Dr Asset 70 / Cr GRNI 70), then void the receipt -- the bridge booked Dr Office
+  Supplies Expense 39.4456 / Cr Asset 39.4456 (wrong account, weighted-average cost rather than the
+  receipt's own 7.00, and the 70 GRNI credit never reversed). Reading the pipeline showed it was wider:
+  every inter-warehouse transfer-out, disposal, count loss and supplier return booked the same way.
+  Fix, additive in Inventory: `InventoryCostPostedDomainEvent` and `ItemCostState` now carry the source
+  `InventoryTransactionType` and `ReasonCode` (payload keys `transactionType`, `reasonCode`; absent on
+  older events, which behave exactly as before), `InventoryCostProjector` passes them through, and a
+  voided receipt is now valued at the receipt line's own unit cost (`ApplyAsync(..., costOverride)`) so
+  the reversal equals what was accrued. In Billing, `InventoryCostToJournalHandler` routes by kind:
+  receipt void or supplier return -> Dr GRNI / Cr Asset; disposal -> WriteOffExpense; count loss ->
+  AdjustmentVariance; count gain -> Dr Asset / Cr AdjustmentVariance; internal-transfer outbound legs
+  -> nothing; everything else still consumption. Verified live: receive 10 at 9.00 then void posts
+  Dr Asset 90 / Cr GRNI 90 then Dr GRNI 90 / Cr Asset 90, both accounts net to zero. Tests added for each
+  route, the event fields, and void cost basis; Domain 1705/1705; full Application suite 2207/2208 -- the one failure, `ClinicalReferenceTests.VisitReasonSeed_CoversEveryDepartment`, checks EMR seed catalogs and is unrelated to this change.
+  Journal entry descriptions now say what the movement was ("receipt reversed", "written off", "count
+  loss", ...) instead of "issued" for everything.
+  **Still not covered:** `ReverseInventoryTransaction` reversals post as count gains and a
+  returned-to-store (`ReturnIn`) leg posts nothing, so reversing or returning consumption does not yet
+  credit Consumption Expense; a supplier return is valued at average cost, not the original receipt
+  cost. While ConsumptionExpense was unmapped, Issued movements were skipped and, the outbox row being
+  already Published, are never retried once mapped. Dev database keeps a ConsumptionExpense map row
+  (-> account 5000) and two mis-booked entries from the reproduction.
+- **Second defect found in the same bridge, fixed: its entries were never posted, and would have been
+  refused for real users.** Checking the ledger the way the reports read it (Posted/Reversed only)
+  showed all 14 bridge entries as **Draft**: `InventoryCostToJournalHandler` sent
+  `CreateJournalEntryCommand`, which by design creates a Draft for a person to submit/approve/post,
+  whereas every other business-event posting (invoices, payments, credit notes, tax) drives straight
+  through Submit/Approve/Post. So the accruals never reached the ledger -- Inventory Asset read 0 and
+  GRNI showed a net *debit* of 3,100 (the invoices' clearing entries, with no receipt credits). Worse,
+  that command requires `billing:journal-entries:write` of the *current user*, and the current user is
+  the storekeeper whose receipt triggered it; every earlier live test ran as admin, which holds every
+  permission, so this could not show. Fix: the entry-building rules (FX conversion, account/currency/
+  dimension validation) moved unchanged into a shared `JournalEntryBuilder` that
+  `CreateJournalEntryCommand` still uses; a new `PostSystemJournalEntryCommand` (no `IRequirePermission`,
+  in-process only, never behind a controller) builds through it, checks the period accepts postings, and
+  posts, recording `SourceType = "InventoryCostEvent"` and `SourceId = event id` for traceability
+  (spec §87); the bridge now sends that. Verified live as a real `Storekeeper` user with no billing
+  rights: hand-keying a valid journal entry is refused (403 `billing:journal-entries:write`), yet the
+  same user's goods receipt produced a **Posted** Dr Asset 110 / Cr GRNI 110 entry with the source set.
+  Tests: `PostSystemJournalEntryCommandHandlerTests` (posted, traceable, closed period refused, shared
+  validation, a no-billing-rights caller blocked on the hand-keyed command but not this one).
+  Dev-database repair: the 5 stranded Draft receipts were posted through the API, 2 Draft "issued"
+  entries from the reproductions were cancelled, and one correcting entry (Dr GRNI 230 / Cr Inventory
+  Asset 230) reverses the accruals of three voided test receipts, one of whose correct reversals I
+  cancelled by mistake during the repair. Ledger now: GRNI net credit 110 (the storekeeper's uninvoiced
+  receipt), Inventory Asset net debit 3,210.
+  **Replay of skipped events (built and verified live).** Events skipped while accounts, currency, rate or
+  period were unconfigured were never re-delivered: their outbox row is already Published, so the dispatcher
+  never sweeps them again (earlier code comments wrongly said it would; corrected). The set still owed to
+  finance is exactly "a Published `Inventory.Cost.Posted.v1` row with no inbox record". New
+  `GET /billing/inventory-posting/unposted` lists them with a replayable flag, and
+  `POST /billing/inventory-posting/replay` runs each through the same `InventoryCostToJournalHandler`
+  that would have booked it live (same rules, same source tracing), so the inbox record it writes makes a
+  replay safe to repeat. Events that predate the transaction type being carried and are not receipts are
+  left alone and counted as not replayable rather than guessed at (a guess of "consumption" would misstate
+  the ledger). New permissions `billing:inventory-posting:read|write`. Live against the dev backlog: 5
+  unposted, 4 replayed (Posted, dated to the original events, traced), 1 untyped legacy void left alone; a
+  second replay booked nothing. Tests: `ReplayInventoryCostEventsTests` (8) -- booked once accounts are
+  mapped, never twice, live-booked events not revisited, unclassifiable outbound left alone, receipts
+  replay without a type, Pending/Failed rows untouched, out-of-period stays skipped.
+  Full Application suite 2217/2221: the four failures are the unrelated EMR seed-catalog test plus three
+  Inventory tests that pass on re-run (transient Postgres fixture timeouts).
+  **Still open:** no UI for either endpoint yet; replay loads all Published cost events each run (fine at
+  current volume, worth an indexed query later); two replays racing each other could double-book -- run one
+  at a time.
+- **Sign-off received to start the two unstarted roadmap steps (12 Purchasing, 19 Integrations)**, which also
+  settles the two questions previously held back (Inventory ownership; the credential-adjacent scope of
+  Integrations). Step 12 built and verified first -- see "Purchasing Controls" above. Step 19 is next: webhooks
+  for Billing events, client applications / API keys, and Billing notifications through the existing in-app
+  notification service (nothing for API keys or webhooks exists in the codebase yet).
+- **Incident, recovered: a migration command destroyed a committed migration and dropped a live column.** While
+  generating `AddPurchasingControls` I used `dotnet ef migrations remove --force --no-build` to discard a
+  throwaway probe. With `--no-build` EF reads the *old* compiled assembly, which did not contain the probe, so it
+  removed the last migration that assembly knew of -- the committed `AddPurchaseInvoiceGoodsReceiptLink` --
+  deleted its files, reverted the snapshot, and (`--force`) ran its `Down` against the dev database, dropping
+  `PurchaseInvoiceReferenceId` and its data. Restored the files and snapshot from git, regenerated the new
+  migration with a proper build, re-applied both, and re-set the two invoice links (their IDs were recorded in
+  this log's earlier steps). No committed work was lost. Rule adopted: never `--no-build` with EF migration
+  commands; treat `migrations remove --force` as a destructive database operation.
+- **Step 19 started with §99 (client applications / API keys), built and verified before webhooks** -- see
+  "Integrations -- Client Applications & API Keys" above. While writing its tests, the list query turned out to
+  ORDER BY a `DateTimeOffset` column, which the SQLite fixture cannot translate (the audit query already ordered
+  client-side for that reason); fixed the same way. The key-checking rules were moved out of the ASP.NET handler
+  into an Application-layer `ApiKeyAuthenticator` so they could be tested against a real database, and the live
+  checks were re-run against the rebuilt API to confirm the refactor changed no behaviour.
+- **Step 19 continued with §98 webhooks** -- see "Integrations -- Webhooks" above. Two design calls worth recording: (1) signing
+  secrets are derived from a server key rather than stored, because Billing had nowhere to keep a reversible secret (no
+  encryption facility exists in the codebase) and a stored one would be a database-backup liability; the price is a deployment
+  requirement (`Webhooks:SigningKey`) and that changing the key invalidates every secret, so the feature stays off without it.
+  (2) Billing raised no domain events, so they were added to the entities (Inventory's pattern) instead of publishing from each
+  command handler, which kept every existing handler and its tests untouched.
+- **Step 19 §100 in-app alerts built** -- see "Integrations -- Billing Alerts" above. Deliberately derived rather than stored:
+  a stored notification needs a lifecycle (dismissed, resolved, expired) and can disagree with the data it describes, whereas an
+  alert computed from the invoices, cheques and entries themselves cannot. Step 19 now has everything that does not need an external
+  provider's credentials; what remains is the email/SMS/WhatsApp/push channels, OAuth, and the §208-210 list.
+- **Step 12 gap closed: duplicate supplier invoice detection (§102)** -- see "Duplicate Supplier Invoice" above.
+- **Step 12 gap closed: budget validation when posting a purchase invoice (§54)** -- see "Budget Control on Purchase Invoice Posting" above.
+- **Step 12 gap closed: supplier purchase limit (§122)** -- see "Supplier Purchase Limit" above. Approval limits (per-person) are deliberately left for a decision on where they live.
+- **Step 19 notification engine built** -- see "Notification Engine" above. What remains of §101 is the provider hop for SMS, WhatsApp and push, which needs accounts.
+- **Step 19: API key IP allow-lists and per-application rate limits built** -- see "API Key Access Limits" above.
+- **Step 15: declining balance, double declining balance and units-of-production depreciation built** -- see "Depreciation Methods" above.
+- **Step 16: budget versions -- Original, Revised, Forecast -- built** -- see "Budget Versions" above.
+- **Step 12/19-adjacent fraud control: duplicate payment detection (§102)** -- see "Duplicate Payment" above. The remaining §102 controls (unusual refund/discount, high-value, repeated cancellations, backdated) each need a threshold or policy decision, so they are left rather than guessed at.
+
+### 2026-09-22
+- **Step 19 gap closed: webhook delivery-history cleanup (§98)** -- see "Webhook Delivery-History Cleanup" above,
+  the retention/cleanup item this same step's webhooks slice had explicitly deferred. No migration was needed
+  (no schema change); confirmed with `dotnet ef migrations has-pending-model-changes`.
+- With this, everything in Step 19 (Integrations) that does not need an external account/credential, a provider
+  contract, or a policy decision is built. What remains there is unchanged from before: the SMS/WhatsApp/push
+  provider hop, OAuth, and the §208-210 list.
+- **Step 13 gap closed: Excel bank statement import (§35)** -- see "Excel Bank Statement Import" above, the
+  exact follow-up the original Bank Statement Import slice's own doc comment predicted. In passing, a full
+  Application test run surfaced one pre-existing, unrelated failure (`ClinicalReferenceTests
+  .VisitReasonSeed_CoversEveryDepartment`, missing seed coverage for INT-MED/GEN-SURG) -- confirmed
+  pre-existing (reproduces with none of this session's changes applied) and out of scope for Billing, so it
+  was flagged separately rather than fixed here.
+- **Step 6 completed: the remaining ten Financial Dimensions (§7)** -- see "The remaining Financial
+  Dimensions" above. User confirmed the design call (dedicated entity per dimension, matching Cost/Profit
+  Center, over a generic Type-discriminated table) before the ~90-file backend build-out, since it changed
+  the shape of the work by roughly 10x. This is the first of a larger backlog the user asked to work through
+  step by step; Budget's Department/Branch/Project scopes (Step 16) are the immediate next item, now that
+  the dimensions they depend on exist.
+- **Step 16 completed: Budget's Department/Branch/Project scopes (§51)** -- see "Budget Department/Branch/
+  Project Scopes" above. Two real bugs caught and fixed on the way: a filtered-unique-index pair on
+  `BudgetLines` that only ever discriminated on Cost Center (caught by the first new test, before it ever
+  reached the API), and `BudgetsController.AddLine`'s own request DTO silently dropping the three new fields
+  (caught by live curl testing against the real API, not by any unit test, since every test used the
+  command/handler directly). Both fixed before this shipped. Next in the user's step-by-step list: Step 4
+  (configurable Accounting Rules Engine / Posting Profiles).
+- **Step 4 completed: Accounting Rules Engine (§83)** -- see "Accounting Rules Engine" above, wired into
+  Sales and Purchase Invoice creation as the two proof-of-concept events. §84 Posting Profiles (the further
+  per-transaction-attribute mapping) and wiring the rest of the auto-posting commands into the same engine
+  are deliberately left for when a concrete need for either shows up, not guessed at. Continuing down the
+  user's step-by-step list next.
+- **Step 15 gap closed: Asset Categories and Asset Classes (§36)** -- see "Asset Categories and Asset
+  Classes" above, the last named field gap in spec §36's own Fixed Asset list. Continuing down the user's
+  step-by-step list.
+- **Step 5 documentation corrected, not code -- no work needed.** Investigating the user's step-by-step
+  list's Financial Events/Outbox item found it already built: `InventoryCostToJournalHandler` (shipped
+  earlier this session under Step 10) is a real §165-167 Outbox/Inbox/Event-Versioning consumer that lets
+  Inventory trigger a real Billing posting, which the roadmap row's own text had not been updated to
+  reflect -- the same kind of drift Step 18's UI row was caught and fixed for earlier. Corrected the row
+  rather than rebuilding something that already exists; the one genuinely open piece (only Inventory uses
+  this pathway; no generic per-module self-service mechanism) is now stated accurately instead of the row
+  claiming nothing exists at all.
+- **Step 14 gap closed: Tax Groups (§39 Multiple/Compound Taxes)** -- see "Tax Groups" above. The user
+  delegated picking the next target ("you pick the next target so we finish all steps"); this was chosen
+  over Sales Invoice "Overpaid"/"Refunded" statuses (§79) because that gap turned out to require reversing
+  an existing, deliberate, already-tested design decision (`SalesInvoice.ApplyPayment` rejects any payment
+  over the remaining balance outright, making overpayment structurally impossible today) rather than a pure
+  addition -- flagged as a genuine scope decision, not guessed at, and left for the user to decide later.
+  Extracted `TaxLegRecorder` out of the existing single-tax-code handler so both paths share one real
+  posting implementation. Deliberately kept one Journal Entry per group member rather than one combined
+  entry, because Tax Reconciliation's existing two-lines-per-entry assumption would otherwise silently
+  corrupt every member's balance but the first -- proven correct with a dedicated regression test using two
+  different tax accounts. In passing, a full Application test run surfaced one more pre-existing, unrelated
+  flaky failure (`WebhookCommandTests.Deliveries_AreNewestFirst_ScopedToOneWebhook_AndCarryNoPayload`,
+  orders by a UUIDv7 `Id` that can tie under parallel test load) -- confirmed it passes in isolation and is
+  unrelated to this change, and flagged it separately rather than fixed here.
+- **Cross-cutting gap closed: Period-End Currency Revaluation (§46 FX Gain/Loss)** -- see "Period-End
+  Currency Revaluation" above, picked as the next target (again the user's "you pick the next target"
+  delegation) because it had been flagged as the standing next-session candidate across roughly a dozen
+  prior session-log entries, ever since the original Exchange Rates slice built real multi-currency Journal
+  Entry posting but deliberately left revaluation itself for later. Scoped to Unrealized Gain/Loss only --
+  Realized FX Gain/Loss was investigated and found to need Sales/Purchase Invoice and Customer/Supplier
+  Payment to carry a currency field at all, which none of them do today; extending every one of those
+  subledgers to be multi-currency-aware is a real architecture decision (it touches invoice creation,
+  payment matching, Budget Control, Aging, and three-way-match all at once), not a pure addition, so it was
+  flagged rather than guessed at, the same discipline applied to Tax Groups' own Overpaid/Refunded decision
+  two slices ago. The one subtle correctness property -- a second revaluation must net against the first
+  run's own adjustment, not the original booking, or it silently double-counts -- was proven with a
+  dedicated three-run regression test before touching the live API. Full Application regression suite:
+  2672/2673 passing (the one pre-existing EMR failure; the previously-flagged flaky Webhook ordering test
+  did not recur this run).
+- **Step 7 gap closed: Period-End Closing Checklist (§116)** -- see "Period-End Closing Checklist" above,
+  picked as the next target (continuing the "you pick the next target" delegation) because every one of the
+  eleven underlying procedures it references was already built by this point in the session, most recently
+  FX Revaluation moments earlier -- this was purely the tying-together layer, not new subledger work.
+  Deliberately named the feature folder `PeriodClosing`, not `PeriodClosingChecklist`, up front to avoid the
+  exact class of namespace/type-name collision this session's own `PurchaseOrder` incident (2026-08-28)
+  caused, rather than hitting and fixing it after the fact. The one real piece of logic -- Period Close
+  gated behind every other task, and reopening an earlier task gated behind Period Close being reopened
+  first -- was proven with a dedicated regression test covering both directions before touching the live
+  API. Full Application regression suite: 2678/2679 passing (the one pre-existing EMR failure, unrelated).
+- **Step 8 bug fixed: Journal Entry maker-checker was never actually enforced (§58)** -- investigating Step
+  8's Approval Workflow Engine (§55) as the next target, discovered the existing generic Workflow module
+  (`WorkflowDefinition`/`WorkflowInstance`, HR's own workflow migrated onto it 2026-08-28) makes full
+  Billing integration a real but separate, larger undertaking better suited to its own dedicated slice.
+  Along the way, found `ApproveJournalEntryCommand`'s own doc comment already claimed "the person approving
+  isn't necessarily the same one who drafted the entry" -- but nothing had ever checked it, the same kind
+  of drift this session keeps finding and fixing. Added the same segregation-of-duties check
+  `OverridePurchaseInvoiceMatchCommandHandler` already enforces for its own maker-checker pair. Zero
+  existing tests touched `ApproveJournalEntryCommandHandler` directly, so this was a safe, isolated fix --
+  confirmed by the full regression suite passing unchanged (2681/2682, the one pre-existing EMR failure)
+  and live end-to-end against the running API with a real second user (the creator's own approval attempt
+  rejected with `JournalEntry.ApprovedBySameUser`; a different person's approval succeeding normally).
+- **Cross-cutting gap closed: Reconciliation Center (§115)** -- see "Reconciliation Center" above, picked
+  as the next target since AR/AP/Tax reconciliation already existed as separate pages and the two missing
+  pieces (Fixed Asset reconciliation, global Bank unreconciled) were both tractable, self-contained
+  additions rather than a new architecture. A real sign bug in the new Fixed Asset reconciliation --
+  treating the Accumulated Depreciation side as a positive register total against its own negative
+  (credited) GL balance, doubling the apparent difference instead of reporting zero -- was caught by its
+  own dedicated regression test before this ever reached the API, the same "write the test that proves the
+  arithmetic, not just that it runs" discipline this session has applied all along. Full Application
+  regression suite: 2687/2688 passing (the one pre-existing EMR failure, unrelated).
+- **Cross-cutting gap closed (partly): Document Numbering Engine (§65-67)** -- see "Document Numbering
+  Engine" above. Investigating spec §65's "don't use an id-suffix as a document number" rule found it
+  violated in all 44 document-creating handlers across this entire module, not just one or two --
+  deliberately scoped this slice to just the two invoice types an external party actually sees the number
+  of (Sales/Purchase Invoice), rather than attempting one large sweep across every internal document type
+  in a single pass. Caught a real SQLite-test-fixture-only table name collision with HR's own, structurally
+  different `NumberingSequence` entity before it ever reached a real migration -- every new test failed
+  immediately with `table "NumberingSequences" already exists`, fixed the same way `BillingCostCenters`
+  already avoids the identical problem with HR's own `CostCenter`. Full Application regression suite:
+  2692/2694 passing (the one pre-existing EMR failure, plus the previously-flagged flaky Webhook ordering
+  test recurring once more -- confirmed unrelated, already tracked separately as its own follow-up).
+
+### 2026-09-26 (reconciling a parallel session)
+
+- The user ran a separate session on another device from 2026-09-24 through 2026-09-26 (17 commits,
+  `1183047b..908c2ba7`), working from its own fresh ground-up code audit against the 237-section spec
+  rather than continuing this file -- that audit landed as a new top-level `progress.md` at the repo
+  root, a second, parallel tracker this file had no knowledge of. Asked to fetch that branch and update
+  this file to match current reality, then estimate remaining work.
+- Reconciled by reading every one of those 17 commits' own messages (not just the other session's
+  self-audit) and folding the real content into this file's existing structure: updated the roadmap
+  rows this affected (Steps 5, 8, 9, 10, 11, 14, 17), updated the cross-cutting concerns list (Discount
+  Engine and Rounding both move from "not done" to "done"), and added one consolidated
+  "Vertical slices synced from a parallel session" section covering all ten shipped pieces (multi-line
+  invoices with per-line tax, Discount Engine, Order-to-Cash, Landed Cost, Credit Management Engine,
+  Rounding Engine, sensitive financial permissions + export gating, recurring journals, the CEO/CFO
+  dashboard, and proportional credit/debit note tax reversal + zero-rated tax reporting). Did not
+  re-verify any of it live in this session -- these entries cite what each commit's own message
+  documents, not a fresh "Verified for real" pass, and say so explicitly.
+- Left the other session's own `progress.md` in place at the repo root rather than deleting it (a
+  destructive, hard-to-reverse action nobody asked for); it remains available as raw source material
+  if a future session wants more of its own scorecard/estimate framing than this sync carried over.
+- Real gaps this reconciliation surfaced as still open, none newly discovered by this pass but now
+  centralized in one place instead of split across two files: multi-currency invoices (the single
+  largest remaining document-side gap), multi-tenancy/SaaS isolation (§141-142, an architecture
+  decision flagged as needing to be made now rather than later), Intercompany/Consolidation (§49-50),
+  and RBAC data-scope permissions (§60).
+

@@ -91,7 +91,7 @@ public class RefundCustomerCreditCommandHandlerTests : IDisposable
     public async Task Handle_ExceedingWhatRemainsAfterPriorApplication_Fails()
     {
         var customerId = _fixture.DbContext.Customers.First().Id;
-        var invoice = SalesInvoice.Create(
+        var invoice = TestInvoices.Sales(
             id => $"INV-{id:N}", customerId, _fiscalPeriodId, new DateOnly(2026, 1, 15), _advanceAccountId, _advanceAccountId, 500m);
         invoice.MarkPosted(Guid.NewGuid());
         _fixture.DbContext.SalesInvoices.Add(invoice);

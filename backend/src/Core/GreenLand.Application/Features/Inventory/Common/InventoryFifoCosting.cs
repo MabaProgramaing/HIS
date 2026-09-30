@@ -20,13 +20,14 @@ public static class InventoryFifoCosting
         InventoryTransaction tx,
         decimal unitCost,
         string currencyCode,
-        DateTimeOffset receivedAt)
+        DateTimeOffset receivedAt,
+        Guid? goodsReceiptLineId = null)
     {
         if (tx.Quantity <= 0 || unitCost < 0)
             return;
 
         dbContext.InventoryCostLayers.Add(
-            InventoryCostLayer.Create(tx.ItemId, tx.WarehouseId, tx.Quantity, unitCost, receivedAt, currencyCode));
+            InventoryCostLayer.Create(tx.ItemId, tx.WarehouseId, tx.Quantity, unitCost, receivedAt, currencyCode, goodsReceiptLineId));
     }
 
     /// <summary>

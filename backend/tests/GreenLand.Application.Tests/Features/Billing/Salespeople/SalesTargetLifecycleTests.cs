@@ -48,7 +48,7 @@ public class SalesTargetLifecycleTests : IDisposable
     private ListSalesTargetsQueryHandler ListTargetsHandler() => new(_fixture.DbContext);
     private GetTargetAchievementQueryHandler AchievementHandler() => new(_fixture.DbContext);
 
-    private SalesInvoice CreateInvoice(decimal amount) => SalesInvoice.Create(
+    private SalesInvoice CreateInvoice(decimal amount) => TestInvoices.Sales(
         id => $"INV-{id:N}", _customerId, _januaryId, new DateOnly(2026, 1, 15), _receivableId, _revenueId, amount);
 
     [Fact]
