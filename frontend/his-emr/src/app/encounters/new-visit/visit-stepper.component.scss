@@ -1,0 +1,83 @@
+:host {
+  display: block;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: var(--gl-space-5) var(--gl-space-4);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+  background: var(--gl-color-surface);
+  list-style: none;
+  counter-reset: none;
+}
+
+.stepper__step {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--gl-space-2);
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+  font-weight: var(--gl-font-weight-medium);
+
+  // The connector runs from this step's label to the next step's number.
+  &:not(:last-child)::after {
+    content: '';
+    flex: 1;
+    height: 2px;
+    margin-inline: var(--gl-space-3);
+    border-radius: 1px;
+    background: var(--gl-color-border);
+  }
+
+  &:last-child {
+    flex: none;
+  }
+}
+
+.stepper__step-number {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--gl-color-border-strong);
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-surface);
+  font-size: var(--gl-font-size-sm);
+}
+
+.stepper__step--active {
+  color: var(--gl-color-text);
+  font-weight: var(--gl-font-weight-semibold);
+
+  .stepper__step-number {
+    border-color: var(--gl-color-primary);
+    background: var(--gl-color-primary);
+    color: var(--gl-color-text-on-primary);
+  }
+}
+
+.stepper__step--done {
+  color: var(--gl-color-text);
+
+  .stepper__step-number {
+    border-color: var(--gl-color-primary);
+    background: var(--gl-color-primary-light);
+    color: var(--gl-color-primary);
+  }
+
+  &::after {
+    background: var(--gl-color-primary);
+  }
+}
+
+@media (max-width: 60rem) {
+  .stepper__step-label {
+    display: none;
+  }
+}

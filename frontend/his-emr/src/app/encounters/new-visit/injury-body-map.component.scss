@@ -1,0 +1,156 @@
+:host {
+  display: block;
+  flex: none;
+}
+
+.injury-map {
+  // Fixed tracks rather than a flex row: the column's intrinsic width is then exactly the two
+  // tracks, so the form beside it never slides underneath the region list.
+  display: grid;
+  grid-template-columns: 233px 147px;
+  gap: var(--gl-space-5);
+  align-items: start;
+}
+
+.injury-map__figure {
+  position: relative;
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+  background: var(--gl-color-surface);
+}
+
+.injury-map__caption {
+  position: absolute;
+  inset-block-start: var(--gl-space-3);
+  inset-inline-end: var(--gl-space-3);
+  max-width: 4rem;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs);
+  line-height: var(--gl-line-height-snug);
+}
+
+// The silhouette's own box: hotspots and the marker are positioned in percentages of it, so they stay
+// on the anatomy at any size.
+.injury-map__silhouette {
+  position: relative;
+  width: 143px;
+  height: 364px;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+.injury-map__hotspot {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--gl-radius-full);
+  background: transparent;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+
+  // Mirrored in RTL would move the patient's right onto the wrong limb; the map is anatomy, not
+  // reading order, so it never flips.
+  &:hover {
+    background: color-mix(in srgb, var(--gl-color-primary) 18%, transparent);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: 1px;
+  }
+}
+
+.injury-map__marker {
+  position: absolute;
+  width: 19px;
+  height: 19px;
+  border: 3px solid var(--gl-color-surface);
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-danger);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--gl-color-danger) 35%, transparent);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.injury-map__regions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.injury-map__region {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  width: 100%;
+  min-height: 33px;
+  padding: 0 var(--gl-space-4);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-surface);
+  color: var(--gl-color-text);
+  font-family: var(--gl-font-family);
+  font-size: var(--gl-font-size-sm);
+  text-align: start;
+  cursor: pointer;
+  transition: background var(--gl-duration-fast) var(--gl-ease-standard);
+
+  &:hover:not(:disabled) {
+    background: var(--gl-color-primary-lighter);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: var(--gl-focus-ring-offset);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.injury-map__region-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-accent-strong);
+}
+
+.injury-map__region--active {
+  border-color: var(--gl-color-primary);
+  background: var(--gl-color-primary);
+  color: var(--gl-color-text-on-primary);
+
+  &:hover:not(:disabled) {
+    background: var(--gl-color-primary-hover);
+  }
+
+  .injury-map__region-dot {
+    background: var(--gl-color-text-on-primary);
+  }
+}
+
+@media (max-width: 40rem) {
+  .injury-map {
+    grid-template-columns: 233px;
+  }
+
+  .injury-map__regions {
+    flex-flow: row wrap;
+  }
+
+  .injury-map__region {
+    width: 147px;
+  }
+}

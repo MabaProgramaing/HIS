@@ -68,4 +68,48 @@ public class AnatomicalFindingTests
         Assert.Equal(suspectedDiagnosisId, finding.SuspectedDiagnosisId);
         Assert.Equal(FindingVerificationStatus.Unconfirmed, finding.VerificationStatus);
     }
+
+    private static AnatomicalFinding CreateInjury(int? painScore, bool? swelling = null, Guid? rangeOfMotionItemId = null) =>
+        AnatomicalFinding.Create(
+            Guid.NewGuid(), Guid.NewGuid(), Laterality.Left, FindingCategory.Injury, "Sprain",
+            "Twisted the ankle stepping off a curb", FindingSeverity.Moderate, FindingVerificationStatus.Unconfirmed,
+            painScore: painScore, swelling: swelling, rangeOfMotionItemId: rangeOfMotionItemId);
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(10)]
+    public void Create_WithPainScoreAtScaleBounds_StoresIt(int painScore)
+    {
+        var rangeOfMotionItemId = Guid.NewGuid();
+
+        var finding = CreateInjury(painScore, swelling: true, rangeOfMotionItemId: rangeOfMotionItemId);
+
+        Assert.Equal(painScore, finding.PainScore);
+        Assert.True(finding.Swelling);
+        Assert.Equal(rangeOfMotionItemId, finding.RangeOfMotionItemId);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(11)]
+    public void Create_WithPainScoreOffTheScale_Throws(int painScore)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => CreateInjury(painScore));
+    }
+
+    [Fact]
+    public void Create_WithEmptyRangeOfMotionItem_Throws()
+    {
+        Assert.Throws<ArgumentException>(() => CreateInjury(5, rangeOfMotionItemId: Guid.Empty));
+    }
+
+    [Fact]
+    public void Create_WithoutInjuryMeasures_LeavesThemNotAssessed()
+    {
+        var finding = CreateFinding();
+
+        Assert.Null(finding.PainScore);
+        Assert.Null(finding.Swelling);
+        Assert.Null(finding.RangeOfMotionItemId);
+    }
 }

@@ -1,0 +1,107 @@
+:host {
+  display: block;
+}
+
+.patient-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-5);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+  background: var(--gl-color-primary-lighter);
+}
+
+.patient-card__caption {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs);
+  font-weight: var(--gl-font-weight-medium);
+}
+
+.patient-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+}
+
+.patient-card__avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-primary);
+  color: var(--gl-color-text-on-primary);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.patient-card__identity {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  min-width: 0;
+}
+
+.patient-card__name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.patient-card__status {
+  padding: 0 var(--gl-space-2);
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-success-bg);
+  color: var(--gl-color-success-fg);
+  font-size: var(--gl-font-size-xs);
+  font-weight: var(--gl-font-weight-medium);
+}
+
+.patient-card__mrn {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.patient-card__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--gl-space-1);
+}
+
+.patient-card__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gl-color-primary);
+  font-family: var(--gl-font-family);
+  font-size: var(--gl-font-size-sm);
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.patient-card__facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--gl-font-size-sm);
+
+  .pi {
+    width: 1rem;
+    color: var(--gl-color-text-muted);
+  }
+}

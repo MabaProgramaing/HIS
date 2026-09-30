@@ -1,14 +1,37 @@
 .new-visit {
   display: flex;
   flex-direction: column;
-  gap: var(--gl-space-4);
+  gap: var(--gl-space-5);
+  max-width: 1077px;
   font-family: var(--gl-font-family);
   color: var(--gl-color-text);
 }
 
-.new-visit__header h1 {
-  margin: 0;
-  font-size: var(--gl-font-size-xl);
+// --- header ---------------------------------------------------------------------------------------
+
+.new-visit__header {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+    font-weight: var(--gl-font-weight-bold);
+  }
+}
+
+.new-visit__header-icon,
+.new-visit__section-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 35px;
+  height: 35px;
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-primary-light);
+  color: var(--gl-color-primary);
 }
 
 .new-visit__subtitle {
@@ -17,107 +40,193 @@
   font-size: var(--gl-font-size-sm);
 }
 
-.new-visit__steps {
-  display: flex;
-  gap: var(--gl-space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.new-visit__step {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-2);
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
-}
-
-.new-visit__step--active {
-  color: var(--gl-color-primary);
-  font-weight: var(--gl-font-weight-semibold, 600);
-}
-
-.new-visit__step-number {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border: 1px solid currentcolor;
-  border-radius: var(--gl-radius-full);
-  font-size: var(--gl-font-size-xs);
-}
+// --- panels ---------------------------------------------------------------------------------------
 
 .new-visit__panel {
   display: flex;
   flex-direction: column;
-  gap: var(--gl-space-3);
-  padding: var(--gl-space-4);
+  gap: var(--gl-space-4);
+  padding: var(--gl-space-6);
   border: 1px solid var(--gl-color-border);
   border-radius: var(--gl-radius-lg);
   background: var(--gl-color-surface);
+  box-shadow: var(--gl-shadow-xs);
 }
 
-// Step 2 stays readable but visibly not the current step until a patient is chosen.
+// Later sections stay readable but visibly not current until a patient is chosen.
 .new-visit__panel--muted {
   opacity: 0.65;
 }
 
-.new-visit__panel h2 {
+.new-visit__panel-head {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+
+  h2 {
+    margin: 0;
+    font-size: var(--gl-font-size-md);
+    font-weight: var(--gl-font-weight-semibold);
+  }
+}
+
+.new-visit__panel-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-md);
+  font-weight: var(--gl-font-weight-semibold);
+
+  .pi {
+    color: var(--gl-color-primary);
+  }
+}
+
+.new-visit__subheading {
   margin: 0;
-  font-size: var(--gl-font-size-md, 1rem);
+  font-size: var(--gl-font-size-base);
+  font-weight: var(--gl-font-weight-semibold);
 }
 
 .new-visit__modes {
   display: flex;
-  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+  gap: var(--gl-space-3);
 }
 
 .new-visit__mode {
-  padding: var(--gl-space-2) var(--gl-space-3);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  min-height: 40px;
+  padding: 0 var(--gl-space-5);
   border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius-sm);
+  border-radius: var(--gl-radius);
   background: var(--gl-color-surface);
-  color: var(--gl-color-text-muted);
+  color: var(--gl-color-text);
   font-family: var(--gl-font-family);
   font-size: var(--gl-font-size-sm);
   cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: var(--gl-focus-ring-offset);
+  }
 }
 
 .new-visit__mode--active {
   border-color: var(--gl-color-primary);
-  color: var(--gl-color-primary);
+  background: var(--gl-color-primary);
+  color: var(--gl-color-text-on-primary);
 }
+
+.new-visit__patient-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: var(--gl-space-6);
+  align-items: start;
+}
+
+.new-visit__patient-search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+// --- fields ---------------------------------------------------------------------------------------
 
 .new-visit__grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: var(--gl-space-3);
+  gap: var(--gl-space-4) var(--gl-space-6);
   align-items: end;
+}
+
+.new-visit__grid--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .new-visit__field {
   display: flex;
   flex-direction: column;
-  gap: var(--gl-space-1);
+  gap: var(--gl-space-2);
   font-size: var(--gl-font-size-sm);
 }
 
-.new-visit__chosen {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gl-space-3);
-  flex-wrap: wrap;
-  padding: var(--gl-space-3);
-  border: 1px solid var(--gl-color-primary);
-  border-radius: var(--gl-radius-sm);
+.new-visit__field--wide {
+  grid-column: 1 / -1;
 }
 
-.new-visit__chosen-name {
+.new-visit__label {
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.new-visit__textarea {
+  position: relative;
   display: block;
-  font-weight: var(--gl-font-weight-semibold, 600);
+
+  textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 91px;
+    padding: var(--gl-space-3) var(--gl-space-3) var(--gl-space-6);
+    border: 1px solid var(--gl-color-border-strong);
+    border-radius: var(--gl-radius);
+    background: var(--gl-color-surface);
+    color: var(--gl-color-text);
+    font-family: var(--gl-font-family);
+    font-size: var(--gl-font-size-sm);
+    resize: vertical;
+
+    &:focus-visible {
+      border-color: var(--gl-color-primary);
+      outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+      outline-offset: 0;
+    }
+  }
+}
+
+.new-visit__counter {
+  position: absolute;
+  inset-block-end: var(--gl-space-2);
+  inset-inline-end: var(--gl-space-3);
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs);
+  pointer-events: none;
+}
+
+.new-visit__toggle {
+  display: inline-flex;
+  align-self: flex-start;
+  overflow: hidden;
+  border: 1px solid var(--gl-color-border-strong);
+  border-radius: var(--gl-radius);
+
+  button {
+    min-width: 4.5rem;
+    min-height: 40px;
+    padding: 0 var(--gl-space-4);
+    border: 0;
+    background: var(--gl-color-surface);
+    color: var(--gl-color-text);
+    font-family: var(--gl-font-family);
+    font-size: var(--gl-font-size-sm);
+    cursor: pointer;
+
+    & + button {
+      border-inline-start: 1px solid var(--gl-color-border-strong);
+    }
+
+    &:focus-visible {
+      outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+      outline-offset: -3px;
+    }
+  }
+}
+
+.new-visit__toggle--on {
+  background: var(--gl-color-primary) !important;
+  color: var(--gl-color-text-on-primary) !important;
 }
 
 .new-visit__option {
@@ -136,13 +245,7 @@
   font-size: var(--gl-font-size-xs);
 }
 
-.new-visit__actions {
-  display: flex;
-  justify-content: flex-end;
-}
-
-// Stands in for the reason field until a department is chosen. It reads as a required step rather
-// than as help text, because the form genuinely cannot be completed without it.
+// Stands in for the reason field until a department is chosen: a required step, not help text.
 .new-visit__hint--blocking {
   align-self: center;
   margin: 0;
@@ -151,4 +254,142 @@
   border-radius: var(--gl-radius);
   color: var(--gl-color-text-muted);
   font-size: var(--gl-font-size-sm);
+}
+
+.new-visit__row-end {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+}
+
+.new-visit__empty {
+  margin: 0;
+  padding: var(--gl-space-6);
+  border: 1px dashed var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+  text-align: center;
+}
+
+.new-visit__icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--gl-radius-full);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+
+  .pi {
+    font-size: 0.75rem;
+  }
+
+  &:hover {
+    background: var(--gl-color-surface-hover);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+  }
+}
+
+// --- injuries -------------------------------------------------------------------------------------
+
+.new-visit__injury-layout {
+  display: flex;
+  gap: var(--gl-space-8);
+  align-items: flex-start;
+}
+
+.new-visit__injury-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+  min-width: 0;
+}
+
+.new-visit__injury-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+}
+
+.new-visit__area-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  min-height: 40px;
+  padding: 0 var(--gl-space-1) 0 var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  font-size: var(--gl-font-size-sm);
+
+  > .pi {
+    color: var(--gl-color-danger);
+  }
+}
+
+.new-visit__area-chip--empty {
+  padding-inline-end: var(--gl-space-3);
+  color: var(--gl-color-text-muted);
+}
+
+.new-visit__area-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-1);
+  min-height: 32px;
+  padding: 0 var(--gl-space-1) 0 var(--gl-space-2);
+  border-radius: var(--gl-radius-sm);
+  background: var(--gl-color-primary-light);
+  color: var(--gl-color-primary-active);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.new-visit__injuries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.new-visit__injury {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-1) var(--gl-space-1) var(--gl-space-1) var(--gl-space-3);
+  border: 1px solid var(--gl-color-primary);
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-primary-lighter);
+  font-size: var(--gl-font-size-sm);
+}
+
+// --- footer ---------------------------------------------------------------------------------------
+
+.new-visit__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gl-space-3);
+}
+
+@media (max-width: 60rem) {
+  .new-visit__injury-layout {
+    flex-direction: column;
+  }
+
+  .new-visit__grid--two {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

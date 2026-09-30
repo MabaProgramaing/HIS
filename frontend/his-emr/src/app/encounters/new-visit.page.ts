@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 import { SelectModule } from 'primeng/select';
+import { catchError, forkJoin, map, of, startWith, switchMap } from 'rxjs';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../clinical-reference/clinical-reference.service';
 import { ClinicalLookupComponent } from '../clinical-reference/clinical-lookup.component';
 import { EmrNavComponent } from '../shared/emr-nav.component';
@@ -17,6 +19,23 @@ import {
 import { PatientService } from '../patients/patient.service';
 import { ENCOUNTER_TYPE_OPTIONS, EncounterType } from '../encounters/encounter.models';
 import { EncounterService } from '../encounters/encounter.service';
+import { AnatomicalFindingService } from '../anatomical-findings/anatomical-finding.service';
+import { Laterality } from '../anatomical-findings/anatomical-finding.models';
+import { AnatomicalStructureService } from '../anatomical-structures/anatomical-structure.service';
+import { BodyRegionPick, InjuryBodyMapComponent } from './new-visit/injury-body-map.component';
+import { SelectedPatient, SelectedPatientCardComponent } from './new-visit/selected-patient-card.component';
+import { VisitStep, VisitStepperComponent } from './new-visit/visit-stepper.component';
+import { VisitSummaryComponent, VisitSummaryDetails } from './new-visit/visit-summary.component';
+import {
+  BodyRegion,
+  INJURY_DESCRIPTION_MAX,
+  INJURY_LATERALITIES,
+  InjuryDraft,
+  lateralityKey,
+  PAIN_SCORES,
+  painBandKey,
+  severityForPain,
+} from './new-visit/injury.models';
 
 /** A search hit with the display name the picker needs; the API returns the parts, not the whole. */
 interface PatientOption extends PatientSearchResult {
@@ -26,13 +45,14 @@ interface PatientOption extends PatientSearchResult {
 /**
  * Screen: New visit. The one thing a front desk does all day, in one place.
  *
- * A visit starts with a patient, and the patient either exists or does not -- so the screen asks
- * that first and refuses to guess. Searching before registering is deliberate: registering first and
- * checking later is how a hospital ends up with the same person under three MRNs, and the
- * duplicate-merge screen exists because that keeps happening.
+ * Four steps on one screen: the patient, the visit, what hurts, then a summary to confirm. A visit
+ * starts with a patient, and the patient either exists or does not -- so the screen asks that first
+ * and refuses to guess. Searching before registering is deliberate: registering first and checking
+ * later is how a hospital ends up with the same person under three MRNs.
  *
- * The registration path asks only for what identifies a person. Everything else about them belongs
- * on the chart, and a queue at the front desk is the worst possible moment to collect it.
+ * Injuries are picked on a body map and recorded as anatomical findings against the new encounter:
+ * structure, side, injury type, pain score, swelling and range of motion are all reference data or
+ * numbers, and only the description is narrative.
  */
 @Component({
   selector: 'his-emr-new-visit-page',
@@ -44,211 +64,56 @@ interface PatientOption extends PatientSearchResult {
     TranslatePipe,
     EmrNavComponent,
     ClinicalLookupComponent,
+    InjuryBodyMapComponent,
+    SelectedPatientCardComponent,
+    VisitStepperComponent,
+    VisitSummaryComponent,
     ButtonComponent,
     InputComponent,
     AutoCompleteModule,
     SelectModule,
   ],
-  template: `
-    <gl-app-shell-layout>
-      <div gl-sidebar-nav>
-        <his-emr-nav />
-      </div>
-
-      <div class="new-visit">
-        <header class="new-visit__header">
-          <div>
-            <h1>{{ 'emr.s.newVisit' | translate }}</h1>
-            <p class="new-visit__subtitle">{{ 'emr.s.newVisitSubtitle' | translate }}</p>
-          </div>
-        </header>
-
-        <ol class="new-visit__steps">
-          <li class="new-visit__step" [class.new-visit__step--active]="!patientChosen()">
-            <span class="new-visit__step-number">1</span>
-            {{ 'emr.s.stepPatient' | translate }}
-          </li>
-          <li class="new-visit__step" [class.new-visit__step--active]="patientChosen()">
-            <span class="new-visit__step-number">2</span>
-            {{ 'emr.s.stepVisit' | translate }}
-          </li>
-        </ol>
-
-        <section class="new-visit__panel">
-          <h2>{{ 'emr.s.stepPatient' | translate }}</h2>
-
-          @if (patientChosen()) {
-            <div class="new-visit__chosen">
-              <div>
-                <span class="new-visit__chosen-name">{{ chosenLabel() }}</span>
-                <span class="new-visit__meta">{{ chosenMeta() }}</span>
-              </div>
-              <gl-button variant="secondary" (pressed)="changePatient()">
-                {{ 'emr.s.changePatient' | translate }}
-              </gl-button>
-            </div>
-          } @else {
-            <div class="new-visit__modes" role="group" [attr.aria-label]="'emr.s.stepPatient' | translate">
-              <button
-                type="button"
-                class="new-visit__mode"
-                [class.new-visit__mode--active]="mode() === 'existing'"
-                [attr.aria-pressed]="mode() === 'existing'"
-                (click)="mode.set('existing')"
-              >
-                {{ 'emr.s.existingPatient' | translate }}
-              </button>
-              <button
-                type="button"
-                class="new-visit__mode"
-                [class.new-visit__mode--active]="mode() === 'new'"
-                [attr.aria-pressed]="mode() === 'new'"
-                (click)="mode.set('new')"
-              >
-                {{ 'emr.s.registerNewPatient' | translate }}
-              </button>
-            </div>
-
-            @if (mode() === 'existing') {
-              <label class="new-visit__field" for="new-visit-patient">
-                {{ 'emr.s.searchPatient' | translate }}
-                <p-autocomplete
-                  inputId="new-visit-patient"
-                  [ngModel]="null"
-                  [ngModelOptions]="{ standalone: true }"
-                  (ngModelChange)="onPatientPicked($event)"
-                  [suggestions]="patientSuggestions()"
-                  (completeMethod)="searchPatients($event)"
-                  [forceSelection]="true"
-                  [delay]="250"
-                  [placeholder]="'emr.s.searchPatientPlaceholder' | translate"
-                  optionLabel="fullName"
-                  fluid
-                >
-                  <ng-template let-option #item>
-                    <div class="new-visit__option">
-                      <span>{{ option.fullName }}</span>
-                      <span class="new-visit__meta">
-                        MRN {{ option.mrn }} · {{ option.dateOfBirth }} · {{ option.biologicalSex }}
-                      </span>
-                    </div>
-                  </ng-template>
-                </p-autocomplete>
-              </label>
-              <p class="new-visit__hint">{{ 'emr.s.searchBeforeRegisterHint' | translate }}</p>
-            } @else {
-              <form [formGroup]="patientForm" class="new-visit__grid">
-                <gl-input [label]="'emr.s.firstName' | translate" formControlName="firstName" [required]="true" />
-                <gl-input [label]="'emr.s.lastName' | translate" formControlName="lastName" [required]="true" />
-                <gl-input
-                  [label]="'emr.s.dateOfBirth' | translate"
-                  formControlName="dateOfBirth"
-                  type="date"
-                  [required]="true"
-                />
-                <label class="new-visit__field" for="new-visit-sex">
-                  {{ 'emr.s.biologicalSex' | translate }}
-                  <p-select
-                    inputId="new-visit-sex"
-                    formControlName="biologicalSex"
-                    [options]="sexOptions"
-                    appendTo="body"
-                  />
-                </label>
-                <gl-input [label]="'emr.s.nationalId' | translate" formControlName="nationalId" />
-                <gl-input [label]="'emr.s.phoneNumber' | translate" formControlName="phoneNumber" />
-              </form>
-              <p class="new-visit__hint">{{ 'emr.s.registerMinimalHint' | translate }}</p>
-            }
-          }
-        </section>
-
-        <section class="new-visit__panel" [class.new-visit__panel--muted]="!patientChosen()">
-          <h2>{{ 'emr.s.stepVisit' | translate }}</h2>
-
-          <form [formGroup]="visitForm" class="new-visit__grid">
-            <label class="new-visit__field" for="new-visit-type">
-              {{ 'emr.s.encounterType' | translate }}
-              <p-select
-                inputId="new-visit-type"
-                formControlName="encounterType"
-                [options]="encounterTypes"
-                appendTo="body"
-              />
-            </label>
-
-            <his-emr-clinical-lookup
-              [source]="departmentSource"
-              [label]="'emr.s.department' | translate"
-              [item]="department()"
-              (itemChange)="changeDepartment($event)"
-            />
-
-            <his-emr-clinical-lookup
-              [source]="providerSource"
-              [label]="'emr.s.attendingProvider' | translate"
-              [item]="provider()"
-              (itemChange)="provider.set($event)"
-            />
-
-            <his-emr-clinical-lookup
-              [source]="facilitySource"
-              [label]="'emr.s.facility' | translate"
-              [required]="true"
-              [item]="facility()"
-              (itemChange)="facility.set($event)"
-            />
-            @if (reasonSource(); as source) {
-              <his-emr-clinical-lookup
-                [source]="source"
-                [label]="'emr.s.reasonForVisit' | translate"
-                [required]="true"
-                [item]="reason()"
-                (itemChange)="reason.set($event)"
-              />
-            } @else {
-              <p class="new-visit__hint new-visit__hint--blocking">
-                {{ 'emr.s.chooseDepartmentFirst' | translate }}
-              </p>
-            }
-            <gl-input [label]="'emr.s.chiefComplaint' | translate" formControlName="chiefComplaint" />
-            <gl-input [label]="'emr.s.location' | translate" formControlName="location" />
-          </form>
-
-          <p class="new-visit__hint">{{ 'emr.s.departmentHint' | translate }}</p>
-
-          <div class="new-visit__actions">
-            <gl-button [loading]="saving()" [disabled]="!canStart()" (pressed)="startVisit()">
-              {{ 'emr.s.startVisit' | translate }}
-            </gl-button>
-          </div>
-        </section>
-      </div>
-    </gl-app-shell-layout>
-  `,
+  templateUrl: './new-visit.page.html',
   styleUrl: './new-visit.page.scss',
 })
 export class NewVisitPage {
   private readonly patientService = inject(PatientService);
   private readonly encounterService = inject(EncounterService);
+  private readonly findingService = inject(AnatomicalFindingService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
+  protected readonly textMax = INJURY_DESCRIPTION_MAX;
+  protected readonly lateralityKey = lateralityKey;
+  protected readonly lateralities = INJURY_LATERALITIES;
+  protected readonly steps: readonly VisitStep[] = [
+    { index: 1, labelKey: 'emr.s.stepPatient' },
+    { index: 2, labelKey: 'emr.s.stepViewDetails' },
+    { index: 3, labelKey: 'emr.s.stepExamination' },
+    { index: 4, labelKey: 'emr.s.summary' },
+  ];
+
+  protected readonly view = signal<'form' | 'summary'>('form');
   protected readonly mode = signal<'existing' | 'new'>('existing');
   protected readonly saving = signal(false);
+  protected readonly savingPatient = signal(false);
   protected readonly patientSuggestions = signal<PatientOption[]>([]);
-  protected readonly chosenPatient = signal<PatientOption | null>(null);
+  protected readonly chosenPatient = signal<SelectedPatient | null>(null);
   protected readonly department = signal<ClinicalLookupItem | null>(null);
   protected readonly facility = signal<ClinicalLookupItem | null>(null);
   protected readonly provider = signal<ClinicalLookupItem | null>(null);
+  protected readonly reason = signal<ClinicalLookupItem | null>(null);
 
   protected readonly sexOptions = BIOLOGICAL_SEX_OPTIONS;
   protected readonly encounterTypes = ENCOUNTER_TYPE_OPTIONS;
   protected readonly departmentSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'department' };
   protected readonly facilitySource: ClinicalLookupSource = { kind: 'catalog', catalog: 'facility' };
   protected readonly providerSource: ClinicalLookupSource = { kind: 'users' };
+  protected readonly injuryTypeSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'finding-type' };
+  protected readonly rangeOfMotionSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'range-of-motion' };
 
   protected readonly patientForm = this.formBuilder.nonNullable.group({
     firstName: ['', Validators.required],
@@ -261,47 +126,111 @@ export class NewVisitPage {
 
   protected readonly visitForm = this.formBuilder.nonNullable.group({
     encounterType: ['Outpatient' as EncounterType, Validators.required],
-    chiefComplaint: [''],
-    location: [''],
+    chiefComplaint: ['', [Validators.required, Validators.maxLength(INJURY_DESCRIPTION_MAX)]],
   });
 
-  protected readonly reason = signal<ClinicalLookupItem | null>(null);
+  private readonly visitFormValid = toSignal(
+    this.visitForm.statusChanges.pipe(
+      startWith(this.visitForm.status),
+      map(() => this.visitForm.valid && this.visitForm.controls.chiefComplaint.value.trim().length > 0),
+    ),
+    { initialValue: false },
+  );
+
+  // --- injury draft -------------------------------------------------------------------------------
+
+  /** Anatomical-structure ids by code, so a map region resolves to a real master row. */
+  private readonly structureIds = toSignal(
+    inject(AnatomicalStructureService)
+      .list()
+      .pipe(
+        map((structures) => new Map(structures.map((s) => [s.code, s.id] as const))),
+        catchError(() => of(new Map<string, string>())),
+      ),
+    { initialValue: new Map<string, string>() },
+  );
+
+  protected readonly availableStructures = computed<ReadonlySet<string>>(() => new Set(this.structureIds().keys()));
+
+  protected readonly injuries = signal<InjuryDraft[]>([]);
+  protected readonly region = signal<BodyRegion | null>(null);
+  protected readonly laterality = signal<Laterality>('NotApplicable');
+  protected readonly injuryType = signal<ClinicalLookupItem | null>(null);
+  protected readonly painScore = signal<number | null>(null);
+  protected readonly swelling = signal<boolean | null>(null);
+  protected readonly rangeOfMotion = signal<ClinicalLookupItem | null>(null);
+  protected readonly injuryDescription = signal('');
+
+  protected readonly painOptions = computed(() => {
+    // Read for its dependency: the labels are re-translated when the language switches.
+    this.translate.currentLang();
+    return PAIN_SCORES.map((value) => ({
+      value,
+      label: `${value} — ${this.translate.instant(painBandKey(value))}`,
+    }));
+  });
+
+  protected readonly injuryDraftComplete = computed(
+    () =>
+      this.region() !== null &&
+      this.injuryType() !== null &&
+      this.painScore() !== null &&
+      this.swelling() !== null &&
+      this.rangeOfMotion() !== null &&
+      this.injuryDescription().trim().length > 0,
+  );
+
+  /** A region picked but not finished blocks moving on, so half an injury is never silently dropped. */
+  private readonly injuryDraftPending = computed(() => this.region() !== null && !this.injuryDraftComplete());
 
   /**
    * The reasons a visit can be for, narrowed to the department that will see the patient. There is
-   * no useful list before the department is known -- "what are they here for" has ninety-six
-   * answers across the hospital and five inside any one department.
+   * no useful list before the department is known.
    */
   protected readonly reasonSource = computed<ClinicalLookupSource | null>(() => {
     const departmentCode = this.department()?.code;
 
-    return departmentCode
-      ? { kind: 'catalog', catalog: 'visit-reason', parentCode: departmentCode }
-      : null;
+    return departmentCode ? { kind: 'catalog', catalog: 'visit-reason', parentCode: departmentCode } : null;
   });
 
-  /** Step 2 opens once step 1 can produce a patient -- an existing one, or a valid new one. */
   protected readonly patientChosen = computed(() => this.chosenPatient() !== null);
 
-  protected readonly chosenLabel = computed(() => this.chosenPatient()?.fullName ?? '');
+  private readonly visitDetailsComplete = computed(
+    () => this.visitFormValid() && this.facility() !== null && this.provider() !== null && this.reason() !== null,
+  );
 
-  protected readonly chosenMeta = computed(() => {
-    const patient = this.chosenPatient();
-    return patient ? `MRN ${patient.mrn} · ${patient.dateOfBirth} · ${patient.biologicalSex}` : '';
-  });
-
-  /** A reason belongs to one department, so it cannot survive a change of department. */
-  protected changeDepartment(department: ClinicalLookupItem | null): void {
-    this.department.set(department);
-    this.reason.set(null);
-  }
-
-  protected canStart(): boolean {
-    if (this.visitForm.invalid || this.facility() === null || this.reason() === null) {
-      return false;
+  protected readonly currentStep = computed(() => {
+    if (this.view() === 'summary') {
+      return 4;
     }
 
-    return this.mode() === 'existing' ? this.patientChosen() : this.patientForm.valid;
+    if (!this.patientChosen()) {
+      return 1;
+    }
+
+    return this.visitDetailsComplete() ? 3 : 2;
+  });
+
+  protected readonly summaryDetails = computed<VisitSummaryDetails>(() => ({
+    encounterType: this.visitForm.controls.encounterType.value,
+    department: this.department()?.nameEn ?? null,
+    facility: this.facility()?.nameEn ?? null,
+    physician: this.provider()?.nameEn ?? null,
+    reason: this.reason()?.nameEn ?? null,
+    chiefComplaint: this.visitForm.controls.chiefComplaint.value.trim(),
+  }));
+
+  protected readonly canReview = computed(
+    () => this.patientChosen() && this.visitDetailsComplete() && !this.injuryDraftPending(),
+  );
+
+  // --- patient ------------------------------------------------------------------------------------
+
+  protected setMode(mode: 'existing' | 'new'): void {
+    if (this.mode() !== mode) {
+      this.mode.set(mode);
+      this.chosenPatient.set(null);
+    }
   }
 
   protected searchPatients(event: AutoCompleteCompleteEvent): void {
@@ -323,7 +252,11 @@ export class NewVisitPage {
 
   protected onPatientPicked(value: PatientOption | string | null): void {
     // forceSelection still streams keystrokes through ngModel; only a real selection counts.
-    this.chosenPatient.set(typeof value === 'string' ? null : value);
+    if (value === null || typeof value === 'string') {
+      return;
+    }
+
+    this.loadSelectedPatient(value.id);
   }
 
   protected changePatient(): void {
@@ -331,29 +264,221 @@ export class NewVisitPage {
     this.patientSuggestions.set([]);
   }
 
+  /**
+   * Registers the patient straight away rather than at the end: the card that follows shows the MRN
+   * the chart actually issued, and a visit that then fails to open does not take the registration
+   * down with it.
+   */
+  protected savePatient(): void {
+    if (this.patientForm.invalid || this.savingPatient()) {
+      return;
+    }
+
+    this.savingPatient.set(true);
+    this.patientService
+      .create(this.buildPatient())
+      .pipe(
+        switchMap(({ id }) => this.patientService.getById(id)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (patient) => {
+          this.savingPatient.set(false);
+          this.chosenPatient.set(patient);
+          this.patientForm.reset();
+          this.toastService.success(this.translate.instant('emr.s.patientRegistered'));
+        },
+        error: (error: { message?: string }) => {
+          this.savingPatient.set(false);
+          this.toastService.error(error?.message || this.translate.instant('emr.s.patientCreateFailed'));
+        },
+      });
+  }
+
+  // --- visit --------------------------------------------------------------------------------------
+
+  /** A reason belongs to one department, so it cannot survive a change of department. */
+  protected changeDepartment(department: ClinicalLookupItem | null): void {
+    this.department.set(department);
+    this.reason.set(null);
+  }
+
+  // --- injuries -----------------------------------------------------------------------------------
+
+  protected pickRegion(pick: BodyRegionPick): void {
+    // Re-pointing at the same region only changes the side; anything else starts a fresh injury.
+    if (this.region()?.key !== pick.region.key) {
+      this.resetInjuryFields();
+    }
+
+    this.region.set(pick.region);
+    this.laterality.set(pick.laterality);
+  }
+
+  protected addInjury(): void {
+    const draft = this.currentDraft();
+
+    if (draft) {
+      this.injuries.update((list) => [...list, draft]);
+      this.clearInjuryDraft();
+    }
+  }
+
+  protected removeInjury(index: number): void {
+    this.injuries.update((list) => list.filter((_, i) => i !== index));
+  }
+
+  protected clearInjuryDraft(): void {
+    this.region.set(null);
+    this.laterality.set('NotApplicable');
+    this.resetInjuryFields();
+  }
+
+  // --- flow ---------------------------------------------------------------------------------------
+
+  protected review(): void {
+    if (!this.canReview()) {
+      return;
+    }
+
+    // A finished injury still on the form counts; the user should not have to press "add" before "next".
+    this.addInjury();
+    this.view.set('summary');
+  }
+
+  protected cancel(): void {
+    this.router.navigate(['/dashboard']);
+  }
+
   protected startVisit(): void {
-    if (!this.canStart() || this.saving()) {
+    const patient = this.chosenPatient();
+
+    if (!patient || !this.canReview() || this.saving()) {
       return;
     }
 
     this.saving.set(true);
+    const value = this.visitForm.getRawValue();
 
-    const existing = this.chosenPatient();
+    this.encounterService
+      .open({
+        patientId: patient.id,
+        encounterType: value.encounterType,
+        // Derived from the chosen catalog entry rather than typed, so the wording is controlled
+        // even while the encounter still stores the reason as text.
+        reason: this.reason()?.nameEn ?? '',
+        facility: this.facility()?.nameEn ?? '',
+        facilityItemId: this.facility()?.id ?? null,
+        chiefComplaint: value.chiefComplaint.trim(),
+        department: null,
+        departmentItemId: this.department()?.id ?? null,
+        providerId: this.provider()?.id ?? null,
+        location: null,
+      })
+      .pipe(
+        switchMap(({ id: encounterId }) => this.recordInjuries(patient.id, encounterId)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (failedInjuries) => {
+          this.saving.set(false);
+          this.toastService.success(this.translate.instant('emr.s.visitStarted'));
 
-    if (existing) {
-      this.openEncounterFor(existing.id);
-      return;
+          if (failedInjuries > 0) {
+            this.toastService.error(this.translate.instant('emr.s.injuriesNotSaved', { count: failedInjuries }));
+          }
+
+          this.router.navigate(['/patients', patient.id]);
+        },
+        error: (error: { message?: string }) => {
+          this.saving.set(false);
+          this.toastService.error(error?.message || this.translate.instant('emr.s.visitStartFailed'));
+        },
+      });
+  }
+
+  /**
+   * One finding per injury, against the encounter just opened. The visit already exists by now, so a
+   * failed finding is reported rather than rolled back: it can be re-entered on the chart's body map,
+   * and the count says how many to re-enter.
+   */
+  private recordInjuries(patientId: string, encounterId: string) {
+    const structureIds = this.structureIds();
+    const requests = this.injuries().map((injury) =>
+      this.findingService
+        .record({
+          patientId,
+          encounterId,
+          anatomicalStructureId: structureIds.get(injury.region.structureCode) ?? '',
+          laterality: injury.laterality,
+          findingCategory: 'Injury',
+          findingTypeItemId: injury.injuryType.id,
+          findingType: injury.injuryType.nameEn,
+          description: injury.description,
+          severity: severityForPain(injury.painScore),
+          verificationStatus: 'Unconfirmed',
+          painScore: injury.painScore,
+          swelling: injury.swelling,
+          rangeOfMotionItemId: injury.rangeOfMotion.id,
+          position: null,
+          surface: null,
+          depth: null,
+          clinicianNotes: null,
+          codeSystem: null,
+          code: null,
+          codeDisplay: null,
+          onsetDate: null,
+        })
+        .pipe(
+          map(() => 0),
+          catchError(() => of(1)),
+        ),
+    );
+
+    return requests.length
+      ? forkJoin(requests).pipe(map((results) => results.reduce((sum, failed) => sum + failed, 0)))
+      : of(0);
+  }
+
+  private currentDraft(): InjuryDraft | null {
+    const region = this.region();
+    const injuryType = this.injuryType();
+    const painScore = this.painScore();
+    const swelling = this.swelling();
+    const rangeOfMotion = this.rangeOfMotion();
+
+    if (!this.injuryDraftComplete() || !region || !injuryType || painScore === null || swelling === null || !rangeOfMotion) {
+      return null;
     }
 
-    // Register, then open the visit against the patient that came back. The two are sequential
-    // rather than parallel because the second genuinely needs the first's id.
-    this.patientService.create(this.buildPatient()).subscribe({
-      next: ({ id }) => this.openEncounterFor(id),
-      error: (error: { message?: string }) => {
-        this.saving.set(false);
-        this.toastService.error(error?.message || this.translate.instant('emr.s.patientCreateFailed'));
-      },
-    });
+    return {
+      region,
+      laterality: region.lateral ? this.laterality() : 'NotApplicable',
+      injuryType,
+      painScore,
+      swelling,
+      rangeOfMotion,
+      description: this.injuryDescription().trim(),
+    };
+  }
+
+  private resetInjuryFields(): void {
+    this.injuryType.set(null);
+    this.painScore.set(null);
+    this.swelling.set(null);
+    this.rangeOfMotion.set(null);
+    this.injuryDescription.set('');
+  }
+
+  private loadSelectedPatient(id: string): void {
+    this.patientService
+      .getById(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (patient) => this.chosenPatient.set(patient),
+        error: (error: { message?: string }) =>
+          this.toastService.error(error?.message || this.translate.instant('emr.s.patientLoadFailed')),
+      });
   }
 
   private buildPatient(): CreatePatientRequest {
@@ -373,36 +498,5 @@ export class NewVisitPage {
       city: null,
       nationalId: value.nationalId.trim() || null,
     };
-  }
-
-  private openEncounterFor(patientId: string): void {
-    const value = this.visitForm.getRawValue();
-
-    this.encounterService
-      .open({
-        patientId,
-        encounterType: value.encounterType,
-        // Derived from the chosen catalog entry rather than typed, so the wording is controlled
-        // even while the encounter still stores the reason as text.
-        reason: this.reason()?.nameEn ?? '',
-        facility: this.facility()?.nameEn ?? '',
-        facilityItemId: this.facility()?.id ?? null,
-        chiefComplaint: value.chiefComplaint.trim() || null,
-        department: null,
-        departmentItemId: this.department()?.id ?? null,
-        providerId: this.provider()?.id ?? null,
-        location: value.location.trim() || null,
-      })
-      .subscribe({
-        next: () => {
-          this.saving.set(false);
-          this.toastService.success(this.translate.instant('emr.s.visitStarted'));
-          this.router.navigate(['/patients', patientId]);
-        },
-        error: (error: { message?: string }) => {
-          this.saving.set(false);
-          this.toastService.error(error?.message || this.translate.instant('emr.s.visitStartFailed'));
-        },
-      });
   }
 }
