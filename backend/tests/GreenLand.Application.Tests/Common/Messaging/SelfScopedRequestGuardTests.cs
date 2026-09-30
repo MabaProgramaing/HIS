@@ -81,6 +81,8 @@ public class SelfScopedRequestGuardTests(ITestOutputHelper output)
             "DeleteReportFilterCommandHandler:266 filters on f.UserId == userId in the query itself."),
         ("MarkNotificationReadCommand", "Id",
             "MarkNotificationReadCommandHandler:193 filters on n.RecipientId == userId in the query itself."),
+        ("MarkMyNotificationsReadCommand", "Id",
+            "MarkMyNotificationsReadCommandHandler:18 filters on n.AppUserId == userId before :21 narrows to the id."),
         ("RevokeSessionCommand", "SessionId",
             "RevokeSessionCommandHandler:20 refuses when session.AppUserId != userId."),
         ("MarkSessionCompromisedCommand", "SessionId",
@@ -182,6 +184,7 @@ public class SelfScopedRequestGuardTests(ITestOutputHelper output)
             ("RevokeSessionCommand", "SessionManagementCommandHandlerTests.RevokeSession_OwnedByAnotherUser_ReturnsNotFoundAndDoesNotRevoke"),
             ("MarkSessionCompromisedCommand", "SessionManagementCommandHandlerTests.MarkSessionCompromised_OwnedByAnotherUser_ReturnsNotFound"),
             ("MarkNotificationReadCommand", "NotificationCentreTests.MarkRead_OnSomeoneElsesNotification_IsNotFound"),
+            ("MarkMyNotificationsReadCommand", "BillingNotificationEngineTests.TheInbox_IsMineAlone_NewestFirst_WithAnUnreadCount_AndReadingIsMineAlone"),
             ("DeletePasskeyCommand", "DeletePasskeyCommandHandlerTests.AnotherUsersPasskey_IsNotFound_AndIsNotDeleted"),
             ("DeleteReportFilterCommand", "ReportsHubTests.SavedFilters_ArePerUserAndReport_AndANameSavedAgainReplaces"),
         ];
