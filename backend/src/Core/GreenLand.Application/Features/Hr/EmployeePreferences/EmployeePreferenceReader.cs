@@ -54,7 +54,9 @@ internal static class EmployeePreferenceReader
 
             if (preference is null)
             {
-                result.Add(new EmployeePreferenceDto(employeeId, employeeName, null, null, [], [], [], null));
+                // An employee with no row at all has never submitted, which is a different answer
+                // from "submitted nothing" and the one a planner chasing people needs.
+                result.Add(new EmployeePreferenceDto(employeeId, employeeName, null, null, [], [], [], null, null));
                 continue;
             }
 
@@ -68,7 +70,8 @@ internal static class EmployeePreferenceReader
 
             result.Add(new EmployeePreferenceDto(
                 employeeId, employeeName, preference.PreferredOrgUnitId, orgUnitName,
-                preferredShiftIds, unavailablePeriods, preferredDaysOff, preference.UpdatedAt));
+                preferredShiftIds, unavailablePeriods, preferredDaysOff, preference.UpdatedAt,
+                preference.SubmittedAt));
         }
 
         return result;

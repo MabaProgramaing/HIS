@@ -20,7 +20,8 @@ public sealed class ListRosterEntriesQueryHandler(IApplicationDbContext dbContex
             orderby e.EntryDate
             select new RosterEntryDto(
                 e.Id, e.RosterPeriodId, e.EmployeeId, emp != null ? emp.Name.FirstName + " " + emp.Name.LastName : null,
-                e.ShiftId, s.Code, s.Name, e.EntryDate, e.Notes))
+                e.ShiftId, s.Code, s.Name, e.EntryDate, e.Notes,
+                s.StartTime, s.EndTime, s.CrossesMidnight))
             .ToListAsync(cancellationToken);
 
         return Result.Success(items);

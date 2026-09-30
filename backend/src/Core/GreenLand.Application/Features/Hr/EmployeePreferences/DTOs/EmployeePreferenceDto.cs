@@ -11,4 +11,7 @@ public sealed record EmployeePreferenceDto(
     List<Guid> PreferredShiftIds,
     List<UnavailabilityPeriodDto> UnavailablePeriods,
     List<DayOfWeek> PreferredDaysOff,
-    DateTimeOffset? UpdatedAt);
+    DateTimeOffset? UpdatedAt,
+    /// <summary>When the employee last sent this set in, or null if they never have. Distinct from
+    /// <paramref name="UpdatedAt"/>, which is an audit stamp and stays null across resubmissions.</summary>
+    DateTimeOffset? SubmittedAt);
