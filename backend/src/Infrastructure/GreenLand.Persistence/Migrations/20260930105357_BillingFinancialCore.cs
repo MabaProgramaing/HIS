@@ -17,6 +17,11 @@ namespace GreenLand.Persistence.Migrations
                 table: "SupplierPayments");
 
             migrationBuilder.DropIndex(
+                name: "IX_JournalEntries_SourceType_SourceId",
+                schema: "billing",
+                table: "JournalEntries");
+
+            migrationBuilder.DropIndex(
                 name: "IX_CustomerPayments_CustomerId",
                 schema: "billing",
                 table: "CustomerPayments");
@@ -2652,6 +2657,14 @@ namespace GreenLand.Persistence.Migrations
                 column: "SalesChannelId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_JournalEntries_SourceType_SourceId",
+                schema: "billing",
+                table: "JournalEntries",
+                columns: new[] { "SourceType", "SourceId" },
+                unique: true,
+                filter: "\"SourceType\" = 'inventory' AND \"ReversalOfJournalEntryId\" IS NULL");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_InventoryCostLayers_GoodsReceiptLineId",
                 schema: "inventory",
                 table: "InventoryCostLayers",
@@ -4318,6 +4331,11 @@ namespace GreenLand.Persistence.Migrations
                 table: "JournalEntryLines");
 
             migrationBuilder.DropIndex(
+                name: "IX_JournalEntries_SourceType_SourceId",
+                schema: "billing",
+                table: "JournalEntries");
+
+            migrationBuilder.DropIndex(
                 name: "IX_InventoryCostLayers_GoodsReceiptLineId",
                 schema: "inventory",
                 table: "InventoryCostLayers");
@@ -4662,6 +4680,14 @@ namespace GreenLand.Persistence.Migrations
                 schema: "billing",
                 table: "SupplierPayments",
                 column: "SupplierId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_JournalEntries_SourceType_SourceId",
+                schema: "billing",
+                table: "JournalEntries",
+                columns: new[] { "SourceType", "SourceId" },
+                unique: true,
+                filter: "\"SourceType\" IS NOT NULL AND \"ReversalOfJournalEntryId\" IS NULL");
 
             migrationBuilder.CreateIndex(
                 name: "IX_CustomerPayments_CustomerId",

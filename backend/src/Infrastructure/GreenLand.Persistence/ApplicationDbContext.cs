@@ -599,12 +599,14 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<Customer> Customers => Set<Customer>();
 
     public DbSet<SalesInvoice> SalesInvoices => Set<SalesInvoice>();
+    public DbSet<SalesInvoiceLine> SalesInvoiceLines => Set<SalesInvoiceLine>();
 
     public DbSet<CustomerCreditNote> CustomerCreditNotes => Set<CustomerCreditNote>();
 
     public DbSet<GreenLand.Domain.Entities.Billing.Supplier> BillingSuppliers => Set<GreenLand.Domain.Entities.Billing.Supplier>();
 
     public DbSet<PurchaseInvoice> PurchaseInvoices => Set<PurchaseInvoice>();
+    public DbSet<PurchaseInvoiceLine> PurchaseInvoiceLines => Set<PurchaseInvoiceLine>();
 
     public DbSet<SupplierDebitNote> SupplierDebitNotes => Set<SupplierDebitNote>();
 
@@ -788,10 +790,13 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<LandedCostCharge> LandedCostCharges => Set<LandedCostCharge>();
 
     public DbSet<Quotation> Quotations => Set<Quotation>();
+    public DbSet<QuotationLine> QuotationLines => Set<QuotationLine>();
 
     public DbSet<SalesOrder> SalesOrders => Set<SalesOrder>();
+    public DbSet<SalesOrderLine> SalesOrderLines => Set<SalesOrderLine>();
 
     public DbSet<DeliveryNote> DeliveryNotes => Set<DeliveryNote>();
+    public DbSet<DeliveryNoteLine> DeliveryNoteLines => Set<DeliveryNoteLine>();
 
     public DbSet<CustomerGroup> CustomerGroups => Set<CustomerGroup>();
 

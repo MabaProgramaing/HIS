@@ -3057,7 +3057,7 @@ namespace GreenLand.Persistence.Migrations
 
                     b.HasIndex("SourceType", "SourceId")
                         .IsUnique()
-                        .HasFilter("\"SourceType\" IS NOT NULL AND \"ReversalOfJournalEntryId\" IS NULL");
+                        .HasFilter("\"SourceType\" = 'inventory' AND \"ReversalOfJournalEntryId\" IS NULL");
 
                     b.ToTable("JournalEntries", "billing");
                 });

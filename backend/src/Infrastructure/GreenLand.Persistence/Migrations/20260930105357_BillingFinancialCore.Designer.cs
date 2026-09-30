@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace GreenLand.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20260930095446_BillingFinancialCore")]
+    [Migration("20260930105357_BillingFinancialCore")]
     partial class BillingFinancialCore
     {
         /// <inheritdoc />
@@ -3060,7 +3060,7 @@ namespace GreenLand.Persistence.Migrations
 
                     b.HasIndex("SourceType", "SourceId")
                         .IsUnique()
-                        .HasFilter("\"SourceType\" IS NOT NULL AND \"ReversalOfJournalEntryId\" IS NULL");
+                        .HasFilter("\"SourceType\" = 'inventory' AND \"ReversalOfJournalEntryId\" IS NULL");
 
                     b.ToTable("JournalEntries", "billing");
                 });

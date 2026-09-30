@@ -147,7 +147,9 @@ try
         // where the deploy already looks -- a check nothing queries is a check nobody is kept honest by.
         .AddCheck<GreenLand.Application.Common.HealthChecks.ReservationExpiryHeartbeatHealthCheck>("reservation-expiry-sweep", tags: ["ready"])
         .AddCheck<GreenLand.Application.Common.HealthChecks.FirstDoseSweepHeartbeatHealthCheck>("first-dose-sweep", tags: ["ready"])
-        .AddCheck<GreenLand.Application.Common.HealthChecks.StockExpiryHeartbeatHealthCheck>("stock-expiry-sweep", tags: ["ready"]);
+        .AddCheck<GreenLand.Application.Common.HealthChecks.StockExpiryHeartbeatHealthCheck>("stock-expiry-sweep", tags: ["ready"])
+        .AddCheck<GreenLand.Application.Common.HealthChecks.WebhookDeliveryHeartbeatHealthCheck>(
+            GreenLand.Application.Common.HealthChecks.WebhookDeliveryHeartbeatHealthCheck.JobName, tags: ["ready"]);
 
     builder.Services.AddResponseCompression(options =>
     {

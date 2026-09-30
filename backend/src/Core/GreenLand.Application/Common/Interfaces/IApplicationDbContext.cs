@@ -589,6 +589,8 @@ public interface IApplicationDbContext
 
     DbSet<SalesInvoice> SalesInvoices { get; }
 
+    DbSet<SalesInvoiceLine> SalesInvoiceLines { get; }
+
     DbSet<CustomerCreditNote> CustomerCreditNotes { get; }
 
     // Named BillingSuppliers, not Suppliers, because GreenLand.Domain.Entities.Inventory.Supplier
@@ -598,6 +600,8 @@ public interface IApplicationDbContext
     DbSet<GreenLand.Domain.Entities.Billing.Supplier> BillingSuppliers { get; }
 
     DbSet<PurchaseInvoice> PurchaseInvoices { get; }
+
+    DbSet<PurchaseInvoiceLine> PurchaseInvoiceLines { get; }
 
     DbSet<SupplierDebitNote> SupplierDebitNotes { get; }
 
@@ -785,9 +789,15 @@ public interface IApplicationDbContext
 
     DbSet<Quotation> Quotations { get; }
 
+    DbSet<QuotationLine> QuotationLines { get; }
+
     DbSet<SalesOrder> SalesOrders { get; }
 
+    DbSet<SalesOrderLine> SalesOrderLines { get; }
+
     DbSet<DeliveryNote> DeliveryNotes { get; }
+
+    DbSet<DeliveryNoteLine> DeliveryNoteLines { get; }
 
     DbSet<CustomerGroup> CustomerGroups { get; }
 

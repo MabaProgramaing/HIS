@@ -11,4 +11,4 @@ public sealed record MyNotificationsDto(int Unread, IReadOnlyList<MyNotification
 
 /// <summary>The caller's own notifications, newest first. The in-app inbox unless another channel is asked for.</summary>
 public sealed record ListMyNotificationsQuery(int Limit = 50, bool UnreadOnly = false, bool IncludeOtherChannels = false)
-    : IQuery<Result<MyNotificationsDto>>;
+    : IQuery<Result<MyNotificationsDto>>, ISelfScopedRequest;
