@@ -13,4 +13,4 @@ public sealed record MyNotificationPreferencesDto(
     string Language, IReadOnlyList<NotificationChannelDto> Channels, IReadOnlyList<NotificationAlertPreferenceDto> Alerts);
 
 /// <summary>Only the alert types the caller's permissions let them see are offered.</summary>
-public sealed record GetMyNotificationPreferencesQuery : IQuery<Result<MyNotificationPreferencesDto>>;
+public sealed record GetMyNotificationPreferencesQuery : IQuery<Result<MyNotificationPreferencesDto>>, ISelfScopedRequest;

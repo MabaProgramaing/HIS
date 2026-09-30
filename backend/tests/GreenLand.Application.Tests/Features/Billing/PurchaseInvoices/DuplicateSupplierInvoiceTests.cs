@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.CreatePurchaseInvoice;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Billing;
@@ -198,6 +199,6 @@ public class DuplicateSupplierInvoiceTests : IDisposable
             _ => "PINV-RACE", _supplierId, _periodId, new DateOnly(2026, 1, 25), _payableId, _expenseId, 100m, null, "inv 0042");
         _fixture.DbContext.PurchaseInvoices.Add(racer);
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => _fixture.DbContext.SaveChangesAsync());
+        await Assert.ThrowsAsync<UniqueConstraintViolationException>(() => _fixture.DbContext.SaveChangesAsync());
     }
 }

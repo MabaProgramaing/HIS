@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.Models;
 using System.Text.Json;
 using GreenLand.Application.Common.Events;
 using GreenLand.Application.Common.Integration;
@@ -185,7 +186,7 @@ public class WebhookDeliveryPipelineTests : IDisposable
 
         await PublishAsync(e);
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => PublishAsync(e));
+        await Assert.ThrowsAsync<UniqueConstraintViolationException>(() => PublishAsync(e));
     }
 
     // ------------------------------------------------------------------ dispatch

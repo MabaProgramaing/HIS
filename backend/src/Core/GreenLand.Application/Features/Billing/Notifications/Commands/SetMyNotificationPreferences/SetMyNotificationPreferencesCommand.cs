@@ -8,4 +8,4 @@ public sealed record NotificationPreferenceInput(string AlertType, BillingNotifi
 
 /// <summary>Sets the caller's own choices. Open to anyone signed in: it only ever touches the caller's own row.</summary>
 public sealed record SetMyNotificationPreferencesCommand(IReadOnlyList<NotificationPreferenceInput> Preferences, string? Language)
-    : ICommand<Result>;
+    : ICommand<Result>, ISelfScopedRequest;
