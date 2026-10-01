@@ -67,11 +67,46 @@ ThemeData buildTheme(Brightness brightness) {
     brightness: brightness,
   );
 
+  final background =
+      brightness == Brightness.light ? const Color(0xFFFCFBF8) : scheme.surface;
+
   return ThemeData(
     colorScheme: scheme,
-    scaffoldBackgroundColor: brightness == Brightness.light
-        ? const Color(0xFFFCFBF8)
-        : scheme.surface,
+    scaffoldBackgroundColor: background,
+
+    // One surface from the status bar down. Material's default tints the bar a step away from the
+    // page and then tints it again once anything scrolls under it, so every screen opened with a
+    // seam across the top and the seam changed colour as you scrolled. A hairline says "this is
+    // the header" without the page being two colours.
+    appBarTheme: AppBarTheme(
+      backgroundColor: background,
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      shape: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+    ),
+
+    // Outlined, not raised. A card carried both a shadow and a hairline, which is two ways of
+    // saying the same thing, and the shadow is the one that stops a list of eight from being
+    // restful. It also flattens the tone outlines: an amber card has to be the thing that stands
+    // out, and it cannot while every card beside it is lifted off the page.
+    cardTheme: CardThemeData(
+      elevation: 0,
+      color: background,
+      surfaceTintColor: Colors.transparent,
+      margin: EdgeInsets.zero,
+      shape: cardShape,
+    ),
+
+    // Same reason as the app bar: the bar sat a step away from the page it belongs to, which put a
+    // second seam across the bottom of every manager screen.
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: background,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      indicatorColor: shiftFill,
+    ),
+
     inputDecorationTheme: const InputDecorationTheme(
       border: OutlineInputBorder(),
       filled: true,
@@ -82,6 +117,16 @@ ThemeData buildTheme(Brightness brightness) {
         shape: const StadiumBorder(),
         textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
       ),
+    ),
+
+    // The generated container for this seed is a far brighter cyan than anything else on screen --
+    // the same colour this file already refuses for the state fills. A floating button and a
+    // filled button are the same promise, so they are the same colour.
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: scheme.primary,
+      foregroundColor: scheme.onPrimary,
+      elevation: 2,
+      shape: const StadiumBorder(),
     ),
   );
 }

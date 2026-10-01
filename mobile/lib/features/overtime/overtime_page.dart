@@ -81,7 +81,7 @@ class _RequestCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: Gap.xs),
-            Text(westernDigits(formatHours(request.hours)), style: theme.textTheme.bodyMedium),
+            Text(hoursLabel(request.hours, l10n), style: theme.textTheme.bodyMedium),
             if (request.kind != null)
               Text(
                 kindLabel(request.kind!, l10n),
@@ -93,7 +93,7 @@ class _RequestCard extends StatelessWidget {
                 request.validatedMinutes != (request.hours * 60).round()) ...[
               const SizedBox(height: Gap.xs),
               Text(
-                westernDigits(l10n.overtimeValidated(formatHours(request.validatedMinutes! / 60))),
+                l10n.overtimeValidated(hoursLabel(request.validatedMinutes! / 60, l10n)),
                 style: theme.textTheme.bodySmall?.copyWith(color: shiftInk),
               ),
             ],
@@ -137,6 +137,13 @@ String kindLabel(OvertimeKind kind, AppLocalizations l10n) => switch (kind) {
 /// reads like a defect, and the second decimal is never anything but zero.
 String formatHours(double hours) =>
     hours == hours.roundToDouble() ? hours.toStringAsFixed(0) : hours.toStringAsFixed(1);
+
+/// The number with its unit on it. A bare "2" under a date says nothing about what two of, and
+/// this card is the one place the hours are the whole content. The count is passed alongside the
+/// text because Arabic needs it to choose between "ساعتان" and "2.5 ساعة" -- a formatted string
+/// cannot be counted.
+String hoursLabel(double hours, AppLocalizations l10n) =>
+    westernDigits(l10n.overtimeHoursCount(hours, formatHours(hours)));
 
 class _RequestForm extends ConsumerStatefulWidget {
   const _RequestForm();

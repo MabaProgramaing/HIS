@@ -182,7 +182,6 @@ class _NextShiftCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     return Card(
-      margin: EdgeInsets.zero,
       color: shiftFill,
       shape: cardShape,
       child: Padding(
@@ -287,7 +286,8 @@ class _LeaveBalanceCard extends StatelessWidget {
                     const SizedBox(height: Gap.xs),
                     Text(
                       balance?.leaveTypeName.isNotEmpty == true
-                          ? balance!.leaveTypeName
+                          ? balance!.displayName(
+                              Localizations.localeOf(context).languageCode)
                           : l10n.noLeaveBalance,
                       style: theme.textTheme.bodySmall
                           ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
@@ -334,7 +334,6 @@ class _CredentialWarning extends StatelessWidget {
     final name = credentialCategoryName(credential.category, l10n);
 
     return Card(
-      margin: EdgeInsets.zero,
       color: warningFill,
       shape: cardShape,
       child: Padding(
@@ -386,7 +385,6 @@ class _PayslipTile extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
 
     return Card(
-      margin: EdgeInsets.zero,
       shape: cardShape,
       child: ListTile(
         leading: const Icon(Icons.receipt_long_outlined),

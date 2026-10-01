@@ -59,6 +59,66 @@ node backend/tools/seed-ess-demo.mjs
 It runs entirely through the API, so a step that passes is a step the API really supports, and it is
 idempotent -- re-running it adds nothing.
 
+## Who can sign in, and why that is three accounts
+
+The seeder ends by printing them:
+
+| Login | Password | Employee | What the app shows |
+| --- | --- | --- | --- |
+| `admin` | `admin123` | Noura K (EMP-04913) | Everything. Administrator holds every permission, so the manager half appears too. |
+| `sara.h` | `Employee@2026` | Sara H (EMP-04182) | Her own record only, with something pending on nearly every screen. |
+| `layla.m` | `Employee@2026` | Layla M (EMP-04517) | Her own record only, with nothing pending -- the ordinary case. |
+
+Sara and Layla both report to Noura and neither manages anyone. That is what makes them worth
+having: the bottom navigation bar and the "My team" group are absent from their app, not because
+they have no reports but because the role they were given does not carry `hr:mss:access`. Until
+these two existed the only account that could open the app was the administrator's, and the
+employee-facing half of every screen had never been seen.
+
+## Linking an employee to a login
+
+An `Employee` and an `AppUser` are separate records. Authentication knows nothing about HR, and
+`ICurrentEmployeeResolver` -- which every `hr/ess/*` and `hr/mss/*` endpoint resolves the caller
+through -- reads `Employee.UserId`. Until that field is set, a perfectly valid login answers
+`Ess.NoLinkedEmployee` on every self-service call.
+
+Access Management owns the join (spec §96) and offers two doors, both needing
+`hr:access-management:write`:
+
+```http
+POST /api/v1/hr/access-management/employees/{employeeId}/provision
+{ "username": "sara.h", "password": "Employee@2026" }
+```
+
+creates the account and links it in one transaction. The first and last name and the email come
+off the employee record rather than the request, so the login cannot disagree with the file it
+belongs to -- which is also why it refuses with `Employee.NoEmailOnFile` when there is no work or
+personal email to use.
+
+```http
+PUT /api/v1/hr/access-management/employees/{employeeId}/link
+{ "userId": "..." }
+```
+
+links an account that already exists -- somebody who was hired into a second post, or who had a
+login before HR had a record for them. `.../unlink` and `.../revoke` undo it, and
+`GET .../status` answers who is linked to whom.
+
+Both grant the baseline **Employee** role in the same save. That role is where `hr:ess:access`
+comes from, and it is the whole reason a provisioned account can see anything at all.
+
+**It does not grant Manager.** `hr:mss:access` lives on a separate `Manager` role that nothing
+grants automatically, so somebody who has people reporting to them still sees only their own
+record until an administrator assigns it:
+
+```http
+POST /api/v1/app-users/{userId}/roles
+{ "roleId": "..." }        # the Manager role, from GET /api/v1/roles
+```
+
+Having direct reports and being able to act on them are two different facts here, and the second
+one is a deliberate administrative act.
+
 ## One deployment, no facility picker
 
 The API host is baked in at build time. There is no server field and no facility

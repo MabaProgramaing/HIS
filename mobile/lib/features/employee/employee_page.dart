@@ -351,7 +351,6 @@ class _ServiceBreaks extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
 
     return Card(
-      margin: EdgeInsets.zero,
       shape: cardShape,
       child: ListTile(
         leading: const Icon(Icons.event_busy_outlined),

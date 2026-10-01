@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:greenland_hr/features/approvals/approval_models.dart';
+import 'package:greenland_hr/features/overtime/overtime_page.dart';
+import 'package:greenland_hr/l10n/app_localizations_ar.dart';
 
 void main() {
   PendingApproval named(String name) => PendingApproval(
@@ -42,6 +44,8 @@ void main() {
 
   group('reading a row from each queue', () {
     String day(dynamic value) => '$value'.split('-').last;
+    final ar = AppLocalizationsAr();
+    String hours(dynamic value) => hoursLabel((value as num?)?.toDouble() ?? 0, ar);
 
     test('leave carries the type and the span it covers', () {
       final row = PendingApproval.leave({
@@ -52,7 +56,7 @@ void main() {
         'endDate': '2026-10-18',
         'reason': 'Family',
         'createdAt': '2026-10-01T09:00:00+00:00',
-      }, day);
+      }, day, 'en');
 
       expect(row.kind, ApprovalKind.leave);
       expect(row.headline, 'Annual Leave');
@@ -60,6 +64,36 @@ void main() {
       expect(row.reason, 'Family');
       expect(row.requestedAt, isNotNull);
       expect(row.counterpartyName, isNull);
+    });
+
+
+    test('a leave type is read in the reading language', () {
+      Map<String, dynamic> row() => {
+            'id': 'a',
+            'employeeName': 'Sara H',
+            'leaveTypeName': 'Annual Leave',
+            'leaveTypeArabicName': 'إجازة سنوية',
+            'startDate': '2026-10-12',
+            'endDate': '2026-10-18',
+            'createdAt': '2026-10-01T09:00:00+00:00',
+          };
+
+      expect(PendingApproval.leave(row(), day, 'ar').headline, 'إجازة سنوية');
+      expect(PendingApproval.leave(row(), day, 'en').headline, 'Annual Leave');
+    });
+
+    test('a type nobody has named in Arabic keeps the name it has', () {
+      final row = PendingApproval.leave({
+        'id': 'a',
+        'employeeName': 'Sara H',
+        'leaveTypeName': 'Unpaid Leave',
+        'leaveTypeArabicName': null,
+        'startDate': '2026-10-12',
+        'endDate': '2026-10-18',
+        'createdAt': '2026-10-01T09:00:00+00:00',
+      }, day, 'ar');
+
+      expect(row.headline, 'Unpaid Leave');
     });
 
     test('an attendance correction is about one day, so it shows one', () {
@@ -83,10 +117,10 @@ void main() {
         'overtimeDate': '2026-10-12',
         'requestedHours': 3,
         'createdAt': '2026-10-01T09:00:00+00:00',
-      }, day);
+      }, day, hours);
 
       expect(row.kind, ApprovalKind.overtime);
-      expect(row.detail, '12 · 3');
+      expect(row.detail, '12 · 3 ساعات');
     });
 
     test('a whole number of hours drops its trailing zero', () {
@@ -99,9 +133,9 @@ void main() {
         'overtimeDate': '2026-10-12',
         'requestedHours': 2.0,
         'createdAt': '2026-10-01T09:00:00+00:00',
-      }, day);
+      }, day, hours);
 
-      expect(whole.detail, '12 · 2');
+      expect(whole.detail, '12 · ساعتان');
     });
 
     test('half an hour keeps its decimal, because it is a real claim', () {
@@ -112,9 +146,9 @@ void main() {
         'overtimeDate': '2026-10-12',
         'requestedHours': 2.5,
         'createdAt': '2026-10-01T09:00:00+00:00',
-      }, day);
+      }, day, hours);
 
-      expect(half.detail, '12 · 2.5');
+      expect(half.detail, '12 · 2.5 ساعة');
     });
 
     group('a shift swap', () {

@@ -61,9 +61,20 @@ class EssRepository {
   /// Whether this account manages anyone. MSS resolves a team as "employees whose manager is me",
   /// so an empty answer is the ordinary case for most staff -- the manager card is shown only to
   /// people it would actually do something for.
+  ///
+  /// A 403 is the other ordinary answer, and the more common one: the baseline `Employee` role
+  /// granted on account link holds `hr:ess:access` and not `hr:mss:access`, so every MSS read
+  /// refuses outright for anyone who is not also a manager. Letting that refusal through would
+  /// fail the whole home screen -- it is assembled from one `.wait` -- which is to say an ordinary
+  /// employee could not see a home screen at all.
   Future<bool> managesATeam() async {
-    final response = await _dio.get<dynamic>('/hr/mss/team/roster/periods');
-    return essRows(response.data).isNotEmpty;
+    try {
+      final response = await _dio.get<dynamic>('/hr/mss/team/roster/periods');
+      return essRows(response.data).isNotEmpty;
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 403) return false;
+      rethrow;
+    }
   }
 
   Future<int> payslipCount() async {

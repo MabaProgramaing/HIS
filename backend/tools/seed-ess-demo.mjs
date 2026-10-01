@@ -19,6 +19,10 @@ const ADMIN_USER = process.env.ADMIN_USER ?? 'admin';
 const ADMIN_PASS = process.env.ADMIN_PASS ?? 'admin123';
 const ROOT = `${API_BASE}/api/v1`;
 
+/// Shared by every seeded login. Demo data on a local database -- the point is that it can be
+/// typed from a sheet of paper into a phone, and it is never the password of a real account.
+const SEEDED_PASSWORD = process.env.SEEDED_PASSWORD ?? 'Employee@2026';
+
 let token = null;
 
 const iso = (date) => date.toISOString().slice(0, 10);
@@ -141,6 +145,35 @@ async function ensureVerifiedCredential(label, employeeId, credentialNumber, exp
   });
 
   return credentialId;
+}
+
+/// An app user who can sign in as this employee.
+///
+/// One call, because Access Management owns both halves of this (spec 96): `provision` creates the
+/// Identity account and links it to the employee inside one transaction, taking the name and email
+/// off the employee record so the account cannot disagree with the file it belongs to. Creating the
+/// user through `app-users` and linking it afterwards reaches the same place in two calls that can
+/// half-fail.
+///
+/// The role comes with it: the baseline "Employee" role, which is where `hr:ess:access` comes from.
+/// "Manager" is deliberately NOT part of the grant, so an account provisioned this way sees its own
+/// record and nothing of anyone else's -- having people report to you does not make you a manager
+/// here, an administrator assigning you the role does.
+async function ensureProvisionedLogin(employeeId, username, password) {
+  const status = await call('GET', `hr/access-management/employees/${employeeId}/status`);
+  if (status.ok && status.payload?.userId) {
+    console.log(`  = ${status.payload.username} already signs in as employee ${employeeId}`);
+    return status.payload.userId;
+  }
+
+  const provisioned = await call('POST', `hr/access-management/employees/${employeeId}/provision`, {
+    username,
+    password,
+  });
+
+  if (!provisioned.ok) fail(`provision ${username}`, provisioned);
+  console.log(`  + ${username} now resolves to employee ${employeeId}`);
+  return provisioned.payload?.id ?? provisioned.payload;
 }
 
 async function main() {
@@ -446,6 +479,14 @@ async function main() {
     },
   );
 
+  // Until now the only account that could open the app was the administrator's, which happens to
+  // be linked to the manager -- so the only thing anyone could ever look at was the manager's view.
+  // Both reports are ordinary staff with no one under them, and these two logins are what makes
+  // the employee-side half of every screen something that can be seen rather than reasoned about.
+  console.log('[5d] A login for each report, so the employee side can be signed into');
+  await ensureProvisionedLogin(reportId, 'sara.h', SEEDED_PASSWORD);
+  await ensureProvisionedLogin(colleagueId, 'layla.m', SEEDED_PASSWORD);
+
   console.log('[6] A shift, a published roster, tomorrow on it');
   const shiftId = await ensure(
     'shift D12',
@@ -557,7 +598,7 @@ async function main() {
 
   // The manager's approval screen is a list of other people's pending requests, so it needs one
   // that is not the manager's own. Created through the admin endpoint because the self-service
-  // one files against whoever is signed in, and the report has no login.
+  // one files against whoever is signed in, and this script is signed in as the administrator.
   console.log('[7b] A pending request for the manager to decide');
   await attempt('opening balance for the report', 'POST', 'hr/leave-balances/opening-balance', {
     employeeId: reportId,
@@ -757,7 +798,7 @@ async function main() {
   // The day has to be one the employee is rostered on, or there is no shift to be late against:
   // with no roster entry the recalculation reads requiredMinutes as zero, records no lateness at
   // all, and books the entire shift as overtime.
-  console.log('[8d] A worked day, clocked in four minutes late');
+  console.log('[8d] A worked day, clocked in twenty minutes late');
   const attendanceDay = daysFromNow(0);
 
   // The recalculation measures the day against the employee's standing EmployeeShiftAssignment,
@@ -982,6 +1023,51 @@ async function main() {
     });
   }
 
+  // The second login would otherwise open onto a screen with a shift on it and nothing else: the
+  // colleague was seeded to be the other party to a swap, which needs a roster entry and a licence
+  // and nothing more. A balance and one closed day are what make her app the ordinary case --
+  // staff with a record and no exceptions on it -- next to the report, whose every screen has
+  // something pending on it.
+  console.log('[8j] A balance and a clean day for the colleague');
+  await attempt('opening balance for the colleague', 'POST', 'hr/leave-balances/opening-balance', {
+    employeeId: colleagueId,
+    leaveTypeId,
+    policyYear: new Date().getFullYear(),
+    openingBalance: 24,
+    effectiveDate: daysFromNow(-400),
+    notes: 'Seeded opening balance.',
+  });
+
+  const colleagueAssignments = await call('GET', `hr/employee-shift-assignments?employeeId=${colleagueId}`);
+  if (rows(colleagueAssignments.payload).length === 0) {
+    await attempt('standing shift assigned', 'POST', 'hr/employee-shift-assignments', {
+      employeeId: colleagueId, shiftId, effectiveFrom: daysFromNow(-400),
+    });
+  }
+
+  const colleagueDayWorked = daysFromNow(-1);
+  const colleagueRecord = await call(
+    'GET', `hr/attendance?employeeId=${colleagueId}&dateFrom=${colleagueDayWorked}&dateTo=${colleagueDayWorked}`);
+  if (rows(colleagueRecord.payload).length > 0) {
+    console.log(`  = ${colleagueDayWorked} is already on record`);
+  } else {
+    for (const punch of [
+      { type: 'CheckIn', at: `${colleagueDayWorked}T06:55:00+00:00` },
+      { type: 'CheckOut', at: `${colleagueDayWorked}T19:05:00+00:00` },
+    ]) {
+      await attempt(`${punch.type} punch`, 'POST', 'hr/raw-attendance/manual', {
+        employeeId: colleagueId,
+        punchTimestamp: punch.at,
+        punchType: punch.type,
+        source: 'Manual',
+        location: 'Seeded',
+      });
+    }
+    await attempt('attendance recalculated', 'POST', 'hr/attendance/recalculate', {
+      employeeId: colleagueId, dateFrom: colleagueDayWorked, dateTo: colleagueDayWorked,
+    });
+  }
+
   console.log('\n[9] What the employee can now see');
   const checks = [
     ['profile', 'hr/ess/profile'],
@@ -1017,7 +1103,17 @@ async function main() {
 
   console.log(`\n${green}/${checks.length} ESS endpoints answer for a real employee.`);
   console.log('Payslips stay empty on purpose: one needs a whole payroll run (collect -> calculate ->');
-  console.log('validate -> approve), which is its own chain and is not seeded here.\n');
+  console.log('validate -> approve), which is its own chain and is not seeded here.');
+
+  console.log('\nWho can sign in, and what each one is for:');
+  for (const [username, password, who] of [
+    [ADMIN_USER, ADMIN_PASS, 'Administrator, linked to Noura K -- everything, plus the manager screens'],
+    ['sara.h', SEEDED_PASSWORD, 'Employee, Sara H -- reports to Noura, something pending on every screen'],
+    ['layla.m', SEEDED_PASSWORD, 'Employee, Layla M -- reports to Noura, an ordinary record with nothing pending'],
+  ]) {
+    console.log(`  ${username.padEnd(10)} ${password.padEnd(14)} ${who}`);
+  }
+  console.log('');
 }
 
 main().catch((error) => {

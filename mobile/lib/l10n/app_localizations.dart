@@ -1190,6 +1190,12 @@ abstract class AppLocalizations {
   /// **'مُعتمَد'**
   String get overtimeStatusValidated;
 
+  /// How many hours an overtime request is for
+  ///
+  /// In ar, this message translates to:
+  /// **'{hours, plural, zero{لا ساعات} one{ساعة واحدة} two{ساعتان} few{{hoursText} ساعات} many{{hoursText} ساعة} other{{hoursText} ساعة}}'**
+  String overtimeHoursCount(num hours, String hoursText);
+
   /// How many hours were confirmed, when that differs from the request
   ///
   /// In ar, this message translates to:

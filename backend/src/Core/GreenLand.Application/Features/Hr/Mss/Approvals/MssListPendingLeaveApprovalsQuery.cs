@@ -47,7 +47,7 @@ public sealed class MssListPendingLeaveApprovalsQueryHandler(ICurrentEmployeeRes
             // ORDER BY DateTimeOffset columns (see WorkflowDefinitionSeeder for the same convention).
             orderby r.Id
             select new LeaveRequestDto(
-                r.Id, r.EmployeeId, e.Name.FirstName + " " + e.Name.LastName, r.LeaveTypeId, lt.Name,
+                r.Id, r.EmployeeId, e.Name.FirstName + " " + e.Name.LastName, r.LeaveTypeId, lt.Name, lt.ArabicName,
                 r.StartDate, r.EndDate, r.TotalDays, r.IsHalfDay, r.Reason, r.AttachmentDocumentId,
                 r.Status.ToString(), r.CurrentStage == null ? null : r.CurrentStage.ToString(),
                 r.RejectionReason, r.CancelledAt, r.CancelledReason, r.CreatedAt))

@@ -72,7 +72,6 @@ class AppCard extends StatelessWidget {
     final outline = tone?.ink ?? Theme.of(context).colorScheme.outlineVariant;
 
     return Card(
-      margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Shape.cardRadius),
@@ -146,8 +145,7 @@ class AppTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-        margin: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
+          clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Shape.cardRadius),
           side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),

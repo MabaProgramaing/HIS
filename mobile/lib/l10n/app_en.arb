@@ -182,6 +182,7 @@
   "overtimeStatusApproved": "Approved",
   "overtimeStatusRejected": "Rejected",
   "overtimeStatusValidated": "Confirmed",
+  "overtimeHoursCount": "{hours, plural, one{1 hour} other{{hoursText} hours}}",
   "overtimeValidated": "Counted: {hours}",
   "sectionMine": "My requests and record",
   "sectionTeam": "My team",

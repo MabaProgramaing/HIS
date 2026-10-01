@@ -7,6 +7,8 @@ import '../../app/theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../app/ui.dart';
 import '../home/ess_models.dart';
+import '../overtime/overtime_controller.dart';
+import '../overtime/overtime_page.dart';
 import 'approval_models.dart';
 import 'approvals_controller.dart';
 
@@ -287,20 +289,23 @@ class _ApprovalCard extends StatelessWidget {
     );
   }
 
-  /// Three of the four kinds put server-written text in [PendingApproval.headline] -- a leave type,
-  /// an overtime type -- which is Latin and is isolated. A swap puts the wire's enum name there,
-  /// which is translated instead, and the Arabic that comes back must not be isolated: forcing it
-  /// left-to-right would reverse the words of the phrase.
-  String _headline(PendingApproval approval, AppLocalizations l10n) {
-    if (approval.kind != ApprovalKind.shiftSwap) return ltrIsolate(approval.headline);
-
-    return switch (approval.headline) {
-      'Swap' => l10n.swapTypeSwap,
-      'Offer' => l10n.swapTypeOffer,
-      'Pickup' => l10n.swapTypePickup,
-      _ => approval.headline,
-    };
-  }
+  /// A leave type and an attendance adjustment arrive as text somebody typed into reference data,
+  /// which is isolated because it is Latin. A swap and an overtime claim arrive as the wire's enum
+  /// name, which is worded here instead -- and the Arabic that comes back must not be isolated:
+  /// forcing it left-to-right would reverse the words of the phrase.
+  String _headline(PendingApproval approval, AppLocalizations l10n) => switch (approval.kind) {
+        ApprovalKind.shiftSwap => switch (approval.headline) {
+            'Swap' => l10n.swapTypeSwap,
+            'Offer' => l10n.swapTypeOffer,
+            'Pickup' => l10n.swapTypePickup,
+            _ => approval.headline,
+          },
+        ApprovalKind.overtime => switch (OvertimeKind.parse(approval.headline)) {
+            final kind? => kindLabel(kind, l10n),
+            null => ltrIsolate(approval.headline),
+          },
+        _ => ltrIsolate(approval.headline),
+      };
 
   String _waited(AppLocalizations l10n, DateTime requestedAt) {
     final days = DateTime.now().difference(requestedAt).inDays;
