@@ -1,4 +1,3 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -6,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../app/app_nav_bar.dart';
 import '../../app/theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../../app/ui.dart';
 import '../home/ess_models.dart';
 import 'employee_controller.dart';
 
@@ -37,13 +37,13 @@ class _EmployeePageState extends ConsumerState<EmployeePage> {
       bottomNavigationBar: const AppNavBar(),
       body: team.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, __) => _Error(error: error, onRetry: () => ref.invalidate(employeeTeamProvider)),
+        error: (error, __) => AppFailure(error: error, onRetry: () => ref.invalidate(employeeTeamProvider)),
         data: (members) {
-          if (members.isEmpty) return _Empty(message: l10n.employeeNoTeam);
+          if (members.isEmpty) return AppEmpty(l10n.employeeNoTeam);
           final selected = _selected ?? members.first;
 
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            padding: Shape.listPadding,
             children: [
               DropdownButtonFormField<String>(
                 initialValue: selected.id,
@@ -60,7 +60,7 @@ class _EmployeePageState extends ConsumerState<EmployeePage> {
                   if (match != null) setState(() => _selected = match);
                 },
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: Gap.lg),
               _File(profile: selected),
             ],
           );
@@ -85,22 +85,22 @@ class _File extends ConsumerWidget {
         child: Center(child: CircularProgressIndicator()),
       ),
       error: (error, __) =>
-          _Error(error: error, onRetry: () => ref.invalidate(employeeFileProvider(profile))),
+          AppFailure(error: error, onRetry: () => ref.invalidate(employeeFileProvider(profile))),
       data: (file) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _Header(file: file),
           if (file.activationBlocked) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: Gap.lg),
             _ActivationBlocked(onboarding: file.onboarding!),
           ],
           if (file.onboarding != null) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: Gap.lg),
             _Onboarding(onboarding: file.onboarding!),
           ],
-          const SizedBox(height: 14),
+          const SizedBox(height: Gap.lg),
           _Credentials(credentials: file.credentials),
-          const SizedBox(height: 14),
+          const SizedBox(height: Gap.lg),
           _ServiceBreaks(count: file.serviceBreaks),
         ],
       ),
@@ -127,7 +127,7 @@ class _Header extends StatelessWidget {
           ltrIsolate(file.profile.name),
           style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: Gap.xs),
         Text(
           [
             ltrIsolate(file.profile.employeeNumber),
@@ -135,16 +135,12 @@ class _Header extends StatelessWidget {
           ].join(' · '),
           style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: Gap.sm),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: Chip(
-            visualDensity: VisualDensity.compact,
-            label: Text(file.profile.isActive ? l10n.employeeActive : l10n.employeeInactive),
-            backgroundColor: file.profile.isActive ? shiftFill : warningFill,
-            side: BorderSide(color: file.profile.isActive ? shiftInk : warningInk),
-            labelStyle: theme.textTheme.labelMedium
-                ?.copyWith(color: file.profile.isActive ? shiftInk : warningInk),
+          child: StatusChip(
+            label: file.profile.isActive ? l10n.employeeActive : l10n.employeeInactive,
+            tone: file.profile.isActive ? StatusTone.positive : StatusTone.warning,
           ),
         ),
       ],
@@ -164,8 +160,8 @@ class _ActivationBlocked extends StatelessWidget {
     final blockers = onboarding.blockers;
 
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: unavailableFill, borderRadius: BorderRadius.circular(14)),
+      padding: Shape.cardPadding,
+      decoration: BoxDecoration(color: unavailableFill, borderRadius: BorderRadius.circular(Shape.cardRadius)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -182,7 +178,7 @@ class _ActivationBlocked extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: Gap.sm),
           // Naming the task is the whole point: "blocked" alone sends someone hunting.
           for (final blocker in blockers)
             Padding(
@@ -190,7 +186,7 @@ class _ActivationBlocked extends StatelessWidget {
               child: Text('• ${ltrIsolate(blocker.name)}',
                   style: theme.textTheme.bodySmall?.copyWith(color: unavailableInk)),
             ),
-          const SizedBox(height: 6),
+          const SizedBox(height: Gap.sm),
           Text(
             l10n.employeeActivationBlockedScope,
             style: theme.textTheme.bodySmall?.copyWith(color: unavailableInk),
@@ -211,11 +207,8 @@ class _Onboarding extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+    return AppCard(
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -231,7 +224,7 @@ class _Onboarding extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: Gap.md),
             for (final task in onboarding.tasks)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -245,7 +238,7 @@ class _Onboarding extends StatelessWidget {
                 ),
               ),
             if (onboarding.tasks.any((t) => t.isSkipped)) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: Gap.xs),
               // Worth saying out loud: the gate treats a skipped mandatory task as satisfied, and
               // nothing anywhere records who decided that or why.
               Text(
@@ -255,7 +248,6 @@ class _Onboarding extends StatelessWidget {
             ],
           ],
         ),
-      ),
     );
   }
 }
@@ -279,7 +271,7 @@ class _TaskChip extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(Shape.pillRadius)),
       child: Text(label, style: theme.textTheme.labelSmall?.copyWith(color: ink)),
     );
   }
@@ -297,15 +289,12 @@ class _Credentials extends StatelessWidget {
     final language = Localizations.localeOf(context).toString();
     final now = DateTime.now();
 
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+    return AppCard(
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(l10n.employeeCredentials, style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
+            const SizedBox(height: Gap.sm),
             if (credentials.isEmpty)
               Text(l10n.employeeNoCredentials,
                   style: theme.textTheme.bodySmall
@@ -333,7 +322,6 @@ class _Credentials extends StatelessWidget {
                 ),
           ],
         ),
-      ),
     );
   }
 
@@ -364,6 +352,7 @@ class _ServiceBreaks extends StatelessWidget {
 
     return Card(
       margin: EdgeInsets.zero,
+      shape: cardShape,
       child: ListTile(
         leading: const Icon(Icons.event_busy_outlined),
         title: Text(l10n.employeeServiceBreaks),
@@ -373,42 +362,4 @@ class _ServiceBreaks extends StatelessWidget {
   }
 }
 
-class _Empty extends StatelessWidget {
-  const _Empty({required this.message});
 
-  final String message;
-
-  @override
-  Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
-        children: [
-          Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium)
-        ],
-      );
-}
-
-class _Error extends StatelessWidget {
-  const _Error({required this.error, required this.onRetry});
-
-  final Object error;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final status = error is DioException ? (error as DioException).response?.statusCode : null;
-    final message = status != null
-        ? l10n.loadFailedServer(status)
-        : (error is DioException ? l10n.loadFailedOffline : l10n.loadFailed);
-
-    return ListView(
-      shrinkWrap: true,
-      padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
-      children: [
-        Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 16),
-        Center(child: OutlinedButton(onPressed: onRetry, child: Text(l10n.retry))),
-      ],
-    );
-  }
-}

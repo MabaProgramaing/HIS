@@ -77,7 +77,7 @@ class PendingApproval {
         kind: ApprovalKind.overtime,
         employeeName: '${row['employeeName'] ?? ''}',
         headline: '${row['type'] ?? ''}',
-        detail: '${day(row['overtimeDate'])} · ${westernDigits('${row['requestedHours'] ?? ''}')}',
+        detail: '${day(row['overtimeDate'])} · ${_hours(row['requestedHours'])}',
         reason: row['reason'] as String?,
         requestedAt: parseWhen(row['createdAt']),
       );
@@ -115,6 +115,14 @@ class PendingApproval {
 
 extension on String {
   String get characters => isEmpty ? '' : substring(0, 1);
+}
+
+/// Whole hours print without a trailing zero -- "2" rather than "2.0" -- and a half hour keeps
+/// its one decimal. The second decimal is never anything but zero.
+String _hours(dynamic value) {
+  final hours = (value as num?)?.toDouble() ?? 0;
+  return westernDigits(
+      hours == hours.roundToDouble() ? hours.toStringAsFixed(0) : hours.toStringAsFixed(1));
 }
 
 DateTime? parseWhen(dynamic value) => value == null ? null : DateTime.tryParse('$value');

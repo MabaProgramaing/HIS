@@ -846,6 +846,14 @@
       }
     }
   },
+  "sectionMine": "طلباتي وسجلّي",
+  "@sectionMine": {
+    "description": "Heading over the employee's own requests and records"
+  },
+  "sectionTeam": "فريقي",
+  "@sectionTeam": {
+    "description": "Heading over the manager-only rows"
+  },
   "openPool": "أهلية مجمّع التغطية",
   "@openPool": {
     "description": "Home screen tile that opens the staffing pool screen"

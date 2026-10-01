@@ -183,6 +183,8 @@
   "overtimeStatusRejected": "Rejected",
   "overtimeStatusValidated": "Confirmed",
   "overtimeValidated": "Counted: {hours}",
+  "sectionMine": "My requests and record",
+  "sectionTeam": "My team",
   "openPool": "Staffing pool eligibility",
   "breakTitle": "Service break",
   "breakNoTeam": "You manage nobody.",

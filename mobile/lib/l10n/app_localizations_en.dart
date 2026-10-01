@@ -636,6 +636,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get sectionMine => 'My requests and record';
+
+  @override
+  String get sectionTeam => 'My team';
+
+  @override
   String get openPool => 'Staffing pool eligibility';
 
   @override

@@ -75,18 +75,46 @@ void main() {
       expect(row.detail, '12');
     });
 
-    test('overtime carries the hours, in Western digits like every other number', () {
+    test('overtime carries the day and the hours claimed for it', () {
       final row = PendingApproval.overtime({
         'id': 'c',
         'employeeName': 'Sara H',
         'type': 'Weekday',
         'overtimeDate': '2026-10-12',
-        'requestedHours': '٣',
+        'requestedHours': 3,
         'createdAt': '2026-10-01T09:00:00+00:00',
       }, day);
 
       expect(row.kind, ApprovalKind.overtime);
       expect(row.detail, '12 · 3');
+    });
+
+    test('a whole number of hours drops its trailing zero', () {
+      // The API answers 2.0 for two hours. Printed as it arrives it reads like a defect, and the
+      // second decimal is never anything but zero.
+      final whole = PendingApproval.overtime({
+        'id': 'c',
+        'employeeName': 'Sara H',
+        'type': 'Unplanned',
+        'overtimeDate': '2026-10-12',
+        'requestedHours': 2.0,
+        'createdAt': '2026-10-01T09:00:00+00:00',
+      }, day);
+
+      expect(whole.detail, '12 · 2');
+    });
+
+    test('half an hour keeps its decimal, because it is a real claim', () {
+      final half = PendingApproval.overtime({
+        'id': 'c',
+        'employeeName': 'Sara H',
+        'type': 'Unplanned',
+        'overtimeDate': '2026-10-12',
+        'requestedHours': 2.5,
+        'createdAt': '2026-10-01T09:00:00+00:00',
+      }, day);
+
+      expect(half.detail, '12 · 2.5');
     });
 
     group('a shift swap', () {

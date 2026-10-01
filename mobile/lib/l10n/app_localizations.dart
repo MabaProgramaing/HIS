@@ -1196,6 +1196,18 @@ abstract class AppLocalizations {
   /// **'المحتسَب: {hours}'**
   String overtimeValidated(String hours);
 
+  /// Heading over the employee's own requests and records
+  ///
+  /// In ar, this message translates to:
+  /// **'طلباتي وسجلّي'**
+  String get sectionMine;
+
+  /// Heading over the manager-only rows
+  ///
+  /// In ar, this message translates to:
+  /// **'فريقي'**
+  String get sectionTeam;
+
   /// Home screen tile that opens the staffing pool screen
   ///
   /// In ar, this message translates to:

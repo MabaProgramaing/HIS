@@ -644,6 +644,12 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get sectionMine => 'طلباتي وسجلّي';
+
+  @override
+  String get sectionTeam => 'فريقي';
+
+  @override
   String get openPool => 'أهلية مجمّع التغطية';
 
   @override

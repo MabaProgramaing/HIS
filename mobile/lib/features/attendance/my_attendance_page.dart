@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../app/app_nav_bar.dart';
 import '../../app/theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../../app/ui.dart';
 import '../home/ess_models.dart';
 import 'attendance_controller.dart';
 
@@ -22,28 +22,18 @@ class MyAttendancePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final data = ref.watch(myAttendanceProvider);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.myAttendanceTitle)),
-      bottomNavigationBar: const AppNavBar(),
-      body: data.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, __) => _Error(error: error, onRetry: () => ref.invalidate(myAttendanceProvider)),
-        data: (data) => RefreshIndicator(
-          onRefresh: () => ref.refresh(myAttendanceProvider.future),
-          child: data.days.isEmpty
-              ? _Empty(message: l10n.myAttendanceEmpty)
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-                  itemCount: data.days.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) => _DayCard(
-                    day: data.days[index],
-                    correctionPending: data.hasPendingCorrection(data.days[index]),
-                    onCorrect: () => _correct(context, ref, data.days[index]),
-                  ),
-                ),
+    return AsyncScreen<MyAttendance>(
+      title: l10n.myAttendanceTitle,
+      provider: myAttendanceProvider,
+      emptyWhen: (data) => data.days.isEmpty,
+      emptyMessage: l10n.myAttendanceEmpty,
+      builder: (context, data) => CardList(
+        itemCount: data.days.length,
+        itemBuilder: (context, index) => _DayCard(
+          day: data.days[index],
+          correctionPending: data.hasPendingCorrection(data.days[index]),
+          onCorrect: () => _correct(context, ref, data.days[index]),
         ),
       ),
     );
@@ -99,17 +89,9 @@ class _DayCard extends StatelessWidget {
     final language = Localizations.localeOf(context).toString();
     final flagged = day.needsAttention;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: flagged ? warningInk : theme.colorScheme.outlineVariant,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+    return AppCard(
+      tone: flagged ? StatusTone.warning : null,
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -121,16 +103,10 @@ class _DayCard extends StatelessWidget {
                   ),
                 ),
                 if (correctionPending)
-                  Chip(
-                    label: Text(l10n.correctionPending),
-                    visualDensity: VisualDensity.compact,
-                    backgroundColor: warningFill,
-                    side: const BorderSide(color: warningInk),
-                    labelStyle: theme.textTheme.labelMedium?.copyWith(color: warningInk),
-                  ),
+                  StatusChip(label: l10n.correctionPending, tone: StatusTone.warning),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: Gap.xs),
             Text(punchRange(day, language, l10n), style: theme.textTheme.bodyMedium),
             Text(
               _summary(l10n),
@@ -139,7 +115,7 @@ class _DayCard extends StatelessWidget {
             // Offered on every day, not only the flagged ones: the system thinking a day was fine
             // is exactly the case where only the person who worked it knows otherwise.
             if (!correctionPending) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: Gap.sm),
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: OutlinedButton(onPressed: onCorrect, child: Text(l10n.correctionAsk)),
@@ -147,7 +123,6 @@ class _DayCard extends StatelessWidget {
             ],
           ],
         ),
-      ),
     );
   }
 
@@ -209,30 +184,17 @@ class _CorrectionSheetState extends State<_CorrectionSheet> {
     final theme = Theme.of(context);
     final language = Localizations.localeOf(context).toString();
 
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n.correctionTitle,
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 4),
+    return FormSheet(
+      title: l10n.correctionTitle,
+      children: [
+            const SizedBox(height: Gap.xs),
             Text(
               westernDigits(DateFormat.MMMEd(language).format(widget.day.date)),
               style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: Gap.lg),
             Text(l10n.correctionKind, style: theme.textTheme.labelLarge),
-            const SizedBox(height: 6),
+            const SizedBox(height: Gap.sm),
             RadioGroup<CorrectionKind>(
               groupValue: _kind,
               onChanged: (value) => setState(() => _kind = value!),
@@ -248,7 +210,7 @@ class _CorrectionSheetState extends State<_CorrectionSheet> {
                 ],
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: Gap.sm),
             _TimeField(
               label: l10n.correctionCheckIn,
               value: _checkIn,
@@ -260,7 +222,7 @@ class _CorrectionSheetState extends State<_CorrectionSheet> {
                 _missingTime = false;
               }),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: Gap.md),
             _TimeField(
               label: l10n.correctionCheckOut,
               value: _checkOut,
@@ -273,13 +235,13 @@ class _CorrectionSheetState extends State<_CorrectionSheet> {
               }),
             ),
             if (_missingTime) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: Gap.sm),
               Text(
                 l10n.correctionNeedsTime,
                 style: theme.textTheme.bodySmall?.copyWith(color: unavailableInk),
               ),
             ],
-            const SizedBox(height: 14),
+            const SizedBox(height: Gap.lg),
             TextField(
               controller: _reason,
               maxLines: 3,
@@ -288,16 +250,15 @@ class _CorrectionSheetState extends State<_CorrectionSheet> {
               decoration:
                   InputDecoration(labelText: l10n.correctionReason, border: const OutlineInputBorder()),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: Gap.xs),
             FilledButton(
               // The reason is what the manager reads to decide, and the API refuses an empty one.
               onPressed: _reason.text.trim().isEmpty ? null : _send,
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
               child: Text(l10n.correctionSend),
             ),
-          ],
-        ),
-      ),
+         
+      ],
     );
   }
 
@@ -390,41 +351,4 @@ class _TimeField extends StatelessWidget {
   }
 }
 
-class _Empty extends StatelessWidget {
-  const _Empty({required this.message});
 
-  final String message;
-
-  @override
-  Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
-        children: [
-          Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium)
-        ],
-      );
-}
-
-class _Error extends StatelessWidget {
-  const _Error({required this.error, required this.onRetry});
-
-  final Object error;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final status = error is DioException ? (error as DioException).response?.statusCode : null;
-    final message = status != null
-        ? l10n.loadFailedServer(status)
-        : (error is DioException ? l10n.loadFailedOffline : l10n.loadFailed);
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
-      children: [
-        Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 16),
-        Center(child: OutlinedButton(onPressed: onRetry, child: Text(l10n.retry))),
-      ],
-    );
-  }
-}
