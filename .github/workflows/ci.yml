@@ -336,12 +336,6 @@ jobs:
       run:
         working-directory: frontend
     env:
-      # Nx's task cache and the database that indexes it, outside the workspace: checkout cleans the
-      # workspace (ignored files included) at the start of every job, which would empty a cache kept
-      # in frontend/.nx. Here a project whose inputs did not change replays its lint/test/build
-      # result instead of running it again.
-      NX_CACHE_DIRECTORY: ${{ runner.tool_cache }}/his-nx/cache
-      NX_WORKSPACE_DATA_DIRECTORY: ${{ runner.tool_cache }}/his-nx/workspace-data
       NX_DAEMON: 'false'
       NX_NO_CLOUD: 'true'
     steps:
@@ -350,6 +344,16 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           # nx affected walks history back to the base commit the changes job chose.
           fetch-depth: 0
+
+      # Nx's task cache and the database that indexes it, outside the workspace: checkout cleans the
+      # workspace (ignored files included) at the start of every job, which would empty a cache kept
+      # in frontend/.nx. Here a project whose inputs did not change replays its lint/test/build
+      # result instead of running it again. Set from a step, not the job's `env:` -- the runner
+      # context is not available there, and a workflow that uses it fails to compile (run 256).
+      - name: Keep the Nx cache outside the workspace
+        run: |
+          echo "NX_CACHE_DIRECTORY=$RUNNER_TOOL_CACHE/his-nx/cache" >> "$GITHUB_ENV"
+          echo "NX_WORKSPACE_DATA_DIRECTORY=$RUNNER_TOOL_CACHE/his-nx/workspace-data" >> "$GITHUB_ENV"
 
       # Node 24 / npm 11: the version the lock file is maintained with locally. npm 10 (Node 22) read
       # the same lock as out of sync ("Missing: yaml@2.9.1") and refused npm ci.
