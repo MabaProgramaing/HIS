@@ -41,11 +41,19 @@ jobs:
         working-directory: frontend
         run: grep -rl 'his.greenland.com' --include=environment.ts . | xargs -r sed -i "s#his.greenland.com#${{ env.PUBLIC_HOST }}#g"
 
-      # A self-hosted runner keeps its build cache between deploys; dangling layers from every
-      # previous compile are disk the box does not have to spare, and BuildKit's cache metadata is
-      # memory it does not have to spare either.
-      - name: Reclaim build cache on the box
-        run: docker builder prune -f
+      # A self-hosted runner keeps its build cache between deploys. A full `docker builder prune -f`
+      # here used to delete all of it before every build, so every deploy restored, installed and
+      # compiled from nothing (run 213: npm ci 127 s, all eight Angular apps 437 s, nothing CACHED).
+      # Now the cache is capped instead of emptied: BuildKit drops the least recently used entries
+      # until the build cache fits the budget, which keeps the layers and cache mounts (npm, NuGet,
+      # Nx) that the next deploy reuses and still bounds the disk they take. --reserved-space is the
+      # flag's current name and --keep-storage its older one; if neither is accepted, the old full
+      # prune runs so disk use is never left unbounded.
+      - name: Cap the build cache on the box
+        run: |
+          docker builder prune -f --reserved-space 8GB 2>/dev/null \
+            || docker builder prune -f --keep-storage 8GB 2>/dev/null \
+            || docker builder prune -f
 
       # Tags must match what `docker compose up` in APP_DIR (project name greenland-his)
       # resolves for services api/frontend, so up -d finds the images without building.
@@ -55,6 +63,31 @@ jobs:
         run: |
           docker build -t greenland-his-api:latest -f backend/src/Presentation/GreenLand.API/Dockerfile backend
           docker build -t greenland-his-frontend:latest frontend
+
+      # Moved here from CI's images job, which no longer runs on main because it built these same
+      # two images a second time. With no connection string the API has to stop on its own with the
+      # configuration error, not hang and not serve. Program.cs logs the fatal and returns normally,
+      # so the exit code is 0 either way and the log line is the check.
+      - name: Smoke · the API image refuses to start without configuration
+        run: |
+          docker rm -f api-smoke >/dev/null 2>&1 || true
+          docker run -d --name api-smoke -e ASPNETCORE_ENVIRONMENT=Production greenland-his-api:latest >/dev/null
+          running() { docker inspect -f '{{.State.Running}}' api-smoke 2>/dev/null || echo unknown; }
+          for i in $(seq 1 30); do
+            [ "$(running)" = "false" ] && break
+            sleep 2
+          done
+          docker logs api-smoke 2>&1 | tail -20
+          ok=true
+          if [ "$(running)" != "false" ]; then
+            echo "::error::the API kept running for 60 s with no connection string"
+            ok=false
+          elif ! docker logs api-smoke 2>&1 | grep -q "failed to start"; then
+            echo "::error::the API stopped, but not with the startup-validation fatal"
+            ok=false
+          fi
+          docker rm -f api-smoke >/dev/null 2>&1 || true
+          $ok
 
   deploy:
     name: Deploy to maba-prod

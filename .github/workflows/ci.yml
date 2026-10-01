@@ -19,12 +19,22 @@
 name: CI
 
 on:
+  # Every branch except main. On main the deploy goes first and this workflow follows it (below):
+  # one serial box ran CI ahead of the deploy, so a merge waited about an hour to reach production
+  # (run 213: merged 15:44, deploy started 16:47) behind tests that had already passed on the
+  # branch, and the deploy never needed their verdict anyway.
   push:
-    branches: ['**']
+    branches: ['**', '!main']
     paths:
       - 'backend/**'
       - 'frontend/**'
       - '.github/workflows/ci.yml'
+  # main is still checked on every push, after the deploy has finished (succeeded or not), against
+  # the exact commit that was deployed.
+  workflow_run:
+    workflows: ['Deploy GreenLand HIS to MabaHosting']
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       full_tests:
@@ -78,6 +88,10 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Under workflow_run the default ref is main's tip when this run starts; check out the
+          # commit the deploy actually built instead.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       # setup-dotnet installs into the runner's own tool cache, so it works on the box exactly as it
       # does on a hosted image -- the first run downloads the SDK, later runs find it cached.
@@ -273,6 +287,8 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       # Node 24 / npm 11: the version the lock file is maintained with locally. npm 10 (Node 22) read
       # the same lock as out of sync ("Missing: yaml@2.9.1") and refused npm ci.
@@ -316,7 +332,10 @@ jobs:
     # put a full run past the interval between commits, so no run ever finished. The pull_request arm
     # is inert today because this workflow has no `pull_request:` trigger, and adding one would make
     # a push to a PR branch start TWO runs on one serial box, which is the opposite of the point.
-    if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    # Not on main either: deploy.yml builds exactly these two images minutes later on the same box
+    # and runs this job's smoke check itself, so on main this was the same ~15 minutes twice. Run it
+    # by hand (workflow_dispatch) to check the deploy shape from a branch.
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
