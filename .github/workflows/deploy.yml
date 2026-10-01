@@ -34,27 +34,105 @@ jobs:
     name: Build images
     runs-on: self-hosted
     timeout-minutes: 45
+    outputs:
+      api: ${{ steps.changes.outputs.api }}
+      frontend: ${{ steps.changes.outputs.frontend }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Full history: the change check below diffs against whatever commit the running image was
+          # built from, which can be any number of pushes back.
+          fetch-depth: 0
+
+      # Rebuild only the image whose source changed. Each image carries the commit it was built from
+      # (the revision label set below), so the diff is against what production actually runs rather
+      # than against the previous push -- a deploy that failed half-way, or a push that only touched
+      # the other half, cannot leave an image stale. No label, an unknown commit, or a change to this
+      # workflow or the compose file rebuilds both: when in doubt, build.
+      - name: Decide which images to build
+        id: changes
+        run: |
+          changed() {
+            image="$1"; shift
+            rev="$(docker image inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image" 2>/dev/null || true)"
+            if [ -z "$rev" ] || ! git cat-file -e "${rev}^{commit}" 2>/dev/null; then
+              echo true
+            elif git diff --quiet "$rev" HEAD -- "$@" .github/workflows/deploy.yml docker-compose.yml; then
+              echo false
+            else
+              echo true
+            fi
+          }
+          api="$(changed greenland-his-api:latest backend)"
+          frontend="$(changed greenland-his-frontend:latest frontend)"
+          echo "api=$api" >> "$GITHUB_OUTPUT"
+          echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
+          echo "::notice::build api=$api frontend=$frontend"
 
       - name: Substitute staging domain in frontend source
         working-directory: frontend
         run: grep -rl 'his.greenland.com' --include=environment.ts . | xargs -r sed -i "s#his.greenland.com#${{ env.PUBLIC_HOST }}#g"
 
-      # A self-hosted runner keeps its build cache between deploys; dangling layers from every
-      # previous compile are disk the box does not have to spare, and BuildKit's cache metadata is
-      # memory it does not have to spare either.
-      - name: Reclaim build cache on the box
-        run: docker builder prune -f
+      # A self-hosted runner keeps its build cache between deploys. A full `docker builder prune -f`
+      # here used to delete all of it before every build, so every deploy restored, installed and
+      # compiled from nothing (run 213: npm ci 127 s, all eight Angular apps 437 s, nothing CACHED).
+      # Now the cache is capped instead of emptied: BuildKit drops the least recently used entries
+      # until the build cache fits the budget, which keeps the layers and cache mounts (npm, NuGet,
+      # Nx) that the next deploy reuses and still bounds the disk they take. --reserved-space is the
+      # flag's current name and --keep-storage its older one; if neither is accepted, the old full
+      # prune runs so disk use is never left unbounded.
+      - name: Cap the build cache on the box
+        run: |
+          docker builder prune -f --reserved-space 8GB 2>/dev/null \
+            || docker builder prune -f --keep-storage 8GB 2>/dev/null \
+            || docker builder prune -f
 
       # Tags must match what `docker compose up` in APP_DIR (project name greenland-his)
       # resolves for services api/frontend, so up -d finds the images without building.
       # The publish step prints its peak resident set ("Maximum resident set size") - that figure
       # is the box's real headroom; see README "Deploying".
-      - name: Build images
+      # The revision label is what the change check above reads on the next deploy. An image that is
+      # not rebuilt keeps its tag, and `docker compose up` below recreates only the service whose
+      # image changed, so the other one keeps running untouched.
+      - name: Build the API image
+        if: steps.changes.outputs.api == 'true'
+        run: >-
+          docker build -t greenland-his-api:latest
+          --label org.opencontainers.image.revision=${{ github.sha }}
+          -f backend/src/Presentation/GreenLand.API/Dockerfile backend
+
+      - name: Build the frontend image
+        if: steps.changes.outputs.frontend == 'true'
+        run: >-
+          docker build -t greenland-his-frontend:latest
+          --label org.opencontainers.image.revision=${{ github.sha }}
+          frontend
+
+      # Moved here from CI's images job, which no longer runs on main because it built these same
+      # two images a second time. With no connection string the API has to stop on its own with the
+      # configuration error, not hang and not serve. Program.cs logs the fatal and returns normally,
+      # so the exit code is 0 either way and the log line is the check.
+      - name: Smoke · the API image refuses to start without configuration
+        if: steps.changes.outputs.api == 'true'
         run: |
-          docker build -t greenland-his-api:latest -f backend/src/Presentation/GreenLand.API/Dockerfile backend
-          docker build -t greenland-his-frontend:latest frontend
+          docker rm -f api-smoke >/dev/null 2>&1 || true
+          docker run -d --name api-smoke -e ASPNETCORE_ENVIRONMENT=Production greenland-his-api:latest >/dev/null
+          running() { docker inspect -f '{{.State.Running}}' api-smoke 2>/dev/null || echo unknown; }
+          for i in $(seq 1 30); do
+            [ "$(running)" = "false" ] && break
+            sleep 2
+          done
+          docker logs api-smoke 2>&1 | tail -20
+          ok=true
+          if [ "$(running)" != "false" ]; then
+            echo "::error::the API kept running for 60 s with no connection string"
+            ok=false
+          elif ! docker logs api-smoke 2>&1 | grep -q "failed to start"; then
+            echo "::error::the API stopped, but not with the startup-validation fatal"
+            ok=false
+          fi
+          docker rm -f api-smoke >/dev/null 2>&1 || true
+          $ok
 
   deploy:
     name: Deploy to maba-prod

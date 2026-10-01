@@ -1,6 +1,9 @@
 // Al-Rahma HIS design tokens -- imported once by each app's global styles.scss via
 // `@use '@greenland/his-shared/tokens' as *;` (path wired per-app in angular.json stylePreprocessorOptions).
 
+// Field height and type size for every app's form controls; travels with the tokens it reads.
+@use 'fields';
+
 :root {
   // Color -- Al-Rahma (Mercy) brand blue, matched to the PrimeNG preset's primary scale
   // (see theme/greenland-preset.ts) so hand-rolled gl-* components and PrimeNG components
@@ -186,6 +189,27 @@
   --gl-control-padding-y: 0.55rem;
   --gl-stack-gap: var(--gl-space-6);
 
+  // ---- Form fields ---------------------------------------------------------------------------
+  //
+  // The Figma "Add-visitor" field, applied to every input, select, autocomplete, date picker and
+  // textarea in every app (PrimeNG through the preset's formField tokens, the rest in fields.scss):
+  // 40px tall, 5px corners, a 20% ink hairline on an 80% white fill, 12px Raleway, and a 14px
+  // medium label sitting 10px above. Two values deliberately differ from the frame: its placeholder
+  // ink (20% #1f2937, about 1.5:1) and its required-asterisk red (#eb4335, 3.6:1) both fail the
+  // 4.5:1 text contrast every other token here is held to, so they use text-subtle and danger.
+  --gl-field-height: 40px;
+  --gl-field-textarea-min-height: 95px;
+  --gl-field-radius: 5px;
+  --gl-field-padding-x: 0.75rem;
+  --gl-field-font-size: 0.75rem;
+  --gl-field-bg: rgb(255 255 255 / 0.8);
+  --gl-field-border: rgb(31 41 55 / 0.2);
+  --gl-field-border-hover: rgb(31 41 55 / 0.4);
+  --gl-field-placeholder: var(--gl-color-text-subtle);
+  --gl-field-label-size: 0.875rem;
+  --gl-field-label-weight: 500;
+  --gl-field-label-gap: 10px;
+
   // ---- Print ---------------------------------------------------------------------------------
   //
   // Labels and receipts are ink on paper whatever the screen theme: these do not swap in dark
@@ -212,6 +236,8 @@
   --gl-card-padding: var(--gl-space-4);
   --gl-control-padding-y: 0.375rem;
   --gl-stack-gap: var(--gl-space-4);
+  --gl-field-height: 34px;
+  --gl-field-label-gap: 6px;
 }
 
 [data-theme='dark'] {
@@ -236,6 +262,12 @@
   --gl-color-primary-soft: #12283d;
   --gl-color-accent-light: #15314a;
   --gl-color-accent-lighter: #12283d;
+
+  // The light field's white fill and ink hairline would glow on a dark card; dark mode keeps the
+  // same idea (a recessed fill, a faint edge) in the theme's own colours.
+  --gl-field-bg: var(--gl-color-bg);
+  --gl-field-border: rgb(238 243 250 / 0.18);
+  --gl-field-border-hover: rgb(238 243 250 / 0.34);
 
   // The light sidebar would glare beside a dark canvas, so the chrome follows the theme here.
   --gl-color-chrome-bg: #101a2b;

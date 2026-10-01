@@ -17,6 +17,12 @@ public class DistributionFlowTests : IDisposable
     private readonly SqliteInMemoryFixture _fixture = new();
     private readonly FakeDateTimeProvider _clock = new();
 
+    // Expiry dates relative to today, never fixed ones: the suggestion skips lots that have expired,
+    // so a hard-coded 2026-10-01 lot stopped being suggested on that very day and three tests went red.
+    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+    private static readonly DateOnly SoonExpiry = Today.AddYears(1);
+    private static readonly DateOnly LaterExpiry = Today.AddYears(2);
+
     private readonly Guid _itemId;
     private readonly Guid _mainWarehouseId;
     private readonly Guid _wardWarehouseId;
@@ -181,8 +187,8 @@ public class DistributionFlowTests : IDisposable
     [Fact]
     public async Task PickSuggestion_ProposesTheNearestExpiryLot()
     {
-        var soonLot = StockLot.Create(_itemId, "LOT-SOON", new DateOnly(2026, 10, 1));
-        var laterLot = StockLot.Create(_itemId, "LOT-LATER", new DateOnly(2027, 10, 1));
+        var soonLot = StockLot.Create(_itemId, "LOT-SOON", SoonExpiry);
+        var laterLot = StockLot.Create(_itemId, "LOT-LATER", LaterExpiry);
 
         _fixture.DbContext.StockLots.Add(soonLot);
         _fixture.DbContext.StockLots.Add(laterLot);
@@ -205,8 +211,8 @@ public class DistributionFlowTests : IDisposable
     [Fact]
     public async Task ConfirmPick_WithADifferentLotAndNoReason_IsRejected()
     {
-        var suggested = StockLot.Create(_itemId, "LOT-A", new DateOnly(2026, 10, 1));
-        var other = StockLot.Create(_itemId, "LOT-B", new DateOnly(2027, 10, 1));
+        var suggested = StockLot.Create(_itemId, "LOT-A", SoonExpiry);
+        var other = StockLot.Create(_itemId, "LOT-B", LaterExpiry);
 
         _fixture.DbContext.StockLots.Add(suggested);
         _fixture.DbContext.StockLots.Add(other);
@@ -232,8 +238,8 @@ public class DistributionFlowTests : IDisposable
     [Fact]
     public async Task Issue_PostsTheLotThePickerActuallyTook()
     {
-        var suggested = StockLot.Create(_itemId, "LOT-A", new DateOnly(2026, 10, 1));
-        var taken = StockLot.Create(_itemId, "LOT-B", new DateOnly(2027, 10, 1));
+        var suggested = StockLot.Create(_itemId, "LOT-A", SoonExpiry);
+        var taken = StockLot.Create(_itemId, "LOT-B", LaterExpiry);
 
         _fixture.DbContext.StockLots.Add(suggested);
         _fixture.DbContext.StockLots.Add(taken);
@@ -444,8 +450,8 @@ public class DistributionFlowTests : IDisposable
     [Fact]
     public async Task ConfirmPick_OverrideWithoutThePermission_IsRejected()
     {
-        var suggested = StockLot.Create(_itemId, "LOT-A", new DateOnly(2026, 10, 1));
-        var other = StockLot.Create(_itemId, "LOT-B", new DateOnly(2027, 10, 1));
+        var suggested = StockLot.Create(_itemId, "LOT-A", SoonExpiry);
+        var other = StockLot.Create(_itemId, "LOT-B", LaterExpiry);
 
         _fixture.DbContext.StockLots.Add(suggested);
         _fixture.DbContext.StockLots.Add(other);
@@ -481,7 +487,7 @@ public class DistributionFlowTests : IDisposable
     [Fact]
     public async Task ConfirmPick_OfAnExpiredLot_IsRejectedEvenWhenNamedDirectly()
     {
-        var good = StockLot.Create(_itemId, "LOT-GOOD", new DateOnly(2027, 10, 1));
+        var good = StockLot.Create(_itemId, "LOT-GOOD", LaterExpiry);
         var expired = StockLot.Create(_itemId, "LOT-EXPIRED", new DateOnly(2020, 1, 1));
 
         _fixture.DbContext.StockLots.Add(good);
@@ -512,8 +518,8 @@ public class DistributionFlowTests : IDisposable
     [Fact]
     public async Task ConfirmPick_OfARecalledLot_IsRejected()
     {
-        var good = StockLot.Create(_itemId, "LOT-GOOD", new DateOnly(2027, 10, 1));
-        var recalled = StockLot.Create(_itemId, "LOT-RECALLED", new DateOnly(2027, 10, 1));
+        var good = StockLot.Create(_itemId, "LOT-GOOD", LaterExpiry);
+        var recalled = StockLot.Create(_itemId, "LOT-RECALLED", LaterExpiry);
         recalled.BlockForRecall();
 
         _fixture.DbContext.StockLots.Add(good);
