@@ -420,6 +420,15 @@ public static class ClinicalReferenceSeeder
                 ("LIMITED-ROM", "Limited range of motion", "محدودية الحركة"),
                 ("BLEEDING", "Bleeding", "نزف"), ("INFECTION", "Infection", "التهاب/إنتان"),
             }),
+            // How far a joint or segment moves against its normal arc. Graded rather than measured in
+            // degrees here: the intake screen records the clinician's grade; goniometry belongs to a
+            // physiotherapy assessment of its own.
+            ("range-of-motion", "Range of Motion", "مدى الحركة", new (string, string, string?)[]
+            {
+                ("FULL", "Full", "كامل"), ("MILD", "Mildly limited", "محدود بشكل خفيف"),
+                ("MODERATE", "Moderately limited", "محدود بشكل متوسط"), ("SEVERE", "Severely limited", "محدود بشكل شديد"),
+                ("NONE", "No movement", "لا توجد حركة"),
+            }),
             ("anatomical-site", "Surgical Sites", "مواقع العمليات", new (string, string, string?)[]
             {
                 ("HEAD", "Head", "الرأس"), ("NECK", "Neck", "الرقبة"),

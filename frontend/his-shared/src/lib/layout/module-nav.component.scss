@@ -8,12 +8,14 @@
 .gl-module-nav__link {
   display: flex;
   align-items: center;
-  gap: var(--gl-space-3);
-  padding: var(--gl-space-3) var(--gl-space-3);
-  border-radius: var(--gl-radius);
+  gap: var(--gl-module-nav-gap, var(--gl-space-3));
+  padding-block: var(--gl-module-nav-padding-block, var(--gl-space-3));
+  padding-inline: var(--gl-module-nav-padding-inline, var(--gl-space-3));
+  border-radius: var(--gl-module-nav-radius, var(--gl-radius));
   color: var(--gl-module-nav-text, var(--gl-color-text));
   text-decoration: none;
-  font-size: var(--gl-font-size-sm);
+  font-size: var(--gl-module-nav-font-size, var(--gl-font-size-sm));
+  font-weight: var(--gl-module-nav-font-weight, var(--gl-font-weight-normal));
   line-height: 1.4;
   white-space: nowrap;
   transition:

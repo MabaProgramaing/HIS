@@ -1778,6 +1778,10 @@ span.patient-banner__chip {
 
   &__label {
     @include forms.field-label;
+
+    // The label is one line of text with an inline "*": the mixin's column flow would drop the
+    // asterisk onto a line of its own and push this field's input below its neighbours'.
+    display: block;
   }
 
   &__required {

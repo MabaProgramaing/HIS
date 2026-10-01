@@ -7489,12 +7489,18 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<DateOnly?>("OnsetDate")
                         .HasColumnType("date");
 
+                    b.Property<int?>("PainScore")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("PatientId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Position")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<Guid?>("RangeOfMotionItemId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateOnly?>("ResolutionDate")
                         .HasColumnType("date");
@@ -7515,6 +7521,9 @@ namespace GreenLand.Persistence.Migrations
 
                     b.Property<Guid?>("SuspectedDiagnosisId")
                         .HasColumnType("uuid");
+
+                    b.Property<bool?>("Swelling")
+                        .HasColumnType("boolean");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -7542,11 +7551,16 @@ namespace GreenLand.Persistence.Migrations
                     b.HasIndex("IsDeleted")
                         .HasFilter("\"IsDeleted\" = false");
 
+                    b.HasIndex("RangeOfMotionItemId");
+
                     b.HasIndex("SuspectedDiagnosisId");
 
                     b.HasIndex("PatientId", "AnatomicalStructureId");
 
-                    b.ToTable("AnatomicalFindings", "emr");
+                    b.ToTable("AnatomicalFindings", "emr", t =>
+                        {
+                            t.HasCheckConstraint("CK_AnatomicalFindings_PainScore_Range", "\"PainScore\" IS NULL OR \"PainScore\" BETWEEN 0 AND 10");
+                        });
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Emr.AnatomicalStructure", b =>
@@ -48150,6 +48164,11 @@ namespace GreenLand.Persistence.Migrations
                         .HasForeignKey("PatientId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("RangeOfMotionItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("GreenLand.Domain.Entities.Emr.Diagnosis", null)
                         .WithMany()

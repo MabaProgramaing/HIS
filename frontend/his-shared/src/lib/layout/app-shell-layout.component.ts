@@ -18,84 +18,98 @@ import { CommandPaletteComponent } from '../ui/command-palette/command-palette.c
 import { CommandPaletteService } from '../ui/command-palette/command-palette.service';
 import { NotificationBellComponent } from '../ui/notifications/notification-bell.component';
 import { ReportToolbarComponent } from '../ui/reports/report-toolbar.component';
+import { LogoComponent } from '../ui/logo/logo.component';
+import { WelcomeBannerComponent } from './welcome-banner.component';
+import { UserCardComponent } from './user-card.component';
 
 @Component({
   selector: 'gl-app-shell-layout',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UpperCasePipe, ButtonModule, TooltipModule, ToastContainerComponent, ConfirmDialogComponent, CommandPaletteComponent, NotificationBellComponent, ReportToolbarComponent],
+  imports: [
+    UpperCasePipe,
+    ButtonModule,
+    TooltipModule,
+    ToastContainerComponent,
+    ConfirmDialogComponent,
+    CommandPaletteComponent,
+    NotificationBellComponent,
+    ReportToolbarComponent,
+    LogoComponent,
+    WelcomeBannerComponent,
+    UserCardComponent,
+  ],
   template: `
     <div class="gl-shell">
-      <header class="gl-shell__header">
-        <a class="gl-shell__switcher" [href]="apiConfig.shellUrl" title="Back to app launcher">
-          <i class="pi pi-home" aria-hidden="true"></i>
-          GreenLand HIS
+      <aside class="gl-shell__sidebar">
+        <a class="gl-shell__brand" [href]="apiConfig.shellUrl" [title]="launcherLabel()">
+          <gl-logo [size]="50" />
         </a>
-        <span class="gl-shell__module">{{ apiConfig.moduleCode | uppercase }}</span>
-        <div class="gl-shell__user">
-          @if (palette.enabled()) {
-            <p-button
-              icon="pi pi-search"
-              severity="secondary"
-              [text]="true"
-              size="small"
-              [attr.aria-label]="searchAriaLabel()"
-              [pTooltip]="searchTooltip()"
-              (onClick)="palette.open()"
-            />
-          }
-          @if (authService.currentUser()) {
-            <gl-report-toolbar />
-            <gl-notification-bell [settingsRoute]="notificationSettingsRoute" />
-          }
-          @if (showThemeToggle) {
-            <p-button
-              icon="pi {{ themeIcon() }}"
-              severity="secondary"
-              [text]="true"
-              size="small"
-              [attr.aria-label]="switchThemeAriaLabel()"
-              [pTooltip]="themeTooltip()"
-              (onClick)="themeService.toggle()"
-            />
-            <p-button
-              icon="pi {{ densityService.density() === 'compact' ? 'pi-align-justify' : 'pi-bars' }}"
-              severity="secondary"
-              [text]="true"
-              size="small"
-              [attr.aria-label]="switchDensityAriaLabel()"
-              [attr.aria-pressed]="densityService.density() === 'compact'"
-              [pTooltip]="densityTooltip()"
-              (onClick)="densityService.toggle()"
-            />
-          }
-          <p-button
-            [label]="languageService.language() === 'ar' ? 'English' : 'عربي'"
-            icon="pi pi-language"
-            severity="secondary"
-            [text]="true"
-            size="small"
-            [attr.aria-label]="switchLanguageAriaLabel()"
-            [pTooltip]="languageTooltip()"
-            (onClick)="languageService.toggle()"
-          />
-          @if (authService.currentUser(); as user) {
-            <span>{{ user.username }}</span>
-            <p-button
-              [label]="logOutLabel()"
-              icon="pi pi-sign-out"
-              severity="secondary"
-              [outlined]="true"
-              size="small"
-              (onClick)="logout()"
-            />
-          }
-        </div>
-      </header>
 
-      <div class="gl-shell__body">
-        <nav class="gl-shell__sidebar">
+        <gl-welcome-banner />
+
+        <nav class="gl-shell__nav">
           <ng-content select="[gl-sidebar-nav]" />
         </nav>
+
+        <div class="gl-shell__account">
+          <gl-user-card [securityUrl]="securityUrl" />
+        </div>
+      </aside>
+
+      <div class="gl-shell__column">
+        <header class="gl-shell__header">
+          @if (palette.enabled()) {
+            <button type="button" class="gl-shell__search" [attr.aria-label]="searchAriaLabel()" (click)="palette.open()">
+              <i class="pi pi-search" aria-hidden="true"></i>
+              <span class="gl-shell__search-placeholder">{{ searchPlaceholder() }}</span>
+              <kbd class="gl-shell__search-kbd">Ctrl K</kbd>
+            </button>
+          }
+          <span class="gl-shell__module">{{ apiConfig.moduleCode | uppercase }}</span>
+
+          <div class="gl-shell__tools">
+            @if (authService.currentUser()) {
+              <gl-report-toolbar />
+              <gl-notification-bell [settingsRoute]="notificationSettingsRoute" />
+            }
+            @if (showThemeToggle) {
+              <p-button
+                icon="pi {{ themeIcon() }}"
+                severity="secondary"
+                [text]="true"
+                [rounded]="true"
+                [attr.aria-label]="switchThemeAriaLabel()"
+                [pTooltip]="themeTooltip()"
+                tooltipPosition="bottom"
+                (onClick)="themeService.toggle()"
+              />
+              <p-button
+                icon="pi {{ densityService.density() === 'compact' ? 'pi-align-justify' : 'pi-bars' }}"
+                severity="secondary"
+                [text]="true"
+                [rounded]="true"
+                [attr.aria-label]="switchDensityAriaLabel()"
+                [attr.aria-pressed]="densityService.density() === 'compact'"
+                [pTooltip]="densityTooltip()"
+                tooltipPosition="bottom"
+                (onClick)="densityService.toggle()"
+              />
+            }
+            <p-button
+              [label]="languageService.language() === 'ar' ? 'English' : 'عربي'"
+              severity="secondary"
+              [text]="true"
+              [attr.aria-label]="switchLanguageAriaLabel()"
+              [pTooltip]="languageTooltip()"
+              tooltipPosition="bottom"
+              (onClick)="languageService.toggle()"
+            />
+            @if (authService.currentUser()) {
+              <span class="gl-shell__divider" aria-hidden="true"></span>
+              <gl-user-card variant="compact" [securityUrl]="securityUrl" />
+            }
+          </div>
+        </header>
 
         <main class="gl-shell__main">
           <ng-content />
@@ -156,7 +170,10 @@ export class AppShellLayoutComponent {
     return translated === key ? fallback : translated;
   }
 
-  protected readonly logOutLabel = computed(() => this.translateOrFallback('common.logOut', 'Log out'));
+  protected readonly launcherLabel = computed(() => this.translateOrFallback('common.backToLauncher', 'Back to app launcher'));
+  protected readonly searchPlaceholder = computed(() =>
+    this.translateOrFallback('common.searchPatientsOrVisitors', 'Search patients, visitors or commands...'),
+  );
   protected readonly switchLanguageAriaLabel = computed(() =>
     this.translateOrFallback('common.switchLanguage', 'Switch language'),
   );
@@ -196,7 +213,8 @@ export class AppShellLayoutComponent {
       : this.translateOrFallback('common.switchToCompact', 'Switch to compact spacing'),
   );
 
-  protected logout(): void {
-    this.authService.logout().subscribe(() => this.authService.redirectToLogin());
+  /** Security & sessions is a shell page; from a module app it is reached through the shell's URL. */
+  protected get securityUrl(): string {
+    return `${this.apiConfig.shellUrl.replace(/\/$/, '')}/security`;
   }
 }

@@ -2,8 +2,9 @@ import { definePreset } from '@primeuix/themes';
 import Aura from '@primeuix/themes/aura';
 
 /**
- * PrimeNG's Aura preset with its primary palette replaced by GreenLand's actual brand teal (the
- * same Tailwind teal scale --gl-color-primary/-hover already come from) -- so every PrimeNG
+ * PrimeNG's Aura preset with its primary palette replaced by the Al-Rahma brand blue (the same
+ * scale --gl-color-primary/-accent come from: 400 is the design's sky #76C0EC, 500 the AA-safe
+ * primary #2F6F9F that carries white text, see tokens.scss) -- so every PrimeNG
  * component matches the hand-rolled gl-* components it's replacing instead of PrimeNG's default
  * blue. Also carries a handful of component-level refinements (rounding, shadows, tab/dialog
  * chrome) applied once here so every screen using p-tabs/p-dialog/p-button/p-table picks them up
@@ -17,49 +18,49 @@ import Aura from '@primeuix/themes/aura';
 export const GreenLandPreset = definePreset(Aura, {
   semantic: {
     primary: {
-      50: '#f0fdfa',
-      100: '#ccfbf1',
-      200: '#99f6e4',
-      300: '#5eead4',
-      400: '#2dd4bf',
-      500: '#14b8a6',
-      600: '#0d9488',
-      700: '#0f766e',
-      800: '#115e59',
-      900: '#134e4a',
-      950: '#042f2e',
+      50: '#f2f9fd',
+      100: '#e4f2fb',
+      200: '#c4e3f6',
+      300: '#9dd0f1',
+      400: '#76c0ec',
+      500: '#2f6f9f',
+      600: '#285f89',
+      700: '#214f72',
+      800: '#1b405c',
+      900: '#153247',
+      950: '#0d2030',
     },
     colorScheme: {
       light: {
         surface: {
           0: '#ffffff',
-          50: '#f8fafc',
-          100: '#f1f5f4',
-          200: '#e2e8e7',
-          300: '#cbd5d4',
-          400: '#8a9594',
-          500: '#657271',
-          600: '#5f6b6a',
-          700: '#3f4c4a',
-          800: '#233230',
-          900: '#10201e',
-          950: '#0a1614',
+          50: '#f7f9fc',
+          100: '#eef3f9',
+          200: '#e3e8ef',
+          300: '#cfd6df',
+          400: '#8b95a3',
+          500: '#636b78',
+          600: '#5b6472',
+          700: '#3d4757',
+          800: '#2a3443',
+          900: '#1f2937',
+          950: '#111827',
         },
       },
       dark: {
         surface: {
           0: '#ffffff',
-          50: '#eef5f4',
-          100: '#9db3b0',
-          200: '#889c9a',
-          300: '#2f524e',
-          400: '#234340',
-          500: '#1a302d',
-          600: '#142725',
-          700: '#142725',
-          800: '#0f1e1c',
-          900: '#0f1e1c',
-          950: '#0a1614',
+          50: '#eef3fa',
+          100: '#a8b6cb',
+          200: '#93a3bb',
+          300: '#2f4468',
+          400: '#243552',
+          500: '#1c2c47',
+          600: '#16233a',
+          700: '#16233a',
+          800: '#101a2b',
+          900: '#101a2b',
+          950: '#0b1320',
         },
       },
     },

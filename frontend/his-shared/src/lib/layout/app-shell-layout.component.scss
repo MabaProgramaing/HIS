@@ -1,68 +1,144 @@
+// Al-Rahma shell (design frame "Add-visitor"): a full-height white sidebar -- logo, navy welcome
+// banner, the module menu, the account card at the foot -- beside a column holding a 70px white top
+// bar over the tinted canvas the pages sit on.
 .gl-shell {
   display: flex;
-  flex-direction: column;
   min-height: 100vh;
   font-family: var(--gl-font-family);
-  background: var(--gl-color-bg);
+  background: var(--gl-color-canvas);
   color: var(--gl-color-text);
-}
-
-.gl-shell__header {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-4);
-  padding: var(--gl-space-3) var(--gl-space-6);
-  border-bottom: 1px solid var(--gl-color-border);
-  background: var(--gl-color-surface);
-}
-
-.gl-shell__switcher {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--gl-space-2);
-  font-weight: 700;
-  color: var(--gl-color-text);
-  text-decoration: none;
-
-  &:hover {
-    color: var(--gl-color-primary);
-  }
-}
-
-.gl-shell__module {
-  font-size: var(--gl-font-size-sm);
-  color: var(--gl-color-text-muted);
-  letter-spacing: 0.05em;
-}
-
-.gl-shell__user {
-  margin-inline-start: auto;
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-3);
-  font-size: var(--gl-font-size-sm);
-}
-
-.gl-shell__body {
-  display: flex;
-  flex: 1;
 }
 
 .gl-shell__sidebar {
-  width: 16rem;
+  display: flex;
+  flex-direction: column;
+  width: 300px;
   flex: none;
-  border-inline-end: 1px solid var(--gl-color-border);
-  padding: var(--gl-space-4);
-  background: var(--gl-color-surface);
+  background: var(--gl-color-chrome-bg);
+  color: var(--gl-color-chrome-text);
+  border-inline-end: 1px solid var(--gl-color-chrome-border);
 
-  // A long menu scrolls inside itself; it never stretches the page. Sticky keeps it in view
-  // while the main content scrolls.
+  // A long menu scrolls inside itself; it never stretches the page. Sticky keeps it in view while
+  // the main content scrolls.
   position: sticky;
   top: 0;
-  align-self: flex-start;
-  max-height: 100vh;
+  height: 100vh;
   overflow-y: auto;
   scrollbar-width: thin;
+
+  // The module menu reads these (see module-nav.component.scss): grey items, and the active one a
+  // full-bleed pale row with the brand blue, as the design draws "New Visitor".
+  --gl-module-nav-text: var(--gl-color-chrome-text-muted);
+  --gl-module-nav-hover-bg: var(--gl-color-chrome-hover);
+  --gl-module-nav-hover-text: var(--gl-color-primary);
+  --gl-module-nav-active-bg: var(--gl-color-chrome-active);
+  --gl-module-nav-active-text: var(--gl-color-primary);
+  --gl-module-nav-active-hover-bg: var(--gl-color-chrome-active);
+  --gl-module-nav-border: var(--gl-color-chrome-border);
+}
+
+.gl-shell__brand {
+  display: block;
+  padding-block: 40px 32px;
+  padding-inline: 28px var(--gl-space-6);
+  text-decoration: none;
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: -4px;
+  }
+}
+
+.gl-shell__nav {
+  flex: 1;
+  padding: var(--gl-space-6) 0;
+}
+
+.gl-shell__account {
+  padding: var(--gl-space-4) 15px 30px;
+}
+
+.gl-shell__column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.gl-shell__header {
+  position: sticky;
+  top: 0;
+  z-index: var(--gl-z-sticky);
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-4);
+  height: 70px;
+  padding-inline: var(--gl-space-6) var(--gl-space-10);
+  background: var(--gl-color-bg);
+}
+
+// Styled as the design's search field; it opens the command palette, which is where search lives.
+.gl-shell__search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(360px, 40vw);
+  height: 44px;
+  padding-inline: 12px;
+  border: 1px solid var(--gl-color-border-strong);
+  border-radius: 10px;
+  background: var(--gl-color-bg);
+  color: var(--gl-color-text-subtle);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: text;
+
+  &:hover {
+    border-color: var(--gl-color-accent);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: var(--gl-focus-ring-offset);
+  }
+
+  .pi {
+    font-size: 1.1rem;
+  }
+}
+
+.gl-shell__search-placeholder {
+  flex: 1;
+  text-align: start;
+}
+
+.gl-shell__search-kbd {
+  padding: 2px 6px;
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-sm);
+  font-family: inherit;
+  font-size: 0.6875rem;
+}
+
+.gl-shell__module {
+  font-size: var(--gl-font-size-xs);
+  font-weight: var(--gl-font-weight-semibold);
+  letter-spacing: var(--gl-letter-spacing-wide);
+  color: var(--gl-color-text-muted);
+}
+
+.gl-shell__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  margin-inline-start: auto;
+}
+
+.gl-shell__divider {
+  width: 1px;
+  height: 47px;
+  margin-inline: var(--gl-space-2);
+  background: var(--gl-color-border);
 }
 
 .gl-shell__main {
@@ -70,11 +146,43 @@
   padding: var(--gl-space-6);
 }
 
+// A narrow window keeps the whole chrome but drops the sidebar to an icon-free top strip, so the
+// page never sits beside a 300px column it cannot afford.
+@media (max-width: 960px) {
+  .gl-shell {
+    flex-direction: column;
+  }
+
+  .gl-shell__sidebar {
+    position: static;
+    width: 100%;
+    height: auto;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--gl-color-chrome-border);
+  }
+
+  .gl-shell__brand {
+    padding: var(--gl-space-4) var(--gl-space-6);
+  }
+
+  .gl-shell__nav {
+    padding: 0 0 var(--gl-space-4);
+  }
+
+  .gl-shell__account {
+    display: none;
+  }
+}
+
 // Printing a page (e.g. a Purchase Order or Cycle Count sheet) should show only that page's own
 // printable content, not the app chrome wrapped around it -- every page is nested inside
 // <gl-app-shell-layout>, so hiding the header/sidebar here covers every page in one place instead
 // of needing print rules duplicated per-page.
 @media print {
+  .gl-shell {
+    background: var(--gl-print-paper);
+  }
+
   .gl-shell__header,
   .gl-shell__sidebar {
     display: none;
@@ -87,5 +195,20 @@
   gl-toast-container,
   gl-confirm-dialog {
     display: none;
+  }
+}
+
+// The design's menu rows: flush to both edges so the active tint runs full width, a 50px inset,
+// 17px medium labels. The search box and group headers keep their own inset from the same token.
+.gl-shell__nav {
+  --gl-module-nav-radius: 0;
+  --gl-module-nav-padding-block: 1.125rem;
+  --gl-module-nav-padding-inline: 50px var(--gl-space-6);
+  --gl-module-nav-font-size: 1.0625rem;
+  --gl-module-nav-font-weight: var(--gl-font-weight-medium);
+  --gl-module-nav-gap: var(--gl-space-3);
+
+  :where(.gl-module-nav__search, .gl-module-nav__group-title, .gl-module-nav__no-results) {
+    margin-inline: var(--gl-space-6);
   }
 }
