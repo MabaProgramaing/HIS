@@ -53,8 +53,56 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
 
 jobs:
+  # Which halves this run has to check. A push that only touches the frontend used to spend ~25
+  # minutes of the one runner on backend tests whose answer could not have changed, and the reverse.
+  #
+  #   branch push    everything the branch changes against main (merge base), so each push on a
+  #                  branch keeps checking every half the branch has touched, not just the last diff
+  #   main (after    the merge commit against its first parent: exactly what that merge brought in
+  #   the deploy)
+  #   manual run     both halves, always
+  #
+  # The CI file itself counts as both halves. `base` is also handed to the frontend job for
+  # `nx affected`, so it compares against the same commit.
+  changes:
+    name: Changes
+    runs-on: self-hosted
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.diff.outputs.backend }}
+      frontend: ${{ steps.diff.outputs.frontend }}
+      base: ${{ steps.diff.outputs.base }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Diff against the base
+        id: diff
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_run" ]; then
+            base="$(git rev-parse HEAD^1)"
+          else
+            git fetch --no-tags origin main
+            base="$(git merge-base HEAD FETCH_HEAD)"
+          fi
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+
+          touched() {
+            [ "${{ github.event_name }}" = "workflow_dispatch" ] && { echo true; return; }
+            git diff --quiet "$base" HEAD -- "$@" .github/workflows/ci.yml && echo false || echo true
+          }
+          backend="$(touched backend)"
+          frontend="$(touched frontend)"
+          echo "backend=$backend" >> "$GITHUB_OUTPUT"
+          echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
+          echo "::notice::base=$base backend=$backend frontend=$frontend"
+
   backend:
     name: Backend · Release build, Domain + Inventory tests
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: self-hosted
     timeout-minutes: 60
     services:
@@ -279,16 +327,29 @@ jobs:
           if-no-files-found: ignore
 
   frontend:
-    name: Frontend · his-shared + his-inventory lint, test, build
+    name: Frontend · affected projects lint, test, build
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: self-hosted
     timeout-minutes: 30
     defaults:
       run:
         working-directory: frontend
+    env:
+      # Nx's task cache and the database that indexes it, outside the workspace: checkout cleans the
+      # workspace (ignored files included) at the start of every job, which would empty a cache kept
+      # in frontend/.nx. Here a project whose inputs did not change replays its lint/test/build
+      # result instead of running it again.
+      NX_CACHE_DIRECTORY: ${{ runner.tool_cache }}/his-nx/cache
+      NX_WORKSPACE_DATA_DIRECTORY: ${{ runner.tool_cache }}/his-nx/workspace-data
+      NX_DAEMON: 'false'
+      NX_NO_CLOUD: 'true'
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          # nx affected walks history back to the base commit the changes job chose.
+          fetch-depth: 0
 
       # Node 24 / npm 11: the version the lock file is maintained with locally. npm 10 (Node 22) read
       # the same lock as out of sync ("Missing: yaml@2.9.1") and refused npm ci.
@@ -311,14 +372,16 @@ jobs:
       # backend job: the line-budget guard "had been failing for thirty tasks" because the step that
       # would have run it was filtered to ~Inventory. This job carried the identical -p scope and
       # nobody noticed when pharmacy became the active app.
-      - name: Lint and unit tests
-        run: npx nx run-many -t lint test -p his-shared his-inventory his-pharmacy
+      #
+      # Now every project a change can reach, and only those: `nx affected` follows the project graph
+      # from the files changed since the base, so an EMR-only change checks his-emr, a his-shared
+      # change checks all nine, and a fixed -p list can no longer fall out of date the way it did.
+      - name: Lint and unit tests (affected)
+        run: npx nx affected -t lint test --base=${{ needs.changes.outputs.base }} --head=HEAD --parallel=2
 
-      # Deliberately still his-inventory only: the images job below compiles his-pharmacy the way
-      # the deploy does, and a second production build would be runtime spent twice for the same
-      # answer.
-      - name: Production build
-        run: npx nx build his-inventory --configuration=production
+      # One at a time, like the image build: three Angular production builds at once exhaust the box.
+      - name: Production build (affected)
+        run: npx nx affected -t build --configuration=production --base=${{ needs.changes.outputs.base }} --head=HEAD --parallel=1
 
   # The two images deploy.yml ships, built the same way (same -f, same context, same domain
   # substitution) but never pushed or saved. Before this (HIS-048) a Dockerfile, base-image or
