@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 export type ModuleCode = 'emr' | 'billing' | 'pharmacy' | 'lab' | 'inventory' | 'hr' | 'workflow' | 'shell';
 
+// The shell is the hospital itself, so it wears the brand colour (a token, so it follows the theme).
 const MODULE_COLORS: Record<ModuleCode, string> = {
   emr: '#2563eb',
   billing: '#b45309',
@@ -10,7 +11,7 @@ const MODULE_COLORS: Record<ModuleCode, string> = {
   inventory: '#c2410c',
   hr: '#be185d',
   workflow: '#4f46e5',
-  shell: '#0f766e',
+  shell: 'var(--gl-color-primary)',
 };
 
 /**
