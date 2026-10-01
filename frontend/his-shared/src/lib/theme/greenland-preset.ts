@@ -30,8 +30,28 @@ export const GreenLandPreset = definePreset(Aura, {
       900: '#153247',
       950: '#0d2030',
     },
+    // The Figma field, for every PrimeNG form control at once (inputtext, select, autocomplete,
+    // datepicker, multiselect, textarea, inputnumber, password...). Values are the --gl-field-*
+    // tokens, so dark mode and compact density come from tokens.scss; height and type size, which
+    // Aura has no token for, are in ui/styles/fields.scss.
+    formField: {
+      paddingX: 'var(--gl-field-padding-x)',
+      paddingY: 'var(--gl-control-padding-y)',
+      borderRadius: 'var(--gl-field-radius)',
+    },
     colorScheme: {
       light: {
+        formField: {
+          background: 'var(--gl-field-bg)',
+          borderColor: 'var(--gl-field-border)',
+          hoverBorderColor: 'var(--gl-field-border-hover)',
+          color: 'var(--gl-color-text)',
+          placeholderColor: 'var(--gl-field-placeholder)',
+          floatLabelColor: 'var(--gl-field-placeholder)',
+          floatLabelActiveColor: 'var(--gl-field-placeholder)',
+          iconColor: 'var(--gl-color-text-muted)',
+          shadow: 'none',
+        },
         surface: {
           0: '#ffffff',
           50: '#f7f9fc',
@@ -48,6 +68,17 @@ export const GreenLandPreset = definePreset(Aura, {
         },
       },
       dark: {
+        formField: {
+          background: 'var(--gl-field-bg)',
+          borderColor: 'var(--gl-field-border)',
+          hoverBorderColor: 'var(--gl-field-border-hover)',
+          color: 'var(--gl-color-text)',
+          placeholderColor: 'var(--gl-field-placeholder)',
+          floatLabelColor: 'var(--gl-field-placeholder)',
+          floatLabelActiveColor: 'var(--gl-field-placeholder)',
+          iconColor: 'var(--gl-color-text-muted)',
+          shadow: 'none',
+        },
         surface: {
           0: '#ffffff',
           50: '#eef3fa',
@@ -123,17 +154,7 @@ export const GreenLandPreset = definePreset(Aura, {
         fontWeight: '600',
       },
     },
-    inputtext: {
-      root: {
-        borderRadius: '0.5rem',
-        paddingX: '0.75rem',
-        paddingY: 'var(--gl-control-padding-y)',
-      },
-    },
-    select: {
-      root: {
-        borderRadius: '0.5rem',
-      },
-    },
+    // inputtext / select take their shape from semantic.formField above, like every other field;
+    // a component-level radius here would put the 8px corner back on just these two.
   },
 });
