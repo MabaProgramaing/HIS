@@ -31,7 +31,9 @@
       "newVisit": "New Visit",
       "patients": "Patients",
       "reports": "Reports",
-      "calendar": "Calendar"
+      "calendar": "Calendar",
+      "allReports": "All Reports",
+      "followUps": "Follow-ups"
     },
     "navGroup": {
       "administration": "Administration",
@@ -39,7 +41,10 @@
       "governance": "Governance",
       "overview": "Overview",
       "theatreWardRound": "Theatre & Ward Round",
-      "boards": "Boards"
+      "boards": "Boards",
+      "reports": "Reports",
+      "calendar": "Calendar",
+      "settings": "Settings"
     },
     "s": {
       "aClinicianRaisesOneFromTheCorrectionsTabOnTh": "A clinician raises one from the Corrections tab on the patient's chart.",

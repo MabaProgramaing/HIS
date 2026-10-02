@@ -7,22 +7,52 @@ import { ModuleNavComponent, ModuleNavItem } from './module-nav.component';
 class BlankPage {}
 
 const ITEMS: ModuleNavItem[] = [
-  { label: 'Dashboard', icon: 'pi-home', routerLink: '/dashboard', group: 'Overview' },
+  {
+    label: 'Dashboard',
+    icon: 'pi-home',
+    routerLink: '/dashboard',
+    group: 'Overview',
+  },
   { label: 'Search', icon: 'pi-search', routerLink: '/search' },
-  { label: 'Orders', icon: 'pi-list', routerLink: '/orders', group: 'Clinical' },
+  {
+    label: 'Orders',
+    icon: 'pi-list',
+    routerLink: '/orders',
+    group: 'Clinical',
+  },
   { label: 'Labs', icon: 'pi-flask', routerLink: '/labs' },
-  { label: 'Settings', icon: 'pi-cog', routerLink: '/settings', group: 'Admin' },
+  {
+    label: 'Settings',
+    icon: 'pi-cog',
+    routerLink: '/settings',
+    group: 'Admin',
+  },
 ];
 
 /** The search box only appears once a menu is long enough to need one. */
 const LONG_ITEMS: ModuleNavItem[] = [
-  { label: 'Dashboard', icon: 'pi-home', routerLink: '/dashboard', group: 'Overview' },
+  {
+    label: 'Dashboard',
+    icon: 'pi-home',
+    routerLink: '/dashboard',
+    group: 'Overview',
+  },
   { label: 'Patient Search', icon: 'pi-users', routerLink: '/search' },
   { label: 'Ward Board', icon: 'pi-building', routerLink: '/ward-board' },
-  { label: 'Orders', icon: 'pi-list', routerLink: '/orders', group: 'Clinical' },
+  {
+    label: 'Orders',
+    icon: 'pi-list',
+    routerLink: '/orders',
+    group: 'Clinical',
+  },
   { label: 'Laboratory', icon: 'pi-flask', routerLink: '/labs' },
   { label: 'Radiology', icon: 'pi-image', routerLink: '/imaging' },
-  { label: 'Reference Data', icon: 'pi-database', routerLink: '/reference', group: 'Admin' },
+  {
+    label: 'Reference Data',
+    icon: 'pi-database',
+    routerLink: '/reference',
+    group: 'Admin',
+  },
   { label: 'Wards & Beds', icon: 'pi-th-large', routerLink: '/settings' },
   { label: 'العلاوات', icon: 'pi-wallet', routerLink: '/allowances' },
 ];
@@ -40,7 +70,18 @@ describe('ModuleNavComponent', () => {
       imports: [ModuleNavComponent],
       providers: [
         provideRouter(
-          ['/dashboard', '/search', '/orders', '/labs', '/settings', '/security', '/ward-board', '/imaging', '/reference', '/allowances'].map((path) => ({
+          [
+            '/dashboard',
+            '/search',
+            '/orders',
+            '/labs',
+            '/settings',
+            '/security',
+            '/ward-board',
+            '/imaging',
+            '/reference',
+            '/allowances',
+          ].map((path) => ({
             path: path.slice(1),
             component: BlankPage,
           })),
@@ -54,13 +95,17 @@ describe('ModuleNavComponent', () => {
   }
 
   function headings(): HTMLButtonElement[] {
-    return Array.from(fixture.nativeElement.querySelectorAll('.gl-module-nav__group-title'));
+    return Array.from(
+      fixture.nativeElement.querySelectorAll('.gl-module-nav__group-title'),
+    );
   }
 
   function linkLabels(): string[] {
-    return Array.from(fixture.nativeElement.querySelectorAll<HTMLElement>('.gl-module-nav__label')).map((element) =>
-      element.textContent?.trim() ?? '',
-    );
+    return Array.from(
+      fixture.nativeElement.querySelectorAll<HTMLElement>(
+        '.gl-module-nav__label',
+      ),
+    ).map((element) => element.textContent?.trim() ?? '');
   }
 
   it('renders one heading per group', async () => {
@@ -177,7 +222,9 @@ describe('ModuleNavComponent', () => {
     await type('zzz');
 
     expect(linkLabels()).toEqual([]);
-    expect(fixture.nativeElement.querySelector('.gl-module-nav__no-results')).not.toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.gl-module-nav__no-results'),
+    ).not.toBeNull();
   });
 
   it('restores the collapsed menu when the search is cleared', async () => {
@@ -210,5 +257,92 @@ describe('ModuleNavComponent', () => {
 
     expect(headings()).toEqual([]);
     expect(linkLabels()).toEqual(['Home', 'Security']);
+  });
+  describe('dropdown sections (groupIcon)', () => {
+    const DROPDOWN_ITEMS: ModuleNavItem[] = [
+      { label: 'Home', icon: 'pi-home', routerLink: '/dashboard' },
+      {
+        label: 'All Reports',
+        icon: 'pi-list',
+        routerLink: '/orders',
+        group: 'Reports',
+        groupIcon: 'pi-chart-line',
+      },
+      { label: 'Ward Board', icon: 'pi-building', routerLink: '/ward-board' },
+      {
+        label: 'Follow-ups',
+        icon: 'pi-calendar-plus',
+        routerLink: '/labs',
+        group: 'Calendar',
+        groupIcon: 'pi-calendar',
+      },
+    ];
+
+    function dropdowns(): HTMLButtonElement[] {
+      return Array.from(
+        fixture.nativeElement.querySelectorAll('.gl-module-nav__dropdown'),
+      );
+    }
+
+    it('draws an iconed section as a menu entry, not a small-caps heading', async () => {
+      await render(DROPDOWN_ITEMS);
+
+      expect(headings()).toEqual([]);
+      expect(dropdowns().map((button) => button.textContent?.trim())).toEqual([
+        'Reports',
+        'Calendar',
+      ]);
+      expect(dropdowns()[0].querySelector('.pi-chart-line')).not.toBeNull();
+    });
+
+    it('starts every dropdown closed when the first section is not to open by default', async () => {
+      await render(DROPDOWN_ITEMS);
+      fixture.componentRef.setInput('openFirstSection', false);
+      fixture.detectChanges();
+
+      expect(
+        dropdowns().map((button) => button.getAttribute('aria-expanded')),
+      ).toEqual(['false', 'false']);
+      expect(linkLabels()).toEqual(['Home', 'Reports', 'Calendar']);
+    });
+
+    it('opens a dropdown on click and shows its links', async () => {
+      await render(DROPDOWN_ITEMS);
+      fixture.componentRef.setInput('openFirstSection', false);
+      fixture.detectChanges();
+
+      dropdowns()[0].click();
+      fixture.detectChanges();
+
+      expect(dropdowns()[0].getAttribute('aria-expanded')).toBe('true');
+      expect(linkLabels()).toEqual([
+        'Home',
+        'Reports',
+        'All Reports',
+        'Ward Board',
+        'Calendar',
+      ]);
+    });
+
+    it('opens the dropdown holding the current page', async () => {
+      await render(DROPDOWN_ITEMS);
+      fixture.componentRef.setInput('openFirstSection', false);
+      await TestBed.inject(Router).navigateByUrl('/ward-board');
+      fixture.detectChanges();
+
+      expect(
+        dropdowns().map((button) => button.getAttribute('aria-expanded')),
+      ).toEqual(['true', 'false']);
+    });
+  });
+
+  it('never shows the search box when searchable is false, however long the menu', async () => {
+    await render(LONG_ITEMS);
+    fixture.componentRef.setInput('searchable', false);
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('.gl-module-nav__search-input'),
+    ).toBeNull();
   });
 });

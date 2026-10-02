@@ -31,7 +31,9 @@
       "newVisit": "زيارة جديدة",
       "patients": "المرضى",
       "reports": "التقارير",
-      "calendar": "التقويم"
+      "calendar": "التقويم",
+      "allReports": "كل التقارير",
+      "followUps": "المتابعات"
     },
     "navGroup": {
       "administration": "الإدارة",
@@ -39,7 +41,10 @@
       "governance": "الحوكمة",
       "overview": "نظرة عامة",
       "theatreWardRound": "العمليات وجولة الجناح",
-      "boards": "اللوحات"
+      "boards": "اللوحات",
+      "reports": "التقارير",
+      "calendar": "التقويم",
+      "settings": "الإعدادات"
     },
     "s": {
       "aClinicianRaisesOneFromTheCorrectionsTabOnTh": "يرفعها الطبيب من تبويب التصحيحات في ملف المريض.",
