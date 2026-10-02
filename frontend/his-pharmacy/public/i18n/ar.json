@@ -96,9 +96,10 @@
     "alertFatigue": "إجهاد التنبيهات"
   },
   "navGroup": {
-    "overview": "نظرة عامة",
-    "catalog": "دليل الأدوية",
-    "configuration": "الإعدادات"
+    "dispensing": "الصرف والتسليم",
+    "clinical": "الرعاية والسلامة",
+    "supply": "المخزون والتوريد",
+    "catalogAndSetup": "الدليل والإعدادات"
   },
   "dashboard": {
     "title": "الصيدلية",

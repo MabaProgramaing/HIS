@@ -96,9 +96,10 @@
     "alertFatigue": "Alert fatigue"
   },
   "navGroup": {
-    "overview": "Overview",
-    "catalog": "Medication catalog",
-    "configuration": "Configuration"
+    "dispensing": "Dispensing & fulfilment",
+    "clinical": "Clinical & safety",
+    "supply": "Stock & supply",
+    "catalogAndSetup": "Catalogue & setup"
   },
   "dashboard": {
     "title": "Pharmacy",

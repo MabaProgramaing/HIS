@@ -1,3 +1,5 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { PermissionService } from '@greenland/his-shared';
@@ -127,6 +129,36 @@ describe('InventoryNavComponent', () => {
     const headings = items.filter((i) => i.group).map((i) => i.group as string);
 
     expect(new Set(headings).size).toBe(5);
+  });
+
+  it('names only keys both catalogues actually carry', () => {
+    // ngx-translate renders a missing key as the key, so a renamed heading nobody added shows the
+    // user `navGroup.catalogue`. The i18n-template-keys check cannot catch it: this nav resolves
+    // `instant(item.key)` from a variable, so its labels and headings are invisible to a scan for
+    // `instant('literal')`.
+    const keys = INVENTORY_NAV_SECTIONS.flatMap((section) => [
+      ...(section.groupKey ? [section.groupKey] : []),
+      ...section.items.map((item) => item.key),
+    ]);
+
+    const missing: string[] = [];
+
+    for (const lang of ['en', 'ar']) {
+      const catalogue = JSON.parse(
+        fs.readFileSync(path.join(__dirname, `../../../public/i18n/${lang}.json`), 'utf-8'),
+      );
+
+      for (const key of keys) {
+        const value = key.split('.').reduce<unknown>((node, segment) => {
+          return node && typeof node === 'object' ? (node as Record<string, unknown>)[segment] : undefined;
+        }, catalogue);
+
+        if (typeof value !== 'string') missing.push(`${lang}: ${key}`);
+      }
+    }
+
+    // The message is the list, because "a key is missing" otherwise sends somebody grepping.
+    expect(missing).toEqual([]);
   });
 
   it('files every link under exactly one section, and loses none of them', () => {
