@@ -3158,11 +3158,11 @@
     "tabs": {
       "profile": "Profile",
       "identification": "Identification",
-      "overview": "Overview",
-      "lots": "Lots",
-      "history": "History",
+      "stock": "Stock & batches",
       "purchasing": "Purchasing",
-      "documents": "Documents"
+      "history": "History",
+      "lots": "Batches",
+      "documents": "On order"
     },
     "balances": {
       "title": "Stock by warehouse",

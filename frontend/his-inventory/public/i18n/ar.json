@@ -3158,11 +3158,11 @@
     "tabs": {
       "profile": "الملف",
       "identification": "التعريف",
-      "overview": "نظرة عامة",
-      "lots": "الدفعات",
-      "history": "السجل",
+      "stock": "المخزون والدفعات",
       "purchasing": "الشراء",
-      "documents": "المستندات"
+      "history": "السجل",
+      "lots": "الدفعات",
+      "documents": "قيد الطلب"
     },
     "balances": {
       "title": "المخزون حسب المستودع",

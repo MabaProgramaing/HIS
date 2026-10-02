@@ -157,11 +157,9 @@ describe('Item360Page rendering', () => {
     expect(labels).toEqual([
       'item360.tabs.profile',
       'item360.tabs.identification',
-      'item360.tabs.overview',
-      'item360.tabs.lots',
-      'item360.tabs.history',
+      'item360.tabs.stock',
       'item360.tabs.purchasing',
-      'item360.tabs.documents',
+      'item360.tabs.history',
     ]);
   });
 
@@ -181,7 +179,7 @@ describe('Item360Page rendering', () => {
       (panel) => (panel.textContent ?? '').trim().length > 0,
     );
 
-    expect(panels.length).toBe(7);
+    expect(panels.length).toBe(5);
     expect(filled.length).toBe(1);
   });
 
@@ -194,7 +192,7 @@ describe('Item360Page rendering', () => {
     // PrimeNG ids a panel `<tabsId>_tabpanel_<value>`, which is the only place the tab key survives
     // into the DOM.
     expect(filled.length).toBe(1);
-    expect(filled[0].getAttribute('id')).toMatch(/_tabpanel_lots$/);
+    expect(filled[0].getAttribute('id')).toMatch(/_tabpanel_stock$/);
   });
 
   it('shows the movement analysis in the History tab', () => {

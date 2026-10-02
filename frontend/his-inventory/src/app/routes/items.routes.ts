@@ -30,7 +30,7 @@ export const ITEMS_ROUTES: Route[] = [
   {
     path: ':id/360',
     canActivate: [permissionGuard],
-    data: { permission: 'inventory:items:read', defaultTab: 'overview' },
+    data: { permission: 'inventory:items:read', defaultTab: 'stock' },
     loadComponent: () => import('../items/item-360.page').then((m) => m.Item360Page),
   },
   {
