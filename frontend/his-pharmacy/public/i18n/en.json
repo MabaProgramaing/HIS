@@ -2108,6 +2108,21 @@
       "noneReady": "—",
       "nonePreparing": "—",
       "error": "The board is not reading the pharmacy just now."
+    },
+    "scanCheck": {
+      "title": "Check each bag against this dispense",
+      "progress": "{{verified}} of {{total}} verified",
+      "prompt": "Scan the label on",
+      "placeholder": "Scan the dispense label",
+      "allVerified": "Every bag on this dispense has been scanned.",
+      "noLines": "This dispense has no lines to check.",
+      "mismatch": "That label is not the bag being asked for.",
+      "hardStop": "Stop. That label is not this line, and this product class does not allow an override — check the bag before handing anything over.",
+      "acceptAnyway": "It is the right bag — accept",
+      "expected": "Expected",
+      "scanned": "scanned",
+      "checkFailed": "The label could not be checked. Verify the bag by hand.",
+      "loadError": "The lines on this dispense could not be read, so the bags cannot be checked here."
     }
   },
   "authorizations": {
