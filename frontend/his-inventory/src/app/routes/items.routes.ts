@@ -36,7 +36,9 @@ export const ITEMS_ROUTES: Route[] = [
   {
     path: ':itemId/movement-analysis',
     canActivate: [permissionGuard],
-    data: { permission: 'inventory:items:read' },
+    // The only thing on this page is the analysis, and the query behind it needs
+    // inventory:reports:read -- guarding on items:read alone let someone reach a guaranteed 403.
+    data: { permission: 'inventory:reports:read' },
     loadComponent: () =>
       import('../item-movement-analysis/item-movement-analysis.page').then(
         (m) => m.ItemMovementAnalysisPage,

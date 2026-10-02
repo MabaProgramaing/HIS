@@ -22,6 +22,7 @@ import {
 } from '../shared/inventory-workspace.component';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ItemMovementAnalysisComponent } from '../item-movement-analysis/item-movement-analysis.component';
 import { ItemIdentificationTabComponent } from './tabs/item-identification-tab.component';
 import { ItemProfileTabComponent } from './tabs/item-profile-tab.component';
 import { Item360, Item360Cover, Item360Lot, Item360Movement, StockCoverStatus } from './item.models';
@@ -125,6 +126,7 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
     InventoryWorkspaceComponent,
     InventoryWorkspaceTabDirective,
     ItemIdentificationTabComponent,
+    ItemMovementAnalysisComponent,
     ItemProfileTabComponent,
     TagModule,
     TranslatePipe,
@@ -352,12 +354,30 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
                 }
               </ng-template>
 
+              <!--
+                History: what happened recently, then the rate it happened at. The timeline is the
+                last 50 movements from the /360 payload the page already holds; the analysis below it
+                is a second read, so it only happens once this tab has been opened.
+              -->
               <ng-template hisInventoryWorkspaceTab="movements">
-                @if (data.movements.length) {
-                  <gl-timeline [entries]="movementEntries()" [ariaLabel]="'item360.tabs.movements' | translate" />
-                  <a class="item-360__link" [routerLink]="['/items', data.item.id, 'movement-analysis']">{{ 'item360.movements.analysis' | translate }}</a>
-                } @else {
-                  <p class="item-360__muted">{{ 'item360.movements.empty' | translate }}</p>
+                <section class="item-360__panel" aria-labelledby="item-360-recent-movements">
+                  <h2 class="inventory-section-title" id="item-360-recent-movements">
+                    {{ 'item360.movements.recent' | translate }}
+                  </h2>
+                  @if (data.movements.length) {
+                    <gl-timeline [entries]="movementEntries()" [ariaLabel]="'item360.tabs.movements' | translate" />
+                  } @else {
+                    <p class="item-360__muted">{{ 'item360.movements.empty' | translate }}</p>
+                  }
+                </section>
+
+                @if (can('inventory:reports:read')) {
+                  <section class="item-360__panel" aria-labelledby="item-360-movement-analysis">
+                    <h2 class="inventory-section-title" id="item-360-movement-analysis">
+                      {{ 'item360.movements.analysis' | translate }}
+                    </h2>
+                    <his-inventory-item-movement-analysis [itemId]="data.item.id" />
+                  </section>
                 }
               </ng-template>
 

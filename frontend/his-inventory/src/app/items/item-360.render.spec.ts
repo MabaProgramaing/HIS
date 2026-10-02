@@ -1,9 +1,10 @@
 import { Component, input } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { PermissionService } from '@greenland/his-shared';
+import { PermissionService, ToastService } from '@greenland/his-shared';
 import { provideTranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
+import { LedgerService } from '../ledger/ledger.service';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item360Page } from './item-360.page';
 import { Item360 } from './item.models';
@@ -60,6 +61,27 @@ const DATA: Item360 = {
   generatedAt: new Date().toISOString(),
 } as unknown as Item360;
 
+/** Enough of an analysis for the History tab to render; the figures are the backend's business. */
+const ANALYSIS = {
+  itemId: 'item-1',
+  itemCode: 'ITEM-1',
+  itemName: 'Acme gloves',
+  itemArabicName: null,
+  monthsAnalyzed: 12,
+  currentStockOnHand: 8,
+  averageDailyIssueQuantity: 0,
+  daysOfStockRemaining: null,
+  turnoverRate: 0,
+  totalIssuedInPeriod: 0,
+  totalReceivedInPeriod: 0,
+  periodOverPeriodIssueTrendPercent: 0,
+  peakIssueMonth: null,
+  peakIssueYear: null,
+  peakIssueQuantity: 0,
+  monthlyBreakdown: [],
+  warehouseBreakdown: [],
+};
+
 /**
  * The class-level spec (`item-360.page.spec.ts`) stubs the template out entirely, so nothing there
  * notices if the markup breaks. That mattered once the page moved onto `his-inventory-workspace`:
@@ -73,8 +95,9 @@ const DATA: Item360 = {
 describe('Item360Page rendering', () => {
   const service = { get360: jest.fn() };
   const pharmacy = { forItem: jest.fn(), panelLabels: () => ({}), toLots: () => [], toAlternatives: () => [] };
+  const ledger = { getItemMovementAnalysis: jest.fn() };
 
-  function create(query: Record<string, string> = {}) {
+  function create(query: Record<string, string> = {}, granted: (code: string) => boolean = () => true) {
     TestBed.configureTestingModule({
       imports: [Item360Page],
       providers: [
@@ -82,7 +105,9 @@ describe('Item360Page rendering', () => {
         provideTranslateService({ lang: 'en', fallbackLang: 'en' }),
         { provide: ItemService, useValue: service },
         { provide: PharmacyAvailabilityService, useValue: pharmacy },
-        { provide: PermissionService, useValue: { hasPermission: () => true } },
+        { provide: LedgerService, useValue: ledger },
+        { provide: ToastService, useValue: { success: jest.fn(), error: jest.fn(), info: jest.fn() } },
+        { provide: PermissionService, useValue: { hasPermission: granted } },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -107,6 +132,7 @@ describe('Item360Page rendering', () => {
     jest.clearAllMocks();
     service.get360.mockReturnValue(of(DATA));
     pharmacy.forItem.mockReturnValue(of([]));
+    ledger.getItemMovementAnalysis.mockReturnValue(of(ANALYSIS));
   });
 
   afterEach(() => {
@@ -169,5 +195,28 @@ describe('Item360Page rendering', () => {
     // into the DOM.
     expect(filled.length).toBe(1);
     expect(filled[0].getAttribute('id')).toMatch(/_tabpanel_lots$/);
+  });
+
+  it('shows the movement analysis in the History tab', () => {
+    // It is a second read, so it must not happen until this tab is the one on screen.
+    const fixture = create({ tab: 'movements' });
+
+    expect(fixture.nativeElement.querySelector('his-inventory-item-movement-analysis')).not.toBeNull();
+    expect(ledger.getItemMovementAnalysis).toHaveBeenCalledWith('item-1', 12);
+  });
+
+  it('leaves the analysis out for someone without inventory:reports:read', () => {
+    // The route is guarded on inventory:items:read; the query behind the analysis needs its own
+    // permission, so rendering it regardless would turn a consolidated tab into a guaranteed 403.
+    const fixture = create({ tab: 'movements' }, (code) => code !== 'inventory:reports:read');
+
+    expect(fixture.nativeElement.querySelector('his-inventory-item-movement-analysis')).toBeNull();
+    expect(ledger.getItemMovementAnalysis).not.toHaveBeenCalled();
+  });
+
+  it('does not read the analysis for a tab nobody opened', () => {
+    create();
+
+    expect(ledger.getItemMovementAnalysis).not.toHaveBeenCalled();
   });
 });

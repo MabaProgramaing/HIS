@@ -529,7 +529,9 @@
     "tooltipReceived": "received",
     "tooltipIssued": "issued",
     "tooltipBalance": "balance",
-    "loadError": "Failed to load item movement analysis."
+    "loadError": "Failed to load item movement analysis.",
+    "period": "Period",
+    "openWorkspace": "Open the item workspace"
   },
   "items": {
     "list": {
@@ -3198,8 +3200,9 @@
       "ok": "OK"
     },
     "movements": {
-      "analysis": "Open movement analysis",
-      "empty": "No movements in your scope."
+      "analysis": "Movement analysis",
+      "empty": "No movements in your scope.",
+      "recent": "Recent movements"
     },
     "suppliers": {
       "supplier": "Supplier",

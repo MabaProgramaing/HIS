@@ -529,7 +529,9 @@
     "tooltipReceived": "مستلَم",
     "tooltipIssued": "مصروف",
     "tooltipBalance": "الرصيد",
-    "loadError": "فشل تحميل تحليل حركة الصنف."
+    "loadError": "فشل تحميل تحليل حركة الصنف.",
+    "period": "الفترة",
+    "openWorkspace": "فتح مساحة عمل الصنف"
   },
   "items": {
     "list": {
@@ -3198,8 +3200,9 @@
       "ok": "سليمة"
     },
     "movements": {
-      "analysis": "فتح تحليل الحركات",
-      "empty": "لا حركات ضمن نطاقك."
+      "analysis": "تحليل الحركات",
+      "empty": "لا حركات ضمن نطاقك.",
+      "recent": "الحركات الأخيرة"
     },
     "suppliers": {
       "supplier": "المورد",
