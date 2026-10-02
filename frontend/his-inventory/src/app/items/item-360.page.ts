@@ -35,8 +35,8 @@ export type Item360Tab =
   | 'identification'
   | 'overview'
   | 'lots'
-  | 'movements'
-  | 'suppliers'
+  | 'history'
+  | 'purchasing'
   | 'documents';
 
 export const ITEM_360_TABS: readonly Item360Tab[] = [
@@ -44,10 +44,29 @@ export const ITEM_360_TABS: readonly Item360Tab[] = [
   'identification',
   'overview',
   'lots',
-  'movements',
-  'suppliers',
+  'history',
+  'purchasing',
   'documents',
 ];
+
+/**
+ * What a tab used to be called, for links written before it grew.
+ *
+ * `movements` became `history` when the movement analysis joined the timeline on it, and
+ * `suppliers` became `purchasing` when the reorder point, the pack size, the unit conversions and
+ * the par levels joined the supplier list. Old `?tab=` links are out in bookmarks, in pasted
+ * handover notes and in the two reports that deep-link here, and silently dropping them to the
+ * default tab is the kind of breakage nobody reports.
+ */
+const ITEM_360_TAB_ALIASES: Readonly<Record<string, Item360Tab>> = {
+  movements: 'history',
+  suppliers: 'purchasing',
+};
+
+/** Resolves an alias to the tab it became, leaving anything else for `parseWorkspaceTab` to judge. */
+export function resolveTabAlias(value: string | null): string | null {
+  return value === null ? null : ITEM_360_TAB_ALIASES[value] ?? value;
+}
 
 /** Days of cover read against the supplier's lead time: the same judgement the replenishment page makes. */
 export function coverTone(status: StockCoverStatus): StatTileTone {
@@ -88,7 +107,7 @@ export function movementLabelKey(type: string): string {
 
 /** The tab from a `?tab=` value, defaulting to the overview for anything unknown. */
 export function parseTab(value: string | null): Item360Tab {
-  return parseWorkspaceTab(value, ITEM_360_TABS, 'overview');
+  return parseWorkspaceTab(resolveTabAlias(value), ITEM_360_TABS, 'overview');
 }
 
 /**
@@ -361,13 +380,13 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
                 last 50 movements from the /360 payload the page already holds; the analysis below it
                 is a second read, so it only happens once this tab has been opened.
               -->
-              <ng-template hisInventoryWorkspaceTab="movements">
+              <ng-template hisInventoryWorkspaceTab="history">
                 <section class="item-360__panel" aria-labelledby="item-360-recent-movements">
                   <h2 class="inventory-section-title" id="item-360-recent-movements">
                     {{ 'item360.movements.recent' | translate }}
                   </h2>
                   @if (data.movements.length) {
-                    <gl-timeline [entries]="movementEntries()" [ariaLabel]="'item360.tabs.movements' | translate" />
+                    <gl-timeline [entries]="movementEntries()" [ariaLabel]="'item360.movements.recent' | translate" />
                   } @else {
                     <p class="item-360__muted">{{ 'item360.movements.empty' | translate }}</p>
                   }
@@ -388,7 +407,7 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
                 between, and who sells it. The supplier rows come from the /360 payload the page
                 already holds; the conversions are the tab's own lazy read.
               -->
-              <ng-template hisInventoryWorkspaceTab="suppliers">
+              <ng-template hisInventoryWorkspaceTab="purchasing">
                 <his-inventory-item-purchasing-tab
                   [itemRecord]="data.item"
                   [suppliers]="data.suppliers"
@@ -482,7 +501,9 @@ export class Item360Page {
       // wins over both, and a `?lot=` beats everything.
       const fallback = parseTab((this.route.snapshot.data?.['defaultTab'] as string | undefined) ?? null);
       this.tab.set(
-        lot ? 'lots' : parseWorkspaceTab(this.route.snapshot.queryParamMap.get('tab'), ITEM_360_TABS, fallback),
+        lot
+          ? 'lots'
+          : parseWorkspaceTab(resolveTabAlias(this.route.snapshot.queryParamMap.get('tab')), ITEM_360_TABS, fallback),
       );
       this.load();
     });

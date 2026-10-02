@@ -159,8 +159,8 @@ describe('Item360Page rendering', () => {
       'item360.tabs.identification',
       'item360.tabs.overview',
       'item360.tabs.lots',
-      'item360.tabs.movements',
-      'item360.tabs.suppliers',
+      'item360.tabs.history',
+      'item360.tabs.purchasing',
       'item360.tabs.documents',
     ]);
   });
@@ -199,7 +199,7 @@ describe('Item360Page rendering', () => {
 
   it('shows the movement analysis in the History tab', () => {
     // It is a second read, so it must not happen until this tab is the one on screen.
-    const fixture = create({ tab: 'movements' });
+    const fixture = create({ tab: 'history' });
 
     expect(fixture.nativeElement.querySelector('his-inventory-item-movement-analysis')).not.toBeNull();
     expect(ledger.getItemMovementAnalysis).toHaveBeenCalledWith('item-1', 12);
@@ -208,7 +208,7 @@ describe('Item360Page rendering', () => {
   it('leaves the analysis out for someone without inventory:reports:read', () => {
     // The route is guarded on inventory:items:read; the query behind the analysis needs its own
     // permission, so rendering it regardless would turn a consolidated tab into a guaranteed 403.
-    const fixture = create({ tab: 'movements' }, (code) => code !== 'inventory:reports:read');
+    const fixture = create({ tab: 'history' }, (code) => code !== 'inventory:reports:read');
 
     expect(fixture.nativeElement.querySelector('his-inventory-item-movement-analysis')).toBeNull();
     expect(ledger.getItemMovementAnalysis).not.toHaveBeenCalled();

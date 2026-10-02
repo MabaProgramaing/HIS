@@ -3160,8 +3160,8 @@
       "identification": "Identification",
       "overview": "Overview",
       "lots": "Lots",
-      "movements": "Movements",
-      "suppliers": "Suppliers",
+      "history": "History",
+      "purchasing": "Purchasing",
       "documents": "Documents"
     },
     "balances": {

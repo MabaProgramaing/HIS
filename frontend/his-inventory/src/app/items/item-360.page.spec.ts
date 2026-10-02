@@ -124,17 +124,28 @@ describe('Item360Page', () => {
     expect(withLot.highlightLot()).toBe('LOT-4471');
 
     TestBed.resetTestingModule();
-    expect(create({ tab: 'suppliers' }).tab()).toBe('suppliers');
+    expect(create({ tab: 'purchasing' }).tab()).toBe('purchasing');
     expect(parseTab('nonsense')).toBe('overview');
+  });
+
+  it('still honours the names the two renamed tabs used to have', () => {
+    // ?tab=movements and ?tab=suppliers are out in bookmarks and handover notes. Falling back to
+    // the overview instead would look like the link simply opening the item, which nobody reports.
+    expect(parseTab('movements')).toBe('history');
+    expect(parseTab('suppliers')).toBe('purchasing');
+
+    expect(create({ tab: 'movements' }).tab()).toBe('history');
+    TestBed.resetTestingModule();
+    expect(create({ tab: 'suppliers' }).tab()).toBe('purchasing');
   });
 
   it('changes tab without writing the URL itself -- the workspace shell owns ?tab=', () => {
     const page = create();
     const navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-    page.selectTab('movements');
+    page.selectTab('history');
 
-    expect(page.tab()).toBe('movements');
+    expect(page.tab()).toBe('history');
     // The shell writes ?tab= from its own effect so a KPI tile, a cross-link and the tab strip
     // cannot each decide differently, and so the tab read out of the URL on load is not written
     // straight back. Pinned in inventory-workspace.component.spec.ts.
@@ -149,8 +160,8 @@ describe('Item360Page', () => {
       'identification',
       'overview',
       'lots',
-      'movements',
-      'suppliers',
+      'history',
+      'purchasing',
       'documents',
     ]);
     expect(page.workspaceTabs.map((t) => t.labelKey)).toEqual([
@@ -158,8 +169,8 @@ describe('Item360Page', () => {
       'item360.tabs.identification',
       'item360.tabs.overview',
       'item360.tabs.lots',
-      'item360.tabs.movements',
-      'item360.tabs.suppliers',
+      'item360.tabs.history',
+      'item360.tabs.purchasing',
       'item360.tabs.documents',
     ]);
   });
