@@ -1,0 +1,33 @@
+// Glyphs the Al-Rahma Figma draws that PrimeIcons does not have. Each is an SVG mask in a .pi
+// element's ::before slot, so it sizes with font-size and paints with currentcolor exactly like any
+// PrimeIcons glyph -- <i class="pi gl-pi-pill"></i> next to <i class="pi pi-home"></i>.
+
+@mixin mask-icon($svg) {
+  content: '';
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  background: currentcolor;
+  mask: url($svg) center / contain no-repeat;
+}
+
+// Pill (Lucide "pill", ISC): the medication areas.
+.pi.gl-pi-pill::before {
+  @include mask-icon(
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 20.5a4.95 4.95 0 0 1-7-7l10-10a4.95 4.95 0 0 1 7 7z'/%3E%3Cpath d='m8.5 8.5 7 7'/%3E%3C/svg%3E"
+  );
+}
+
+// Shield with a padlock: Security & Sessions.
+.pi.gl-pi-security::before {
+  @include mask-icon(
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2.5 4.5 5.5v5.8c0 4.6 3.1 8.7 7.5 10.2 4.4-1.5 7.5-5.6 7.5-10.2V5.5z'/%3E%3Crect x='8.8' y='11' width='6.4' height='5' rx='1'/%3E%3Cpath d='M10.3 11V9.6a1.7 1.7 0 0 1 3.4 0V11'/%3E%3C/svg%3E"
+  );
+}
+
+// Shield with a person: Admin.
+.pi.gl-pi-admin::before {
+  @include mask-icon(
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2.5 4.5 5.5v5.8c0 4.6 3.1 8.7 7.5 10.2 4.4-1.5 7.5-5.6 7.5-10.2V5.5z'/%3E%3Ccircle cx='12' cy='9.6' r='2.3'/%3E%3Cpath d='M8.2 16.4a4.1 4.1 0 0 1 7.6 0'/%3E%3C/svg%3E"
+  );
+}

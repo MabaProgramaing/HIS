@@ -50,6 +50,8 @@ export class UserCardComponent {
   readonly variant = input<'card' | 'compact'>('card');
   /** Where "Security & sessions" lives: the shell's own route, or the shell's URL from a module app. */
   readonly securityUrl = input('/security');
+  /** Adds an English/Arabic switch to the account menu, for chrome whose top bar has none. */
+  readonly languageSwitch = input(false);
 
   protected readonly authService = inject(AuthService);
   private readonly profileService = inject(CurrentProfileService);
@@ -66,6 +68,17 @@ export class UserCardComponent {
   );
 
   protected readonly menuItems = computed<MenuItem[]>(() => [
+    // The language switch rides in the account menu where the top bar has no room for it (the
+    // shell's Figma top bar draws only the theme switch, the bell and the user).
+    ...(this.languageSwitch()
+      ? [
+          {
+            label: this.languageService.language() === 'ar' ? 'English' : 'العربية',
+            icon: 'pi pi-language',
+            command: () => this.languageService.toggle(),
+          },
+        ]
+      : []),
     {
       // The user's profile is their account page -- password, passkeys, MFA and sessions -- so the
       // card is the one place to reach it, rather than a separate "Profile" link in every module menu.

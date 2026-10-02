@@ -1,6 +1,143 @@
 @use '../../his-shared/src/lib/ui/styles/tokens.scss';
+@use '../../his-shared/src/lib/ui/styles/icons.scss';
 
 html, body {
   margin: 0;
   padding: 0;
+}
+
+// Launcher module card (Figma "Launcher"): white, 5px radius, the 50px tinted icon, a 16px title
+// with a round chevron at the end, a 12px description and the users line at the foot. Global
+// rather than in the page's component styles only to keep that file under its size budget.
+.lcard {
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr) 24px;
+  grid-template-areas:
+    'icon title go'
+    '. text .'
+    'users users users';
+  column-gap: 12px;
+  align-items: center;
+  min-height: 170px;
+  padding: 12px 16px 16px 12px;
+  border-radius: 5px;
+  background: var(--gl-color-surface);
+  color: var(--gl-color-text);
+  font-family: var(--gl-font-family);
+  text-decoration: none;
+  transition:
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+
+  gl-module-icon {
+    grid-area: icon;
+  }
+
+  &:hover {
+    box-shadow: 0 6px 16px rgb(15 23 42 / 0.08);
+    transform: translateY(-1px);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: 2px;
+  }
+}
+
+.lcard__title {
+  grid-area: title;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.lcard__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border-radius: 50px;
+  background: var(--gl-color-success-bg);
+  color: var(--gl-color-success-fg);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 21px;
+
+  .pi {
+    font-size: 12px;
+  }
+}
+
+.lcard__go {
+  grid-area: go;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--gl-color-accent-light) 50%, transparent);
+  color: var(--gl-color-accent-strong);
+  font-size: 11px;
+
+  [dir='rtl'] & .pi {
+    transform: scaleX(-1);
+  }
+}
+
+.lcard__description {
+  grid-area: text;
+  align-self: start;
+  max-width: 220px;
+  margin-top: 4px;
+  color: var(--gl-color-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 22px;
+}
+
+.lcard__users {
+  grid-area: users;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: end;
+  color: var(--gl-color-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+
+}
+
+.lcard__users-icon {
+  width: 20px;
+  height: 20px;
+  color: var(--gl-color-accent-strong);
+}
+
+// List view: one row per module, the description beside the title instead of under it. Qualified
+// by .launcher so it outranks the page's own (attribute-scoped) grid columns.
+.launcher .launcher__modules.launcher__modules--list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+
+  .lcard {
+    grid-template-columns: 50px minmax(0, 260px) minmax(0, 1fr) auto 24px;
+    grid-template-areas: 'icon title text users go';
+    min-height: 0;
+    padding: 12px 16px;
+  }
+
+  .lcard__description {
+    align-self: center;
+    max-width: none;
+    margin: 0;
+  }
+
+  .lcard__users {
+    align-self: center;
+  }
 }
