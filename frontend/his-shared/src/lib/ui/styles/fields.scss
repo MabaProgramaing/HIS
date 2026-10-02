@@ -1,0 +1,50 @@
+// The Figma field (see the "Form fields" tokens in tokens.scss), for everything the PrimeNG preset
+// cannot reach through tokens: height and type size. Aura has no token for either -- an input's
+// height falls out of its padding and font size, and its font size is fixed at 1rem -- so they are
+// set here, once, for every app (tokens.scss pulls this file in, and every app loads tokens.scss).
+//
+// PrimeNG injects its own styles unlayered after the app's, so each rule is prefixed with :root to
+// outrank Aura's single-class selectors without !important -- and goes no higher than that, so a
+// page that deliberately sizes a field (the pharmacy handheld screens' 3.25rem touch targets) still
+// wins with its own two-class rule. The -sm/-lg size variants keep PrimeNG's own sizing: a page that
+// asks for a small input still gets one; :where() keeps that exclusion from adding specificity.
+
+:root {
+  // Text inputs, and the inputs inside autocomplete, date picker, input number and password.
+  .p-inputtext:where(:not(.p-inputtext-sm, .p-inputtext-lg)) {
+    min-height: var(--gl-field-height);
+    font-size: var(--gl-field-font-size);
+  }
+
+  // Select-like controls draw their own box around a label element: the box takes the height and
+  // centres the label, which otherwise sits at the top of the taller box.
+  .p-select,
+  .p-multiselect,
+  .p-treeselect,
+  .p-cascadeselect,
+  .p-autocomplete-input-multiple {
+    min-height: var(--gl-field-height);
+    align-items: center;
+    font-size: var(--gl-field-font-size);
+  }
+
+  .p-select-label,
+  .p-multiselect-label,
+  .p-treeselect-label,
+  .p-cascadeselect-label {
+    font-size: var(--gl-field-font-size);
+  }
+
+  .p-textarea {
+    min-height: var(--gl-field-textarea-min-height);
+    font-size: var(--gl-field-font-size);
+  }
+
+  // Options in the dropdown panels read at the same size as the field that opened them.
+  .p-select-option,
+  .p-multiselect-option,
+  .p-autocomplete-option,
+  .p-listbox-option {
+    font-size: var(--gl-field-font-size);
+  }
+}

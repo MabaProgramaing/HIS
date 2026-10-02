@@ -4,10 +4,17 @@ namespace GreenLand.Domain.Tests.Entities.Billing;
 
 public class PurchaseInvoiceTests
 {
-    private static PurchaseInvoice CreateDraft(decimal amount = 100m) =>
+    private static PurchaseInvoice CreateHeader(Guid? taxAccountId = null) =>
         PurchaseInvoice.Create(
             id => $"PINV-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(), DateOnly.FromDateTime(DateTime.UtcNow),
-            Guid.NewGuid(), Guid.NewGuid(), amount);
+            Guid.NewGuid(), Guid.NewGuid(), taxAccountId);
+
+    private static PurchaseInvoice CreateDraft(decimal amount = 100m)
+    {
+        var invoice = CreateHeader();
+        invoice.SetLines([new InvoiceLineDraft(null, "Gauze", 1m, amount)]);
+        return invoice;
+    }
 
     [Fact]
     public void Create_StartsInDraftStatus()
@@ -19,10 +26,55 @@ public class PurchaseInvoiceTests
     }
 
     [Fact]
-    public void Create_WithZeroAmount_Throws()
+    public void MarkPosted_WithNoLines_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            PurchaseInvoice.Create(id => $"PINV-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(), DateOnly.FromDateTime(DateTime.UtcNow), Guid.NewGuid(), Guid.NewGuid(), 0m));
+        var invoice = CreateHeader();
+
+        Assert.Throws<InvalidOperationException>(() => invoice.MarkPosted(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void SetLines_SeveralLines_TotalsAreTheSumOfTheLines()
+    {
+        var invoice = CreateHeader(taxAccountId: Guid.NewGuid());
+
+        invoice.SetLines(
+        [
+            new InvoiceLineDraft(null, "Gauze", 10m, 12m)
+            {
+                DiscountType = InvoiceDiscountType.FixedAmount, DiscountValue = 20m, Tax = InvoiceLineTax.ForCode(Guid.NewGuid(), 15m),
+            },
+            new InvoiceLineDraft(null, "Courier", 1m, 30m),
+        ]);
+
+        Assert.Equal(150m, invoice.Subtotal);
+        Assert.Equal(20m, invoice.DiscountTotal);
+        Assert.Equal(130m, invoice.NetTotal);
+        Assert.Equal(15m, invoice.TaxTotal);
+        Assert.Equal(145m, invoice.Amount);
+        Assert.Equal(145m, invoice.Balance);
+    }
+
+    [Fact]
+    public void SetLines_WithoutExpenseAccount_UsesTheInvoiceDefault()
+    {
+        var invoice = CreateHeader();
+        var otherExpense = Guid.NewGuid();
+
+        var lines = invoice.SetLines(
+            [new InvoiceLineDraft(null, "Gauze", 1m, 10m), new InvoiceLineDraft(null, "Courier", 1m, 10m) { AccountId = otherExpense }]);
+
+        Assert.Equal(invoice.ExpenseAccountId, lines[0].ExpenseAccountId);
+        Assert.Equal(otherExpense, lines[1].ExpenseAccountId);
+    }
+
+    [Fact]
+    public void SetLines_TaxedLineWithoutTaxAccount_Throws()
+    {
+        var invoice = CreateHeader();
+
+        Assert.Throws<InvalidOperationException>(() =>
+            invoice.SetLines([new InvoiceLineDraft(null, "Gauze", 1m, 10m) { Tax = InvoiceLineTax.ForCode(Guid.NewGuid(), 15m) }]));
     }
 
     [Fact]
@@ -269,6 +321,31 @@ public class PurchaseInvoiceTests
     }
 
     [Fact]
+    public void LinkToGoodsReceipt_RepointsEveryLineIncludingOnesWithTheirOwnExpenseAccount()
+    {
+        var invoice = CreateHeader();
+        invoice.SetLines(
+            [new InvoiceLineDraft(null, "Gauze", 1m, 10m), new InvoiceLineDraft(null, "Syringes", 1m, 10m) { AccountId = Guid.NewGuid() }]);
+        var grniAccountId = Guid.NewGuid();
+
+        invoice.LinkToGoodsReceipt(Guid.NewGuid(), grniAccountId);
+
+        Assert.All(invoice.Lines, l => Assert.Equal(grniAccountId, l.ExpenseAccountId));
+    }
+
+    [Fact]
+    public void SetLines_AfterLinkingToGoodsReceipt_AlwaysDebitsGrni()
+    {
+        var invoice = CreateHeader();
+        var grniAccountId = Guid.NewGuid();
+        invoice.LinkToGoodsReceipt(Guid.NewGuid(), grniAccountId);
+
+        var line = invoice.SetLines([new InvoiceLineDraft(null, "Gauze", 1m, 10m) { AccountId = Guid.NewGuid() }])[0];
+
+        Assert.Equal(grniAccountId, line.ExpenseAccountId);
+    }
+
+    [Fact]
     public void LinkToGoodsReceipt_AlreadyPostedInvoice_Throws()
     {
         var invoice = CreateDraft();
@@ -291,5 +368,63 @@ public class PurchaseInvoiceTests
         var invoice = CreateDraft();
 
         Assert.Throws<ArgumentException>(() => invoice.LinkToGoodsReceipt(Guid.NewGuid(), Guid.Empty));
+    }
+
+    [Fact]
+    public void OverrideMatch_LinkedDraft_RecordsReasonWhoAndWhen()
+    {
+        var invoice = CreateDraft();
+        invoice.LinkToGoodsReceipt(Guid.NewGuid(), Guid.NewGuid());
+        var at = new DateTimeOffset(2026, 9, 21, 10, 0, 0, TimeSpan.Zero);
+
+        invoice.OverrideMatch("  short shipment, credit agreed  ", "manager", at);
+
+        Assert.True(invoice.IsMatchOverridden);
+        Assert.Equal("short shipment, credit agreed", invoice.MatchOverrideReason);
+        Assert.Equal("manager", invoice.MatchOverriddenBy);
+        Assert.Equal(at, invoice.MatchOverriddenAt);
+    }
+
+    [Fact]
+    public void OverrideMatch_NotLinked_Throws()
+    {
+        var invoice = CreateDraft();
+
+        Assert.Throws<InvalidOperationException>(() => invoice.OverrideMatch("reason", "manager", DateTimeOffset.UtcNow));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void OverrideMatch_WithoutAReason_Throws(string reason)
+    {
+        var invoice = CreateDraft();
+        invoice.LinkToGoodsReceipt(Guid.NewGuid(), Guid.NewGuid());
+
+        Assert.Throws<ArgumentException>(() => invoice.OverrideMatch(reason, "manager", DateTimeOffset.UtcNow));
+    }
+
+    [Fact]
+    public void OverrideMatch_AlreadyPosted_Throws()
+    {
+        var invoice = CreateDraft();
+        invoice.LinkToGoodsReceipt(Guid.NewGuid(), Guid.NewGuid());
+        invoice.MarkPosted(Guid.NewGuid());
+
+        Assert.Throws<InvalidOperationException>(() => invoice.OverrideMatch("reason", "manager", DateTimeOffset.UtcNow));
+    }
+
+    [Fact]
+    public void LinkToGoodsReceipt_ADifferentReceipt_ClearsAnEarlierOverride()
+    {
+        var invoice = CreateDraft();
+        invoice.LinkToGoodsReceipt(Guid.NewGuid(), Guid.NewGuid());
+        invoice.OverrideMatch("reason", "manager", DateTimeOffset.UtcNow);
+
+        invoice.LinkToGoodsReceipt(Guid.NewGuid(), Guid.NewGuid());
+
+        Assert.False(invoice.IsMatchOverridden);
+        Assert.Null(invoice.MatchOverrideReason);
+        Assert.Null(invoice.MatchOverriddenBy);
     }
 }

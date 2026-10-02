@@ -13,36 +13,22 @@ public sealed class GetTaxReconciliationQueryHandler(IApplicationDbContext dbCon
 {
     public async Task<Result<TaxReconciliationDto>> Handle(GetTaxReconciliationQuery request, CancellationToken cancellationToken)
     {
+        // A transaction whose entry was reversed (a voided invoice) is no longer a live tax event: its
+        // entry and the reversal net to zero on the GL side, so it must drop out of the subledger too.
+        // Materialized and aggregated in memory, the same pattern every other reporting handler here
+        // follows (see GetArReconciliationQueryHandler's own remarks).
         var transactions = await dbContext.TaxTransactions.AsNoTracking()
-            .Select(t => new { t.JournalEntryId, t.Direction, t.TaxAmount })
+            .Join(dbContext.JournalEntries.AsNoTracking(), t => t.JournalEntryId, e => e.Id, (t, e) => new { t.TaxAccountId, t.Direction, t.TaxAmount, e.Status })
+            .Where(t => t.Status != JournalEntryStatus.Reversed)
             .ToListAsync(cancellationToken);
-
-        var journalEntryIds = transactions.Select(t => t.JournalEntryId).Distinct().ToList();
-
-        // Materialize the lines and aggregate in memory rather than a GroupBy translated to SQL --
-        // the same materialize-then-aggregate pattern every other reporting handler this session
-        // already follows (see GetArReconciliationQueryHandler's own remarks).
-        var taxJournalEntryLines = await dbContext.JournalEntryLines.AsNoTracking()
-            .Where(l => journalEntryIds.Contains(l.JournalEntryId))
-            .ToListAsync(cancellationToken);
-
-        var linesByEntry = taxJournalEntryLines.GroupBy(l => l.JournalEntryId).ToDictionary(g => g.Key, g => g.ToList());
 
         var subledgerByAccount = new Dictionary<Guid, decimal>();
 
         foreach (var transaction in transactions)
         {
-            var entryLines = linesByEntry[transaction.JournalEntryId];
-
-            // Each tax transaction's Journal Entry has exactly two lines (spec §39 -- Output posts
-            // Dr Offset/Cr TaxAccount, Input posts Dr TaxAccount/Cr Offset); the tax account is
-            // whichever side matches that transaction's own Direction.
-            var taxLine = transaction.Direction == TaxDirection.Output
-                ? entryLines.First(l => l.CreditAmount > 0)
-                : entryLines.First(l => l.DebitAmount > 0);
-
-            var netContribution = taxLine.DebitAmount - taxLine.CreditAmount;
-            subledgerByAccount[taxLine.AccountId] = subledgerByAccount.GetValueOrDefault(taxLine.AccountId) + netContribution;
+            // Output tax is a liability (credit balance), input tax an asset (debit balance).
+            var netContribution = transaction.Direction == TaxDirection.Output ? -transaction.TaxAmount : transaction.TaxAmount;
+            subledgerByAccount[transaction.TaxAccountId] = subledgerByAccount.GetValueOrDefault(transaction.TaxAccountId) + netContribution;
         }
 
         var accountIds = subledgerByAccount.Keys.ToList();

@@ -17,4 +17,5 @@ public sealed record CustomerPaymentDto(
     decimal RemainingCredit,
     Guid JournalEntryId,
     string Status,
-    IReadOnlyList<CustomerPaymentAllocationDto> Allocations);
+    IReadOnlyList<CustomerPaymentAllocationDto> Allocations,
+    string? PaymentReference);

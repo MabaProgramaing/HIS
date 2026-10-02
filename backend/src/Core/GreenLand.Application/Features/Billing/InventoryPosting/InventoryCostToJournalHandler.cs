@@ -2,7 +2,7 @@ using System.Globalization;
 using GreenLand.Application.Common.Integration;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Features.Billing.JournalEntries.Commands.CreateJournalEntry;
-using GreenLand.Application.Features.Billing.JournalEntries.Commands.CreateSystemJournalEntry;
+using GreenLand.Application.Features.Billing.JournalEntries.Commands.PostSystemJournalEntry;
 using GreenLand.Application.Features.Inventory.Integration;
 using GreenLand.Domain.Entities.Billing;
 using GreenLand.Domain.Entities.Inventory;
@@ -51,8 +51,9 @@ namespace GreenLand.Application.Features.Billing.InventoryPosting;
 /// triggering request's scope — so the posting was authorized as the person who moved the stock. <b>No
 /// seeded role holds any <c>billing:</c> permission</b>, so every costed movement raised by a storekeeper,
 /// a receiving inspector or an inventory controller was refused at the ledger door and logged as a rejected
-/// posting. It now sends <c>CreateSystemJournalEntryCommand</c>, which carries no permission because no
-/// person initiates it; the finance endpoint keeps its own.
+/// posting. It now sends <see cref="PostSystemJournalEntryCommand"/>, which carries no permission because
+/// no person initiates it; the finance endpoint keeps its own. That command also <b>posts</b> the entry: a
+/// Draft here would be absent from every report, which counts Posted entries only.
 /// </para>
 ///
 /// <para>
@@ -70,7 +71,10 @@ public sealed class InventoryCostToJournalHandler(
     ILogger<InventoryCostToJournalHandler> logger)
     : INotificationHandler<IntegrationEventNotification>
 {
-    private const string Source = "inventory";
+    /// <summary>The inbox source this handler records its processed events under.</summary>
+    public const string InboxSource = "inventory";
+
+    private const string Source = InboxSource;
 
     public async Task Handle(IntegrationEventNotification notification, CancellationToken cancellationToken)
     {
@@ -126,7 +130,7 @@ public sealed class InventoryCostToJournalHandler(
         if (amount <= 0)
         {
             // A zero-valued movement is real — stock with no recorded cost — but there is no entry to
-            // make. Mark it processed so it does not come round again on every dispatcher sweep.
+            // make. Mark it processed so a replay does not keep revisiting it.
             await MarkDoneAsync(messageId, message.EventType, cancellationToken);
             return;
         }
@@ -144,7 +148,7 @@ public sealed class InventoryCostToJournalHandler(
         {
             // HIS-182: this line used to end "?? \"USD\"", which is exactly the hardcoded code the comment
             // above rejects. It was dead as well as self-contradictory -- the fallback fires only when no
-            // base currency is configured, and CreateSystemJournalEntryCommandHandler refuses that state
+            // base currency is configured, and JournalEntryBuilder refuses that state
             // twice over (JournalEntry.InvalidCurrency if USD is not in the chart, JournalEntry.NoBaseCurrency
             // for the condition itself). Refusing here instead, with the same named reason its six sibling
             // handlers use, because "finance has not set up the chart of currencies yet" is a configuration
@@ -156,9 +160,9 @@ public sealed class InventoryCostToJournalHandler(
             return;
         }
 
-        var description = $"Inventory {movement.Direction.ToString().ToLowerInvariant()}: item {movement.ItemId}";
+        var description = $"Inventory {Describe(movement)}: item {movement.ItemId}";
 
-        // CreateSystemJournalEntryCommand, not CreateJournalEntryCommand, and this is the whole of HIS-182.
+        // PostSystemJournalEntryCommand, not CreateJournalEntryCommand, and this is the whole of HIS-182.
         // The in-process publisher re-raises the event inside the triggering request's scope, so the command
         // sent from here runs AS WHOEVER MOVED THE STOCK -- and the permission-gated one demands
         // "billing:journal-entries:write", which no seeded role holds. A storekeeper's costed movement was
@@ -166,23 +170,23 @@ public sealed class InventoryCostToJournalHandler(
         // either: the dispatcher is a BackgroundService with no HttpContext, so authorization refused every
         // retry as unauthenticated, forever.
         //
-        // CreatedByUserId is left null on purpose: nobody drafted this entry, and JournalEntry's own doc
+        // No drafter is recorded on purpose: nobody drafted this entry, and JournalEntry's own doc
         // comment says null is the right answer for a system-derived one. Recording the storekeeper as the
         // maker would be worse than recording nobody, because maker-checker would then be comparing an
         // approver against a person who never made a decision.
         var result = await sender.Send(
-            new CreateSystemJournalEntryCommand(
+            new PostSystemJournalEntryCommand(
                 period.Id,
                 entryDate,
                 description,
+                InventoryPostingSource.SourceType,
+                message.EventId,
                 [
                     new CreateJournalEntryLineInput(
                         accounts.Value.DebitAccountId, amount, 0m, currencyCode, description),
                     new CreateJournalEntryLineInput(
                         accounts.Value.CreditAccountId, 0m, amount, currencyCode, description),
-                ],
-                SourceType: InventoryPostingSource.SourceType,
-                SourceId: message.EventId),
+                ]),
             cancellationToken);
 
         // Already posted, so this is a re-drive of an event whose entry committed and whose inbox row did
@@ -193,7 +197,7 @@ public sealed class InventoryCostToJournalHandler(
         // This MUST come before the failure path below. That path deliberately does not mark, so a genuine
         // rejection stays re-drivable; a duplicate taking it would be re-driven forever, refused forever,
         // and never marked.
-        if (result.IsFailure && result.FirstError.Code == CreateSystemJournalEntryCommandHandler.DuplicateSourceReferenceErrorCode)
+        if (result.IsFailure && result.FirstError.Code == JournalEntryBuilder.DuplicateSourceReferenceErrorCode)
         {
             logger.LogInformation(
                 "Inventory event {EventId} was already journalled; marking it processed rather than posting again.",
@@ -232,7 +236,12 @@ public sealed class InventoryCostToJournalHandler(
 
     /// <summary>
     /// Which two accounts the movement touches. Stock on hand is always one side; what sits opposite
-    /// depends on why the value moved.
+    /// depends on why the value moved, which direction alone cannot say -- an outbound movement may
+    /// be consumption, a write-off, a count loss, a receipt being taken back, or merely one leg of an
+    /// internal transfer that changes nothing in the ledger.
+    ///
+    /// A movement with no transaction type (an event raised before it was carried) is treated as the
+    /// plain case for its direction, exactly as before.
     /// </summary>
     private async Task<(Guid DebitAccountId, Guid CreditAccountId)?> ResolveAccountsAsync(
         Movement movement, Guid? facilityId, CancellationToken cancellationToken)
@@ -255,21 +264,93 @@ public sealed class InventoryCostToJournalHandler(
 
             case InventoryCostDirection.Issued:
             {
-                var expense = await AccountForAsync(
-                    InventoryPostingPurpose.ConsumptionExpense, facilityId, cancellationToken);
+                if (movement.ReasonCode is InventoryReasonCodes.GoodsReceiptVoid or InventoryReasonCodes.SupplierReturn)
+                {
+                    // Stock going back out undoes the accrual its receipt created: the liability to
+                    // the supplier falls with it. It is not consumption, and never an expense.
+                    var grni = await AccountForAsync(
+                        InventoryPostingPurpose.GoodsReceivedNotInvoiced, facilityId, cancellationToken);
+
+                    return grni is null ? null : (grni.Value, asset.Value);
+                }
+
+                if (movement.TransactionType is InventoryTransactionType.TransferOut
+                    or InventoryTransactionType.TransferInTransitOut)
+                {
+                    // Value that is only changing warehouse. Its receiving leg posts nothing, so
+                    // posting this one would strand an expense with no matching asset coming back.
+                    return null;
+                }
+
+                if (movement.ReasonCode == InventoryReasonCodes.SalesDelivery)
+                {
+                    // Goods sold to a customer: Dr Cost of Goods Sold / Cr Inventory (spec §26).
+                    var costOfSales = await CostOfSalesAccountAsync(facilityId, cancellationToken);
+
+                    return costOfSales is null ? null : (costOfSales.Value, asset.Value);
+                }
+
+                var purpose = movement.TransactionType switch
+                {
+                    InventoryTransactionType.DisposalOut => InventoryPostingPurpose.WriteOffExpense,
+                    InventoryTransactionType.NegativeAdjustment => InventoryPostingPurpose.AdjustmentVariance,
+                    _ => InventoryPostingPurpose.ConsumptionExpense,
+                };
+
+                var expense = await AccountForAsync(purpose, facilityId, cancellationToken);
 
                 return expense is null ? null : (expense.Value, asset.Value);
             }
 
             case InventoryCostDirection.Absorbed:
-                // The receiving leg of an internal move. Value already in stock is only changing
-                // location, so the general ledger has nothing to say about it.
-                return null;
+            {
+                // Goods a customer sent back (or a voided delivery) come back at the cost they shipped at,
+                // taking that cost back out of the cost of sales the delivery charged it to.
+                if (movement.ReasonCode is InventoryReasonCodes.SalesReturn or InventoryReasonCodes.SalesDeliveryVoid)
+                {
+                    var costOfSales = await CostOfSalesAccountAsync(facilityId, cancellationToken);
+
+                    return costOfSales is null ? null : (asset.Value, costOfSales.Value);
+                }
+
+                // Mostly the receiving leg of an internal move, where the general ledger has nothing
+                // to say. A count gain is the exception: stock appeared that the books did not have.
+                if (movement.TransactionType != InventoryTransactionType.PositiveAdjustment)
+                    return null;
+
+                var variance = await AccountForAsync(
+                    InventoryPostingPurpose.AdjustmentVariance, facilityId, cancellationToken);
+
+                return variance is null ? null : (asset.Value, variance.Value);
+            }
 
             default:
                 return null;
         }
     }
+
+    /// <summary>What the movement was, in words a ledger reader can use -- "issued" alone would
+    /// describe a receipt void or a write-off just as well as consumption.</summary>
+    private static string Describe(Movement movement) => movement.Direction switch
+    {
+        InventoryCostDirection.Received => "received",
+        InventoryCostDirection.Issued when movement.ReasonCode == InventoryReasonCodes.GoodsReceiptVoid => "receipt reversed",
+        InventoryCostDirection.Issued when movement.ReasonCode == InventoryReasonCodes.SupplierReturn => "returned to supplier",
+        InventoryCostDirection.Issued when movement.TransactionType == InventoryTransactionType.DisposalOut => "written off",
+        InventoryCostDirection.Issued when movement.TransactionType == InventoryTransactionType.NegativeAdjustment => "count loss",
+        InventoryCostDirection.Issued when movement.ReasonCode == InventoryReasonCodes.SalesDelivery => "sold",
+        InventoryCostDirection.Issued => "issued",
+        InventoryCostDirection.Absorbed when movement.TransactionType == InventoryTransactionType.PositiveAdjustment => "count gain",
+        InventoryCostDirection.Absorbed when movement.ReasonCode == InventoryReasonCodes.SalesReturn => "returned by customer",
+        InventoryCostDirection.Absorbed when movement.ReasonCode == InventoryReasonCodes.SalesDeliveryVoid => "delivery voided",
+        _ => movement.Direction.ToString().ToLowerInvariant(),
+    };
+
+    /// <summary>The Cost of Goods Sold account where one is mapped, otherwise Consumption Expense -- so a chart with no
+    /// COGS mapping keeps booking deliveries exactly as it did before the purpose existed.</summary>
+    private async Task<Guid?> CostOfSalesAccountAsync(Guid? facilityId, CancellationToken cancellationToken) =>
+        await AccountForAsync(InventoryPostingPurpose.CostOfGoodsSold, facilityId, cancellationToken)
+        ?? await AccountForAsync(InventoryPostingPurpose.ConsumptionExpense, facilityId, cancellationToken);
 
     /// <summary>A facility mapping wins over the central fallback, which is the row with no facility.</summary>
     private async Task<Guid?> AccountForAsync(
@@ -287,6 +368,16 @@ public sealed class InventoryCostToJournalHandler(
 
         return candidates.FirstOrDefault(m => m.FacilityId == null)?.AccountId;
     }
+
+    /// <summary>
+    /// Whether the event says enough to be booked correctly. Anything that is not a receipt needs its
+    /// transaction type, because direction alone cannot tell consumption from a write-off, a count loss,
+    /// a receipt being taken back or an internal transfer -- and booking the wrong one is worse than
+    /// booking nothing. Events raised before the type was carried cannot be classified.
+    /// </summary>
+    public static bool CarriesEnoughToClassify(IntegrationEvent message) =>
+        TryReadMovement(message, out var movement)
+        && (movement.Direction == InventoryCostDirection.Received || movement.TransactionType is not null);
 
     private static bool TryReadMovement(IntegrationEvent message, out Movement movement)
     {
@@ -306,6 +397,13 @@ public sealed class InventoryCostToJournalHandler(
 
         message.Payload.TryGetValue("warehouseId", out var warehouseText);
         message.Payload.TryGetValue("currencyCode", out var currency);
+        message.Payload.TryGetValue("reasonCode", out var reasonCode);
+
+        InventoryTransactionType? transactionType =
+            message.Payload.TryGetValue("transactionType", out var typeText)
+            && Enum.TryParse<InventoryTransactionType>(typeText, out var parsedType)
+                ? parsedType
+                : null;
 
         movement = new Movement(
             message.AggregateId,
@@ -313,7 +411,9 @@ public sealed class InventoryCostToJournalHandler(
             quantity,
             unitCost,
             string.IsNullOrWhiteSpace(currency) ? null : currency,
-            direction);
+            direction,
+            transactionType,
+            string.IsNullOrWhiteSpace(reasonCode) ? null : reasonCode);
 
         return true;
     }
@@ -332,5 +432,7 @@ public sealed class InventoryCostToJournalHandler(
         decimal Quantity,
         decimal UnitCost,
         string? CurrencyCode,
-        InventoryCostDirection Direction);
+        InventoryCostDirection Direction,
+        InventoryTransactionType? TransactionType,
+        string? ReasonCode);
 }

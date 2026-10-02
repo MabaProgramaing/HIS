@@ -57,7 +57,7 @@ public class GetApReconciliationQueryHandlerTests : IDisposable
         });
 
         var supplier = Supplier.Create("SUP1", "Acme Supplies", null, 30);
-        var invoice = PurchaseInvoice.Create(id => $"PINV-{id:N}", supplier.Id, _fiscalPeriodId, new DateOnly(2026, 1, 10), _payableId, _expenseId, 300m);
+        var invoice = TestInvoices.Purchase(id => $"PINV-{id:N}", supplier.Id, _fiscalPeriodId, new DateOnly(2026, 1, 10), _payableId, _expenseId, 300m);
         invoice.MarkPosted(invoiceEntry.Id);
         invoice.ApplyPayment(120m);
 
@@ -92,7 +92,7 @@ public class GetApReconciliationQueryHandlerTests : IDisposable
         });
 
         var supplier = Supplier.Create("SUP1", "Acme Supplies", null, 30);
-        var invoice = PurchaseInvoice.Create(id => $"PINV-{id:N}", supplier.Id, _fiscalPeriodId, new DateOnly(2026, 1, 10), _payableId, _expenseId, 300m);
+        var invoice = TestInvoices.Purchase(id => $"PINV-{id:N}", supplier.Id, _fiscalPeriodId, new DateOnly(2026, 1, 10), _payableId, _expenseId, 300m);
         invoice.MarkPosted(invoiceEntry.Id);
 
         var manualEntry = PostEntry(e =>

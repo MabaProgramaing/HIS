@@ -17,6 +17,12 @@ public class DistributionFlowTests : IDisposable
     private readonly SqliteInMemoryFixture _fixture = new();
     private readonly FakeDateTimeProvider _clock = new();
 
+    // Expiry dates relative to today, never fixed ones: the suggestion skips lots that have expired,
+    // so a hard-coded 2026-10-01 lot stopped being suggested on that very day and three tests went red.
+    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+    private static readonly DateOnly SoonExpiry = Today.AddYears(1);
+    private static readonly DateOnly LaterExpiry = Today.AddYears(2);
+
     private readonly Guid _itemId;
     private readonly Guid _mainWarehouseId;
     private readonly Guid _wardWarehouseId;

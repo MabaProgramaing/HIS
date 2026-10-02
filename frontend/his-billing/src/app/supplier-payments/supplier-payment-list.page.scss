@@ -55,6 +55,12 @@
   margin-left: 0.15em;
 }
 
+.spay-page__hint {
+  font-size: var(--gl-font-size-xs, 0.75rem);
+  font-weight: 400;
+  color: var(--gl-color-text-muted);
+}
+
 .spay-page__form-actions {
   @include layout.form-actions;
   justify-content: space-between;

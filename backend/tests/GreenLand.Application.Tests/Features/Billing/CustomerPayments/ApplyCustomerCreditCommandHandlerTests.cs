@@ -28,11 +28,11 @@ public class ApplyCustomerCreditCommandHandlerTests : IDisposable
         var cash = Account.Create("1010", "Cash", AccountType.Asset, isPostingAccount: true);
         var advanceAccount = Account.Create("2200", "Customer Advances", AccountType.Liability, isPostingAccount: true);
 
-        var invoice = SalesInvoice.Create(
+        var invoice = TestInvoices.Sales(
             id => $"INV-{id:N}", customer.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 15), receivable.Id, revenue.Id, 500m);
         invoice.MarkPosted(Guid.NewGuid());
 
-        var otherCustomerInvoice = SalesInvoice.Create(
+        var otherCustomerInvoice = TestInvoices.Sales(
             id => $"INV-{id:N}", otherCustomer.Id, fiscalPeriod.Id, new DateOnly(2026, 1, 15), receivable.Id, revenue.Id, 500m);
         otherCustomerInvoice.MarkPosted(Guid.NewGuid());
 
@@ -125,7 +125,7 @@ public class ApplyCustomerCreditCommandHandlerTests : IDisposable
     {
         // The invoice's own balance (50) is smaller than the payment's remaining credit (300),
         // so this exercises the invoice-balance guard specifically, not the credit guard.
-        var smallInvoice = SalesInvoice.Create(
+        var smallInvoice = TestInvoices.Sales(
             id => $"INV-{id:N}", _customerId, _fiscalPeriodId, new DateOnly(2026, 1, 15), _receivableAccountId, _receivableAccountId, 50m);
         smallInvoice.MarkPosted(Guid.NewGuid());
         _fixture.DbContext.SalesInvoices.Add(smallInvoice);

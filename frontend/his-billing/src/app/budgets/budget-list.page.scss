@@ -76,3 +76,30 @@
   color: var(--gl-color-danger);
   font-weight: 600;
 }
+
+.bud-page__actions-col {
+  @include layout.actions-col;
+}
+
+.bud-page__hint {
+  font-size: var(--gl-font-size-xs, 0.75rem);
+  font-weight: 400;
+  color: var(--gl-color-text-muted);
+  margin-inline-start: var(--gl-space-2);
+
+  &--block {
+    display: block;
+    margin: 0 0 var(--gl-space-3);
+  }
+}
+
+.bud-page__inline-amount {
+  width: 8rem;
+  text-align: right;
+}
+
+.bud-page__dialog-note {
+  margin: 0 0 var(--gl-space-3);
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}

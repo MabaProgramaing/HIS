@@ -27,7 +27,8 @@ public class ImportBankStatementLinesCommandHandlerTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
     }
 
-    private ImportBankStatementLinesCommandHandler CreateHandler() => new(_fixture.DbContext, _fixture.UnitOfWork, new CsvBankStatementParser());
+    private ImportBankStatementLinesCommandHandler CreateHandler() =>
+        new(_fixture.DbContext, _fixture.UnitOfWork, [new CsvBankStatementParser(), new ExcelBankStatementParser()]);
 
     [Fact]
     public async Task Handle_ValidCsvWithMultipleRows_ImportsEveryLine()
@@ -66,6 +67,32 @@ public class ImportBankStatementLinesCommandHandlerTests : IDisposable
 
         Assert.True(result.IsFailure);
         Assert.Equal("BankStatementImport.NotFound", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Handle_ExcelFormat_IsRoutedToTheExcelParser_NotTheDefaultCsvOne()
+    {
+        using var workbook = new ClosedXML.Excel.XLWorkbook();
+        var worksheet = workbook.Worksheets.Add("Statement");
+        worksheet.Cell(1, 1).Value = "Date"; worksheet.Cell(1, 2).Value = "Description"; worksheet.Cell(1, 3).Value = "Amount";
+        worksheet.Cell(2, 1).Value = new DateTime(2026, 1, 15); worksheet.Cell(2, 2).Value = "Deposit"; worksheet.Cell(2, 3).Value = 500.00m;
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        var content = Convert.ToBase64String(stream.ToArray());
+
+        var result = await CreateHandler().Handle(new ImportBankStatementLinesCommand(_reconciliationId, content, "Excel"), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, result.Value);
+    }
+
+    [Fact]
+    public async Task Handle_UnknownFormat_FailsWithoutAttemptingToParse()
+    {
+        var result = await CreateHandler().Handle(new ImportBankStatementLinesCommand(_reconciliationId, "irrelevant", "OFX"), CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("BankStatementImport.UnknownFormat", result.FirstError.Code);
     }
 
     public void Dispose() => _fixture.Dispose();

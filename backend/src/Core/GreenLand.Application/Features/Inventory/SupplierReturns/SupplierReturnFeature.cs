@@ -264,7 +264,7 @@ public sealed class CompleteSupplierReturnCommandHandler(
                 line.Quantity,
                 locationId: line.LocationId,
                 referenceNumber: supplierReturn.Number,
-                reasonCode: "SUPPLIER_RETURN",
+                reasonCode: InventoryReasonCodes.SupplierReturn,
                 lotNumber: line.LotNumber,
                 stockLotId: line.StockLotId,
                 stockSerialId: line.StockSerialId,

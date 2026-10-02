@@ -251,7 +251,7 @@ public sealed class CreateGoodsReceiptCommandHandler(
             if (receiptLine.UnitCost is { } unitCost and > 0)
             {
                 await InventoryCostProjector.ReceiveAsync(
-                    dbContext, transaction, unitCost, purchaseOrder.Currency ?? "JOD", cancellationToken);
+                    dbContext, transaction, unitCost, purchaseOrder.Currency ?? "JOD", cancellationToken, receiptLine.Id);
             }
         }
 

@@ -215,5 +215,50 @@ public sealed class BudgetControlBehaviorTests : IDisposable
         Assert.True(result.IsSuccess);
     }
 
+    /// <summary>Department represents the other two spec §51 scopes added alongside Cost Center
+    /// (Branch, Project) -- same grouping-key mechanism in <c>BudgetControlCheck</c>, so this one
+    /// case is coverage of the mechanism itself, not a business scenario worth repeating three times.</summary>
+    [Fact]
+    public async Task Handle_DepartmentScopedBudget_OnlyControlsEntriesTaggedWithThatDepartment()
+    {
+        var department = Department.Create("SUPPORT", "Support");
+        _fixture.DbContext.Departments.Add(department);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var budget = Budget.Create("DEPT-OPEX-2026", "Support Department Expenses 2026", _fixture.DbContext.FiscalPeriods.First(p => p.Id == _januaryId).FiscalYearId);
+        budget.AddLine(_expenseAccountId, null, _januaryId, 1000m, departmentId: department.Id);
+        _fixture.DbContext.Budgets.Add(budget);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        // Untagged spend is a different (unbudgeted) key entirely -- passes through however large.
+        var untaggedEntry = JournalEntry.Create(id => $"JE-{id:N}", _januaryId, new DateOnly(2026, 1, 15));
+        untaggedEntry.AddLine(JournalEntryLine.Create(_expenseAccountId, 5000m, 0m, "USD", 1m, 5000m, 0m));
+        untaggedEntry.AddLine(JournalEntryLine.Create(_cashAccountId, 0m, 5000m, "USD", 1m, 0m, 5000m));
+        untaggedEntry.SubmitForApproval();
+        untaggedEntry.Approve();
+        _fixture.DbContext.JournalEntries.Add(untaggedEntry);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var untaggedResult = await CreateBehavior().Handle(new PostJournalEntryCommand(untaggedEntry.Id), SpyNext(Result.Success()).Next, CancellationToken.None);
+        Assert.True(untaggedResult.IsSuccess);
+
+        // Tagged with the same department, over the 1000 budgeted -- blocked.
+        var taggedEntry = JournalEntry.Create(id => $"JE-{id:N}", _januaryId, new DateOnly(2026, 1, 16));
+        taggedEntry.AddLine(JournalEntryLine.Create(_expenseAccountId, 1200m, 0m, "USD", 1m, 1200m, 0m, departmentId: department.Id));
+        taggedEntry.AddLine(JournalEntryLine.Create(_cashAccountId, 0m, 1200m, "USD", 1m, 0m, 1200m));
+        taggedEntry.SubmitForApproval();
+        taggedEntry.Approve();
+        _fixture.DbContext.JournalEntries.Add(taggedEntry);
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var taggedResult = await CreateBehavior().Handle(new PostJournalEntryCommand(taggedEntry.Id), SpyNext(Result.Success()).Next, CancellationToken.None);
+        Assert.True(taggedResult.IsFailure);
+        Assert.Equal("JournalEntry.BudgetExceeded", taggedResult.FirstError.Code);
+    }
+
     public void Dispose() => _fixture.Dispose();
 }

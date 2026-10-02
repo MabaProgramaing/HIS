@@ -17,7 +17,11 @@ public sealed record CreateFixedAssetCommand(
     decimal AcquisitionCost,
     decimal ResidualValue,
     int UsefulLifeMonths,
-    DateOnly DepreciationStartDate)
+    DateOnly DepreciationStartDate,
+    GreenLand.Domain.Entities.Billing.DepreciationMethod DepreciationMethod = GreenLand.Domain.Entities.Billing.DepreciationMethod.StraightLine,
+    decimal? TotalExpectedUnits = null,
+    Guid? AssetCategoryId = null,
+    Guid? AssetClassId = null)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:fixed-assets:write";

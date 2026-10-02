@@ -34,27 +34,105 @@ jobs:
     name: Build images
     runs-on: self-hosted
     timeout-minutes: 45
+    outputs:
+      api: ${{ steps.changes.outputs.api }}
+      frontend: ${{ steps.changes.outputs.frontend }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Full history: the change check below diffs against whatever commit the running image was
+          # built from, which can be any number of pushes back.
+          fetch-depth: 0
+
+      # Rebuild only the image whose source changed. Each image carries the commit it was built from
+      # (the revision label set below), so the diff is against what production actually runs rather
+      # than against the previous push -- a deploy that failed half-way, or a push that only touched
+      # the other half, cannot leave an image stale. No label, an unknown commit, or a change to this
+      # workflow or the compose file rebuilds both: when in doubt, build.
+      - name: Decide which images to build
+        id: changes
+        run: |
+          changed() {
+            image="$1"; shift
+            rev="$(docker image inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image" 2>/dev/null || true)"
+            if [ -z "$rev" ] || ! git cat-file -e "${rev}^{commit}" 2>/dev/null; then
+              echo true
+            elif git diff --quiet "$rev" HEAD -- "$@" .github/workflows/deploy.yml docker-compose.yml; then
+              echo false
+            else
+              echo true
+            fi
+          }
+          api="$(changed greenland-his-api:latest backend)"
+          frontend="$(changed greenland-his-frontend:latest frontend)"
+          echo "api=$api" >> "$GITHUB_OUTPUT"
+          echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
+          echo "::notice::build api=$api frontend=$frontend"
 
       - name: Substitute staging domain in frontend source
         working-directory: frontend
         run: grep -rl 'his.greenland.com' --include=environment.ts . | xargs -r sed -i "s#his.greenland.com#${{ env.PUBLIC_HOST }}#g"
 
-      # A self-hosted runner keeps its build cache between deploys; dangling layers from every
-      # previous compile are disk the box does not have to spare, and BuildKit's cache metadata is
-      # memory it does not have to spare either.
-      - name: Reclaim build cache on the box
-        run: docker builder prune -f
+      # A self-hosted runner keeps its build cache between deploys. A full `docker builder prune -f`
+      # here used to delete all of it before every build, so every deploy restored, installed and
+      # compiled from nothing (run 213: npm ci 127 s, all eight Angular apps 437 s, nothing CACHED).
+      # Now the cache is capped instead of emptied: BuildKit drops the least recently used entries
+      # until the build cache fits the budget, which keeps the layers and cache mounts (npm, NuGet,
+      # Nx) that the next deploy reuses and still bounds the disk they take. --reserved-space is the
+      # flag's current name and --keep-storage its older one; if neither is accepted, the old full
+      # prune runs so disk use is never left unbounded.
+      - name: Cap the build cache on the box
+        run: |
+          docker builder prune -f --reserved-space 8GB 2>/dev/null \
+            || docker builder prune -f --keep-storage 8GB 2>/dev/null \
+            || docker builder prune -f
 
       # Tags must match what `docker compose up` in APP_DIR (project name greenland-his)
       # resolves for services api/frontend, so up -d finds the images without building.
       # The publish step prints its peak resident set ("Maximum resident set size") - that figure
       # is the box's real headroom; see README "Deploying".
-      - name: Build images
+      # The revision label is what the change check above reads on the next deploy. An image that is
+      # not rebuilt keeps its tag, and `docker compose up` below recreates only the service whose
+      # image changed, so the other one keeps running untouched.
+      - name: Build the API image
+        if: steps.changes.outputs.api == 'true'
+        run: >-
+          docker build -t greenland-his-api:latest
+          --label org.opencontainers.image.revision=${{ github.sha }}
+          -f backend/src/Presentation/GreenLand.API/Dockerfile backend
+
+      - name: Build the frontend image
+        if: steps.changes.outputs.frontend == 'true'
+        run: >-
+          docker build -t greenland-his-frontend:latest
+          --label org.opencontainers.image.revision=${{ github.sha }}
+          frontend
+
+      # Moved here from CI's images job, which no longer runs on main because it built these same
+      # two images a second time. With no connection string the API has to stop on its own with the
+      # configuration error, not hang and not serve. Program.cs logs the fatal and returns normally,
+      # so the exit code is 0 either way and the log line is the check.
+      - name: Smoke · the API image refuses to start without configuration
+        if: steps.changes.outputs.api == 'true'
         run: |
-          docker build -t greenland-his-api:latest -f backend/src/Presentation/GreenLand.API/Dockerfile backend
-          docker build -t greenland-his-frontend:latest frontend
+          docker rm -f api-smoke >/dev/null 2>&1 || true
+          docker run -d --name api-smoke -e ASPNETCORE_ENVIRONMENT=Production greenland-his-api:latest >/dev/null
+          running() { docker inspect -f '{{.State.Running}}' api-smoke 2>/dev/null || echo unknown; }
+          for i in $(seq 1 30); do
+            [ "$(running)" = "false" ] && break
+            sleep 2
+          done
+          docker logs api-smoke 2>&1 | tail -20
+          ok=true
+          if [ "$(running)" != "false" ]; then
+            echo "::error::the API kept running for 60 s with no connection string"
+            ok=false
+          elif ! docker logs api-smoke 2>&1 | grep -q "failed to start"; then
+            echo "::error::the API stopped, but not with the startup-validation fatal"
+            ok=false
+          fi
+          docker rm -f api-smoke >/dev/null 2>&1 || true
+          $ok
 
   deploy:
     name: Deploy to maba-prod
@@ -193,35 +271,74 @@ jobs:
               docker compose exec -T postgres psql -tAq -U greenland -d greenland_his \
                 -c "select exists(select 1 from \"__EFMigrationsHistory\" where \"MigrationId\" >= '$1')" 2>/dev/null || echo "f"
             }
+            # The target id is DERIVED from the link's own adopt script and is deliberately NOT
+            # written here (HIS-243). Two of the five literals this file used to carry were wrong:
+            # they were copied from the Baseline3 line with only the trailing name edited, so links 4
+            # and 5 compared against 20260922175616 instead of 20260923204326 and 20260925083141.
+            # Every production database was already past that timestamp, so both links printed
+            # "SKIP: already at or past", neither adopt script ran, and the Baseline5 history row was
+            # never inserted. The API's boot-time Migrate() then found 20260925083141_Baseline5
+            # pending, ran it against a schema that already had every table, and crash-looped on
+            # 42P07 relation "Accounts" already exists. Nothing in the build, the tests, or this
+            # log's own error lines pointed at a wrong string literal -- which is why the id now has
+            # exactly one home.
+            #
+            # The anchor is the `baseline` constant each adopt script declares, which is the id that
+            # script INSERTs into __EFMigrationsHistory. It is not "the only id in the file" and not
+            # "the last one": every adopt script also names the id it RETIRES (last_retired /
+            # last_legacy, the bound of its DELETE), and adopt-baseline-4.sql names Baseline3 in a
+            # comment on top of that, so either of those rules would pick a wrong id or find two.
+            # Zero or many is a hard failure rather than a warning, because an empty target is worse
+            # than a wrong one: reached() would compare against '', which every row satisfies, and
+            # every link would be skipped. WorkflowRunnerGuardTests holds this file and the adopt
+            # scripts to the same anchor, so the two cannot be changed apart.
+            baseline_target() {
+              adopt="$1"
+              ids="$(sed -n "s/^[[:space:]]*baseline[[:space:]][[:space:]]*constant[[:space:]][[:space:]]*text[[:space:]]*:=[[:space:]]*'\([^']*\)'.*/\1/p" "${adopt}")"
+              found=0
+              for id in ${ids}; do found=$((found+1)); done
+              if [ "${found}" -ne 1 ]; then
+                echo "FAILED: ${adopt} declares ${found} baseline ids, expected exactly 1: ${ids}" >&2
+                return 1
+              fi
+              printf '%s' "${ids}"
+            }
             run_link() {
-              target="$1"; shift
+              # Exactly two scripts, in this order: the previous link's idempotent catch-up, then this
+              # link's adopt script. Stated rather than looped, so a third argument is refused instead
+              # of silently dropped.
+              if [ "$#" -ne 2 ]; then
+                echo "FAILED: run_link needs <idempotent.sql> <adopt.sql>, got $#: $*" >&2
+                exit 1
+              fi
+              idempotent="$1"; adopt="$2"
+              target="$(baseline_target "${adopt}")" || exit 1
               if [ "$(reached "${target}")" = "t" ]; then
-                echo "SKIP: already at or past ${target}"
+                echo "SKIP: already at or past ${target} (${adopt})"
               else
-                for script in "$@"; do
-                  apply "${script}"
-                done
+                apply "${idempotent}"
+                apply "${adopt}"
               fi
             }
 
             # Link 1 (HIS-060): the 188 legacy migrations -> Baseline.
-            run_link "20260920173243_Baseline" deploy/migrate-legacy-idempotent.sql deploy/adopt-baseline.sql
+            run_link deploy/migrate-legacy-idempotent.sql deploy/adopt-baseline.sql
             # Link 2 (HIS-134): Baseline + Phase 15's 29 -> Baseline2.
-            run_link "20260922012142_Baseline2" deploy/migrate-baseline-1-idempotent.sql deploy/adopt-baseline-2.sql
+            run_link deploy/migrate-baseline-1-idempotent.sql deploy/adopt-baseline-2.sql
             # Link 3 (HIS-141): Baseline2 + Phase 16's 11 -> Baseline3.
 
-            run_link "20260922175616_Baseline3" deploy/migrate-baseline-2-idempotent.sql deploy/adopt-baseline-3.sql
+            run_link deploy/migrate-baseline-2-idempotent.sql deploy/adopt-baseline-3.sql
 
             # Link 4 (HIS-173): Baseline3, the 7 after it, and one dated BEFORE it -> Baseline4.
             # That last one is why this link also fixed a defect: 20260913234330 sorted ahead of
             # Baseline3, so on an empty database EF ran it first against a schema that did not exist
             # yet and no fresh database could be built at all.
-            run_link "20260923204326_Baseline4" deploy/migrate-baseline-3-idempotent.sql deploy/adopt-baseline-4.sql
+            run_link deploy/migrate-baseline-3-idempotent.sql deploy/adopt-baseline-4.sql
 
             # Link 5 (HIS-229): Baseline4 and the 6 after it -> Baseline5. The routine squash: no
             # schema change and no defect fixed, run because the folder had reached 75.9 % of the
             # compile budget and the next migration would have crossed the 500,000-line guard.
-            run_link "20260925083141_Baseline5" deploy/migrate-baseline-4-idempotent.sql deploy/adopt-baseline-5.sql
+            run_link deploy/migrate-baseline-4-idempotent.sql deploy/adopt-baseline-5.sql
             after_count="$(migration_count)"
             after_last="$(last_migration)"
             echo "MIGRATIONS AFTER: count=${after_count} last=${after_last:-none}"

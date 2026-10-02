@@ -13,7 +13,8 @@ public sealed record RecordSupplierPaymentCommand(
     DateOnly PaymentDate,
     Guid CashAccountId,
     string? Description,
-    IReadOnlyList<SupplierPaymentAllocationInput> Allocations)
+    IReadOnlyList<SupplierPaymentAllocationInput> Allocations,
+    string? PaymentReference = null)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:supplier-payments:write";

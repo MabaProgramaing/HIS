@@ -25,7 +25,7 @@ public class GetSalespersonPerformanceQueryHandlerTests : IDisposable
         var revenue = Account.Create("4000", "Sales Revenue", AccountType.Revenue, isPostingAccount: true);
         var salesperson = Salesperson.Create("SP1", "Jane Rep", null, 10m);
 
-        SalesInvoice CreateInvoice(decimal amount) => SalesInvoice.Create(
+        SalesInvoice CreateInvoice(decimal amount) => TestInvoices.Sales(
             id => $"INV-{id:N}", customer.Id, january.Id, new DateOnly(2026, 1, 15), receivable.Id, revenue.Id, amount);
 
         var draft = CreateInvoice(100m);
@@ -57,7 +57,7 @@ public class GetSalespersonPerformanceQueryHandlerTests : IDisposable
         var unattributed = CreateInvoice(9000m);
         unattributed.MarkPosted(Guid.NewGuid());
 
-        var differentPeriod = SalesInvoice.Create(
+        var differentPeriod = TestInvoices.Sales(
             id => $"INV-{id:N}", customer.Id, february.Id, new DateOnly(2026, 2, 15), receivable.Id, revenue.Id, 9000m);
         differentPeriod.AssignSalesperson(salesperson.Id);
         differentPeriod.MarkPosted(Guid.NewGuid());

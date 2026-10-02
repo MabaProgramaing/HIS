@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.Behaviors;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Domain.Entities.Billing;
@@ -56,6 +57,11 @@ public sealed class IssueOutgoingChequeCommandHandler(IApplicationDbContext dbCo
         {
             journalEntry.AddLine(JournalEntryLine.Create(request.OffsetAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m));
             journalEntry.AddLine(JournalEntryLine.Create(bankAccount.GlAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount));
+
+            // Budget Control (spec §54): this entry is built here, so the pipeline never sees it; without this a
+            // budgeted expense account could be overspent through this route.
+            if (await BudgetControlCheck.FindFirstViolationAsync(dbContext, journalEntry, cancellationToken) is { } budgetViolation)
+                return Result.Failure<Guid>(budgetViolation);
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();

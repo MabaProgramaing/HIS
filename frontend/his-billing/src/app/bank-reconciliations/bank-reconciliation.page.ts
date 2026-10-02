@@ -19,6 +19,19 @@ function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+/** The Excel import path's file bytes travel to the API as Base64 text, the same seam the backend's
+ * `IBankStatementParser` shares with plain-text CSV content. */
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  let binary = '';
+  const bytes = new Uint8Array(buffer);
+
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+
+  return btoa(binary);
+}
+
 @Component({
   selector: 'his-billing-bank-reconciliation-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -163,11 +176,11 @@ function today(): string {
           }
 
           @if (reconciliation()!.status === 'InProgress') {
-            <p-card header="Import Statement Lines from CSV">
-              <p class="brec-page__subtitle">Bulk-import lines from a CSV file (spec §35) -- expects a header row followed by <code>Date,Description,Amount,ReferenceNumber</code> rows (Date as YYYY-MM-DD, Amount signed from the bank's point of view, ReferenceNumber optional). All-or-nothing: if any row is invalid, nothing is imported.</p>
+            <p-card header="Import Statement Lines">
+              <p class="brec-page__subtitle">Bulk-import lines from a CSV or Excel (.xlsx) file (spec §35) -- expects a header row followed by <code>Date,Description,Amount,ReferenceNumber</code> columns (Date as YYYY-MM-DD or a real date cell, Amount signed from the bank's point of view, ReferenceNumber optional). All-or-nothing: if any row is invalid, nothing is imported.</p>
               <div class="brec-page__form-actions">
-                <input type="file" accept=".csv,text/csv" (change)="onCsvFileSelected($event)" />
-                <p-button [loading]="importing()" [disabled]="csvFile() === null" label="Import CSV" severity="secondary" (onClick)="importCsv()" />
+                <input type="file" accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" (change)="onImportFileSelected($event)" />
+                <p-button [loading]="importing()" [disabled]="importFile() === null" label="Import" severity="secondary" (onClick)="importStatementFile()" />
               </div>
             </p-card>
           }
@@ -284,7 +297,7 @@ export class BankReconciliationPage {
   protected readonly addingLine = signal(false);
   protected readonly completing = signal(false);
   protected readonly importing = signal(false);
-  protected readonly csvFile = signal<File | null>(null);
+  protected readonly importFile = signal<File | null>(null);
   private readonly pendingMatchSelections = signal<Record<string, string[]>>({});
 
   protected readonly createForm = this.formBuilder.nonNullable.group({
@@ -390,14 +403,14 @@ export class BankReconciliationPage {
       });
   }
 
-  protected onCsvFileSelected(event: Event): void {
+  protected onImportFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.csvFile.set(input.files?.item(0) ?? null);
+    this.importFile.set(input.files?.item(0) ?? null);
   }
 
-  protected importCsv(): void {
+  protected importStatementFile(): void {
     const reconciliation = this.reconciliation();
-    const file = this.csvFile();
+    const file = this.importFile();
 
     if (reconciliation === null || file === null) {
       return;
@@ -405,13 +418,15 @@ export class BankReconciliationPage {
 
     this.importing.set(true);
 
-    file
-      .text()
-      .then((csvContent) => {
-        this.reconciliationService.importStatementLines(reconciliation.id, csvContent, crypto.randomUUID()).subscribe({
+    const isExcel = file.name.toLowerCase().endsWith('.xlsx');
+    const read = isExcel ? file.arrayBuffer().then(arrayBufferToBase64) : file.text();
+
+    read
+      .then((content) => {
+        this.reconciliationService.importStatementLines(reconciliation.id, content, isExcel ? 'Excel' : 'CSV', crypto.randomUUID()).subscribe({
           next: (result) => {
             this.toastService.success(`Imported ${result.imported} statement line(s).`);
-            this.csvFile.set(null);
+            this.importFile.set(null);
             this.importing.set(false);
             this.loadReconciliation(reconciliation.id);
           },

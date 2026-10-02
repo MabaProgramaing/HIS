@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.SalesOrders;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -8,13 +9,15 @@ namespace GreenLand.Application.Features.Billing.SalesInvoices.Commands.VoidSale
 
 /// <summary>Voiding a Posted invoice reverses its Journal Entry (spec §158) rather than deleting
 /// or editing the invoice -- the reversal posts into the invoice's own fiscal period, on
-/// <see cref="VoidSalesInvoiceCommand.VoidDate"/>.</summary>
+/// <see cref="VoidSalesInvoiceCommand.VoidDate"/>. An invoice raised from a Sales Order hands its
+/// quantities back to the order, so the goods can be invoiced again.</summary>
 public sealed class VoidSalesInvoiceCommandHandler(IApplicationDbContext dbContext, IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<VoidSalesInvoiceCommand, Result>
 {
     public async Task<Result> Handle(VoidSalesInvoiceCommand request, CancellationToken cancellationToken)
     {
         var invoice = await dbContext.SalesInvoices
+            .Include(i => i.Lines)
             .FirstOrDefaultAsync(i => i.Id == request.Id, cancellationToken);
 
         if (invoice is null)
@@ -54,6 +57,7 @@ public sealed class VoidSalesInvoiceCommandHandler(IApplicationDbContext dbConte
 
             original.MarkReversed(reversal.Id);
             invoice.MarkVoided(reversal.Id);
+            await SalesOrderInvoicing.HandBackAsync(dbContext, invoice, cancellationToken);
         }
         catch (InvalidOperationException ex)
         {

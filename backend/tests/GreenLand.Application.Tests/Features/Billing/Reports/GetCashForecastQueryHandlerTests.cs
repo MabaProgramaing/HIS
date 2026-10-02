@@ -47,7 +47,9 @@ public class GetCashForecastQueryHandlerTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
     }
 
-    private GetCashForecastQueryHandler CreateHandler() => new(_fixture.DbContext, new FakeDateTimeProvider());
+    private readonly FakeCurrentUserService _user = new();
+
+    private GetCashForecastQueryHandler CreateHandler() => new(_fixture.DbContext, new FakeDateTimeProvider(), _user);
 
     private void PostEntry(DateOnly entryDate, Action<JournalEntry> addLines)
     {
@@ -85,17 +87,17 @@ public class GetCashForecastQueryHandlerTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
 
         // Receivable due 2026-01-25 (invoice date + 30) -- 7 days overdue by 2026-02-01 -> Overdue bucket.
-        var overdueReceivable = SalesInvoice.Create(id => $"INV-{id:N}", customer.Id, _januaryId, new DateOnly(2025, 12, 26), _receivableId, _revenueId, 500m);
+        var overdueReceivable = TestInvoices.Sales(id => $"INV-{id:N}", customer.Id, _januaryId, new DateOnly(2025, 12, 26), _receivableId, _revenueId, 500m);
         overdueReceivable.MarkPosted(Guid.NewGuid());
         // Receivable due 2026-02-15 -- 14 days out -> Due0To30 bucket.
-        var upcomingReceivable = SalesInvoice.Create(id => $"INV-{id:N}", customer.Id, _januaryId, new DateOnly(2026, 1, 16), _receivableId, _revenueId, 300m);
+        var upcomingReceivable = TestInvoices.Sales(id => $"INV-{id:N}", customer.Id, _januaryId, new DateOnly(2026, 1, 16), _receivableId, _revenueId, 300m);
         upcomingReceivable.MarkPosted(Guid.NewGuid());
 
         // Payable due 2026-01-20 -- overdue -> Overdue bucket.
-        var overduePayable = PurchaseInvoice.Create(id => $"PINV-{id:N}", supplier.Id, _januaryId, new DateOnly(2025, 12, 21), _payableId, _expenseId, 200m);
+        var overduePayable = TestInvoices.Purchase(id => $"PINV-{id:N}", supplier.Id, _januaryId, new DateOnly(2025, 12, 21), _payableId, _expenseId, 200m);
         overduePayable.MarkPosted(Guid.NewGuid());
         // Payable due 2026-02-20 -- 19 days out -> Due0To30 bucket.
-        var upcomingPayable = PurchaseInvoice.Create(id => $"PINV-{id:N}", supplier.Id, _januaryId, new DateOnly(2026, 1, 21), _payableId, _expenseId, 150m);
+        var upcomingPayable = TestInvoices.Purchase(id => $"PINV-{id:N}", supplier.Id, _januaryId, new DateOnly(2026, 1, 21), _payableId, _expenseId, 150m);
         upcomingPayable.MarkPosted(Guid.NewGuid());
 
         _fixture.DbContext.SalesInvoices.AddRange(overdueReceivable, upcomingReceivable);
@@ -126,9 +128,9 @@ public class GetCashForecastQueryHandlerTests : IDisposable
         Assert.Equal(450m, dto.NetCashFlow.Total); // 800 - 350
 
         // Projected after 30 days: 10000 + 300 (overdue net) + 150 (0-30 net) = 10450.
-        Assert.Equal(10450m, dto.Projected.After30Days);
-        Assert.Equal(10450m, dto.Projected.After60Days); // nothing due in 31-60
-        Assert.Equal(10450m, dto.Projected.After90Days); // nothing due in 61-90
+        Assert.Equal(10450m, dto.Projected!.After30Days);
+        Assert.Equal(10450m, dto.Projected!.After60Days); // nothing due in 31-60
+        Assert.Equal(10450m, dto.Projected!.After90Days); // nothing due in 61-90
     }
 
     [Fact]
@@ -139,7 +141,7 @@ public class GetCashForecastQueryHandlerTests : IDisposable
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var paidInvoice = SalesInvoice.Create(id => $"INV-{id:N}", customer.Id, _januaryId, new DateOnly(2026, 1, 1), _receivableId, _revenueId, 100m);
+        var paidInvoice = TestInvoices.Sales(id => $"INV-{id:N}", customer.Id, _januaryId, new DateOnly(2026, 1, 1), _receivableId, _revenueId, 100m);
         paidInvoice.MarkPosted(Guid.NewGuid());
         paidInvoice.ApplyPayment(100m);
 
@@ -152,6 +154,19 @@ public class GetCashForecastQueryHandlerTests : IDisposable
         Assert.True(result.IsSuccess);
         Assert.Equal(0m, result.Value.ScheduledReceipts.Total);
         Assert.Equal(0m, result.Value.CurrentCashPosition);
+        Assert.Empty(result.Value.BankPositions);
+    }
+
+    [Fact]
+    public async Task Handle_WithoutViewBankBalance_WithholdsBalancesButKeepsScheduledFlows()
+    {
+        _user.GrantedPermissions = ["billing:bank-accounts:read"];
+
+        var result = await CreateHandler().Handle(new GetCashForecastQuery(new DateOnly(2026, 2, 1)), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(result.Value.CurrentCashPosition);
+        Assert.Null(result.Value.Projected);
         Assert.Empty(result.Value.BankPositions);
     }
 

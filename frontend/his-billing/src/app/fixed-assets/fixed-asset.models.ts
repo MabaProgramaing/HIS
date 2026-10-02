@@ -5,6 +5,10 @@ export interface FixedAsset {
   serialNumber: string | null;
   costCenterId: string | null;
   costCenterCode: string | null;
+  assetCategoryId: string | null;
+  assetCategoryCode: string | null;
+  assetClassId: string | null;
+  assetClassCode: string | null;
   assetAccountId: string;
   assetAccountCode: string;
   accumulatedDepreciationAccountId: string;
@@ -24,7 +28,20 @@ export interface FixedAsset {
   netBookValue: number;
   splitFromFixedAssetId: string | null;
   mergedIntoFixedAssetId: string | null;
+  /** For units-of-production only: what the asset is expected to produce over its whole life. */
+  totalExpectedUnits: number | null;
+  /** What the next run would charge; null for units-of-production (it depends on the period use) and for disposed assets. */
+  nextDepreciationAmount: number | null;
 }
+
+export type DepreciationMethod = 'StraightLine' | 'DecliningBalance' | 'DoubleDecliningBalance' | 'UnitsOfProduction';
+
+export const DEPRECIATION_METHOD_OPTIONS: { value: DepreciationMethod; label: string }[] = [
+  { value: 'StraightLine', label: 'Straight-line' },
+  { value: 'DecliningBalance', label: 'Declining balance (150%)' },
+  { value: 'DoubleDecliningBalance', label: 'Double declining balance (200%)' },
+  { value: 'UnitsOfProduction', label: 'Units of production' },
+];
 
 export interface CreateFixedAssetRequest {
   code: string;
@@ -38,6 +55,10 @@ export interface CreateFixedAssetRequest {
   residualValue: number;
   usefulLifeMonths: number;
   depreciationStartDate: string;
+  depreciationMethod: DepreciationMethod;
+  totalExpectedUnits: number | null;
+  assetCategoryId: string | null;
+  assetClassId: string | null;
 }
 
 export interface DepreciationEntry {
@@ -46,11 +67,14 @@ export interface DepreciationEntry {
   periodEndDate: string;
   amount: number;
   journalEntryId: string;
+  units: number | null;
 }
 
 export interface RunDepreciationRequest {
   fiscalPeriodId: string;
   periodEndDate: string;
+  /** Required for a units-of-production asset: what it was used for in the period. */
+  unitsProduced?: number | null;
 }
 
 export interface DisposeFixedAssetRequest {

@@ -16,7 +16,7 @@
         "tsConfig": "his-workflow/tsconfig.app.json",
         "inlineStyleLanguage": "scss",
         "assets": [{ "glob": "**/*", "input": "his-workflow/public" }],
-        "styles": ["node_modules/primeicons/primeicons.css", "his-workflow/src/styles.scss"]
+        "styles": ["node_modules/@fontsource-variable/raleway/index.css", "node_modules/primeicons/primeicons.css", "his-workflow/src/styles.scss"]
       },
       "configurations": {
         "production": {

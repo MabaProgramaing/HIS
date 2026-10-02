@@ -5,8 +5,10 @@ namespace GreenLand.Application.Features.Billing.SalesInvoices.Commands.PostSale
 
 /// <summary>A distinct permission from <c>billing:sales-invoices:write</c> -- posting an invoice
 /// has a real GL impact, so drafting one and being able to post it are separate grants (maker-checker,
-/// spec §58), matching how Journal Entry approve/post is already separated from drafting.</summary>
-public sealed record PostSalesInvoiceCommand(Guid Id) : ICommand<Result>, IRequirePermission
+/// spec §58), matching how Journal Entry approve/post is already separated from drafting.
+/// <paramref name="OverrideCreditLimit"/> lets a holder of <c>billing:credit:override</c> post past the
+/// customer's credit limit (spec §13); the override is recorded.</summary>
+public sealed record PostSalesInvoiceCommand(Guid Id, bool OverrideCreditLimit = false) : ICommand<Result>, IRequirePermission
 {
     public string PermissionCode => "billing:sales-invoices:post";
 }

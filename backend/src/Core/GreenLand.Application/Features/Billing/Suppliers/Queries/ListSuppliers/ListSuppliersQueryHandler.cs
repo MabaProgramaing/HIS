@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Billing.Suppliers.DTOs;
+using GreenLand.Domain.Entities.Billing;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,11 +17,20 @@ public sealed class ListSuppliersQueryHandler(IApplicationDbContext dbContext)
         if (!request.IncludeInactive)
             query = query.Where(s => s.IsActive);
 
-        var suppliers = await query
-            .OrderBy(s => s.Code)
-            .Select(s => new SupplierDto(s.Id, s.Code, s.Name, s.Email, s.PaymentTermsDays, s.IsActive))
-            .ToListAsync(cancellationToken);
+        var suppliers = await query.OrderBy(s => s.Code).ToListAsync(cancellationToken);
 
-        return Result.Success<IReadOnlyList<SupplierDto>>(suppliers);
+        // What is owed to each supplier right now, so the screen can show it against the limit.
+        var openPayables = (await dbContext.PurchaseInvoices.AsNoTracking()
+                .Where(i => i.Status == PurchaseInvoiceStatus.Posted || i.Status == PurchaseInvoiceStatus.PartiallyPaid)
+                .Select(i => new { i.SupplierId, i.Amount, i.AmountPaid, i.AmountCredited })
+                .ToListAsync(cancellationToken))
+            .GroupBy(i => i.SupplierId)
+            .ToDictionary(g => g.Key, g => g.Sum(i => i.Amount - i.AmountPaid - i.AmountCredited));
+
+        return Result.Success<IReadOnlyList<SupplierDto>>(suppliers
+            .Select(s => new SupplierDto(
+                s.Id, s.Code, s.Name, s.Email, s.PaymentTermsDays, s.IsActive,
+                s.ProcurementStatus.ToString(), s.ProcurementStatusReason, s.PurchaseLimit, openPayables.GetValueOrDefault(s.Id)))
+            .ToList());
     }
 }

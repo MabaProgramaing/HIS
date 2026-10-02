@@ -1,0 +1,105 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/billing-page' as page;
+
+.disc-page {
+  @include page.shell;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.disc-page__header {
+  @include page.page-header;
+}
+
+.disc-page__subtitle {
+  @include page.page-subtitle;
+}
+
+.disc-page__empty {
+  @include page.empty-state;
+}
+
+.disc-page__form {
+  @include layout.form-stack;
+}
+
+.disc-page__row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--gl-space-3);
+  align-items: start;
+
+  @media (max-width: 1100px) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.disc-page__policy {
+  display: grid;
+  grid-template-columns: 8rem repeat(4, 1fr) max-content;
+  gap: var(--gl-space-3);
+  align-items: end;
+  padding-block: var(--gl-space-2);
+  border-bottom: 1px solid var(--gl-color-border);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  @media (max-width: 1100px) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.disc-page__policy-name {
+  font-weight: 600;
+  align-self: center;
+}
+
+.disc-page__form-actions {
+  @include layout.form-actions;
+}
+
+.disc-page__card-header {
+  @include layout.card-header;
+}
+
+.disc-page__card-title {
+  @include layout.card-title;
+}
+
+.disc-page__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+}
+
+.disc-page__code {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--gl-color-text-muted);
+}
+
+.disc-page__muted {
+  display: block;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.disc-page__rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+}

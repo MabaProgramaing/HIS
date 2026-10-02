@@ -65,6 +65,7 @@ public static class AuditEventTypes
     /// <summary>An inventory list exported as a file (<c>?format=csv</c>): the filtered, facility-scoped rows leaving the
     /// system in portable form, with the endpoint, the query string and the row count in the metadata.</summary>
     public const string InventoryExport = "inventory.export";
+    public const string BillingExport = "billing.export";
 }
 
 public static class AuditResults

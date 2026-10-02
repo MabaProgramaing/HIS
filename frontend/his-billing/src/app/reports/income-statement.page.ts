@@ -93,9 +93,13 @@ import { IncomeStatementService } from './income-statement.service';
               </table>
             </div>
 
-            <div class="is-page__net-income" [class.is-page__net-income--negative]="incomeStatement()!.netIncome < 0">
+            <div class="is-page__net-income" [class.is-page__net-income--negative]="(incomeStatement()!.netIncome ?? 0) < 0">
               <span>Net Income</span>
-              <span class="is-page__amount">{{ incomeStatement()!.netIncome | number: '1.2-2' }}</span>
+              @if (incomeStatement()!.netIncome === null) {
+                <span class="is-page__amount"><i class="pi pi-lock" aria-hidden="true"></i> Restricted</span>
+              } @else {
+                <span class="is-page__amount">{{ incomeStatement()!.netIncome | number: '1.2-2' }}</span>
+              }
             </div>
           </p-card>
         }

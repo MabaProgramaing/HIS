@@ -37,12 +37,17 @@ COPY src/Infrastructure/GreenLand.Identity/GreenLand.Identity.csproj src/Infrast
 COPY src/Infrastructure/GreenLand.Infrastructure/GreenLand.Infrastructure.csproj src/Infrastructure/GreenLand.Infrastructure/
 COPY src/Infrastructure/GreenLand.Persistence/GreenLand.Persistence.csproj src/Infrastructure/GreenLand.Persistence/
 COPY src/Presentation/GreenLand.API/GreenLand.API.csproj src/Presentation/GreenLand.API/
-RUN dotnet restore src/Presentation/GreenLand.API/GreenLand.API.csproj --disable-build-servers
+# The NuGet package folder is a BuildKit cache mount, so restore only downloads packages that
+# are new since the last deploy. The publish below must see the same folder, because it runs
+# --no-restore against the paths restore recorded in obj/.
+RUN --mount=type=cache,id=his-nuget,target=/root/.nuget/packages \
+    dotnet restore src/Presentation/GreenLand.API/GreenLand.API.csproj --disable-build-servers
 
 COPY src/ src/
 # One project at a time, in-process compiler, no parallel node fan-out: the six projects compile
 # sequentially inside a single MSBuild process instead of six csc instances racing for the same RAM.
-RUN /usr/bin/time -v dotnet publish src/Presentation/GreenLand.API/GreenLand.API.csproj \
+RUN --mount=type=cache,id=his-nuget,target=/root/.nuget/packages \
+    /usr/bin/time -v dotnet publish src/Presentation/GreenLand.API/GreenLand.API.csproj \
       -c Release -o /app/publish --no-restore \
       -maxcpucount:1 \
       -p:UseSharedCompilation=false \

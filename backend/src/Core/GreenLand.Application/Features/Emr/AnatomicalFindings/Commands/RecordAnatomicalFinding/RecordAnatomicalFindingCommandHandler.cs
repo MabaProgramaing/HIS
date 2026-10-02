@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Emr.ClinicalReference;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.ValueObjects;
 using MediatR;
@@ -39,6 +40,15 @@ public sealed class RecordAnatomicalFindingCommandHandler(IUnitOfWork unitOfWork
                 return Result.Failure<Guid>(Error.Validation("AnatomicalFinding.InvalidEncounter", "The specified encounter does not exist for this patient."));
         }
 
+        if (request.RangeOfMotionItemId is { } rangeOfMotionItemId)
+        {
+            var rangeOfMotion = await ClinicalReferenceResolver.ResolveCatalogItemNameAsync(
+                dbContext, rangeOfMotionItemId, "range-of-motion", cancellationToken);
+
+            if (rangeOfMotion.IsFailure)
+                return Result.Failure<Guid>(rangeOfMotion.Errors);
+        }
+
         var code = string.IsNullOrWhiteSpace(request.CodeSystem)
             ? null
             : ClinicalCode.Create(request.CodeSystem, request.Code!, request.CodeDisplay!);
@@ -60,7 +70,10 @@ public sealed class RecordAnatomicalFindingCommandHandler(IUnitOfWork unitOfWork
             code,
             request.OnsetDate,
             currentUser.UserId,
-            request.FindingTypeItemId);
+            request.FindingTypeItemId,
+            request.PainScore,
+            request.Swelling,
+            request.RangeOfMotionItemId);
 
         var repository = unitOfWork.Repository<AnatomicalFinding>();
         await repository.AddAsync(finding, cancellationToken);

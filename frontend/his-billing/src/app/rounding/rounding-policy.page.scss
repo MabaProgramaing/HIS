@@ -1,0 +1,31 @@
+@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
+@use '../shared/billing-page' as page;
+
+.rnd-page {
+  @include page.shell;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.rnd-page__header {
+  @include page.page-header;
+}
+
+.rnd-page__subtitle {
+  @include page.page-subtitle;
+}
+
+.rnd-page__hint {
+  color: var(--gl-color-text-muted);
+}
+
+.rnd-page__decimals {
+  width: 5rem;
+}
+
+.rnd-page__actions {
+  @include layout.form-actions;
+}

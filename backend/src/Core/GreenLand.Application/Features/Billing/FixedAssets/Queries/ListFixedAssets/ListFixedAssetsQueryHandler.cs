@@ -1,6 +1,7 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Billing.FixedAssets.DTOs;
+using GreenLand.Domain.Entities.Billing;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,6 +30,8 @@ public sealed class ListFixedAssetsQueryHandler(IApplicationDbContext dbContext)
             .Select(e => new { e.FixedAssetId, e.Amount })
             .ToListAsync(cancellationToken);
 
+        var periodsRunByAsset = entries.GroupBy(e => e.FixedAssetId).ToDictionary(g => g.Key, g => g.Count());
+
         var accumulatedByAsset = entries.GroupBy(e => e.FixedAssetId).ToDictionary(g => g.Key, g => g.Sum(e => e.Amount));
 
         var impairments = await dbContext.AssetImpairments.AsNoTracking()
@@ -42,6 +45,14 @@ public sealed class ListFixedAssetsQueryHandler(IApplicationDbContext dbContext)
         var costCentersById = await dbContext.BillingCostCenters.AsNoTracking()
             .Where(c => costCenterIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Code, cancellationToken);
 
+        var categoryIds = assets.Where(a => a.AssetCategoryId is not null).Select(a => a.AssetCategoryId!.Value).Distinct().ToList();
+        var categoriesById = await dbContext.AssetCategories.AsNoTracking()
+            .Where(c => categoryIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Code, cancellationToken);
+
+        var classIds = assets.Where(a => a.AssetClassId is not null).Select(a => a.AssetClassId!.Value).Distinct().ToList();
+        var classesById = await dbContext.AssetClasses.AsNoTracking()
+            .Where(c => classIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Code, cancellationToken);
+
         var dtos = assets.Select(a =>
         {
             var accumulated = accumulatedByAsset.GetValueOrDefault(a.Id);
@@ -49,13 +60,20 @@ public sealed class ListFixedAssetsQueryHandler(IApplicationDbContext dbContext)
             return new FixedAssetDto(
                 a.Id, a.Code, a.Name, a.SerialNumber,
                 a.CostCenterId, a.CostCenterId is { } costCenterId ? costCentersById[costCenterId] : null,
+                a.AssetCategoryId, a.AssetCategoryId is { } categoryId ? categoriesById[categoryId] : null,
+                a.AssetClassId, a.AssetClassId is { } classId ? classesById[classId] : null,
                 a.AssetAccountId, accountsById[a.AssetAccountId],
                 a.AccumulatedDepreciationAccountId, accountsById[a.AccumulatedDepreciationAccountId],
                 a.DepreciationExpenseAccountId, accountsById[a.DepreciationExpenseAccountId],
                 a.AcquisitionDate, a.AcquisitionCost, a.ResidualValue, a.UsefulLifeMonths,
                 a.DepreciationMethod.ToString(), a.DepreciationStartDate, a.Status.ToString(),
                 a.MonthlyDepreciationAmount, accumulated, impaired, a.AcquisitionCost - accumulated - impaired,
-                a.SplitFromFixedAssetId, a.MergedIntoFixedAssetId);
+                a.SplitFromFixedAssetId, a.MergedIntoFixedAssetId,
+                a.TotalExpectedUnits,
+                // What the next run would charge; unknowable for units-of-production, which depends on the period's use.
+                a.Status == FixedAssetStatus.Active && a.DepreciationMethod != DepreciationMethod.UnitsOfProduction
+                    ? DepreciationCalculator.Next(a, accumulated, impaired, periodsRunByAsset.GetValueOrDefault(a.Id)).Amount
+                    : null);
         }).ToList();
 
         return Result.Success<IReadOnlyList<FixedAssetDto>>(dtos);

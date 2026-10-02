@@ -1,0 +1,25 @@
+.landed-cost__charge {
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-sm);
+  padding: var(--gl-space-3);
+  margin: 0;
+  min-width: 0;
+
+  legend {
+    padding: 0 var(--gl-space-1);
+    font-weight: 600;
+    font-size: var(--gl-font-size-sm);
+  }
+}
+
+.landed-cost__checkbox {
+  flex-direction: row;
+  align-items: center;
+  align-self: end;
+}
+
+.landed-cost__error {
+  margin: var(--gl-space-2) 0 0;
+  color: var(--gl-color-danger);
+  font-size: var(--gl-font-size-sm);
+}

@@ -80,6 +80,11 @@ public class LinkPurchaseInvoiceToGoodsReceiptCommandHandlerTests : IDisposable
     private Guid CreateReference(decimal invoicedAmount = 500m)
     {
         var reference = PurchaseInvoiceReference.Create(_purchaseOrderId, "SUPINV-001", new DateOnly(2026, 1, 20), 10m, invoicedAmount);
+
+        // Posting a linked invoice now requires a clean three-way match; this is what a receipt that
+        // reconciles with its invoice looks like (10 units accepted, worth exactly what was invoiced).
+        reference.ApplyMatch(10m, invoicedAmount);
+
         _fixture.DbContext.PurchaseInvoiceReferences.Add(reference);
         _fixture.DbContext.SaveChanges();
         _fixture.DbContext.ChangeTracker.Clear();
@@ -88,9 +93,9 @@ public class LinkPurchaseInvoiceToGoodsReceiptCommandHandlerTests : IDisposable
 
     private async Task<Guid> CreateDraftInvoiceAsync(decimal amount = 500m)
     {
-        var handler = new CreatePurchaseInvoiceCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, new FakeDateTimeProvider());
+        var handler = new CreatePurchaseInvoiceCommandHandler(_fixture.UnitOfWork, _fixture.DbContext);
         var result = await handler.Handle(
-            new CreatePurchaseInvoiceCommand(_supplierId, _fiscalPeriodId, new DateOnly(2026, 1, 25), _payableAccountId, _expenseAccountId, amount, null),
+            new CreatePurchaseInvoiceCommand(_supplierId, _fiscalPeriodId, new DateOnly(2026, 1, 25), _payableAccountId, _expenseAccountId, null, null, [TestInvoices.PurchaseLine(amount)]),
             CancellationToken.None);
         _fixture.DbContext.ChangeTracker.Clear();
         return result.Value;

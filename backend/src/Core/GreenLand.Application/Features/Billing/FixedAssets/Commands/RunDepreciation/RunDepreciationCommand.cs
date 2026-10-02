@@ -7,7 +7,8 @@ namespace GreenLand.Application.Features.Billing.FixedAssets.Commands.RunDepreci
 /// Expense, Cr Accumulated Depreciation. The amount is clamped to whatever's left above the asset's
 /// residual value, so the final run of an asset's useful life never depreciates past it even if
 /// <c>UsefulLifeMonths</c> doesn't divide the depreciable base evenly.</summary>
-public sealed record RunDepreciationCommand(Guid FixedAssetId, Guid FiscalPeriodId, DateOnly PeriodEndDate)
+/// <param name="UnitsProduced">What the asset was used for in the period; required for a units-of-production asset, ignored otherwise.</param>
+public sealed record RunDepreciationCommand(Guid FixedAssetId, Guid FiscalPeriodId, DateOnly PeriodEndDate, decimal? UnitsProduced = null)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:fixed-assets:write";

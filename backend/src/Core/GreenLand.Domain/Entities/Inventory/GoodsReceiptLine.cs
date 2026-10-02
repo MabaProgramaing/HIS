@@ -47,6 +47,18 @@ public sealed class GoodsReceiptLine
     /// </summary>
     public StockStatus ReceivedIntoStatus { get; private set; } = StockStatus.PendingInspection;
 
+    /// <summary>
+    /// Additional purchase cost (freight, customs, insurance...) allocated to each unit of this batch by
+    /// posted landed cost allocations (spec §131), accumulated across them. Kept apart from
+    /// <see cref="UnitCost"/>, which stays the supplier's price: the three-way match compares the supplier's
+    /// invoice against the supplier's price, and would flag every landed shipment as a price variance if the
+    /// two were folded together.
+    /// </summary>
+    public decimal LandedCostPerUnit { get; private set; }
+
+    /// <summary>What a unit of this batch actually cost to get onto the shelf. Null when no price was recorded.</summary>
+    public decimal? LandedUnitCost => UnitCost is { } cost ? cost + LandedCostPerUnit : null;
+
     private GoodsReceiptLine()
     {
     }
@@ -102,4 +114,16 @@ public sealed class GoodsReceiptLine
 
     /// <summary>Records which stock lot this batch resolved to, once the handler has created or matched it.</summary>
     public void AttachStockLot(Guid? stockLotId) => StockLotId = stockLotId;
+
+    /// <summary>Adds a landed cost allocation's per-unit share to what this batch cost.</summary>
+    public void ApplyLandedCost(decimal perUnit)
+    {
+        if (perUnit < 0)
+            throw new ArgumentOutOfRangeException(nameof(perUnit), "A landed cost cannot reduce what the goods cost.");
+
+        if (UnitCost is null)
+            throw new InvalidOperationException("A batch received without a unit cost has no cost to add landed cost to.");
+
+        LandedCostPerUnit += perUnit;
+    }
 }

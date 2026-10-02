@@ -203,6 +203,22 @@ public interface IApplicationDbContext
 
     DbSet<OutboxMessage> OutboxMessages { get; }
 
+    DbSet<ClientApplication> ClientApplications { get; }
+
+    DbSet<ApiKey> ApiKeys { get; }
+
+    DbSet<IntegrationAuditEntry> IntegrationAuditEntries { get; }
+
+    DbSet<WebhookSubscription> WebhookSubscriptions { get; }
+
+    DbSet<WebhookDelivery> WebhookDeliveries { get; }
+
+    DbSet<BillingNotification> BillingNotifications { get; }
+
+    DbSet<BillingNotificationPreference> BillingNotificationPreferences { get; }
+
+    DbSet<BillingNotificationProfile> BillingNotificationProfiles { get; }
+
     DbSet<InboxMessage> InboxMessages { get; }
 
     DbSet<Patient> Patients { get; }
@@ -291,7 +307,7 @@ public interface IApplicationDbContext
 
     DbSet<Position> Positions { get; }
 
-    DbSet<Employee> Employees { get; }
+    DbSet<GreenLand.Domain.Entities.Hr.Employee> Employees { get; }
 
     DbSet<EmploymentAssignment> EmploymentAssignments { get; }
 
@@ -531,6 +547,8 @@ public interface IApplicationDbContext
 
     DbSet<ExchangeRate> ExchangeRates { get; }
 
+    DbSet<CurrencyRevaluationEntry> CurrencyRevaluationEntries { get; }
+
     // Named BillingCostCenters, not CostCenters, because GreenLand.Domain.Entities.Hr.CostCenter
     // already claims that DbSet name below -- the two are deliberately separate entities (see
     // GreenLand.Domain.Entities.Billing.CostCenter's doc comment for why they aren't unified).
@@ -538,9 +556,40 @@ public interface IApplicationDbContext
 
     DbSet<ProfitCenter> ProfitCenters { get; }
 
+    DbSet<PostingRule> PostingRules { get; }
+
+    DbSet<AssetCategory> AssetCategories { get; }
+
+    DbSet<AssetClass> AssetClasses { get; }
+
+    DbSet<Company> Companies { get; }
+
+    DbSet<Branch> Branches { get; }
+
+    DbSet<Department> Departments { get; }
+
+    DbSet<Project> Projects { get; }
+
+    DbSet<BusinessUnit> BusinessUnits { get; }
+
+    // Named BillingEmployees, not Employees, because GreenLand.Domain.Entities.Hr.Employee already
+    // claims that DbSet name (see GreenLand.Domain.Entities.Billing.Employee's own doc comment for
+    // why they aren't unified), matching the BillingCostCenters precedent.
+    DbSet<GreenLand.Domain.Entities.Billing.Employee> BillingEmployees { get; }
+
+    DbSet<SalesChannel> SalesChannels { get; }
+
+    DbSet<Region> Regions { get; }
+
+    DbSet<Contract> Contracts { get; }
+
+    DbSet<CustomDimension> CustomDimensions { get; }
+
     DbSet<Customer> Customers { get; }
 
     DbSet<SalesInvoice> SalesInvoices { get; }
+
+    DbSet<SalesInvoiceLine> SalesInvoiceLines { get; }
 
     DbSet<CustomerCreditNote> CustomerCreditNotes { get; }
 
@@ -551,6 +600,8 @@ public interface IApplicationDbContext
     DbSet<GreenLand.Domain.Entities.Billing.Supplier> BillingSuppliers { get; }
 
     DbSet<PurchaseInvoice> PurchaseInvoices { get; }
+
+    DbSet<PurchaseInvoiceLine> PurchaseInvoiceLines { get; }
 
     DbSet<SupplierDebitNote> SupplierDebitNotes { get; }
 
@@ -602,7 +653,17 @@ public interface IApplicationDbContext
 
     DbSet<FiscalYear> FiscalYears { get; }
 
+    // Named BillingNumberingSequences, not NumberingSequences, because GreenLand.Domain.Entities.Hr
+    // .NumberingSequence already claims that DbSet name below -- the two are deliberately separate
+    // entities (Billing's own is scoped by fiscal year, not facility), the same reasoning
+    // BillingCostCenters/BillingEmployees already document for their own HR namesakes.
+    DbSet<GreenLand.Domain.Entities.Billing.NumberingSequence> BillingNumberingSequences { get; }
+
     DbSet<FiscalPeriod> FiscalPeriods { get; }
+
+    DbSet<PeriodClosingChecklist> PeriodClosingChecklists { get; }
+
+    DbSet<PeriodClosingChecklistItem> PeriodClosingChecklistItems { get; }
 
     DbSet<JournalEntry> JournalEntries { get; }
 
@@ -636,7 +697,9 @@ public interface IApplicationDbContext
 
     DbSet<FacilityBankAccount> FacilityBankAccounts { get; }
 
-    DbSet<NumberingSequence> NumberingSequences { get; }
+    // Fully qualified because GreenLand.Domain.Entities.Billing.NumberingSequence also exists now --
+    // see BillingNumberingSequences' own comment for why they're separate entities.
+    DbSet<GreenLand.Domain.Entities.Hr.NumberingSequence> NumberingSequences { get; }
 
     DbSet<EndOfServicePolicy> EndOfServicePolicies { get; }
 
@@ -695,6 +758,52 @@ public interface IApplicationDbContext
     DbSet<TaxCode> TaxCodes { get; }
 
     DbSet<TaxTransaction> TaxTransactions { get; }
+
+    DbSet<TaxGroup> TaxGroups { get; }
+
+    DbSet<TaxGroupMember> TaxGroupMembers { get; }
+
+    DbSet<DiscountRuleSet> DiscountRuleSets { get; }
+
+    DbSet<DiscountRule> DiscountRules { get; }
+
+    DbSet<DiscountCalculationPolicy> DiscountCalculationPolicies { get; }
+
+    DbSet<CreditControlPolicy> CreditControlPolicies { get; }
+
+    DbSet<CreditLimitApproval> CreditLimitApprovals { get; }
+
+    DbSet<RoundingPolicy> RoundingPolicies { get; }
+
+    DbSet<RecurringJournalTemplate> RecurringJournalTemplates { get; }
+
+    DbSet<RecurringJournalTemplateLine> RecurringJournalTemplateLines { get; }
+
+    DbSet<RecurringJournalRun> RecurringJournalRuns { get; }
+
+    DbSet<LandedCostAllocation> LandedCostAllocations { get; }
+
+    DbSet<LandedCostReceiptLine> LandedCostReceiptLines { get; }
+
+    DbSet<LandedCostCharge> LandedCostCharges { get; }
+
+    DbSet<Quotation> Quotations { get; }
+
+    DbSet<QuotationLine> QuotationLines { get; }
+
+    DbSet<SalesOrder> SalesOrders { get; }
+
+    DbSet<SalesOrderLine> SalesOrderLines { get; }
+
+    DbSet<DeliveryNote> DeliveryNotes { get; }
+
+    DbSet<DeliveryNoteLine> DeliveryNoteLines { get; }
+
+    DbSet<SalesReturn> SalesReturns { get; }
+
+    DbSet<SalesReturnLine> SalesReturnLines { get; }
+
+    DbSet<CustomerGroup> CustomerGroups { get; }
 
     DbSet<SalesTarget> SalesTargets { get; }
 

@@ -19,7 +19,8 @@ public sealed record RecordCustomerPaymentCommand(
     DateOnly PaymentDate,
     Guid CashAccountId,
     string? Description,
-    IReadOnlyList<CustomerPaymentAllocationInput> Allocations)
+    IReadOnlyList<CustomerPaymentAllocationInput> Allocations,
+    string? PaymentReference = null)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:customer-payments:write";

@@ -28,10 +28,30 @@ public sealed class JournalEntryLineConfiguration : IEntityTypeConfiguration<Jou
         builder.HasOne<Account>().WithMany().HasForeignKey(l => l.AccountId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<CostCenter>().WithMany().HasForeignKey(l => l.CostCenterId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ProfitCenter>().WithMany().HasForeignKey(l => l.ProfitCenterId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Company>().WithMany().HasForeignKey(l => l.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Branch>().WithMany().HasForeignKey(l => l.BranchId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Department>().WithMany().HasForeignKey(l => l.DepartmentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Project>().WithMany().HasForeignKey(l => l.ProjectId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<BusinessUnit>().WithMany().HasForeignKey(l => l.BusinessUnitId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Employee>().WithMany().HasForeignKey(l => l.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<SalesChannel>().WithMany().HasForeignKey(l => l.SalesChannelId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Region>().WithMany().HasForeignKey(l => l.RegionId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Contract>().WithMany().HasForeignKey(l => l.ContractId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CustomDimension>().WithMany().HasForeignKey(l => l.CustomDimensionId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(l => l.JournalEntryId);
         builder.HasIndex(l => l.AccountId);
         builder.HasIndex(l => l.CostCenterId);
         builder.HasIndex(l => l.ProfitCenterId);
+        builder.HasIndex(l => l.CompanyId);
+        builder.HasIndex(l => l.BranchId);
+        builder.HasIndex(l => l.DepartmentId);
+        builder.HasIndex(l => l.ProjectId);
+        builder.HasIndex(l => l.BusinessUnitId);
+        builder.HasIndex(l => l.EmployeeId);
+        builder.HasIndex(l => l.SalesChannelId);
+        builder.HasIndex(l => l.RegionId);
+        builder.HasIndex(l => l.ContractId);
+        builder.HasIndex(l => l.CustomDimensionId);
     }
 }

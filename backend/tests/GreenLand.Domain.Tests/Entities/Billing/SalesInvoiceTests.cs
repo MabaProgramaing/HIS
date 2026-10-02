@@ -4,10 +4,17 @@ namespace GreenLand.Domain.Tests.Entities.Billing;
 
 public class SalesInvoiceTests
 {
-    private static SalesInvoice CreateDraft(decimal amount = 100m) =>
+    private static SalesInvoice CreateHeader(Guid? taxAccountId = null) =>
         SalesInvoice.Create(
             id => $"INV-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(), DateOnly.FromDateTime(DateTime.UtcNow),
-            Guid.NewGuid(), Guid.NewGuid(), amount);
+            Guid.NewGuid(), Guid.NewGuid(), taxAccountId);
+
+    private static SalesInvoice CreateDraft(decimal amount = 100m)
+    {
+        var invoice = CreateHeader();
+        invoice.SetLines([new InvoiceLineDraft(null, "Consulting", 1m, amount)]);
+        return invoice;
+    }
 
     [Fact]
     public void Create_StartsInDraftStatus()
@@ -19,10 +26,203 @@ public class SalesInvoiceTests
     }
 
     [Fact]
-    public void Create_WithZeroAmount_Throws()
+    public void Create_HasNoLinesAndZeroTotals()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            SalesInvoice.Create(id => $"INV-{id:N}"[..8], Guid.NewGuid(), Guid.NewGuid(), DateOnly.FromDateTime(DateTime.UtcNow), Guid.NewGuid(), Guid.NewGuid(), 0m));
+        var invoice = CreateHeader();
+
+        Assert.Empty(invoice.Lines);
+        Assert.Equal(0m, invoice.Amount);
+        Assert.Equal(0m, invoice.Balance);
+    }
+
+    [Fact]
+    public void MarkPosted_WithNoLines_Throws()
+    {
+        var invoice = CreateHeader();
+
+        Assert.Throws<InvalidOperationException>(() => invoice.MarkPosted(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void SetLines_SeveralLines_TotalsAreTheSumOfTheLines()
+    {
+        var invoice = CreateHeader(taxAccountId: Guid.NewGuid());
+        var taxCodeId = Guid.NewGuid();
+
+        invoice.SetLines(
+        [
+            new InvoiceLineDraft(null, "Consultation", 2m, 150m) { Tax = InvoiceLineTax.ForCode(taxCodeId, 15m) },
+            new InvoiceLineDraft(null, "Dressing", 4m, 25m) { DiscountType = InvoiceDiscountType.Percentage, DiscountValue = 10m },
+        ]);
+
+        Assert.Equal(2, invoice.Lines.Count);
+        Assert.Equal(400m, invoice.Subtotal);
+        Assert.Equal(10m, invoice.DiscountTotal);
+        Assert.Equal(390m, invoice.NetTotal);
+        Assert.Equal(45m, invoice.TaxTotal);
+        Assert.Equal(435m, invoice.Amount);
+        Assert.Equal(invoice.Lines.Sum(l => l.LineTotal), invoice.Amount);
+        Assert.Equal([1, 2], invoice.Lines.Select(l => l.LineNumber));
+    }
+
+    [Fact]
+    public void SetLines_TaxIsChargedOnTheDiscountedAmount()
+    {
+        var invoice = CreateHeader(taxAccountId: Guid.NewGuid());
+
+        var line = invoice.SetLines(
+        [
+            new InvoiceLineDraft(null, "Consultation", 1m, 200m)
+            {
+                DiscountType = InvoiceDiscountType.FixedAmount, DiscountValue = 50m, Tax = InvoiceLineTax.ForCode(Guid.NewGuid(), 10m),
+            },
+        ])[0];
+
+        Assert.Equal(200m, line.GrossAmount);
+        Assert.Equal(50m, line.DiscountAmount);
+        Assert.Equal(50m, line.LineDiscountAmount);
+        Assert.Null(line.LineDiscountRuleId);
+        Assert.Equal(150m, line.NetAmount);
+        Assert.Equal(150m, line.TaxableAmount);
+        Assert.Equal(15m, line.TaxAmount);
+        Assert.Equal(165m, line.LineTotal);
+    }
+
+    [Fact]
+    public void SetLines_ManualHeaderDiscount_IsSharedAcrossTheLinesAndRecordedOnTheHeader()
+    {
+        var invoice = CreateHeader();
+
+        invoice.SetLines(
+            [new InvoiceLineDraft(null, "Consultation", 1m, 300m), new InvoiceLineDraft(null, "Lab", 1m, 100m)],
+            new InvoiceDiscountTerms { DiscountType = InvoiceDiscountType.Percentage, DiscountValue = 10m });
+
+        Assert.Equal([30m, 10m], invoice.Lines.Select(l => l.InvoiceDiscountAmount));
+        Assert.Equal(40m, invoice.DiscountTotal);
+        Assert.Equal(360m, invoice.Amount);
+        Assert.Equal(InvoiceDiscountType.Percentage, invoice.HeaderDiscountType);
+        Assert.Equal(10m, invoice.HeaderDiscountValue);
+    }
+
+    [Fact]
+    public void SetLines_ContractDiscount_AppliesOnlyToInvoicesUnderThatContract()
+    {
+        var contractId = Guid.NewGuid();
+        var discount = DiscountRuleSet.Create(
+            "CONTRACT", "Contract terms", null, DiscountKind.Contract, DiscountDirection.Sales, DiscountApplication.Automatic,
+            new DateOnly(2020, 1, 1), contractId: contractId);
+        discount.AddRule(DiscountStage.Invoice, InvoiceDiscountType.Percentage, 5m);
+        var terms = new InvoiceDiscountTerms { AutomaticRuleSets = [discount] };
+
+        var underContract = SalesInvoice.Create(
+            id => "INV-1", Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 1, 15), Guid.NewGuid(), Guid.NewGuid(), contractId: contractId);
+        var withoutContract = CreateHeader();
+        underContract.SetLines([new InvoiceLineDraft(null, "Service", 1m, 100m)], terms);
+        withoutContract.SetLines([new InvoiceLineDraft(null, "Service", 1m, 100m)], terms);
+
+        Assert.Equal(5m, underContract.DiscountTotal);
+        Assert.Equal(0m, withoutContract.DiscountTotal);
+    }
+
+    [Fact]
+    public void SetLines_Twice_Throws()
+    {
+        var invoice = CreateDraft();
+
+        Assert.Throws<InvalidOperationException>(() => invoice.SetLines([new InvoiceLineDraft(null, "More", 1m, 10m)]));
+    }
+
+    [Fact]
+    public void SetLines_NoLines_Throws()
+    {
+        var invoice = CreateHeader();
+
+        Assert.Throws<ArgumentException>(() => invoice.SetLines([]));
+    }
+
+    [Fact]
+    public void SetLines_CompoundTaxGroup_TaxesTheEarlierTaxToo()
+    {
+        var invoice = CreateHeader(taxAccountId: Guid.NewGuid());
+        var federal = Guid.NewGuid();
+        var local = Guid.NewGuid();
+        var group = InvoiceLineTax.ForGroup(Guid.NewGuid(), [new TaxRateComponent(federal, 10m, false), new TaxRateComponent(local, 5m, true)]);
+
+        var line = invoice.SetLines([new InvoiceLineDraft(null, "Consultation", 1m, 1000m) { Tax = group }])[0];
+
+        // 10% of 1000 = 100, then 5% of (1000 + 100) = 55.
+        Assert.Equal(155m, line.TaxAmount);
+        Assert.Equal(group.TaxGroupId, line.TaxGroupId);
+        Assert.Null(line.TaxCodeId);
+    }
+
+    [Fact]
+    public void SetLines_RoundsTaxToFourDecimalsTheSameWayTaxTransactionDoes()
+    {
+        var invoice = CreateHeader(taxAccountId: Guid.NewGuid());
+        var taxCodeId = Guid.NewGuid();
+
+        var line = invoice.SetLines([new InvoiceLineDraft(null, "Consultation", 3m, 33.3333m) { Tax = InvoiceLineTax.ForCode(taxCodeId, 15m) }])[0];
+        var transaction = TaxTransaction.Create(
+            taxCodeId, TaxDirection.Output, new DateOnly(2026, 1, 15), line.TaxableAmount, 15m, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+
+        Assert.Equal(transaction.TaxAmount, line.TaxAmount);
+    }
+
+    [Fact]
+    public void SetLines_WithoutRevenueAccount_UsesTheInvoiceDefault()
+    {
+        var invoice = CreateHeader();
+        var otherRevenue = Guid.NewGuid();
+
+        var lines = invoice.SetLines(
+        [
+            new InvoiceLineDraft(null, "Consultation", 1m, 10m),
+            new InvoiceLineDraft(null, "Lab", 1m, 10m) { AccountId = otherRevenue },
+        ]);
+
+        Assert.Equal(invoice.RevenueAccountId, lines[0].RevenueAccountId);
+        Assert.Equal(otherRevenue, lines[1].RevenueAccountId);
+    }
+
+    [Fact]
+    public void SetLines_TaxedLineWithoutTaxAccount_Throws()
+    {
+        var invoice = CreateHeader();
+
+        Assert.Throws<InvalidOperationException>(() =>
+            invoice.SetLines([new InvoiceLineDraft(null, "Consultation", 1m, 10m) { Tax = InvoiceLineTax.ForCode(Guid.NewGuid(), 15m) }]));
+    }
+
+    [Fact]
+    public void SetLines_AfterPosting_Throws()
+    {
+        var invoice = CreateDraft();
+        invoice.MarkPosted(Guid.NewGuid());
+
+        Assert.Throws<InvalidOperationException>(() => invoice.SetLines([new InvoiceLineDraft(null, "Late", 1m, 10m)]));
+    }
+
+    [Fact]
+    public void SetLines_NoItemAndNoDescription_Throws()
+    {
+        var invoice = CreateHeader();
+
+        Assert.Throws<ArgumentException>(() => invoice.SetLines([new InvoiceLineDraft(null, "  ", 1m, 10m)]));
+    }
+
+    [Theory]
+    [InlineData(0, 10, null, 0)]
+    [InlineData(1, 0, null, 0)]
+    [InlineData(1, 10, InvoiceDiscountType.FixedAmount, 10)]
+    [InlineData(1, 10, InvoiceDiscountType.Percentage, 101)]
+    [InlineData(1, 10, null, 5)]
+    public void SetLines_InvalidAmounts_Throws(decimal quantity, decimal unitPrice, InvoiceDiscountType? discountType, decimal discountValue)
+    {
+        var invoice = CreateHeader();
+
+        Assert.ThrowsAny<ArgumentException>(() => invoice.SetLines(
+            [new InvoiceLineDraft(null, "Line", quantity, unitPrice) { DiscountType = discountType, DiscountValue = discountValue }]));
     }
 
     [Fact]

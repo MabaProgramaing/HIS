@@ -17,8 +17,13 @@ public sealed class ListBudgetsQueryHandler(IApplicationDbContext dbContext) : I
             .Where(y => fiscalYearIds.Contains(y.Id))
             .ToDictionaryAsync(y => y.Id, y => y.Code, cancellationToken);
 
+        var superseded = BudgetVersioning.SupersededIds(budgets);
+        var controlling = BudgetVersioning.ControllingIds(budgets);
+
         var dtos = budgets
-            .Select(b => new BudgetDto(b.Id, b.Code, b.Name, b.FiscalYearId, fiscalYearsById[b.FiscalYearId], b.Version.ToString()))
+            .Select(b => new BudgetDto(
+                b.Id, b.Code, b.Name, b.FiscalYearId, fiscalYearsById[b.FiscalYearId], b.Version.ToString(),
+                b.SourceBudgetId, superseded.Contains(b.Id), controlling.Contains(b.Id)))
             .ToList();
 
         return Result.Success<IReadOnlyList<BudgetDto>>(dtos);

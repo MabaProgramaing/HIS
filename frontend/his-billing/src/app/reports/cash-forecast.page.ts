@@ -50,19 +50,19 @@ function today(): string {
             <div class="cf-page__stats">
               <div class="cf-page__stat">
                 <span class="cf-page__stat-label">Current Cash Position</span>
-                <span class="cf-page__stat-value">{{ forecast()!.currentCashPosition | number: '1.2-2' }}</span>
+                <span class="cf-page__stat-value">{{ forecast()!.currentCashPosition === null ? 'Restricted' : (forecast()!.currentCashPosition | number: '1.2-2') }}</span>
               </div>
               <div class="cf-page__stat">
                 <span class="cf-page__stat-label">Projected after 30 Days</span>
-                <span class="cf-page__stat-value">{{ forecast()!.projected.after30Days | number: '1.2-2' }}</span>
+                <span class="cf-page__stat-value">{{ forecast()!.projected === null ? 'Restricted' : (forecast()!.projected!.after30Days | number: '1.2-2') }}</span>
               </div>
               <div class="cf-page__stat">
                 <span class="cf-page__stat-label">Projected after 60 Days</span>
-                <span class="cf-page__stat-value">{{ forecast()!.projected.after60Days | number: '1.2-2' }}</span>
+                <span class="cf-page__stat-value">{{ forecast()!.projected === null ? 'Restricted' : (forecast()!.projected!.after60Days | number: '1.2-2') }}</span>
               </div>
               <div class="cf-page__stat">
                 <span class="cf-page__stat-label">Projected after 90 Days</span>
-                <span class="cf-page__stat-value">{{ forecast()!.projected.after90Days | number: '1.2-2' }}</span>
+                <span class="cf-page__stat-value">{{ forecast()!.projected === null ? 'Restricted' : (forecast()!.projected!.after90Days | number: '1.2-2') }}</span>
               </div>
             </div>
 

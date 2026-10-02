@@ -170,5 +170,74 @@ public class FixedAssetLifecycleTests : IDisposable
         Assert.Equal("FixedAsset.InvalidAccount", result.FirstError.Code);
     }
 
+    /// <summary>Spec §36 Asset Categories/Classes -- unlike Cost Center (only ever assigned after the
+    /// fact via Transfer), set at registration since a category is intrinsic to what the asset is.</summary>
+    [Fact]
+    public async Task Handle_CategoryAndMatchingClass_BothAreCarried()
+    {
+        var category = AssetCategory.Create("IT", "IT Equipment");
+        _fixture.DbContext.AssetCategories.Add(category);
+        var assetClass = AssetClass.Create("LAPTOP", "Laptops", category.Id);
+        _fixture.DbContext.AssetClasses.Add(assetClass);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CreateHandler().Handle(
+            new CreateFixedAssetCommand(
+                "FA10", "Laptop #1", null, _assetAccountId, _accumulatedDepreciationAccountId, _depreciationExpenseAccountId,
+                new DateOnly(2026, 1, 1), 2000m, 200m, 24, new DateOnly(2026, 1, 1),
+                AssetCategoryId: category.Id, AssetClassId: assetClass.Id),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var asset = await _fixture.DbContext.FixedAssets.FirstAsync(a => a.Id == result.Value);
+        Assert.Equal(category.Id, asset.AssetCategoryId);
+        Assert.Equal(assetClass.Id, asset.AssetClassId);
+    }
+
+    [Fact]
+    public async Task Handle_ClassOnly_ImpliesItsOwnCategory()
+    {
+        var category = AssetCategory.Create("IT", "IT Equipment");
+        _fixture.DbContext.AssetCategories.Add(category);
+        var assetClass = AssetClass.Create("LAPTOP", "Laptops", category.Id);
+        _fixture.DbContext.AssetClasses.Add(assetClass);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CreateHandler().Handle(
+            new CreateFixedAssetCommand(
+                "FA11", "Laptop #2", null, _assetAccountId, _accumulatedDepreciationAccountId, _depreciationExpenseAccountId,
+                new DateOnly(2026, 1, 1), 2000m, 200m, 24, new DateOnly(2026, 1, 1),
+                AssetClassId: assetClass.Id),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var asset = await _fixture.DbContext.FixedAssets.FirstAsync(a => a.Id == result.Value);
+        Assert.Equal(category.Id, asset.AssetCategoryId);
+    }
+
+    [Fact]
+    public async Task Handle_ClassFromADifferentCategoryThanSpecified_FailsValidation()
+    {
+        var itCategory = AssetCategory.Create("IT", "IT Equipment");
+        var vehicleCategory = AssetCategory.Create("VEHICLES", "Vehicles");
+        _fixture.DbContext.AssetCategories.AddRange(itCategory, vehicleCategory);
+        var truckClass = AssetClass.Create("TRUCK", "Trucks", vehicleCategory.Id);
+        _fixture.DbContext.AssetClasses.Add(truckClass);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await CreateHandler().Handle(
+            new CreateFixedAssetCommand(
+                "FA12", "Mismatched", null, _assetAccountId, _accumulatedDepreciationAccountId, _depreciationExpenseAccountId,
+                new DateOnly(2026, 1, 1), 2000m, 200m, 24, new DateOnly(2026, 1, 1),
+                AssetCategoryId: itCategory.Id, AssetClassId: truckClass.Id),
+            CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("FixedAsset.CategoryClassMismatch", result.FirstError.Code);
+    }
+
     public void Dispose() => _fixture.Dispose();
 }

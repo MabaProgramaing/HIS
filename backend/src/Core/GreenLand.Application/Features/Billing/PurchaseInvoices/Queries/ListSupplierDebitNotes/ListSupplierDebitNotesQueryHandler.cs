@@ -16,7 +16,7 @@ public sealed class ListSupplierDebitNotesQueryHandler(IApplicationDbContext dbC
             .OrderByDescending(n => n.DebitNoteDate)
             .ThenByDescending(n => n.Number)
             .Select(n => new SupplierDebitNoteDto(
-                n.Id, n.Number, n.PurchaseInvoiceId, n.SupplierId, n.DebitNoteDate, n.Description, n.Amount, n.Status, n.JournalEntryId))
+                n.Id, n.Number, n.PurchaseInvoiceId, n.SupplierId, n.DebitNoteDate, n.Description, n.Amount, n.Status, n.JournalEntryId, n.TaxAmount))
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<SupplierDebitNoteDto>>(debitNotes);

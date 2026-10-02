@@ -106,9 +106,24 @@ public class WorkflowRunnerGuardBuildCacheTests
         Assert.NotNull(condition);
 
         // Named explicitly rather than "has some if:", because an `if:` that happened to be always-true would
-        // put the 15-minute job back on every push and this test would still be green.
-        Assert.Contains("refs/heads/main", condition, StringComparison.Ordinal);
+        // put the 15-minute job back on every push and this test would still be green. It stays reachable by
+        // hand; it no longer runs on main, where deploy.yml builds the same two images minutes later on the same
+        // box (the main arm was the same ~15 minutes spent twice) -- see the next test for what moved there.
         Assert.Contains("workflow_dispatch", condition, StringComparison.Ordinal);
+        Assert.DoesNotContain("refs/heads/main", condition, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheDeploy_RunsTheSmokeCheckTheImagesJobNoLongerRunsOnMain()
+    {
+        // The API's refuse-to-start-without-configuration check used to run on main in the images job. With that
+        // job off main, the deploy's build is the only place it runs before production -- so it must be there,
+        // next to the build of the image it checks.
+        var deploy = File.ReadAllText(Path.Combine(RepositoryRoot(), ".github", "workflows", "deploy.yml"));
+
+        Assert.Contains("docker build -t greenland-his-api:latest", deploy, StringComparison.Ordinal);
+        Assert.Contains("api-smoke", deploy, StringComparison.Ordinal);
+        Assert.Contains("failed to start", deploy, StringComparison.Ordinal);
     }
 
     private static IReadOnlyList<string> WorkflowFiles()

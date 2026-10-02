@@ -80,3 +80,19 @@
   font-variant-numeric: tabular-nums;
   color: var(--gl-color-text-muted);
 }
+
+.supp-page__dialog-note {
+  margin: 0 0 var(--gl-space-3);
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.supp-page__over {
+  color: var(--gl-color-danger);
+  font-weight: 600;
+}
+
+.supp-page__muted {
+  color: var(--gl-color-text-muted);
+  font-weight: 400;
+}

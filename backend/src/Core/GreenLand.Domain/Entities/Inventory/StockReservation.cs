@@ -11,6 +11,9 @@ public enum ReservationType
     DepartmentRequest = 3,
     PlannedKit = 4,
     EmergencyAllocation = 5,
+
+    /// <summary>Held for a Billing sales order line (spec §126); made and released only by that order.</summary>
+    SalesOrder = 6,
 }
 
 /// <summary>

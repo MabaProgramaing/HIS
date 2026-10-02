@@ -1,60 +1,147 @@
 <div class="login-page">
-  <aside class="login-page__brand">
-    <gl-logo [size]="56" />
-    <p class="login-page__tagline">
-      One system for every GreenLand HIS module — records, billing, pharmacy, lab, inventory, and HR, all in one
-      place.
-    </p>
-  </aside>
-
   <div class="login-page__form-panel">
-    <p-card class="login-card">
-      @if (!mfaChallengeToken()) {
-        <form class="login-card__form" [formGroup]="form" (ngSubmit)="submit()">
-          <h1 class="login-card__title">Welcome back</h1>
-          <p class="login-card__subtitle">Sign in to continue</p>
+    <gl-logo class="login-page__logo" [size]="50" />
 
-          <gl-input label="Username" formControlName="username" />
-          <gl-input label="Password" type="password" formControlName="password" />
+    <div class="login-page__content">
+      <div class="login-card">
+        @if (!mfaChallengeToken()) {
+          <form class="login-card__form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+            <div>
+              <h1 class="login-card__title">Welcome Back <span aria-hidden="true">👋</span></h1>
+              <p class="login-card__subtitle">Log in to continue and easily access all your account features securely.</p>
+            </div>
 
-          @if (errorMessage()) {
-            <p-message severity="error">{{ errorMessage() }}</p-message>
-          }
+            <div class="login-field">
+              <input
+                class="login-field__input"
+                type="text"
+                formControlName="username"
+                autocomplete="username"
+                placeholder="Username"
+                aria-label="Username"
+                [attr.aria-invalid]="showError('username')"
+              />
+            </div>
+            @if (showError('username')) {
+              <p class="login-field__error">Enter your username.</p>
+            }
 
-          <gl-button variant="primary" [loading]="submitting()" [disabled]="form.invalid" (pressed)="submit()">
-            Sign in
-          </gl-button>
+            <div class="login-field">
+              <input
+                class="login-field__input login-field__input--with-action"
+                [type]="passwordVisible() ? 'text' : 'password'"
+                formControlName="password"
+                autocomplete="current-password"
+                placeholder="Password"
+                aria-label="Password"
+                [attr.aria-invalid]="showError('password')"
+              />
+              <button
+                type="button"
+                class="login-field__action"
+                [attr.aria-label]="passwordVisible() ? 'Hide password' : 'Show password'"
+                [attr.aria-pressed]="passwordVisible()"
+                (click)="passwordVisible.set(!passwordVisible())"
+              >
+                <img src="/brand/icons/eye.svg" alt="" width="24" height="24" />
+              </button>
+            </div>
+            @if (showError('password')) {
+              <p class="login-field__error">Enter your password.</p>
+            }
 
-          @if (webAuthnSupported) {
-            <gl-button
-              variant="ghost"
-              [loading]="passkeySubmitting()"
-              [disabled]="submitting()"
-              (pressed)="loginWithPasskey()"
-            >
-              Sign in with a passkey
-            </gl-button>
-          }
+            <div class="login-row">
+              <span></span>
+              <a routerLink="/forgot-password">Forgot Password?</a>
+            </div>
 
-          <a class="login-card__hint" routerLink="/forgot-password">Forgot your password?</a>
-        </form>
-      } @else {
-        <form class="login-card__form" [formGroup]="mfaForm" (ngSubmit)="submitMfa()">
-          <h1 class="login-card__title">Verification required</h1>
-          <p class="login-card__subtitle">Enter the 6-digit code from your authenticator app, or a recovery code.</p>
+            @if (errorMessage()) {
+              <p-message severity="error">{{ errorMessage() }}</p-message>
+            }
 
-          <gl-input label="Code" formControlName="code" placeholder="000000" />
+            <button type="submit" class="login-submit" [disabled]="submitting() || passkeySubmitting()">
+              @if (submitting()) {
+                <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
+              }
+              Log In
+            </button>
 
-          @if (errorMessage()) {
-            <p-message severity="error">{{ errorMessage() }}</p-message>
-          }
+            @if (webAuthnSupported) {
+              <button
+                type="button"
+                class="login-alt"
+                [disabled]="submitting() || passkeySubmitting()"
+                (click)="loginWithPasskey()"
+              >
+                <i class="pi" [class.pi-key]="!passkeySubmitting()" [class.pi-spin]="passkeySubmitting()" [class.pi-spinner]="passkeySubmitting()" aria-hidden="true"></i>
+                Sign in with a passkey
+              </button>
+            }
+          </form>
+        } @else {
+          <form class="login-card__form" [formGroup]="mfaForm" (ngSubmit)="submitMfa()" novalidate>
+            <div>
+              <h1 class="login-card__title">Verification required</h1>
+              <p class="login-card__subtitle">Enter the 6-digit code from your authenticator app, or a recovery code.</p>
+            </div>
 
-          <gl-button variant="primary" [loading]="submitting()" [disabled]="mfaForm.invalid" (pressed)="submitMfa()">
-            Verify
-          </gl-button>
-          <gl-button variant="ghost" [disabled]="submitting()" (pressed)="backToCredentials()"> Back to sign in </gl-button>
-        </form>
-      }
-    </p-card>
+            <div class="login-field">
+              <input
+                class="login-field__input"
+                type="text"
+                inputmode="numeric"
+                formControlName="code"
+                autocomplete="one-time-code"
+                placeholder="000000"
+                aria-label="Verification code"
+              />
+            </div>
+
+            @if (errorMessage()) {
+              <p-message severity="error">{{ errorMessage() }}</p-message>
+            }
+
+            <button type="submit" class="login-submit" [disabled]="mfaForm.invalid || submitting()">
+              @if (submitting()) {
+                <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
+              }
+              Verify
+            </button>
+            <button type="button" class="login-alt" [disabled]="submitting()" (click)="backToCredentials()">
+              Back to sign in
+            </button>
+          </form>
+        }
+      </div>
+    </div>
   </div>
+
+  <aside class="login-page__hero" aria-hidden="true">
+    <div class="login-hero__chip login-hero__chip--navy">
+      <div>
+        <p class="login-hero__chip-title">Hospital Dashboard</p>
+        <p class="login-hero__chip-sub">{{ shiftLabel }}</p>
+      </div>
+      <img src="/brand/icons/dot-white.svg" alt="" />
+    </div>
+    <div class="login-hero__chip login-hero__chip--sky">
+      <div>
+        <p class="login-hero__chip-title">Hospital Dashboard</p>
+        <p class="login-hero__chip-sub">{{ shiftLabel }}</p>
+      </div>
+      <img src="/brand/icons/dot-white.svg" alt="" />
+    </div>
+    <div class="login-hero__week">
+      <div class="login-hero__week-row">
+        @for (day of week; track day.date) {
+          <span>{{ day.name }}</span>
+        }
+      </div>
+      <div class="login-hero__week-row login-hero__week-row--dates">
+        @for (day of week; track day.date) {
+          <span>{{ day.date }}</span>
+        }
+      </div>
+    </div>
+  </aside>
 </div>

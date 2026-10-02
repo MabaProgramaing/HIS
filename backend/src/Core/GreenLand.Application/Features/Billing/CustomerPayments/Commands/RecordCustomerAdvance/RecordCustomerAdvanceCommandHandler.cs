@@ -56,6 +56,23 @@ public sealed class RecordCustomerAdvanceCommandHandler(IApplicationDbContext db
             sourceType: "CustomerAdvance",
             sourceId: null);
 
+        // The same external reference cannot be recorded twice for the same customer (spec §102 duplicate payment).
+        // Only a live payment counts: a cancelled one was undone, so its reference is free to reuse.
+        if (GreenLand.Domain.Common.ExternalReferenceKey.Normalize(request.PaymentReference) is { } referenceKey)
+        {
+            var existing = await dbContext.CustomerPayments.AsNoTracking()
+                .Where(p => p.CustomerId == request.CustomerId && p.PaymentReferenceKey == referenceKey && p.Status != CustomerPaymentStatus.Cancelled)
+                .Select(p => p.Number)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (existing is not null)
+            {
+                return Result.Failure<Guid>(Error.Conflict(
+                    "CustomerAdvance.DuplicatePaymentReference",
+                    $"Reference '{request.PaymentReference!.Trim()}' is already recorded as {existing}."));
+            }
+        }
+
         CustomerPayment payment;
 
         try
@@ -70,7 +87,8 @@ public sealed class RecordCustomerAdvanceCommandHandler(IApplicationDbContext db
             payment = CustomerPayment.Create(
                 id => $"RCPT-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
                 request.CustomerId, request.FiscalPeriodId, request.PaymentDate,
-                request.CashAccountId, journalEntry.Id, request.Description, unappliedAmount: request.Amount, advanceAccountId: request.AdvanceAccountId);
+                request.CashAccountId, journalEntry.Id, request.Description, unappliedAmount: request.Amount, advanceAccountId: request.AdvanceAccountId,
+                paymentReference: request.PaymentReference);
         }
         catch (InvalidOperationException ex)
         {

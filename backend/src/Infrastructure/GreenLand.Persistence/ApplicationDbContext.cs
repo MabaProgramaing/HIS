@@ -220,6 +220,22 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
+    public DbSet<ClientApplication> ClientApplications => Set<ClientApplication>();
+
+    public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
+
+    public DbSet<IntegrationAuditEntry> IntegrationAuditEntries => Set<IntegrationAuditEntry>();
+
+    public DbSet<WebhookSubscription> WebhookSubscriptions => Set<WebhookSubscription>();
+
+    public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
+
+    public DbSet<BillingNotification> BillingNotifications => Set<BillingNotification>();
+
+    public DbSet<BillingNotificationPreference> BillingNotificationPreferences => Set<BillingNotificationPreference>();
+
+    public DbSet<BillingNotificationProfile> BillingNotificationProfiles => Set<BillingNotificationProfile>();
+
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
 
     public DbSet<Patient> Patients => Set<Patient>();
@@ -308,7 +324,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<Position> Positions => Set<Position>();
 
-    public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<GreenLand.Domain.Entities.Hr.Employee> Employees => Set<GreenLand.Domain.Entities.Hr.Employee>();
 
     public DbSet<EmploymentAssignment> EmploymentAssignments => Set<EmploymentAssignment>();
 
@@ -548,19 +564,49 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
 
+    public DbSet<CurrencyRevaluationEntry> CurrencyRevaluationEntries => Set<CurrencyRevaluationEntry>();
+
     public DbSet<GreenLand.Domain.Entities.Billing.CostCenter> BillingCostCenters => Set<GreenLand.Domain.Entities.Billing.CostCenter>();
 
     public DbSet<ProfitCenter> ProfitCenters => Set<ProfitCenter>();
 
+    public DbSet<PostingRule> PostingRules => Set<PostingRule>();
+
+    public DbSet<AssetCategory> AssetCategories => Set<AssetCategory>();
+
+    public DbSet<AssetClass> AssetClasses => Set<AssetClass>();
+
+    public DbSet<Company> Companies => Set<Company>();
+
+    public DbSet<Branch> Branches => Set<Branch>();
+
+    public DbSet<Department> Departments => Set<Department>();
+
+    public DbSet<Project> Projects => Set<Project>();
+
+    public DbSet<BusinessUnit> BusinessUnits => Set<BusinessUnit>();
+
+    public DbSet<GreenLand.Domain.Entities.Billing.Employee> BillingEmployees => Set<GreenLand.Domain.Entities.Billing.Employee>();
+
+    public DbSet<SalesChannel> SalesChannels => Set<SalesChannel>();
+
+    public DbSet<Region> Regions => Set<Region>();
+
+    public DbSet<Contract> Contracts => Set<Contract>();
+
+    public DbSet<CustomDimension> CustomDimensions => Set<CustomDimension>();
+
     public DbSet<Customer> Customers => Set<Customer>();
 
     public DbSet<SalesInvoice> SalesInvoices => Set<SalesInvoice>();
+    public DbSet<SalesInvoiceLine> SalesInvoiceLines => Set<SalesInvoiceLine>();
 
     public DbSet<CustomerCreditNote> CustomerCreditNotes => Set<CustomerCreditNote>();
 
     public DbSet<GreenLand.Domain.Entities.Billing.Supplier> BillingSuppliers => Set<GreenLand.Domain.Entities.Billing.Supplier>();
 
     public DbSet<PurchaseInvoice> PurchaseInvoices => Set<PurchaseInvoice>();
+    public DbSet<PurchaseInvoiceLine> PurchaseInvoiceLines => Set<PurchaseInvoiceLine>();
 
     public DbSet<SupplierDebitNote> SupplierDebitNotes => Set<SupplierDebitNote>();
 
@@ -612,7 +658,13 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<FiscalYear> FiscalYears => Set<FiscalYear>();
 
+    public DbSet<GreenLand.Domain.Entities.Billing.NumberingSequence> BillingNumberingSequences => Set<GreenLand.Domain.Entities.Billing.NumberingSequence>();
+
     public DbSet<FiscalPeriod> FiscalPeriods => Set<FiscalPeriod>();
+
+    public DbSet<PeriodClosingChecklist> PeriodClosingChecklists => Set<PeriodClosingChecklist>();
+
+    public DbSet<PeriodClosingChecklistItem> PeriodClosingChecklistItems => Set<PeriodClosingChecklistItem>();
 
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
 
@@ -646,7 +698,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<FacilityBankAccount> FacilityBankAccounts => Set<FacilityBankAccount>();
 
-    public DbSet<NumberingSequence> NumberingSequences => Set<NumberingSequence>();
+    public DbSet<GreenLand.Domain.Entities.Hr.NumberingSequence> NumberingSequences => Set<GreenLand.Domain.Entities.Hr.NumberingSequence>();
 
     public DbSet<EndOfServicePolicy> EndOfServicePolicies => Set<EndOfServicePolicy>();
 
@@ -708,6 +760,48 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<TaxCode> TaxCodes => Set<TaxCode>();
 
     public DbSet<TaxTransaction> TaxTransactions => Set<TaxTransaction>();
+
+    public DbSet<TaxGroup> TaxGroups => Set<TaxGroup>();
+
+    public DbSet<TaxGroupMember> TaxGroupMembers => Set<TaxGroupMember>();
+
+    public DbSet<DiscountRuleSet> DiscountRuleSets => Set<DiscountRuleSet>();
+
+    public DbSet<DiscountRule> DiscountRules => Set<DiscountRule>();
+
+    public DbSet<DiscountCalculationPolicy> DiscountCalculationPolicies => Set<DiscountCalculationPolicy>();
+
+    public DbSet<CreditControlPolicy> CreditControlPolicies => Set<CreditControlPolicy>();
+
+    public DbSet<CreditLimitApproval> CreditLimitApprovals => Set<CreditLimitApproval>();
+
+    public DbSet<RoundingPolicy> RoundingPolicies => Set<RoundingPolicy>();
+
+    public DbSet<RecurringJournalTemplate> RecurringJournalTemplates => Set<RecurringJournalTemplate>();
+
+    public DbSet<RecurringJournalTemplateLine> RecurringJournalTemplateLines => Set<RecurringJournalTemplateLine>();
+
+    public DbSet<RecurringJournalRun> RecurringJournalRuns => Set<RecurringJournalRun>();
+
+    public DbSet<LandedCostAllocation> LandedCostAllocations => Set<LandedCostAllocation>();
+
+    public DbSet<LandedCostReceiptLine> LandedCostReceiptLines => Set<LandedCostReceiptLine>();
+
+    public DbSet<LandedCostCharge> LandedCostCharges => Set<LandedCostCharge>();
+
+    public DbSet<Quotation> Quotations => Set<Quotation>();
+    public DbSet<QuotationLine> QuotationLines => Set<QuotationLine>();
+
+    public DbSet<SalesOrder> SalesOrders => Set<SalesOrder>();
+    public DbSet<SalesOrderLine> SalesOrderLines => Set<SalesOrderLine>();
+
+    public DbSet<DeliveryNote> DeliveryNotes => Set<DeliveryNote>();
+    public DbSet<DeliveryNoteLine> DeliveryNoteLines => Set<DeliveryNoteLine>();
+
+    public DbSet<SalesReturn> SalesReturns => Set<SalesReturn>();
+    public DbSet<SalesReturnLine> SalesReturnLines => Set<SalesReturnLine>();
+
+    public DbSet<CustomerGroup> CustomerGroups => Set<CustomerGroup>();
 
     public DbSet<SalesTarget> SalesTargets => Set<SalesTarget>();
 

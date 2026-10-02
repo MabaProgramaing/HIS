@@ -34,7 +34,7 @@ public class GetArAgingReportQueryHandlerTests : IDisposable
 
     private SalesInvoice CreatePostedInvoice(Guid customerId, DateOnly invoiceDate, decimal amount)
     {
-        var invoice = SalesInvoice.Create(id => $"INV-{id:N}", customerId, _fiscalPeriodId, invoiceDate, _receivableId, _revenueId, amount);
+        var invoice = TestInvoices.Sales(id => $"INV-{id:N}", customerId, _fiscalPeriodId, invoiceDate, _receivableId, _revenueId, amount);
         invoice.MarkPosted(Guid.NewGuid());
         return invoice;
     }

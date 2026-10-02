@@ -20,6 +20,8 @@ export interface SupplierPayment {
   journalEntryId: string;
   status: 'Posted' | 'Cancelled';
   allocations: SupplierPaymentAllocation[];
+  /** The bank/wire reference or cheque number this payment was recorded from, if any. The same one cannot be reused for this supplier (spec §102). */
+  paymentReference: string | null;
 }
 
 export interface SupplierPaymentAllocationInput {
@@ -34,6 +36,7 @@ export interface RecordSupplierPaymentRequest {
   cashAccountId: string;
   description: string | null;
   allocations: SupplierPaymentAllocationInput[];
+  paymentReference: string | null;
 }
 
 export interface CancelSupplierPaymentRequest {
@@ -50,6 +53,7 @@ export interface RecordSupplierAdvanceRequest {
   advanceAccountId: string;
   amount: number;
   description: string | null;
+  paymentReference: string | null;
 }
 
 export interface ApplySupplierCreditRequest {

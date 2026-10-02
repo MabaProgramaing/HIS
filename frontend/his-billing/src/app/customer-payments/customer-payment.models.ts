@@ -20,6 +20,8 @@ export interface CustomerPayment {
   journalEntryId: string;
   status: 'Posted' | 'Cancelled';
   allocations: CustomerPaymentAllocation[];
+  /** The bank/wire reference or cheque number this payment was recorded from, if any. The same one cannot be reused for this customer (spec §102). */
+  paymentReference: string | null;
 }
 
 export interface CustomerPaymentAllocationInput {
@@ -34,6 +36,7 @@ export interface RecordCustomerPaymentRequest {
   cashAccountId: string;
   description: string | null;
   allocations: CustomerPaymentAllocationInput[];
+  paymentReference: string | null;
 }
 
 export interface CancelCustomerPaymentRequest {
@@ -50,6 +53,7 @@ export interface RecordCustomerAdvanceRequest {
   advanceAccountId: string;
   amount: number;
   description: string | null;
+  paymentReference: string | null;
 }
 
 export interface ApplyCustomerCreditRequest {

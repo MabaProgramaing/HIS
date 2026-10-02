@@ -24,5 +24,7 @@ public sealed class TaxTransactionConfiguration : IEntityTypeConfiguration<TaxTr
         builder.HasOne<TaxCode>().WithMany().HasForeignKey(t => t.TaxCodeId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<FiscalPeriod>().WithMany().HasForeignKey(t => t.FiscalPeriodId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<JournalEntry>().WithMany().HasForeignKey(t => t.JournalEntryId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Account>().WithMany().HasForeignKey(t => t.TaxAccountId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<TaxTransaction>().WithMany().HasForeignKey(t => t.ReversesTaxTransactionId).OnDelete(DeleteBehavior.Restrict);
     }
 }

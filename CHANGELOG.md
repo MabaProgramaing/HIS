@@ -3,6 +3,105 @@
 One entry per task, newest first. Each names what a user can now do, the files that changed, any
 migration, and how it was verified. Commit URLs are in `.control/LOG.md` (untracked) and on the branch.
 
+## HIS-243 · The deploy's baseline links derive their target from the script that owns it, instead of carrying a second copy that can be wrong · 2026-09-26
+
+**Production was down, deterministically, on every restart, because of two string literals.** The deploy carries a
+database at any point in the migration history onto the current baseline through five links, each of which asks
+*"has this database already reached baseline N?"* before running that baseline's adopt script. The five target ids
+were written out by hand in `deploy.yml`, and two of them were wrong:
+
+| link | its adopt script inserts | the target the deploy passed | |
+|---|---|---|---|
+| 1 | `20260920173243_Baseline` | `20260920173243_Baseline` | ✅ |
+| 2 | `20260922012142_Baseline2` | `20260922012142_Baseline2` | ✅ |
+| 3 | `20260922175616_Baseline3` | `20260922175616_Baseline3` | ✅ |
+| 4 | `20260923204326_Baseline4` | `20260922175616_Baseline4` | ❌ |
+| 5 | `20260925083141_Baseline5` | `20260922175616_Baseline5` | ❌ |
+
+**Links 4 and 5 reuse Baseline3's timestamp with only the trailing name edited** — the signature of a copied line.
+Every production database was long past `20260922175616`, so `reached()` answered true, both links printed
+`SKIP: already at or past`, and neither adopt script ran. `MIGRATIONS APPLIED: none (the database was already
+current)`, and it was not: the `20260925083141_Baseline5` history row was never inserted.
+
+The API migrates on boot. It found that migration pending, ran it against a schema that already had every table,
+and died on `42P07: relation "Accounts" already exists`. `/health/ready` therefore never answered, and nginx
+returned **502 on `/api/v1/auth/login`** to a real user.
+
+### The target now has exactly one home
+
+Every id was already written down once, correctly, inside its own adopt script — as the `baseline` constant that
+script INSERTs into `__EFMigrationsHistory`. `deploy.yml` no longer repeats it; each link extracts it from the
+script it is about to run, so the comparison and the insertion cannot disagree.
+
+**The extraction is anchored on that declaration, and deliberately not on "the only id in the file" or "the last
+one".** Every adopt script also names the id it *retires* — the bound of its `DELETE` — so those rules would find
+two candidates or pick the wrong one. **Zero or many is a hard failure, because an empty target would be worse
+than a wrong one:** `reached()` would compare against `''`, which every row satisfies, and *every* link would be
+skipped silently.
+
+### What is now impossible rather than merely fixed
+
+`WorkflowRunnerGuardTests` gains five assertions, all derived from the files rather than listed:
+
+- every link compares against the id its own adopt script inserts;
+- the **last** link's target equals the newest `*_Baseline*` migration still in the repository — which is exactly
+  the migration `Migrate()` finds pending when its row is missing, so this is the production failure stated as one
+  comparison;
+- no *executable* line of `deploy.yml` carries a baseline id as a literal (comments are exempt: they are a dated
+  account of the incident, and nothing a comment says can skip a link);
+- every adopt script declares exactly one non-empty inserted id, and also names the id it retires — which is what
+  makes the anchor necessary rather than convenient;
+- every adopt script on disk is run by exactly one link, so a sixth squash that adds its script and forgets its
+  line fails here instead of on the next deploy.
+
+### A merge had to come first, and that was the sharpest hazard in the task
+
+`main` and `inventory` had diverged on this one file. The guarded `run_link`/`reached()` structure was written by
+the owner **directly on `main`** (`d2908c97`, *"Fix deploy pipeline crash-looping on every deploy after a baseline
+squash"*), and `inventory` still had the older unguarded form — ten unconditional `apply` calls and no `reached()`
+at all. **Editing `deploy.yml` on `inventory` without merging first would have deleted the owner's guard at the
+next merge and restored the crash-loop it was written to prevent.** `main` was merged in first (a fast-forward to
+`2aae27f5`, so there is no merge commit), and every change here is on top of the owner's structure.
+
+### This does not repair production
+
+The running database still lacks its `20260925083141_Baseline5` row. Nothing here reaches it: the fix takes effect
+when a deploy runs with it, or when somebody applies `adopt-baseline-5.sql` by hand. **No deploy was triggered and
+no database was touched from here** — that is the owner's to run and observe.
+
+### Files
+
+- `.github/workflows/deploy.yml` — `baseline_target()`, a `run_link` that derives its own target and refuses the
+  wrong number of scripts, and the five call sites with their literals removed
+- `backend/tests/…/Common/WorkflowRunnerGuardTests.cs` — **5 new tests** (the file already read these workflows)
+
+**No migration. No production code changed** — the defect was in the deploy workflow and the guard that should
+have read it.
+
+### Verified
+
+`dotnet build GreenLand.slnx -c Release` (0 errors, 0 warnings), then
+`dotnet test --no-build -c Release --filter "FullyQualifiedName~WorkflowRunnerGuard"`:
+**9 passed, 0 failed, 0 skipped** against a measured baseline of **4**. The five new tests are the whole delta.
+
+**Seen red first against the real defect**, before anything was changed:
+
+```
+deploy.yml:219 compares against 20260922175616_Baseline4, but deploy/adopt-baseline-4.sql inserts 20260923204326_Baseline4.
+deploy.yml:224 compares against 20260922175616_Baseline5, but deploy/adopt-baseline-5.sql inserts 20260925083141_Baseline5.
+```
+
+and, as one comparison:
+
+```
+Expected: "20260925083141_Baseline5"
+Actual:   "20260922175616_Baseline5"
+```
+
+Then checked by three mutations against the *new* derived form, each reverted: pointing link 5 at link 4's adopt
+script, emptying an adopt script's declaration, and deleting link 5 outright — caught, named and reverted in turn.
+**No database, no server, no deploy.**
+
 ## HIS-241 · The credential-compliance percentage is decided against the clock, not against a stored verdict · 2026-09-25
 
 **`CredentialVerificationStatus.Expired` is a human opinion, not a fact about the date.** It is reachable from

@@ -12,7 +12,9 @@ public sealed class LinkPurchaseInvoiceToGoodsReceiptCommandHandler(IApplication
 {
     public async Task<Result> Handle(LinkPurchaseInvoiceToGoodsReceiptCommand request, CancellationToken cancellationToken)
     {
-        var invoice = await dbContext.PurchaseInvoices.FirstOrDefaultAsync(i => i.Id == request.PurchaseInvoiceId, cancellationToken);
+        var invoice = await dbContext.PurchaseInvoices
+            .Include(i => i.Lines)
+            .FirstOrDefaultAsync(i => i.Id == request.PurchaseInvoiceId, cancellationToken);
 
         if (invoice is null)
             return Result.Failure(Error.NotFound("PurchaseInvoice.NotFound", $"Purchase invoice '{request.PurchaseInvoiceId}' was not found."));

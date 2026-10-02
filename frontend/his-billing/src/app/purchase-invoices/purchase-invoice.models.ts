@@ -1,4 +1,35 @@
+import { InvoiceLineDiscount } from '../discounts/discount.models';
+import { InvoiceDiscountRequest, InvoiceDiscountType, InvoiceLineRequest } from '../shared/invoice-lines-editor.component';
+
 export type PurchaseInvoiceStatus = 'Draft' | 'Posted' | 'Voided' | 'Cancelled' | 'Paid' | 'PartiallyPaid';
+
+export interface PurchaseInvoiceLine {
+  id: string;
+  lineNumber: number;
+  itemId: string | null;
+  itemCode: string | null;
+  itemName: string | null;
+  description: string | null;
+  quantity: number;
+  unitPrice: number;
+  discountType: InvoiceDiscountType | null;
+  discountValue: number;
+  discountAmount: number;
+  netAmount: number;
+  /** The GRNI account once the invoice is linked to a goods receipt. */
+  expenseAccountId: string;
+  taxCodeId: string | null;
+  taxGroupId: string | null;
+  taxAmount: number;
+  lineTotal: number;
+  /** Where the line's discount came from, stage by stage (spec §43). */
+  discount: InvoiceLineDiscount;
+}
+
+export interface PurchaseInvoiceLineRequest extends InvoiceLineRequest {
+  /** Null uses the invoice's own expense account. */
+  expenseAccountId: string | null;
+}
 
 export interface PurchaseInvoice {
   id: string;
@@ -12,6 +43,15 @@ export interface PurchaseInvoice {
   payableAccountId: string;
   expenseAccountId: string;
   purchaseInvoiceReferenceId: string | null;
+  matchOutcome: PurchaseMatchOutcome;
+  matchDetail: string | null;
+  matchOverrideReason: string | null;
+  matchOverriddenBy: string | null;
+  taxAccountId: string | null;
+  subtotal: number;
+  discountTotal: number;
+  taxTotal: number;
+  /** The grand total: subtotal - discountTotal + taxTotal. */
   amount: number;
   amountPaid: number;
   amountCredited: number;
@@ -19,6 +59,22 @@ export interface PurchaseInvoice {
   status: PurchaseInvoiceStatus;
   journalEntryId: string | null;
   voidJournalEntryId: string | null;
+  /** The number printed on the supplier's own invoice; the same one cannot be entered twice for a supplier (spec §102). */
+  supplierInvoiceNumber: string | null;
+  lines: PurchaseInvoiceLine[];
+  contractId: string | null;
+  /** A discount rule set picked for the whole invoice; or headerDiscountType for a manual one. */
+  discountRuleSetId: string | null;
+  discountRuleSetCode: string | null;
+  headerDiscountType: InvoiceDiscountType | null;
+  headerDiscountValue: number;
+}
+
+/** How a linked invoice reconciles with what was ordered, accepted and invoiced (spec §21). */
+export type PurchaseMatchOutcome = 'NotApplicable' | 'Clean' | 'Variance' | 'Overridden';
+
+export interface OverrideMatchRequest {
+  reason: string;
 }
 
 export type InvoiceMatchStatus = 'Unmatched' | 'Matched' | 'VarianceQuantity' | 'VariancePrice' | 'VarianceBoth';
@@ -38,14 +94,20 @@ export interface LinkGoodsReceiptRequest {
   purchaseInvoiceReferenceId: string;
 }
 
-export interface CreatePurchaseInvoiceRequest {
+export interface CreatePurchaseInvoiceRequest extends InvoiceDiscountRequest {
   supplierId: string;
   fiscalPeriodId: string;
   invoiceDate: string;
-  payableAccountId: string;
-  expenseAccountId: string;
-  amount: number;
+  /** Left null, resolved from the "PurchaseInvoicePosted" posting rule (spec §83). */
+  payableAccountId: string | null;
+  expenseAccountId: string | null;
+  /** Input tax account; left null, resolved from the posting rule. Only needed when a line is taxed. */
+  taxAccountId: string | null;
   description: string | null;
+  supplierInvoiceNumber: string | null;
+  lines: PurchaseInvoiceLineRequest[];
+  /** The contract the invoice is raised under; makes that contract's discounts apply. */
+  contractId: string | null;
 }
 
 export interface IssueSupplierDebitNoteRequest {
@@ -67,6 +129,8 @@ export interface SupplierDebitNote {
   amount: number;
   status: SupplierDebitNoteStatus;
   journalEntryId: string;
+  /** The part of the amount that reverses input tax. */
+  taxAmount: number;
 }
 
 export interface CancelSupplierDebitNoteRequest {

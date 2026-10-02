@@ -51,6 +51,7 @@ public sealed class GetGoodsReceiptByIdQueryHandler(IApplicationDbContext dbCont
                     l.LocationId,
                     l.StockLotId,
                     l.ReceivedIntoStatus,
+                    l.LandedCostPerUnit,
                 }).ToList(),
                 Discrepancies = g.Discrepancies.Select(d => new
                 {
@@ -144,7 +145,9 @@ public sealed class GetGoodsReceiptByIdQueryHandler(IApplicationDbContext dbCont
                 l.LocationId,
                 l.LocationId is { } loc ? locationNames.GetValueOrDefault(loc) : null,
                 l.StockLotId,
-                l.ReceivedIntoStatus))
+                l.ReceivedIntoStatus,
+                l.LandedCostPerUnit,
+                l.UnitCost is { } cost ? cost + l.LandedCostPerUnit : null))
             .ToList();
 
         var itemCodeByLineId = goodsReceipt.Lines.ToDictionary(l => l.Id, l => items[l.ItemId].Code);

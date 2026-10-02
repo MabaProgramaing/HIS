@@ -27,7 +27,16 @@ public sealed class CustomerPaymentConfiguration : IEntityTypeConfiguration<Cust
         builder.HasOne<Account>().WithMany().HasForeignKey(p => p.AdvanceAccountId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<JournalEntry>().WithMany().HasForeignKey(p => p.JournalEntryId).OnDelete(DeleteBehavior.Restrict);
 
+        builder.Property(p => p.PaymentReference).HasMaxLength(64);
+        builder.Property(p => p.PaymentReferenceKey).HasMaxLength(64);
+
         builder.HasIndex(p => p.Number).IsUnique();
+
+        // The same external reference cannot be recorded twice for the same customer (spec §102). A cancelled
+        // payment has been undone, so its reference is free to reuse.
+        builder.HasIndex(p => new { p.CustomerId, p.PaymentReferenceKey })
+            .IsUnique()
+            .HasFilter("\"PaymentReferenceKey\" IS NOT NULL AND \"Status\" <> 'Cancelled'");
 
         builder.HasMany(p => p.Allocations)
             .WithOne()

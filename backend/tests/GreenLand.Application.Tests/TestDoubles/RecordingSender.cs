@@ -1,5 +1,5 @@
 using GreenLand.Application.Common.Models;
-using GreenLand.Application.Features.Billing.JournalEntries.Commands.CreateSystemJournalEntry;
+using GreenLand.Application.Features.Billing.JournalEntries.Commands.PostSystemJournalEntry;
 using MediatR;
 
 namespace GreenLand.Application.Tests.TestDoubles;
@@ -23,7 +23,7 @@ namespace GreenLand.Application.Tests.TestDoubles;
 /// </summary>
 public sealed class RecordingSender : ISender
 {
-    public List<CreateSystemJournalEntryCommand> JournalEntries { get; } = [];
+    public List<PostSystemJournalEntryCommand> JournalEntries { get; } = [];
 
     public List<object> Sent { get; } = [];
 
@@ -31,7 +31,7 @@ public sealed class RecordingSender : ISender
     {
         Sent.Add(request);
 
-        if (request is CreateSystemJournalEntryCommand journalEntry)
+        if (request is PostSystemJournalEntryCommand journalEntry)
         {
             JournalEntries.Add(journalEntry);
 
