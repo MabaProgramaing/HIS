@@ -1,0 +1,27 @@
+.inventory-edit-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+// The title and the Edit/Save pair share a row, so it is always clear which block a Save belongs
+// to -- the complaint a single page-level submit button inside a tabbed workspace invites.
+.inventory-edit-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+}
+
+.inventory-edit-section__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.inventory-edit-section__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
