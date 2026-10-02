@@ -1,7 +1,16 @@
-import { TranslatePipe } from '@ngx-translate/core';
-import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  Input,
+  OnInit,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { SlicePipe } from '@angular/common';
-import { SkeletonComponent } from '@greenland/his-shared';
 import { Problem } from '../../problems/problem.models';
 import { ProblemService } from '../../problems/problem.service';
 import { MedicationOrder } from '../../medication-orders/medication-order.models';
@@ -12,292 +21,238 @@ import { LaboratoryResult } from '../../laboratory-results/laboratory-result.mod
 import { LaboratoryResultService } from '../../laboratory-results/laboratory-result.service';
 import { ImagingStudy } from '../../imaging-studies/imaging-study.models';
 import { ImagingStudyService } from '../../imaging-studies/imaging-study.service';
-import { ClinicalOrder } from '../../clinical-orders/clinical-order.models';
-import { ClinicalOrderService } from '../../clinical-orders/clinical-order.service';
 import { ClinicalNoteSummary } from '../../clinical-notes/clinical-note.models';
 import { ClinicalNoteService } from '../../clinical-notes/clinical-note.service';
 import { FollowUp, FollowUpService } from '../../follow-ups/follow-up.service';
-import { SectionCardComponent } from '../../shared/section-card.component';
-import { StatusBadgeComponent } from '../../shared/status-badge.component';
-import { EmptyStateComponent } from '../../shared/empty-state.component';
-import { lengthOfStayDays, PatientChartContext } from '../patient-chart-context.models';
-import { BodyMapSummaryComponent } from '../body-map/body-map-summary.component';
-
-interface VitalReading {
-  label: string;
-  value: string;
-  abnormal: boolean;
-}
+import { CarePlan } from '../../care-plans/care-plan.models';
+import { CarePlanService } from '../../care-plans/care-plan.service';
+import { Referral } from '../../referrals/referral.models';
+import { ReferralService } from '../../referrals/referral.service';
+import {
+  lengthOfStayDays,
+  PatientChartContext,
+} from '../patient-chart-context.models';
+import { EncounterCardComponent } from '../profile/encounter-card.component';
+import { InjuryCardComponent } from '../profile/injury-card.component';
+import {
+  ProgressSnippet,
+  TreatmentCardComponent,
+} from '../profile/treatment-card.component';
+import {
+  HighlightRow,
+  HighlightsCardComponent,
+} from '../profile/highlights-card.component';
+import { VitalsCardComponent } from '../profile/vitals-card.component';
+import {
+  RailItem,
+  RailListCardComponent,
+  RailTone,
+} from '../profile/rail-list-card.component';
 
 /**
- * Screen 04 -- the patient summary. It answers, without scrolling and without drilling, the
- * questions a clinician opens a chart to ask (spec §12, §98): why is this patient here, what is
- * wrong with them, what are they on, what changed, and what is outstanding.
+ * Screen 04 -- the patient profile overview (Figma "Patient-Profile"). It answers, without
+ * drilling, the questions a clinician opens a chart to ask (spec §12, §98): why is the patient here
+ * (the encounter and the injury), what is being done (treatment and follow-up), and what changed or
+ * matters on sight (the right rail: highlights, vitals, tests, medications, allergies).
  *
- * Every section loads independently so one slow area never blocks the rest of the summary
- * (spec §74/§89); the admission, allergy and alert panels reuse the banner's already-fetched
- * chart context instead of issuing their own requests.
+ * Every source loads independently so one slow or forbidden area never blocks the rest (spec
+ * §74/§89); the encounter, admission and allergy cards reuse the banner's chart context.
  */
 @Component({
   selector: 'his-emr-overview-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    SkeletonComponent,
     SlicePipe,
-    SectionCardComponent,
-    StatusBadgeComponent,
-    EmptyStateComponent,
-    BodyMapSummaryComponent,
+    EncounterCardComponent,
+    InjuryCardComponent,
+    TreatmentCardComponent,
+    HighlightsCardComponent,
+    VitalsCardComponent,
+    RailListCardComponent,
   ],
   template: `
-    <div class="overview-tab">
-      @if (context(); as ctx) {
-        @if (ctx.activeAllergies.length > 0 || ctx.criticalAlertCount > 0 || ctx.unacknowledgedCriticalResultCount > 0) {
-          <div class="overview-tab__safety">
-            @if (ctx.activeAllergies.length > 0) {
-              <his-emr-section [heading]="'emr.s.allergies' | translate" [count]="ctx.activeAllergies.length">
-                <button section-actions type="button" class="overview-tab__view-all" (click)="openTab.emit('allergies')">
-                  View all
+    <div class="profile">
+      <div class="profile__main">
+        @if (context()?.currentAdmission; as admission) {
+          <section class="pf-card">
+            <header class="pf-card__head">
+              <span class="pf-badge" aria-hidden="true"
+                ><i class="pi pi-building"></i
+              ></span>
+              <h2 class="pf-card__title">
+                {{ 'emr.s.currentAdmission' | translate }}
+              </h2>
+              <span class="pf-card__end">
+                <button
+                  type="button"
+                  class="pf-outline"
+                  (click)="openTab.emit('admissions')"
+                >
+                  {{ 'emr.s.viewDetails' | translate }}
                 </button>
-                <ul class="overview-tab__list">
-                  @for (allergy of ctx.activeAllergies; track allergy.id) {
-                    <li class="overview-tab__allergy">
-                      <span class="overview-tab__allergen">{{ allergy.allergen }}</span>
-                      <his-emr-status-badge [value]="allergy.severity" kind="severity" />
-                      <span class="overview-tab__meta">{{ allergy.reactionDescription }}</span>
-                    </li>
-                  }
-                </ul>
-              </his-emr-section>
-            }
-
-            @if (ctx.criticalAlertCount > 0 || ctx.unacknowledgedCriticalResultCount > 0) {
-              <his-emr-section [heading]="'emr.s.requiresAttention' | translate">
-                <ul class="overview-tab__list">
-                  @if (ctx.criticalAlertCount > 0) {
-                    <li>
-                      <button type="button" class="overview-tab__link" (click)="openTab.emit('alerts')">
-                        {{ ctx.criticalAlertCount }} critical clinical alert(s) active
-                      </button>
-                    </li>
-                  }
-                  @if (ctx.unacknowledgedCriticalResultCount > 0) {
-                    <li>
-                      <button type="button" class="overview-tab__link" (click)="openTab.emit('labResults')">
-                        {{ ctx.unacknowledgedCriticalResultCount }} critical result(s) awaiting acknowledgement
-                      </button>
-                    </li>
-                  }
-                </ul>
-              </his-emr-section>
-            }
-          </div>
+              </span>
+            </header>
+            <dl class="profile__facts">
+              <div>
+                <dt>{{ 'emr.s.location' | translate }}</dt>
+                <dd>
+                  {{ admission.wardName }} · {{ admission.roomCode }} ·
+                  {{ admission.bedCode }}
+                </dd>
+              </div>
+              <div>
+                <dt>{{ 'emr.s.admitted' | translate }}</dt>
+                <dd>
+                  {{ admission.admittedAt | slice: 0 : 10 }} ({{
+                    'emr.s.stayDay'
+                      | translate
+                        : { day: lengthOfStayDays(admission.admittedAt) + 1 }
+                  }})
+                </dd>
+              </div>
+              <div>
+                <dt>{{ 'emr.s.type' | translate }}</dt>
+                <dd>{{ admission.admissionType }}</dd>
+              </div>
+              <div>
+                <dt>{{ 'emr.s.attendingPhysician' | translate }}</dt>
+                <dd>{{ admission.responsibleProviderName || '—' }}</dd>
+              </div>
+            </dl>
+          </section>
         }
+
+        <his-emr-encounter-card
+          [encounter]="context()?.currentEncounter ?? null"
+          [nextFollowUp]="nextFollowUp()"
+          (openTab)="openTab.emit($event)"
+        />
+
+        <his-emr-injury-card
+          [patientId]="patientId"
+          [encounterId]="context()?.currentEncounter?.id ?? null"
+          (openTab)="openTab.emit($event)"
+        />
+
+        <his-emr-treatment-card
+          [carePlans]="carePlans()"
+          [nextFollowUp]="nextFollowUp()"
+          [progress]="progress()"
+          (openTab)="openTab.emit($event)"
+        />
+      </div>
+
+      <aside class="profile__rail">
+        <his-emr-highlights-card
+          [rows]="highlights()"
+          (openTab)="openTab.emit($event)"
+        />
+
+        <his-emr-vitals-card
+          [vitals]="latestVitals()"
+          (openTab)="openTab.emit($event)"
+        />
+
+        <his-emr-rail-list-card
+          titleKey="emr.s.recentTestsImaging"
+          icon="pi-file-check"
+          itemIcon="pi-image"
+          tab="imaging"
+          emptyKey="emr.s.noTestsOrImaging"
+          [items]="tests()"
+          (openTab)="openTab.emit($event)"
+        />
+
+        <his-emr-rail-list-card
+          titleKey="emr.s.medications"
+          icon="gl-pi-pill"
+          itemIcon="gl-pi-pill"
+          tab="medications"
+          addKey="emr.s.addMedications"
+          emptyKey="emr.s.noActiveMedications"
+          [items]="medications()"
+          (openTab)="openTab.emit($event)"
+        />
+
+        <his-emr-rail-list-card
+          titleKey="emr.s.allergy"
+          itemIcon="pi-exclamation-circle"
+          tab="allergies"
+          emptyKey="emr.s.noKnownAllergies"
+          [danger]="true"
+          [items]="allergies()"
+          (openTab)="openTab.emit($event)"
+        />
+
+        <p class="profile__secure">
+          <span
+            class="pf-badge pf-badge--sm pf-badge--success"
+            aria-hidden="true"
+            ><i class="pi pi-verified"></i
+          ></span>
+          {{ 'emr.s.profileSecureNote' | translate }}
+        </p>
+      </aside>
+    </div>
+  `,
+  styles: `
+    .profile {
+      display: grid;
+      grid-template-columns: minmax(0, 707fr) minmax(300px, 359fr);
+      align-items: start;
+      gap: 20px;
+    }
+
+    .profile__main,
+    .profile__rail {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      min-width: 0;
+    }
+
+    .profile__rail {
+      gap: 16px;
+    }
+
+    .profile__facts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: var(--gl-space-3) var(--gl-space-5);
+      margin: 0;
+
+      dt {
+        color: var(--gl-color-text-muted);
+        font-size: 14px;
+        font-weight: 500;
       }
 
-      <div class="overview-tab__grid">
-        @if (context()?.currentAdmission; as admission) {
-          <his-emr-section [heading]="'emr.s.currentAdmission' | translate">
-            <button section-actions type="button" class="overview-tab__view-all" (click)="openTab.emit('admissions')">
-              View all
-            </button>
-            <dl class="overview-tab__facts">
-              <div><dt>Location</dt><dd>{{ admission.wardName }} · {{ admission.roomCode }} · Bed {{ admission.bedCode }}</dd></div>
-              <div><dt>Admitted</dt><dd>{{ admission.admittedAt | slice: 0 : 10 }} (day {{ lengthOfStayDays(admission.admittedAt) + 1 }})</dd></div>
-              <div><dt>Type</dt><dd>{{ admission.admissionType }}</dd></div>
-              <div><dt>Attending</dt><dd>{{ admission.responsibleProviderName || '—' }}</dd></div>
-              @if (admission.admittingDiagnosis) {
-                <div><dt>Admitting diagnosis</dt><dd>{{ admission.admittingDiagnosis }}</dd></div>
-              }
-              @if (admission.plannedDischargeAt) {
-                <div><dt>Planned discharge</dt><dd>{{ admission.plannedDischargeAt | slice: 0 : 10 }}</dd></div>
-              }
-            </dl>
-          </his-emr-section>
-        }
+      dd {
+        margin: 4px 0 0;
+        font-size: 12px;
+        font-weight: 600;
+      }
+    }
 
-        <his-emr-section [heading]="'emr.s.activeProblems2' | translate" [count]="loadingProblems() ? null : activeProblems().length">
-          <button section-actions type="button" class="overview-tab__view-all" (click)="openTab.emit('problems')">View all</button>
-          @if (loadingProblems()) {
-            <gl-skeleton />
-          } @else if (activeProblems().length === 0) {
-            <his-emr-empty
-              [message]="'emr.s.noActiveProblemsRecorded' | translate"
-              [hint]="'emr.s.theProblemListDrivesContinuityOfCareAddThePa' | translate"
-              [actionLabel]="'emr.s.openProblemList' | translate"
-              (action)="openTab.emit('problems')"
-            />
-          } @else {
-            <ul class="overview-tab__list">
-              @for (problem of activeProblems(); track problem.id) {
-                <li>
-                  <span class="overview-tab__primary">{{ problem.description }}</span>
-                  <span class="overview-tab__meta">{{ problem.chronicity }} · onset {{ problem.onsetDate || 'unknown' }}</span>
-                </li>
-              }
-            </ul>
-          }
-        </his-emr-section>
+    .profile__secure {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0;
+      padding: 12px 20px;
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--gl-color-success) 7%, transparent);
+      color: var(--gl-color-text);
+      font-size: 12px;
+      line-height: 22px;
+    }
 
-        <his-emr-section [heading]="'emr.s.activeMedications2' | translate" [count]="loadingMedications() ? null : activeMedications().length">
-          <button section-actions type="button" class="overview-tab__view-all" (click)="openTab.emit('medications')">View all</button>
-          @if (loadingMedications()) {
-            <gl-skeleton />
-          } @else if (activeMedications().length === 0) {
-            <his-emr-empty
-              [message]="'emr.s.noActiveMedications' | translate"
-              [actionLabel]="'emr.s.openMedications' | translate"
-              (action)="openTab.emit('medications')"
-            />
-          } @else {
-            <ul class="overview-tab__list">
-              @for (medication of activeMedications(); track medication.id) {
-                <li>
-                  <span class="overview-tab__primary">{{ medication.medicationName }}</span>
-                  <span class="overview-tab__meta">
-                    {{ medication.dose }} · {{ medication.route }} · {{ medication.frequency }}
-                  </span>
-                </li>
-              }
-            </ul>
-          }
-        </his-emr-section>
-
-        <his-emr-section [heading]="'emr.s.latestVitalSigns2' | translate" [subtitle]="vitalsRecordedAt()">
-          <button section-actions type="button" class="overview-tab__view-all" (click)="openTab.emit('vitals')">Trends</button>
-          @if (loadingVitals()) {
-            <gl-skeleton />
-          } @else if (vitalReadings().length === 0) {
-            <his-emr-empty
-              [message]="'emr.s.noVitalSignsRecorded' | translate"
-              [actionLabel]="'emr.s.recordVitalSigns2' | translate"
-              (action)="openTab.emit('vitals')"
-            />
-          } @else {
-            <div class="overview-tab__vitals">
-              @for (reading of vitalReadings(); track reading.label) {
-                <div class="overview-tab__vital" [class.overview-tab__vital--abnormal]="reading.abnormal">
-                  <span class="overview-tab__vital-label">{{ reading.label }}</span>
-                  <span class="overview-tab__vital-value">{{ reading.value }}</span>
-                </div>
-              }
-            </div>
-          }
-        </his-emr-section>
-
-        <his-emr-section [heading]="'emr.s.recentLaboratoryResults' | translate">
-          <button section-actions type="button" class="overview-tab__view-all" (click)="openTab.emit('labResults')">View all</button>
-          @if (loadingLabs()) {
-            <gl-skeleton />
-          } @else if (recentLabs().length === 0) {
-            <his-emr-empty [message]="'emr.s.noLaboratoryResultsRecorded' | translate" />
-          } @else {
-            <ul class="overview-tab__list">
-              @for (result of recentLabs(); track result.id) {
-                <li
-                  class="overview-tab__result"
-                  [class.overview-tab__result--critical]="result.criticalFlag"
-                  [class.overview-tab__result--abnormal]="result.abnormalFlag && !result.criticalFlag"
-                >
-                  <span class="overview-tab__primary">{{ result.testName }}</span>
-                  <span class="overview-tab__result-value">
-                    {{ resultValue(result) }}
-                    @if (result.unit) {
-                      {{ result.unit }}
-                    }
-                  </span>
-                  @if (result.criticalFlag) {
-                    <his-emr-status-badge value="Critical" />
-                  } @else if (result.abnormalFlag) {
-                    <his-emr-status-badge value="Abnormal" />
-                  }
-                  <span class="overview-tab__meta">{{ (result.resultedAt || result.collectedAt) | slice: 0 : 16 }}</span>
-                </li>
-              }
-            </ul>
-          }
-        </his-emr-section>
-
-        <his-emr-section [heading]="'emr.s.recentImaging' | translate">
-          <button section-actions type="button" class="overview-tab__view-all" (click)="openTab.emit('imaging')">View all</button>
-          @if (loadingImaging()) {
-            <gl-skeleton />
-          } @else if (recentImaging().length === 0) {
-            <his-emr-empty [message]="'emr.s.noImagingStudiesRecorded' | translate" />
-          } @else {
-            <ul class="overview-tab__list">
-              @for (study of recentImaging(); track study.id) {
-                <li>
-                  <span class="overview-tab__primary">{{ study.modality }} — {{ study.bodyPart }}</span>
-                  <his-emr-status-badge [value]="study.status" />
-                  <span class="overview-tab__meta">{{ (study.performedAt || study.requestedAt) | slice: 0 : 10 }}</span>
-                </li>
-              }
-            </ul>
-          }
-        </his-emr-section>
-
-        <his-emr-section [heading]="'emr.s.activeOrders' | translate" [count]="loadingOrders() ? null : activeOrders().length">
-          <button section-actions type="button" class="overview-tab__view-all" (click)="openTab.emit('orders')">View all</button>
-          @if (loadingOrders()) {
-            <gl-skeleton />
-          } @else if (activeOrders().length === 0) {
-            <his-emr-empty [message]="'emr.s.noOrdersAreCurrentlyInFlight' | translate" [actionLabel]="'emr.s.placeAnOrder' | translate" (action)="openTab.emit('orders')" />
-          } @else {
-            <ul class="overview-tab__list">
-              @for (order of activeOrders(); track order.id) {
-                <li>
-                  <span class="overview-tab__primary">{{ order.orderableName || order.clinicalIndication }}</span>
-                  <his-emr-status-badge [value]="order.status" />
-                  <span class="overview-tab__meta">{{ order.orderType }} · {{ order.priority }}</span>
-                </li>
-              }
-            </ul>
-          }
-        </his-emr-section>
-
-        <his-emr-section [heading]="'emr.s.recentNotes' | translate">
-          <button section-actions type="button" class="overview-tab__view-all" (click)="openTab.emit('clinicalNotes')">View all</button>
-          @if (loadingNotes()) {
-            <gl-skeleton />
-          } @else if (recentNotes().length === 0) {
-            <his-emr-empty [message]="'emr.s.noClinicalNotesDocumented' | translate" [actionLabel]="'emr.s.writeANote' | translate" (action)="openTab.emit('clinicalNotes')" />
-          } @else {
-            <ul class="overview-tab__list">
-              @for (note of recentNotes(); track note.id) {
-                <li>
-                  <span class="overview-tab__primary">{{ note.title }}</span>
-                  <his-emr-status-badge [value]="note.status" />
-                  <span class="overview-tab__meta">{{ note.noteType }} · {{ note.author }} · {{ note.authoredAt | slice: 0 : 16 }}</span>
-                </li>
-              }
-            </ul>
-          }
-        </his-emr-section>
-
-        <his-emr-section [heading]="'emr.s.upcomingFollowUp' | translate">
-          <button section-actions type="button" class="overview-tab__view-all" (click)="openTab.emit('followUps')">View all</button>
-          @if (loadingFollowUps()) {
-            <gl-skeleton />
-          } @else if (upcomingFollowUps().length === 0) {
-            <his-emr-empty [message]="'emr.s.noFollowUpPlanned' | translate" [actionLabel]="'emr.s.planFollowUp2' | translate" (action)="openTab.emit('followUps')" />
-          } @else {
-            <ul class="overview-tab__list">
-              @for (followUp of upcomingFollowUps(); track followUp.id) {
-                <li>
-                  <span class="overview-tab__primary">{{ followUp.specialty }}</span>
-                  <his-emr-status-badge [value]="followUp.status" />
-                  <span class="overview-tab__meta">{{ followUp.recommendedDate | slice: 0 : 10 }}</span>
-                </li>
-              }
-            </ul>
-          }
-        </his-emr-section>
-
-        <his-emr-body-map-summary [patientId]="patientId" (openTab)="openTab.emit($event)" />
-      </div>
-    </div>
+    @media (max-width: 1100px) {
+      .profile {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
   `,
 })
 export class OverviewTabComponent implements OnInit {
@@ -311,9 +266,11 @@ export class OverviewTabComponent implements OnInit {
   private readonly vitalSignsService = inject(VitalSignsService);
   private readonly laboratoryResultService = inject(LaboratoryResultService);
   private readonly imagingStudyService = inject(ImagingStudyService);
-  private readonly clinicalOrderService = inject(ClinicalOrderService);
   private readonly clinicalNoteService = inject(ClinicalNoteService);
   private readonly followUpService = inject(FollowUpService);
+  private readonly carePlanService = inject(CarePlanService);
+  private readonly referralService = inject(ReferralService);
+  private readonly translate = inject(TranslateService);
 
   protected readonly lengthOfStayDays = lengthOfStayDays;
 
@@ -322,167 +279,225 @@ export class OverviewTabComponent implements OnInit {
   protected readonly latestVitals = signal<VitalSigns | null>(null);
   protected readonly recentLabs = signal<LaboratoryResult[]>([]);
   protected readonly recentImaging = signal<ImagingStudy[]>([]);
-  protected readonly activeOrders = signal<ClinicalOrder[]>([]);
   protected readonly recentNotes = signal<ClinicalNoteSummary[]>([]);
-  protected readonly upcomingFollowUps = signal<FollowUp[]>([]);
+  protected readonly followUps = signal<FollowUp[]>([]);
+  protected readonly carePlans = signal<CarePlan[]>([]);
+  protected readonly openReferrals = signal<Referral[]>([]);
 
-  protected readonly loadingProblems = signal(true);
-  protected readonly loadingMedications = signal(true);
-  protected readonly loadingVitals = signal(true);
-  protected readonly loadingLabs = signal(true);
-  protected readonly loadingImaging = signal(true);
-  protected readonly loadingOrders = signal(true);
-  protected readonly loadingNotes = signal(true);
-  protected readonly loadingFollowUps = signal(true);
+  /** The soonest follow-up still to happen. */
+  protected readonly nextFollowUp = computed(
+    () =>
+      this.followUps()
+        .filter(
+          (followUp) =>
+            followUp.status === 'Planned' || followUp.status === 'Scheduled',
+        )
+        .sort((a, b) =>
+          a.recommendedDate.localeCompare(b.recommendedDate),
+        )[0] ?? null,
+  );
 
-  protected readonly vitalsRecordedAt = computed(() => {
-    const vitals = this.latestVitals();
-    return vitals ? `recorded ${vitals.recordedAt.slice(0, 16).replace('T', ' ')}` : null;
+  /** A care plan's recorded progress wins over a note title: it says how the patient is doing. */
+  protected readonly progress = computed<ProgressSnippet | null>(() => {
+    const withProgress = this.carePlans().find((plan) => plan.progress);
+
+    if (withProgress?.progress) {
+      return { text: withProgress.progress, at: withProgress.reviewDate };
+    }
+
+    const note = this.recentNotes()[0];
+    return note ? { text: note.title, at: note.authoredAt } : null;
   });
 
-  protected readonly vitalReadings = computed<VitalReading[]>(() => {
-    const vitals = this.latestVitals();
+  protected readonly highlights = computed<HighlightRow[]>(() => {
+    const problems = this.activeProblems();
+    const note = this.recentNotes()[0];
+    const lab = this.recentLabs()[0];
+    const referrals = this.openReferrals();
 
-    if (!vitals) {
-      return [];
-    }
-
-    const abnormal = new Set(vitals.abnormalFlags ?? []);
-    const readings: VitalReading[] = [];
-
-    if (vitals.systolicBloodPressure !== null && vitals.diastolicBloodPressure !== null) {
-      readings.push({
-        label: 'BP',
-        value: `${vitals.systolicBloodPressure}/${vitals.diastolicBloodPressure}`,
-        abnormal: this.isFlagged(abnormal, 'BloodPressure'),
-      });
-    }
-
-    if (vitals.heartRate !== null) {
-      readings.push({ label: 'HR', value: `${vitals.heartRate}`, abnormal: this.isFlagged(abnormal, 'HeartRate') });
-    }
-
-    if (vitals.respiratoryRate !== null) {
-      readings.push({
-        label: 'RR',
-        value: `${vitals.respiratoryRate}`,
-        abnormal: this.isFlagged(abnormal, 'RespiratoryRate'),
-      });
-    }
-
-    if (vitals.temperatureCelsius !== null) {
-      readings.push({
-        label: 'Temp',
-        value: `${vitals.temperatureCelsius} °C`,
-        abnormal: this.isFlagged(abnormal, 'Temperature'),
-      });
-    }
-
-    if (vitals.oxygenSaturation !== null) {
-      readings.push({
-        label: 'SpO₂',
-        value: `${vitals.oxygenSaturation}%`,
-        abnormal: this.isFlagged(abnormal, 'OxygenSaturation'),
-      });
-    }
-
-    if (vitals.painScore !== null) {
-      readings.push({ label: 'Pain', value: `${vitals.painScore}/10`, abnormal: vitals.painScore >= 7 });
-    }
-
-    if (vitals.bloodGlucose !== null) {
-      readings.push({ label: 'Glucose', value: `${vitals.bloodGlucose}`, abnormal: this.isFlagged(abnormal, 'Glucose') });
-    }
-
-    if (vitals.bmi !== null) {
-      readings.push({ label: 'BMI', value: `${vitals.bmi}`, abnormal: false });
-    }
-
-    return readings;
+    return [
+      {
+        key: 'problems',
+        labelKey: 'emr.s.activeProblems',
+        icon: 'pi-exclamation-circle',
+        tone: 'danger',
+        count: problems.length,
+        detail: problems[0]?.description ?? null,
+        status: null,
+        at: problems[0]?.onsetDate ?? null,
+        tab: 'problems',
+      },
+      {
+        key: 'notes',
+        labelKey: 'emr.s.latestNotes',
+        icon: 'pi-file-edit',
+        tone: 'info',
+        count: null,
+        detail: note?.title ?? null,
+        status: null,
+        at: note?.authoredAt ?? null,
+        tab: 'clinicalNotes',
+      },
+      {
+        key: 'results',
+        labelKey: 'emr.s.latestResults',
+        icon: 'pi-file-check',
+        tone: 'info',
+        count: null,
+        detail: lab?.testName ?? null,
+        status: lab
+          ? lab.criticalFlag
+            ? { labelKey: 'emr.s.critical', tone: 'danger' }
+            : lab.abnormalFlag
+              ? { labelKey: 'emr.s.abnormal', tone: 'warning' }
+              : { labelKey: 'emr.s.normal', tone: 'success' }
+          : null,
+        at: lab ? (lab.resultedAt ?? lab.collectedAt) : null,
+        tab: 'labResults',
+      },
+      {
+        key: 'referrals',
+        labelKey: 'emr.s.openReferrals',
+        icon: 'pi-share-alt',
+        tone: 'info',
+        count: referrals.length,
+        detail: referrals[0]?.specialty ?? null,
+        status: null,
+        at: referrals[0]?.referredAt ?? null,
+        tab: 'referrals',
+      },
+    ];
   });
+
+  /** The newest imaging and laboratory results together, newest first, two of each at most. */
+  protected readonly tests = computed<RailItem[]>(() => {
+    const imaging: RailItem[] = this.recentImaging()
+      .slice(0, 2)
+      .map((study) => ({
+        id: study.id,
+        title: `${study.modality} — ${study.bodyPart}`,
+        detail: null,
+        at: study.performedAt ?? study.requestedAt,
+        status: { label: study.status, tone: 'info' },
+        tab: 'imaging',
+        icon: 'pi-image',
+      }));
+
+    const labs: RailItem[] = this.recentLabs()
+      .slice(0, 2)
+      .map((result) => ({
+        id: result.id,
+        title: result.testName,
+        detail:
+          result.numericResult !== null
+            ? `${result.numericResult} ${result.unit ?? ''}`.trim()
+            : result.textResult,
+        at: result.resultedAt ?? result.collectedAt,
+        status: result.criticalFlag
+          ? { label: this.translate.instant('emr.s.critical'), tone: 'danger' }
+          : result.abnormalFlag
+            ? {
+                label: this.translate.instant('emr.s.abnormal'),
+                tone: 'warning',
+              }
+            : {
+                label: this.translate.instant('emr.s.normal'),
+                tone: 'success',
+              },
+        tab: 'labResults',
+        icon: 'pi-chart-bar',
+      }));
+
+    return [...imaging, ...labs].sort((a, b) =>
+      (b.at ?? '').localeCompare(a.at ?? ''),
+    );
+  });
+
+  protected readonly medications = computed<RailItem[]>(() =>
+    this.activeMedications()
+      .slice(0, 4)
+      .map((medication) => ({
+        id: medication.id,
+        title: [medication.medicationName, medication.strength]
+          .filter(Boolean)
+          .join(' '),
+        detail: [medication.dose, medication.frequency]
+          .filter(Boolean)
+          .join(' · '),
+        at: null,
+        status: { label: medication.status, tone: 'solid' as RailTone },
+      })),
+  );
+
+  protected readonly allergies = computed<RailItem[]>(() =>
+    (this.context()?.activeAllergies ?? []).map((allergy) => {
+      // Every allergy is a safety warning, so every pill is red -- the severity is the words on it.
+      return {
+        id: allergy.id,
+        title: allergy.allergen,
+        detail: allergy.reactionDescription,
+        at: null,
+        status: { label: allergy.severity, tone: 'danger' as RailTone },
+      };
+    }),
+  );
 
   ngOnInit(): void {
     this.problemService.listForPatient(this.patientId, 'Active').subscribe({
-      next: (problems) => {
-        this.activeProblems.set(problems);
-        this.loadingProblems.set(false);
-      },
-      error: () => this.loadingProblems.set(false),
+      next: (problems) => this.activeProblems.set(problems),
+      error: () => this.activeProblems.set([]),
     });
 
-    this.medicationOrderService.listForPatient(this.patientId, null, 8, 'Active').subscribe({
-      next: (page) => {
-        this.activeMedications.set([...page.items]);
-        this.loadingMedications.set(false);
-      },
-      error: () => this.loadingMedications.set(false),
-    });
+    this.medicationOrderService
+      .listForPatient(this.patientId, null, 8, 'Active')
+      .subscribe({
+        next: (page) => this.activeMedications.set([...page.items]),
+        error: () => this.activeMedications.set([]),
+      });
 
     this.vitalSignsService.getLatestForPatient(this.patientId).subscribe({
-      next: (vitals) => {
-        this.latestVitals.set(vitals);
-        this.loadingVitals.set(false);
-      },
-      error: () => this.loadingVitals.set(false),
+      next: (vitals) => this.latestVitals.set(vitals),
+      error: () => this.latestVitals.set(null),
     });
 
-    this.laboratoryResultService.listForPatient(this.patientId, null, 8).subscribe({
-      next: (page) => {
-        this.recentLabs.set([...page.items]);
-        this.loadingLabs.set(false);
-      },
-      error: () => this.loadingLabs.set(false),
-    });
+    this.laboratoryResultService
+      .listForPatient(this.patientId, null, 5)
+      .subscribe({
+        next: (page) => this.recentLabs.set([...page.items]),
+        error: () => this.recentLabs.set([]),
+      });
 
     this.imagingStudyService.listForPatient(this.patientId, null, 5).subscribe({
-      next: (page) => {
-        this.recentImaging.set([...page.items]);
-        this.loadingImaging.set(false);
-      },
-      error: () => this.loadingImaging.set(false),
-    });
-
-    this.clinicalOrderService.listForPatient(this.patientId, null, 20).subscribe({
-      next: (page) => {
-        this.activeOrders.set(page.items.filter((order) => OPEN_ORDER_STATUSES.has(order.status)).slice(0, 8));
-        this.loadingOrders.set(false);
-      },
-      error: () => this.loadingOrders.set(false),
+      next: (page) => this.recentImaging.set([...page.items]),
+      error: () => this.recentImaging.set([]),
     });
 
     this.clinicalNoteService.listForPatient(this.patientId, null, 5).subscribe({
-      next: (page) => {
-        this.recentNotes.set([...page.items]);
-        this.loadingNotes.set(false);
-      },
-      error: () => this.loadingNotes.set(false),
+      next: (page) => this.recentNotes.set([...page.items]),
+      error: () => this.recentNotes.set([]),
     });
 
     this.followUpService.listForPatient(this.patientId).subscribe({
-      next: (followUps) => {
-        this.upcomingFollowUps.set(
-          followUps
-            .filter((followUp) => followUp.status === 'Planned' || followUp.status === 'Scheduled')
-            .sort((a, b) => a.recommendedDate.localeCompare(b.recommendedDate))
-            .slice(0, 5),
-        );
-        this.loadingFollowUps.set(false);
-      },
-      error: () => this.loadingFollowUps.set(false),
+      next: (followUps) => this.followUps.set(followUps),
+      error: () => this.followUps.set([]),
+    });
+
+    this.carePlanService
+      .listForPatient(this.patientId, null, 10, 'Active')
+      .subscribe({
+        next: (page) => this.carePlans.set([...page.items]),
+        error: () => this.carePlans.set([]),
+      });
+
+    this.referralService.listForPatient(this.patientId, null, 10).subscribe({
+      next: (page) =>
+        this.openReferrals.set(
+          page.items.filter(
+            (referral) =>
+              referral.status === 'Pending' || referral.status === 'Accepted',
+          ),
+        ),
+      error: () => this.openReferrals.set([]),
     });
   }
-
-  protected resultValue(result: LaboratoryResult): string {
-    if (result.numericResult !== null) {
-      return `${result.numericResult}`;
-    }
-
-    return result.textResult ?? '—';
-  }
-
-  private isFlagged(flags: Set<string>, measurement: string): boolean {
-    return [...flags].some((flag) => flag.toLowerCase().includes(measurement.toLowerCase()));
-  }
 }
-
-const OPEN_ORDER_STATUSES = new Set(['Placed', 'Accepted', 'Scheduled', 'InProgress']);

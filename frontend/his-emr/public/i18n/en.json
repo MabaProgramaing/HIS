@@ -31,7 +31,9 @@
       "newVisit": "New Visit",
       "patients": "Patients",
       "reports": "Reports",
-      "calendar": "Calendar"
+      "calendar": "Calendar",
+      "allReports": "All Reports",
+      "followUps": "Follow-ups"
     },
     "navGroup": {
       "administration": "Administration",
@@ -39,7 +41,10 @@
       "governance": "Governance",
       "overview": "Overview",
       "theatreWardRound": "Theatre & Ward Round",
-      "boards": "Boards"
+      "boards": "Boards",
+      "reports": "Reports",
+      "calendar": "Calendar",
+      "settings": "Settings"
     },
     "s": {
       "aClinicianRaisesOneFromTheCorrectionsTabOnTh": "A clinician raises one from the Corrections tab on the patient's chart.",
@@ -1267,7 +1272,52 @@
       "reports": "Reports",
       "reportsSubtitle": "Clinical worklists and boards you can run or print",
       "homeSubtitle": "Today's clinical work, and what needs you first",
-      "patientsSubtitle": "Find a patient by any identifier, then open the chart or start a visit"
+      "patientsSubtitle": "Find a patient by any identifier, then open the chart or start a visit",
+      "activeFindings": "Active findings",
+      "addMedications": "Add Medications",
+      "addNotes": "Add Notes",
+      "addTreatmentPlan": "Add Treatment Plan",
+      "ageYears": "{{age}} years",
+      "allergy": "Allergy",
+      "allergyPill": "Allergy: {{allergen}} ({{severity}})",
+      "backToPatients": "Back To Patients",
+      "clinicalHighlights": "Clinical Highlights",
+      "criticalAlertsCount": "{{count}} critical alert(s)",
+      "criticalResultsCount": "{{count}} critical result(s) to acknowledge",
+      "currentInjuryBodyMap": "Current Injury & Body Map",
+      "currentTreatment": "Current Treatment",
+      "deceased": "Deceased",
+      "editPatient": "Edit Patient",
+      "inactive": "Inactive",
+      "latestNotes": "Latest Notes",
+      "latestResults": "Latest Results",
+      "medications": "Medications",
+      "nextFollowUp": "Next Follow-up",
+      "noActiveTreatmentPlan": "No active treatment plan.",
+      "noProgressRecorded": "No progress recorded yet.",
+      "noTestsOrImaging": "No tests or imaging yet.",
+      "noneRecorded": "None recorded",
+      "normal": "Normal",
+      "ongoing": "Ongoing",
+      "profileSecureNote": "All patient information is securely protected and accessible according to care team permissions.",
+      "profileSubtitle": "An overview of the patient's condition, treatment, and follow-up.",
+      "progressNotes": "Progress Notes",
+      "recentTestsImaging": "Recent Tests & Imaging",
+      "sideBilateral": "Bilateral",
+      "stayDay": "day {{day}}",
+      "treatmentPlanFollowUp": "Treatment Plan & Follow-up",
+      "triageAcuity": "Triage acuity {{level}}",
+      "viewDetails": "View Details",
+      "viewEncounters": "View Encounters",
+      "vitalBp": "BP",
+      "vitalHeartRate": "Heart Rate",
+      "vitalSignsLatest": "Vital Signs (Latest)",
+      "vitalSpo2": "SpO₂",
+      "vitalTemperature": "Temperature",
+      "sexMale": "Male",
+      "sexFemale": "Female",
+      "sexUnknown": "Unknown",
+      "sexOther": "Other"
     },
     "tab": {
       "accessLog": "Access Log",
@@ -1315,7 +1365,9 @@
       "timeline": "Timeline",
       "triage": "Triage",
       "vitalSigns": "Vital Signs",
-      "wounds": "Wounds"
+      "wounds": "Wounds",
+      "treatmentFollowUp": "Treatment & Follow-up",
+      "more": "More"
     }
   },
   "reports": {

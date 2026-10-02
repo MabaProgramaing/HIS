@@ -1,0 +1,146 @@
+// Figma "Patient-Profile" tab bar: a 20px icon and a 12px grey label per area, the active one
+// 16px brand blue with a 4px rounded bar beneath it.
+.ptabs {
+  border-bottom: 1px solid var(--gl-color-border);
+}
+
+.ptabs__groups {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--gl-space-1) 10px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.ptabs__group {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  padding: 12px var(--gl-space-2) 14px;
+  border: 0;
+  background: none;
+  color: var(--gl-color-text-muted);
+  font: inherit;
+  font-size: 12px;
+  line-height: 22px;
+  white-space: nowrap;
+  cursor: pointer;
+
+  .pi {
+    font-size: 18px;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: -1px;
+    height: 4px;
+    border-radius: 15px;
+    background: transparent;
+  }
+
+  &:hover {
+    color: var(--gl-color-text);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: -2px;
+  }
+}
+
+.ptabs__group--active {
+  padding-inline: 20px;
+  color: var(--gl-color-primary);
+  font-size: 16px;
+  font-weight: 600;
+
+  .pi {
+    font-size: 22px;
+  }
+
+  &::after {
+    background: var(--gl-color-accent-strong);
+  }
+}
+
+.ptabs__sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-2) var(--gl-space-4);
+}
+
+.ptabs__tabs {
+  display: flex;
+  gap: var(--gl-space-1);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.ptabs__tab {
+  flex: 0 0 auto;
+  padding: 4px 14px;
+  border: 1px solid transparent;
+  border-radius: 50px;
+  background: none;
+  color: var(--gl-color-text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 22px;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gl-color-accent-lighter);
+    color: var(--gl-color-primary);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+  }
+}
+
+.ptabs__tab--active {
+  background: var(--gl-color-surface);
+  border-color: var(--gl-color-accent);
+  color: var(--gl-color-primary);
+}
+
+// Says which department the chart is currently shaped for, and is the way back to the whole
+// record. A clinician who cannot tell the chart is filtered will assume the missing tab is empty.
+.chart-area {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  min-width: 0;
+  padding: var(--gl-space-1) var(--gl-space-3);
+  border: 1px solid var(--gl-color-accent);
+  border-radius: 10px;
+  background: var(--gl-color-accent-lighter);
+  color: var(--gl-color-text);
+  font: inherit;
+  line-height: 1.15;
+  text-align: start;
+  cursor: pointer;
+
+  &--all {
+    border-color: var(--gl-color-border);
+    background: transparent;
+  }
+}
+
+.chart-area__name {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.chart-area__hint {
+  color: var(--gl-color-text-muted);
+  font-size: 11px;
+}

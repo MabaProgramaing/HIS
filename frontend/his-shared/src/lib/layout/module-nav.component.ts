@@ -1,7 +1,19 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import {
+  NavigationEnd,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+} from '@angular/router';
 import { filter, map } from 'rxjs';
 import { Ripple } from 'primeng/ripple';
 
@@ -21,12 +33,19 @@ export interface ModuleNavItem {
   exact?: boolean;
   /** Section heading rendered above this item; starts a new collapsible section. */
   group?: string;
+  /**
+   * Draws this item's section heading as a top-level menu entry -- this icon, the section name at
+   * link size, and a trailing chevron (the Figma sidebar's "Reports ▾") -- instead of a small-caps
+   * heading. Only read on the item that starts a group.
+   */
+  groupIcon?: string;
   /** Optional count badge (e.g. open alerts). Omitted entirely when 0/undefined -- never renders "0". */
   badge?: number;
 }
 
 interface ModuleNavSection {
   title: string;
+  icon: string | null;
   items: ModuleNavItem[];
 }
 
@@ -63,7 +82,10 @@ const SEARCH_THRESHOLD = 8;
     <nav class="gl-module-nav">
       @if (showSearch()) {
         <div class="gl-module-nav__search">
-          <i class="gl-module-nav__search-icon pi pi-search" aria-hidden="true"></i>
+          <i
+            class="gl-module-nav__search-icon pi pi-search"
+            aria-hidden="true"
+          ></i>
           <input
             #search
             type="text"
@@ -95,50 +117,96 @@ const SEARCH_THRESHOLD = 8;
         }
 
         @for (item of matchingUngrouped(); track item.routerLink) {
-          <ng-container [ngTemplateOutlet]="link" [ngTemplateOutletContext]="{ $implicit: item }" />
+          <ng-container
+            [ngTemplateOutlet]="link"
+            [ngTemplateOutletContext]="{ $implicit: item }"
+          />
         }
 
         @for (section of matchingSections(); track section.title) {
           <div class="gl-module-nav__section gl-module-nav__section--found">
-            <span class="gl-module-nav__group-title gl-module-nav__group-title--static">
-              <span class="gl-module-nav__group-label">{{ section.title }}</span>
+            <span
+              class="gl-module-nav__group-title gl-module-nav__group-title--static"
+            >
+              <span class="gl-module-nav__group-label">{{
+                section.title
+              }}</span>
             </span>
             <div class="gl-module-nav__section-body">
               @for (item of section.items; track item.routerLink) {
-                <ng-container [ngTemplateOutlet]="link" [ngTemplateOutletContext]="{ $implicit: item }" />
+                <ng-container
+                  [ngTemplateOutlet]="link"
+                  [ngTemplateOutletContext]="{ $implicit: item }"
+                />
               }
             </div>
           </div>
         }
       } @else {
         @for (item of ungroupedItems(); track item.routerLink) {
-          <ng-container [ngTemplateOutlet]="link" [ngTemplateOutletContext]="{ $implicit: item }" />
+          <ng-container
+            [ngTemplateOutlet]="link"
+            [ngTemplateOutletContext]="{ $implicit: item }"
+          />
         }
 
         @for (section of sections(); track section.title; let index = $index) {
-          <div class="gl-module-nav__section" [class.gl-module-nav__section--open]="isOpen(section, index)">
-            <button
-              type="button"
-              class="gl-module-nav__group-title"
-              [attr.aria-expanded]="isOpen(section, index)"
-              (click)="toggle(section, index)"
-            >
-              <i
-                class="gl-module-nav__chevron pi"
-                [class.pi-chevron-down]="isOpen(section, index)"
-                [class.pi-chevron-right]="!isOpen(section, index)"
-                aria-hidden="true"
-              ></i>
-              <span class="gl-module-nav__group-label">{{ section.title }}</span>
-              @if (!isOpen(section, index)) {
-                <span class="gl-module-nav__group-count">{{ section.items.length }}</span>
-              }
-            </button>
+          <div
+            class="gl-module-nav__section"
+            [class.gl-module-nav__section--open]="isOpen(section, index)"
+          >
+            @if (section.icon) {
+              <button
+                type="button"
+                pRipple
+                class="gl-module-nav__link gl-module-nav__dropdown"
+                [class.gl-module-nav__dropdown--current]="
+                  holdsCurrentPage(section)
+                "
+                [attr.aria-expanded]="isOpen(section, index)"
+                (click)="toggle(section, index)"
+              >
+                <i
+                  class="gl-module-nav__icon pi {{ section.icon }}"
+                  aria-hidden="true"
+                ></i>
+                <span class="gl-module-nav__label">{{ section.title }}</span>
+                <i
+                  class="gl-module-nav__dropdown-chevron pi pi-chevron-down"
+                  aria-hidden="true"
+                ></i>
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="gl-module-nav__group-title"
+                [attr.aria-expanded]="isOpen(section, index)"
+                (click)="toggle(section, index)"
+              >
+                <i
+                  class="gl-module-nav__chevron pi"
+                  [class.pi-chevron-down]="isOpen(section, index)"
+                  [class.pi-chevron-right]="!isOpen(section, index)"
+                  aria-hidden="true"
+                ></i>
+                <span class="gl-module-nav__group-label">{{
+                  section.title
+                }}</span>
+                @if (!isOpen(section, index)) {
+                  <span class="gl-module-nav__group-count">{{
+                    section.items.length
+                  }}</span>
+                }
+              </button>
+            }
 
             @if (isOpen(section, index)) {
               <div class="gl-module-nav__section-body">
                 @for (item of section.items; track item.routerLink) {
-                  <ng-container [ngTemplateOutlet]="link" [ngTemplateOutletContext]="{ $implicit: item }" />
+                  <ng-container
+                    [ngTemplateOutlet]="link"
+                    [ngTemplateOutletContext]="{ $implicit: item }"
+                  />
                 }
               </div>
             }
@@ -150,7 +218,10 @@ const SEARCH_THRESHOLD = 8;
     <ng-template #link let-item>
       @if (item.href) {
         <a pRipple class="gl-module-nav__link" [href]="item.href">
-          <ng-container [ngTemplateOutlet]="linkBody" [ngTemplateOutletContext]="{ $implicit: item }" />
+          <ng-container
+            [ngTemplateOutlet]="linkBody"
+            [ngTemplateOutletContext]="{ $implicit: item }"
+          />
         </a>
       } @else {
         <a
@@ -160,7 +231,10 @@ const SEARCH_THRESHOLD = 8;
           routerLinkActive="gl-module-nav__link--active"
           [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
         >
-          <ng-container [ngTemplateOutlet]="linkBody" [ngTemplateOutletContext]="{ $implicit: item }" />
+          <ng-container
+            [ngTemplateOutlet]="linkBody"
+            [ngTemplateOutletContext]="{ $implicit: item }"
+          />
         </a>
       }
     </ng-template>
@@ -182,6 +256,14 @@ export class ModuleNavComponent {
   readonly searchPlaceholder = input('Search the menu…');
   readonly noResultsLabel = input('Nothing in the menu matches.');
   readonly clearLabel = input('Clear search');
+  /**
+   * Whether the first section starts open. A menu of small-caps groups wants it (the first group is
+   * the module's front door); a menu whose groups are dropdown entries wants them all closed until
+   * clicked, the way the Figma sidebar draws them.
+   */
+  readonly openFirstSection = input(true);
+  /** Null shows the search box once the menu is long enough to need it; true/false force it. */
+  readonly searchable = input<boolean | null>(null);
 
   private readonly router = inject(Router);
 
@@ -198,7 +280,9 @@ export class ModuleNavComponent {
     { initialValue: this.router.url },
   );
 
-  protected readonly showSearch = computed(() => this.items().length >= SEARCH_THRESHOLD);
+  protected readonly showSearch = computed(
+    () => this.searchable() ?? this.items().length >= SEARCH_THRESHOLD,
+  );
 
   /** Items declared before the first group heading; they sit above the sections and never collapse. */
   protected readonly ungroupedItems = computed(() => {
@@ -213,7 +297,11 @@ export class ModuleNavComponent {
 
     for (const item of this.items()) {
       if (item.group) {
-        sections.push({ title: item.group, items: [item] });
+        sections.push({
+          title: item.group,
+          icon: item.groupIcon ?? null,
+          items: [item],
+        });
       } else if (sections.length > 0) {
         sections[sections.length - 1].items.push(item);
       }
@@ -225,7 +313,9 @@ export class ModuleNavComponent {
   protected readonly matchingUngrouped = computed(() => {
     const needle = normalize(this.query());
 
-    return this.ungroupedItems().filter((item) => normalize(item.label).includes(needle));
+    return this.ungroupedItems().filter((item) =>
+      normalize(item.label).includes(needle),
+    );
   });
 
   /** Sections keep their heading while searching, so a match still says which part of the module it lives in. */
@@ -235,17 +325,25 @@ export class ModuleNavComponent {
     return this.sections()
       .map((section) => ({
         title: section.title,
+        icon: section.icon,
         // A section whose own name matches shows everything under it -- typing a group name is a
         // legitimate way to ask for the group.
         items: normalize(section.title).includes(needle)
           ? section.items
-          : section.items.filter((item) => normalize(item.label).includes(needle)),
+          : section.items.filter((item) =>
+              normalize(item.label).includes(needle),
+            ),
       }))
       .filter((section) => section.items.length > 0);
   });
 
   protected readonly matchCount = computed(
-    () => this.matchingUngrouped().length + this.matchingSections().reduce((total, section) => total + section.items.length, 0),
+    () =>
+      this.matchingUngrouped().length +
+      this.matchingSections().reduce(
+        (total, section) => total + section.items.length,
+        0,
+      ),
   );
 
   protected setQuery(value: string): void {
@@ -262,7 +360,8 @@ export class ModuleNavComponent {
       return;
     }
 
-    const first = this.matchingUngrouped()[0] ?? this.matchingSections()[0]?.items[0];
+    const first =
+      this.matchingUngrouped()[0] ?? this.matchingSections()[0]?.items[0];
 
     if (first) {
       this.clearSearch();
@@ -282,19 +381,26 @@ export class ModuleNavComponent {
       return override;
     }
 
-    return index === 0 || this.holdsCurrentPage(section);
+    return (
+      (index === 0 && this.openFirstSection()) || this.holdsCurrentPage(section)
+    );
   }
 
   protected toggle(section: ModuleNavSection, index: number): void {
     const open = this.isOpen(section, index);
-    this.overrides.update((current) => ({ ...current, [section.title]: !open }));
+    this.overrides.update((current) => ({
+      ...current,
+      [section.title]: !open,
+    }));
   }
 
-  private holdsCurrentPage(section: ModuleNavSection): boolean {
+  protected holdsCurrentPage(section: ModuleNavSection): boolean {
     const url = this.currentUrl().split('?')[0];
 
     return section.items.some((item) =>
-      item.exact ? url === item.routerLink : url === item.routerLink || url.startsWith(`${item.routerLink}/`),
+      item.exact
+        ? url === item.routerLink
+        : url === item.routerLink || url.startsWith(`${item.routerLink}/`),
     );
   }
 }

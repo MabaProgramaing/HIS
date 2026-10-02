@@ -1,12 +1,17 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { translateLabel } from '../shared/i18n.util';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import {
   AppShellLayoutComponent,
-  ButtonComponent,
   PermissionService,
   PrintableDocumentComponent,
   ToastService,
@@ -24,7 +29,13 @@ import { VitalSigns } from '../vital-signs/vital-signs.models';
 import { VitalSignsService } from '../vital-signs/vital-signs.service';
 import { PatientHeaderComponent } from './patient-header.component';
 import { PatientChartContext } from './patient-chart-context.models';
-import { CHART_GROUPS, ChartTab, groupForTab, isChartTab, tabAppliesToSex } from './chart-navigation';
+import {
+  CHART_GROUPS,
+  ChartTab,
+  groupForTab,
+  isChartTab,
+  tabAppliesToSex,
+} from './chart-navigation';
 import { clinicalAreaProfileFor } from './clinical-area-profile';
 import { OverviewTabComponent } from './tabs/overview-tab.component';
 import { EncountersTabComponent } from './tabs/encounters-tab.component';
@@ -74,9 +85,9 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
 @Component({
   selector: 'his-emr-patient-chart-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [
+    TranslatePipe,
     AppShellLayoutComponent,
-    ButtonComponent,
     PrintableDocumentComponent,
     SlicePipe,
     EmrNavComponent,
@@ -121,6 +132,7 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
     DischargeTabComponent,
     TriageTabComponent,
   ],
+  styleUrl: './patient-chart.page.scss',
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav class="no-print">
@@ -133,25 +145,48 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
             [patient]="patient()"
             [context]="chartContext()"
             [loadingContext]="loadingContext()"
+            [printing]="preparingSummary()"
             (openTab)="openTab($event)"
+            (print)="printSummary()"
           />
 
-          <nav class="chart-nav" aria-label="Chart areas">
-            <div class="chart-nav__groups" role="tablist">
+          <nav class="ptabs" aria-label="Chart areas">
+            <div class="ptabs__groups" role="tablist">
               @for (group of groups(); track group.key) {
                 <button
                   type="button"
                   role="tab"
-                  class="chart-nav__group"
-                  [class.chart-nav__group--active]="group.key === activeGroup()"
+                  class="ptabs__group"
+                  [class.ptabs__group--active]="group.key === activeGroup()"
                   [attr.aria-selected]="group.key === activeGroup()"
                   (click)="openGroup(group.key)"
                 >
+                  <i class="pi {{ group.icon }}" aria-hidden="true"></i>
                   {{ group.label }}
                 </button>
               }
             </div>
-            <div class="chart-nav__trailing">
+          </nav>
+
+          @if (visibleTabs().length > 1 || clinicalArea()) {
+            <div class="ptabs__sub">
+              @if (visibleTabs().length > 1) {
+                <nav class="ptabs__tabs" aria-label="Chart sections">
+                  @for (tab of visibleTabs(); track tab.key) {
+                    <button
+                      type="button"
+                      class="ptabs__tab"
+                      [class.ptabs__tab--active]="tab.key === activeTab()"
+                      [attr.aria-current]="
+                        tab.key === activeTab() ? 'page' : null
+                      "
+                      (click)="openTab(tab.key)"
+                    >
+                      {{ tab.label }}
+                    </button>
+                  }
+                </nav>
+              }
               @if (clinicalArea(); as area) {
                 <button
                   type="button"
@@ -160,39 +195,36 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
                   [attr.aria-pressed]="!showAllAreas()"
                   (click)="showAllAreas.set(!showAllAreas())"
                 >
-                  <span class="chart-area__name">{{ clinicalAreaLabel() }}</span>
+                  <span class="chart-area__name">{{
+                    clinicalAreaLabel()
+                  }}</span>
                   @if (showAllAreas()) {
-                    <span class="chart-area__hint">{{ 'emr.s.focusOnArea' | translate }}</span>
+                    <span class="chart-area__hint">{{
+                      'emr.s.focusOnArea' | translate
+                    }}</span>
                   } @else if (hiddenTabCount() > 0) {
-                    <span class="chart-area__hint">{{ 'emr.s.showAllAreas' | translate: { count: hiddenTabCount() } }}</span>
+                    <span class="chart-area__hint">{{
+                      'emr.s.showAllAreas'
+                        | translate: { count: hiddenTabCount() }
+                    }}</span>
                   }
                 </button>
               }
-              <gl-button variant="secondary" [loading]="preparingSummary()" (pressed)="printSummary()">{{ 'emr.s.printSummary' | translate }}</gl-button>
             </div>
-          </nav>
-
-          <nav class="chart-nav__tabs" aria-label="Chart sections">
-            @for (tab of visibleTabs(); track tab.key) {
-              <button
-                type="button"
-                class="chart-nav__tab"
-                [class.chart-nav__tab--active]="tab.key === activeTab()"
-                [attr.aria-current]="tab.key === activeTab() ? 'page' : null"
-                (click)="openTab(tab.key)"
-              >
-                {{ tab.label }}
-              </button>
-            }
-          </nav>
+          }
         </div>
 
         @if (patient(); as p) {
           <div class="print-only">
-            <gl-printable-document title="Patient Summary" [subtitle]="fullName(p) + ' — MRN ' + p.mrn">
+            <gl-printable-document
+              title="Patient Summary"
+              [subtitle]="fullName(p) + ' — MRN ' + p.mrn"
+            >
               <dl class="patient-chart__print-meta">
                 <dt>Date of Birth</dt>
-                <dd>{{ p.dateOfBirth }} ({{ calculateAge(p.dateOfBirth) }}y)</dd>
+                <dd>
+                  {{ p.dateOfBirth }} ({{ calculateAge(p.dateOfBirth) }}y)
+                </dd>
                 <dt>Sex</dt>
                 <dd>{{ p.biologicalSex }}</dd>
                 <dt>Blood Type</dt>
@@ -207,7 +239,10 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
               } @else {
                 <ul>
                   @for (allergy of summaryAllergies(); track allergy.id) {
-                    <li>{{ allergy.allergen }} — {{ allergy.reactionDescription }} ({{ allergy.severity }})</li>
+                    <li>
+                      {{ allergy.allergen }} —
+                      {{ allergy.reactionDescription }} ({{ allergy.severity }})
+                    </li>
                   }
                 </ul>
               }
@@ -218,7 +253,9 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
               } @else {
                 <ul>
                   @for (problem of summaryProblems(); track problem.id) {
-                    <li>{{ problem.description }} ({{ problem.chronicity }})</li>
+                    <li>
+                      {{ problem.description }} ({{ problem.chronicity }})
+                    </li>
                   }
                 </ul>
               }
@@ -228,8 +265,14 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
                 <p>No active medications.</p>
               } @else {
                 <ul>
-                  @for (medication of summaryMedications(); track medication.id) {
-                    <li>{{ medication.medicationName }} — {{ medication.dose }}, {{ medication.route }}, {{ medication.frequency }}</li>
+                  @for (
+                    medication of summaryMedications();
+                    track medication.id
+                  ) {
+                    <li>
+                      {{ medication.medicationName }} — {{ medication.dose }},
+                      {{ medication.route }}, {{ medication.frequency }}
+                    </li>
                   }
                 </ul>
               }
@@ -238,7 +281,12 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
               @if (summaryVitals(); as vitals) {
                 <ul>
                   @if (vitals.systolicBloodPressure !== null) {
-                    <li>Blood Pressure: {{ vitals.systolicBloodPressure }}/{{ vitals.diastolicBloodPressure }} mmHg</li>
+                    <li>
+                      Blood Pressure: {{ vitals.systolicBloodPressure }}/{{
+                        vitals.diastolicBloodPressure
+                      }}
+                      mmHg
+                    </li>
                   }
                   @if (vitals.heartRate !== null) {
                     <li>Heart Rate: {{ vitals.heartRate }} bpm</li>
@@ -265,7 +313,11 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
           <div class="patient-chart__content no-print">
             @switch (activeTab()) {
               @case ('overview') {
-                <his-emr-overview-tab [patientId]="id" [context]="chartContext()" (openTab)="openTab($event)" />
+                <his-emr-overview-tab
+                  [patientId]="id"
+                  [context]="chartContext()"
+                  (openTab)="openTab($event)"
+                />
               }
               @case ('encounters') {
                 <his-emr-encounters-tab [patientId]="id" />
@@ -280,7 +332,10 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
                 <his-emr-medical-history-tab [patientId]="id" />
               }
               @case ('timeline') {
-                <his-emr-timeline-tab [patientId]="id" (openTab)="openTab($event)" />
+                <his-emr-timeline-tab
+                  [patientId]="id"
+                  (openTab)="openTab($event)"
+                />
               }
               @case ('anatomicalMap') {
                 <his-emr-anatomical-map-tab [patientId]="id" />
@@ -289,7 +344,10 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
                 <his-emr-clinical-notes-tab [patientId]="id" />
               }
               @case ('allergies') {
-                <his-emr-allergies-tab [patientId]="id" (allergiesChanged)="reloadContext()" />
+                <his-emr-allergies-tab
+                  [patientId]="id"
+                  (allergiesChanged)="reloadContext()"
+                />
               }
               @case ('vitals') {
                 <his-emr-vitals-tab [patientId]="id" />
@@ -346,7 +404,11 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
                 <his-emr-admissions-tab [patientId]="id" />
               }
               @case ('mar') {
-                <his-emr-mar-tab [patientId]="id" [patientLabel]="patientLabel()" [patientMrn]="patient()?.mrn ?? ''" />
+                <his-emr-mar-tab
+                  [patientId]="id"
+                  [patientLabel]="patientLabel()"
+                  [patientMrn]="patient()?.mrn ?? ''"
+                />
               }
               @case ('procedures') {
                 <his-emr-procedures-tab [patientId]="id" />
@@ -425,7 +487,10 @@ export class PatientChartPage {
    * with no profile" -- in all three the whole chart is shown.
    */
   protected readonly clinicalArea = computed(() =>
-    clinicalAreaProfileFor(this.chartContext()?.currentEncounter?.departmentCode));
+    clinicalAreaProfileFor(
+      this.chartContext()?.currentEncounter?.departmentCode,
+    ),
+  );
 
   /** Set by the clinician to see every area regardless of the department they are working in. */
   protected readonly showAllAreas = signal(false);
@@ -442,8 +507,13 @@ export class PatientChartPage {
       label: translateLabel(this.translate, 'emr.tab', group.label),
       tabs: group.tabs
         .filter((tab) => this.permissionService.hasPermission(tab.permission))
-        .filter((tab) => tabAppliesToSex(tab, this.patient()?.biologicalSex ?? null))
-        .map((tab) => ({ ...tab, label: translateLabel(this.translate, 'emr.tab', tab.label) })),
+        .filter((tab) =>
+          tabAppliesToSex(tab, this.patient()?.biologicalSex ?? null),
+        )
+        .map((tab) => ({
+          ...tab,
+          label: translateLabel(this.translate, 'emr.tab', tab.label),
+        })),
     })).filter((group) => group.tabs.length > 0);
   });
 
@@ -463,7 +533,9 @@ export class PatientChartPage {
     return permitted
       .map((group) => ({
         ...group,
-        tabs: group.tabs.filter((tab) => area.tabs.has(tab.key) || tab.key === activeTab),
+        tabs: group.tabs.filter(
+          (tab) => area.tabs.has(tab.key) || tab.key === activeTab,
+        ),
       }))
       .filter((group) => group.tabs.length > 0);
   });
@@ -476,10 +548,14 @@ export class PatientChartPage {
       return '';
     }
 
-    return (this.translate.currentLang() === 'ar' ? encounter.departmentNameAr : encounter.departmentNameEn)
-      ?? encounter.departmentNameEn
-      ?? encounter.departmentCode
-      ?? '';
+    return (
+      (this.translate.currentLang() === 'ar'
+        ? encounter.departmentNameAr
+        : encounter.departmentNameEn) ??
+      encounter.departmentNameEn ??
+      encounter.departmentCode ??
+      ''
+    );
   });
 
   /** How many areas the department profile is currently folding away, for the header to declare. */
@@ -492,28 +568,42 @@ export class PatientChartPage {
 
   protected readonly patientLabel = computed(() => {
     const patient = this.patient();
-    return patient ? `${fullName(patient)} (MRN ${patient.mrn})` : 'this patient';
+    return patient
+      ? `${fullName(patient)} (MRN ${patient.mrn})`
+      : 'this patient';
   });
 
   protected readonly visibleTabs = computed(
-    () => this.groups().find((group) => group.key === this.activeGroup())?.tabs ?? [],
+    () =>
+      this.groups().find((group) => group.key === this.activeGroup())?.tabs ??
+      [],
   );
 
   protected readonly patientId = this.route.snapshot.paramMap.get('id');
 
   constructor() {
     if (this.patientId) {
-      this.patientService.getById(this.patientId).subscribe((patient) => this.patient.set(patient));
+      this.patientService
+        .getById(this.patientId)
+        .subscribe((patient) => this.patient.set(patient));
       this.reloadContext();
     }
 
     const requestedTab = this.route.snapshot.queryParamMap.get('tab');
     const visible = this.groups();
 
-    if (isChartTab(requestedTab) && visible.some((group) => group.tabs.some((tab) => tab.key === requestedTab))) {
+    if (
+      isChartTab(requestedTab) &&
+      visible.some((group) =>
+        group.tabs.some((tab) => tab.key === requestedTab),
+      )
+    ) {
       this.activeTab.set(requestedTab);
       this.activeGroup.set(groupForTab(requestedTab));
-    } else if (visible.length > 0 && !visible.some((group) => group.tabs.some((tab) => tab.key === 'overview'))) {
+    } else if (
+      visible.length > 0 &&
+      !visible.some((group) => group.tabs.some((tab) => tab.key === 'overview'))
+    ) {
       this.activeTab.set(visible[0].tabs[0].key);
       this.activeGroup.set(visible[0].key);
     }
@@ -555,13 +645,23 @@ export class PatientChartPage {
 
   // Keeps the active tab in the URL so a refresh or a shared link lands on the same section.
   protected openTab(tab: string): void {
-    if (!isChartTab(tab) || !this.groups().some((group) => group.tabs.some((candidate) => candidate.key === tab))) {
+    if (
+      !isChartTab(tab) ||
+      !this.groups().some((group) =>
+        group.tabs.some((candidate) => candidate.key === tab),
+      )
+    ) {
       return;
     }
 
     this.activeTab.set(tab);
     this.activeGroup.set(groupForTab(tab));
-    this.router.navigate([], { relativeTo: this.route, queryParams: { tab }, queryParamsHandling: 'merge', replaceUrl: true });
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   protected printSummary(): void {
@@ -574,7 +674,12 @@ export class PatientChartPage {
     forkJoin({
       allergies: this.allergyService.listForPatient(this.patientId, 'Active'),
       problems: this.problemService.listForPatient(this.patientId, 'Active'),
-      medications: this.medicationOrderService.listForPatient(this.patientId, null, 50, 'Active'),
+      medications: this.medicationOrderService.listForPatient(
+        this.patientId,
+        null,
+        50,
+        'Active',
+      ),
       vitals: this.vitalSignsService.getLatestForPatient(this.patientId),
     }).subscribe({
       next: ({ allergies, problems, medications, vitals }) => {
