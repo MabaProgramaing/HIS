@@ -1,0 +1,24 @@
+.inventory-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+// The subject stays put while its tabs scroll: the identity, the figures and the actions are the
+// context for whichever tab is open, so losing them to a scroll is losing the point of a workspace.
+// Matches the sticky block the Item 360 page already used before the shell was extracted.
+.inventory-workspace__header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  background: var(--gl-color-surface);
+  padding-block: var(--gl-space-3);
+}
+
+// Nothing in the header means no stuck empty bar -- a workspace used without one reads as plain tabs.
+.inventory-workspace__header:empty {
+  display: none;
+}
