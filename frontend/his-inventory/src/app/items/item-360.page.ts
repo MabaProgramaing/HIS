@@ -25,6 +25,7 @@ import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ItemMovementAnalysisComponent } from '../item-movement-analysis/item-movement-analysis.component';
 import { ItemIdentificationTabComponent } from './tabs/item-identification-tab.component';
 import { ItemProfileTabComponent } from './tabs/item-profile-tab.component';
+import { ItemPurchasingTabComponent } from './tabs/item-purchasing-tab.component';
 import { Item360, Item360Cover, Item360Lot, Item360Movement, StockCoverStatus } from './item.models';
 import { ItemService } from './item.service';
 import { PharmacyAvailabilityService, PharmacyItemAvailability } from './pharmacy-availability.service';
@@ -128,6 +129,7 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
     ItemIdentificationTabComponent,
     ItemMovementAnalysisComponent,
     ItemProfileTabComponent,
+    ItemPurchasingTabComponent,
     TagModule,
     TranslatePipe,
   ],
@@ -381,55 +383,18 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
                 }
               </ng-template>
 
+              <!--
+                Purchasing: the item's own reorder point and pack size, the units it converts
+                between, and who sells it. The supplier rows come from the /360 payload the page
+                already holds; the conversions are the tab's own lazy read.
+              -->
               <ng-template hisInventoryWorkspaceTab="suppliers">
-                @if (data.suppliers.length) {
-                  <p-table [value]="data.suppliers" styleClass="inventory-table">
-                    <ng-template #header>
-                      <tr>
-                        <th>{{ 'item360.suppliers.supplier' | translate }}</th>
-                        <th>{{ 'item360.suppliers.leadTime' | translate }}</th>
-                        <th class="item-360__num">{{ 'item360.suppliers.catalogPrice' | translate }}</th>
-                        <th class="item-360__num">{{ 'item360.suppliers.lastReceiptCost' | translate }}</th>
-                        <th></th>
-                      </tr>
-                    </ng-template>
-                    <ng-template #body let-s>
-                      <tr>
-                        <td>
-                          {{ s.supplierCode }} <span class="item-360__muted">{{ s.supplierName }}</span>
-                          @if (s.isPreferred) {
-                            <p-tag severity="info" [value]="'item360.suppliers.preferred' | translate" />
-                          }
-                        </td>
-                        <td>{{ s.leadTimeDays !== null ? s.leadTimeDays + ' ' + ('item360.cover.days' | translate) : '—' }}</td>
-                        <td class="item-360__num">
-                          @if (s.lastPrice !== null) {
-                            {{ s.lastPrice | number: '1.2-4' }} {{ s.currency }}
-                            <span class="item-360__muted">{{ s.lastPriceEffectiveDate | date: 'mediumDate' }}</span>
-                          } @else {
-                            —
-                          }
-                        </td>
-                        <td class="item-360__num">
-                          @if (s.lastReceiptUnitCost !== null) {
-                            {{ s.lastReceiptUnitCost | number: '1.2-4' }}
-                            <span class="item-360__muted">{{ s.lastReceiptAt | date: 'mediumDate' }}</span>
-                          } @else {
-                            —
-                          }
-                        </td>
-                        <td>
-                          @if (can('inventory:purchase-orders:write')) {
-                            <p-button size="small" [text]="true" icon="pi pi-shopping-cart" [label]="'item360.actions.order' | translate" [routerLink]="['/purchase-orders/new']" [queryParams]="prefillFor(s.supplierId)" />
-                          }
-                          <p-button size="small" [text]="true" icon="pi pi-book" [label]="'item360.suppliers.catalog' | translate" [routerLink]="['/suppliers', s.supplierId, 'catalog']" />
-                        </td>
-                      </tr>
-                    </ng-template>
-                  </p-table>
-                } @else {
-                  <p class="item-360__muted">{{ 'item360.suppliers.empty' | translate }}</p>
-                }
+                <his-inventory-item-purchasing-tab
+                  [itemRecord]="data.item"
+                  [suppliers]="data.suppliers"
+                  [orderParams]="prefill()"
+                  (saved)="load()"
+                />
               </ng-template>
 
               <ng-template hisInventoryWorkspaceTab="documents">

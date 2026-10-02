@@ -1334,7 +1334,9 @@
     "empty": "No unit conversions defined.",
     "addedToast": "Unit conversion added.",
     "removedToast": "Unit conversion removed.",
-    "saveError": "Could not save the unit conversion."
+    "saveError": "Could not save the unit conversion.",
+    "removeConfirmTitle": "Remove this conversion?",
+    "removeConfirmMessage": "Receipts and issues in {{from}} will no longer convert to {{to}} for this item."
   },
   "supplierItems": {
     "title": "Supplier catalog",
@@ -3211,7 +3213,8 @@
       "lastReceiptCost": "Last receipt cost",
       "preferred": "Preferred",
       "catalog": "Catalogue",
-      "empty": "No supplier lists this item."
+      "empty": "No supplier lists this item.",
+      "title": "Suppliers"
     },
     "documents": {
       "kind": "Kind",
