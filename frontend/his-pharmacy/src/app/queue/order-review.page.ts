@@ -23,7 +23,7 @@ import { LocationService } from '../locations/location.service';
 import { PharmacyLookupComponent } from '../shared/pharmacy-lookup.component';
 import { PharmacyLookupItem } from '../shared/pharmacy-reference.service';
 import { NotifyIndicatorComponent } from '../shared/notify-indicator.component';
-import { PHARMACY_ALERT_EVENTS } from '../shared/pharmacy-alerts.service';
+import { ReviewPatientContextComponent } from './review-patient-context.component';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import { writeErrorMessage } from '../shared/write-conflict';
 import { PharmacyAvailabilityComponent } from '../stock/availability.component';
@@ -124,6 +124,7 @@ interface IssueRow {
     RouterLink,
     PharmacyNavComponent,
     NotifyIndicatorComponent,
+    ReviewPatientContextComponent,
     DoseReconciliationComponent,
     PharmacyAvailabilityComponent,
     PharmacyLookupComponent,
@@ -155,94 +156,11 @@ interface IssueRow {
         </header>
 
         @if (context(); as ctx) {
-          <section class="review__section">
-            <h2>{{ 'review.patientContext' | translate }}</h2>
-            <div class="review__grid">
-              <div>
-                <span class="review__label">{{ 'queue.patient' | translate }}</span>
-                <div>{{ ctx.patientName }} · {{ ctx.patientMrn }}</div>
-              </div>
-              <div>
-                <span class="review__label">{{ 'review.dateOfBirth' | translate }}</span>
-                <div>{{ ctx.dateOfBirth || '—' }}</div>
-              </div>
-              <div>
-                <span class="review__label">{{ 'formulary.status' | translate }}</span>
-                <div>
-                  @if (ctx.formularyStatus) {
-                    <p-tag [value]="'formulary.statuses.' + ctx.formularyStatus | translate" />
-                  } @else {
-                    {{ 'formulary.noDecision' | translate }}
-                  }
-                </div>
-              </div>
-            </div>
-
-            <div class="review__flags">
-              @if (ctx.isControlled) {
-                <p-tag severity="danger" [value]="'medications.flags.controlled' | translate" />
-              }
-              @if (ctx.isHighAlert) {
-                <p-tag severity="warn" [value]="'medications.flags.highAlert' | translate" />
-              }
-              @if (ctx.isHazardous) {
-                <p-tag severity="warn" [value]="'medications.flags.hazardous' | translate" />
-              }
-              @if (ctx.requiresRenalAdjustment) {
-                <p-tag severity="info" [value]="'review.renalAdjustment' | translate" />
-              }
-              @if (ctx.requiresHepaticAdjustment) {
-                <p-tag severity="info" [value]="'review.hepaticAdjustment' | translate" />
-              }
-              @if (ctx.antimicrobialLevel !== 'NotAntimicrobial' && ctx.antimicrobialLevel !== 'Unrestricted') {
-                <p-tag
-                  severity="warn"
-                  [value]="'medications.antimicrobialLevels.' + ctx.antimicrobialLevel | translate"
-                />
-                @if (isRestrictedAntimicrobial(ctx.antimicrobialLevel)) {
-                  <!-- Stewardship was told when the order arrived; this is who (HIS-057). -->
-                  <his-pharmacy-notify-indicator [eventType]="restrictedAntimicrobialEvent" [pharmacyLocationId]="order()?.pharmacyLocationId ?? null" />
-                }
-              }
-            </div>
-
-            @if (ctx.lasaSiblings.length) {
-              <p-message severity="warn" [closable]="false">
-                {{ 'review.lasaWarning' | translate }}: {{ ctx.lasaSiblings.join(', ') }}
-              </p-message>
-            }
-
-            @if (ctx.activeAllergies.length) {
-              <p-message severity="warn" [closable]="false">
-                {{ 'review.allergies' | translate }}: {{ ctx.activeAllergies.join(', ') }}
-              </p-message>
-
-              @if (allergyClarifications().length) {
-                @for (clarification of allergyClarifications(); track clarification.id) {
-                  <p class="review__meta">
-                    {{ 'cds.allergyAsked' | translate }}: {{ clarification.allergen }} ·
-                    {{ 'queue.statuses.' + clarification.status | translate }}
-                    @if (clarification.response) {
-                      — {{ clarification.response }}
-                    }
-                  </p>
-                }
-              }
-            } @else {
-              <p class="review__meta">{{ 'review.noKnownAllergies' | translate }}</p>
-            }
-
-            @if (ctx.otherActiveMedications.length) {
-              <div>
-                <span class="review__label">{{ 'review.otherMedications' | translate }}</span>
-                <ul class="review__list">
-                  @for (medication of ctx.otherActiveMedications; track medication) {
-                    <li>{{ medication }}</li>
-                  }
-                </ul>
-              </div>
-            }
-          </section>
+          <his-pharmacy-review-patient-context
+            [context]="ctx"
+            [allergyClarifications]="allergyClarifications()"
+            [pharmacyLocationId]="order()?.pharmacyLocationId ?? null"
+          />
 
           <!-- Restricted or off-formulary medicine: what has been asked, and of whom (spec §6; HIS-085). -->
           @if (authorizations().length > 0) {
@@ -1476,12 +1394,6 @@ export class OrderReviewPage {
   protected readonly orderId = this.route.snapshot.paramMap.get('id') ?? '';
 
   protected readonly order = signal<PharmacyQueueItem | null>(null);
-  protected readonly restrictedAntimicrobialEvent = PHARMACY_ALERT_EVENTS.restrictedAntimicrobialRequested;
-
-  protected isRestrictedAntimicrobial(level: string): boolean {
-    return level === 'Restricted' || level === 'ApprovalRequired';
-  }
-
   /** Allergy clarifications raised on this order (spec §19; HIS-087). */
   protected readonly allergyClarifications = signal<AllergyClarification[]>([]);
 
