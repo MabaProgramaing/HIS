@@ -23,7 +23,9 @@ import { LocationService } from '../locations/location.service';
 import { PharmacyLookupComponent } from '../shared/pharmacy-lookup.component';
 import { PharmacyLookupItem } from '../shared/pharmacy-reference.service';
 import { NotifyIndicatorComponent } from '../shared/notify-indicator.component';
+import { ReviewDispenseHistoryComponent } from './review-dispense-history.component';
 import { ReviewPatientContextComponent } from './review-patient-context.component';
+import { ReviewReturnsHistoryComponent } from './review-returns-history.component';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import { writeErrorMessage } from '../shared/write-conflict';
 import { PharmacyAvailabilityComponent } from '../stock/availability.component';
@@ -60,7 +62,7 @@ import { PharmacyAuthorizationRequest } from '../authorizations/authorization.mo
 import { PharmacyAuthorizationService } from '../authorizations/authorization.service';
 import { QueueService } from './queue.service';
 import { ageInDays, freshnessTone } from './patient-parameters';
-import { isDispenseReversible, isReversalReasonValid } from './dispense-reversal';
+import { isReversalReasonValid } from './dispense-reversal';
 
 const OUTCOMES: VerificationOutcome[] = [
   'Verified',
@@ -124,7 +126,9 @@ interface IssueRow {
     RouterLink,
     PharmacyNavComponent,
     NotifyIndicatorComponent,
+    ReviewDispenseHistoryComponent,
     ReviewPatientContextComponent,
+    ReviewReturnsHistoryComponent,
     DoseReconciliationComponent,
     PharmacyAvailabilityComponent,
     PharmacyLookupComponent,
@@ -999,117 +1003,18 @@ interface IssueRow {
           }
 
           @if (dispenses().length) {
-            <section class="review__section">
-              <h2>{{ 'review.dispenseHistory' | translate }}</h2>
-              <p-table [value]="dispenses()" dataKey="id" styleClass="pharmacy-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'review.dispenseNumber' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th>{{ 'review.quantity' | translate }}</th>
-                    <th>{{ 'review.lot' | translate }}</th>
-                    <th>{{ 'review.dispensedBy' | translate }}</th>
-                    <th>{{ 'fulfilment.delivery' | translate }}</th>
-                    <th>{{ 'common.actions' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-dispense>
-                  <tr>
-                    <td>{{ dispense.number }}</td>
-                    <td>
-                      @if (dispense.status === 'Reversed') {
-                        <p-tag severity="danger" [value]="'reversal.statusTag' | translate" />
-                        <div class="review__meta">
-                          {{ 'reversal.statusLine' | translate: { by: dispense.reversedByName ?? '', reason: dispense.reversalReason ?? '' } }}
-                          @if (dispense.reversalWitnessName) {
-                            · {{ 'reversal.witnessedBy' | translate: { witness: dispense.reversalWitnessName } }}
-                          }
-                        </div>
-                      } @else if (dispense.status === 'StockIssuePending') {
-                        <p-tag severity="danger" [value]="'review.stockIssuePending' | translate" />
-                        <div class="review__meta">
-                          {{ dispense.stockCommitError }}
-                          · {{ 'review.stockIssueAttempts' | translate: { count: dispense.stockIssueAttemptCount } }}
-                        </div>
-                      } @else {
-                        {{ dispense.status }}
-                      }
-                    </td>
-                    <td>{{ totalQuantity(dispense) }}</td>
-                    <td>{{ lotSummary(dispense) }}</td>
-                    <td>{{ dispense.dispensedByName }}</td>
-                    <td>
-                      @if (dispense.deliveredAt) {
-                        <p-tag severity="success" [value]="'fulfilment.delivered' | translate" />
-                      } @else {
-                        <span class="review__meta">{{ 'fulfilment.inPharmacy' | translate }}</span>
-                      }
-                    </td>
-                    <td>
-                      @if (dispense.status === 'StockIssuePending' && canDispense()) {
-                        <p-button
-                          [text]="true"
-                          severity="danger"
-                          icon="pi pi-replay"
-                          [label]="'review.retryStockIssue' | translate"
-                          [disabled]="retryingIssue()"
-                          (onClick)="retryStockIssue(dispense)"
-                        />
-                      }
-                      @if (!dispense.deliveredAt && canDeliver()) {
-                        <p-button [text]="true" [label]="'fulfilment.markDelivered' | translate" (onClick)="openDelivery(dispense)" />
-                      }
-                      @if (canReturn()) {
-                        <p-button [text]="true" [label]="'returns.record' | translate" (onClick)="openReturn(dispense)" />
-                      }
-                      @if (canReverse() && isReversible(dispense)) {
-                        <p-button
-                          [text]="true"
-                          severity="danger"
-                          icon="pi pi-undo"
-                          [label]="'reversal.action' | translate"
-                          (onClick)="openReversal(dispense)"
-                        />
-                      }
-                      @if (canPrintLabels()) {
-                        <p-button
-                          [text]="true"
-                          icon="pi pi-print"
-                          [label]="'labels.print' | translate"
-                          [routerLink]="['/dispenses', dispense.id, 'labels']"
-                        />
-                      }
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            </section>
+            <his-pharmacy-review-dispense-history
+              [dispenses]="dispenses()"
+              [retryingIssue]="retryingIssue()"
+              (retryStockIssue)="retryStockIssue($event)"
+              (markDelivered)="openDelivery($event)"
+              (recordReturn)="openReturn($event)"
+              (reverse)="openReversal($event)"
+            />
           }
 
           @if (returns().length) {
-            <section class="review__section">
-              <h2>{{ 'returns.historyTitle' | translate }}</h2>
-              <p-table [value]="returns()" dataKey="id" styleClass="pharmacy-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'returns.number' | translate }}</th>
-                    <th>{{ 'review.quantity' | translate }}</th>
-                    <th>{{ 'returns.disposition' | translate }}</th>
-                    <th>{{ 'returns.witness' | translate }}</th>
-                    <th>{{ 'returns.receivedBy' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-pharmacyReturn>
-                  <tr>
-                    <td>{{ pharmacyReturn.number }}</td>
-                    <td>{{ returnTotal(pharmacyReturn) }}</td>
-                    <td>{{ dispositionSummary(pharmacyReturn) }}</td>
-                    <td>{{ pharmacyReturn.witnessName || '—' }}</td>
-                    <td>{{ pharmacyReturn.receivedByName }}</td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            </section>
+            <his-pharmacy-review-returns-history [returns]="returns()" />
           }
         }
 
@@ -1709,10 +1614,6 @@ export class OrderReviewPage {
     return !this.reversalNeedsWitness() || this.reversalWitness() !== null;
   });
 
-  protected isReversible(dispense: Dispense): boolean {
-    return isDispenseReversible(dispense);
-  }
-
   protected readonly dispositionOptions = (line: ReturnableLine) => {
     this.translate.currentLang();
 
@@ -1885,20 +1786,6 @@ export class OrderReviewPage {
     this.selectedProductId.set(productId);
     this.selectedLotId.set(null);
     this.loadLots();
-  }
-
-  protected totalQuantity(dispense: Dispense): number {
-    return dispense.lines.reduce((sum, line) => sum + line.quantity, 0);
-  }
-
-  protected returnTotal(pharmacyReturn: PharmacyReturn): number {
-    return pharmacyReturn.lines.reduce((sum, line) => sum + line.quantity, 0);
-  }
-
-  protected dispositionSummary(pharmacyReturn: PharmacyReturn): string {
-    return [...new Set(pharmacyReturn.lines.map((line) => line.disposition))]
-      .map((disposition) => this.translate.instant(`returns.dispositions.${disposition}`))
-      .join(', ');
   }
 
   protected returnQuantity(dispenseLineId: string): number {
@@ -2111,10 +1998,6 @@ export class OrderReviewPage {
           this.returning.set(false);
         },
       });
-  }
-
-  protected lotSummary(dispense: Dispense): string {
-    return dispense.lines.map((line) => line.lotNumber ?? '—').join(', ');
   }
 
   protected verify(): void {

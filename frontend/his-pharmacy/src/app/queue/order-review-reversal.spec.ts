@@ -112,7 +112,6 @@ type PageInternals = {
   canSubmitReversal: () => boolean;
   reversalError: () => string | null;
   reversing: () => boolean;
-  isReversible: (dispense: Dispense) => boolean;
   openReversal: (dispense: Dispense) => void;
   reverseDispense: () => void;
 };
@@ -188,7 +187,9 @@ describe('OrderReviewPage reverse as a correction (HIS-056)', () => {
     const page = TestBed.createComponent(OrderReviewPage).componentInstance as unknown as PageInternals;
 
     const [row] = page.dispenses();
-    expect(page.isReversible(row)).toBe(true);
+    // The rule itself is asserted above and lives in dispense-reversal.ts; the page no longer
+    // wraps it, because the only markup that called the wrapper moved into the history table.
+    expect(isDispenseReversible(row)).toBe(true);
 
     page.openReversal(row);
     expect(page.reversalVisible()).toBe(true);
