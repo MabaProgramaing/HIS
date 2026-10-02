@@ -25,14 +25,21 @@
       "theatreList": "Theatre List",
       "unsignedNotes": "Unsigned Notes",
       "wardBoard": "Ward Board",
-      "wardsBeds": "Wards & Beds"
+      "wardsBeds": "Wards & Beds",
+      "home": "Home",
+      "profile": "Profile",
+      "newVisit": "New Visit",
+      "patients": "Patients",
+      "reports": "Reports",
+      "calendar": "Calendar"
     },
     "navGroup": {
       "administration": "Administration",
       "clinicalWorklists": "Clinical Worklists",
       "governance": "Governance",
       "overview": "Overview",
-      "theatreWardRound": "Theatre & Ward Round"
+      "theatreWardRound": "Theatre & Ward Round",
+      "boards": "Boards"
     },
     "s": {
       "aClinicianRaisesOneFromTheCorrectionsTabOnTh": "A clinician raises one from the Corrections tab on the patient's chart.",
@@ -1245,7 +1252,22 @@
       "summarySubtitle": "Check the details, then start the visit",
       "swelling": "Swelling",
       "visitDetailsSubtitle": "Enter the visit information",
-      "years": "years"
+      "years": "years",
+      "calendar": "Calendar",
+      "calendarSubtitle": "Follow-ups due by day, across patients",
+      "myFollowUpsOnly": "My follow-ups only",
+      "today": "Today",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "calendarLoadFailed": "The calendar could not be loaded. Try again.",
+      "followUpStatusPlanned": "Planned",
+      "followUpStatusScheduled": "Scheduled",
+      "followUpStatusCompleted": "Completed",
+      "followUpStatusCancelled": "Cancelled",
+      "reports": "Reports",
+      "reportsSubtitle": "Clinical worklists and boards you can run or print",
+      "homeSubtitle": "Today's clinical work, and what needs you first",
+      "patientsSubtitle": "Find a patient by any identifier, then open the chart or start a visit"
     },
     "tab": {
       "accessLog": "Access Log",
@@ -1294,6 +1316,36 @@
       "triage": "Triage",
       "vitalSigns": "Vital Signs",
       "wounds": "Wounds"
+    }
+  },
+  "reports": {
+    "title": "Reports",
+    "subtitle": "Every report in one place: run it, keep your filters, export it in either language, or print it.",
+    "loading": "Loading…",
+    "loadError": "The report catalogue could not be loaded.",
+    "empty": "No reports are available to you.",
+    "savedFilters": "Saved filters",
+    "run": "Run",
+    "print": "Print",
+    "toolbar": "Report actions",
+    "saveFilters": "Save filters",
+    "saveFiltersHint": "The filters currently in the address bar are kept under this name.",
+    "filterName": "Name",
+    "filtersSaved": "Filters saved.",
+    "saveFailed": "The filters could not be saved.",
+    "deleteFilter": "Delete saved filter",
+    "deleteFailed": "The saved filter could not be deleted.",
+    "exportReady": "The export is ready.",
+    "exportFailed": "The export could not be produced.",
+    "areas": {
+      "stock": "Stock",
+      "master-data": "Master data",
+      "procurement": "Procurement",
+      "control": "Control",
+      "analytics": "Analytics",
+      "clinical": "Clinical",
+      "activity": "Activity",
+      "worklists": "Worklists"
     }
   }
 }

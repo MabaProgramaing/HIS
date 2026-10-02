@@ -12,6 +12,9 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     <section class="gl-section" [class.gl-section--flush]="flush()">
       <header class="gl-section__header">
         <div class="gl-section__heading">
+          @if (icon()) {
+            <span class="gl-section__icon" aria-hidden="true"><i class="pi {{ icon() }}"></i></span>
+          }
           <h2>{{ heading() }}</h2>
           @if (count() !== null) {
             <span class="gl-section__count">{{ count() }}</span>
@@ -32,6 +35,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 })
 export class SectionCardComponent {
   readonly heading = input.required<string>();
+  /** Optional PrimeIcons name, drawn in the Figma panel's round badge before the heading. */
+  readonly icon = input<string | null>(null);
   readonly subtitle = input<string | null>(null);
   readonly count = input<number | null>(null);
   /** Removes the body padding so a full-bleed table can sit flush inside the card. */

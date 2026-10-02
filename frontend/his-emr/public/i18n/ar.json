@@ -25,14 +25,21 @@
       "theatreList": "قائمة العمليات",
       "unsignedNotes": "ملاحظات غير موقعة",
       "wardBoard": "لوحة الجناح",
-      "wardsBeds": "الأجنحة والأسرّة"
+      "wardsBeds": "الأجنحة والأسرّة",
+      "home": "الرئيسية",
+      "profile": "الملف الشخصي",
+      "newVisit": "زيارة جديدة",
+      "patients": "المرضى",
+      "reports": "التقارير",
+      "calendar": "التقويم"
     },
     "navGroup": {
       "administration": "الإدارة",
       "clinicalWorklists": "قوائم العمل السريرية",
       "governance": "الحوكمة",
       "overview": "نظرة عامة",
-      "theatreWardRound": "العمليات وجولة الجناح"
+      "theatreWardRound": "العمليات وجولة الجناح",
+      "boards": "اللوحات"
     },
     "s": {
       "aClinicianRaisesOneFromTheCorrectionsTabOnTh": "يرفعها الطبيب من تبويب التصحيحات في ملف المريض.",
@@ -1245,7 +1252,22 @@
       "summarySubtitle": "راجع التفاصيل ثم ابدأ الزيارة",
       "swelling": "تورم",
       "visitDetailsSubtitle": "أدخل معلومات الزيارة",
-      "years": "سنة"
+      "years": "سنة",
+      "calendar": "التقويم",
+      "calendarSubtitle": "المتابعات المستحقة حسب اليوم لجميع المرضى",
+      "myFollowUpsOnly": "متابعاتي فقط",
+      "today": "اليوم",
+      "previousMonth": "الشهر السابق",
+      "nextMonth": "الشهر التالي",
+      "calendarLoadFailed": "تعذّر تحميل التقويم. حاول مرة أخرى.",
+      "followUpStatusPlanned": "مخطط لها",
+      "followUpStatusScheduled": "محجوزة",
+      "followUpStatusCompleted": "مكتملة",
+      "followUpStatusCancelled": "ملغاة",
+      "reports": "التقارير",
+      "reportsSubtitle": "قوائم العمل واللوحات السريرية التي يمكنك تشغيلها أو طباعتها",
+      "homeSubtitle": "العمل السريري لليوم، وما يحتاجك أولاً",
+      "patientsSubtitle": "ابحث عن المريض بأي معرّف، ثم افتح ملفه أو ابدأ زيارة"
     },
     "tab": {
       "accessLog": "سجل الوصول",
@@ -1294,6 +1316,36 @@
       "triage": "الفرز",
       "vitalSigns": "العلامات الحيوية",
       "wounds": "الجروح"
+    }
+  },
+  "reports": {
+    "title": "التقارير",
+    "subtitle": "كل التقارير في مكان واحد: شغّلها، واحتفظ بمرشحاتك، وصدّرها بأي من اللغتين، أو اطبعها.",
+    "loading": "جارٍ التحميل…",
+    "loadError": "تعذّر تحميل فهرس التقارير.",
+    "empty": "لا تقارير متاحة لك.",
+    "savedFilters": "المرشحات المحفوظة",
+    "run": "تشغيل",
+    "print": "طباعة",
+    "toolbar": "إجراءات التقرير",
+    "saveFilters": "حفظ المرشحات",
+    "saveFiltersHint": "تُحفظ المرشحات الموجودة حالياً في شريط العنوان تحت هذا الاسم.",
+    "filterName": "الاسم",
+    "filtersSaved": "تم حفظ المرشحات.",
+    "saveFailed": "تعذّر حفظ المرشحات.",
+    "deleteFilter": "حذف المرشح المحفوظ",
+    "deleteFailed": "تعذّر حذف المرشح المحفوظ.",
+    "exportReady": "التصدير جاهز.",
+    "exportFailed": "تعذّر إنتاج التصدير.",
+    "areas": {
+      "stock": "المخزون",
+      "master-data": "البيانات الرئيسية",
+      "procurement": "المشتريات",
+      "control": "الرقابة",
+      "analytics": "التحليلات",
+      "clinical": "سريري",
+      "activity": "النشاط",
+      "worklists": "قوائم العمل"
     }
   }
 }

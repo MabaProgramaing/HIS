@@ -56,6 +56,7 @@ export * from './lib/layout/shell-sidebar-layout.component';
 export * from './lib/layout/module-nav.component';
 export * from './lib/layout/welcome-banner.component';
 export * from './lib/layout/user-card.component';
+export * from './lib/layout/page-header.component';
 
 // UI kit
 export * from './lib/ui/button/button.component';
