@@ -1,0 +1,292 @@
+// Figma "Patient-Profile": back link, then a white 10px-radius card -- 100px avatar, 18px name with
+// pills, the MRN pill, and a 12px grey demographics row with an icon per fact.
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.pcard-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  align-self: flex-start;
+  color: var(--gl-color-text);
+  text-decoration: none;
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: 2px;
+    border-radius: var(--gl-radius);
+  }
+}
+
+.pcard-back__arrow {
+  font-size: 1.25rem;
+
+  :host-context([dir='rtl']) & {
+    transform: scaleX(-1);
+  }
+}
+
+.pcard-back__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 22px;
+
+  strong {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  small {
+    font-size: 12px;
+  }
+}
+
+.pcard {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--gl-space-6);
+  align-items: start;
+  padding: 18px 28px 18px 15px;
+  border-radius: 10px;
+  background: var(--gl-color-surface);
+}
+
+.pcard--deceased {
+  filter: grayscale(0.4);
+}
+
+.pcard__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100px;
+  height: 100px;
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-accent-light);
+  color: var(--gl-color-primary);
+  font-size: 2.25rem;
+  font-weight: var(--gl-font-weight-bold);
+}
+
+.pcard__main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pcard__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.pcard__name {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.pcard__name-ar {
+  color: var(--gl-color-text-muted);
+}
+
+.pcard__pill,
+.pcard__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  padding: 1px 15px;
+  border: 0;
+  border-radius: 50px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+button.pcard__pill,
+button.pcard__chip {
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+  }
+}
+
+.pcard__pill--active {
+  background: var(--gl-color-canvas);
+  color: var(--gl-color-primary);
+}
+
+.pcard__pill--neutral {
+  background: var(--gl-color-neutral-bg);
+  color: var(--gl-color-neutral-fg);
+}
+
+.pcard__pill--danger,
+.pcard__chip--danger {
+  background: var(--gl-color-danger-bg);
+  color: var(--gl-color-danger-fg);
+}
+
+.pcard__pill--warning {
+  background: var(--gl-color-warning-bg);
+  color: var(--gl-color-warning-fg);
+}
+
+.pcard__chip--info {
+  background: var(--gl-color-accent-lighter);
+  color: var(--gl-color-primary);
+}
+
+.pcard__mrn {
+  padding: 2px 20px;
+  border-radius: 50px;
+  background: color-mix(in srgb, var(--gl-color-accent) 20%, transparent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.pcard__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-2) 38px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--gl-color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 22px;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .pi {
+    font-size: 15px;
+  }
+}
+
+.pcard__meta-soft {
+  font-weight: 400;
+}
+
+.pcard__alerts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-2);
+  margin-top: var(--gl-space-1);
+}
+
+.pcard__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--gl-space-2);
+}
+
+.pcard__edit,
+.pcard__print {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 140px;
+  border: 1px solid var(--gl-color-accent);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--gl-color-primary);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gl-color-accent-lighter);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: var(--gl-focus-ring-offset);
+  }
+}
+
+.pcard__edit {
+  height: 40px;
+  font-size: 14px;
+}
+
+.pcard__print {
+  height: 32px;
+  border-color: var(--gl-color-border);
+  color: var(--gl-color-text-muted);
+  font-size: 12px;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: progress;
+  }
+}
+
+.pcard-break-glass {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--gl-space-4);
+  padding: var(--gl-space-4);
+  border: 1px solid var(--gl-color-warning-border);
+  border-radius: 10px;
+  background: var(--gl-color-warning-bg);
+
+  > gl-input {
+    flex: 1;
+    min-width: min(20rem, 100%);
+  }
+}
+
+.pcard-break-glass__warning {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+}
+
+.pcard-break-glass__actions {
+  display: flex;
+  gap: var(--gl-space-3);
+}
+
+@media (max-width: 760px) {
+  .pcard {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--gl-space-4);
+    padding: var(--gl-space-4);
+  }
+
+  .pcard__avatar {
+    width: 56px;
+    height: 56px;
+    font-size: 1.25rem;
+  }
+
+  .pcard__meta {
+    gap: var(--gl-space-1) var(--gl-space-4);
+  }
+
+  .pcard__actions {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}

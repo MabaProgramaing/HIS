@@ -1,0 +1,223 @@
+.inj-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+.inj-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-2);
+}
+
+.inj-pick {
+  padding: 2px 12px;
+  border: 1px solid var(--gl-color-border);
+  border-radius: 50px;
+  background: none;
+  color: var(--gl-color-text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.inj-pick--active {
+  border-color: var(--gl-color-accent);
+  background: var(--gl-color-accent-lighter);
+  color: var(--gl-color-primary);
+  font-weight: 600;
+}
+
+.inj {
+  display: grid;
+  grid-template-columns: 255px minmax(0, 1fr);
+  gap: 38px;
+}
+
+.inj-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  padding: 24px 26px 10px;
+  border-radius: 10px;
+  background: var(--gl-color-canvas);
+}
+
+.inj-figure__body {
+  position: relative;
+  width: 143px;
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+}
+
+.inj-marker {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--gl-color-danger);
+  box-shadow: 0 0 0 4px
+    color-mix(in srgb, var(--gl-color-danger) 20%, transparent);
+  transform: translate(-50%, -50%);
+}
+
+.inj-marker__label {
+  position: absolute;
+  inset-inline-start: 22px;
+  top: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  color: var(--gl-color-danger-fg);
+  font-size: 12px;
+  font-weight: 500;
+  transform: translateY(-50%);
+
+  :host-context([dir='rtl']) & .pi {
+    transform: scaleX(-1);
+  }
+}
+
+.inj-views {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  width: 100%;
+}
+
+.inj-view {
+  height: 32px;
+  border: 1px solid var(--gl-color-accent);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--gl-color-primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.inj-view--active {
+  border-color: transparent;
+  background: var(--gl-color-accent-light);
+  color: var(--gl-color-text);
+}
+
+.inj-details {
+  min-width: 0;
+  padding-top: 20px;
+}
+
+.inj-site {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 24px;
+  color: var(--gl-color-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.inj-site__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--gl-color-accent);
+  box-shadow:
+    0 0 0 1px #fff,
+    0 0 0 2px var(--gl-color-accent),
+    0 4px 8px color-mix(in srgb, var(--gl-color-accent) 40%, transparent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.inj-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+
+  > div {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    align-items: center;
+    gap: var(--gl-space-3);
+  }
+
+  dt {
+    color: var(--gl-color-text-muted);
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  dd {
+    margin: 0;
+    font-size: 14px;
+  }
+}
+
+.inj-facts__strong {
+  color: var(--gl-color-primary);
+  font-weight: 600;
+}
+
+.inj-facts__accent {
+  color: var(--gl-color-primary);
+  font-weight: 600;
+}
+
+.inj-pain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inj-pain__bar {
+  flex: 1;
+  max-width: 202px;
+  height: 13px;
+  overflow: hidden;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--gl-color-text-subtle) 40%, transparent);
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: 15px;
+    background: var(--gl-color-accent);
+  }
+}
+
+.inj-desc__title {
+  margin: 28px 0 10px;
+  color: var(--gl-color-text-muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.inj-desc {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 22px;
+  white-space: pre-line;
+}
+
+@media (max-width: 760px) {
+  .inj {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--gl-space-4);
+  }
+}
