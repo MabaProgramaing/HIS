@@ -3,6 +3,9 @@ import { provideRouter } from '@angular/router';
 import { ConfirmDialogService, PermissionService, ToastService } from '@greenland/his-shared';
 import { provideTranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
+import { StockParLevel } from '../../replenishment/replenishment.models';
+import { ReplenishmentService } from '../../replenishment/replenishment.service';
+import { WarehouseService } from '../../warehouses/warehouse.service';
 import { Item, Item360Supplier, ItemUnitConversion, UpdateItemRequest } from '../item.models';
 import { ItemService } from '../item.service';
 import { ItemPurchasingTabComponent } from './item-purchasing-tab.component';
@@ -47,6 +50,33 @@ const CONVERSION: ItemUnitConversion = {
   isActive: true,
 };
 
+const PAR_LEVEL: StockParLevel = {
+  id: 'par-1',
+  itemId: 'item-1',
+  itemCode: 'ITEM-1',
+  itemName: 'Acme gloves',
+  itemArabicName: null,
+  warehouseId: 'wh-1',
+  warehouseName: 'Main store',
+  warehouseArabicName: null,
+  locationId: null,
+  method: 'ParLevel',
+  reorderPoint: 10,
+  parQuantity: 40,
+  safetyStock: 5,
+  isActive: true,
+  notes: null,
+  lastReviewedAt: null,
+  quantityOnHand: 8,
+  isBreached: true,
+  suggestedQuantity: 32,
+};
+
+const WAREHOUSES = [
+  { id: 'wh-1', code: 'MAIN', name: 'Main store', arabicName: null },
+  { id: 'wh-2', code: 'WARD', name: 'Ward cupboard', arabicName: null },
+];
+
 const SUPPLIER: Item360Supplier = {
   supplierId: 'sup-1',
   supplierCode: 'SUP-1',
@@ -75,6 +105,13 @@ describe('ItemPurchasingTabComponent', () => {
     createUnitConversion: jest.fn(),
     deleteUnitConversion: jest.fn(),
   };
+  const replenishmentService = {
+    listParLevels: jest.fn(),
+    createParLevel: jest.fn(),
+    updateParLevel: jest.fn(),
+    deactivateParLevel: jest.fn(),
+  };
+  const warehouseService = { list: jest.fn() };
   const confirmDialog = { confirm: jest.fn() };
   const toast = { success: jest.fn(), error: jest.fn(), info: jest.fn() };
 
@@ -86,6 +123,8 @@ describe('ItemPurchasingTabComponent', () => {
         provideRouter([]),
         provideTranslateService({ lang: 'en', fallbackLang: 'en' }),
         { provide: ItemService, useValue: itemService },
+        { provide: ReplenishmentService, useValue: replenishmentService },
+        { provide: WarehouseService, useValue: warehouseService },
         { provide: ConfirmDialogService, useValue: confirmDialog },
         { provide: ToastService, useValue: toast },
         { provide: PermissionService, useValue: { hasPermission: (code: string) => permissions.has(code) } },
@@ -108,6 +147,13 @@ describe('ItemPurchasingTabComponent', () => {
       addConversion: () => void;
       removeConversion: (conversion: ItemUnitConversion) => Promise<void>;
       conversions: () => ItemUnitConversion[];
+      parLevels: () => StockParLevel[];
+      warehousesWithoutLevel: () => { id: string }[];
+      openParLevel: (level: StockParLevel | null) => void;
+      saveParLevel: () => void;
+      deactivateParLevel: (level: StockParLevel) => Promise<void>;
+      parLevel: { patchValue: (v: Record<string, unknown>) => void; getRawValue: () => Record<string, unknown> };
+      parDrawerOpen: () => boolean;
       reorderError: () => string | null;
       orderParamsFor: (supplierId: string) => Record<string, string>;
     };
@@ -124,12 +170,19 @@ describe('ItemPurchasingTabComponent', () => {
       'inventory:unit-conversions:read',
       'inventory:unit-conversions:write',
       'inventory:purchase-orders:write',
+      'inventory:parlevels:read',
+      'inventory:parlevels:write',
     ]);
     itemService.update.mockReturnValue(of(void 0));
     itemService.listUnitsOfMeasure.mockReturnValue(of([{ id: 'uom-1', name: 'Box', code: 'BOX', arabicName: null }]));
     itemService.listUnitConversions.mockReturnValue(of([CONVERSION]));
     itemService.createUnitConversion.mockReturnValue(of({ id: 'conv-2' }));
     itemService.deleteUnitConversion.mockReturnValue(of(void 0));
+    replenishmentService.listParLevels.mockReturnValue(of([PAR_LEVEL]));
+    replenishmentService.createParLevel.mockReturnValue(of(void 0));
+    replenishmentService.updateParLevel.mockReturnValue(of(void 0));
+    replenishmentService.deactivateParLevel.mockReturnValue(of(void 0));
+    warehouseService.list.mockReturnValue(of(WAREHOUSES));
     confirmDialog.confirm.mockResolvedValue(true);
   });
 
@@ -245,6 +298,113 @@ describe('ItemPurchasingTabComponent', () => {
       await internals(fixture).removeConversion(CONVERSION);
 
       expect(itemService.deleteUnitConversion).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the par levels panel', () => {
+    it('reads only this item levels, not every level in the facility', () => {
+      create();
+
+      expect(replenishmentService.listParLevels).toHaveBeenCalledWith({ itemId: 'item-1' });
+    });
+
+    it('does not read them for someone without inventory:parlevels:read', () => {
+      permissions = new Set(['inventory:items:write']);
+      create();
+
+      expect(replenishmentService.listParLevels).not.toHaveBeenCalled();
+      expect(warehouseService.list).not.toHaveBeenCalled();
+    });
+
+    it('offers only warehouses that have no level yet', () => {
+      // One level per warehouse is the backend rule, so offering a warehouse that already has one
+      // would only produce a rejected save.
+      const fixture = create();
+
+      expect(internals(fixture).warehousesWithoutLevel().map((w) => w.id)).toEqual(['wh-2']);
+    });
+
+    it('creates a level against this item and the warehouse chosen', () => {
+      const fixture = create();
+      const page = internals(fixture);
+
+      page.openParLevel(null);
+      page.parLevel.patchValue({ warehouseId: 'wh-2', reorderPoint: 4, parQuantity: 16, safetyStock: 2 });
+      page.saveParLevel();
+
+      expect(replenishmentService.createParLevel).toHaveBeenCalledWith(
+        expect.objectContaining({
+          itemId: 'item-1',
+          warehouseId: 'wh-2',
+          reorderPoint: 4,
+          parQuantity: 16,
+          safetyStock: 2,
+          locationId: null,
+        }),
+        expect.any(String),
+      );
+      expect(replenishmentService.listParLevels).toHaveBeenCalledTimes(2);
+    });
+
+    it('updates an existing level by id, leaving its warehouse where it is', () => {
+      // The update endpoint takes four figures and no warehouse: moving a level is a different act
+      // from retuning one.
+      const fixture = create();
+      const page = internals(fixture);
+
+      page.openParLevel(PAR_LEVEL);
+      page.parLevel.patchValue({ reorderPoint: 12, parQuantity: 50 });
+      page.saveParLevel();
+
+      expect(replenishmentService.createParLevel).not.toHaveBeenCalled();
+      expect(replenishmentService.updateParLevel).toHaveBeenCalledWith('par-1', {
+        reorderPoint: 12,
+        parQuantity: 50,
+        safetyStock: 5,
+        notes: null,
+      });
+    });
+
+    it('opens the drawer on the figures of the row that was clicked', () => {
+      const fixture = create();
+      const page = internals(fixture);
+
+      page.openParLevel(PAR_LEVEL);
+
+      expect(page.parDrawerOpen()).toBe(true);
+      expect(page.parLevel.getRawValue()).toEqual(
+        expect.objectContaining({ warehouseId: 'wh-1', reorderPoint: 10, parQuantity: 40, safetyStock: 5 }),
+      );
+    });
+
+    it('leaves the drawer open when the save fails, so the figures are not lost', () => {
+      replenishmentService.updateParLevel.mockReturnValue(throwError(() => new Error('nope')));
+      const fixture = create();
+      const page = internals(fixture);
+
+      page.openParLevel(PAR_LEVEL);
+      page.saveParLevel();
+
+      expect(page.parDrawerOpen()).toBe(true);
+      expect(toast.error).toHaveBeenCalled();
+    });
+
+    it('asks before deactivating one, because the warehouse falls back to the global minimum', async () => {
+      const fixture = create();
+
+      await internals(fixture).deactivateParLevel(PAR_LEVEL);
+
+      expect(confirmDialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ variant: 'danger' }));
+      expect(replenishmentService.deactivateParLevel).toHaveBeenCalledWith('par-1', expect.any(String));
+    });
+
+    it('does nothing when the confirmation is declined', async () => {
+      confirmDialog.confirm.mockResolvedValue(false);
+      const fixture = create();
+
+      await internals(fixture).deactivateParLevel(PAR_LEVEL);
+
+      expect(replenishmentService.deactivateParLevel).not.toHaveBeenCalled();
     });
   });
 

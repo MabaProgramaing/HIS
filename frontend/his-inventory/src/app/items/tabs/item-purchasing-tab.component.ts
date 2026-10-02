@@ -2,6 +2,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   inject,
   input,
@@ -19,6 +20,15 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import {
+  REPLENISHMENT_METHODS,
+  ReplenishmentMethod,
+  StockParLevel,
+} from '../../replenishment/replenishment.models';
+import { ReplenishmentService } from '../../replenishment/replenishment.service';
+import { Warehouse } from '../../warehouses/warehouse.models';
+import { WarehouseService } from '../../warehouses/warehouse.service';
+import { InventoryDrawerComponent } from '../../shared/inventory-drawer.component';
 import { InventoryEditSectionComponent, withSectionChanges } from '../../shared/inventory-edit-section.component';
 import { InventoryInlineEditComponent } from '../../shared/inventory-inline-edit.component';
 import {
@@ -59,6 +69,7 @@ import { ItemService } from '../item.service';
     TableModule,
     TagModule,
     TranslatePipe,
+    InventoryDrawerComponent,
     InventoryEditSectionComponent,
     InventoryInlineEditComponent,
   ],
@@ -222,6 +233,82 @@ import { ItemService } from '../item.service';
         </section>
       }
 
+      @if (canReadParLevels()) {
+        <section class="item-purchasing-tab__panel" aria-labelledby="purchasing-par-levels">
+          <div class="item-purchasing-tab__panel-header">
+            <h2 class="inventory-section-title" id="purchasing-par-levels">
+              {{ 'replenishment.parLevels' | translate }}
+            </h2>
+            @if (canWriteParLevels()) {
+              <p-button
+                size="small"
+                icon="pi pi-plus"
+                [label]="'replenishment.createParLevel' | translate"
+                (onClick)="openParLevel(null)"
+              />
+            }
+          </div>
+          <p class="item-purchasing-tab__hint">{{ 'replenishment.parLevelHint' | translate }}</p>
+
+          <p-table [value]="parLevels()" dataKey="id" styleClass="inventory-table">
+            <ng-template #header>
+              <tr>
+                <th>{{ 'common.warehouse' | translate }}</th>
+                <th>{{ 'replenishment.method' | translate }}</th>
+                <th class="item-purchasing-tab__num">{{ 'replenishment.onHand' | translate }}</th>
+                <th class="item-purchasing-tab__num">{{ 'consignment.reorderPoint' | translate }}</th>
+                <th class="item-purchasing-tab__num">{{ 'replenishment.par' | translate }}</th>
+                <th class="item-purchasing-tab__num">{{ 'replenishment.safetyStock' | translate }}</th>
+                <th></th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-level>
+              <tr>
+                <td>
+                  {{ level.warehouseName }}
+                  @if (level.isBreached) {
+                    <p-tag severity="danger" [value]="'replenishment.below' | translate" />
+                  }
+                </td>
+                <td>{{ 'replenishment.methodValue.' + level.method | translate }}</td>
+                <td class="item-purchasing-tab__num">{{ level.quantityOnHand | number: '1.0-4' }}</td>
+                <td class="item-purchasing-tab__num">{{ level.reorderPoint | number: '1.0-4' }}</td>
+                <td class="item-purchasing-tab__num">{{ level.parQuantity | number: '1.0-4' }}</td>
+                <td class="item-purchasing-tab__num">
+                  {{ level.safetyStock !== null ? (level.safetyStock | number: '1.0-4') : '—' }}
+                </td>
+                <td>
+                  @if (canWriteParLevels()) {
+                    <p-button
+                      size="small"
+                      [text]="true"
+                      icon="pi pi-pencil"
+                      [label]="'common.edit' | translate"
+                      (onClick)="openParLevel(level)"
+                    />
+                    <p-button
+                      size="small"
+                      severity="danger"
+                      [text]="true"
+                      icon="pi pi-times"
+                      [label]="'replenishment.deactivate' | translate"
+                      (onClick)="deactivateParLevel(level)"
+                    />
+                  }
+                </td>
+              </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+              <tr>
+                <td colspan="7" class="item-purchasing-tab__muted">
+                  {{ 'replenishment.emptySubtitle' | translate }}
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </section>
+      }
+
       <section class="item-purchasing-tab__panel" aria-labelledby="purchasing-suppliers">
         <h2 class="inventory-section-title" id="purchasing-suppliers">
           {{ 'item360.suppliers.title' | translate }}
@@ -298,6 +385,98 @@ import { ItemService } from '../item.service';
           <p class="item-purchasing-tab__muted">{{ 'item360.suppliers.empty' | translate }}</p>
         }
       </section>
+
+      <his-inventory-drawer
+        [(visible)]="parDrawerOpen"
+        [header]="(editingParLevel() ? 'replenishment.editParLevel' : 'replenishment.createParLevel') | translate"
+        [busy]="savingParLevel()"
+      >
+        <div [formGroup]="parLevel" class="item-purchasing-tab__drawer-fields">
+          @if (!editingParLevel()) {
+            <label class="inventory-field" for="purchasing-par-warehouse">
+              {{ 'common.warehouse' | translate }}
+              <p-select
+                inputId="purchasing-par-warehouse"
+                formControlName="warehouseId"
+                [options]="warehousesWithoutLevel()"
+                optionLabel="name"
+                optionValue="id"
+              >
+                <ng-template #selectedItem let-option>{{ localizedName(option) }}</ng-template>
+                <ng-template #item let-option>{{ localizedName(option) }}</ng-template>
+              </p-select>
+            </label>
+
+            <label class="inventory-field" for="purchasing-par-method">
+              {{ 'replenishment.method' | translate }}
+              <p-select
+                inputId="purchasing-par-method"
+                formControlName="method"
+                [options]="methodOptions"
+                optionLabel="label"
+                optionValue="value"
+              />
+            </label>
+          }
+
+          <label class="inventory-field" for="purchasing-par-reorder">
+            {{ 'consignment.reorderPoint' | translate }}
+            <p-inputnumber
+              inputId="purchasing-par-reorder"
+              formControlName="reorderPoint"
+              [min]="0"
+              [maxFractionDigits]="4"
+              [showButtons]="false"
+            />
+          </label>
+
+          <label class="inventory-field" for="purchasing-par-quantity">
+            {{ 'replenishment.par' | translate }}
+            <p-inputnumber
+              inputId="purchasing-par-quantity"
+              formControlName="parQuantity"
+              [min]="0"
+              [maxFractionDigits]="4"
+              [showButtons]="false"
+            />
+            <p class="item-purchasing-tab__hint">{{ 'replenishment.parAboveReorderHint' | translate }}</p>
+          </label>
+
+          <label class="inventory-field" for="purchasing-par-safety">
+            {{ 'replenishment.safetyStock' | translate }}
+            <p-inputnumber
+              inputId="purchasing-par-safety"
+              formControlName="safetyStock"
+              [min]="0"
+              [maxFractionDigits]="4"
+              [showButtons]="false"
+            />
+          </label>
+
+          <label class="inventory-field" for="purchasing-par-notes">
+            {{ 'replenishment.notes' | translate }}
+            <input id="purchasing-par-notes" pInputText formControlName="notes" />
+          </label>
+        </div>
+
+        <ng-container footer>
+          <p-button
+            type="button"
+            severity="secondary"
+            [text]="true"
+            [label]="'common.cancel' | translate"
+            [disabled]="savingParLevel()"
+            (onClick)="parDrawerOpen.set(false)"
+          />
+          <p-button
+            type="button"
+            [label]="'common.save' | translate"
+            [loading]="savingParLevel()"
+            [disabled]="parLevel.invalid || savingParLevel()"
+            (onClick)="saveParLevel()"
+          />
+        </ng-container>
+      </his-inventory-drawer>
     </div>
   `,
   styleUrl: './item-purchasing-tab.component.scss',
@@ -305,6 +484,8 @@ import { ItemService } from '../item.service';
 export class ItemPurchasingTabComponent {
   private readonly formBuilder = inject(FormBuilder);
   private readonly itemService = inject(ItemService);
+  private readonly replenishmentService = inject(ReplenishmentService);
+  private readonly warehouseService = inject(WarehouseService);
   private readonly permissionService = inject(PermissionService);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly toastService = inject(ToastService);
@@ -333,15 +514,44 @@ export class ItemPurchasingTabComponent {
 
   protected readonly conversionTypes = UNIT_CONVERSION_TYPES;
 
+  protected readonly methodOptions = REPLENISHMENT_METHODS.map((value) => ({
+    value,
+    label: this.translate.instant(`replenishment.methodValue.${value}`),
+  }));
+
   protected readonly conversions = signal<ItemUnitConversion[]>([]);
   protected readonly unitsOfMeasure = signal<UnitOfMeasure[]>([]);
   protected readonly addingConversion = signal(false);
   protected readonly savingReorder = signal(false);
   protected readonly reorderError = signal<string | null>(null);
 
+  protected readonly parLevels = signal<StockParLevel[]>([]);
+  protected readonly warehouses = signal<Warehouse[]>([]);
+  protected readonly parDrawerOpen = signal(false);
+  protected readonly editingParLevel = signal<StockParLevel | null>(null);
+  protected readonly savingParLevel = signal(false);
+
+  /**
+   * One par level per warehouse is the rule the backend enforces, so offering a warehouse that
+   * already has one only produces a rejected save.
+   */
+  protected readonly warehousesWithoutLevel = computed(() => {
+    const taken = new Set(this.parLevels().map((level) => level.warehouseId));
+    return this.warehouses().filter((warehouse) => !taken.has(warehouse.id));
+  });
+
   protected readonly reorder = this.formBuilder.nonNullable.group({
     minQuantity: [null as number | null, [Validators.min(0)]],
     unitsPerCarton: [null as number | null, [Validators.min(0.01)]],
+  });
+
+  protected readonly parLevel = this.formBuilder.nonNullable.group({
+    warehouseId: ['', [Validators.required]],
+    method: [REPLENISHMENT_METHODS[0] as ReplenishmentMethod, [Validators.required]],
+    reorderPoint: [0 as number | null, [Validators.required, Validators.min(0)]],
+    parQuantity: [0 as number | null, [Validators.required, Validators.min(0)]],
+    safetyStock: [null as number | null],
+    notes: [''],
   });
 
   protected readonly newConversion = this.formBuilder.nonNullable.group({
@@ -372,11 +582,16 @@ export class ItemPurchasingTabComponent {
         this.loadedFor = id;
 
         if (this.canReadConversions()) this.loadConversions(id);
+        if (this.canReadParLevels()) this.loadParLevels(id);
       });
     });
 
     if (this.canWriteConversions()) {
       this.itemService.listUnitsOfMeasure().subscribe((units) => this.unitsOfMeasure.set(units));
+    }
+
+    if (this.canWriteParLevels()) {
+      this.warehouseService.list().subscribe((warehouses) => this.warehouses.set(warehouses));
     }
   }
 
@@ -386,6 +601,14 @@ export class ItemPurchasingTabComponent {
 
   protected canWriteConversions(): boolean {
     return this.permissionService.hasPermission('inventory:unit-conversions:write');
+  }
+
+  protected canReadParLevels(): boolean {
+    return this.permissionService.hasPermission('inventory:parlevels:read');
+  }
+
+  protected canWriteParLevels(): boolean {
+    return this.permissionService.hasPermission('inventory:parlevels:write');
   }
 
   protected canOrder(): boolean {
@@ -482,6 +705,96 @@ export class ItemPurchasingTabComponent {
       },
       error: () => this.toastService.error(this.translate.instant('itemUnitConversions.saveError')),
     });
+  }
+
+  /** Null opens the drawer for a new level; a row opens it on that row's figures. */
+  protected openParLevel(level: StockParLevel | null): void {
+    this.editingParLevel.set(level);
+
+    this.parLevel.reset({
+      warehouseId: level?.warehouseId ?? '',
+      method: level?.method ?? REPLENISHMENT_METHODS[0],
+      reorderPoint: level?.reorderPoint ?? 0,
+      parQuantity: level?.parQuantity ?? 0,
+      safetyStock: level?.safetyStock ?? null,
+      notes: level?.notes ?? '',
+    });
+
+    this.parDrawerOpen.set(true);
+  }
+
+  protected saveParLevel(): void {
+    if (this.parLevel.invalid) return;
+
+    const { warehouseId, method, reorderPoint, parQuantity, safetyStock, notes } = this.parLevel.getRawValue();
+
+    if (reorderPoint === null || parQuantity === null) return;
+
+    const existing = this.editingParLevel();
+
+    // An existing level keeps its warehouse and method: moving a level between warehouses is a
+    // different act from retuning one, and the update endpoint accepts neither field.
+    const request = existing
+      ? this.replenishmentService.updateParLevel(existing.id, {
+          reorderPoint,
+          parQuantity,
+          safetyStock,
+          notes: notes || null,
+        })
+      : this.replenishmentService.createParLevel(
+          {
+            itemId: this.itemRecord().id,
+            warehouseId,
+            method,
+            reorderPoint,
+            parQuantity,
+            safetyStock,
+            locationId: null,
+            notes: notes || null,
+          },
+          crypto.randomUUID(),
+        );
+
+    this.savingParLevel.set(true);
+
+    request.subscribe({
+      next: () => {
+        this.savingParLevel.set(false);
+        this.parDrawerOpen.set(false);
+        this.toastService.success(this.translate.instant('replenishment.savedToast'));
+        this.loadParLevels();
+      },
+      error: () => {
+        this.savingParLevel.set(false);
+        this.toastService.error(this.translate.instant('replenishment.saveError'));
+      },
+    });
+  }
+
+  /**
+   * Asks first: without a level, that warehouse falls back to the item's global minimum, which is
+   * typically sized for the main store rather than for a ward cupboard.
+   */
+  protected async deactivateParLevel(level: StockParLevel): Promise<void> {
+    const confirmed = await this.confirmDialog.confirm({
+      title: this.translate.instant('replenishment.deactivateConfirmTitle'),
+      message: this.translate.instant('replenishment.deactivateConfirmMessage'),
+      variant: 'danger',
+    });
+
+    if (!confirmed) return;
+
+    this.replenishmentService.deactivateParLevel(level.id, crypto.randomUUID()).subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant('replenishment.deactivatedToast'));
+        this.loadParLevels();
+      },
+      error: () => this.toastService.error(this.translate.instant('replenishment.saveError')),
+    });
+  }
+
+  private loadParLevels(itemId = this.itemRecord().id): void {
+    this.replenishmentService.listParLevels({ itemId }).subscribe((levels) => this.parLevels.set(levels));
   }
 
   private loadConversions(itemId = this.itemRecord().id): void {
