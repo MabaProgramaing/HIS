@@ -63,6 +63,7 @@ type PageInternals = {
   prefillFor: (supplierId: string) => Record<string, string>;
   toAppRoute: (route: string) => string;
   selectTab: (tab: string) => void;
+  workspaceTabs: readonly { key: string; labelKey: string }[];
   lotLabel: (l: Item360Lot) => string;
 };
 
@@ -124,14 +125,30 @@ describe('Item360Page', () => {
     expect(parseTab('nonsense')).toBe('overview');
   });
 
-  it('changes tab through the router so the URL follows', () => {
+  it('changes tab without writing the URL itself -- the workspace shell owns ?tab=', () => {
     const page = create();
     const navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     page.selectTab('movements');
 
     expect(page.tab()).toBe('movements');
-    expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: { tab: 'movements' }, queryParamsHandling: 'merge' }));
+    // The shell writes ?tab= from its own effect so a KPI tile, a cross-link and the tab strip
+    // cannot each decide differently, and so the tab read out of the URL on load is not written
+    // straight back. Pinned in inventory-workspace.component.spec.ts.
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('hands the shell all five tabs, keyed as they appear in ?tab=', () => {
+    const page = create();
+
+    expect(page.workspaceTabs.map((t) => t.key)).toEqual(['overview', 'lots', 'movements', 'suppliers', 'documents']);
+    expect(page.workspaceTabs.map((t) => t.labelKey)).toEqual([
+      'item360.tabs.overview',
+      'item360.tabs.lots',
+      'item360.tabs.movements',
+      'item360.tabs.suppliers',
+      'item360.tabs.documents',
+    ]);
   });
 
   it('judges lots and cover the way the tags say', () => {

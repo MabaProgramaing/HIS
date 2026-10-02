@@ -1,6 +1,6 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   AvailabilityPanelComponent,
   LocalizedNamePipe,
@@ -14,7 +14,12 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
-import { TabsModule } from 'primeng/tabs';
+import {
+  InventoryWorkspaceComponent,
+  InventoryWorkspaceTabDirective,
+  WorkspaceTab,
+  parseWorkspaceTab,
+} from '../shared/inventory-workspace.component';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item360, Item360Cover, Item360Lot, Item360Movement, StockCoverStatus } from './item.models';
@@ -64,8 +69,19 @@ export function movementLabelKey(type: string): string {
 
 /** The tab from a `?tab=` value, defaulting to the overview for anything unknown. */
 export function parseTab(value: string | null): Item360Tab {
-  return ITEM_360_TABS.includes(value as Item360Tab) ? (value as Item360Tab) : 'overview';
+  return parseWorkspaceTab(value, ITEM_360_TABS, 'overview');
 }
+
+/**
+ * The five tabs as the workspace shell wants them. No per-tab permission yet: everything here is
+ * covered by the `inventory:items:read` the route already guards. The Identification tab added
+ * later carries `inventory:barcodes:read` / `inventory:rfid:read`, which is where the shell's
+ * per-tab gating starts earning its keep.
+ */
+export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.map((key) => ({
+  key,
+  labelKey: `item360.tabs.${key}`,
+}));
 
 /**
  * Item 360 (HIS-064): one page with everything about an item -- balances by warehouse and status,
@@ -89,7 +105,8 @@ export function parseTab(value: string | null): Item360Tab {
     TimelineComponent,
     ButtonModule,
     TableModule,
-    TabsModule,
+    InventoryWorkspaceComponent,
+    InventoryWorkspaceTabDirective,
     TagModule,
     TranslatePipe,
   ],
@@ -107,7 +124,12 @@ export function parseTab(value: string | null): Item360Tab {
           </div>
         } @else if (data(); as data) {
           <!-- Sticky: the identity, the figures and the actions stay while the tabs scroll. -->
-          <header class="item-360__header">
+          <his-inventory-workspace
+            [tabs]="workspaceTabs"
+            [activeTab]="tab()"
+            (activeTabChange)="onTabChange($event)"
+          >
+            <header class="item-360__header" workspace-header>
             <div class="item-360__identity">
               <p class="item-360__breadcrumb">
                 <a routerLink="/items">{{ 'nav.items' | translate }}</a>
@@ -163,17 +185,9 @@ export function parseTab(value: string | null): Item360Tab {
               <gl-stat-tile [label]="'item360.tiles.openDocuments' | translate" [count]="data.summary.openDocumentCount" icon="pi-file" tone="primary" (click)="selectTab('documents')" />
               <gl-stat-tile [label]="'item360.tiles.openRecalls' | translate" [count]="data.summary.openRecallCount" icon="pi-megaphone" tone="danger" route="/recalls" [queryParams]="{ status: 'Active' }" />
             </div>
-          </header>
-
-          <p-tabs [value]="tab()" (valueChange)="onTabChange($event)">
-            <p-tablist>
-              @for (t of tabs; track t) {
-                <p-tab [value]="t">{{ 'item360.tabs.' + t | translate }}</p-tab>
-              }
-            </p-tablist>
-            <p-tabpanels>
+            </header>
               <!-- Overview: balances by warehouse/location/status, and cover against par per warehouse. -->
-              <p-tabpanel value="overview">
+              <ng-template hisInventoryWorkspaceTab="overview">
                 <div class="item-360__two-up">
                   <section class="item-360__panel" aria-labelledby="item-360-balances">
                     <h2 class="inventory-section-title" id="item-360-balances">{{ 'item360.balances.title' | translate }}</h2>
@@ -271,9 +285,9 @@ export function parseTab(value: string | null): Item360Tab {
                     </ul>
                   </section>
                 }
-              </p-tabpanel>
+              </ng-template>
 
-              <p-tabpanel value="lots">
+              <ng-template hisInventoryWorkspaceTab="lots">
                 @if (data.lots.length) {
                   <p-table [value]="data.lots" styleClass="inventory-table">
                     <ng-template #header>
@@ -307,18 +321,18 @@ export function parseTab(value: string | null): Item360Tab {
                 } @else {
                   <p class="item-360__muted">{{ 'item360.lots.empty' | translate }}</p>
                 }
-              </p-tabpanel>
+              </ng-template>
 
-              <p-tabpanel value="movements">
+              <ng-template hisInventoryWorkspaceTab="movements">
                 @if (data.movements.length) {
                   <gl-timeline [entries]="movementEntries()" [ariaLabel]="'item360.tabs.movements' | translate" />
                   <a class="item-360__link" [routerLink]="['/items', data.item.id, 'movement-analysis']">{{ 'item360.movements.analysis' | translate }}</a>
                 } @else {
                   <p class="item-360__muted">{{ 'item360.movements.empty' | translate }}</p>
                 }
-              </p-tabpanel>
+              </ng-template>
 
-              <p-tabpanel value="suppliers">
+              <ng-template hisInventoryWorkspaceTab="suppliers">
                 @if (data.suppliers.length) {
                   <p-table [value]="data.suppliers" styleClass="inventory-table">
                     <ng-template #header>
@@ -367,9 +381,9 @@ export function parseTab(value: string | null): Item360Tab {
                 } @else {
                   <p class="item-360__muted">{{ 'item360.suppliers.empty' | translate }}</p>
                 }
-              </p-tabpanel>
+              </ng-template>
 
-              <p-tabpanel value="documents">
+              <ng-template hisInventoryWorkspaceTab="documents">
                 @if (data.openDocuments.length) {
                   <p-table [value]="data.openDocuments" styleClass="inventory-table">
                     <ng-template #header>
@@ -398,9 +412,8 @@ export function parseTab(value: string | null): Item360Tab {
                 } @else {
                   <p class="item-360__muted">{{ 'item360.documents.empty' | translate }}</p>
                 }
-              </p-tabpanel>
-            </p-tabpanels>
-          </p-tabs>
+              </ng-template>
+          </his-inventory-workspace>
         }
       </div>
     </his-inventory-page>
@@ -409,7 +422,6 @@ export function parseTab(value: string | null): Item360Tab {
 })
 export class Item360Page {
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   private readonly itemService = inject(ItemService);
   private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
@@ -418,7 +430,7 @@ export class Item360Page {
   /** Null until the pharmacy answered (or the item is not a drug / the user may not see pharmacy stock). */
   protected readonly pharmacyAvailability = signal<PharmacyItemAvailability[] | null>(null);
 
-  protected readonly tabs = ITEM_360_TABS;
+  protected readonly workspaceTabs = ITEM_360_WORKSPACE_TABS;
   protected readonly expiringWithinDays = 90;
 
   protected readonly data = signal<Item360 | null>(null);
@@ -460,9 +472,13 @@ export class Item360Page {
     return this.permissionService.hasPermission(permission);
   }
 
+  /**
+   * Switches tab. The URL is not written here any more: the workspace shell owns `?tab=`, so that
+   * a tile, a cross-link and the tab strip itself cannot each decide differently -- and so the tab
+   * the page read out of the URL on load is not written straight back.
+   */
   protected selectTab(tab: Item360Tab): void {
     this.tab.set(tab);
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { tab }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   protected onTabChange(value: string | number | undefined): void {
