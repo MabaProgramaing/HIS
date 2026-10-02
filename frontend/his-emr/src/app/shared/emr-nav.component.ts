@@ -6,7 +6,6 @@ import {
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
-  ApiConfigService,
   ModuleNavComponent,
   ModuleNavItem,
   PermissionService,
@@ -18,8 +17,8 @@ interface EmrNavItem extends ModuleNavItem {
 }
 
 /**
- * EMR module navigation, shaped like the Figma sidebar (spec §9): Home, Profile, New Visit,
- * Patients, then Reports and Calendar as dropdowns, and Settings last. Entries the signed-in user
+ * EMR module navigation, shaped like the Figma sidebar (spec §9): Home, New Visit, Patients,
+ * then Reports and Calendar as dropdowns, and Settings last. Entries the signed-in user
  * has no permission for are removed rather than shown and refused (spec §33).
  *
  * A group heading only survives permission filtering if something under it does, so a user who can
@@ -40,27 +39,18 @@ export class EmrNavComponent {
   private readonly permissionService = inject(PermissionService);
   private readonly translate = inject(TranslateService);
 
-  private readonly apiConfig = inject(ApiConfigService);
-
-  // The Figma sidebar, and nothing it does not draw: four entries, then Reports and Calendar as
+  // The Figma sidebar, and nothing it does not draw: three entries, then Reports and Calendar as
   // dropdowns, then Settings for the people who configure the module. The clinical worklists
   // (critical labs, alerts, medications due, unsigned notes, consultations, referrals, discharge
   // summaries) are not repeated here: every one is a tile on Home -- with its live count -- and a
-  // row in Reports, which is where a clinician meets them anyway. Profile is the account page in the
-  // shell (another app on the same origin), so it is a plain link rather than a route.
+  // row in Reports, which is where a clinician meets them anyway. The design's "Profile" is the user
+  // card at the foot of the sidebar: its menu opens the account page.
   private readonly allItems: EmrNavItem[] = [
     {
       label: 'Home',
       icon: 'pi-home',
       routerLink: '/dashboard',
       permission: 'emr:dashboard:read',
-    },
-    {
-      label: 'Profile',
-      icon: 'pi-user',
-      routerLink: '/profile',
-      href: `${this.apiConfig.shellUrl.replace(/\/$/, '')}/security`,
-      permission: '',
     },
     {
       label: 'New Visit',
@@ -196,8 +186,8 @@ export class EmrNavComponent {
   protected readonly items = computed<ModuleNavItem[]>(() => {
     this.translate.currentLang();
 
-    // An empty permission is an item every EMR user may see: Profile is the user's own account, and
-    // Reports lists only what the caller may open (the hub filters its catalogue per permission).
+    // An empty permission is an item every EMR user may see: the reports hub, which lists only what
+    // the caller may open (it filters its catalogue per permission).
     return carryGroupHeadings(
       this.allItems,
       (item) =>
