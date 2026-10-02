@@ -77,7 +77,7 @@ describe('Item360Page', () => {
   const service = { get360: jest.fn() };
   const pharmacy = { forItem: jest.fn(), panelLabels: () => ({}), toLots: () => [], toAlternatives: () => [] };
 
-  function create(query: Record<string, string> = {}): PageInternals {
+  function create(query: Record<string, string> = {}, data: Record<string, unknown> = {}): PageInternals {
     TestBed.configureTestingModule({
       imports: [Item360Page],
       providers: [
@@ -88,7 +88,10 @@ describe('Item360Page', () => {
         { provide: PermissionService, useValue: { hasPermission: () => true } },
         {
           provide: ActivatedRoute,
-          useValue: { paramMap: of(convertToParamMap({ id: 'item-1' })), snapshot: { queryParamMap: convertToParamMap(query) } },
+          useValue: {
+            paramMap: of(convertToParamMap({ id: 'item-1' })),
+            snapshot: { queryParamMap: convertToParamMap(query), data },
+          },
         },
       ],
     });
@@ -138,17 +141,37 @@ describe('Item360Page', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('hands the shell all five tabs, keyed as they appear in ?tab=', () => {
+  it('hands the shell every tab, keyed as it appears in ?tab=', () => {
     const page = create();
 
-    expect(page.workspaceTabs.map((t) => t.key)).toEqual(['overview', 'lots', 'movements', 'suppliers', 'documents']);
+    expect(page.workspaceTabs.map((t) => t.key)).toEqual([
+      'profile',
+      'overview',
+      'lots',
+      'movements',
+      'suppliers',
+      'documents',
+    ]);
     expect(page.workspaceTabs.map((t) => t.labelKey)).toEqual([
+      'item360.tabs.profile',
       'item360.tabs.overview',
       'item360.tabs.lots',
       'item360.tabs.movements',
       'item360.tabs.suppliers',
       'item360.tabs.documents',
     ]);
+  });
+
+  it('opens the tab the route asks for, and lets ?tab= override it', () => {
+    // `/items/:id` is where someone goes to work on the item; `/items/:id/360` to look at its
+    // stock. Both load this page, so the route carries the difference.
+    expect(create({}, { defaultTab: 'profile' }).tab()).toBe('profile');
+
+    TestBed.resetTestingModule();
+    expect(create({ tab: 'lots' }, { defaultTab: 'profile' }).tab()).toBe('lots');
+
+    TestBed.resetTestingModule();
+    expect(create({}, {}).tab()).toBe('overview');
   });
 
   it('judges lots and cover the way the tags say', () => {

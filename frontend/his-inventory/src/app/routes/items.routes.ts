@@ -18,16 +18,19 @@ export const ITEMS_ROUTES: Route[] = [
       import('../items/item-form.page').then((m) => m.ItemFormPage),
   },
   {
+    // One item, one route. This used to load the 698-line form while `:id/360` loaded the read
+    // view, so looking at an item and correcting it were different pages. Both now open the
+    // workspace; they differ only in which tab a bare URL lands on, so every link that existed
+    // before still arrives somewhere sensible.
     path: ':id',
     canActivate: [permissionGuard],
-    data: { permission: 'inventory:items:read' },
-    loadComponent: () =>
-      import('../items/item-form.page').then((m) => m.ItemFormPage),
+    data: { permission: 'inventory:items:read', defaultTab: 'profile' },
+    loadComponent: () => import('../items/item-360.page').then((m) => m.Item360Page),
   },
   {
     path: ':id/360',
     canActivate: [permissionGuard],
-    data: { permission: 'inventory:items:read' },
+    data: { permission: 'inventory:items:read', defaultTab: 'overview' },
     loadComponent: () => import('../items/item-360.page').then((m) => m.Item360Page),
   },
   {

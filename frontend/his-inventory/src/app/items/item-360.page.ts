@@ -22,13 +22,21 @@ import {
 } from '../shared/inventory-workspace.component';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ItemProfileTabComponent } from './tabs/item-profile-tab.component';
 import { Item360, Item360Cover, Item360Lot, Item360Movement, StockCoverStatus } from './item.models';
 import { ItemService } from './item.service';
 import { PharmacyAvailabilityService, PharmacyItemAvailability } from './pharmacy-availability.service';
 
-export type Item360Tab = 'overview' | 'lots' | 'movements' | 'suppliers' | 'documents';
+export type Item360Tab = 'profile' | 'overview' | 'lots' | 'movements' | 'suppliers' | 'documents';
 
-export const ITEM_360_TABS: readonly Item360Tab[] = ['overview', 'lots', 'movements', 'suppliers', 'documents'];
+export const ITEM_360_TABS: readonly Item360Tab[] = [
+  'profile',
+  'overview',
+  'lots',
+  'movements',
+  'suppliers',
+  'documents',
+];
 
 /** Days of cover read against the supplier's lead time: the same judgement the replenishment page makes. */
 export function coverTone(status: StockCoverStatus): StatTileTone {
@@ -107,6 +115,7 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
     TableModule,
     InventoryWorkspaceComponent,
     InventoryWorkspaceTabDirective,
+    ItemProfileTabComponent,
     TagModule,
     TranslatePipe,
   ],
@@ -186,6 +195,11 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
               <gl-stat-tile [label]="'item360.tiles.openRecalls' | translate" [count]="data.summary.openRecallCount" icon="pi-megaphone" tone="danger" route="/recalls" [queryParams]="{ status: 'Active' }" />
             </div>
             </header>
+              <!-- Profile: the item's own facts, editable a section at a time. -->
+              <ng-template hisInventoryWorkspaceTab="profile">
+                <his-inventory-item-profile-tab [itemRecord]="data.item" (saved)="load()" />
+              </ng-template>
+
               <!-- Overview: balances by warehouse/location/status, and cover against par per warehouse. -->
               <ng-template hisInventoryWorkspaceTab="overview">
                 <div class="item-360__two-up">
@@ -463,7 +477,13 @@ export class Item360Page {
       this.itemId.set(params.get('id') ?? '');
       const lot = this.route.snapshot.queryParamMap.get('lot');
       this.highlightLot.set(lot);
-      this.tab.set(lot ? 'lots' : parseTab(this.route.snapshot.queryParamMap.get('tab')));
+      // Which tab a bare URL opens is the route's business: `/items/:id` is where someone goes to
+      // work on the item, `/items/:id/360` is where they go to look at its stock. `?tab=` still
+      // wins over both, and a `?lot=` beats everything.
+      const fallback = parseTab((this.route.snapshot.data?.['defaultTab'] as string | undefined) ?? null);
+      this.tab.set(
+        lot ? 'lots' : parseWorkspaceTab(this.route.snapshot.queryParamMap.get('tab'), ITEM_360_TABS, fallback),
+      );
       this.load();
     });
   }

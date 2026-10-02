@@ -87,7 +87,7 @@ describe('Item360Page rendering', () => {
           provide: ActivatedRoute,
           useValue: {
             paramMap: of(convertToParamMap({ id: 'item-1' })),
-            snapshot: { queryParamMap: convertToParamMap(query) },
+            snapshot: { queryParamMap: convertToParamMap(query), data: {} },
           },
         },
       ],
@@ -121,7 +121,7 @@ describe('Item360Page rendering', () => {
     expect(header.closest('his-inventory-workspace')).not.toBeNull();
   });
 
-  it('renders the five tabs through the shell', () => {
+  it('renders every tab through the shell', () => {
     const fixture = create();
 
     const labels = Array.from(fixture.nativeElement.querySelectorAll('p-tab') as NodeListOf<HTMLElement>).map((tab) =>
@@ -129,6 +129,7 @@ describe('Item360Page rendering', () => {
     );
 
     expect(labels).toEqual([
+      'item360.tabs.profile',
       'item360.tabs.overview',
       'item360.tabs.lots',
       'item360.tabs.movements',
@@ -153,7 +154,7 @@ describe('Item360Page rendering', () => {
       (panel) => (panel.textContent ?? '').trim().length > 0,
     );
 
-    expect(panels.length).toBe(5);
+    expect(panels.length).toBe(6);
     expect(filled.length).toBe(1);
   });
 
