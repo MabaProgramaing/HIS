@@ -2640,7 +2640,8 @@
       "QrCode": "QR code"
     },
     "deactivateConfirmTitle": "Retire this barcode?",
-    "deactivateConfirmMessage": "\"{{code}}\" will stop resolving at the scanner. The record is kept so past receipts booked against it can still be read."
+    "deactivateConfirmMessage": "\"{{code}}\" will stop resolving at the scanner. The record is kept so past receipts booked against it can still be read.",
+    "deactivate": "Deactivate"
   },
   "coldChain": {
     "subtitle": "Whether the fridge held it, not just whether it arrived cold.",
@@ -2921,7 +2922,8 @@
     "boundToLot": "Lot {{lot}}",
     "boundToSerial": "Serial {{serial}}",
     "bound": "Tag bound.",
-    "bindFailed": "The tag could not be bound."
+    "bindFailed": "The tag could not be bound.",
+    "manageTags": "Manage tags"
   },
   "asns": {
     "subtitle": "What suppliers say is on the way. A notice moves no stock — the goods receipt raised from it does.",
@@ -3149,6 +3151,7 @@
     },
     "tabs": {
       "profile": "Profile",
+      "identification": "Identification",
       "overview": "Overview",
       "lots": "Lots",
       "movements": "Movements",

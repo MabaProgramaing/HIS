@@ -22,15 +22,24 @@ import {
 } from '../shared/inventory-workspace.component';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ItemIdentificationTabComponent } from './tabs/item-identification-tab.component';
 import { ItemProfileTabComponent } from './tabs/item-profile-tab.component';
 import { Item360, Item360Cover, Item360Lot, Item360Movement, StockCoverStatus } from './item.models';
 import { ItemService } from './item.service';
 import { PharmacyAvailabilityService, PharmacyItemAvailability } from './pharmacy-availability.service';
 
-export type Item360Tab = 'profile' | 'overview' | 'lots' | 'movements' | 'suppliers' | 'documents';
+export type Item360Tab =
+  | 'profile'
+  | 'identification'
+  | 'overview'
+  | 'lots'
+  | 'movements'
+  | 'suppliers'
+  | 'documents';
 
 export const ITEM_360_TABS: readonly Item360Tab[] = [
   'profile',
+  'identification',
   'overview',
   'lots',
   'movements',
@@ -115,6 +124,7 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
     TableModule,
     InventoryWorkspaceComponent,
     InventoryWorkspaceTabDirective,
+    ItemIdentificationTabComponent,
     ItemProfileTabComponent,
     TagModule,
     TranslatePipe,
@@ -198,6 +208,11 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
               <!-- Profile: the item's own facts, editable a section at a time. -->
               <ng-template hisInventoryWorkspaceTab="profile">
                 <his-inventory-item-profile-tab [itemRecord]="data.item" (saved)="load()" />
+              </ng-template>
+
+              <!-- Identification: what a scanner sees -- global identifiers, barcodes, RFID tags. -->
+              <ng-template hisInventoryWorkspaceTab="identification">
+                <his-inventory-item-identification-tab [itemRecord]="data.item" (saved)="load()" />
               </ng-template>
 
               <!-- Overview: balances by warehouse/location/status, and cover against par per warehouse. -->

@@ -130,6 +130,7 @@ describe('Item360Page rendering', () => {
 
     expect(labels).toEqual([
       'item360.tabs.profile',
+      'item360.tabs.identification',
       'item360.tabs.overview',
       'item360.tabs.lots',
       'item360.tabs.movements',
@@ -154,7 +155,7 @@ describe('Item360Page rendering', () => {
       (panel) => (panel.textContent ?? '').trim().length > 0,
     );
 
-    expect(panels.length).toBe(6);
+    expect(panels.length).toBe(7);
     expect(filled.length).toBe(1);
   });
 

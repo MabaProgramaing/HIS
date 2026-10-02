@@ -146,6 +146,7 @@ describe('Item360Page', () => {
 
     expect(page.workspaceTabs.map((t) => t.key)).toEqual([
       'profile',
+      'identification',
       'overview',
       'lots',
       'movements',
@@ -154,6 +155,7 @@ describe('Item360Page', () => {
     ]);
     expect(page.workspaceTabs.map((t) => t.labelKey)).toEqual([
       'item360.tabs.profile',
+      'item360.tabs.identification',
       'item360.tabs.overview',
       'item360.tabs.lots',
       'item360.tabs.movements',
