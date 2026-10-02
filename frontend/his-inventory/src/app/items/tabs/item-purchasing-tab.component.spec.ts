@@ -4,6 +4,8 @@ import { ConfirmDialogService, PermissionService, ToastService } from '@greenlan
 import { provideTranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 import { StockParLevel } from '../../replenishment/replenishment.models';
+import { SupplierItem, UpdateSupplierItemRequest } from '../../suppliers/supplier-item.models';
+import { SupplierService } from '../../suppliers/supplier.service';
 import { ReplenishmentService } from '../../replenishment/replenishment.service';
 import { WarehouseService } from '../../warehouses/warehouse.service';
 import { Item, Item360Supplier, ItemUnitConversion, UpdateItemRequest } from '../item.models';
@@ -72,6 +74,24 @@ const PAR_LEVEL: StockParLevel = {
   suggestedQuantity: 32,
 };
 
+const TERMS: SupplierItem = {
+  id: 'si-1',
+  supplierId: 'sup-1',
+  itemId: 'item-1',
+  itemCode: 'ITEM-1',
+  itemName: 'Acme gloves',
+  supplierPartNumber: 'ACME-GL-500',
+  purchaseUomId: 'uom-2',
+  packSize: 24,
+  leadTimeDays: 7,
+  minimumOrderQuantity: 2,
+  lastPrice: 12.5,
+  currency: 'SAR',
+  lastPriceEffectiveDate: '2026-02-01',
+  isApproved: true,
+  isPreferred: true,
+};
+
 const WAREHOUSES = [
   { id: 'wh-1', code: 'MAIN', name: 'Main store', arabicName: null },
   { id: 'wh-2', code: 'WARD', name: 'Ward cupboard', arabicName: null },
@@ -112,6 +132,7 @@ describe('ItemPurchasingTabComponent', () => {
     deactivateParLevel: jest.fn(),
   };
   const warehouseService = { list: jest.fn() };
+  const supplierService = { listSuppliersForItem: jest.fn(), updateCatalogItem: jest.fn() };
   const confirmDialog = { confirm: jest.fn() };
   const toast = { success: jest.fn(), error: jest.fn(), info: jest.fn() };
 
@@ -125,6 +146,7 @@ describe('ItemPurchasingTabComponent', () => {
         { provide: ItemService, useValue: itemService },
         { provide: ReplenishmentService, useValue: replenishmentService },
         { provide: WarehouseService, useValue: warehouseService },
+        { provide: SupplierService, useValue: supplierService },
         { provide: ConfirmDialogService, useValue: confirmDialog },
         { provide: ToastService, useValue: toast },
         { provide: PermissionService, useValue: { hasPermission: (code: string) => permissions.has(code) } },
@@ -154,6 +176,11 @@ describe('ItemPurchasingTabComponent', () => {
       deactivateParLevel: (level: StockParLevel) => Promise<void>;
       parLevel: { patchValue: (v: Record<string, unknown>) => void; getRawValue: () => Record<string, unknown> };
       parDrawerOpen: () => boolean;
+      termsFor: (supplierId: string) => SupplierItem | null;
+      openTerms: (terms: SupplierItem) => void;
+      saveTerms: () => void;
+      supplierTerms: { patchValue: (v: Record<string, unknown>) => void };
+      termsDrawerOpen: () => boolean;
       reorderError: () => string | null;
       orderParamsFor: (supplierId: string) => Record<string, string>;
     };
@@ -172,6 +199,8 @@ describe('ItemPurchasingTabComponent', () => {
       'inventory:purchase-orders:write',
       'inventory:parlevels:read',
       'inventory:parlevels:write',
+      'inventory:supplier-items:read',
+      'inventory:supplier-items:write',
     ]);
     itemService.update.mockReturnValue(of(void 0));
     itemService.listUnitsOfMeasure.mockReturnValue(of([{ id: 'uom-1', name: 'Box', code: 'BOX', arabicName: null }]));
@@ -183,6 +212,8 @@ describe('ItemPurchasingTabComponent', () => {
     replenishmentService.updateParLevel.mockReturnValue(of(void 0));
     replenishmentService.deactivateParLevel.mockReturnValue(of(void 0));
     warehouseService.list.mockReturnValue(of(WAREHOUSES));
+    supplierService.listSuppliersForItem.mockReturnValue(of([TERMS]));
+    supplierService.updateCatalogItem.mockReturnValue(of(void 0));
     confirmDialog.confirm.mockResolvedValue(true);
   });
 
@@ -419,10 +450,79 @@ describe('ItemPurchasingTabComponent', () => {
       });
     });
 
-    it('reads nothing of its own -- the rows come from the page /360 call', () => {
+    it('reads nothing of its own for the figures -- those come from the page /360 call', () => {
       create();
 
       expect(itemService.update).not.toHaveBeenCalled();
+    });
+
+    it('joins the catalogue row onto the supplier it belongs to', () => {
+      const fixture = create();
+
+      expect(internals(fixture).termsFor('sup-1')?.id).toBe('si-1');
+      expect(internals(fixture).termsFor('sup-9')).toBeNull();
+    });
+
+    it('does not read the catalogue for someone without inventory:supplier-items:read', () => {
+      permissions = new Set(['inventory:items:write']);
+      create();
+
+      expect(supplierService.listSuppliersForItem).not.toHaveBeenCalled();
+    });
+
+    it('carries over the fields the drawer does not show, rather than clearing them', () => {
+      // The endpoint writes the whole record. The price, its effective date and the purchase unit
+      // are not on this drawer, and a partial payload would wipe all three.
+      const fixture = create();
+      const page = internals(fixture);
+
+      page.openTerms(TERMS);
+      page.supplierTerms.patchValue({ leadTimeDays: 10, packSize: 48 });
+      page.saveTerms();
+
+      const [id, sent] = supplierService.updateCatalogItem.mock.calls[0] as [string, UpdateSupplierItemRequest];
+      expect(id).toBe('si-1');
+      expect(sent.leadTimeDays).toBe(10);
+      expect(sent.packSize).toBe(48);
+      expect(sent.lastPrice).toBe(12.5);
+      expect(sent.currency).toBe('SAR');
+      expect(sent.lastPriceEffectiveDate).toBe('2026-02-01');
+      expect(sent.purchaseUomId).toBe('uom-2');
+    });
+
+    it('treats a cleared part number as absent rather than blank', () => {
+      const fixture = create();
+      const page = internals(fixture);
+
+      page.openTerms(TERMS);
+      page.supplierTerms.patchValue({ supplierPartNumber: '  ' });
+      page.saveTerms();
+
+      const sent = supplierService.updateCatalogItem.mock.calls[0][1] as UpdateSupplierItemRequest;
+      expect(sent.supplierPartNumber).toBeNull();
+    });
+
+    it('leaves the drawer open when the save fails', () => {
+      supplierService.updateCatalogItem.mockReturnValue(throwError(() => new Error('nope')));
+      const fixture = create();
+      const page = internals(fixture);
+
+      page.openTerms(TERMS);
+      page.saveTerms();
+
+      expect(page.termsDrawerOpen()).toBe(true);
+      expect(toast.error).toHaveBeenCalled();
+    });
+
+    it('re-reads the catalogue after a successful save', () => {
+      const fixture = create();
+      const page = internals(fixture);
+
+      page.openTerms(TERMS);
+      page.saveTerms();
+
+      expect(page.termsDrawerOpen()).toBe(false);
+      expect(supplierService.listSuppliersForItem).toHaveBeenCalledTimes(2);
     });
   });
 });

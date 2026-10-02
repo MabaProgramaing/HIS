@@ -16,6 +16,7 @@ import { RouterLink } from '@angular/router';
 import { ConfirmDialogService, LanguageService, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
+import { CheckboxModule } from 'primeng/checkbox';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -26,6 +27,11 @@ import {
   StockParLevel,
 } from '../../replenishment/replenishment.models';
 import { ReplenishmentService } from '../../replenishment/replenishment.service';
+import {
+  SupplierItem,
+  toUpdateSupplierItemRequest,
+} from '../../suppliers/supplier-item.models';
+import { SupplierService } from '../../suppliers/supplier.service';
 import { Warehouse } from '../../warehouses/warehouse.models';
 import { WarehouseService } from '../../warehouses/warehouse.service';
 import { InventoryDrawerComponent } from '../../shared/inventory-drawer.component';
@@ -64,6 +70,7 @@ import { ItemService } from '../item.service';
     RouterLink,
     ReactiveFormsModule,
     ButtonModule,
+    CheckboxModule,
     InputNumberModule,
     SelectModule,
     TableModule,
@@ -370,13 +377,25 @@ import { ItemService } from '../item.service';
                       [queryParams]="orderParamsFor(supplier.supplierId)"
                     />
                   }
-                  <p-button
-                    size="small"
-                    [text]="true"
-                    icon="pi pi-book"
-                    [label]="'item360.suppliers.catalog' | translate"
-                    [routerLink]="['/suppliers', supplier.supplierId, 'catalog']"
-                  />
+                  @if (termsFor(supplier.supplierId); as terms) {
+                    @if (canWriteTerms()) {
+                      <p-button
+                        size="small"
+                        [text]="true"
+                        icon="pi pi-pencil"
+                        [label]="'supplierItems.editTerms' | translate"
+                        (onClick)="openTerms(terms)"
+                      />
+                    }
+                  } @else {
+                    <p-button
+                      size="small"
+                      [text]="true"
+                      icon="pi pi-book"
+                      [label]="'item360.suppliers.catalog' | translate"
+                      [routerLink]="['/suppliers', supplier.supplierId, 'catalog']"
+                    />
+                  }
                 </td>
               </tr>
             </ng-template>
@@ -385,6 +404,86 @@ import { ItemService } from '../item.service';
           <p class="item-purchasing-tab__muted">{{ 'item360.suppliers.empty' | translate }}</p>
         }
       </section>
+
+      <his-inventory-drawer
+        [(visible)]="termsDrawerOpen"
+        [header]="'supplierItems.editTerms' | translate"
+        [busy]="savingTerms()"
+      >
+        @if (editingTerms(); as terms) {
+          <p class="item-purchasing-tab__drawer-subject">
+            <strong>{{ terms.itemCode }}</strong>
+            <span class="item-purchasing-tab__muted">{{ terms.itemName }}</span>
+          </p>
+        }
+
+        <div [formGroup]="supplierTerms" class="item-purchasing-tab__drawer-fields">
+          <label class="inventory-field" for="purchasing-terms-part">
+            {{ 'supplierItems.partNumber' | translate }}
+            <input id="purchasing-terms-part" pInputText formControlName="supplierPartNumber" />
+          </label>
+
+          <label class="inventory-field" for="purchasing-terms-pack">
+            {{ 'supplierItems.packSize' | translate }}
+            <p-inputnumber
+              inputId="purchasing-terms-pack"
+              formControlName="packSize"
+              [min]="0"
+              [maxFractionDigits]="4"
+              [showButtons]="false"
+            />
+          </label>
+
+          <label class="inventory-field" for="purchasing-terms-lead">
+            {{ 'supplierItems.leadTimeDays' | translate }}
+            <p-inputnumber
+              inputId="purchasing-terms-lead"
+              formControlName="leadTimeDays"
+              [min]="0"
+              [showButtons]="false"
+            />
+          </label>
+
+          <label class="inventory-field" for="purchasing-terms-moq">
+            {{ 'supplierItems.moq' | translate }}
+            <p-inputnumber
+              inputId="purchasing-terms-moq"
+              formControlName="minimumOrderQuantity"
+              [min]="0"
+              [maxFractionDigits]="4"
+              [showButtons]="false"
+            />
+          </label>
+
+          <label class="inventory-checkbox" for="purchasing-terms-preferred">
+            <p-checkbox inputId="purchasing-terms-preferred" formControlName="isPreferred" [binary]="true" />
+            {{ 'supplierItems.preferred' | translate }}
+          </label>
+
+          <label class="inventory-checkbox" for="purchasing-terms-approved">
+            <p-checkbox inputId="purchasing-terms-approved" formControlName="isApproved" [binary]="true" />
+            {{ 'supplierItems.approved' | translate }}
+          </label>
+        </div>
+
+        <ng-container footer>
+          <p-button
+            type="button"
+            severity="secondary"
+            [text]="true"
+            [label]="'common.cancel' | translate"
+            [disabled]="savingTerms()"
+            (onClick)="termsDrawerOpen.set(false)"
+          />
+          <p-button
+            type="button"
+            [label]="'common.save' | translate"
+            [loading]="savingTerms()"
+            [disabled]="savingTerms()"
+            (onClick)="saveTerms()"
+          />
+        </ng-container>
+      </his-inventory-drawer>
 
       <his-inventory-drawer
         [(visible)]="parDrawerOpen"
@@ -485,6 +584,7 @@ export class ItemPurchasingTabComponent {
   private readonly formBuilder = inject(FormBuilder);
   private readonly itemService = inject(ItemService);
   private readonly replenishmentService = inject(ReplenishmentService);
+  private readonly supplierService = inject(SupplierService);
   private readonly warehouseService = inject(WarehouseService);
   private readonly permissionService = inject(PermissionService);
   private readonly confirmDialog = inject(ConfirmDialogService);
@@ -525,6 +625,11 @@ export class ItemPurchasingTabComponent {
   protected readonly savingReorder = signal(false);
   protected readonly reorderError = signal<string | null>(null);
 
+  protected readonly supplierTermsRows = signal<SupplierItem[]>([]);
+  protected readonly termsDrawerOpen = signal(false);
+  protected readonly editingTerms = signal<SupplierItem | null>(null);
+  protected readonly savingTerms = signal(false);
+
   protected readonly parLevels = signal<StockParLevel[]>([]);
   protected readonly warehouses = signal<Warehouse[]>([]);
   protected readonly parDrawerOpen = signal(false);
@@ -543,6 +648,15 @@ export class ItemPurchasingTabComponent {
   protected readonly reorder = this.formBuilder.nonNullable.group({
     minQuantity: [null as number | null, [Validators.min(0)]],
     unitsPerCarton: [null as number | null, [Validators.min(0.01)]],
+  });
+
+  protected readonly supplierTerms = this.formBuilder.nonNullable.group({
+    supplierPartNumber: [''],
+    packSize: [null as number | null, [Validators.min(0)]],
+    leadTimeDays: [null as number | null, [Validators.min(0)]],
+    minimumOrderQuantity: [null as number | null, [Validators.min(0)]],
+    isApproved: [true],
+    isPreferred: [false],
   });
 
   protected readonly parLevel = this.formBuilder.nonNullable.group({
@@ -583,6 +697,7 @@ export class ItemPurchasingTabComponent {
 
         if (this.canReadConversions()) this.loadConversions(id);
         if (this.canReadParLevels()) this.loadParLevels(id);
+        if (this.canReadTerms()) this.loadSupplierTerms(id);
       });
     });
 
@@ -609,6 +724,22 @@ export class ItemPurchasingTabComponent {
 
   protected canWriteParLevels(): boolean {
     return this.permissionService.hasPermission('inventory:parlevels:write');
+  }
+
+  protected canReadTerms(): boolean {
+    return this.permissionService.hasPermission('inventory:supplier-items:read');
+  }
+
+  protected canWriteTerms(): boolean {
+    return this.permissionService.hasPermission('inventory:supplier-items:write');
+  }
+
+  /**
+   * The catalogue row behind a supplier on the /360 list, or null when the link exists only as
+   * purchasing history. The two lists are joined on the supplier, which is unique per item.
+   */
+  protected termsFor(supplierId: string): SupplierItem | null {
+    return this.supplierTermsRows().find((row) => row.supplierId === supplierId) ?? null;
   }
 
   protected canOrder(): boolean {
@@ -707,6 +838,60 @@ export class ItemPurchasingTabComponent {
     });
   }
 
+  protected openTerms(terms: SupplierItem): void {
+    this.editingTerms.set(terms);
+
+    this.supplierTerms.reset({
+      supplierPartNumber: terms.supplierPartNumber ?? '',
+      packSize: terms.packSize,
+      leadTimeDays: terms.leadTimeDays,
+      minimumOrderQuantity: terms.minimumOrderQuantity,
+      isApproved: terms.isApproved,
+      isPreferred: terms.isPreferred,
+    });
+
+    this.termsDrawerOpen.set(true);
+  }
+
+  /**
+   * The endpoint writes the whole record, so the price, its effective date and the purchase unit --
+   * none of which this drawer shows -- are carried over from the row as last read rather than
+   * omitted and cleared.
+   */
+  protected saveTerms(): void {
+    const terms = this.editingTerms();
+
+    if (!terms || this.supplierTerms.invalid) return;
+
+    const { supplierPartNumber, packSize, leadTimeDays, minimumOrderQuantity, isApproved, isPreferred } =
+      this.supplierTerms.getRawValue();
+
+    this.savingTerms.set(true);
+
+    this.supplierService
+      .updateCatalogItem(terms.id, {
+        ...toUpdateSupplierItemRequest(terms),
+        supplierPartNumber: supplierPartNumber.trim() || null,
+        packSize,
+        leadTimeDays,
+        minimumOrderQuantity,
+        isApproved,
+        isPreferred,
+      })
+      .subscribe({
+        next: () => {
+          this.savingTerms.set(false);
+          this.termsDrawerOpen.set(false);
+          this.toastService.success(this.translate.instant('supplierItems.savedToast'));
+          this.loadSupplierTerms();
+        },
+        error: () => {
+          this.savingTerms.set(false);
+          this.toastService.error(this.translate.instant('supplierItems.saveError'));
+        },
+      });
+  }
+
   /** Null opens the drawer for a new level; a row opens it on that row's figures. */
   protected openParLevel(level: StockParLevel | null): void {
     this.editingParLevel.set(level);
@@ -791,6 +976,10 @@ export class ItemPurchasingTabComponent {
       },
       error: () => this.toastService.error(this.translate.instant('replenishment.saveError')),
     });
+  }
+
+  private loadSupplierTerms(itemId = this.itemRecord().id): void {
+    this.supplierService.listSuppliersForItem(itemId).subscribe((rows) => this.supplierTermsRows.set(rows));
   }
 
   private loadParLevels(itemId = this.itemRecord().id): void {

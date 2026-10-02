@@ -1357,7 +1357,9 @@
     "removeConfirmTitle": "Remove catalog item",
     "removeConfirmMessage": "Remove this item from the supplier catalog?",
     "emptyTitle": "Nothing in this catalogue",
-    "emptySubtitle": "Link items to this supplier to record their part numbers, prices and lead times."
+    "emptySubtitle": "Link items to this supplier to record their part numbers, prices and lead times.",
+    "editTerms": "Edit terms",
+    "savedToast": "Catalog item saved."
   },
   "requisitionStatus": {
     "Draft": "Draft",

@@ -65,3 +65,10 @@
   flex-direction: column;
   gap: var(--gl-space-4);
 }
+
+.item-purchasing-tab__drawer-subject {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  margin: 0 0 var(--gl-space-4);
+}
