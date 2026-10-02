@@ -90,12 +90,13 @@ public class ReportCatalogExportPermissionTests
     }
 
     [Fact]
-    public void TheExportSurfaceIsEightDescriptors_OfThirtyThreeReports()
+    public void TheExportSurfaceIsEightDescriptors_OfFortyThreeReports()
     {
-        // The unit this guard covers is descriptors with a non-null ExportPath, not reports: the other 25
-        // have no export to disagree with.
+        // The unit this guard covers is descriptors with a non-null ExportPath, not reports: the other 35
+        // have no export to disagree with. The ten EMR worklist/board descriptors are view-and-print only,
+        // which is why the export count did not move when they were added.
         Assert.Equal(8, Exports().Count);
-        Assert.Equal(33, ReportCatalog.All.Count);
+        Assert.Equal(43, ReportCatalog.All.Count);
     }
 
     private static List<ReportDescriptorDto> Exports() =>

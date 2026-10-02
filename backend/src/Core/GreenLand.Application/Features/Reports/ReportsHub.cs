@@ -157,6 +157,40 @@ public static class ReportCatalog
         new("pharmacy.recalls", "pharmacy", "control", "Recall traces", "تتبع الاستدعاءات",
             "Which dispensed doses a recall reached.", "الجرعات المصروفة التي بلغها الاستدعاء.",
             "/pharmacy/recalls", null, "pharmacy:recalls:read", true),
+
+        // EMR · the clinical worklists and boards, so the EMR's own Reports page (the Figma sidebar's
+        // "Reports") is not empty. View and print only: none of them has a CSV list behind it yet, so
+        // the export surface above is unchanged. Each code is the one the page's own query demands.
+        new("emr.open-encounters", "emr", "activity", "Open encounters", "الزيارات المفتوحة",
+            "Encounters in progress now, oldest first, by department.", "الزيارات الجارية الآن، الأقدم أولاً، حسب القسم.",
+            "/emr/open-encounters", null, "emr:encounters:read", true),
+        new("emr.ward-census", "emr", "activity", "Ward census", "إحصاء الأجنحة",
+            "Admitted patients by ward, room and bed.", "المرضى المنوّمون حسب الجناح والغرفة والسرير.",
+            "/emr/ward-board", null, "emr:adt:read", true),
+        new("emr.follow-up-calendar", "emr", "activity", "Follow-up calendar", "تقويم المتابعات",
+            "Follow-ups due by day, across patients.", "المتابعات المستحقة حسب اليوم لجميع المرضى.",
+            "/emr/calendar", null, "emr:follow-ups:read", true),
+        new("emr.critical-labs", "emr", "worklists", "Critical lab results", "نتائج المختبر الحرجة",
+            "Critical results awaiting acknowledgement.", "النتائج الحرجة بانتظار الإقرار.",
+            "/emr/critical-labs", null, "emr:lab-results:read", true),
+        new("emr.active-alerts", "emr", "worklists", "Active clinical alerts", "التنبيهات السريرية النشطة",
+            "Alerts still open across patients.", "التنبيهات التي لم تُغلق بعد لجميع المرضى.",
+            "/emr/active-alerts", null, "emr:alerts:read", true),
+        new("emr.medications-due", "emr", "worklists", "Medications due", "الأدوية المستحقة",
+            "Doses due on the medication administration record.", "الجرعات المستحقة في سجل إعطاء الأدوية.",
+            "/emr/medications-due", null, "emr:mar:read", true),
+        new("emr.unsigned-notes", "emr", "worklists", "Unsigned notes", "الملاحظات غير الموقعة",
+            "Clinical notes still waiting for a signature.", "الملاحظات السريرية التي تنتظر التوقيع.",
+            "/emr/unsigned-notes", null, "emr:clinical-notes:read", true),
+        new("emr.pending-consultations", "emr", "worklists", "Pending consultations", "الاستشارات المعلقة",
+            "Consultation requests not yet answered.", "طلبات الاستشارة التي لم يُرد عليها بعد.",
+            "/emr/pending-consultations", null, "emr:consultations:read", true),
+        new("emr.pending-referrals", "emr", "worklists", "Pending referrals", "الإحالات المعلقة",
+            "Referrals not yet completed.", "الإحالات التي لم تكتمل بعد.",
+            "/emr/pending-referrals", null, "emr:referrals:read", true),
+        new("emr.draft-discharge-summaries", "emr", "worklists", "Draft discharge summaries", "ملخصات الخروج المسودة",
+            "Discharge summaries not yet finalised.", "ملخصات الخروج التي لم تُعتمد بعد.",
+            "/emr/draft-discharge-summaries", null, "emr:discharge:read", true),
     ];
 
     public static ReportDescriptorDto? Find(string key) => All.FirstOrDefault(r => r.Key == key);

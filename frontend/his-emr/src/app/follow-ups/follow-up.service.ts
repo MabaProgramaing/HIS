@@ -17,6 +17,22 @@ export interface FollowUp {
   completedAt: string | null;
 }
 
+/** One follow-up on the calendar, with its patient named (GET /emr/follow-ups/calendar). */
+export interface FollowUpCalendarItem {
+  id: string;
+  patientId: string;
+  patientFirstName: string;
+  patientLastName: string;
+  patientMrn: string;
+  specialtyItemId: string | null;
+  specialty: string;
+  recommendedDate: string;
+  responsibleProviderId: string | null;
+  reason: string | null;
+  appointmentReference: string | null;
+  status: FollowUp['status'];
+}
+
 @Injectable({ providedIn: 'root' })
 export class FollowUpService {
   private readonly apiClient = inject(ApiClient);
@@ -47,5 +63,14 @@ export class FollowUpService {
 
   listForPatient(patientId: string): Observable<FollowUp[]> {
     return this.apiClient.get<FollowUp[]>(`/emr/follow-ups/patient/${patientId}`);
+  }
+
+  /** Follow-ups due between two dates inclusive (yyyy-MM-dd; at most 62 days apart), optionally one provider's. */
+  calendar(from: string, to: string, responsibleProviderId: string | null = null): Observable<FollowUpCalendarItem[]> {
+    return this.apiClient.get<FollowUpCalendarItem[]>('/emr/follow-ups/calendar', {
+      from,
+      to,
+      responsibleProviderId: responsibleProviderId ?? undefined,
+    });
   }
 }

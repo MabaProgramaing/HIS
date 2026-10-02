@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import {
   AppShellLayoutComponent,
   ButtonComponent,
+  PageHeaderComponent,
   PermissionService,
   SimpleChartComponent,
   SimpleChartDatum,
@@ -38,6 +39,7 @@ interface DashboardMetric {
   imports: [TranslatePipe, 
     AppShellLayoutComponent,
     ButtonComponent,
+    PageHeaderComponent,
     SimpleChartComponent,
     SkeletonComponent,
     RouterLink,
@@ -51,16 +53,18 @@ interface DashboardMetric {
       </div>
 
       <div class="emr-dashboard">
-        <header class="emr-dashboard__header">
-          <h1>{{ 'emr.s.clinicalDashboard' | translate }}</h1>
-          <gl-button routerLink="/patients">{{ 'emr.s.patientSearch' | translate }}</gl-button>
-        </header>
+        <gl-page-header icon="pi-home" [title]="'emr.s.clinicalDashboard' | translate" [subtitle]="'emr.s.homeSubtitle' | translate">
+          <div gl-page-header-actions class="emr-dashboard__actions">
+            <gl-button variant="secondary" routerLink="/patients">{{ 'emr.s.patientSearch' | translate }}</gl-button>
+            <gl-button routerLink="/new-visit">{{ 'emr.nav.newVisit' | translate }}</gl-button>
+          </div>
+        </gl-page-header>
 
         @if (loading()) {
           <gl-skeleton />
         } @else if (dashboard()) {
           @if (needsAttention().length > 0) {
-            <his-emr-section [heading]="'emr.s.needsAttentionNow' | translate">
+            <his-emr-section icon="pi-exclamation-circle" [heading]="'emr.s.needsAttentionNow' | translate">
               <div class="emr-dashboard__stats">
                 @for (metric of needsAttention(); track metric.label) {
                   <button
@@ -80,7 +84,7 @@ interface DashboardMetric {
           }
 
           @if (outstandingWork().length > 0) {
-            <his-emr-section [heading]="'emr.s.outstandingClinicalWork' | translate">
+            <his-emr-section icon="pi-list-check" [heading]="'emr.s.outstandingClinicalWork' | translate">
               <div class="emr-dashboard__stats">
                 @for (metric of outstandingWork(); track metric.label) {
                   <button
@@ -99,7 +103,7 @@ interface DashboardMetric {
             </his-emr-section>
           }
 
-          <his-emr-section [heading]="'emr.s.departmentToday' | translate">
+          <his-emr-section icon="pi-building" [heading]="'emr.s.departmentToday' | translate">
             <div class="emr-dashboard__stats">
               @for (metric of departmentToday(); track metric.label) {
                 <button
@@ -117,7 +121,7 @@ interface DashboardMetric {
           </his-emr-section>
         }
 
-        <his-emr-section [heading]="'emr.s.encountersLast14Days' | translate">
+        <his-emr-section icon="pi-chart-bar" [heading]="'emr.s.encountersLast14Days' | translate">
           @if (loadingTrend()) {
             <gl-skeleton />
           } @else if (trendData().length === 0) {

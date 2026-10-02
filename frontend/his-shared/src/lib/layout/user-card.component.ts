@@ -9,7 +9,7 @@ import { translateOrFallback } from './fallback-translate';
 
 /**
  * The signed-in person, as the design draws them: an avatar, the name, the role underneath and a
- * chevron that opens their account menu (security and sessions, log out). Two variants share the
+ * chevron that opens their account menu (their profile and security, log out). Two variants share the
  * menu -- the pale card at the foot of the sidebar and the compact avatar + name in the top bar.
  */
 @Component({
@@ -41,7 +41,7 @@ import { translateOrFallback } from './fallback-translate';
           aria-hidden="true"
         ></i>
       </button>
-      <p-menu #menu [model]="menuItems()" [popup]="true" appendTo="body" />
+      <p-menu #menu [model]="menuItems()" [popup]="true" appendTo="body" [style]="{ fontFamily: 'var(--gl-font-family)', fontSize: 'var(--gl-font-size-sm)' }" />
     }
   `,
   styleUrl: './user-card.component.scss',
@@ -67,8 +67,10 @@ export class UserCardComponent {
 
   protected readonly menuItems = computed<MenuItem[]>(() => [
     {
-      label: translateOrFallback(this.translate, 'common.securityAndSessions', { en: 'Security & sessions', ar: 'الأمان والجلسات' }),
-      icon: 'pi pi-lock',
+      // The user's profile is their account page -- password, passkeys, MFA and sessions -- so the
+      // card is the one place to reach it, rather than a separate "Profile" link in every module menu.
+      label: translateOrFallback(this.translate, 'common.myProfile', { en: 'My profile & security', ar: 'ملفي الشخصي والأمان' }),
+      icon: 'pi pi-user',
       url: this.securityUrl(),
     },
     { separator: true },
