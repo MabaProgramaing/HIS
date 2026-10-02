@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { Ripple } from 'primeng/ripple';
+import { PageTab, PageTabsHost } from './page-tabs';
 
 export interface ModuleNavItem {
   label: string;
@@ -16,6 +17,12 @@ export interface ModuleNavItem {
   group?: string;
   /** Optional count badge (e.g. open alerts). Omitted entirely when 0/undefined -- never renders "0". */
   badge?: number;
+  /**
+   * Pages this one link stands for, drawn as a tab bar across the top of whichever of them is open,
+   * so a family of related screens costs the sidebar one row instead of one each. routerLink is where
+   * the link itself goes, normally the first tab.
+   */
+  tabs?: readonly PageTab[];
 }
 
 interface ModuleNavSection {
@@ -47,11 +54,14 @@ const SEARCH_THRESHOLD = 8;
  * still find the entry.
  *
  * A menu with no groups at all still renders as a plain list, exactly as before.
+ *
+ * A link can also stand for several pages (its tabs): it lights up on any of them, the search still
+ * finds each one by its own name, and the shell layout draws them as a tab bar over the page.
  */
 @Component({
   selector: 'gl-module-nav',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, RouterLink, RouterLinkActive, Ripple],
+  imports: [NgTemplateOutlet, RouterLink, Ripple],
   template: `
     <nav class="gl-module-nav">
       @if (showSearch()) {
@@ -145,8 +155,8 @@ const SEARCH_THRESHOLD = 8;
         pRipple
         class="gl-module-nav__link"
         [routerLink]="item.routerLink"
-        routerLinkActive="gl-module-nav__link--active"
-        [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+        [class.gl-module-nav__link--active]="isActive(item)"
+        [attr.aria-current]="isActive(item) ? 'page' : null"
       >
         <i class="gl-module-nav__icon pi {{ item.icon }}" aria-hidden="true"></i>
         <span class="gl-module-nav__label">{{ item.label }}</span>
@@ -167,6 +177,7 @@ export class ModuleNavComponent {
   readonly clearLabel = input('Clear search');
 
   private readonly router = inject(Router);
+  private readonly pageTabs = inject(PageTabsHost, { optional: true });
 
   protected readonly query = signal('');
 
@@ -180,6 +191,19 @@ export class ModuleNavComponent {
     ),
     { initialValue: this.router.url },
   );
+
+  private readonly currentPath = computed(() => this.currentUrl().split(/[?#]/)[0]);
+
+  /** The tabs show on the pages they name, not on the forms and details opened from them. */
+  private readonly currentTabs = computed(() => {
+    const path = this.currentPath();
+
+    return this.items().find((item) => item.tabs?.some((tab) => tab.routerLink === path))?.tabs ?? [];
+  });
+
+  constructor() {
+    effect(() => this.pageTabs?.tabs.set(this.currentTabs()));
+  }
 
   protected readonly showSearch = computed(() => this.items().length >= SEARCH_THRESHOLD);
 
@@ -205,11 +229,7 @@ export class ModuleNavComponent {
     return sections;
   });
 
-  protected readonly matchingUngrouped = computed(() => {
-    const needle = normalize(this.query());
-
-    return this.ungroupedItems().filter((item) => normalize(item.label).includes(needle));
-  });
+  protected readonly matchingUngrouped = computed(() => searchItems(this.ungroupedItems(), normalize(this.query())));
 
   /** Sections keep their heading while searching, so a match still says which part of the module it lives in. */
   protected readonly matchingSections = computed<ModuleNavSection[]>(() => {
@@ -222,7 +242,7 @@ export class ModuleNavComponent {
         // legitimate way to ask for the group.
         items: normalize(section.title).includes(needle)
           ? section.items
-          : section.items.filter((item) => normalize(item.label).includes(needle)),
+          : searchItems(section.items, needle),
       }))
       .filter((section) => section.items.length > 0);
   });
@@ -268,13 +288,37 @@ export class ModuleNavComponent {
     this.overrides.update((current) => ({ ...current, [section.title]: !open }));
   }
 
-  private holdsCurrentPage(section: ModuleNavSection): boolean {
-    const url = this.currentUrl().split('?')[0];
+  protected isActive(item: ModuleNavItem): boolean {
+    const path = this.currentPath();
 
-    return section.items.some((item) =>
-      item.exact ? url === item.routerLink : url === item.routerLink || url.startsWith(`${item.routerLink}/`),
-    );
+    return item.tabs
+      ? item.tabs.some((tab) => isUnder(path, tab.routerLink))
+      : item.exact
+        ? path === item.routerLink
+        : isUnder(path, item.routerLink);
   }
+
+  private holdsCurrentPage(section: ModuleNavSection): boolean {
+    return section.items.some((item) => this.isActive(item));
+  }
+}
+
+function isUnder(path: string, routerLink: string): boolean {
+  return path === routerLink || path.startsWith(`${routerLink}/`);
+}
+
+/**
+ * A link that stands for several pages matches on its own name, or else turns into the pages whose
+ * names match -- searching "payslips" should land on payslips, not on the payroll link above it.
+ */
+function searchItems(items: readonly ModuleNavItem[], needle: string): ModuleNavItem[] {
+  return items.flatMap((item) => {
+    if (normalize(item.label).includes(needle)) {
+      return [item];
+    }
+
+    return (item.tabs ?? []).filter((tab) => normalize(tab.label).includes(needle));
+  });
 }
 
 const ARABIC_DIACRITICS = /[ؐ-ًؚ-ٰٟۖ-ۭـ]/g;

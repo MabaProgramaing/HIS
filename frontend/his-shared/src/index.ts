@@ -54,6 +54,7 @@ export * from './lib/layout/error-boundary.component';
 export * from './lib/layout/admin-page-layout.component';
 export * from './lib/layout/shell-sidebar-layout.component';
 export * from './lib/layout/module-nav.component';
+export * from './lib/layout/page-tabs';
 export * from './lib/layout/welcome-banner.component';
 export * from './lib/layout/user-card.component';
 
