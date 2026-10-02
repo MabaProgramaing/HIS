@@ -629,15 +629,11 @@
     }
   },
   "navGroup": {
-    "overview": "Overview",
-    "masterData": "Master Data",
-    "procurement": "Procurement",
-    "receivingQuality": "Receiving & Quality",
-    "stockMovement": "Stock Movement",
-    "stockControl": "Stock Control",
-    "analysis": "Analysis",
-    "monitoring": "Monitoring",
-    "settings": "Settings"
+    "catalogue": "What we stock",
+    "buying": "Buying & receiving",
+    "stockOperations": "Stock operations",
+    "audits": "Audits & adjustments",
+    "insights": "Insights & settings"
   },
   "nav": {
     "dashboard": "Dashboard",

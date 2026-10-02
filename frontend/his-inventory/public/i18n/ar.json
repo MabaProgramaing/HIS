@@ -629,15 +629,11 @@
     }
   },
   "navGroup": {
-    "overview": "نظرة عامة",
-    "masterData": "البيانات المرجعية",
-    "procurement": "المشتريات",
-    "receivingQuality": "الاستلام والجودة",
-    "stockMovement": "حركة المخزون",
-    "stockControl": "ضبط المخزون",
-    "analysis": "التحليل",
-    "monitoring": "المراقبة",
-    "settings": "الإعدادات"
+    "catalogue": "ما نخزنه",
+    "buying": "الشراء والاستلام",
+    "stockOperations": "عمليات المخزون",
+    "audits": "الجرد والتسويات",
+    "insights": "التحليلات والإعدادات"
   },
   "nav": {
     "dashboard": "لوحة التحكم",

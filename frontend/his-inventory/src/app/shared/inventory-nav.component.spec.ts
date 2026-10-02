@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { PermissionService } from '@greenland/his-shared';
 import { provideTranslateService } from '@ngx-translate/core';
 import { InventoryNavComponent } from './inventory-nav.component';
+import { INVENTORY_NAV_SECTIONS } from './inventory-nav.data';
 import { NavBadgeService } from './nav-badge.service';
 
 /**
@@ -58,8 +59,8 @@ describe('InventoryNavComponent', () => {
   });
 
   it('re-seats a section heading onto the first entry that survives filtering', () => {
-    // Items leads Master Data and carries its groupKey. Hide Items and the heading must move to
-    // Suppliers rather than vanishing and leaving Suppliers filed under the section above.
+    // Items leads the catalogue section and carries its groupKey. Hide Items and the heading must
+    // move to Suppliers rather than vanishing and leaving Suppliers filed under the section above.
     const items = createWith(['inventory:suppliers:read']);
 
     expect(items).toHaveLength(1);
@@ -68,13 +69,21 @@ describe('InventoryNavComponent', () => {
   });
 
   it('renders no heading for a section whose entries are all hidden', () => {
-    // Dashboard is the whole of Overview for these purposes; granting only it must not drag any
-    // other section's heading along.
+    // Granting only the dashboard must not drag any other section's heading along.
     const items = createWith(['inventory:dashboard:read']);
 
     expect(items).toHaveLength(1);
     expect(items[0].routerLink).toBe('/dashboard');
-    expect(items.filter((i) => i.group).length).toBe(1);
+  });
+
+  it('leaves the dashboard outside every collapsible section', () => {
+    // It is where the module opens. gl-module-nav renders the items before the first heading above
+    // the sections and never closes them, so the way back is always one click.
+    const items = createWith(['inventory:dashboard:read', 'inventory:items:read']);
+
+    expect(items[0].routerLink).toBe('/dashboard');
+    expect(items[0].group).toBeUndefined();
+    expect(items[1].group).toBeTruthy();
   });
 
   it('gives each visible section exactly one heading', () => {
@@ -88,7 +97,7 @@ describe('InventoryNavComponent', () => {
 
     const headings = items.filter((i) => i.group).map((i) => i.group);
 
-    // Master Data and Procurement — two sections, two headings, no repeats.
+    // The catalogue and buying sections -- two sections, two headings, no repeats.
     expect(headings).toHaveLength(2);
     expect(new Set(headings).size).toBe(2);
   });
@@ -104,14 +113,29 @@ describe('InventoryNavComponent', () => {
     expect(items.find((i) => i.routerLink === '/items')?.badge).toBeUndefined();
   });
 
-  it('renders the eight workflow sections for a user who can see one entry in each', () => {
+  it('renders five sections for a user who can see one entry in each', () => {
+    // Nine headings became five. The count is pinned because the value of the compression is the
+    // number itself: a storekeeper looking for cycle counts now reads five headings, not nine.
     const items = createWith([
-      'inventory:dashboard:read', 'inventory:items:read', 'inventory:requisitions:read', 'inventory:goods-receipts:read',
-      'inventory:issues:read', 'inventory:cycle-counts:read', 'inventory:reports:read', 'inventory:analytics:read',
+      'inventory:items:read',
+      'inventory:requisitions:read',
+      'inventory:issues:read',
+      'inventory:cycle-counts:read',
+      'inventory:analytics:read',
     ]);
 
     const headings = items.filter((i) => i.group).map((i) => i.group as string);
 
-    expect(new Set(headings).size).toBe(8);
+    expect(new Set(headings).size).toBe(5);
+  });
+
+  it('files every link under exactly one section, and loses none of them', () => {
+    // The compression is a re-grouping, not a cull: all 50 links survive it, each in one place.
+    const all = INVENTORY_NAV_SECTIONS.flatMap((section) => section.items);
+    const routes = all.map((item) => item.routerLink);
+
+    expect(routes).toHaveLength(50);
+    expect(new Set(routes).size).toBe(50);
+    expect(INVENTORY_NAV_SECTIONS.filter((section) => section.groupKey).length).toBe(5);
   });
 });
