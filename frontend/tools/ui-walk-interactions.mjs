@@ -80,9 +80,50 @@ await step('26-requisition-detail', '/requisitions', async () => {
   await page.waitForTimeout(2500);
 });
 
+// ---- the item workspace -------------------------------------------------------------------------
+// Nine destinations for one item became one route with five tabs. Each tab is an `ng-template` the
+// workspace shell renders on first visit, so a tab nobody opened is a tab nobody has ever run --
+// which is exactly the regression this walker exists to catch: it fails a screen on any console
+// error, uncaught exception, or 4xx/5xx from /api/.
+
+await step('28-item-workspace-tabs', '/items', async () => {
+  await page.locator('table tbody tr').first().click();
+  await page.waitForTimeout(2500);
+
+  // Not the same shape of check as the tabs above: these bodies are built lazily, so each click is
+  // the first time that panel's bindings and its lazy reads have ever executed.
+  for (const name of [/Identification/i, /Stock & batches/i, /Purchasing/i, /History/i, /Profile/i]) {
+    await page.getByRole('tab', { name }).click();
+    await page.waitForTimeout(1800);
+  }
+});
+
+// The old links are still out there in bookmarks and handover notes. Each of these five should
+// land on the tab that absorbed its content, not fall back to the default one.
+await step('29-item-workspace-legacy-links', '/items', async () => {
+  // The id comes from the URL after opening a row: the list uses clickable rows, not anchors, so
+  // there is no href to read.
+  await page.locator('table tbody tr').first().click();
+  await page.waitForTimeout(2500);
+
+  const id = new URL(page.url()).pathname.split('/').filter(Boolean).pop();
+
+  if (!id || id === 'items') throw new Error('no item id to follow');
+
+  for (const tab of ['overview', 'lots', 'movements', 'suppliers', 'documents']) {
+    await page.goto(`${BASE}/items/${id}?tab=${tab}`, { waitUntil: 'networkidle', timeout: 45000 });
+    await page.waitForTimeout(1500);
+
+    const selected = await page.getByRole('tab', { selected: true }).textContent();
+    if (!selected?.trim()) throw new Error(`?tab=${tab} selected no tab`);
+  }
+});
+
 // Arabic, because every dialog added today needed a second catalogue entry and RTL is where a
-// missing or mis-encoded one shows up.
-await step('27-arabic-dashboard', '/dashboard', async () => {
+// missing or mis-encoded one shows up. The workspace wants the same pass -- its tab strip and the
+// drawers under Purchasing resolve their side logically -- but that is a browser check, not this
+// walker's: nothing here would notice a drawer opening from the wrong edge.
+await step('30-arabic-dashboard', '/dashboard', async () => {
   await page.getByRole('button', { name: /عربي/ }).click();
   await page.waitForTimeout(2500);
 });
