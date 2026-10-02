@@ -1265,7 +1265,9 @@
       "followUpStatusCompleted": "مكتملة",
       "followUpStatusCancelled": "ملغاة",
       "reports": "التقارير",
-      "reportsSubtitle": "قوائم العمل واللوحات السريرية التي يمكنك تشغيلها أو طباعتها"
+      "reportsSubtitle": "قوائم العمل واللوحات السريرية التي يمكنك تشغيلها أو طباعتها",
+      "homeSubtitle": "العمل السريري لليوم، وما يحتاجك أولاً",
+      "patientsSubtitle": "ابحث عن المريض بأي معرّف، ثم افتح ملفه أو ابدأ زيارة"
     },
     "tab": {
       "accessLog": "سجل الوصول",

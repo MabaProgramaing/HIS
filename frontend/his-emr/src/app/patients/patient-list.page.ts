@@ -4,7 +4,14 @@ import { SlicePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { TableModule } from 'primeng/table';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  ButtonComponent,
+  InputComponent,
+  PageHeaderComponent,
+  PermissionService,
+  ToastService,
+} from '@greenland/his-shared';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import { SectionCardComponent } from '../shared/section-card.component';
 import { StatusBadgeComponent } from '../shared/status-badge.component';
@@ -31,6 +38,7 @@ import { PatientService } from './patient.service';
     AppShellLayoutComponent,
     ButtonComponent,
     InputComponent,
+    PageHeaderComponent,
     FormsModule,
     SlicePipe,
     RouterLink,
@@ -47,13 +55,18 @@ import { PatientService } from './patient.service';
       </div>
 
       <div class="patient-search">
-        <header class="patient-search__header">
-          <h1>{{ 'emr.s.patientSearch' | translate }}</h1>
-          @if (canCreatePatient()) {
-            <gl-button routerLink="/patients/new">{{ 'emr.s.registerPatient' | translate }}</gl-button>
-          }
-        </header>
+        <gl-page-header icon="pi-users" [title]="'emr.nav.patients' | translate" [subtitle]="'emr.s.patientsSubtitle' | translate">
+          <div gl-page-header-actions class="patient-search__header-actions">
+            @if (canCreatePatient()) {
+              <gl-button variant="secondary" routerLink="/patients/new">{{ 'emr.s.registerPatient' | translate }}</gl-button>
+            }
+            @if (canWriteEncounters()) {
+              <gl-button routerLink="/new-visit">{{ 'emr.nav.newVisit' | translate }}</gl-button>
+            }
+          </div>
+        </gl-page-header>
 
+        <his-emr-section icon="pi-search" [heading]="'emr.s.searchPreviousPatients' | translate">
         <form class="patient-search__query" (ngSubmit)="searchNow()">
           <gl-input
             [label]="'emr.s.search' | translate"
@@ -135,12 +148,13 @@ import { PatientService } from './patient.service';
             Press <kbd>Enter</kbd> to search immediately. Results are ordered by family name.
           </p>
         </form>
+        </his-emr-section>
 
         @if (duplicateWarning(); as warning) {
           <p class="patient-search__duplicate-warning" role="status">{{ warning }}</p>
         }
 
-        <his-emr-section [heading]="'emr.s.results' | translate" [count]="loading() ? null : patients().length" [flush]="true">
+        <his-emr-section icon="pi-users" [heading]="'emr.s.results' | translate" [count]="loading() ? null : patients().length" [flush]="true">
           @if (loading() && patients().length === 0) {
             <p class="patient-search__loading">{{ 'emr.s.searching' | translate }}</p>
           } @else if (patients().length === 0) {
@@ -177,7 +191,8 @@ import { PatientService } from './patient.service';
                   (keydown.enter)="openChart(patient)"
                 >
                   <td class="patient-search__mrn">{{ patient.mrn }}</td>
-                  <td>
+                  <td class="patient-search__person">
+                    <span class="patient-search__avatar" aria-hidden="true">{{ initials(patient) }}</span>
                     <span class="patient-search__name">{{ displayName(patient) }}</span>
                     @if (patient.arabicName) {
                       <span class="patient-search__name-ar gl-rtl-field">{{ patient.arabicName }}</span>
@@ -313,6 +328,11 @@ export class PatientListPage {
 
   constructor() {
     this.load(true);
+  }
+
+  /** The two letters in the row's avatar, as on the Figma selected-patient card. */
+  protected initials(patient: PatientSearchResult): string {
+    return `${patient.firstName.charAt(0)}${patient.lastName.charAt(0)}`.toUpperCase();
   }
 
   protected displayName(patient: PatientSearchResult): string {

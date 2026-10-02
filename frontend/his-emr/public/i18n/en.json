@@ -1265,7 +1265,9 @@
       "followUpStatusCompleted": "Completed",
       "followUpStatusCancelled": "Cancelled",
       "reports": "Reports",
-      "reportsSubtitle": "Clinical worklists and boards you can run or print"
+      "reportsSubtitle": "Clinical worklists and boards you can run or print",
+      "homeSubtitle": "Today's clinical work, and what needs you first",
+      "patientsSubtitle": "Find a patient by any identifier, then open the chart or start a visit"
     },
     "tab": {
       "accessLog": "Access Log",
