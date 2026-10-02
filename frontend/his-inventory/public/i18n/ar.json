@@ -3269,7 +3269,9 @@
       "procurement": "المشتريات",
       "control": "الرقابة",
       "analytics": "التحليلات",
-      "clinical": "سريري"
+      "clinical": "سريري",
+      "activity": "النشاط",
+      "worklists": "قوائم العمل"
     }
   },
   "procurement": {

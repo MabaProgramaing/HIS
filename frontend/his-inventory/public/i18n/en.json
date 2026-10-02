@@ -3269,7 +3269,9 @@
       "procurement": "Procurement",
       "control": "Control",
       "analytics": "Analytics",
-      "clinical": "Clinical"
+      "clinical": "Clinical",
+      "activity": "Activity",
+      "worklists": "Worklists"
     }
   },
   "procurement": {

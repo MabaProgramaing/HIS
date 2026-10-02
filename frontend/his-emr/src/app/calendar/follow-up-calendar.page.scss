@@ -1,0 +1,245 @@
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-5);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+}
+
+.calendar__toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-4);
+}
+
+.calendar__mine {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+  cursor: pointer;
+
+  input {
+    width: 1rem;
+    height: 1rem;
+    accent-color: var(--gl-color-primary);
+  }
+}
+
+.calendar__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+  padding: var(--gl-space-6);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+  background: var(--gl-color-surface);
+  box-shadow: var(--gl-shadow-xs);
+}
+
+.calendar__month {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+}
+
+.calendar__month-title {
+  min-width: 11rem;
+  margin: 0;
+  font-size: var(--gl-font-size-md);
+  font-weight: var(--gl-font-weight-semibold);
+  text-align: center;
+}
+
+.calendar__nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--gl-field-border);
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-field-bg);
+  color: var(--gl-color-text);
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--gl-color-primary);
+    color: var(--gl-color-primary);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: var(--gl-focus-ring-offset);
+  }
+}
+
+// Previous/next point the other way when the page reads right to left.
+:host-context([dir='rtl']) .calendar__chevron {
+  transform: scaleX(-1);
+}
+
+.calendar__loading {
+  color: var(--gl-color-text-muted);
+}
+
+.calendar__error {
+  margin: 0;
+  padding: var(--gl-space-3) var(--gl-space-4);
+  border: 1px solid var(--gl-color-danger-border);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-danger-bg);
+  color: var(--gl-color-danger-fg);
+  font-size: var(--gl-font-size-sm);
+}
+
+.calendar__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+}
+
+.calendar__weekday {
+  padding: var(--gl-space-2);
+  border-block-end: 1px solid var(--gl-color-border);
+  background: var(--gl-color-canvas);
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs);
+  font-weight: var(--gl-font-weight-semibold);
+  text-align: center;
+}
+
+.calendar__day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  min-height: 6.5rem;
+  min-width: 0;
+  padding: var(--gl-space-2);
+  border-block-end: 1px solid var(--gl-color-border);
+  border-inline-end: 1px solid var(--gl-color-border);
+
+  &:nth-child(7n) {
+    border-inline-end: 0;
+  }
+}
+
+.calendar__day--outside {
+  background: var(--gl-color-canvas);
+
+  .calendar__day-number {
+    color: var(--gl-color-text-subtle);
+  }
+}
+
+.calendar__day-number {
+  align-self: flex-start;
+  min-width: 1.6rem;
+  padding: 0 var(--gl-space-1);
+  border-radius: var(--gl-radius-full);
+  font-size: var(--gl-font-size-xs);
+  font-weight: var(--gl-font-weight-semibold);
+  text-align: center;
+}
+
+.calendar__day--today .calendar__day-number {
+  background: var(--gl-color-primary);
+  color: var(--gl-color-text-on-primary);
+}
+
+.calendar__entry {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 2px var(--gl-space-2);
+  border-inline-start: 3px solid currentcolor;
+  border-radius: var(--gl-radius-sm);
+  font-size: var(--gl-font-size-xs);
+  text-decoration: none;
+
+  &:hover {
+    filter: brightness(0.97);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+  }
+}
+
+.calendar__entry-name,
+.calendar__entry-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendar__entry-name {
+  color: var(--gl-color-text);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.calendar__entry-meta {
+  color: var(--gl-color-text-muted);
+}
+
+// Status colours reuse the status triads, so they keep their contrast in dark mode.
+.calendar__entry--planned {
+  background: var(--gl-color-info-bg);
+  color: var(--gl-color-info-fg);
+}
+
+.calendar__entry--scheduled {
+  background: var(--gl-color-primary-light);
+  color: var(--gl-color-primary);
+}
+
+.calendar__entry--completed {
+  background: var(--gl-color-success-bg);
+  color: var(--gl-color-success-fg);
+}
+
+.calendar__entry--cancelled {
+  background: var(--gl-color-neutral-bg);
+  color: var(--gl-color-neutral-fg);
+
+  .calendar__entry-name {
+    text-decoration: line-through;
+  }
+}
+
+.calendar__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-4);
+  margin: 0;
+  padding: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs);
+  list-style: none;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--gl-space-2);
+  }
+}
+
+.calendar__swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-inline-start: 3px solid currentcolor;
+  border-radius: 2px;
+}
+
+@media (max-width: 48rem) {
+  .calendar__day {
+    min-height: 4.5rem;
+  }
+
+  .calendar__entry-meta {
+    display: none;
+  }
+}

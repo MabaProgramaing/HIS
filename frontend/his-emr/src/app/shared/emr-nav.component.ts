@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { ModuleNavComponent, ModuleNavItem, PermissionService } from '@greenland/his-shared';
+import { ApiConfigService, ModuleNavComponent, ModuleNavItem, PermissionService } from '@greenland/his-shared';
 import { translateLabel } from './i18n.util';
 
 interface EmrNavItem extends ModuleNavItem {
@@ -26,11 +26,27 @@ export class EmrNavComponent {
   private readonly permissionService = inject(PermissionService);
   private readonly translate = inject(TranslateService);
 
+  private readonly apiConfig = inject(ApiConfigService);
+
+  // The first section is the Figma sidebar, in its order: Home, Profile, New Visitor, Patients,
+  // Reports, Calendar. Profile is the account page, which lives in the shell (another app on the same
+  // origin), so it is a plain link rather than a route. Everything after it is the EMR's own depth --
+  // boards, worklists, administration -- which the design does not draw but the hospital uses.
   private readonly allItems: EmrNavItem[] = [
-    { label: 'Dashboard', icon: 'pi-chart-bar', routerLink: '/dashboard', permission: 'emr:dashboard:read', group: 'Overview' },
-    { label: 'New Visit', icon: 'pi-plus-circle', routerLink: '/new-visit', permission: 'emr:encounters:write' },
-    { label: 'Patient Search', icon: 'pi-users', routerLink: '/patients', permission: 'emr:patients:read' },
-    { label: 'Ward Board', icon: 'pi-building', routerLink: '/ward-board', permission: 'emr:adt:read' },
+    { label: 'Home', icon: 'pi-home', routerLink: '/dashboard', permission: 'emr:dashboard:read', group: 'Overview' },
+    {
+      label: 'Profile',
+      icon: 'pi-user',
+      routerLink: '/profile',
+      href: `${this.apiConfig.shellUrl.replace(/\/$/, '')}/security`,
+      permission: '',
+    },
+    { label: 'New Visit', icon: 'pi-user-plus', routerLink: '/new-visit', permission: 'emr:encounters:write' },
+    { label: 'Patients', icon: 'pi-users', routerLink: '/patients', permission: 'emr:patients:read' },
+    { label: 'Reports', icon: 'pi-chart-line', routerLink: '/reports', permission: '' },
+    { label: 'Calendar', icon: 'pi-calendar', routerLink: '/calendar', permission: 'emr:follow-ups:read' },
+
+    { label: 'Ward Board', icon: 'pi-building', routerLink: '/ward-board', permission: 'emr:adt:read', group: 'Boards' },
     { label: 'ED Board', icon: 'pi-truck', routerLink: '/ed-board', permission: 'emr:triage:read' },
     { label: 'Critical Care', icon: 'pi-heart-fill', routerLink: '/icu-board', permission: 'emr:adt:read' },
     { label: 'Open Encounters', icon: 'pi-calendar-clock', routerLink: '/open-encounters', permission: 'emr:encounters:read' },
@@ -85,7 +101,12 @@ export class EmrNavComponent {
   protected readonly items = computed<ModuleNavItem[]>(() => {
     this.translate.currentLang();
 
-    return carryGroupHeadings(this.allItems, (item) => this.permissionService.hasPermission(item.permission)).map(
+    // An empty permission is an item every EMR user may see: Profile is the user's own account, and
+    // Reports lists only what the caller may open (the hub filters its catalogue per permission).
+    return carryGroupHeadings(
+      this.allItems,
+      (item) => !item.permission || this.permissionService.hasPermission(item.permission),
+    ).map(
       (item) => ({
         ...item,
         label: translateLabel(this.translate, 'emr.nav', item.label),

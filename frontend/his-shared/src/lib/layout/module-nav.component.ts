@@ -9,7 +9,14 @@ export interface ModuleNavItem {
   label: string;
   /** PrimeIcons name, e.g. 'pi-box'. */
   icon: string;
+  /** In-app route; also the item's identity in the menu, so keep it unique even when `href` is set. */
   routerLink: string;
+  /**
+   * A page in another app on the same origin (each module is its own SPA, so the router cannot reach it),
+   * e.g. the shell's account page from a module menu. When set, the link is a plain navigation to this URL
+   * and `routerLink` only identifies the item.
+   */
+  href?: string;
   /** Match the route exactly for the active state (use for '/' home links). */
   exact?: boolean;
   /** Section heading rendered above this item; starts a new collapsible section. */
@@ -141,19 +148,29 @@ const SEARCH_THRESHOLD = 8;
     </nav>
 
     <ng-template #link let-item>
-      <a
-        pRipple
-        class="gl-module-nav__link"
-        [routerLink]="item.routerLink"
-        routerLinkActive="gl-module-nav__link--active"
-        [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
-      >
-        <i class="gl-module-nav__icon pi {{ item.icon }}" aria-hidden="true"></i>
-        <span class="gl-module-nav__label">{{ item.label }}</span>
-        @if (item.badge) {
-          <span class="gl-module-nav__badge">{{ item.badge }}</span>
-        }
-      </a>
+      @if (item.href) {
+        <a pRipple class="gl-module-nav__link" [href]="item.href">
+          <ng-container [ngTemplateOutlet]="linkBody" [ngTemplateOutletContext]="{ $implicit: item }" />
+        </a>
+      } @else {
+        <a
+          pRipple
+          class="gl-module-nav__link"
+          [routerLink]="item.routerLink"
+          routerLinkActive="gl-module-nav__link--active"
+          [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+        >
+          <ng-container [ngTemplateOutlet]="linkBody" [ngTemplateOutletContext]="{ $implicit: item }" />
+        </a>
+      }
+    </ng-template>
+
+    <ng-template #linkBody let-item>
+      <i class="gl-module-nav__icon pi {{ item.icon }}" aria-hidden="true"></i>
+      <span class="gl-module-nav__label">{{ item.label }}</span>
+      @if (item.badge) {
+        <span class="gl-module-nav__badge">{{ item.badge }}</span>
+      }
     </ng-template>
   `,
   styleUrl: './module-nav.component.scss',
@@ -249,7 +266,12 @@ export class ModuleNavComponent {
 
     if (first) {
       this.clearSearch();
-      void this.router.navigateByUrl(first.routerLink);
+
+      if (first.href) {
+        window.location.assign(first.href);
+      } else {
+        void this.router.navigateByUrl(first.routerLink);
+      }
     }
   }
 
