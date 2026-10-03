@@ -29,6 +29,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
     .gl-page-header {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: var(--gl-space-3);
       font-family: var(--gl-font-family);
@@ -48,7 +49,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
     .gl-page-header__text {
       flex: 1;
-      min-width: 0;
+      /* Narrow screens push the actions onto their own row rather than crushing the title. */
+      min-width: min(16rem, 100%);
     }
 
     .gl-page-header__title {
@@ -69,6 +71,16 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       flex-wrap: wrap;
       align-items: center;
       gap: var(--gl-space-2);
+    }
+
+    @media (max-width: 640px) {
+      .gl-page-header__title {
+        font-size: var(--gl-font-size-lg);
+      }
+
+      .gl-page-header__actions {
+        width: 100%;
+      }
     }
 
     .gl-page-header__actions:empty {

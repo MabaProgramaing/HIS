@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, Input, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, Input, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter } from 'rxjs';
@@ -46,9 +46,14 @@ import { PageTabsHost } from './page-tabs';
   ],
   template: `
     <div class="gl-shell">
-      <aside class="gl-shell__sidebar">
+      <!-- Small screens: the menu is an off-canvas panel; tapping the dimmed page closes it. -->
+      @if (menuOpen()) {
+        <div class="gl-shell__backdrop" aria-hidden="true" (click)="menuOpen.set(false)"></div>
+      }
+
+      <aside id="gl-shell-sidebar" class="gl-shell__sidebar" [class.gl-shell__sidebar--open]="menuOpen()">
         <a class="gl-shell__brand" [href]="apiConfig.shellUrl" [title]="launcherLabel()">
-          <gl-logo [size]="50" />
+          <gl-logo [size]="40" />
         </a>
 
         <gl-welcome-banner />
@@ -64,6 +69,16 @@ import { PageTabsHost } from './page-tabs';
 
       <div class="gl-shell__column">
         <header class="gl-shell__header">
+          <button
+            type="button"
+            class="gl-shell__menu-toggle"
+            aria-controls="gl-shell-sidebar"
+            [attr.aria-expanded]="menuOpen()"
+            [attr.aria-label]="menuLabel()"
+            (click)="menuOpen.set(!menuOpen())"
+          >
+            <i class="pi" [class.pi-bars]="!menuOpen()" [class.pi-times]="menuOpen()" aria-hidden="true"></i>
+          </button>
           @if (palette.enabled()) {
             <button type="button" class="gl-shell__search" [attr.aria-label]="searchAriaLabel()" (click)="palette.open()">
               <i class="pi pi-search" aria-hidden="true"></i>
@@ -166,6 +181,14 @@ export class AppShellLayoutComponent {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
+  /** The off-canvas menu on small screens; ignored (always shown) on wide ones. */
+  protected readonly menuOpen = signal(false);
+
+  @HostListener('document:keydown.escape')
+  protected closeMenu(): void {
+    this.menuOpen.set(false);
+  }
+
   constructor() {
     // Theme and density follow the signed-in user (HIS-070); the service is idempotent, so every
     // shell instance may say so.
@@ -176,6 +199,9 @@ export class AppShellLayoutComponent {
     this.router.events
       .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef))
       .subscribe((e) => {
+        // Picking a page from the off-canvas menu takes you there; the menu gets out of the way.
+        this.menuOpen.set(false);
+
         if (/[?&]print=1(&|$)/.test(e.urlAfterRedirects)) {
           setTimeout(() => window.print(), 1200);
         }
@@ -192,6 +218,7 @@ export class AppShellLayoutComponent {
     return translated === key ? fallback : translated;
   }
 
+  protected readonly menuLabel = computed(() => this.translateOrFallback('common.menu', 'Menu'));
   protected readonly launcherLabel = computed(() => this.translateOrFallback('common.backToLauncher', 'Back to app launcher'));
   protected readonly searchPlaceholder = computed(() =>
     this.translateOrFallback('common.searchPatientsOrVisitors', 'Search patients, visitors or commands...'),

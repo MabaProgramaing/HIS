@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../auth/auth.service';
 import { LanguageService } from '../services/language/language.service';
 import { ThemeService } from '../services/theme/theme.service';
@@ -22,9 +24,13 @@ import { WelcomeBannerComponent } from './welcome-banner.component';
   imports: [RouterLink, LogoComponent, ModuleNavComponent, WelcomeBannerComponent, UserCardComponent, NotificationBellComponent],
   template: `
     <div class="gl-shell-sidebar">
-      <aside class="gl-shell-sidebar__nav">
+      @if (menuOpen()) {
+        <div class="gl-shell-sidebar__backdrop" aria-hidden="true" (click)="menuOpen.set(false)"></div>
+      }
+
+      <aside id="gl-shell-sidebar-nav" class="gl-shell-sidebar__nav" [class.gl-shell-sidebar__nav--open]="menuOpen()">
         <a class="gl-shell-sidebar__brand" routerLink="/">
-          <gl-logo [size]="50" />
+          <gl-logo [size]="40" />
         </a>
 
         <gl-welcome-banner />
@@ -40,6 +46,16 @@ import { WelcomeBannerComponent } from './welcome-banner.component';
 
       <div class="gl-shell-sidebar__column">
         <header class="gl-shell-sidebar__header">
+          <button
+            type="button"
+            class="gl-shell-sidebar__menu-toggle"
+            aria-controls="gl-shell-sidebar-nav"
+            [attr.aria-expanded]="menuOpen()"
+            [attr.aria-label]="menuLabel()"
+            (click)="menuOpen.set(!menuOpen())"
+          >
+            <i class="pi" [class.pi-bars]="!menuOpen()" [class.pi-times]="menuOpen()" aria-hidden="true"></i>
+          </button>
           <button
             type="button"
             class="gl-shell-sidebar__tool"
@@ -69,6 +85,24 @@ export class ShellSidebarLayoutComponent {
   protected readonly authService = inject(AuthService);
   protected readonly themeService = inject(ThemeService);
   private readonly languageService = inject(LanguageService);
+
+  /** The off-canvas menu on small screens; ignored (always shown) on wide ones. */
+  protected readonly menuOpen = signal(false);
+  protected readonly menuLabel = computed(() => (this.languageService.language() === 'ar' ? 'القائمة' : 'Menu'));
+
+  constructor() {
+    inject(Router)
+      .events.pipe(
+        filter((e) => e instanceof NavigationEnd),
+        takeUntilDestroyed(inject(DestroyRef)),
+      )
+      .subscribe(() => this.menuOpen.set(false));
+  }
+
+  @HostListener('document:keydown.escape')
+  protected closeMenu(): void {
+    this.menuOpen.set(false);
+  }
 
   protected readonly dark = computed(() => this.themeService.theme() === 'dark');
   protected readonly themeLabel = computed(() => {
