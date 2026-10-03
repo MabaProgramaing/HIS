@@ -18,5 +18,9 @@ public sealed class UpdatePatientDemographicsCommandValidator : AbstractValidato
         RuleFor(x => x.AddressLine).MaximumLength(300);
         RuleFor(x => x.City).MaximumLength(100);
         RuleFor(x => x.NationalId).MaximumLength(64);
+        RuleFor(x => x.DateOfBirth)
+            .LessThanOrEqualTo(_ => DateOnly.FromDateTime(DateTime.UtcNow.Date))
+            .When(x => x.DateOfBirth.HasValue)
+            .WithMessage("Date of birth cannot be in the future.");
     }
 }

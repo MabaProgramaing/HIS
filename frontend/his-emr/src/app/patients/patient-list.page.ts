@@ -1,22 +1,16 @@
-import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { TableModule } from 'primeng/table';
-import {
-  AppShellLayoutComponent,
-  ButtonComponent,
-  InputComponent,
-  PageHeaderComponent,
-  PermissionService,
-  ToastService,
-} from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
+import { InputTextModule } from 'primeng/inputtext';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { AppShellLayoutComponent, ButtonComponent, PageHeaderComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import { SectionCardComponent } from '../shared/section-card.component';
-import { StatusBadgeComponent } from '../shared/status-badge.component';
 import { EmptyStateComponent } from '../shared/empty-state.component';
-import { calculateAge, PatientSearchResult } from './patient.models';
+import { BIOLOGICAL_SEX_OPTIONS, calculateAge, PatientSearchResult } from './patient.models';
 import { ClinicalLookupComponent } from '../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../clinical-reference/clinical-reference.service';
 import { PatientService } from './patient.service';
@@ -33,30 +27,32 @@ import { PatientService } from './patient.service';
 @Component({
   selector: 'his-emr-patient-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe,
-    ClinicalLookupComponent, 
+  imports: [
+    TranslatePipe,
+    ClinicalLookupComponent,
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
     PageHeaderComponent,
     FormsModule,
     SlicePipe,
     RouterLink,
     EmrNavComponent,
     TableModule,
+    SelectModule,
+    InputTextModule,
     SectionCardComponent,
-    StatusBadgeComponent,
     EmptyStateComponent,
   ],
+  styleUrl: './patient-list.page.scss',
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
         <his-emr-nav />
       </div>
 
-      <div class="patient-search">
+      <div class="plist">
         <gl-page-header icon="pi-users" [title]="'emr.nav.patients' | translate" [subtitle]="'emr.s.patientsSubtitle' | translate">
-          <div gl-page-header-actions class="patient-search__header-actions">
+          <div gl-page-header-actions class="plist__header-actions">
             @if (canCreatePatient()) {
               <gl-button variant="secondary" routerLink="/patients/new">{{ 'emr.s.registerPatient' | translate }}</gl-button>
             }
@@ -66,183 +62,231 @@ import { PatientService } from './patient.service';
           </div>
         </gl-page-header>
 
-        <his-emr-section icon="pi-search" [heading]="'emr.s.searchPreviousPatients' | translate">
-        <form class="patient-search__query" (ngSubmit)="searchNow()">
-          <gl-input
-            [label]="'emr.s.search' | translate"
-            [placeholder]="'emr.s.mrnNationalIdPassportPhoneNameOrDateOfBirthY' | translate"
-            [ngModel]="search()"
-            [ngModelOptions]="{ standalone: true }"
-            (ngModelChange)="onSearchChange($event)"
-          />
-          <details class="patient-search__filters" [open]="hasClinicalFilter()">
-            <summary class="patient-search__filters-summary">
-              {{ 'emr.s.clinicalFilters' | translate }}
+        <section class="plist__search pf-card">
+          <form class="plist__query" role="search" (ngSubmit)="searchNow()">
+            <label class="plist__search-box">
+              <i class="pi pi-search" aria-hidden="true"></i>
+              <span class="plist__sr">{{ 'emr.s.search' | translate }}</span>
+              <input
+                pInputText
+                type="search"
+                name="patient-search"
+                autocomplete="off"
+                [placeholder]="'emr.s.mrnNationalIdPassportPhoneNameOrDateOfBirthY' | translate"
+                [ngModel]="search()"
+                (ngModelChange)="onSearchChange($event)"
+              />
+            </label>
+            <button type="submit" class="plist__search-button">{{ 'emr.s.search' | translate }}</button>
+          </form>
+
+          <div class="plist__filters" role="group" [attr.aria-label]="'emr.s.filters' | translate">
+            <span class="plist__filters-title">
+              <i class="pi pi-filter" aria-hidden="true"></i>{{ 'emr.s.filters' | translate }}
               @if (activeFilterCount() > 0) {
-                <span class="patient-search__filter-count">{{ activeFilterCount() }}</span>
+                <span class="plist__filter-count">{{ activeFilterCount() }}</span>
               }
-            </summary>
+            </span>
 
-            <div class="patient-search__filter-grid">
-              <his-emr-clinical-lookup
-                [source]="diagnosisSource"
-                [label]="'emr.s.hasCondition' | translate"
-                [item]="diagnosis()"
-                (itemChange)="onDiagnosisChange($event)"
+            <his-emr-clinical-lookup
+              class="plist__filter"
+              [source]="diagnosisSource"
+              [label]="'emr.s.hasCondition' | translate"
+              [placeholder]="'emr.s.typeToSearch' | translate"
+              [item]="diagnosis()"
+              (itemChange)="onDiagnosisChange($event)"
+            />
+
+            <his-emr-clinical-lookup
+              class="plist__filter"
+              [source]="departmentSource"
+              [label]="'emr.s.seenByDepartment' | translate"
+              [placeholder]="'emr.s.typeToSearch' | translate"
+              [item]="department()"
+              (itemChange)="onDepartmentChange($event)"
+            />
+
+            <label class="plist__filter plist__field" for="patient-filter-visit-type">
+              <span>{{ 'emr.s.visitType' | translate }}</span>
+              <p-select
+                inputId="patient-filter-visit-type"
+                [options]="encounterTypeOptions()"
+                optionLabel="label"
+                optionValue="value"
+                [ngModel]="encounterType()"
+                (ngModelChange)="onEncounterTypeChange($event)"
+                [placeholder]="'emr.s.anyVisitType' | translate"
+                [showClear]="true"
+                appendTo="body"
+                fluid
               />
+            </label>
 
-              <his-emr-clinical-lookup
-                [source]="departmentSource"
-                [label]="'emr.s.seenByDepartment' | translate"
-                [item]="department()"
-                (itemChange)="onDepartmentChange($event)"
+            <label class="plist__filter plist__field" for="patient-filter-since">
+              <span>{{ 'emr.s.seenSince' | translate }}</span>
+              <input
+                pInputText
+                id="patient-filter-since"
+                type="date"
+                [max]="today"
+                [value]="seenSince() ?? ''"
+                (change)="onSeenSinceChange($event)"
               />
+            </label>
 
-              <label class="patient-search__filter-field" for="patient-filter-visit-type">
-                {{ 'emr.s.visitType' | translate }}
-                <select
-                  id="patient-filter-visit-type"
-                  class="patient-search__select"
-                  [value]="encounterType() ?? ''"
-                  (change)="onEncounterTypeChange($event)"
-                >
-                  <option value="">{{ 'emr.s.anyVisitType' | translate }}</option>
-                  @for (type of encounterTypes; track type) {
-                    <option [value]="type">{{ type }}</option>
-                  }
-                </select>
-              </label>
-
-              <label class="patient-search__filter-field" for="patient-filter-since">
-                {{ 'emr.s.seenSince' | translate }}
-                <input
-                  id="patient-filter-since"
-                  class="patient-search__select"
-                  type="date"
-                  [value]="seenSince() ?? ''"
-                  (change)="onSeenSinceChange($event)"
-                />
-              </label>
-
-              <label class="patient-search__filter-check" for="patient-filter-admitted">
-                <input
-                  id="patient-filter-admitted"
-                  type="checkbox"
-                  [checked]="admittedOnly()"
-                  (change)="onAdmittedOnlyChange($event)"
-                />
-                {{ 'emr.s.currentlyAdmitted' | translate }}
-              </label>
-            </div>
-
-            <p class="patient-search__hint">{{ 'emr.s.clinicalFiltersHint' | translate }}</p>
+            <button
+              type="button"
+              class="plist__toggle"
+              [class.plist__toggle--on]="admittedOnly()"
+              [attr.aria-pressed]="admittedOnly()"
+              (click)="toggleAdmittedOnly()"
+            >
+              <i class="pi" [class.pi-check-circle]="admittedOnly()" [class.pi-circle]="!admittedOnly()" aria-hidden="true"></i>
+              {{ 'emr.s.currentlyAdmitted' | translate }}
+            </button>
 
             @if (activeFilterCount() > 0) {
-              <button type="button" class="patient-search__clear" (click)="clearFilters()">
-                {{ 'emr.s.clearFilters' | translate }}
+              <button type="button" class="plist__clear" (click)="clearFilters()">
+                <i class="pi pi-times" aria-hidden="true"></i>{{ 'emr.s.clearFilters' | translate }}
               </button>
             }
-          </details>
+          </div>
 
-          <p class="patient-search__hint">
-            Press <kbd>Enter</kbd> to search immediately. Results are ordered by family name.
+          <p class="plist__hint">
+            <i class="pi pi-info-circle" aria-hidden="true"></i>{{ 'emr.s.searchEnterHint' | translate }}
+            @if (diagnosis()) {
+              · {{ 'emr.s.clinicalFiltersHint' | translate }}
+            }
           </p>
-        </form>
-        </his-emr-section>
+        </section>
 
-        @if (duplicateWarning(); as warning) {
-          <p class="patient-search__duplicate-warning" role="status">{{ warning }}</p>
+        @if (duplicateCount() > 0) {
+          <p class="plist__duplicate-warning" role="status">
+            <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+            {{ 'emr.s.duplicateResultsWarning' | translate: { count: duplicateCount() } }}
+          </p>
         }
 
         <his-emr-section icon="pi-users" [heading]="'emr.s.results' | translate" [count]="loading() ? null : patients().length" [flush]="true">
           @if (loading() && patients().length === 0) {
-            <p class="patient-search__loading">{{ 'emr.s.searching' | translate }}</p>
+            <p class="plist__loading">{{ 'emr.s.searching' | translate }}</p>
           } @else if (patients().length === 0) {
-            <div class="patient-search__empty">
+            <div class="plist__empty">
               <his-emr-empty
-                [message]="search() ? 'No patient matches “' + search() + '”.' : 'Enter a search term to find a patient.'"
+                [message]="search() ? ('emr.s.noPatientMatches' | translate: { query: search() }) : ('emr.s.noPatientsYet' | translate)"
                 [hint]="'emr.s.searchByMrnNationalIdPassportNumberPhoneNumb' | translate"
                 [actionLabel]="search() && canCreatePatient() ? ('emr.s.registerANewPatient' | translate) : null"
                 (action)="registerPatient()"
               />
             </div>
           } @else {
-            <p-table [value]="patients()" styleClass="gl-dense" [rowHover]="true">
+            <p-table [value]="patients()" styleClass="plist__table" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th>{{ 'emr.s.mrn' | translate }}</th>
                   <th>{{ 'emr.s.patient' | translate }}</th>
                   <th>{{ 'emr.s.ageSex' | translate }}</th>
-                  <th>{{ 'emr.s.dateOfBirth2' | translate }}</th>
                   <th>{{ 'emr.s.phone' | translate }}</th>
                   <th>{{ 'emr.s.status' | translate }}</th>
                   <th>{{ 'emr.s.location' | translate }}</th>
                   <th>{{ 'emr.s.lastEncounter' | translate }}</th>
-                  <th class="patient-search__actions-col">{{ 'emr.s.actions' | translate }}</th>
+                  <th class="plist__actions-col"><span class="plist__sr">{{ 'emr.s.actions' | translate }}</span></th>
                 </tr>
               </ng-template>
               <ng-template #body let-patient>
                 <tr
                   tabindex="0"
-                  class="patient-search__row"
-                  [class.gl-row--inactive]="!patient.isActive"
-                  [class.gl-row--warning]="isDuplicate(patient)"
+                  class="plist__row"
+                  [class.plist__row--inactive]="!patient.isActive || patient.isDeceased"
+                  [class.plist__row--warning]="isDuplicate(patient)"
                   (click)="openChart(patient)"
                   (keydown.enter)="openChart(patient)"
                 >
-                  <td class="patient-search__mrn">{{ patient.mrn }}</td>
-                  <td class="patient-search__person">
-                    <span class="patient-search__avatar" aria-hidden="true">{{ initials(patient) }}</span>
-                    <span class="patient-search__name">{{ displayName(patient) }}</span>
-                    @if (patient.arabicName) {
-                      <span class="patient-search__name-ar gl-rtl-field">{{ patient.arabicName }}</span>
-                    }
-                    @if (isDuplicate(patient)) {
-                      <span class="patient-search__duplicate-flag">possible duplicate</span>
-                    }
+                  <td>
+                    <div class="plist__person">
+                      <span class="plist__avatar" aria-hidden="true">{{ initials(patient) }}</span>
+                      <span class="plist__who">
+                        <span class="plist__name">{{ displayName(patient) }}</span>
+                        @if (patient.arabicName) {
+                          <span class="plist__name-ar" dir="auto">{{ patient.arabicName }}</span>
+                        }
+                        <span class="plist__mrn">{{ 'emr.s.mrn' | translate }} {{ patient.mrn }}</span>
+                        @if (isDuplicate(patient)) {
+                          <span class="plist__duplicate-flag">{{ 'emr.s.possibleDuplicate' | translate }}</span>
+                        }
+                      </span>
+                    </div>
                   </td>
-                  <td class="gl-numeric">{{ calculateAge(patient.dateOfBirth) }} / {{ patient.biologicalSex }}</td>
-                  <td class="gl-numeric">{{ patient.dateOfBirth }}</td>
-                  <td>{{ patient.phoneNumber || '—' }}</td>
-                  <td class="patient-search__status">
-                    @if (patient.isDeceased) {
-                      <his-emr-status-badge value="Deceased" />
-                    } @else if (!patient.isActive) {
-                      <his-emr-status-badge value="Inactive" />
-                    } @else {
-                      <his-emr-status-badge value="Active" />
-                    }
-                    @if (patient.confidentialityLevel !== 'Normal') {
-                      <his-emr-status-badge [value]="patient.confidentialityLevel" />
-                    }
-                    @if (patient.isVip) {
-                      <span class="gl-status gl-status--warning"><span class="gl-status__glyph" aria-hidden="true">★</span>VIP</span>
-                    }
+                  <td class="plist__nowrap">
+                    <span class="plist__strong">{{ calculateAge(patient.dateOfBirth) }} {{ 'emr.s.yearsShort' | translate }}</span>
+                    · {{ sexLabel(patient.biologicalSex) | translate }}
+                    <span class="plist__sub" dir="ltr">{{ patient.dateOfBirth }}</span>
+                  </td>
+                  <td class="plist__nowrap"><span dir="ltr">{{ patient.phoneNumber || '—' }}</span></td>
+                  <td>
+                    <div class="plist__chips">
+                      @if (patient.isDeceased) {
+                        <span class="plist__chip plist__chip--danger">{{ 'emr.s.deceased' | translate }}</span>
+                      } @else if (!patient.isActive) {
+                        <span class="plist__chip plist__chip--muted">{{ 'emr.s.inactive' | translate }}</span>
+                      } @else {
+                        <span class="plist__chip plist__chip--ok">{{ 'emr.s.active' | translate }}</span>
+                      }
+                      @if (patient.confidentialityLevel !== 'Normal') {
+                        <span class="plist__chip plist__chip--muted">
+                          <i class="pi pi-lock" aria-hidden="true"></i>{{ 'emr.s.confidentiality' + patient.confidentialityLevel | translate }}
+                        </span>
+                      }
+                      @if (patient.isVip) {
+                        <span class="plist__chip plist__chip--warning"><i class="pi pi-star-fill" aria-hidden="true"></i>VIP</span>
+                      }
+                    </div>
                   </td>
                   <td>
                     @if (patient.hasActiveAdmission) {
-                      <span class="patient-search__admitted">
-                        Admitted · {{ patient.currentWardName }} · Bed {{ patient.currentBedCode }}
+                      <span class="plist__admitted">
+                        <i class="pi pi-building" aria-hidden="true"></i>{{ patient.currentWardName }}
                       </span>
+                      <span class="plist__sub">{{ 'emr.s.bed' | translate }} {{ patient.currentBedCode }}</span>
                     } @else {
-                      <span class="patient-search__outpatient">Outpatient</span>
+                      <span class="plist__muted">{{ 'emr.s.outpatient' | translate }}</span>
                     }
                   </td>
-                  <td>
+                  <td class="plist__nowrap">
                     @if (patient.lastEncounterAt) {
-                      {{ patient.lastEncounterAt | slice: 0 : 10 }} · {{ patient.lastEncounterType }}
+                      <span dir="ltr">{{ patient.lastEncounterAt | slice: 0 : 10 }}</span>
+                      <span class="plist__sub">{{ encounterTypeKey(patient.lastEncounterType) | translate }}</span>
                     } @else {
-                      <span class="patient-search__outpatient">Never seen</span>
+                      <span class="plist__muted">{{ 'emr.s.neverSeen' | translate }}</span>
                     }
                   </td>
-                  <td class="patient-search__actions-col">
-                    <gl-button variant="secondary" (pressed)="openChart(patient)">{{ 'emr.s.openChart' | translate }}</gl-button>
-                    @if (canWriteEncounters()) {
-                      <gl-button variant="secondary" (pressed)="openChartTab(patient, 'encounters')">{{ 'emr.s.encounter' | translate }}</gl-button>
-                    }
-                    @if (canAdmit()) {
-                      <gl-button variant="secondary" (pressed)="openChartTab(patient, 'admissions')">{{ 'emr.s.admission' | translate }}</gl-button>
-                    }
+                  <td class="plist__actions-col" (click)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()">
+                    <div class="plist__actions">
+                      <button type="button" class="plist__open" (click)="openChart(patient)">
+                        {{ 'emr.s.openChart' | translate }}
+                      </button>
+                      @if (canWriteEncounters()) {
+                        <button
+                          type="button"
+                          class="plist__icon-btn"
+                          [attr.aria-label]="'emr.s.encounter' | translate"
+                          [attr.title]="'emr.s.encounter' | translate"
+                          (click)="openChartTab(patient, 'encounters')"
+                        >
+                          <i class="pi pi-calendar-plus" aria-hidden="true"></i>
+                        </button>
+                      }
+                      @if (canAdmit()) {
+                        <button
+                          type="button"
+                          class="plist__icon-btn"
+                          [attr.aria-label]="'emr.s.admission' | translate"
+                          [attr.title]="'emr.s.admission' | translate"
+                          (click)="openChartTab(patient, 'admissions')"
+                        >
+                          <i class="pi pi-building" aria-hidden="true"></i>
+                        </button>
+                      }
+                    </div>
                   </td>
                 </tr>
               </ng-template>
@@ -251,7 +295,7 @@ import { PatientService } from './patient.service';
         </his-emr-section>
 
         @if (hasMore()) {
-          <gl-button variant="secondary" [loading]="loading()" (pressed)="loadMore()">{{ 'emr.s.loadMoreResults' | translate }}</gl-button>
+          <gl-button class="plist__more" variant="secondary" [loading]="loading()" (pressed)="loadMore()">{{ 'emr.s.loadMoreResults' | translate }}</gl-button>
         }
       </div>
     </gl-app-shell-layout>
@@ -262,6 +306,7 @@ export class PatientListPage {
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
 
   protected readonly patients = signal<PatientSearchResult[]>([]);
   protected readonly search = signal('');
@@ -284,6 +329,14 @@ export class PatientListPage {
     'Other',
   ];
 
+  protected readonly encounterTypeOptions = computed(() => {
+    this.translate.currentLang();
+    return this.encounterTypes.map((type) => ({ value: type, label: this.translate.instant(this.encounterTypeKey(type)) }));
+  });
+
+  /** Upper bound for the "seen since" picker. */
+  protected readonly today = new Date().toISOString().slice(0, 10);
+
   protected readonly activeFilterCount = computed(
     () =>
       (this.diagnosis() ? 1 : 0) +
@@ -293,7 +346,6 @@ export class PatientListPage {
       (this.admittedOnly() ? 1 : 0),
   );
 
-  protected readonly hasClinicalFilter = computed(() => this.activeFilterCount() > 0);
   protected readonly loading = signal(false);
   protected readonly hasMore = signal(false);
 
@@ -315,13 +367,7 @@ export class PatientListPage {
     return new Set([...counts.entries()].filter(([, count]) => count > 1).map(([key]) => key));
   });
 
-  protected readonly duplicateWarning = computed(() => {
-    const duplicateCount = this.patients().filter((patient) => this.isDuplicate(patient)).length;
-
-    return duplicateCount > 0
-      ? `${duplicateCount} results share a name and date of birth. Confirm the MRN before opening a chart.`
-      : null;
-  });
+  protected readonly duplicateCount = computed(() => this.patients().filter((patient) => this.isDuplicate(patient)).length);
 
   private nextCursor: string | null = null;
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
@@ -337,6 +383,14 @@ export class PatientListPage {
 
   protected displayName(patient: PatientSearchResult): string {
     return [patient.firstName, patient.middleName, patient.lastName].filter(Boolean).join(' ');
+  }
+
+  protected sexLabel(sex: string): string {
+    return BIOLOGICAL_SEX_OPTIONS.find((option) => option.value === sex)?.labelKey ?? sex;
+  }
+
+  protected encounterTypeKey(type: string | null): string {
+    return type ? `emr.s.encounterType${type}` : '';
   }
 
   protected isDuplicate(patient: PatientSearchResult): boolean {
@@ -365,9 +419,8 @@ export class PatientListPage {
     this.load(true);
   }
 
-  protected onEncounterTypeChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
-    this.encounterType.set(value === '' ? null : value);
+  protected onEncounterTypeChange(value: string | null): void {
+    this.encounterType.set(value || null);
     this.load(true);
   }
 
@@ -377,8 +430,8 @@ export class PatientListPage {
     this.load(true);
   }
 
-  protected onAdmittedOnlyChange(event: Event): void {
-    this.admittedOnly.set((event.target as HTMLInputElement).checked);
+  protected toggleAdmittedOnly(): void {
+    this.admittedOnly.update((on) => !on);
     this.load(true);
   }
 
@@ -435,7 +488,7 @@ export class PatientListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Patient search failed. Check your connection and try again.');
+        this.toastService.error(this.translate.instant('emr.s.patientSearchFailed'));
         this.loading.set(false);
       },
     });
