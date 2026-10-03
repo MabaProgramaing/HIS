@@ -4,13 +4,13 @@
   </div>
 
   <div class="new-visit">
-    <header class="new-visit__header">
-      <span class="new-visit__header-icon" aria-hidden="true"><i class="pi pi-user-plus"></i></span>
-      <div>
-        <h1>{{ 'emr.s.newVisit' | translate }}</h1>
-        <p class="new-visit__subtitle">{{ 'emr.s.newVisitSubtitle' | translate }}</p>
-      </div>
-    </header>
+    <a class="new-visit__back" routerLink="/patients">
+      <i class="pi pi-arrow-left" aria-hidden="true"></i>
+      <span>
+        <strong>{{ 'emr.s.addNewVisit' | translate }}</strong>
+        <small>{{ 'emr.s.addNewVisitSubtitle' | translate }}</small>
+      </span>
+    </a>
 
     <his-emr-visit-stepper [steps]="steps" [current]="currentStep()" />
 
@@ -50,10 +50,12 @@
         @if (mode() === 'existing') {
           <div class="new-visit__patient-row">
             <div class="new-visit__patient-search">
-              <h3 class="new-visit__subheading">{{ 'emr.s.searchPreviousPatients' | translate }}</h3>
-              <label class="new-visit__field" for="new-visit-patient">
-                <span class="new-visit__label">{{ 'emr.s.searchPatient' | translate }}</span>
+              <h3>{{ 'emr.s.searchPreviousPatients' | translate }}</h3>
+              <label class="new-visit__search-box" for="new-visit-patient">
+                <i class="pi pi-search" aria-hidden="true"></i>
                 <p-autocomplete
+                  #patientSearch
+                  [ariaLabel]="'emr.s.searchPatient' | translate"
                   inputId="new-visit-patient"
                   [ngModel]="null"
                   [ngModelOptions]="{ standalone: true }"
@@ -62,7 +64,7 @@
                   (completeMethod)="searchPatients($event)"
                   [forceSelection]="true"
                   [delay]="250"
-                  [placeholder]="'emr.s.searchPatientPlaceholder' | translate"
+                  [placeholder]="'emr.s.searchPatient' | translate"
                   optionLabel="fullName"
                   fluid
                 >
@@ -76,7 +78,9 @@
                   </ng-template>
                 </p-autocomplete>
               </label>
-              <p class="new-visit__hint">{{ 'emr.s.searchBeforeRegisterHint' | translate }}</p>
+              <button type="button" class="new-visit__search-button" (click)="runPatientSearch(patientSearch)">
+                {{ 'emr.s.search' | translate }}
+              </button>
             </div>
 
             @if (chosenPatient(); as patient) {
@@ -126,7 +130,7 @@
       <!-- 2. Visit details -->
       <section class="new-visit__panel" [class.new-visit__panel--muted]="!patientChosen()">
         <div class="new-visit__panel-head">
-          <span class="new-visit__section-icon" aria-hidden="true"><i class="pi pi-calendar-plus"></i></span>
+          <span class="pf-badge pf-badge--sm" aria-hidden="true"><i class="pi pi-user-plus"></i></span>
           <div>
             <h2>{{ 'emr.s.stepVisit' | translate }}</h2>
             <p class="new-visit__subtitle">{{ 'emr.s.visitDetailsSubtitle' | translate }}</p>
@@ -200,13 +204,12 @@
           </label>
         </form>
 
-        <p class="new-visit__hint">{{ 'emr.s.departmentHint' | translate }}</p>
       </section>
 
       <!-- 3. Injury details -->
       <section class="new-visit__panel" [class.new-visit__panel--muted]="!patientChosen()">
         <div class="new-visit__panel-head">
-          <span class="new-visit__section-icon" aria-hidden="true"><i class="pi pi-heart"></i></span>
+          <span class="pf-badge pf-badge--sm" aria-hidden="true"><i class="pi pi-user-plus"></i></span>
           <div>
             <h2>{{ 'emr.s.injuryDetails' | translate }}</h2>
             <p class="new-visit__subtitle">{{ 'emr.s.injuryDetailsSubtitle' | translate }}</p>
@@ -372,17 +375,17 @@
             }
           </div>
         </div>
-      </section>
 
-      <div class="new-visit__footer">
-        <gl-button variant="secondary" (pressed)="cancel()">{{ 'emr.s.cancel' | translate }}</gl-button>
-        <gl-button [disabled]="!canReview()" (pressed)="review()">{{ 'emr.s.next' | translate }}</gl-button>
-      </div>
+        <div class="new-visit__footer">
+          <button type="button" class="pf-outline new-visit__cancel" (click)="cancel()">{{ 'emr.s.cancel' | translate }}</button>
+          <button type="button" class="new-visit__next" [disabled]="!canReview()" (click)="review()">{{ 'emr.s.next' | translate }}</button>
+        </div>
+      </section>
     } @else {
       <!-- 4. Summary -->
       <section class="new-visit__panel">
         <div class="new-visit__panel-head">
-          <span class="new-visit__section-icon" aria-hidden="true"><i class="pi pi-list-check"></i></span>
+          <span class="pf-badge pf-badge--sm" aria-hidden="true"><i class="pi pi-list-check"></i></span>
           <div>
             <h2>{{ 'emr.s.summary' | translate }}</h2>
             <p class="new-visit__subtitle">{{ 'emr.s.summarySubtitle' | translate }}</p>

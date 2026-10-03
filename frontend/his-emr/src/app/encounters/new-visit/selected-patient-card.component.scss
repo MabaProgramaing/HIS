@@ -1,107 +1,139 @@
+// Figma "Add-visitor (Existing Patient)": no box of its own -- a 67px picture, then "Selected
+// Patient" in sky blue, the 18px name with its Active pill, the MRN, and a grey line per fact; the
+// outlined Edit button sits top right.
 :host {
   display: block;
 }
 
 .patient-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-3);
-  padding: var(--gl-space-5);
-  border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius-lg);
-  background: var(--gl-color-primary-lighter);
-}
-
-.patient-card__caption {
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-xs);
-  font-weight: var(--gl-font-weight-medium);
-}
-
-.patient-card__head {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-3);
+  display: grid;
+  grid-template-columns: 67px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 15px;
 }
 
 .patient-card__avatar {
   display: inline-flex;
-  flex: none;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
+  width: 67px;
+  height: 67px;
   border-radius: var(--gl-radius-full);
-  background: var(--gl-color-primary);
-  color: var(--gl-color-text-on-primary);
-  font-weight: var(--gl-font-weight-semibold);
+  background: var(--gl-color-accent-light);
+  color: var(--gl-color-primary);
+  font-size: 1.4rem;
+  font-weight: var(--gl-font-weight-bold);
 }
 
-.patient-card__identity {
+.patient-card__body {
   display: flex;
-  flex: 1;
   flex-direction: column;
-  gap: var(--gl-space-1);
   min-width: 0;
+  line-height: 22px;
+}
+
+.patient-card__caption {
+  color: var(--gl-color-primary);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .patient-card__name {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--gl-space-2);
-  font-weight: var(--gl-font-weight-semibold);
+  gap: 9px;
+  margin-top: 5px;
+  font-size: 18px;
+  font-weight: 600;
 }
 
 .patient-card__status {
-  padding: 0 var(--gl-space-2);
-  border-radius: var(--gl-radius-full);
-  background: var(--gl-color-success-bg);
-  color: var(--gl-color-success-fg);
-  font-size: var(--gl-font-size-xs);
-  font-weight: var(--gl-font-weight-medium);
+  padding: 0 21px;
+  border-radius: 50px;
+  background: var(--gl-color-canvas);
+  color: var(--gl-color-primary);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .patient-card__mrn {
+  margin-top: 5px;
   color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
-}
-
-.patient-card__actions {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--gl-space-1);
-}
-
-.patient-card__link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--gl-space-1);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--gl-color-primary);
-  font-family: var(--gl-font-family);
-  font-size: var(--gl-font-size-sm);
-  text-decoration: none;
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .patient-card__facts {
   display: flex;
   flex-direction: column;
-  gap: var(--gl-space-2);
-  margin: 0;
+  gap: 8px;
+  margin: 9px 0 0;
   padding: 0;
+  color: var(--gl-color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
   list-style: none;
-  font-size: var(--gl-font-size-sm);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
 
   .pi {
-    width: 1rem;
-    color: var(--gl-color-text-muted);
+    font-size: 14px;
   }
+}
+
+.patient-card__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  margin-top: 27px;
+}
+
+.patient-card__edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 92px;
+  height: 30px;
+  border: 1px solid var(--gl-color-accent);
+  border-radius: 5px;
+  color: var(--gl-color-primary);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+
+  .pi {
+    font-size: 13px;
+  }
+
+  &:hover {
+    background: var(--gl-color-accent-lighter);
+  }
+}
+
+.patient-card__change {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gl-color-text-muted);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--gl-color-primary);
+  }
+}
+
+.patient-card__edit:focus-visible,
+.patient-card__change:focus-visible {
+  outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+  outline-offset: var(--gl-focus-ring-offset);
 }

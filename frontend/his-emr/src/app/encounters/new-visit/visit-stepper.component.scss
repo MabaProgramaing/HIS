@@ -1,3 +1,6 @@
+// Figma "Add-visitor": a white 10px card, 32px numbered circles joined by 1px rules. The step being
+// worked on (and those done) sit in a pale sky-blue circle with the number in brand blue, its label
+// and the rule after it in brand blue; steps still ahead are grey outlines.
 :host {
   display: block;
 }
@@ -6,31 +9,29 @@
   display: flex;
   align-items: center;
   margin: 0;
-  padding: var(--gl-space-5) var(--gl-space-4);
-  border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius-lg);
+  padding: 22px 17px;
+  border-radius: 10px;
   background: var(--gl-color-surface);
   list-style: none;
-  counter-reset: none;
 }
 
 .stepper__step {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: var(--gl-space-2);
+  gap: 9px;
   color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
+  font-size: 14px;
   font-weight: var(--gl-font-weight-medium);
+  line-height: 22px;
 
   // The connector runs from this step's label to the next step's number.
   &:not(:last-child)::after {
     content: '';
     flex: 1;
-    height: 2px;
-    margin-inline: var(--gl-space-3);
-    border-radius: 1px;
-    background: var(--gl-color-border);
+    height: 0;
+    margin-inline: 8px 12px;
+    border-top: 1px solid var(--gl-color-text-muted);
   }
 
   &:last-child {
@@ -45,34 +46,23 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  border: 1px solid var(--gl-color-border-strong);
+  border: 1px solid var(--gl-color-text-muted);
   border-radius: var(--gl-radius-full);
-  background: var(--gl-color-surface);
-  font-size: var(--gl-font-size-sm);
+  font-size: 14px;
 }
 
-.stepper__step--active {
-  color: var(--gl-color-text);
-  font-weight: var(--gl-font-weight-semibold);
-
-  .stepper__step-number {
-    border-color: var(--gl-color-primary);
-    background: var(--gl-color-primary);
-    color: var(--gl-color-text-on-primary);
-  }
-}
-
+.stepper__step--active,
 .stepper__step--done {
-  color: var(--gl-color-text);
+  color: var(--gl-color-primary);
 
   .stepper__step-number {
-    border-color: var(--gl-color-primary);
-    background: var(--gl-color-primary-light);
+    border-color: transparent;
+    background: color-mix(in srgb, var(--gl-color-accent-lighter) 80%, transparent);
     color: var(--gl-color-primary);
   }
 
   &::after {
-    background: var(--gl-color-primary);
+    border-top-color: var(--gl-color-primary) !important;
   }
 }
 

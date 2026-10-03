@@ -16,43 +16,41 @@ export type SelectedPatient = Pick<
   imports: [RouterLink, TranslatePipe],
   template: `
     <article class="patient-card">
-      <span class="patient-card__caption">{{ 'emr.s.selectedPatient' | translate }}</span>
-      <div class="patient-card__head">
-        <span class="patient-card__avatar" aria-hidden="true">{{ initials() }}</span>
-        <div class="patient-card__identity">
-          <span class="patient-card__name">
-            {{ patient().firstName }} {{ patient().lastName }}
-            @if (patient().isActive) {
-              <span class="patient-card__status">{{ 'emr.s.active' | translate }}</span>
-            }
-          </span>
-          <span class="patient-card__mrn">MRN: {{ patient().mrn }}</span>
-        </div>
-        @if (!readonly()) {
-          <div class="patient-card__actions">
-            <a class="patient-card__link" [routerLink]="['/patients', patient().id, 'edit']">
-              <i class="pi pi-pencil" aria-hidden="true"></i>
-              {{ 'emr.s.edit' | translate }}
-            </a>
-            <button type="button" class="patient-card__link" (click)="changePatient.emit()">
-              {{ 'emr.s.changePatient' | translate }}
-            </button>
-          </div>
-        }
+      <span class="patient-card__avatar" aria-hidden="true">{{ initials() }}</span>
+      <div class="patient-card__body">
+        <span class="patient-card__caption">{{ 'emr.s.selectedPatient' | translate }}</span>
+        <span class="patient-card__name">
+          {{ patient().firstName }} {{ patient().lastName }}
+          @if (patient().isActive) {
+            <span class="patient-card__status">{{ 'emr.s.active' | translate }}</span>
+          }
+        </span>
+        <span class="patient-card__mrn">MRN: {{ patient().mrn }}</span>
+        <ul class="patient-card__facts" role="list">
+          <li>
+            <i class="pi pi-user" aria-hidden="true"></i>
+            {{ patient().biologicalSex }} · {{ age() }} {{ 'emr.s.years' | translate }} · {{ 'emr.s.dob' | translate }}:
+            {{ patient().dateOfBirth }}
+          </li>
+          @if (patient().phoneNumber) {
+            <li><i class="pi pi-phone" aria-hidden="true"></i><span dir="ltr">{{ patient().phoneNumber }}</span></li>
+          }
+          @if (address(); as address) {
+            <li><i class="pi pi-map-marker" aria-hidden="true"></i>{{ address }}</li>
+          }
+        </ul>
       </div>
-      <ul class="patient-card__facts" role="list">
-        <li>
-          <i class="pi pi-user" aria-hidden="true"></i>
-          {{ patient().biologicalSex }} · {{ age() }} {{ 'emr.s.years' | translate }} ·
-          {{ 'emr.s.dob' | translate }}: {{ patient().dateOfBirth }}
-        </li>
-        @if (patient().phoneNumber) {
-          <li><i class="pi pi-phone" aria-hidden="true"></i> <span dir="ltr">{{ patient().phoneNumber }}</span></li>
-        }
-        @if (address(); as address) {
-          <li><i class="pi pi-map-marker" aria-hidden="true"></i> {{ address }}</li>
-        }
-      </ul>
+      @if (!readonly()) {
+        <div class="patient-card__actions">
+          <a class="patient-card__edit" [routerLink]="['/patients', patient().id, 'edit']">
+            <i class="pi pi-pencil" aria-hidden="true"></i>
+            {{ 'emr.s.edit' | translate }}
+          </a>
+          <button type="button" class="patient-card__change" (click)="changePatient.emit()">
+            {{ 'emr.s.changePatient' | translate }}
+          </button>
+        </div>
+      }
     </article>
   `,
   styleUrl: './selected-patient-card.component.scss',
