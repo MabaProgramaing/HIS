@@ -8,7 +8,7 @@ import { COUNTRIES } from './countries';
 /**
  * A phone number as two structured parts: a searchable country-code autocomplete over every
  * country, and the local number beside it. The control's outward value stays one string in the
- * international form the record already stores ("+962791234567"), parsed back into its parts by
+ * international form the record already stores ("+970591234567"), parsed back into its parts by
  * the longest matching dialling prefix when an existing number loads.
  */
 @Component({
@@ -53,7 +53,7 @@ export class PhoneInputComponent implements ControlValueAccessor {
 
   private readonly languageService = inject(LanguageService);
 
-  protected readonly iso = signal('JO');
+  protected readonly iso = signal('PS');
   protected readonly number = signal('');
   protected readonly disabled = signal(false);
 

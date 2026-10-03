@@ -274,10 +274,18 @@ public static class ClinicalReferenceSeeder
             }),
             ("city", "Cities", "المدن", new (string, string, string?)[]
             {
-                ("AMMAN", "Amman", "عمّان"), ("ZARQA", "Zarqa", "الزرقاء"), ("IRBID", "Irbid", "إربد"),
-                ("AQABA", "Aqaba", "العقبة"), ("SALT", "Salt", "السلط"), ("MADABA", "Madaba", "مادبا"),
-                ("JERASH", "Jerash", "جرش"), ("KARAK", "Karak", "الكرك"), ("MAFRAQ", "Mafraq", "المفرق"),
-                ("AJLOUN", "Ajloun", "عجلون"), ("TAFILAH", "Tafilah", "الطفيلة"), ("MAAN", "Ma'an", "معان"),
+                ("JERUSALEM", "Jerusalem", "القدس"), ("RAMALLAH", "Ramallah", "رام الله"),
+                ("AL-BIREH", "Al-Bireh", "البيرة"), ("NABLUS", "Nablus", "نابلس"),
+                ("HEBRON", "Hebron", "الخليل"), ("BETHLEHEM", "Bethlehem", "بيت لحم"),
+                ("JENIN", "Jenin", "جنين"), ("TULKARM", "Tulkarm", "طولكرم"),
+                ("QALQILYA", "Qalqilya", "قلقيلية"), ("SALFIT", "Salfit", "سلفيت"),
+                ("TUBAS", "Tubas", "طوباس"), ("JERICHO", "Jericho", "أريحا"),
+                ("BEIT-JALA", "Beit Jala", "بيت جالا"), ("BEIT-SAHOUR", "Beit Sahour", "بيت ساحور"),
+                ("YATTA", "Yatta", "يطا"), ("DURA", "Dura", "دورا"),
+                ("HALHUL", "Halhul", "حلحول"), ("GAZA", "Gaza", "غزة"),
+                ("JABALIA", "Jabalia", "جباليا"), ("BEIT-LAHIA", "Beit Lahia", "بيت لاهيا"),
+                ("BEIT-HANOUN", "Beit Hanoun", "بيت حانون"), ("DEIR-AL-BALAH", "Deir al-Balah", "دير البلح"),
+                ("KHAN-YUNIS", "Khan Yunis", "خانيونس"), ("RAFAH", "Rafah", "رفح"),
             }),
             ("io-category", "Intake / Output Categories", "فئات المدخول والمخرجات", new (string, string, string?)[]
             {
@@ -483,9 +491,37 @@ public static class ClinicalReferenceSeeder
             }
         }
 
+        await RetireSeededItemsAsync(dbContext, "city", RetiredCityCodes, cancellationToken);
+
         await dbContext.SaveChangesAsync(cancellationToken);
 
         await SeedFrequencyDefinitionsAsync(dbContext, cancellationToken);
+    }
+
+    /// <summary>The city list this seeder shipped before it was localized to Palestine.</summary>
+    private static readonly string[] RetiredCityCodes =
+    [
+        "AMMAN", "ZARQA", "IRBID", "AQABA", "SALT", "MADABA",
+        "JERASH", "KARAK", "MAFRAQ", "AJLOUN", "TAFILAH", "MAAN",
+    ];
+
+    /// <summary>
+    /// Soft-deactivates rows an earlier version of this seeder created and no longer ships. Only rows
+    /// nobody has touched since seeding (<c>UpdatedAt</c> null) are retired, so this runs once per
+    /// database: the deactivation itself stamps <c>UpdatedAt</c>, and an administrator who
+    /// re-activates a row from the Reference Data screens keeps it active. Patients that already
+    /// reference a retired city keep the reference and its text snapshot.
+    /// </summary>
+    private static async Task RetireSeededItemsAsync(
+        ApplicationDbContext dbContext, string catalogCode, string[] itemCodes, CancellationToken cancellationToken)
+    {
+        var stale = await dbContext.ClinicalCatalogItems
+            .Where(i => i.IsActive && i.UpdatedAt == null && itemCodes.Contains(i.Code)
+                && dbContext.ClinicalCatalogs.Any(c => c.Id == i.CatalogId && c.Code == catalogCode))
+            .ToListAsync(cancellationToken);
+
+        foreach (var item in stale)
+            item.Deactivate();
     }
 
     /// <summary>
