@@ -65,7 +65,7 @@ export type StatTileTone = 'neutral' | 'primary' | 'success' | 'warning' | 'dang
         padding: var(--gl-space-4);
         border: 1px solid var(--gl-color-border);
         border-radius: var(--gl-radius-lg);
-        background: var(--gl-color-surface);
+        background: var(--gl-color-bg);
         color: var(--gl-color-text);
         text-decoration: none;
         box-shadow: var(--gl-shadow-card);

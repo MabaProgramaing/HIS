@@ -3704,7 +3704,7 @@ body {
 .gl-section {
   border: 1px solid var(--gl-color-border);
   border-radius: var(--gl-radius-lg);
-  background: var(--gl-color-surface);
+  background: var(--gl-color-bg);
   box-shadow: var(--gl-shadow-xs);
 }
 
@@ -3999,7 +3999,9 @@ body {
   min-width: 0;
   padding: 20px;
   border-radius: 10px;
-  background: var(--gl-color-surface);
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  box-shadow: var(--gl-shadow-card);
   font-family: var(--gl-font-family);
   color: var(--gl-color-text);
 }

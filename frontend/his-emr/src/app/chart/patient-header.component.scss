@@ -51,7 +51,9 @@
   align-items: start;
   padding: 18px 28px 18px 15px;
   border-radius: 10px;
-  background: var(--gl-color-surface);
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  box-shadow: var(--gl-shadow-card);
 }
 
 .pcard--deceased {

@@ -11,7 +11,9 @@
   margin: 0;
   padding: 22px 17px;
   border-radius: 10px;
-  background: var(--gl-color-surface);
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  box-shadow: var(--gl-shadow-card);
   list-style: none;
 }
 
