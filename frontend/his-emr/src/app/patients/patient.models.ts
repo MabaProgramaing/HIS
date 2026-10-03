@@ -144,6 +144,7 @@ export interface UpdatePatientDemographicsRequest {
   addressLine: string | null;
   city: string | null;
   nationalId: string | null;
+  dateOfBirth: string;
 }
 
 /** The two values a new or edited patient may take; Unknown/Other survive only on legacy records. */

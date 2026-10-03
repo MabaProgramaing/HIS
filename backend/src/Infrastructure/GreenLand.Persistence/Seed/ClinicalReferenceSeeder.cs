@@ -250,7 +250,7 @@ public static class ClinicalReferenceSeeder
             }),
             ("nationality", "Nationalities", "الجنسيات", new (string, string, string?)[]
             {
-                ("JO", "Jordanian", "أردني"), ("PS", "Palestinian", "فلسطيني"),
+                ("PS", "Palestinian", "فلسطيني"), ("JO", "Jordanian", "أردني"),
                 ("SY", "Syrian", "سوري"), ("IQ", "Iraqi", "عراقي"),
                 ("EG", "Egyptian", "مصري"), ("SA", "Saudi", "سعودي"),
                 ("LB", "Lebanese", "لبناني"), ("YE", "Yemeni", "يمني"),

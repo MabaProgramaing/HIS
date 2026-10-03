@@ -37,12 +37,12 @@ import { FacilityService } from './facility.service';
           </div>
 
           <div class="facility-form__row">
-            <gl-input [label]="'common.city' | translate" formControlName="city" placeholder="e.g. Amman" />
+            <gl-input [label]="'common.city' | translate" formControlName="city" placeholder="e.g. Ramallah" />
             <gl-input [label]="'common.address' | translate" formControlName="address" placeholder="Street address" />
           </div>
 
           <div class="facility-form__row">
-            <gl-input [label]="'common.timeZone' | translate" formControlName="timeZone" placeholder="e.g. Asia/Amman" />
+            <gl-input [label]="'common.timeZone' | translate" formControlName="timeZone" placeholder="e.g. Asia/Hebron" />
             <gl-input [label]="'common.currency' | translate" formControlName="currency" placeholder="e.g. USD" />
           </div>
 

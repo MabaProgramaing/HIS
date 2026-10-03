@@ -25,6 +25,7 @@ import { AnatomicalStructureService } from '../anatomical-structures/anatomical-
 import { BodyRegionPick, InjuryBodyMapComponent } from './new-visit/injury-body-map.component';
 import { SelectedPatient, SelectedPatientCardComponent } from './new-visit/selected-patient-card.component';
 import { VisitStep, VisitStepperComponent } from './new-visit/visit-stepper.component';
+import { PhoneInputComponent } from '../shared/phone-input.component';
 import { VisitSummaryComponent, VisitSummaryDetails } from './new-visit/visit-summary.component';
 import {
   BodyRegion,
@@ -64,6 +65,7 @@ interface PatientOption extends PatientSearchResult {
     ReactiveFormsModule,
     TranslatePipe,
     EmrNavComponent,
+    PhoneInputComponent,
     ClinicalLookupComponent,
     InjuryBodyMapComponent,
     SelectedPatientCardComponent,
@@ -504,7 +506,8 @@ export class NewVisitPage {
       biologicalSex: value.biologicalSex as BiologicalSex,
       gender: null,
       bloodType: 'Unknown',
-      phoneNumber: value.phoneNumber.trim() || null,
+      // The phone control writes null when cleared.
+      phoneNumber: (value.phoneNumber ?? '').trim() || null,
       email: null,
       addressLine: null,
       city: null,
