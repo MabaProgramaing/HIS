@@ -19,7 +19,7 @@ env:
   # Staging home for now - the app's own source still targets its eventual real domain
   # (his.greenland.com, baked into every environment.ts), so that domain is substituted for this
   # one only during this workflow's checkout, never committed.
-  PUBLIC_HOST: greenland.mabahosting.com
+  PUBLIC_HOST: alrahma.mabahosting.com
 
 jobs:
   # Both jobs run on the self-hosted runner -- the production box (HIS-101, owner R-017). The
