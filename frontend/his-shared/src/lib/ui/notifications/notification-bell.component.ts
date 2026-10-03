@@ -71,7 +71,9 @@ export function groupNotifications(items: AppNotification[]): NotificationGroup[
               @if (unread() > 0) {
                 <p-button [text]="true" size="small" icon="pi pi-check" [label]="t('notifications.markAllRead', 'Mark all read')" (onClick)="markAllRead(null)" />
               }
-              <p-button [text]="true" size="small" icon="pi pi-cog" [attr.aria-label]="t('notifications.settings', 'Notification settings')" [routerLink]="settingsRoute()" (onClick)="close()" />
+              @if (settingsRoute()) {
+                <p-button [text]="true" size="small" icon="pi pi-cog" [attr.aria-label]="t('notifications.settings', 'Notification settings')" [routerLink]="settingsRoute()" (onClick)="close()" />
+              }
             </div>
           </header>
 
@@ -128,6 +130,7 @@ export class NotificationBellComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   /** Where the gear goes: the host app's notification settings route. */
+  /** Empty hides the settings shortcut, for an app (the shell) that has no settings page of its own. */
   readonly settingsRoute = input<string>('/notification-settings');
 
   protected readonly open = signal(false);

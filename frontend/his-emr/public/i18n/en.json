@@ -1317,7 +1317,9 @@
       "sexMale": "Male",
       "sexFemale": "Female",
       "sexUnknown": "Unknown",
-      "sexOther": "Other"
+      "sexOther": "Other",
+      "addNewVisit": "Add New Visit",
+      "addNewVisitSubtitle": "Create and manage a new patient visit"
     },
     "tab": {
       "accessLog": "Access Log",

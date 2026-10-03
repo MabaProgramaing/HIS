@@ -1,76 +1,252 @@
-.launcher-page {
-  padding: var(--gl-space-8) var(--gl-space-10);
+// Figma "Launcher": a 24px greeting, a toolbar of three raised white controls (search, filter,
+// grid/list), then 343x170 module cards in rows of three on the canvas, and a pale help banner.
+.launcher {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 1100px;
+  padding: 24px 40px 40px 23px;
   font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
 }
 
-.launcher-page__header {
-  margin-bottom: var(--gl-space-8);
+.launcher__intro {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 
   h1 {
-    margin: 0 0 var(--gl-space-1);
-    font-size: var(--gl-font-size-2xl);
+    margin: 0;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  p {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 22px;
+  }
+}
+
+.launcher__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+}
+
+.launcher__search,
+.launcher__filter,
+.launcher__views {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  border: 1px solid color-mix(in srgb, var(--gl-color-text) 4%, transparent);
+  border-radius: 10px;
+  background: var(--gl-color-surface);
+  box-shadow: 0 3px 3px rgb(0 0 0 / 0.1);
+}
+
+.launcher__search,
+.launcher__filter {
+  position: relative;
+  gap: 10px;
+  padding-inline: 12px;
+
+  > .pi:first-child {
+    color: var(--gl-color-text-muted);
+    font-size: 16px;
+  }
+
+  input,
+  select {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--gl-color-text);
+    font: inherit;
+    font-size: 12px;
+    outline: none;
+  }
+
+  &:focus-within {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+  }
+}
+
+.launcher__search {
+  flex: 1 1 320px;
+}
+
+.launcher__filter {
+  flex: 0 1 251px;
+
+  > .pi:first-child {
+    color: var(--gl-color-brand-navy, var(--gl-color-primary));
+  }
+
+  select {
+    appearance: none;
+    padding-inline-end: 24px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+}
+
+.launcher__select-chevron {
+  position: absolute;
+  inset-inline-end: 14px;
+  color: var(--gl-color-text-muted);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.launcher__views {
+  margin-inline-start: auto;
+  overflow: hidden;
+}
+
+.launcher__view {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 75px;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--gl-color-accent-strong);
+  font-size: 20px;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: -3px;
+  }
+}
+
+.launcher__view--active {
+  background: var(--gl-color-accent-light);
+}
+
+.launcher__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-4);
+  margin-top: 10px;
+
+  h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+  }
+}
+
+.launcher__sort {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--gl-color-text-muted);
+  font-size: 14px;
+  font-weight: 500;
+
+  select {
+    appearance: none;
+    padding-inline-end: 20px;
+    border: 0;
+    background: transparent;
+    color: var(--gl-color-text);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .launcher__select-chevron {
+    inset-inline-end: 0;
     color: var(--gl-color-text);
   }
 }
 
-.launcher-page__subtitle {
+.launcher__modules {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 20px 24px;
+  margin-top: -6px;
+}
+
+.launcher__empty {
   margin: 0;
   color: var(--gl-color-text-muted);
 }
 
-.launcher-page__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-  gap: var(--gl-space-5);
-}
-
-.launcher-tile {
-  display: block;
-  text-decoration: none;
-  color: var(--gl-color-text);
-  border-radius: var(--gl-radius-lg);
-  transition: transform 0.15s ease;
-
-  &:hover {
-    transform: translateY(-1px);
-  }
-}
-
-.launcher-tile__card {
-  border: 1px solid var(--gl-color-border);
-  --p-card-shadow: var(--gl-shadow-sm);
-  --p-card-body-padding: var(--gl-space-5);
-  transition: box-shadow 0.15s ease, border-color 0.15s ease;
-
-  .launcher-tile:hover & {
-    --p-card-shadow: var(--gl-shadow-md);
-    border-color: var(--gl-color-primary);
-  }
-}
-
-.launcher-tile__body {
+.launcher__help {
+  position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: var(--gl-space-4);
+  align-items: center;
+  gap: 12px;
+  max-width: 761px;
+  min-height: 75px;
+  margin-top: 4px;
+  padding: 0 100px 0 20px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--gl-color-accent-light) 70%, transparent);
 }
 
-.launcher-tile__text {
+.launcher__help-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #1f7fd1;
+  color: #fff;
+  font-size: 17px;
+}
+
+.launcher__help-text {
   display: flex;
   flex-direction: column;
-  gap: var(--gl-space-1);
-  min-width: 0;
-}
-
-.launcher-tile__label {
-  font-size: var(--gl-font-size-base);
-  font-weight: 600;
-}
-
-.launcher-tile__description {
-  font-size: var(--gl-font-size-sm);
+  font-size: 12px;
+  line-height: 22px;
   color: var(--gl-color-text-muted);
+
+  strong {
+    color: var(--gl-color-text);
+    font-size: 14px;
+  }
 }
 
-.launcher-page__empty {
-  color: var(--gl-color-text-muted);
+.launcher__lamp {
+  position: absolute;
+  inset-inline-end: 20px;
+  top: 0;
+  width: 60px;
+  height: 60px;
+  color: #2196f3;
+  filter: drop-shadow(0 0 15px rgb(33 150 243 / 0.4));
+}
+
+@media (max-width: 640px) {
+  .launcher {
+    padding: var(--gl-space-4);
+  }
+
+  .launcher__views {
+    margin-inline-start: 0;
+  }
+
+  .launcher__help {
+    padding-inline-end: 20px;
+  }
+
+  .launcher__lamp {
+    display: none;
+  }
 }

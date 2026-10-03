@@ -57,6 +57,56 @@
   padding: var(--gl-space-4) 15px 30px;
 }
 
+.gl-shell-sidebar__column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+// The Figma top bar: 70px of white with, at the far end, the theme switch, the notification bell
+// and the signed-in user, each pair parted by a short sky-blue rule.
+.gl-shell-sidebar__header {
+  position: sticky;
+  top: 0;
+  z-index: var(--gl-z-sticky, 20);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--gl-space-3);
+  height: 70px;
+  padding-inline: var(--gl-space-6) 40px;
+  background: var(--gl-color-chrome-bg);
+}
+
+.gl-shell-sidebar__tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: var(--gl-radius-full);
+  background: none;
+  color: var(--gl-color-text);
+  font-size: 22px;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gl-color-chrome-hover);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+  }
+}
+
+.gl-shell-sidebar__divider {
+  width: 1px;
+  height: 47px;
+  background: color-mix(in srgb, var(--gl-color-accent) 45%, transparent);
+}
+
 .gl-shell-sidebar__main {
   flex: 1;
   min-width: 0;

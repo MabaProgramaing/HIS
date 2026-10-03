@@ -1317,7 +1317,9 @@
       "sexMale": "ذكر",
       "sexFemale": "أنثى",
       "sexUnknown": "غير معروف",
-      "sexOther": "آخر"
+      "sexOther": "آخر",
+      "addNewVisit": "إضافة زيارة جديدة",
+      "addNewVisitSubtitle": "أنشئ زيارة جديدة للمريض وأدِرها"
     },
     "tab": {
       "accessLog": "سجل الوصول",

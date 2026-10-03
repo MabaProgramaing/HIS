@@ -18,6 +18,7 @@ using GreenLand.Application.Features.Shared.Auth.Commands.VerifyMfa;
 using GreenLand.Application.Features.Shared.Auth.Commands.RevokeSession;
 using GreenLand.Application.Features.Shared.Auth.DTOs;
 using GreenLand.Application.Features.Shared.Auth.Queries.GetCurrentUserProfile;
+using GreenLand.Application.Features.Shared.Auth.Queries.GetModuleUserCounts;
 using GreenLand.Application.Features.Shared.Auth.Queries.GetMySessions;
 using GreenLand.Application.Features.Shared.WebAuthn.Commands.BeginPasskeyLogin;
 using GreenLand.Application.Features.Shared.WebAuthn.Commands.BeginPasskeyRegistration;
@@ -59,6 +60,15 @@ public sealed class AuthController(
     public async Task<IActionResult> Me(CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetCurrentUserProfileQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Active accounts per module, for the launcher's module cards.</summary>
+    [HttpGet("module-user-counts")]
+    [Authorize]
+    public async Task<IActionResult> ModuleUserCounts(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetModuleUserCountsQuery(), cancellationToken);
         return result.ToActionResult(this);
     }
 

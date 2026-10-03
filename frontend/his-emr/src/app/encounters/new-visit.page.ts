@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
-import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
+import { AutoComplete, AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 import { SelectModule } from 'primeng/select';
 import { catchError, forkJoin, map, of, startWith, switchMap } from 'rxjs';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../clinical-reference/clinical-reference.service';
@@ -59,6 +59,7 @@ interface PatientOption extends PatientSearchResult {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    RouterLink,
     FormsModule,
     ReactiveFormsModule,
     TranslatePipe,
@@ -248,6 +249,13 @@ export class NewVisitPage {
         ),
       error: () => this.patientSuggestions.set([]),
     });
+  }
+
+  /** The design's Search button: runs the search on what is typed and opens the results. */
+  protected runPatientSearch(autocomplete: AutoComplete): void {
+    const input = autocomplete.inputEL()?.nativeElement as HTMLInputElement | undefined;
+    autocomplete.search(new Event('input'), input?.value ?? '', 'input');
+    input?.focus();
   }
 
   protected onPatientPicked(value: PatientOption | string | null): void {
