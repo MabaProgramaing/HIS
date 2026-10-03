@@ -12,7 +12,7 @@
 .gl-shell__sidebar {
   display: flex;
   flex-direction: column;
-  width: 300px;
+  width: 248px;
   flex: none;
   background: var(--gl-color-chrome-bg);
   color: var(--gl-color-chrome-text);
@@ -39,8 +39,8 @@
 
 .gl-shell__brand {
   display: block;
-  padding-block: 40px 32px;
-  padding-inline: 28px var(--gl-space-6);
+  padding-block: 24px 20px;
+  padding-inline: 20px var(--gl-space-4);
   text-decoration: none;
 
   &:focus-visible {
@@ -51,11 +51,35 @@
 
 .gl-shell__nav {
   flex: 1;
-  padding: var(--gl-space-6) 0;
+  padding: var(--gl-space-3) 0;
 }
 
 .gl-shell__account {
-  padding: var(--gl-space-4) 15px 30px;
+  padding: var(--gl-space-3) 12px 20px;
+}
+
+// The hamburger exists only where the sidebar is off-canvas (see the 960px block below).
+.gl-shell__menu-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--gl-color-border);
+  border-radius: 10px;
+  background: var(--gl-color-bg);
+  color: var(--gl-color-text);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: 2px;
+  }
+}
+
+.gl-shell__backdrop {
+  display: none;
 }
 
 .gl-shell__column {
@@ -73,7 +97,7 @@
   align-items: center;
   gap: var(--gl-space-4);
   height: 70px;
-  padding-inline: var(--gl-space-6) var(--gl-space-10);
+  padding-inline: var(--gl-space-6);
   background: var(--gl-color-bg);
 }
 
@@ -192,31 +216,99 @@
   box-shadow: var(--gl-shadow-sm);
 }
 
-// A narrow window keeps the whole chrome but drops the sidebar to an icon-free top strip, so the
-// page never sits beside a 300px column it cannot afford.
+// Medium screens: a slimmer menu and no welcome banner -- the page gets the width.
+@media (max-width: 1199px) {
+  .gl-shell__sidebar {
+    width: 220px;
+
+    gl-welcome-banner {
+      display: none;
+    }
+  }
+
+  .gl-shell__main {
+    padding: var(--gl-space-4);
+  }
+}
+
+// Small screens and phones: the menu leaves the layout entirely and slides in over the page from
+// the start edge when the hamburger is pressed; the page always has the full width.
 @media (max-width: 960px) {
-  .gl-shell {
-    flex-direction: column;
+  .gl-shell__menu-toggle {
+    display: inline-flex;
   }
 
   .gl-shell__sidebar {
-    position: static;
-    width: 100%;
-    height: auto;
-    border-inline-end: 0;
-    border-block-end: 1px solid var(--gl-color-chrome-border);
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 1000;
+    width: min(280px, 85vw);
+    box-shadow: 0 0 24px rgb(15 23 42 / 0.2);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform 0.2s ease,
+      visibility 0.2s;
+
+    gl-welcome-banner {
+      display: block;
+    }
   }
 
-  .gl-shell__brand {
-    padding: var(--gl-space-4) var(--gl-space-6);
+  :host-context([dir='rtl']) .gl-shell__sidebar {
+    transform: translateX(100%);
   }
 
-  .gl-shell__nav {
-    padding: 0 0 var(--gl-space-4);
+  .gl-shell__sidebar--open,
+  :host-context([dir='rtl']) .gl-shell__sidebar--open {
+    transform: none;
+    visibility: visible;
   }
 
-  .gl-shell__account {
+  .gl-shell__backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    background: rgb(15 23 42 / 0.35);
+  }
+
+  .gl-shell__header {
+    gap: var(--gl-space-2);
+    padding-inline: var(--gl-space-3);
+  }
+
+  .gl-shell__search {
+    width: auto;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .gl-shell__search-kbd,
+  .gl-shell__module,
+  .gl-shell__divider,
+  .gl-shell__tools gl-report-toolbar {
     display: none;
+  }
+
+  .gl-shell__tools {
+    gap: 0;
+  }
+
+  // The theme and density toggles are desktop conveniences; on a phone the bar keeps only the bell,
+  // the language switch and the avatar, so nothing pushes the page wider than the screen.
+  .gl-shell__tools > p-button:not(:last-of-type) {
+    display: none;
+  }
+
+  .gl-shell__tools ::ng-deep .gl-user-card--compact .gl-user-card__text,
+  .gl-shell__tools ::ng-deep .gl-user-card--compact .gl-user-card__chevron {
+    display: none;
+  }
+
+  .gl-shell__main {
+    padding: var(--gl-space-3);
   }
 }
 
@@ -245,13 +337,13 @@
   }
 }
 
-// The design's menu rows: flush to both edges so the active tint runs full width, a 50px inset,
-// 17px medium labels. The search box and group headers keep their own inset from the same token.
+// The menu rows: flush to both edges so the active tint runs full width, a 28px inset, 15px medium
+// labels (the design's 50px / 17px left too little room on laptop screens). The search box and group headers keep their own inset from the same token.
 .gl-shell__nav {
   --gl-module-nav-radius: 0;
-  --gl-module-nav-padding-block: 1.125rem;
-  --gl-module-nav-padding-inline: 50px var(--gl-space-6);
-  --gl-module-nav-font-size: 1.0625rem;
+  --gl-module-nav-padding-block: 0.75rem;
+  --gl-module-nav-padding-inline: 28px var(--gl-space-4);
+  --gl-module-nav-font-size: 0.9375rem;
   --gl-module-nav-font-weight: var(--gl-font-weight-medium);
   --gl-module-nav-gap: var(--gl-space-3);
 
