@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, AutocompleteComponent, PermissionService, ToastService } from '@greenland/his-shared';
@@ -66,7 +65,6 @@ interface EditableLine {
     AppShellLayoutComponent,
     AutocompleteComponent,
     ButtonModule,
-    DecimalPipe,
     FormsModule,
     InputNumberModule,
     MessageModule,

@@ -4,6 +4,8 @@
 # production the same way it does locally against the proxy.
 FROM node:24-alpine AS build
 WORKDIR /src
+# The base image's npm is pinned by the image tag; its "new major version" notice is noise in the log.
+ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 COPY package.json package-lock.json ./
 # npm's download cache lives in a BuildKit cache mount, so when the lockfile does change only the
 # new or bumped packages come off the network. When it does not change, this whole layer is reused.

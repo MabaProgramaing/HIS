@@ -119,14 +119,14 @@ export class PayrollBankPaymentDetailPage {
     this.translate.currentLang();
     return Object.fromEntries(
       PAYROLL_BANK_BATCH_STATUSES.map((s) => [s.name, this.translate.instant(`payrollBankPayments.batchStatuses.${s.translationKey}`)]),
-    ) as Record<string, string>;
+    ) as Partial<Record<string, string>>;
   });
 
   protected readonly lineStatusLabels = computed(() => {
     this.translate.currentLang();
     return Object.fromEntries(
       PAYROLL_BANK_PAYMENT_LINE_STATUSES.map((s) => [s.name, this.translate.instant(`payrollBankPayments.lineStatuses.${s.translationKey}`)]),
-    ) as Record<string, string>;
+    ) as Partial<Record<string, string>>;
   });
 
   protected rejectReasonInput = '';

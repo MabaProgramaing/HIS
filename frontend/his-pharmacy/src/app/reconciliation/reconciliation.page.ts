@@ -241,9 +241,9 @@ export class ReconciliationPage {
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
 
-  protected pending: Record<string, ReconciliationAction> = {};
+  protected pending: Partial<Record<string, ReconciliationAction>> = {};
   protected pendingReason: Record<string, string | null> = {};
-  protected pendingQuestion: Record<string, string> = {};
+  protected pendingQuestion: Partial<Record<string, string>> = {};
 
   protected readonly canRecord = computed(() => this.permissions.hasPermission('pharmacy:reconciliation:record'));
 

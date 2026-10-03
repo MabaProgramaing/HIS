@@ -174,14 +174,14 @@ export class PayslipDetailPage {
 
   protected readonly statusLabels = computed(() => {
     this.translate.currentLang();
-    return Object.fromEntries(PAYSLIP_STATUSES.map((s) => [s.name, this.translate.instant(`payslips.statuses.${s.translationKey}`)])) as Record<string, string>;
+    return Object.fromEntries(PAYSLIP_STATUSES.map((s) => [s.name, this.translate.instant(`payslips.statuses.${s.translationKey}`)])) as Partial<Record<string, string>>;
   });
 
   protected readonly componentTypeLabels = computed(() => {
     this.translate.currentLang();
     return Object.fromEntries(
       PAYSLIP_LINE_COMPONENT_TYPES.map((t) => [t.name, this.translate.instant(`payslips.lineItems.componentTypes.${t.translationKey}`)]),
-    ) as Record<string, string>;
+    ) as Partial<Record<string, string>>;
   });
 
   protected voidReasonInput = '';

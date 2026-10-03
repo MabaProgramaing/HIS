@@ -97,7 +97,7 @@ export class PayrollBankPaymentsPage {
     this.translate.currentLang();
     return Object.fromEntries(
       PAYROLL_BANK_BATCH_STATUSES.map((s) => [s.name, this.translate.instant(`payrollBankPayments.batchStatuses.${s.translationKey}`)]),
-    ) as Record<string, string>;
+    ) as Partial<Record<string, string>>;
   });
 
   protected readonly form = this.formBuilder.nonNullable.group({

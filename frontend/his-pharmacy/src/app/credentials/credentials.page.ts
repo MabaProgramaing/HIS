@@ -168,7 +168,7 @@ export class PharmacyCredentialsPage {
   protected readonly error = signal<string | null>(null);
   protected readonly blockedOnly = signal(false);
 
-  protected reasons: Record<string, string> = {};
+  protected reasons: Partial<Record<string, string>> = {};
 
   protected readonly canGovern = computed(() => this.permissions.hasPermission('pharmacy:credentials:govern'));
 
