@@ -36,14 +36,14 @@ public sealed class ForgotPasswordCommandHandler(
 
             var html = $"""
                 <p>Hello {WebUtility.HtmlEncode(user.Name.FullName)},</p>
-                <p>Click the link below to reset your GreenLand HIS password. This link expires in 1 hour.</p>
+                <p>Click the link below to reset your Al-Rahma HIS password. This link expires in 1 hour.</p>
                 <p><a href="{resetUrl}">{WebUtility.HtmlEncode(resetUrl)}</a></p>
                 <p>If you didn't request this, you can safely ignore this email.</p>
                 """;
 
             try
             {
-                await emailService.SendAsync(email, "Reset your GreenLand HIS password", html, cancellationToken);
+                await emailService.SendAsync(email, "Reset your Al-Rahma HIS password", html, cancellationToken);
             }
             catch (Exception ex)
             {

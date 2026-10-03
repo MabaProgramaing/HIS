@@ -17,7 +17,7 @@ public static class IdentitySeeder
 {
     private static readonly (string Code, string Description)[] ModulePermissions =
     [
-        ("module:shell", "Open the GreenLand HIS application launcher."),
+        ("module:shell", "Open the Al-Rahma HIS application launcher."),
         ("module:emr", "Open the Electronic Medical Records module."),
         ("module:billing", "Open the Billing module."),
         ("module:hr", "Open the HR module."),
@@ -1302,7 +1302,7 @@ public static class IdentitySeeder
         {
             administrator = Role.Create(
                 AdministratorRoleName,
-                "Full access to every GreenLand HIS module, admin capability, and business-content permission.");
+                "Full access to every Al-Rahma HIS module, admin capability, and business-content permission.");
             dbContext.Roles.Add(administrator);
         }
 
