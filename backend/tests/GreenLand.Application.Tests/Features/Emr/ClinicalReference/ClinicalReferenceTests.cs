@@ -164,6 +164,29 @@ public class ClinicalReferenceTests : IDisposable
     }
 
     [Fact]
+    public async Task Seeder_ShipsPalestinianCities_AndRetiresUntouchedLegacyOnes()
+    {
+        var db = _fixture.DbContext;
+        var cityCatalogId = db.ClinicalCatalogs.Single(c => c.Code == "city").Id;
+        var untouched = ClinicalCatalogItem.Create(cityCatalogId, "AMMAN", "Amman", "عمّان", displayOrder: 10);
+        var curated = ClinicalCatalogItem.Create(cityCatalogId, "IRBID", "Irbid", "إربد", displayOrder: 30);
+        curated.UpdatedAt = DateTimeOffset.UtcNow;
+        db.ClinicalCatalogItems.AddRange(untouched, curated);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        await ClinicalReferenceSeeder.SeedAsync(db);
+        db.ChangeTracker.Clear();
+
+        var cities = db.ClinicalCatalogItems.Where(i => i.CatalogId == cityCatalogId).ToList();
+        Assert.Contains(cities, i => i.Code == "JERUSALEM" && i.NameAr == "القدس" && i.IsActive);
+        Assert.Contains(cities, i => i.Code == "GAZA" && i.IsActive);
+        Assert.False(cities.Single(i => i.Code == "AMMAN").IsActive);
+        // An administrator-curated row is the hospital's decision, not the seeder's.
+        Assert.True(cities.Single(i => i.Code == "IRBID").IsActive);
+    }
+
+    [Fact]
     public async Task RadiologyLookup_FiltersByModality()
     {
         var handler = new SearchRadiologyStudyDefinitionsQueryHandler(_fixture.DbContext);

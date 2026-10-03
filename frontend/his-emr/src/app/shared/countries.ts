@@ -11,8 +11,8 @@ export interface Country {
 }
 
 export const COUNTRIES: Country[] = [
-  { iso: 'JO', dial: '+962', en: 'Jordan', ar: 'الأردن' },
   { iso: 'PS', dial: '+970', en: 'Palestine', ar: 'فلسطين' },
+  { iso: 'JO', dial: '+962', en: 'Jordan', ar: 'الأردن' },
   { iso: 'SA', dial: '+966', en: 'Saudi Arabia', ar: 'السعودية' },
   { iso: 'AE', dial: '+971', en: 'United Arab Emirates', ar: 'الإمارات' },
   { iso: 'QA', dial: '+974', en: 'Qatar', ar: 'قطر' },
