@@ -35,6 +35,7 @@ export interface AvailableBed {
   wardId: string;
   wardCode: string;
   wardNameEn: string;
+  wardNameAr: string | null;
 }
 
 export interface Admission {

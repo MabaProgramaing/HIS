@@ -3,7 +3,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { AutoComplete, AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 import { SelectModule } from 'primeng/select';
 import { catchError, forkJoin, map, of, startWith, switchMap } from 'rxjs';
@@ -26,6 +26,9 @@ import { BodyRegionPick, InjuryBodyMapComponent } from './new-visit/injury-body-
 import { SelectedPatient, SelectedPatientCardComponent } from './new-visit/selected-patient-card.component';
 import { VisitStep, VisitStepperComponent } from './new-visit/visit-stepper.component';
 import { PhoneInputComponent } from '../shared/phone-input.component';
+import { BedPickerComponent } from '../adt/bed-picker.component';
+import { AdtService } from '../adt/adt.service';
+import { ADMISSION_TYPE_OPTIONS, AdmissionSource, AdmissionType, AvailableBed } from '../adt/adt.models';
 import { VisitSummaryComponent, VisitSummaryDetails } from './new-visit/visit-summary.component';
 import {
   BodyRegion,
@@ -66,6 +69,7 @@ interface PatientOption extends PatientSearchResult {
     TranslatePipe,
     EmrNavComponent,
     PhoneInputComponent,
+    BedPickerComponent,
     ClinicalLookupComponent,
     InjuryBodyMapComponent,
     SelectedPatientCardComponent,
@@ -88,6 +92,8 @@ export class NewVisitPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly adtService = inject(AdtService);
+  private readonly permissionService = inject(PermissionService);
 
   protected readonly textMax = INJURY_DESCRIPTION_MAX;
   protected readonly lateralityKey = lateralityKey;
@@ -109,6 +115,17 @@ export class NewVisitPage {
   protected readonly facility = signal<ClinicalLookupItem | null>(null);
   protected readonly provider = signal<ClinicalLookupItem | null>(null);
   protected readonly reason = signal<ClinicalLookupItem | null>(null);
+
+  // --- hospital stay ------------------------------------------------------------------------------
+  /** Whether the patient stays overnight; Yes admits them to `bed` once the visit is open. */
+  protected readonly stay = signal(false);
+  protected readonly admissionType = signal<AdmissionType>('Elective');
+  protected readonly bed = signal<AvailableBed | null>(null);
+  protected readonly canAdmit = computed(() => this.permissionService.hasPermission('emr:adt:write'));
+  protected readonly admissionTypeOptions = computed(() => {
+    this.translate.currentLang();
+    return ADMISSION_TYPE_OPTIONS.map((type) => ({ value: type, label: this.translate.instant(`emr.s.admissionType${type}`) }));
+  });
 
   protected readonly sexOptions = computed(() => {
     this.translate.currentLang();
@@ -224,11 +241,39 @@ export class NewVisitPage {
     physician: this.provider()?.nameEn ?? null,
     reason: this.reason()?.nameEn ?? null,
     chiefComplaint: this.visitForm.controls.chiefComplaint.value.trim(),
+    stay: this.stayLabel(),
   }));
 
+  private stayLabel(): string {
+    const bed = this.bed();
+
+    if (!this.stay() || !bed) {
+      return this.translate.instant('emr.s.notAdmittedOutpatient');
+    }
+
+    const ward = (this.translate.currentLang() === 'ar' && bed.wardNameAr) || bed.wardNameEn;
+    return this.translate.instant('emr.s.admittedTo', { ward, room: bed.roomCode, bed: bed.bedCode });
+  }
+
   protected readonly canReview = computed(
-    () => this.patientChosen() && this.visitDetailsComplete() && !this.injuryDraftPending(),
+    () =>
+      this.patientChosen() &&
+      this.visitDetailsComplete() &&
+      !this.injuryDraftPending() &&
+      (!this.stay() || this.bed() !== null),
   );
+
+  protected setStay(stay: boolean): void {
+    this.stay.set(stay);
+
+    if (stay && this.visitForm.controls.encounterType.value === 'Emergency') {
+      this.admissionType.set('Emergency');
+    }
+
+    if (!stay) {
+      this.bed.set(null);
+    }
+  }
 
   // --- patient ------------------------------------------------------------------------------------
 
@@ -389,25 +434,59 @@ export class NewVisitPage {
         location: null,
       })
       .pipe(
-        switchMap(({ id: encounterId }) => this.recordInjuries(patient.id, encounterId)),
+        switchMap(({ id: encounterId }) =>
+          this.admitIfStaying(patient.id, encounterId, value.encounterType).pipe(
+            switchMap((admissionError) =>
+              this.recordInjuries(patient.id, encounterId).pipe(map((failedInjuries) => ({ failedInjuries, admissionError }))),
+            ),
+          ),
+        ),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: (failedInjuries) => {
+        next: ({ failedInjuries, admissionError }) => {
           this.saving.set(false);
           this.toastService.success(this.translate.instant('emr.s.visitStarted'));
+
+          if (admissionError !== null) {
+            this.toastService.error(this.translate.instant('emr.s.admissionFailedAfterVisit', { reason: admissionError }));
+          } else if (this.stay()) {
+            this.toastService.success(this.translate.instant('emr.s.patientAdmitted'));
+          }
 
           if (failedInjuries > 0) {
             this.toastService.error(this.translate.instant('emr.s.injuriesNotSaved', { count: failedInjuries }));
           }
 
-          this.router.navigate(['/patients', patient.id]);
+          this.router.navigate(['/patients', patient.id], this.stay() ? { queryParams: { tab: 'admissions' } } : undefined);
         },
         error: (error: { message?: string }) => {
           this.saving.set(false);
           this.toastService.error(error?.message || this.translate.instant('emr.s.visitStartFailed'));
         },
       });
+  }
+
+  /**
+   * Admits to the chosen bed against the encounter just opened. Like the injuries, a failure does not
+   * undo the visit: it is reported (null = admitted or not staying) so it can be redone on the chart.
+   */
+  private admitIfStaying(patientId: string, encounterId: string, encounterType: EncounterType) {
+    const bed = this.bed();
+
+    if (!this.stay() || !bed) {
+      return of(null);
+    }
+
+    const source: AdmissionSource =
+      encounterType === 'Emergency' ? 'EmergencyDepartment' : encounterType === 'Outpatient' ? 'OutpatientClinic' : 'Direct';
+
+    return this.adtService
+      .admit({ patientId, encounterId, bedId: bed.bedId, admissionType: this.admissionType(), source })
+      .pipe(
+        map(() => null),
+        catchError((error: { message?: string }) => of(error?.message ?? '')),
+      );
   }
 
   /**

@@ -56,6 +56,15 @@
   box-shadow: var(--gl-shadow-card);
 }
 
+// "Will the patient stay?" -- a rule above it separates it from the visit fields.
+.new-visit__stay {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 20px;
+  border-top: 1px solid var(--gl-color-border);
+}
+
 // Later sections stay readable but visibly not current until a patient is chosen.
 .new-visit__panel--muted {
   opacity: 0.65;

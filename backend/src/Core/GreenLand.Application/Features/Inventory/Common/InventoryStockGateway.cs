@@ -671,7 +671,8 @@ public sealed class InventoryStockGateway(
                 .Select(c => c.CurrencyCode)
                 .FirstOrDefaultAsync(cancellationToken);
 
-            await InventoryCostProjector.AbsorbAsync(dbContext, reversal, unitCost, currency ?? "JOD", cancellationToken);
+            currency ??= await InventoryCostProjector.BaseCurrencyAsync(dbContext, cancellationToken);
+            await InventoryCostProjector.AbsorbAsync(dbContext, reversal, unitCost, currency, cancellationToken);
         }
         else
         {

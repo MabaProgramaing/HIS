@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -13,10 +13,10 @@ import {
   AdmissionSource,
   AdmissionTransfer,
   AdmissionType,
-  AvailableBed,
   DISCHARGE_DISPOSITION_OPTIONS,
 } from '../../adt/adt.models';
 import { AdtService } from '../../adt/adt.service';
+import { BedPickerComponent } from '../../adt/bed-picker.component';
 import { ClinicalOrderService } from '../../clinical-orders/clinical-order.service';
 import { ConsultationService } from '../../consultations/consultation.service';
 import { LaboratoryResultService } from '../../laboratory-results/laboratory-result.service';
@@ -58,6 +58,7 @@ interface ReadinessItem {
     SectionCardComponent,
     StatusBadgeComponent,
     EmptyStateComponent,
+    BedPickerComponent,
   ],
   template: `
     <div class="admissions-tab">
@@ -95,17 +96,7 @@ interface ReadinessItem {
               <p class="admissions-tab__transfer-from">
                 From <strong>{{ admission.wardNameEn }} · {{ admission.roomCode }} · {{ admission.bedCode }}</strong> to:
               </p>
-              <label class="admissions-tab__field" for="admissions-tab-to-bed">
-                {{ 'emr.s.destinationBed' | translate }}
-                <p-select
-                  inputId="admissions-tab-to-bed"
-                  formControlName="toBedId"
-                  [options]="bedOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'emr.s.selectAnAvailableBed' | translate"
-                />
-              </label>
+              <his-emr-bed-picker idPrefix="admissions-tab-to-bed" (bedChange)="transferForm.controls.toBedId.setValue($event?.bedId ?? null)" />
               <his-emr-clinical-lookup
                 [source]="transferReasonSource"
                 [label]="'emr.s.transferReason' | translate"
@@ -208,25 +199,15 @@ interface ReadinessItem {
             <form class="admissions-tab__inline-form" [formGroup]="admitForm" (ngSubmit)="admit()">
               <label class="admissions-tab__field" for="admissions-tab-type">
                 {{ 'emr.s.admissionType' | translate }}
-                <p-select inputId="admissions-tab-type" formControlName="admissionType" [options]="typeOptions" />
+                <p-select inputId="admissions-tab-type" formControlName="admissionType" [options]="typeOptions()" optionLabel="label" optionValue="value" />
               </label>
 
               <label class="admissions-tab__field" for="admissions-tab-source">
                 {{ 'emr.s.source' | translate }}
-                <p-select inputId="admissions-tab-source" formControlName="source" [options]="sourceOptions" />
+                <p-select inputId="admissions-tab-source" formControlName="source" [options]="sourceOptions()" optionLabel="label" optionValue="value" />
               </label>
 
-              <label class="admissions-tab__field" for="admissions-tab-bed">
-                {{ 'emr.s.bed' | translate }}
-                <p-select
-                  inputId="admissions-tab-bed"
-                  formControlName="bedId"
-                  [options]="bedOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'emr.s.selectAnAvailableBed' | translate"
-                />
-              </label>
+              <his-emr-bed-picker idPrefix="admissions-tab-bed" (bedChange)="admitForm.controls.bedId.setValue($event?.bedId ?? null)" />
 
               <his-emr-clinical-lookup
                 [source]="diagnosisSource"
@@ -289,10 +270,10 @@ export class AdmissionsTabComponent implements OnInit {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly admissions = signal<Admission[]>([]);
   protected readonly transfers = signal<AdmissionTransfer[]>([]);
-  protected readonly availableBeds = signal<AvailableBed[]>([]);
   protected readonly loading = signal(false);
   protected readonly loadingReadiness = signal(false);
   protected readonly acting = signal(false);
@@ -310,8 +291,14 @@ export class AdmissionsTabComponent implements OnInit {
 
   protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:adt:write'));
 
-  protected readonly typeOptions = ADMISSION_TYPE_OPTIONS;
-  protected readonly sourceOptions = ADMISSION_SOURCE_OPTIONS;
+  protected readonly typeOptions = computed(() => {
+    this.translate.currentLang();
+    return ADMISSION_TYPE_OPTIONS.map((value) => ({ value, label: this.translate.instant(`emr.s.admissionType${value}`) }));
+  });
+  protected readonly sourceOptions = computed(() => {
+    this.translate.currentLang();
+    return ADMISSION_SOURCE_OPTIONS.map((value) => ({ value, label: this.translate.instant(`emr.s.admissionSource${value}`) }));
+  });
   protected readonly dispositionOptions = DISCHARGE_DISPOSITION_OPTIONS;
 
   protected readonly diagnosisSource: ClinicalLookupSource = { kind: 'diagnoses' };
@@ -362,13 +349,6 @@ export class AdmissionsTabComponent implements OnInit {
     return blocking.length === 0 ? null : blocking.map((item) => item.detail.toLowerCase()).join('; ');
   });
 
-  protected readonly bedOptions = computed(() =>
-    this.availableBeds().map((bed) => ({
-      label: `${bed.wardNameEn} / ${bed.roomCode} / ${bed.bedCode}`,
-      value: bed.bedId,
-    })),
-  );
-
   protected readonly admitForm = this.formBuilder.nonNullable.group({
     admissionType: ['Emergency' as AdmissionType, Validators.required],
     source: ['EmergencyDepartment' as AdmissionSource, Validators.required],
@@ -402,7 +382,6 @@ export class AdmissionsTabComponent implements OnInit {
     this.showDischargeForm.set(false);
     this.showCancelForm.set(false);
     this.showPlanForm.set(false);
-    this.loadBeds();
   }
 
   protected togglePlanForm(): void {
@@ -575,10 +554,6 @@ export class AdmissionsTabComponent implements OnInit {
     });
   }
 
-  private loadBeds(): void {
-    this.adtService.listAvailableBeds().subscribe((beds) => this.availableBeds.set(beds));
-  }
-
   private loadReadiness(): void {
     this.loadingReadiness.set(true);
 
@@ -628,7 +603,6 @@ export class AdmissionsTabComponent implements OnInit {
           this.loadReadiness();
         } else {
           this.transfers.set([]);
-          this.loadBeds();
         }
       },
       error: () => {

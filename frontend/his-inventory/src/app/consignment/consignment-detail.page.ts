@@ -7,6 +7,7 @@ import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
+import { CURRENCY_OPTIONS, DEFAULT_CURRENCY } from '../shared/currencies';
 import { TableModule } from 'primeng/table';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
@@ -180,7 +181,7 @@ const STATUS_SEVERITY: Record<ConsignmentAgreementStatus, TagSeverity> = {
                 </label>
                 <label class="inventory-field" for="consignment-line-currency">
                   {{ 'consignment.currency' | translate }}
-                  <input id="consignment-line-currency" pInputText formControlName="currencyCode" />
+                  <p-select inputId="consignment-line-currency" formControlName="currencyCode" [options]="currencyOptions" optionLabel="label" optionValue="value" appendTo="body" />
                 </label>
                 <label class="inventory-field" for="consignment-line-reorder">
                   {{ 'consignment.reorderPoint' | translate }}
@@ -213,6 +214,8 @@ const STATUS_SEVERITY: Record<ConsignmentAgreementStatus, TagSeverity> = {
   styleUrl: './consignment-detail.page.scss',
 })
 export class ConsignmentDetailPage {
+  protected readonly currencyOptions = CURRENCY_OPTIONS;
+
   private readonly consignmentService = inject(ConsignmentService);
   private readonly itemService = inject(ItemService);
   private readonly toastService = inject(ToastService);
@@ -229,7 +232,7 @@ export class ConsignmentDetailPage {
   protected readonly lineForm = this.formBuilder.nonNullable.group({
     itemId: ['', [Validators.required]],
     unitPrice: [0 as number | null, [Validators.required, Validators.min(0)]],
-    currencyCode: ['JOD', [Validators.required, Validators.maxLength(3)]],
+    currencyCode: [DEFAULT_CURRENCY, [Validators.required, Validators.maxLength(3)]],
     reorderPoint: [null as number | null],
     targetQuantity: [null as number | null],
   });
@@ -278,7 +281,7 @@ export class ConsignmentDetailPage {
           this.lineForm.reset({
             itemId: '',
             unitPrice: 0,
-            currencyCode: 'JOD',
+            currencyCode: DEFAULT_CURRENCY,
             reorderPoint: null,
             targetQuantity: null,
           });

@@ -207,6 +207,48 @@
           </label>
         </form>
 
+        <div class="new-visit__stay">
+          <div class="new-visit__field">
+            <span class="new-visit__label" id="new-visit-stay">{{ 'emr.s.stayInHospital' | translate }} *</span>
+            <div class="new-visit__toggle" role="group" aria-labelledby="new-visit-stay">
+              <button type="button" [class.new-visit__toggle--on]="!stay()" [attr.aria-pressed]="!stay()" (click)="setStay(false)">
+                {{ 'emr.s.no' | translate }}
+              </button>
+              <button
+                type="button"
+                [class.new-visit__toggle--on]="stay()"
+                [attr.aria-pressed]="stay()"
+                [disabled]="!canAdmit()"
+                (click)="setStay(true)"
+              >
+                {{ 'emr.s.yes' | translate }}
+              </button>
+            </div>
+            <p class="new-visit__meta">
+              {{ (canAdmit() ? 'emr.s.stayInHospitalHint' : 'emr.s.noAdtPermission') | translate }}
+            </p>
+          </div>
+
+          @if (stay()) {
+            <div class="new-visit__grid new-visit__grid--two">
+              <label class="new-visit__field" for="new-visit-admission-type">
+                <span class="new-visit__label">{{ 'emr.s.admissionType' | translate }} *</span>
+                <p-select
+                  inputId="new-visit-admission-type"
+                  [options]="admissionTypeOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  [ngModel]="admissionType()"
+                  (ngModelChange)="admissionType.set($event)"
+                  appendTo="body"
+                  fluid
+                />
+              </label>
+            </div>
+            <his-emr-bed-picker idPrefix="new-visit-bed" (bedChange)="bed.set($event)" />
+          }
+        </div>
+
       </section>
 
       <!-- 3. Injury details -->
