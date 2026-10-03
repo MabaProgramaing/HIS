@@ -22,7 +22,6 @@ import { PharmacyLocation } from '../locations/location.models';
 import { LocationService } from '../locations/location.service';
 import { PharmacyLookupComponent } from '../shared/pharmacy-lookup.component';
 import { PharmacyLookupItem } from '../shared/pharmacy-reference.service';
-import { NotifyIndicatorComponent } from '../shared/notify-indicator.component';
 import { ReviewDispenseHistoryComponent } from './review-dispense-history.component';
 import { ReviewPatientContextComponent } from './review-patient-context.component';
 import { ReviewReturnsHistoryComponent } from './review-returns-history.component';
@@ -125,7 +124,6 @@ interface IssueRow {
     ReactiveFormsModule,
     RouterLink,
     PharmacyNavComponent,
-    NotifyIndicatorComponent,
     ReviewDispenseHistoryComponent,
     ReviewPatientContextComponent,
     ReviewReturnsHistoryComponent,

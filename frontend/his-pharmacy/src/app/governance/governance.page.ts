@@ -233,7 +233,7 @@ export class PharmacyGovernancePage {
   protected readonly error = signal<string | null>(null);
 
   protected verdicts: Record<string, BreakGlassReviewOutcome | null> = {};
-  protected notes: Record<string, string> = {};
+  protected notes: Partial<Record<string, string>> = {};
 
   protected readonly canReview = computed(() => this.permissions.hasPermission('pharmacy:break-glass:review'));
 

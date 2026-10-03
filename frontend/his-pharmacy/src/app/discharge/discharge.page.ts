@@ -204,7 +204,7 @@ export class DischargePage {
   protected readonly error = signal<string | null>(null);
   protected readonly unreadyOnly = signal(true);
 
-  protected draftMedication: Record<string, string> = {};
+  protected draftMedication: Partial<Record<string, string>> = {};
   protected draftQuantity: Record<string, number | null> = {};
   protected draftDays: Record<string, number | null> = {};
 
