@@ -529,7 +529,9 @@
     "tooltipReceived": "received",
     "tooltipIssued": "issued",
     "tooltipBalance": "balance",
-    "loadError": "Failed to load item movement analysis."
+    "loadError": "Failed to load item movement analysis.",
+    "period": "Period",
+    "openWorkspace": "Open the item workspace"
   },
   "items": {
     "list": {
@@ -627,15 +629,11 @@
     }
   },
   "navGroup": {
-    "overview": "Overview",
-    "masterData": "Master Data",
-    "procurement": "Procurement",
-    "receivingQuality": "Receiving & Quality",
-    "stockMovement": "Stock Movement",
-    "stockControl": "Stock Control",
-    "analysis": "Analysis",
-    "monitoring": "Monitoring",
-    "settings": "Settings"
+    "catalogue": "What we stock",
+    "buying": "Buying & receiving",
+    "stockOperations": "Stock operations",
+    "audits": "Audits & adjustments",
+    "insights": "Insights & settings"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -1332,7 +1330,9 @@
     "empty": "No unit conversions defined.",
     "addedToast": "Unit conversion added.",
     "removedToast": "Unit conversion removed.",
-    "saveError": "Could not save the unit conversion."
+    "saveError": "Could not save the unit conversion.",
+    "removeConfirmTitle": "Remove this conversion?",
+    "removeConfirmMessage": "Receipts and issues in {{from}} will no longer convert to {{to}} for this item."
   },
   "supplierItems": {
     "title": "Supplier catalog",
@@ -1353,7 +1353,9 @@
     "removeConfirmTitle": "Remove catalog item",
     "removeConfirmMessage": "Remove this item from the supplier catalog?",
     "emptyTitle": "Nothing in this catalogue",
-    "emptySubtitle": "Link items to this supplier to record their part numbers, prices and lead times."
+    "emptySubtitle": "Link items to this supplier to record their part numbers, prices and lead times.",
+    "editTerms": "Edit terms",
+    "savedToast": "Catalog item saved."
   },
   "requisitionStatus": {
     "Draft": "Draft",
@@ -2640,7 +2642,8 @@
       "QrCode": "QR code"
     },
     "deactivateConfirmTitle": "Retire this barcode?",
-    "deactivateConfirmMessage": "\"{{code}}\" will stop resolving at the scanner. The record is kept so past receipts booked against it can still be read."
+    "deactivateConfirmMessage": "\"{{code}}\" will stop resolving at the scanner. The record is kept so past receipts booked against it can still be read.",
+    "deactivate": "Deactivate"
   },
   "coldChain": {
     "subtitle": "Whether the fridge held it, not just whether it arrived cold.",
@@ -2921,7 +2924,8 @@
     "boundToLot": "Lot {{lot}}",
     "boundToSerial": "Serial {{serial}}",
     "bound": "Tag bound.",
-    "bindFailed": "The tag could not be bound."
+    "bindFailed": "The tag could not be bound.",
+    "manageTags": "Manage tags"
   },
   "asns": {
     "subtitle": "What suppliers say is on the way. A notice moves no stock — the goods receipt raised from it does.",
@@ -3148,11 +3152,13 @@
       "openRecalls": "Open recalls"
     },
     "tabs": {
-      "overview": "Overview",
-      "lots": "Lots",
-      "movements": "Movements",
-      "suppliers": "Suppliers",
-      "documents": "Documents"
+      "profile": "Profile",
+      "identification": "Identification",
+      "stock": "Stock & batches",
+      "purchasing": "Purchasing",
+      "history": "History",
+      "lots": "Batches",
+      "documents": "On order"
     },
     "balances": {
       "title": "Stock by warehouse",
@@ -3194,8 +3200,9 @@
       "ok": "OK"
     },
     "movements": {
-      "analysis": "Open movement analysis",
-      "empty": "No movements in your scope."
+      "analysis": "Movement analysis",
+      "empty": "No movements in your scope.",
+      "recent": "Recent movements"
     },
     "suppliers": {
       "supplier": "Supplier",
@@ -3204,7 +3211,8 @@
       "lastReceiptCost": "Last receipt cost",
       "preferred": "Preferred",
       "catalog": "Catalogue",
-      "empty": "No supplier lists this item."
+      "empty": "No supplier lists this item.",
+      "title": "Suppliers"
     },
     "documents": {
       "kind": "Kind",

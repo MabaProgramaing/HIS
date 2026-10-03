@@ -1,6 +1,6 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   AvailabilityPanelComponent,
   LocalizedNamePipe,
@@ -14,16 +14,53 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
-import { TabsModule } from 'primeng/tabs';
+import {
+  InventoryWorkspaceComponent,
+  InventoryWorkspaceTabDirective,
+  WorkspaceTab,
+  parseWorkspaceTab,
+} from '../shared/inventory-workspace.component';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { ItemMovementAnalysisComponent } from '../item-movement-analysis/item-movement-analysis.component';
+import { ItemIdentificationTabComponent } from './tabs/item-identification-tab.component';
+import { ItemProfileTabComponent } from './tabs/item-profile-tab.component';
+import { ItemPurchasingTabComponent } from './tabs/item-purchasing-tab.component';
 import { Item360, Item360Cover, Item360Lot, Item360Movement, StockCoverStatus } from './item.models';
 import { ItemService } from './item.service';
 import { PharmacyAvailabilityService, PharmacyItemAvailability } from './pharmacy-availability.service';
 
-export type Item360Tab = 'overview' | 'lots' | 'movements' | 'suppliers' | 'documents';
+export type Item360Tab = 'profile' | 'identification' | 'stock' | 'purchasing' | 'history';
 
-export const ITEM_360_TABS: readonly Item360Tab[] = ['overview', 'lots', 'movements', 'suppliers', 'documents'];
+export const ITEM_360_TABS: readonly Item360Tab[] = [
+  'profile',
+  'identification',
+  'stock',
+  'purchasing',
+  'history',
+];
+
+/**
+ * What a tab used to be called, for links written before it grew.
+ *
+ * `movements` became `history` when the movement analysis joined the timeline on it, and
+ * `suppliers` became `purchasing` when the reorder point, the pack size, the unit conversions and
+ * the par levels joined the supplier list. Old `?tab=` links are out in bookmarks, in pasted
+ * handover notes and in the two reports that deep-link here, and silently dropping them to the
+ * default tab is the kind of breakage nobody reports.
+ */
+const ITEM_360_TAB_ALIASES: Readonly<Record<string, Item360Tab>> = {
+  movements: 'history',
+  suppliers: 'purchasing',
+  overview: 'stock',
+  lots: 'stock',
+  documents: 'purchasing',
+};
+
+/** Resolves an alias to the tab it became, leaving anything else for `parseWorkspaceTab` to judge. */
+export function resolveTabAlias(value: string | null): string | null {
+  return value === null ? null : ITEM_360_TAB_ALIASES[value] ?? value;
+}
 
 /** Days of cover read against the supplier's lead time: the same judgement the replenishment page makes. */
 export function coverTone(status: StockCoverStatus): StatTileTone {
@@ -62,10 +99,21 @@ export function movementLabelKey(type: string): string {
   return MOVEMENT_LABEL_KEY[type] ?? type;
 }
 
-/** The tab from a `?tab=` value, defaulting to the overview for anything unknown. */
+/** The tab from a `?tab=` value, defaulting to the stock view for anything unknown. */
 export function parseTab(value: string | null): Item360Tab {
-  return ITEM_360_TABS.includes(value as Item360Tab) ? (value as Item360Tab) : 'overview';
+  return parseWorkspaceTab(resolveTabAlias(value), ITEM_360_TABS, 'stock');
 }
+
+/**
+ * The five tabs as the workspace shell wants them. No per-tab permission yet: everything here is
+ * covered by the `inventory:items:read` the route already guards. The Identification tab added
+ * later carries `inventory:barcodes:read` / `inventory:rfid:read`, which is where the shell's
+ * per-tab gating starts earning its keep.
+ */
+export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.map((key) => ({
+  key,
+  labelKey: `item360.tabs.${key}`,
+}));
 
 /**
  * Item 360 (HIS-064): one page with everything about an item -- balances by warehouse and status,
@@ -89,7 +137,12 @@ export function parseTab(value: string | null): Item360Tab {
     TimelineComponent,
     ButtonModule,
     TableModule,
-    TabsModule,
+    InventoryWorkspaceComponent,
+    InventoryWorkspaceTabDirective,
+    ItemIdentificationTabComponent,
+    ItemMovementAnalysisComponent,
+    ItemProfileTabComponent,
+    ItemPurchasingTabComponent,
     TagModule,
     TranslatePipe,
   ],
@@ -107,7 +160,12 @@ export function parseTab(value: string | null): Item360Tab {
           </div>
         } @else if (data(); as data) {
           <!-- Sticky: the identity, the figures and the actions stay while the tabs scroll. -->
-          <header class="item-360__header">
+          <his-inventory-workspace
+            [tabs]="workspaceTabs"
+            [activeTab]="tab()"
+            (activeTabChange)="onTabChange($event)"
+          >
+            <header class="item-360__header" workspace-header>
             <div class="item-360__identity">
               <p class="item-360__breadcrumb">
                 <a routerLink="/items">{{ 'nav.items' | translate }}</a>
@@ -159,21 +217,28 @@ export function parseTab(value: string | null): Item360Tab {
               <gl-stat-tile [label]="'item360.tiles.onHand' | translate" [count]="data.summary.totalOnHand" icon="pi-box" tone="primary" [hint]="data.summary.warehouseCount + ' ' + ('item360.tiles.warehouses' | translate)" />
               <gl-stat-tile [label]="'item360.tiles.available' | translate" [count]="data.summary.availableOnHand" icon="pi-check-circle" tone="success" />
               <gl-stat-tile [label]="'item360.tiles.quarantined' | translate" [count]="data.summary.quarantinedOnHand" icon="pi-lock" tone="warning" />
-              <gl-stat-tile [label]="'item360.tiles.expiringLots' | translate: { days: expiringWithinDays }" [count]="data.summary.expiringSoonLotCount" icon="pi-clock" tone="warning" (click)="selectTab('lots')" />
-              <gl-stat-tile [label]="'item360.tiles.openDocuments' | translate" [count]="data.summary.openDocumentCount" icon="pi-file" tone="primary" (click)="selectTab('documents')" />
+              <gl-stat-tile [label]="'item360.tiles.expiringLots' | translate: { days: expiringWithinDays }" [count]="data.summary.expiringSoonLotCount" icon="pi-clock" tone="warning" (click)="selectTab('stock')" />
+              <gl-stat-tile [label]="'item360.tiles.openDocuments' | translate" [count]="data.summary.openDocumentCount" icon="pi-file" tone="primary" (click)="selectTab('purchasing')" />
               <gl-stat-tile [label]="'item360.tiles.openRecalls' | translate" [count]="data.summary.openRecallCount" icon="pi-megaphone" tone="danger" route="/recalls" [queryParams]="{ status: 'Active' }" />
             </div>
-          </header>
+            </header>
+              <!-- Profile: the item's own facts, editable a section at a time. -->
+              <ng-template hisInventoryWorkspaceTab="profile">
+                <his-inventory-item-profile-tab [itemRecord]="data.item" (saved)="load()" />
+              </ng-template>
 
-          <p-tabs [value]="tab()" (valueChange)="onTabChange($event)">
-            <p-tablist>
-              @for (t of tabs; track t) {
-                <p-tab [value]="t">{{ 'item360.tabs.' + t | translate }}</p-tab>
-              }
-            </p-tablist>
-            <p-tabpanels>
+              <!-- Identification: what a scanner sees -- global identifiers, barcodes, RFID tags. -->
+              <ng-template hisInventoryWorkspaceTab="identification">
+                <his-inventory-item-identification-tab [itemRecord]="data.item" (saved)="load()" />
+              </ng-template>
+
               <!-- Overview: balances by warehouse/location/status, and cover against par per warehouse. -->
-              <p-tabpanel value="overview">
+              <!--
+                Stock & batches: where the stock is, how long it covers, and which lots make it up.
+                One tab because the second question is always asked of the first -- "1,240 on hand"
+                is only actionable once you know three lots of it expire next month.
+              -->
+              <ng-template hisInventoryWorkspaceTab="stock">
                 <div class="item-360__two-up">
                   <section class="item-360__panel" aria-labelledby="item-360-balances">
                     <h2 class="inventory-section-title" id="item-360-balances">{{ 'item360.balances.title' | translate }}</h2>
@@ -256,6 +321,43 @@ export function parseTab(value: string | null): Item360Tab {
                   </section>
                 }
 
+                <section class="item-360__panel" aria-labelledby="item-360-lots">
+                  <h2 class="inventory-section-title" id="item-360-lots">{{ 'item360.tabs.lots' | translate }}</h2>
+                  @if (data.lots.length) {
+                    <p-table [value]="data.lots" styleClass="inventory-table">
+                      <ng-template #header>
+                        <tr>
+                          <th>{{ 'item360.lots.number' | translate }}</th>
+                          <th>{{ 'item360.lots.expiry' | translate }}</th>
+                          <th class="item-360__num">{{ 'item360.lots.onHand' | translate }}</th>
+                          <th>{{ 'item360.lots.warehouses' | translate }}</th>
+                          <th>{{ 'common.status' | translate }}</th>
+                        </tr>
+                      </ng-template>
+                      <ng-template #body let-lot>
+                        <tr [class.item-360__row--highlight]="lot.lotNumber === highlightLot()">
+                          <td class="item-360__code">{{ lot.lotNumber }}</td>
+                          <td>
+                            @if (lot.expiryDate) {
+                              {{ lot.expiryDate | date: 'mediumDate' }}
+                              <span class="item-360__muted">({{ lot.daysUntilExpiry }} {{ 'item360.cover.days' | translate }})</span>
+                            } @else {
+                              —
+                            }
+                          </td>
+                          <td class="item-360__num">{{ lot.quantityOnHand | number: '1.0-4' }}</td>
+                          <td>{{ lot.warehouseCount }}</td>
+                          <td>
+                            <p-tag [severity]="lotTone(lot)" [value]="lotLabel(lot) | translate" />
+                          </td>
+                        </tr>
+                      </ng-template>
+                    </p-table>
+                  } @else {
+                    <p class="item-360__muted">{{ 'item360.lots.empty' | translate }}</p>
+                  }
+                </section>
+
                 @if (data.recalls.length) {
                   <section class="item-360__panel item-360__panel--recall" aria-labelledby="item-360-recalls">
                     <h2 class="inventory-section-title" id="item-360-recalls">{{ 'item360.recalls.title' | translate }}</h2>
@@ -271,136 +373,83 @@ export function parseTab(value: string | null): Item360Tab {
                     </ul>
                   </section>
                 }
-              </p-tabpanel>
+              </ng-template>
 
-              <p-tabpanel value="lots">
-                @if (data.lots.length) {
-                  <p-table [value]="data.lots" styleClass="inventory-table">
-                    <ng-template #header>
-                      <tr>
-                        <th>{{ 'item360.lots.number' | translate }}</th>
-                        <th>{{ 'item360.lots.expiry' | translate }}</th>
-                        <th class="item-360__num">{{ 'item360.lots.onHand' | translate }}</th>
-                        <th>{{ 'item360.lots.warehouses' | translate }}</th>
-                        <th>{{ 'common.status' | translate }}</th>
-                      </tr>
-                    </ng-template>
-                    <ng-template #body let-lot>
-                      <tr [class.item-360__row--highlight]="lot.lotNumber === highlightLot()">
-                        <td class="item-360__code">{{ lot.lotNumber }}</td>
-                        <td>
-                          @if (lot.expiryDate) {
-                            {{ lot.expiryDate | date: 'mediumDate' }}
-                            <span class="item-360__muted">({{ lot.daysUntilExpiry }} {{ 'item360.cover.days' | translate }})</span>
-                          } @else {
-                            —
-                          }
-                        </td>
-                        <td class="item-360__num">{{ lot.quantityOnHand | number: '1.0-4' }}</td>
-                        <td>{{ lot.warehouseCount }}</td>
-                        <td>
-                          <p-tag [severity]="lotTone(lot)" [value]="lotLabel(lot) | translate" />
-                        </td>
-                      </tr>
-                    </ng-template>
-                  </p-table>
-                } @else {
-                  <p class="item-360__muted">{{ 'item360.lots.empty' | translate }}</p>
-                }
-              </p-tabpanel>
+              <!--
+                History: what happened recently, then the rate it happened at. The timeline is the
+                last 50 movements from the /360 payload the page already holds; the analysis below it
+                is a second read, so it only happens once this tab has been opened.
+              -->
+              <ng-template hisInventoryWorkspaceTab="history">
+                <section class="item-360__panel" aria-labelledby="item-360-recent-movements">
+                  <h2 class="inventory-section-title" id="item-360-recent-movements">
+                    {{ 'item360.movements.recent' | translate }}
+                  </h2>
+                  @if (data.movements.length) {
+                    <gl-timeline [entries]="movementEntries()" [ariaLabel]="'item360.movements.recent' | translate" />
+                  } @else {
+                    <p class="item-360__muted">{{ 'item360.movements.empty' | translate }}</p>
+                  }
+                </section>
 
-              <p-tabpanel value="movements">
-                @if (data.movements.length) {
-                  <gl-timeline [entries]="movementEntries()" [ariaLabel]="'item360.tabs.movements' | translate" />
-                  <a class="item-360__link" [routerLink]="['/items', data.item.id, 'movement-analysis']">{{ 'item360.movements.analysis' | translate }}</a>
-                } @else {
-                  <p class="item-360__muted">{{ 'item360.movements.empty' | translate }}</p>
+                @if (can('inventory:reports:read')) {
+                  <section class="item-360__panel" aria-labelledby="item-360-movement-analysis">
+                    <h2 class="inventory-section-title" id="item-360-movement-analysis">
+                      {{ 'item360.movements.analysis' | translate }}
+                    </h2>
+                    <his-inventory-item-movement-analysis [itemId]="data.item.id" />
+                  </section>
                 }
-              </p-tabpanel>
+              </ng-template>
 
-              <p-tabpanel value="suppliers">
-                @if (data.suppliers.length) {
-                  <p-table [value]="data.suppliers" styleClass="inventory-table">
-                    <ng-template #header>
-                      <tr>
-                        <th>{{ 'item360.suppliers.supplier' | translate }}</th>
-                        <th>{{ 'item360.suppliers.leadTime' | translate }}</th>
-                        <th class="item-360__num">{{ 'item360.suppliers.catalogPrice' | translate }}</th>
-                        <th class="item-360__num">{{ 'item360.suppliers.lastReceiptCost' | translate }}</th>
-                        <th></th>
-                      </tr>
-                    </ng-template>
-                    <ng-template #body let-s>
-                      <tr>
-                        <td>
-                          {{ s.supplierCode }} <span class="item-360__muted">{{ s.supplierName }}</span>
-                          @if (s.isPreferred) {
-                            <p-tag severity="info" [value]="'item360.suppliers.preferred' | translate" />
-                          }
-                        </td>
-                        <td>{{ s.leadTimeDays !== null ? s.leadTimeDays + ' ' + ('item360.cover.days' | translate) : '—' }}</td>
-                        <td class="item-360__num">
-                          @if (s.lastPrice !== null) {
-                            {{ s.lastPrice | number: '1.2-4' }} {{ s.currency }}
-                            <span class="item-360__muted">{{ s.lastPriceEffectiveDate | date: 'mediumDate' }}</span>
-                          } @else {
-                            —
-                          }
-                        </td>
-                        <td class="item-360__num">
-                          @if (s.lastReceiptUnitCost !== null) {
-                            {{ s.lastReceiptUnitCost | number: '1.2-4' }}
-                            <span class="item-360__muted">{{ s.lastReceiptAt | date: 'mediumDate' }}</span>
-                          } @else {
-                            —
-                          }
-                        </td>
-                        <td>
-                          @if (can('inventory:purchase-orders:write')) {
-                            <p-button size="small" [text]="true" icon="pi pi-shopping-cart" [label]="'item360.actions.order' | translate" [routerLink]="['/purchase-orders/new']" [queryParams]="prefillFor(s.supplierId)" />
-                          }
-                          <p-button size="small" [text]="true" icon="pi pi-book" [label]="'item360.suppliers.catalog' | translate" [routerLink]="['/suppliers', s.supplierId, 'catalog']" />
-                        </td>
-                      </tr>
-                    </ng-template>
-                  </p-table>
-                } @else {
-                  <p class="item-360__muted">{{ 'item360.suppliers.empty' | translate }}</p>
-                }
-              </p-tabpanel>
+              <!--
+                Purchasing: the item's own reorder point and pack size, the units it converts
+                between, and who sells it. The supplier rows come from the /360 payload the page
+                already holds; the conversions are the tab's own lazy read.
+              -->
+              <ng-template hisInventoryWorkspaceTab="purchasing">
+                <his-inventory-item-purchasing-tab
+                  [itemRecord]="data.item"
+                  [suppliers]="data.suppliers"
+                  [orderParams]="prefill()"
+                  (saved)="load()"
+                />
 
-              <p-tabpanel value="documents">
-                @if (data.openDocuments.length) {
-                  <p-table [value]="data.openDocuments" styleClass="inventory-table">
-                    <ng-template #header>
-                      <tr>
-                        <th>{{ 'item360.documents.kind' | translate }}</th>
-                        <th>{{ 'item360.documents.number' | translate }}</th>
-                        <th>{{ 'common.status' | translate }}</th>
-                        <th>{{ 'item360.balances.warehouse' | translate }}</th>
-                        <th class="item-360__num">{{ 'item360.documents.quantity' | translate }}</th>
-                        <th class="item-360__num">{{ 'item360.documents.outstanding' | translate }}</th>
-                        <th>{{ 'item360.documents.expected' | translate }}</th>
-                      </tr>
-                    </ng-template>
-                    <ng-template #body let-d>
-                      <tr>
-                        <td>{{ 'item360.documents.kinds.' + d.kind | translate }}</td>
-                        <td><a class="item-360__link" [routerLink]="toAppRoute(d.route)">{{ d.number }}</a></td>
-                        <td><p-tag severity="info" [value]="d.status" /></td>
-                        <td>{{ d.warehouseCode }}</td>
-                        <td class="item-360__num">{{ d.quantity | number: '1.0-4' }}</td>
-                        <td class="item-360__num">{{ d.outstanding | number: '1.0-4' }}</td>
-                        <td>{{ d.expectedDate ? (d.expectedDate | date: 'mediumDate') : '—' }}</td>
-                      </tr>
-                    </ng-template>
-                  </p-table>
-                } @else {
-                  <p class="item-360__muted">{{ 'item360.documents.empty' | translate }}</p>
-                }
-              </p-tabpanel>
-            </p-tabpanels>
-          </p-tabs>
+                <section class="item-360__panel" aria-labelledby="item-360-documents">
+                  <h2 class="inventory-section-title" id="item-360-documents">
+                    {{ 'item360.tabs.documents' | translate }}
+                  </h2>
+                  @if (data.openDocuments.length) {
+                    <p-table [value]="data.openDocuments" styleClass="inventory-table">
+                      <ng-template #header>
+                        <tr>
+                          <th>{{ 'item360.documents.kind' | translate }}</th>
+                          <th>{{ 'item360.documents.number' | translate }}</th>
+                          <th>{{ 'common.status' | translate }}</th>
+                          <th>{{ 'item360.balances.warehouse' | translate }}</th>
+                          <th class="item-360__num">{{ 'item360.documents.quantity' | translate }}</th>
+                          <th class="item-360__num">{{ 'item360.documents.outstanding' | translate }}</th>
+                          <th>{{ 'item360.documents.expected' | translate }}</th>
+                        </tr>
+                      </ng-template>
+                      <ng-template #body let-d>
+                        <tr>
+                          <td>{{ 'item360.documents.kinds.' + d.kind | translate }}</td>
+                          <td><a class="item-360__link" [routerLink]="toAppRoute(d.route)">{{ d.number }}</a></td>
+                          <td><p-tag severity="info" [value]="d.status" /></td>
+                          <td>{{ d.warehouseCode }}</td>
+                          <td class="item-360__num">{{ d.quantity | number: '1.0-4' }}</td>
+                          <td class="item-360__num">{{ d.outstanding | number: '1.0-4' }}</td>
+                          <td>{{ d.expectedDate ? (d.expectedDate | date: 'mediumDate') : '—' }}</td>
+                        </tr>
+                      </ng-template>
+                    </p-table>
+                  } @else {
+                    <p class="item-360__muted">{{ 'item360.documents.empty' | translate }}</p>
+                  }
+                </section>
+              </ng-template>
+          </his-inventory-workspace>
         }
       </div>
     </his-inventory-page>
@@ -409,7 +458,6 @@ export function parseTab(value: string | null): Item360Tab {
 })
 export class Item360Page {
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   private readonly itemService = inject(ItemService);
   private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
@@ -418,13 +466,13 @@ export class Item360Page {
   /** Null until the pharmacy answered (or the item is not a drug / the user may not see pharmacy stock). */
   protected readonly pharmacyAvailability = signal<PharmacyItemAvailability[] | null>(null);
 
-  protected readonly tabs = ITEM_360_TABS;
+  protected readonly workspaceTabs = ITEM_360_WORKSPACE_TABS;
   protected readonly expiringWithinDays = 90;
 
   protected readonly data = signal<Item360 | null>(null);
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
-  protected readonly tab = signal<Item360Tab>('overview');
+  protected readonly tab = signal<Item360Tab>('stock');
   /** A `?lot=` in the URL (a search hit for a lot, HIS-063) opens the lots tab with that row marked. */
   protected readonly highlightLot = signal<string | null>(null);
 
@@ -451,7 +499,15 @@ export class Item360Page {
       this.itemId.set(params.get('id') ?? '');
       const lot = this.route.snapshot.queryParamMap.get('lot');
       this.highlightLot.set(lot);
-      this.tab.set(lot ? 'lots' : parseTab(this.route.snapshot.queryParamMap.get('tab')));
+      // Which tab a bare URL opens is the route's business: `/items/:id` is where someone goes to
+      // work on the item, `/items/:id/360` is where they go to look at its stock. `?tab=` still
+      // wins over both, and a `?lot=` beats everything.
+      const fallback = parseTab((this.route.snapshot.data?.['defaultTab'] as string | undefined) ?? null);
+      this.tab.set(
+        lot
+          ? 'stock'
+          : parseWorkspaceTab(resolveTabAlias(this.route.snapshot.queryParamMap.get('tab')), ITEM_360_TABS, fallback),
+      );
       this.load();
     });
   }
@@ -460,13 +516,17 @@ export class Item360Page {
     return this.permissionService.hasPermission(permission);
   }
 
+  /**
+   * Switches tab. The URL is not written here any more: the workspace shell owns `?tab=`, so that
+   * a tile, a cross-link and the tab strip itself cannot each decide differently -- and so the tab
+   * the page read out of the URL on load is not written straight back.
+   */
   protected selectTab(tab: Item360Tab): void {
     this.tab.set(tab);
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { tab }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   protected onTabChange(value: string | number | undefined): void {
-    this.selectTab(parseTab(String(value ?? 'overview')));
+    this.selectTab(parseTab(String(value ?? 'stock')));
   }
 
   protected coverSeverity(cover: Item360Cover): 'danger' | 'warn' | 'success' | 'secondary' {

@@ -5,7 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../../app/ui.dart';
 import '../home/ess_models.dart';
+import '../overtime/overtime_controller.dart';
+import '../overtime/overtime_page.dart';
 import 'approval_models.dart';
 import 'approvals_controller.dart';
 
@@ -39,7 +42,7 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
       bottomNavigationBar: const AppNavBar(),
       body: pending.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, __) => _Error(
+        error: (error, __) => AppFailure(
           error: error,
           onRetry: () => ref.invalidate(pendingApprovalsProvider(languageTag)),
         ),
@@ -48,7 +51,7 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
           return RefreshIndicator(
             onRefresh: () => ref.refresh(pendingApprovalsProvider(languageTag).future),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+              padding: Shape.listPadding,
               children: [
                 _Filters(
                   selected: _filter,
@@ -59,12 +62,12 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
                   total: all.length,
                   onSelected: (kind) => setState(() => _filter = kind),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: Gap.lg),
                 Text(
                   l10n.approvalsWaiting(rows.length),
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: Gap.md),
                 if (rows.isEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 48),
@@ -81,7 +84,7 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
                     onApprove: () => _decide(approval, approve: true),
                     onReject: () => _reject(approval),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: Gap.md),
                 ],
                 Text(
                   l10n.approvalsTeamOnly,
@@ -204,11 +207,8 @@ class _ApprovalCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+    return AppCard(
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -245,7 +245,7 @@ class _ApprovalCard extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: Gap.md),
             Text(approval.detail, style: theme.textTheme.bodyMedium),
             if (approval.counterpartyName != null)
               Text(
@@ -255,14 +255,14 @@ class _ApprovalCard extends StatelessWidget {
                 style: theme.textTheme.bodyMedium,
               ),
             if (approval.reason?.isNotEmpty ?? false) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: Gap.xs),
               Text(
                 approval.reason!,
                 style: theme.textTheme.bodySmall
                     ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
             ],
-            const SizedBox(height: 12),
+            const SizedBox(height: Gap.md),
             Row(
               children: [
                 Expanded(
@@ -286,24 +286,26 @@ class _ApprovalCard extends StatelessWidget {
             ),
           ],
         ),
-      ),
     );
   }
 
-  /// Three of the four kinds put server-written text in [PendingApproval.headline] -- a leave type,
-  /// an overtime type -- which is Latin and is isolated. A swap puts the wire's enum name there,
-  /// which is translated instead, and the Arabic that comes back must not be isolated: forcing it
-  /// left-to-right would reverse the words of the phrase.
-  String _headline(PendingApproval approval, AppLocalizations l10n) {
-    if (approval.kind != ApprovalKind.shiftSwap) return ltrIsolate(approval.headline);
-
-    return switch (approval.headline) {
-      'Swap' => l10n.swapTypeSwap,
-      'Offer' => l10n.swapTypeOffer,
-      'Pickup' => l10n.swapTypePickup,
-      _ => approval.headline,
-    };
-  }
+  /// A leave type and an attendance adjustment arrive as text somebody typed into reference data,
+  /// which is isolated because it is Latin. A swap and an overtime claim arrive as the wire's enum
+  /// name, which is worded here instead -- and the Arabic that comes back must not be isolated:
+  /// forcing it left-to-right would reverse the words of the phrase.
+  String _headline(PendingApproval approval, AppLocalizations l10n) => switch (approval.kind) {
+        ApprovalKind.shiftSwap => switch (approval.headline) {
+            'Swap' => l10n.swapTypeSwap,
+            'Offer' => l10n.swapTypeOffer,
+            'Pickup' => l10n.swapTypePickup,
+            _ => approval.headline,
+          },
+        ApprovalKind.overtime => switch (OvertimeKind.parse(approval.headline)) {
+            final kind? => kindLabel(kind, l10n),
+            null => ltrIsolate(approval.headline),
+          },
+        _ => ltrIsolate(approval.headline),
+      };
 
   String _waited(AppLocalizations l10n, DateTime requestedAt) {
     final days = DateTime.now().difference(requestedAt).inDays;
@@ -352,27 +354,3 @@ class _ReasonDialogState extends State<_ReasonDialog> {
   }
 }
 
-class _Error extends StatelessWidget {
-  const _Error({required this.error, required this.onRetry});
-
-  final Object error;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final status = error is DioException ? (error as DioException).response?.statusCode : null;
-    final message = status != null
-        ? l10n.loadFailedServer(status)
-        : (error is DioException ? l10n.loadFailedOffline : l10n.loadFailed);
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
-      children: [
-        Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 16),
-        Center(child: OutlinedButton(onPressed: onRetry, child: Text(l10n.retry))),
-      ],
-    );
-  }
-}

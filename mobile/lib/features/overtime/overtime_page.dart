@@ -4,9 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../app/app_nav_bar.dart';
 import '../../app/theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../../app/ui.dart';
 import '../home/ess_models.dart';
 import 'overtime_controller.dart';
 
@@ -23,30 +23,20 @@ class OvertimePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final requests = ref.watch(myOvertimeProvider);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.overtimeTitle)),
-      bottomNavigationBar: const AppNavBar(),
+    return AsyncScreen<List<MyOvertimeRequest>>(
+      title: l10n.overtimeTitle,
+      provider: myOvertimeProvider,
+      emptyWhen: (rows) => rows.isEmpty,
+      emptyMessage: l10n.overtimeNone,
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openForm(context, ref),
         icon: const Icon(Icons.add),
         label: Text(l10n.overtimeNew),
       ),
-      body: requests.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, __) => _Error(error: error, onRetry: () => ref.invalidate(myOvertimeProvider)),
-        data: (rows) => RefreshIndicator(
-          onRefresh: () => ref.refresh(myOvertimeProvider.future),
-          child: rows.isEmpty
-              ? _Empty(message: l10n.overtimeNone)
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-                  itemCount: rows.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) => _RequestCard(request: rows[index]),
-                ),
-        ),
+      builder: (context, rows) => CardList(
+        itemCount: rows.length,
+        itemBuilder: (context, index) => _RequestCard(request: rows[index]),
       ),
     );
   }
@@ -73,13 +63,10 @@ class _RequestCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final language = Localizations.localeOf(context).toString();
-    final (label, ink, fill) = _verdict(request, l10n);
+    final (label, tone) = _verdict(request, l10n);
 
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+    return AppCard(
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -90,17 +77,11 @@ class _RequestCard extends StatelessWidget {
                     style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
-                Chip(
-                  label: Text(label),
-                  visualDensity: VisualDensity.compact,
-                  backgroundColor: fill,
-                  side: BorderSide(color: ink),
-                  labelStyle: theme.textTheme.labelMedium?.copyWith(color: ink),
-                ),
+                StatusChip(label: label, tone: tone),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(westernDigits(formatHours(request.hours)), style: theme.textTheme.bodyMedium),
+            const SizedBox(height: Gap.xs),
+            Text(hoursLabel(request.hours, l10n), style: theme.textTheme.bodyMedium),
             if (request.kind != null)
               Text(
                 kindLabel(request.kind!, l10n),
@@ -110,21 +91,21 @@ class _RequestCard extends StatelessWidget {
             // nothing, and the whole point of this line is that a check happened and changed it.
             if (request.validatedMinutes != null &&
                 request.validatedMinutes != (request.hours * 60).round()) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: Gap.xs),
               Text(
-                westernDigits(l10n.overtimeValidated(formatHours(request.validatedMinutes! / 60))),
+                l10n.overtimeValidated(hoursLabel(request.validatedMinutes! / 60, l10n)),
                 style: theme.textTheme.bodySmall?.copyWith(color: shiftInk),
               ),
             ],
             if (request.reason?.isNotEmpty ?? false) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: Gap.xs),
               Text(
                 request.reason!,
                 style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
             ],
             if (request.isRejected && (request.approvalComments?.isNotEmpty ?? false)) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: Gap.xs),
               Text(
                 request.approvalComments!,
                 style: theme.textTheme.bodySmall?.copyWith(color: unavailableInk),
@@ -132,15 +113,14 @@ class _RequestCard extends StatelessWidget {
             ],
           ],
         ),
-      ),
     );
   }
 
-  (String, Color, Color) _verdict(MyOvertimeRequest request, AppLocalizations l10n) {
-    if (request.isValidated) return (l10n.overtimeStatusValidated, shiftInk, shiftFill);
-    if (request.isApproved) return (l10n.overtimeStatusApproved, shiftInk, shiftFill);
-    if (request.isRejected) return (l10n.overtimeStatusRejected, unavailableInk, unavailableFill);
-    return (l10n.overtimeStatusPending, warningInk, warningFill);
+  (String, StatusTone) _verdict(MyOvertimeRequest request, AppLocalizations l10n) {
+    if (request.isValidated) return (l10n.overtimeStatusValidated, StatusTone.positive);
+    if (request.isApproved) return (l10n.overtimeStatusApproved, StatusTone.positive);
+    if (request.isRejected) return (l10n.overtimeStatusRejected, StatusTone.blocked);
+    return (l10n.overtimeStatusPending, StatusTone.warning);
   }
 }
 
@@ -157,6 +137,13 @@ String kindLabel(OvertimeKind kind, AppLocalizations l10n) => switch (kind) {
 /// reads like a defect, and the second decimal is never anything but zero.
 String formatHours(double hours) =>
     hours == hours.roundToDouble() ? hours.toStringAsFixed(0) : hours.toStringAsFixed(1);
+
+/// The number with its unit on it. A bare "2" under a date says nothing about what two of, and
+/// this card is the one place the hours are the whole content. The count is passed alongside the
+/// text because Arabic needs it to choose between "ساعتان" and "2.5 ساعة" -- a formatted string
+/// cannot be counted.
+String hoursLabel(double hours, AppLocalizations l10n) =>
+    westernDigits(l10n.overtimeHoursCount(hours, formatHours(hours)));
 
 class _RequestForm extends ConsumerStatefulWidget {
   const _RequestForm();
@@ -185,23 +172,10 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     final theme = Theme.of(context);
     final language = Localizations.localeOf(context).toString();
 
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n.overtimeNew,
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 16),
+    return FormSheet(
+      title: l10n.overtimeNew,
+      children: [
+            const SizedBox(height: Gap.lg),
             DropdownButtonFormField<OvertimeKind>(
               initialValue: _draft.kind,
               decoration:
@@ -212,7 +186,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
               ],
               onChanged: (kind) => setState(() => _draft = _draft.withKind(kind)),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: Gap.lg),
             OutlinedButton.icon(
               onPressed: _pickDate,
               icon: const Icon(Icons.today_outlined),
@@ -223,7 +197,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
               ),
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: Gap.lg),
             TextField(
               controller: _hours,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -233,7 +207,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
               decoration:
                   InputDecoration(labelText: l10n.overtimeHours, border: const OutlineInputBorder()),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: Gap.lg),
             TextField(
               controller: _reason,
               maxLines: 3,
@@ -242,10 +216,10 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
                   InputDecoration(labelText: l10n.overtimeReason, border: const OutlineInputBorder()),
             ),
             if (_refusal != null) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: Gap.xs),
               Text(_refusal!, style: theme.textTheme.bodySmall?.copyWith(color: unavailableInk)),
             ],
-            const SizedBox(height: 14),
+            const SizedBox(height: Gap.lg),
             FilledButton(
               onPressed: _draft.isComplete && !_sending ? _submit : null,
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
@@ -253,9 +227,8 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
                   ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
                   : Text(l10n.overtimeSend),
             ),
-          ],
-        ),
-      ),
+         
+      ],
     );
   }
 
@@ -300,41 +273,4 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
   }
 }
 
-class _Empty extends StatelessWidget {
-  const _Empty({required this.message});
 
-  final String message;
-
-  @override
-  Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
-        children: [
-          Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium)
-        ],
-      );
-}
-
-class _Error extends StatelessWidget {
-  const _Error({required this.error, required this.onRetry});
-
-  final Object error;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final status = error is DioException ? (error as DioException).response?.statusCode : null;
-    final message = status != null
-        ? l10n.loadFailedServer(status)
-        : (error is DioException ? l10n.loadFailedOffline : l10n.loadFailed);
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
-      children: [
-        Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 16),
-        Center(child: OutlinedButton(onPressed: onRetry, child: Text(l10n.retry))),
-      ],
-    );
-  }
-}

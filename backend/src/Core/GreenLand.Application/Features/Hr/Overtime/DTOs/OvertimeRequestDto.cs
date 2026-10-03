@@ -16,4 +16,5 @@ public sealed record OvertimeRequestDto(
     string? ApprovalComments,
     DateTimeOffset? ApprovedAt,
     int? ValidatedActualMinutes,
-    DateTimeOffset? ValidatedAt);
+    DateTimeOffset? ValidatedAt,
+    DateTimeOffset CreatedAt);

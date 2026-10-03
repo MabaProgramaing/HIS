@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { ModuleNavComponent, ModuleNavItem } from './module-nav.component';
+import { PageTabsHost } from './page-tabs';
 
 @Component({ template: '' })
 class BlankPage {}
@@ -81,11 +82,15 @@ describe('ModuleNavComponent', () => {
             '/imaging',
             '/reference',
             '/allowances',
+            '/payroll-runs',
+            '/payroll-runs/:id',
+            '/payslips',
           ].map((path) => ({
             path: path.slice(1),
             component: BlankPage,
           })),
         ),
+        PageTabsHost,
       ],
     }).compileComponents();
 
@@ -247,6 +252,63 @@ describe('ModuleNavComponent', () => {
 
     expect(router.url).toBe('/labs');
     expect(searchBox()?.value).toBe('');
+  });
+
+  const PAYROLL: ModuleNavItem = {
+    label: 'Payroll',
+    icon: 'pi-money-bill',
+    routerLink: '/payroll-runs',
+    tabs: [
+      { label: 'Payroll Runs', icon: 'pi-play', routerLink: '/payroll-runs' },
+      { label: 'Payslips', icon: 'pi-receipt', routerLink: '/payslips' },
+    ],
+  };
+
+  function activeLabels(): string[] {
+    return Array.from(fixture.nativeElement.querySelectorAll<HTMLElement>('.gl-module-nav__link--active')).map(
+      (element) => element.textContent?.trim() ?? '',
+    );
+  }
+
+  async function visit(url: string): Promise<void> {
+    await TestBed.inject(Router).navigateByUrl(url);
+    fixture.detectChanges();
+  }
+
+  it('lights a family link on whichever of its pages is open', async () => {
+    await render([...ITEMS, PAYROLL]);
+
+    await visit('/payslips');
+
+    expect(activeLabels()).toEqual(['Payroll']);
+  });
+
+  it('hands the open page its tabs, and none to a page outside the family', async () => {
+    await render([...ITEMS, PAYROLL]);
+    const host = TestBed.inject(PageTabsHost);
+
+    await visit('/payslips');
+    expect(host.tabs().map((tab) => tab.label)).toEqual(['Payroll Runs', 'Payslips']);
+
+    await visit('/labs');
+    expect(host.tabs()).toEqual([]);
+  });
+
+  it('keeps the tabs off a record opened from one of the pages', async () => {
+    await render([...ITEMS, PAYROLL]);
+
+    await visit('/payroll-runs/7');
+
+    expect(TestBed.inject(PageTabsHost).tabs()).toEqual([]);
+    expect(activeLabels()).toEqual(['Payroll']);
+  });
+
+  it('finds a page inside a family by its own name', async () => {
+    await render([...LONG_ITEMS, PAYROLL]);
+
+    await type('payslip');
+
+    expect(linkLabels()).toEqual(['Payslips']);
   });
 
   it('renders a menu with no groups as a plain list', async () => {

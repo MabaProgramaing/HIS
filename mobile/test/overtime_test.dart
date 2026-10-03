@@ -132,4 +132,25 @@ void main() {
       expect(overtimeRefusal(DioException(requestOptions: RequestOptions(path: '/x')), ar), isNull);
     });
   });
+
+  group('the hours on a card', () {
+    final ar = AppLocalizationsAr();
+
+    test('carry their unit, because a bare number under a date says nothing', () {
+      expect(hoursLabel(2.5, ar), '2.5 ساعة');
+    });
+
+    test('are counted the way Arabic counts, not with one plural for everything', () {
+      // The reason the count is passed beside the formatted text: these three differ by grammar,
+      // not by the digits, and a formatted string cannot be counted.
+      expect(hoursLabel(1, ar), 'ساعة واحدة');
+      expect(hoursLabel(2, ar), 'ساعتان');
+      expect(hoursLabel(3, ar), '3 ساعات');
+      expect(hoursLabel(11, ar), '11 ساعة');
+    });
+
+    test('a whole number keeps no trailing zero', () {
+      expect(hoursLabel(8, ar), isNot(contains('8.0')));
+    });
+  });
 }

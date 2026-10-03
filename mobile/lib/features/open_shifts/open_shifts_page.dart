@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../app/app_nav_bar.dart';
-import '../../app/theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../../app/theme.dart';
+import '../../app/ui.dart';
 import '../home/ess_models.dart';
 import 'open_shifts_controller.dart';
 
@@ -22,27 +22,17 @@ class OpenShiftsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final shifts = ref.watch(openShiftsProvider);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.openShiftsTitle)),
-      bottomNavigationBar: const AppNavBar(),
-      body: shifts.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, __) => _Error(error: error, onRetry: () => ref.invalidate(openShiftsProvider)),
-        data: (shifts) => RefreshIndicator(
-          onRefresh: () => ref.refresh(openShiftsProvider.future),
-          child: shifts.isEmpty
-              ? _Empty(message: l10n.openShiftsNone)
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-                  itemCount: shifts.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) => _OpenShiftCard(
-                    shift: shifts[index],
-                    onClaim: () => _claim(context, ref, shifts[index]),
-                  ),
-                ),
+    return AsyncScreen<List<OpenShift>>(
+      title: l10n.openShiftsTitle,
+      provider: openShiftsProvider,
+      emptyWhen: (shifts) => shifts.isEmpty,
+      emptyMessage: l10n.openShiftsNone,
+      builder: (context, shifts) => CardList(
+        itemCount: shifts.length,
+        itemBuilder: (context, index) => _OpenShiftCard(
+          shift: shifts[index],
+          onClaim: () => _claim(context, ref, shifts[index]),
         ),
       ),
     );
@@ -87,11 +77,8 @@ class _OpenShiftCard extends StatelessWidget {
     final theme = Theme.of(context);
     final language = Localizations.localeOf(context).toString();
 
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+    return AppCard(
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -103,23 +90,17 @@ class _OpenShiftCard extends StatelessWidget {
                   ),
                 ),
                 if (shift.claimed)
-                  Chip(
-                    label: Text(l10n.claimPending),
-                    visualDensity: VisualDensity.compact,
-                    backgroundColor: warningFill,
-                    side: const BorderSide(color: warningInk),
-                    labelStyle: theme.textTheme.labelMedium?.copyWith(color: warningInk),
-                  ),
+                  StatusChip(label: l10n.claimPending, tone: StatusTone.warning),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: Gap.xs),
             Text(_shiftLine(shift), style: theme.textTheme.bodyMedium),
             Text(
               ltrIsolate(shift.unitName),
               style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
             if (!shift.claimed) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: Gap.md),
               FilledButton(
                 onPressed: onClaim,
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
@@ -128,7 +109,6 @@ class _OpenShiftCard extends StatelessWidget {
             ],
           ],
         ),
-      ),
     );
   }
 
@@ -170,22 +150,10 @@ class _ClaimSheetState extends State<_ClaimSheet> {
     final theme = Theme.of(context);
     final language = Localizations.localeOf(context).toString();
 
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            l10n.claimTitle,
-            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 6),
+    return FormSheet(
+      title: l10n.claimTitle,
+      children: [
+          const SizedBox(height: Gap.sm),
           Text(
             westernDigits(DateFormat.MMMEd(language).format(widget.shift.entry.date)),
             style: theme.textTheme.bodyLarge,
@@ -194,59 +162,21 @@ class _ClaimSheetState extends State<_ClaimSheet> {
             ltrIsolate(widget.shift.entry.shiftName),
             style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: Gap.lg),
           TextField(
             controller: _note,
             maxLines: 2,
             decoration: InputDecoration(labelText: l10n.claimReason, border: const OutlineInputBorder()),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: Gap.lg),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(_note.text.trim()),
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
             child: Text(l10n.claim),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
-        children: [
-          Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium)
-        ],
-      );
-}
-
-class _Error extends StatelessWidget {
-  const _Error({required this.error, required this.onRetry});
-
-  final Object error;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final status = error is DioException ? (error as DioException).response?.statusCode : null;
-    final message = status != null
-        ? l10n.loadFailedServer(status)
-        : (error is DioException ? l10n.loadFailedOffline : l10n.loadFailed);
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
-      children: [
-        Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 16),
-        Center(child: OutlinedButton(onPressed: onRetry, child: Text(l10n.retry))),
       ],
     );
   }
 }
+
+

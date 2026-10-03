@@ -529,7 +529,9 @@
     "tooltipReceived": "مستلَم",
     "tooltipIssued": "مصروف",
     "tooltipBalance": "الرصيد",
-    "loadError": "فشل تحميل تحليل حركة الصنف."
+    "loadError": "فشل تحميل تحليل حركة الصنف.",
+    "period": "الفترة",
+    "openWorkspace": "فتح مساحة عمل الصنف"
   },
   "items": {
     "list": {
@@ -627,15 +629,11 @@
     }
   },
   "navGroup": {
-    "overview": "نظرة عامة",
-    "masterData": "البيانات المرجعية",
-    "procurement": "المشتريات",
-    "receivingQuality": "الاستلام والجودة",
-    "stockMovement": "حركة المخزون",
-    "stockControl": "ضبط المخزون",
-    "analysis": "التحليل",
-    "monitoring": "المراقبة",
-    "settings": "الإعدادات"
+    "catalogue": "ما نخزنه",
+    "buying": "الشراء والاستلام",
+    "stockOperations": "عمليات المخزون",
+    "audits": "الجرد والتسويات",
+    "insights": "التحليلات والإعدادات"
   },
   "nav": {
     "dashboard": "لوحة التحكم",
@@ -1332,7 +1330,9 @@
     "empty": "لا توجد تحويلات وحدات معرّفة.",
     "addedToast": "تمت إضافة تحويل الوحدة.",
     "removedToast": "تم حذف تحويل الوحدة.",
-    "saveError": "تعذّر حفظ تحويل الوحدة."
+    "saveError": "تعذّر حفظ تحويل الوحدة.",
+    "removeConfirmTitle": "إزالة هذا التحويل؟",
+    "removeConfirmMessage": "لن يتم تحويل الاستلامات والصرف بوحدة {{from}} إلى {{to}} لهذا الصنف بعد الآن."
   },
   "supplierItems": {
     "title": "كتالوج المورّد",
@@ -1353,7 +1353,9 @@
     "removeConfirmTitle": "حذف صنف الكتالوج",
     "removeConfirmMessage": "حذف هذا الصنف من كتالوج المورّد؟",
     "emptyTitle": "لا توجد أصناف في هذا الكتالوج",
-    "emptySubtitle": "اربط الأصناف بهذا المورّد لتسجيل أرقامها وأسعارها ومهل التوريد."
+    "emptySubtitle": "اربط الأصناف بهذا المورّد لتسجيل أرقامها وأسعارها ومهل التوريد.",
+    "editTerms": "تعديل الشروط",
+    "savedToast": "تم حفظ عنصر الكتالوج."
   },
   "requisitionStatus": {
     "Draft": "مسودة",
@@ -2640,7 +2642,8 @@
       "QrCode": "رمز QR"
     },
     "deactivateConfirmTitle": "سحب هذا الرمز من الخدمة؟",
-    "deactivateConfirmMessage": "الرمز \"{{code}}\" لن يعود يُقرأ على الماسح. يبقى السجل محفوظاً ليمكن قراءة الاستلامات السابقة المسجلة عليه."
+    "deactivateConfirmMessage": "الرمز \"{{code}}\" لن يعود يُقرأ على الماسح. يبقى السجل محفوظاً ليمكن قراءة الاستلامات السابقة المسجلة عليه.",
+    "deactivate": "إيقاف"
   },
   "coldChain": {
     "subtitle": "هل حافظت الثلاجة عليه، لا هل وصل بارداً فقط.",
@@ -2921,7 +2924,8 @@
     "boundToLot": "الدفعة {{lot}}",
     "boundToSerial": "الرقم التسلسلي {{serial}}",
     "bound": "تم ربط البطاقة.",
-    "bindFailed": "تعذّر ربط البطاقة."
+    "bindFailed": "تعذّر ربط البطاقة.",
+    "manageTags": "إدارة الوسوم"
   },
   "asns": {
     "subtitle": "ما يُعلن الموردون أنه في الطريق. الإشعار لا يُحرّك المخزون — إيصال الاستلام المُنشأ منه هو الذي يحرّكه.",
@@ -3148,11 +3152,13 @@
       "openRecalls": "استدعاءات مفتوحة"
     },
     "tabs": {
-      "overview": "نظرة عامة",
+      "profile": "الملف",
+      "identification": "التعريف",
+      "stock": "المخزون والدفعات",
+      "purchasing": "الشراء",
+      "history": "السجل",
       "lots": "الدفعات",
-      "movements": "الحركات",
-      "suppliers": "الموردون",
-      "documents": "المستندات"
+      "documents": "قيد الطلب"
     },
     "balances": {
       "title": "المخزون حسب المستودع",
@@ -3194,8 +3200,9 @@
       "ok": "سليمة"
     },
     "movements": {
-      "analysis": "فتح تحليل الحركات",
-      "empty": "لا حركات ضمن نطاقك."
+      "analysis": "تحليل الحركات",
+      "empty": "لا حركات ضمن نطاقك.",
+      "recent": "الحركات الأخيرة"
     },
     "suppliers": {
       "supplier": "المورد",
@@ -3204,7 +3211,8 @@
       "lastReceiptCost": "تكلفة آخر استلام",
       "preferred": "مفضّل",
       "catalog": "الكتالوج",
-      "empty": "لا يدرج أي مورد هذا الصنف."
+      "empty": "لا يدرج أي مورد هذا الصنف.",
+      "title": "الموردون"
     },
     "documents": {
       "kind": "النوع",

@@ -1,12 +1,11 @@
-import '../../app/app_nav_bar.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../app/theme.dart';
 import '../../core/network/api_client.dart';
 import '../../l10n/app_localizations.dart';
+import '../../app/theme.dart';
+import '../../app/ui.dart';
 import '../home/ess_models.dart';
 import 'preference_models.dart';
 
@@ -24,66 +23,21 @@ class TeamPreferencesPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final team = ref.watch(teamPreferencesProvider);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.teamPreferencesTitle)),
-      bottomNavigationBar: const AppNavBar(),
-      body: RefreshIndicator(
-        onRefresh: () => ref.refresh(teamPreferencesProvider.future),
-        child: team.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, __) => _Error(error: error, onRetry: () => ref.invalidate(teamPreferencesProvider)),
-          data: (rows) => rows.isEmpty
-              ? _Empty(message: l10n.teamPreferencesEmpty)
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-                  itemCount: rows.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) => _TeamMemberCard(row: rows[index]),
-                ),
-        ),
+    return AsyncScreen<List<TeamPreferenceRow>>(
+      title: l10n.teamPreferencesTitle,
+      provider: teamPreferencesProvider,
+      emptyWhen: (rows) => rows.isEmpty,
+      emptyMessage: l10n.teamPreferencesEmpty,
+      builder: (context, rows) => CardList(
+        itemCount: rows.length,
+        itemBuilder: (context, index) => _TeamMemberCard(row: rows[index]),
       ),
     );
   }
 }
 
-class _Empty extends StatelessWidget {
-  const _Empty({required this.message});
 
-  final String message;
-
-  @override
-  Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
-        children: [Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium)],
-      );
-}
-
-class _Error extends StatelessWidget {
-  const _Error({required this.error, required this.onRetry});
-
-  final Object error;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final status = error is DioException ? (error as DioException).response?.statusCode : null;
-    final message = status != null
-        ? l10n.loadFailedServer(status)
-        : (error is DioException ? l10n.loadFailedOffline : l10n.loadFailed);
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
-      children: [
-        Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 16),
-        Center(child: OutlinedButton(onPressed: onRetry, child: Text(l10n.retry))),
-      ],
-    );
-  }
-}
 
 class _TeamMemberCard extends StatelessWidget {
   const _TeamMemberCard({required this.row});
@@ -97,11 +51,8 @@ class _TeamMemberCard extends StatelessWidget {
     final language = Localizations.localeOf(context).toString();
     final submitted = row.preferences.isSubmitted;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+    return AppCard(
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -112,17 +63,14 @@ class _TeamMemberCard extends StatelessWidget {
                     style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
-                Chip(
-                  label: Text(submitted ? l10n.preferencesOnFile : l10n.preferencesNotSubmitted),
-                  visualDensity: VisualDensity.compact,
-                  backgroundColor: submitted ? null : warningFill,
-                  side: submitted ? null : const BorderSide(color: warningInk),
-                  labelStyle: submitted ? null : theme.textTheme.labelMedium?.copyWith(color: warningInk),
+                StatusChip(
+                  label: submitted ? l10n.preferencesOnFile : l10n.preferencesNotSubmitted,
+                  tone: submitted ? StatusTone.positive : StatusTone.warning,
                 ),
               ],
             ),
             if (submitted) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: Gap.md),
               if (row.preferences.unavailableDates.isNotEmpty)
                 _Line(
                   label: l10n.unavailableLegend,
@@ -136,7 +84,6 @@ class _TeamMemberCard extends StatelessWidget {
             ],
           ],
         ),
-      ),
     );
   }
 

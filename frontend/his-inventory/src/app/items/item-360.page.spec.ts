@@ -63,6 +63,7 @@ type PageInternals = {
   prefillFor: (supplierId: string) => Record<string, string>;
   toAppRoute: (route: string) => string;
   selectTab: (tab: string) => void;
+  workspaceTabs: readonly { key: string; labelKey: string }[];
   lotLabel: (l: Item360Lot) => string;
 };
 
@@ -76,7 +77,7 @@ describe('Item360Page', () => {
   const service = { get360: jest.fn() };
   const pharmacy = { forItem: jest.fn(), panelLabels: () => ({}), toLots: () => [], toAlternatives: () => [] };
 
-  function create(query: Record<string, string> = {}): PageInternals {
+  function create(query: Record<string, string> = {}, data: Record<string, unknown> = {}): PageInternals {
     TestBed.configureTestingModule({
       imports: [Item360Page],
       providers: [
@@ -87,7 +88,10 @@ describe('Item360Page', () => {
         { provide: PermissionService, useValue: { hasPermission: () => true } },
         {
           provide: ActivatedRoute,
-          useValue: { paramMap: of(convertToParamMap({ id: 'item-1' })), snapshot: { queryParamMap: convertToParamMap(query) } },
+          useValue: {
+            paramMap: of(convertToParamMap({ id: 'item-1' })),
+            snapshot: { queryParamMap: convertToParamMap(query), data },
+          },
         },
       ],
     });
@@ -108,30 +112,78 @@ describe('Item360Page', () => {
 
     expect(service.get360).toHaveBeenCalledWith('item-1', 50, 90);
     expect(page.data()?.item.code).toBe('ITEM-1');
-    expect(page.tab()).toBe('overview');
+    expect(page.tab()).toBe('stock');
     expect(page.prefill()).toEqual({ itemId: 'item-1', warehouseId: 'wh-a' }); // not the quarantine one listed first
     expect(page.prefillFor('sup-1')).toEqual({ itemId: 'item-1', warehouseId: 'wh-a', supplierId: 'sup-1' });
     expect(page.toAppRoute('/inventory/purchase-orders/po1')).toBe('/purchase-orders/po1');
   });
 
-  it('opens the lots tab with the row marked when a lot is in the URL, and honours ?tab=', () => {
+  it('opens the stock tab with the lot marked when one is in the URL, and honours ?tab=', () => {
     const withLot = create({ lot: 'LOT-4471' });
-    expect(withLot.tab()).toBe('lots');
+    expect(withLot.tab()).toBe('stock');
     expect(withLot.highlightLot()).toBe('LOT-4471');
 
     TestBed.resetTestingModule();
-    expect(create({ tab: 'suppliers' }).tab()).toBe('suppliers');
-    expect(parseTab('nonsense')).toBe('overview');
+    expect(create({ tab: 'purchasing' }).tab()).toBe('purchasing');
+    expect(parseTab('nonsense')).toBe('stock');
   });
 
-  it('changes tab through the router so the URL follows', () => {
+  it('still honours every name a tab used to have', () => {
+    // These five are out in bookmarks and handover notes. Falling back to the default tab instead
+    // would look like the link simply opening the item, which nobody reports.
+    expect(parseTab('movements')).toBe('history');
+    expect(parseTab('suppliers')).toBe('purchasing');
+    expect(parseTab('overview')).toBe('stock');
+    expect(parseTab('lots')).toBe('stock');
+    expect(parseTab('documents')).toBe('purchasing');
+
+    expect(create({ tab: 'movements' }).tab()).toBe('history');
+    TestBed.resetTestingModule();
+    expect(create({ tab: 'lots' }).tab()).toBe('stock');
+  });
+
+  it('changes tab without writing the URL itself -- the workspace shell owns ?tab=', () => {
     const page = create();
     const navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-    page.selectTab('movements');
+    page.selectTab('history');
 
-    expect(page.tab()).toBe('movements');
-    expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: { tab: 'movements' }, queryParamsHandling: 'merge' }));
+    expect(page.tab()).toBe('history');
+    // The shell writes ?tab= from its own effect so a KPI tile, a cross-link and the tab strip
+    // cannot each decide differently, and so the tab read out of the URL on load is not written
+    // straight back. Pinned in inventory-workspace.component.spec.ts.
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('hands the shell every tab, keyed as it appears in ?tab=', () => {
+    const page = create();
+
+    expect(page.workspaceTabs.map((t) => t.key)).toEqual([
+      'profile',
+      'identification',
+      'stock',
+      'purchasing',
+      'history',
+    ]);
+    expect(page.workspaceTabs.map((t) => t.labelKey)).toEqual([
+      'item360.tabs.profile',
+      'item360.tabs.identification',
+      'item360.tabs.stock',
+      'item360.tabs.purchasing',
+      'item360.tabs.history',
+    ]);
+  });
+
+  it('opens the tab the route asks for, and lets ?tab= override it', () => {
+    // `/items/:id` is where someone goes to work on the item; `/items/:id/360` to look at its
+    // stock. Both load this page, so the route carries the difference.
+    expect(create({}, { defaultTab: 'profile' }).tab()).toBe('profile');
+
+    TestBed.resetTestingModule();
+    expect(create({ tab: 'history' }, { defaultTab: 'profile' }).tab()).toBe('history');
+
+    TestBed.resetTestingModule();
+    expect(create({}, {}).tab()).toBe('stock');
   });
 
   it('judges lots and cover the way the tags say', () => {

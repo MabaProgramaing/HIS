@@ -837,6 +837,18 @@
   "@overtimeStatusValidated": {
     "description": "Status chip: the hours were checked against the day"
   },
+  "overtimeHoursCount": "{hours, plural, zero{لا ساعات} one{ساعة واحدة} two{ساعتان} few{{hoursText} ساعات} many{{hoursText} ساعة} other{{hoursText} ساعة}}",
+  "@overtimeHoursCount": {
+    "description": "How many hours an overtime request is for",
+    "placeholders": {
+      "hours": {
+        "type": "num"
+      },
+      "hoursText": {
+        "type": "String"
+      }
+    }
+  },
   "overtimeValidated": "المحتسَب: {hours}",
   "@overtimeValidated": {
     "description": "How many hours were confirmed, when that differs from the request",
@@ -845,6 +857,14 @@
         "type": "String"
       }
     }
+  },
+  "sectionMine": "طلباتي وسجلّي",
+  "@sectionMine": {
+    "description": "Heading over the employee's own requests and records"
+  },
+  "sectionTeam": "فريقي",
+  "@sectionTeam": {
+    "description": "Heading over the manager-only rows"
   },
   "openPool": "أهلية مجمّع التغطية",
   "@openPool": {

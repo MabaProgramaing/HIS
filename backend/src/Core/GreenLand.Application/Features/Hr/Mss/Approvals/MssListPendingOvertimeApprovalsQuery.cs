@@ -37,7 +37,7 @@ public sealed class MssListPendingOvertimeApprovalsQueryHandler(ICurrentEmployee
                 o.Id, o.EmployeeId, e.Name.FirstName + " " + e.Name.LastName, o.RequestedByEmployeeId,
                 rb.Name.FirstName + " " + rb.Name.LastName, o.Type.ToString(), o.OvertimeDate, o.RequestedHours,
                 o.Reason, o.Status.ToString(), o.ApproverId, a != null ? a.Name.FirstName + " " + a.Name.LastName : null,
-                o.ApprovalComments, o.ApprovedAt, o.ValidatedActualMinutes, o.ValidatedAt))
+                o.ApprovalComments, o.ApprovedAt, o.ValidatedActualMinutes, o.ValidatedAt, o.CreatedAt))
             .ToListAsync(cancellationToken);
 
         return Result.Success(items);

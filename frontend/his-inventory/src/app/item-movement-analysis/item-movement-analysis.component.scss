@@ -1,0 +1,140 @@
+@use '../shared/inventory-page' as page;
+
+.item-movement-analysis__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-5);
+}
+
+.item-movement-analysis__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+}
+
+.item-movement-analysis__subtitle {
+  @include page.page-subtitle;
+}
+
+.item-movement-analysis__period {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.item-movement-analysis__period-label {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.item-movement-analysis__card {
+  @include page.card;
+  padding: var(--gl-space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.item-movement-analysis__card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+}
+
+.item-movement-analysis__card-title {
+  font-size: var(--gl-font-size-lg);
+  font-weight: 700;
+}
+
+.item-movement-analysis__peak {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.item-movement-analysis__chart {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--gl-space-2);
+  height: 12rem;
+  padding-top: var(--gl-space-4);
+  border-bottom: 1px solid var(--gl-color-border);
+  overflow-x: auto;
+}
+
+.item-movement-analysis__bar-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--gl-space-2);
+  flex: 1;
+  min-width: 2.5rem;
+  height: 100%;
+}
+
+.item-movement-analysis__bars {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--gl-space-1);
+  flex: 1;
+  width: 100%;
+}
+
+.item-movement-analysis__bar {
+  flex: 1;
+  min-height: 2px;
+  border-radius: var(--gl-radius) var(--gl-radius) 0 0;
+  transition: height var(--gl-duration-base) var(--gl-ease-standard);
+
+  &--received {
+    background: var(--gl-color-success);
+  }
+
+  &--issued {
+    background: var(--gl-color-primary);
+  }
+}
+
+.item-movement-analysis__bar-label {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+  white-space: nowrap;
+}
+
+.item-movement-analysis__legend {
+  display: flex;
+  gap: var(--gl-space-4);
+}
+
+.item-movement-analysis__legend-item {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.item-movement-analysis__legend-swatch {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: var(--gl-radius);
+
+  &--received {
+    background: var(--gl-color-success);
+  }
+
+  &--issued {
+    background: var(--gl-color-primary);
+  }
+}
+
+.item-movement-analysis__loading {
+  color: var(--gl-color-text-muted);
+}
+
+.inventory-empty {
+  @include page.empty-state;
+}

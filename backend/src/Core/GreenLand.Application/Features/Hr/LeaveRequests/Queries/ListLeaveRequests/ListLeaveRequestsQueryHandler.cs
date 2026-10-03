@@ -35,7 +35,7 @@ public sealed class ListLeaveRequestsQueryHandler(IApplicationDbContext dbContex
             .Skip((request.PageNumber - 1) * request.PageSize)
             .Take(request.PageSize)
             .Select(x => new LeaveRequestDto(
-                x.r.Id, x.r.EmployeeId, x.e.Name.FirstName + " " + x.e.Name.LastName, x.r.LeaveTypeId, x.lt.Name,
+                x.r.Id, x.r.EmployeeId, x.e.Name.FirstName + " " + x.e.Name.LastName, x.r.LeaveTypeId, x.lt.Name, x.lt.ArabicName,
                 x.r.StartDate, x.r.EndDate, x.r.TotalDays, x.r.IsHalfDay, x.r.Reason, x.r.AttachmentDocumentId,
                 x.r.Status.ToString(), x.r.CurrentStage == null ? null : x.r.CurrentStage.ToString(),
                 x.r.RejectionReason, x.r.CancelledAt, x.r.CancelledReason, x.r.CreatedAt))

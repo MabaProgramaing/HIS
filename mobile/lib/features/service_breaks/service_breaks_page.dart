@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../app/theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../../app/ui.dart';
 import '../home/ess_models.dart';
 import 'service_breaks_controller.dart';
 
@@ -53,40 +54,40 @@ class _ServiceBreaksPageState extends ConsumerState<ServiceBreaksPage> {
       appBar: AppBar(title: Text(l10n.breakTitle)),
       body: team.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, __) => _Error(error: error, onRetry: () => ref.invalidate(teamProvider)),
+        error: (error, __) => AppFailure(error: error, onRetry: () => ref.invalidate(teamProvider)),
         data: (members) {
-          if (members.isEmpty) return _Empty(message: l10n.breakNoTeam);
+          if (members.isEmpty) return AppEmpty(l10n.breakNoTeam);
           final employee = _employee ?? members.first;
 
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            padding: Shape.listPadding,
             children: [
               _EmployeePicker(
                 members: members,
                 selected: employee,
                 onSelected: (member) => setState(() => _employee = member),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: Gap.lg),
               _ExistingBreaks(employeeId: employee.id),
               const Divider(height: 32),
               Text(l10n.breakRecordHeading,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 12),
+              const SizedBox(height: Gap.md),
               _DateRow(
                 start: _start,
                 end: _end,
                 onStart: (date) => setState(() => _start = date),
                 onEnd: (date) => setState(() => _end = date),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: Gap.md),
               TextField(
                 controller: _reason,
                 decoration: InputDecoration(labelText: l10n.breakReason),
                 onChanged: (_) => setState(() {}),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: Gap.xl),
               _Presets(current: _effects, onPicked: (set) => setState(() => _effects = {...set})),
-              const SizedBox(height: 12),
+              const SizedBox(height: Gap.md),
               _EffectToggles(
                 selected: _effects,
                 onToggled: (effect) => setState(() {
@@ -94,9 +95,9 @@ class _ServiceBreaksPageState extends ConsumerState<ServiceBreaksPage> {
                   if (!_effects.remove(effect)) _effects.add(effect);
                 }),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: Gap.lg),
               _Summary(days: _days, effects: _effects),
-              const SizedBox(height: 20),
+              const SizedBox(height: Gap.xl),
               FilledButton(
                 onPressed:
                     _completeFor(employee) && !_saving ? () => _confirmAndRecord(employee) : null,
@@ -217,7 +218,7 @@ class _ExistingBreaks extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(l10n.breakExisting, style: theme.textTheme.titleSmall),
-            const SizedBox(height: 6),
+            const SizedBox(height: Gap.sm),
             for (final row in rows)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
@@ -386,10 +387,10 @@ class _Summary extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: Shape.cardPadding,
       decoration: BoxDecoration(
         color: nothing ? shiftFill : warningFill,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(Shape.cardRadius),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -403,7 +404,7 @@ class _Summary extends StatelessWidget {
               color: nothing ? shiftInk : warningInk,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: Gap.xs),
           Text(
             nothing ? l10n.breakCutsNothingBody : l10n.breakCutsBody,
             style: theme.textTheme.bodySmall?.copyWith(color: nothing ? shiftInk : warningInk),
@@ -414,41 +415,4 @@ class _Summary extends StatelessWidget {
   }
 }
 
-class _Empty extends StatelessWidget {
-  const _Empty({required this.message});
 
-  final String message;
-
-  @override
-  Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
-        children: [
-          Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium)
-        ],
-      );
-}
-
-class _Error extends StatelessWidget {
-  const _Error({required this.error, required this.onRetry});
-
-  final Object error;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final status = error is DioException ? (error as DioException).response?.statusCode : null;
-    final message = status != null
-        ? l10n.loadFailedServer(status)
-        : (error is DioException ? l10n.loadFailedOffline : l10n.loadFailed);
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
-      children: [
-        Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 16),
-        Center(child: OutlinedButton(onPressed: onRetry, child: Text(l10n.retry))),
-      ],
-    );
-  }
-}
