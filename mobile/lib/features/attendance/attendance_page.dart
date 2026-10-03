@@ -1,4 +1,3 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -6,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../app/app_nav_bar.dart';
 import '../../app/theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../../app/ui.dart';
 import '../home/ess_models.dart';
 import 'attendance_controller.dart';
 
@@ -39,12 +39,12 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         onRefresh: () => ref.refresh(teamAttendanceProvider(query).future),
         child: days.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, __) => _Error(
+          error: (error, __) => AppFailure(
             error: error,
             onRetry: () => ref.invalidate(teamAttendanceProvider(query)),
           ),
           data: (rows) => ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            padding: Shape.listPadding,
             children: [
               Text(
                 l10n.attendanceWindow(attendanceWindowDays),
@@ -52,7 +52,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: Gap.md),
               // The filter the API offers, rather than one done here: "exceptions" is the server's
               // own definition, and re-deciding it on the phone would mean two answers to the same
               // question.
@@ -62,7 +62,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                 onChanged: (value) => setState(() => _exceptionsOnly = value),
                 title: Text(l10n.attendanceExceptionsOnly),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: Gap.xs),
               if (rows.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 48),
@@ -74,7 +74,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                 ),
               for (final day in rows) ...[
                 _DayCard(day: day),
-                const SizedBox(height: 10),
+                const SizedBox(height: Gap.md),
               ],
             ],
           ),
@@ -96,15 +96,9 @@ class _DayCard extends StatelessWidget {
     final language = Localizations.localeOf(context).toString();
     final flagged = day.needsAttention;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: flagged ? warningInk : theme.colorScheme.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
+    return AppCard(
+      tone: flagged ? StatusTone.warning : null,
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -122,9 +116,9 @@ class _DayCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: Gap.sm),
             Text(_punches(context, language), style: theme.textTheme.bodyMedium),
-            const SizedBox(height: 8),
+            const SizedBox(height: Gap.sm),
             Wrap(
               spacing: 6,
               runSpacing: 6,
@@ -153,7 +147,6 @@ class _DayCard extends StatelessWidget {
             ),
           ],
         ),
-      ),
     );
   }
 
@@ -190,33 +183,9 @@ class _Tag extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(9)),
+      decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(Shape.pillRadius)),
       child: Text(label, style: theme.textTheme.labelMedium?.copyWith(color: ink)),
     );
   }
 }
 
-class _Error extends StatelessWidget {
-  const _Error({required this.error, required this.onRetry});
-
-  final Object error;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final status = error is DioException ? (error as DioException).response?.statusCode : null;
-    final message = status != null
-        ? l10n.loadFailedServer(status)
-        : (error is DioException ? l10n.loadFailedOffline : l10n.loadFailed);
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
-      children: [
-        Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 16),
-        Center(child: OutlinedButton(onPressed: onRetry, child: Text(l10n.retry))),
-      ],
-    );
-  }
-}

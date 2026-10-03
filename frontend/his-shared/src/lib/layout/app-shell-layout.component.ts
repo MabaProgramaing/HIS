@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, Input, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter } from 'rxjs';
 import { UpperCasePipe } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
@@ -21,11 +21,17 @@ import { ReportToolbarComponent } from '../ui/reports/report-toolbar.component';
 import { LogoComponent } from '../ui/logo/logo.component';
 import { WelcomeBannerComponent } from './welcome-banner.component';
 import { UserCardComponent } from './user-card.component';
+import { PageTabsHost } from './page-tabs';
 
 @Component({
   selector: 'gl-app-shell-layout',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // Not viewProviders: the module menu that fills the tabs is projected content, and only
+  // providers reach it.
+  providers: [PageTabsHost],
   imports: [
+    RouterLink,
+    RouterLinkActive,
     UpperCasePipe,
     ButtonModule,
     TooltipModule,
@@ -112,6 +118,21 @@ import { UserCardComponent } from './user-card.component';
         </header>
 
         <main class="gl-shell__main">
+          @if (pageTabs.tabs().length > 0) {
+            <nav class="gl-shell__tabs">
+              @for (tab of pageTabs.tabs(); track tab.routerLink) {
+                <a
+                  class="gl-shell__tab"
+                  [routerLink]="tab.routerLink"
+                  routerLinkActive="gl-shell__tab--active"
+                  ariaCurrentWhenActive="page"
+                >
+                  <i class="pi {{ tab.icon }}" aria-hidden="true"></i>
+                  <span>{{ tab.label }}</span>
+                </a>
+              }
+            </nav>
+          }
           <ng-content />
         </main>
       </div>
@@ -141,6 +162,7 @@ export class AppShellLayoutComponent {
   protected readonly densityService = inject(DensityService);
   // The palette (HIS-063) is drawn only for an app that registered provideCommandPalette.
   protected readonly palette = inject(CommandPaletteService);
+  protected readonly pageTabs = inject(PageTabsHost);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 

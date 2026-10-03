@@ -146,6 +146,52 @@
   padding: var(--gl-space-6);
 }
 
+// Sibling pages the sidebar shows as one link: a tinted strip with the open page raised out of it.
+// It scrolls sideways rather than wrapping when there are more tabs than width.
+.gl-shell__tabs {
+  display: flex;
+  gap: var(--gl-space-1);
+  margin-bottom: var(--gl-space-6);
+  padding: var(--gl-space-1);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface-hover);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.gl-shell__tab {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-2) var(--gl-space-4);
+  border-radius: var(--gl-radius-sm);
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    color: var(--gl-color-text);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: -2px;
+  }
+}
+
+.gl-shell__tab--active {
+  background: var(--gl-color-surface);
+  color: var(--gl-color-text);
+  font-weight: var(--gl-font-weight-semibold);
+  box-shadow: var(--gl-shadow-sm);
+}
+
 // A narrow window keeps the whole chrome but drops the sidebar to an icon-free top strip, so the
 // page never sits beside a 300px column it cannot afford.
 @media (max-width: 960px) {
@@ -184,7 +230,8 @@
   }
 
   .gl-shell__header,
-  .gl-shell__sidebar {
+  .gl-shell__sidebar,
+  .gl-shell__tabs {
     display: none;
   }
 

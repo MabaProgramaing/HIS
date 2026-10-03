@@ -6,11 +6,14 @@
 /// been waiting.
 library;
 
-import '../home/ess_models.dart';
 
 /// Formats a wire date into the short, locale-aware day every queue shows. Passed in rather than
 /// built here because the locale belongs to the screen, not to the row.
 typedef DayFormatter = String Function(dynamic value);
+
+/// Words a number of hours in the reader's language, for the same reason: "2" under a date says
+/// nothing, and "ساعتان" is not something a model can spell.
+typedef HoursFormatter = String Function(dynamic value);
 
 enum ApprovalKind { leave, attendance, overtime, shiftSwap }
 
@@ -52,11 +55,14 @@ class PendingApproval {
   /// Builds a row from what each queue's own DTO calls things. Kept beside the row rather than in
   /// the repository so the four shapes are readable together: they agree on `id`, `employeeName`
   /// and `createdAt`, and disagree about everything the decision actually turns on.
-  static PendingApproval leave(Map<String, dynamic> row, DayFormatter day) => PendingApproval(
+  static PendingApproval leave(Map<String, dynamic> row, DayFormatter day, String language) =>
+      PendingApproval(
         id: '${row['id']}',
         kind: ApprovalKind.leave,
         employeeName: '${row['employeeName'] ?? ''}',
-        headline: '${row['leaveTypeName'] ?? ''}',
+        // A leave type has both names on it. The manager's queue is the same Arabic screen as the
+        // employee's own, and was the one place still answering "Annual Leave".
+        headline: leaveTypeName(row, language),
         detail: '${day(row['startDate'])} — ${day(row['endDate'])}',
         reason: row['reason'] as String?,
         requestedAt: parseWhen(row['createdAt']),
@@ -72,12 +78,14 @@ class PendingApproval {
         requestedAt: parseWhen(row['createdAt']),
       );
 
-  static PendingApproval overtime(Map<String, dynamic> row, DayFormatter day) => PendingApproval(
+  static PendingApproval overtime(Map<String, dynamic> row, DayFormatter day, HoursFormatter hours) =>
+      PendingApproval(
         id: '${row['id']}',
         kind: ApprovalKind.overtime,
         employeeName: '${row['employeeName'] ?? ''}',
+        // The wire's enum name, worded by the screen -- the same split the swap queue makes.
         headline: '${row['type'] ?? ''}',
-        detail: '${day(row['overtimeDate'])} · ${westernDigits('${row['requestedHours'] ?? ''}')}',
+        detail: '${day(row['overtimeDate'])} · ${hours(row['requestedHours'])}',
         reason: row['reason'] as String?,
         requestedAt: parseWhen(row['createdAt']),
       );
@@ -115,6 +123,14 @@ class PendingApproval {
 
 extension on String {
   String get characters => isEmpty ? '' : substring(0, 1);
+}
+
+/// The leave type as this reader should see it, falling back to the English name for a type nobody
+/// has named in Arabic.
+String leaveTypeName(Map<String, dynamic> row, String language) {
+  final arabic = row['leaveTypeArabicName'] as String?;
+  if (language.startsWith('ar') && (arabic?.isNotEmpty ?? false)) return arabic!;
+  return '${row['leaveTypeName'] ?? ''}';
 }
 
 DateTime? parseWhen(dynamic value) => value == null ? null : DateTime.tryParse('$value');

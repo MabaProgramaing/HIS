@@ -1,10 +1,10 @@
 import '../../app/app_nav_bar.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../../app/ui.dart';
 import '../home/ess_models.dart';
 import 'pools_controller.dart';
 
@@ -36,17 +36,17 @@ class _PoolsPageState extends ConsumerState<PoolsPage> {
       bottomNavigationBar: const AppNavBar(),
       body: pool.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, __) => _Error(error: error, onRetry: () => ref.invalidate(activePoolProvider)),
+        error: (error, __) => AppFailure(error: error, onRetry: () => ref.invalidate(activePoolProvider)),
         data: (pool) {
-          if (pool == null) return _Empty(message: l10n.poolNone);
-          if (pool.departments.isEmpty) return _Empty(message: l10n.poolNoDepartments);
+          if (pool == null) return AppEmpty(l10n.poolNone);
+          if (pool.departments.isEmpty) return AppEmpty(l10n.poolNoDepartments);
 
           final selected = _departmentId ?? pool.departments.first.id;
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            padding: Shape.listPadding,
             children: [
               _PoolHeader(pool: pool),
-              const SizedBox(height: 14),
+              const SizedBox(height: Gap.lg),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -59,7 +59,7 @@ class _PoolsPageState extends ConsumerState<PoolsPage> {
                     ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: Gap.lg),
               _Eligibility(poolId: pool.id, orgUnitId: selected),
             ],
           );
@@ -86,7 +86,7 @@ class _PoolHeader extends StatelessWidget {
           ltrIsolate(pool.name),
           style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: Gap.xs),
         Text(
           '${l10n.poolMembers(pool.memberCount)} · ${l10n.poolDepartments(pool.departments.length)}',
           style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
@@ -114,17 +114,17 @@ class _Eligibility extends ConsumerWidget {
         padding: EdgeInsets.only(top: 48),
         child: Center(child: CircularProgressIndicator()),
       ),
-      error: (error, __) => _Error(error: error, onRetry: () => ref.invalidate(eligibilityProvider(key))),
+      error: (error, __) => AppFailure(error: error, onRetry: () => ref.invalidate(eligibilityProvider(key))),
       data: (eligibility) {
         final allPass = eligibility.passing == eligibility.members.length;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: Shape.cardPadding,
               decoration: BoxDecoration(
                 color: allPass ? shiftFill : theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(Shape.cardRadius),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -143,7 +143,7 @@ class _Eligibility extends ConsumerWidget {
                     style: theme.textTheme.bodyMedium
                         ?.copyWith(color: allPass ? shiftInk : theme.colorScheme.onSurface),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: Gap.xs),
                   Text(
                     allPass ? l10n.poolAllPass : l10n.poolBlockedShown,
                     style: theme.textTheme.bodySmall
@@ -160,10 +160,10 @@ class _Eligibility extends ConsumerWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: Gap.md),
             for (final member in eligibility.members) ...[
               _MemberCard(member: member),
-              const SizedBox(height: 10),
+              const SizedBox(height: Gap.md),
             ],
           ],
         );
@@ -180,66 +180,39 @@ class _MemberCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
     final blocked = !member.isEligible;
     final warned = member.isWarned;
 
-    final (verdict, ink, fill) = switch ((blocked, warned)) {
-      (true, _) => (l10n.poolBlocked, unavailableInk, unavailableFill),
-      (false, true) => (l10n.poolWarned, warningInk, warningFill),
-      (false, false) => (l10n.poolEligible, shiftInk, shiftFill),
+    final (verdict, tone) = switch ((blocked, warned)) {
+      (true, _) => (l10n.poolBlocked, StatusTone.blocked),
+      (false, true) => (l10n.poolWarned, StatusTone.warning),
+      (false, false) => (l10n.poolEligible, StatusTone.positive),
     };
 
-    return Card(
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: blocked || warned ? ink : theme.colorScheme.outlineVariant,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
+    return AppCard(
+      // Outlined in its own colour only when there is something to say. Colouring every card's
+      // edge makes none of them stand out.
+      tone: blocked || warned ? tone : null,
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    ltrIsolate(member.employeeName),
-                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                ),
-                Chip(
-                  label: Text(verdict),
-                  visualDensity: VisualDensity.compact,
-                  backgroundColor: fill,
-                  side: BorderSide(color: ink),
-                  labelStyle: theme.textTheme.labelMedium?.copyWith(color: ink),
-                ),
-              ],
-            ),
-            // The reason is the point of showing a blocked member at all: "one expired competency"
-            // is a thing somebody can fix before the shift.
-            for (final gap in member.gaps) ...[
-              const SizedBox(height: 6),
-              Text(
-                _gap(gap, l10n),
-                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-              ),
-            ],
-            // Carried in the member's own colour so a card that is amber at a glance says why
-            // without being opened.
-            for (final warning in member.warnings) ...[
-              const SizedBox(height: 6),
-              Text(
-                _warning(warning, l10n),
-                style: theme.textTheme.bodySmall?.copyWith(color: warningInk),
-              ),
-            ],
+          CardHeader(
+            title: ltrIsolate(member.employeeName),
+            trailing: StatusChip(label: verdict, tone: tone),
+          ),
+          // The reason is the point of showing a blocked member at all: "one expired competency"
+          // is a thing somebody can fix before the shift.
+          for (final gap in member.gaps) ...[
+            const SizedBox(height: Gap.sm),
+            CardNote(_gap(gap, l10n)),
           ],
-        ),
+          // Carried in the member's own colour so a card that is amber at a glance says why
+          // without being opened.
+          for (final warning in member.warnings) ...[
+            const SizedBox(height: Gap.sm),
+            CardNote(_warning(warning, l10n), tone: StatusTone.warning),
+          ],
+        ],
       ),
     );
   }
@@ -265,41 +238,4 @@ String _warning(EligibilityWarning warning, AppLocalizations l10n) => switch (wa
         l10n.poolWarningCompetency(warning.requirement, warning.daysRemaining),
     };
 
-class _Empty extends StatelessWidget {
-  const _Empty({required this.message});
 
-  final String message;
-
-  @override
-  Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
-        children: [
-          Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium)
-        ],
-      );
-}
-
-class _Error extends StatelessWidget {
-  const _Error({required this.error, required this.onRetry});
-
-  final Object error;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final status = error is DioException ? (error as DioException).response?.statusCode : null;
-    final message = status != null
-        ? l10n.loadFailedServer(status)
-        : (error is DioException ? l10n.loadFailedOffline : l10n.loadFailed);
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
-      children: [
-        Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 16),
-        Center(child: OutlinedButton(onPressed: onRetry, child: Text(l10n.retry))),
-      ],
-    );
-  }
-}

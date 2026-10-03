@@ -1,9 +1,12 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/network/api_client.dart';
+import '../../l10n/app_localizations.dart';
 import '../home/ess_models.dart';
+import '../overtime/overtime_page.dart';
 import 'approval_models.dart';
 
 final approvalsRepositoryProvider = Provider<ApprovalsRepository>(
@@ -19,9 +22,10 @@ class ApprovalsRepository {
 
   final Dio _dio;
 
-  Future<List<PendingApproval>> pending(String languageTag) async {
+  Future<List<PendingApproval>> pending(String languageTag, AppLocalizations l10n) async {
     final date = DateFormat.MMMd(languageTag);
     String day(dynamic value) => westernDigits(date.format(DateTime.parse('$value'.split('T').first)));
+    String hours(dynamic value) => hoursLabel((value as num?)?.toDouble() ?? 0, l10n);
 
     final (leave, attendance, overtime, swaps) = await (
       _dio.get<dynamic>('/hr/mss/approvals/leave'),
@@ -31,9 +35,9 @@ class ApprovalsRepository {
     ).wait;
 
     return [
-      for (final row in essRows(leave.data)) PendingApproval.leave(row, day),
+      for (final row in essRows(leave.data)) PendingApproval.leave(row, day, languageTag),
       for (final row in essRows(attendance.data)) PendingApproval.attendance(row, day),
-      for (final row in essRows(overtime.data)) PendingApproval.overtime(row, day),
+      for (final row in essRows(overtime.data)) PendingApproval.overtime(row, day, hours),
       for (final row in essRows(swaps.data)) PendingApproval.shiftSwap(row, day),
     ];
   }
@@ -61,7 +65,11 @@ class ApprovalsRepository {
 
 final pendingApprovalsProvider =
     FutureProvider.autoDispose.family<List<PendingApproval>, String>((ref, languageTag) async {
-  final list = await ref.watch(approvalsRepositoryProvider).pending(languageTag);
+  // The queue's wording is keyed on the same language the family already is, so the rows come
+  // back worded rather than carrying raw server text for the screen to patch up afterwards.
+  final list = await ref
+      .watch(approvalsRepositoryProvider)
+      .pending(languageTag, lookupAppLocalizations(Locale(languageTag.split('_').first)));
   list.sort((a, b) {
     final left = a.requestedAt, right = b.requestedAt;
     if (left == null || right == null) return 0;

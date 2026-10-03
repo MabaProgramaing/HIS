@@ -6,6 +6,7 @@ public sealed record LeaveBalanceDto(
     string EmployeeName,
     Guid LeaveTypeId,
     string LeaveTypeName,
+    string? LeaveTypeArabicName,
     int PolicyYear,
     decimal OpeningBalance,
     decimal AccruedToDate,

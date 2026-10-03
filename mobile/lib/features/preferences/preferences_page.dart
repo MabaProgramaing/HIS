@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../app/theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../../app/ui.dart';
 import '../home/ess_models.dart';
 import 'preference_models.dart';
 import 'preferences_controller.dart';
@@ -88,7 +89,7 @@ class _Retry extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
       children: [
         Text(l10n.loadFailed, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 16),
+        const SizedBox(height: Gap.lg),
         Center(child: OutlinedButton(onPressed: onRetry, child: Text(l10n.retry))),
       ],
     );
@@ -116,32 +117,32 @@ class _Editor extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      padding: Shape.listPadding,
       children: [
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: Chip(
-            label: Text(onFile.isSubmitted ? l10n.preferencesOnFile : l10n.preferencesNotSubmitted),
-            visualDensity: VisualDensity.compact,
+          child: StatusChip(
+            label: onFile.isSubmitted ? l10n.preferencesOnFile : l10n.preferencesNotSubmitted,
+            tone: onFile.isSubmitted ? StatusTone.positive : StatusTone.neutral,
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: Gap.lg),
         _SectionHeader(title: l10n.unavailableDaysTitle, hint: l10n.unavailableDaysHint),
-        const SizedBox(height: 10),
+        const SizedBox(height: Gap.md),
         _DateGrid(
           preferences: preferences,
           onToggle: (date) => onChanged(preferences.toggleDate(date)),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: Gap.xl),
         _OptionPickers(preferences: preferences, onChanged: onChanged),
-        const SizedBox(height: 24),
+        const SizedBox(height: Gap.xl),
         _SectionHeader(title: l10n.preferredDaysOffTitle, hint: l10n.preferredDaysOffHint),
-        const SizedBox(height: 10),
+        const SizedBox(height: Gap.md),
         _WeekdayChips(
           selected: preferences.preferredDaysOff,
           onToggle: (weekday) => onChanged(preferences.toggleWeekday(weekday)),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: Gap.xl),
         Text(
           l10n.preferencesSummary(
             preferences.unavailableDates.length,
@@ -149,12 +150,12 @@ class _Editor extends ConsumerWidget {
           ),
           style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: Gap.sm),
         Text(
           l10n.preferencesNotAnApproval,
           style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: Gap.xl),
         FilledButton(
           onPressed: submitting ? null : onSubmit,
           child: submitting
@@ -186,17 +187,17 @@ class _OptionPickers extends ConsumerWidget {
       children: [
         if (options.shifts.length > 1) ...[
           _SectionHeader(title: l10n.preferredShiftTitle, hint: ''),
-          const SizedBox(height: 8),
+          const SizedBox(height: Gap.sm),
           _OptionChips(
             options: options.shifts,
             selectedId: preferences.preferredShiftId,
             onSelected: (id) => onChanged(preferences.withShift(id)),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: Gap.xl),
         ],
         if (options.departments.length > 1) ...[
           _SectionHeader(title: l10n.preferredDepartmentTitle, hint: ''),
-          const SizedBox(height: 8),
+          const SizedBox(height: Gap.sm),
           _OptionChips(
             options: options.departments,
             selectedId: preferences.preferredOrgUnitId,
@@ -260,7 +261,7 @@ class _SectionHeader extends StatelessWidget {
       children: [
         Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
         if (hint.isNotEmpty) ...[
-          const SizedBox(height: 2),
+          const SizedBox(height: Gap.xs),
           Text(hint,
               style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
         ],
@@ -331,11 +332,11 @@ class _DayCell extends StatelessWidget {
       label: semanticLabel,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(Shape.cellRadius),
         child: Container(
           decoration: BoxDecoration(
             color: selected ? unavailableFill : theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(Shape.cellRadius),
             border: Border.all(color: selected ? unavailableInk : theme.colorScheme.outlineVariant),
           ),
           child: Column(

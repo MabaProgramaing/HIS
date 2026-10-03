@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../app/app_nav_bar.dart';
 import '../../app/theme.dart';
+import '../../app/ui.dart';
 import '../../l10n/app_localizations.dart';
 import '../home/ess_models.dart';
 import 'leave_controller.dart';
@@ -25,9 +25,11 @@ class LeavePage extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final data = ref.watch(leaveScreenProvider);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.leaveTitle)),
-      bottomNavigationBar: const AppNavBar(),
+    return AsyncScreen<LeaveScreenData>(
+      title: l10n.leaveTitle,
+      provider: leaveScreenProvider,
+      emptyWhen: (data) => data.requests.isEmpty,
+      emptyMessage: l10n.leaveNoRequests,
       floatingActionButton: data.hasValue && data.value!.types.isNotEmpty
           ? FloatingActionButton.extended(
               onPressed: () => _openForm(context, ref, data.value!),
@@ -35,27 +37,15 @@ class LeavePage extends ConsumerWidget {
               label: Text(l10n.leaveNew),
             )
           : null,
-      body: data.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, __) =>
-            _Error(error: error, onRetry: () => ref.invalidate(leaveScreenProvider)),
-        data: (data) => RefreshIndicator(
-          onRefresh: () => ref.refresh(leaveScreenProvider.future),
-          child: data.requests.isEmpty
-              ? _Empty(message: l10n.leaveNoRequests)
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-                  itemCount: data.requests.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) => _RequestCard(
-                    request: data.requests[index],
-                    typeName: data.nameFor(
-                      data.requests[index],
-                      Localizations.localeOf(context).toString(),
-                    ),
-                    onCancel: () => _cancel(context, ref, data.requests[index]),
-                  ),
-                ),
+      builder: (context, data) => CardList(
+        itemCount: data.requests.length,
+        itemBuilder: (context, index) => _RequestCard(
+          request: data.requests[index],
+          typeName: data.nameFor(
+            data.requests[index],
+            Localizations.localeOf(context).toString(),
+          ),
+          onCancel: () => _cancel(context, ref, data.requests[index]),
         ),
       ),
     );
@@ -113,64 +103,33 @@ class _RequestCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final language = Localizations.localeOf(context).toString();
-    final (label, ink, fill) = _verdict(request, l10n);
+    final (label, tone) = _verdict(request, l10n);
 
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    typeName,
-                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                ),
-                Chip(
-                  label: Text(label),
-                  visualDensity: VisualDensity.compact,
-                  backgroundColor: fill,
-                  side: BorderSide(color: ink),
-                  labelStyle: theme.textTheme.labelMedium?.copyWith(color: ink),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(_dates(request, language), style: theme.textTheme.bodyMedium),
-            Text(
-              _charged(request, l10n),
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            ),
-            if (request.reason?.isNotEmpty ?? false) ...[
-              const SizedBox(height: 4),
-              Text(
-                request.reason!,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-            // Why it was refused is the only part of a rejection worth carrying to a phone.
-            if (request.isRejected && (request.rejectionReason?.isNotEmpty ?? false)) ...[
-              const SizedBox(height: 4),
-              Text(
-                request.rejectionReason!,
-                style: theme.textTheme.bodySmall?.copyWith(color: unavailableInk),
-              ),
-            ],
-            if (request.canCancel(DateTime.now())) ...[
-              const SizedBox(height: 8),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: OutlinedButton(onPressed: onCancel, child: Text(l10n.leaveCancelTitle)),
-              ),
-            ],
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CardHeader(title: typeName, trailing: StatusChip(label: label, tone: tone)),
+          const SizedBox(height: Gap.sm),
+          Text(_dates(request, language), style: theme.textTheme.bodyMedium),
+          CardNote(_charged(request, l10n)),
+          if (request.reason?.isNotEmpty ?? false) ...[
+            const SizedBox(height: Gap.xs),
+            CardNote(request.reason!),
           ],
-        ),
+          // Why it was refused is the only part of a rejection worth carrying to a phone.
+          if (request.isRejected && (request.rejectionReason?.isNotEmpty ?? false)) ...[
+            const SizedBox(height: Gap.xs),
+            CardNote(request.rejectionReason!, tone: StatusTone.blocked),
+          ],
+          if (request.canCancel(DateTime.now())) ...[
+            const SizedBox(height: Gap.md),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton(onPressed: onCancel, child: Text(l10n.leaveCancelTitle)),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -197,11 +156,11 @@ class _RequestCard extends StatelessWidget {
   String _charged(MyLeaveRequest request, AppLocalizations l10n) =>
       request.isHalfDay ? l10n.leaveHalfDay : westernDigits(l10n.leaveDaysCount(request.totalDays.round()));
 
-  (String, Color, Color) _verdict(MyLeaveRequest request, AppLocalizations l10n) {
-    if (request.isApproved) return (l10n.leaveStatusApproved, shiftInk, shiftFill);
-    if (request.isRejected) return (l10n.leaveStatusRejected, unavailableInk, unavailableFill);
-    if (request.isPending) return (l10n.leaveStatusPending, warningInk, warningFill);
-    return (l10n.leaveStatusCancelled, unavailableInk, unavailableFill);
+  (String, StatusTone) _verdict(MyLeaveRequest request, AppLocalizations l10n) {
+    if (request.isApproved) return (l10n.leaveStatusApproved, StatusTone.positive);
+    if (request.isRejected) return (l10n.leaveStatusRejected, StatusTone.blocked);
+    if (request.isPending) return (l10n.leaveStatusPending, StatusTone.warning);
+    return (l10n.leaveStatusCancelled, StatusTone.neutral);
   }
 }
 
@@ -236,23 +195,10 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     final selected = widget.data.types.where((t) => t.id == _draft.leaveTypeId).firstOrNull;
     final balance = selected == null ? null : widget.data.balanceFor(selected);
 
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n.leaveNew,
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 16),
+    return FormSheet(
+      title: l10n.leaveNew,
+      children: [
+            const SizedBox(height: Gap.lg),
             DropdownButtonFormField<String>(
               initialValue: _draft.leaveTypeId,
               decoration: InputDecoration(
@@ -268,7 +214,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
             // Shown only once a type is chosen, and only when that type has a balance: an unpaid
             // type has none, and a zero there would read as "you have run out".
             if (balance != null) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: Gap.sm),
               Text(
                 westernDigits(
                   '${l10n.leaveBalance}: ${_days(balance.remainingDays)} ${l10n.daysUnit}',
@@ -278,7 +224,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
                 ),
               ),
             ],
-            const SizedBox(height: 14),
+            const SizedBox(height: Gap.lg),
             OutlinedButton.icon(
               onPressed: _pickDates,
               icon: const Icon(Icons.date_range_outlined),
@@ -294,7 +240,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
                 value: _draft.isHalfDay,
                 onChanged: (value) => setState(() => _draft = _draft.withHalfDay(value)),
               ),
-            const SizedBox(height: 10),
+            const SizedBox(height: Gap.md),
             TextField(
               controller: _reason,
               maxLines: 3,
@@ -305,10 +251,10 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
               ),
             ),
             if (_refusal != null) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: Gap.xs),
               Text(_refusal!, style: theme.textTheme.bodySmall?.copyWith(color: unavailableInk)),
             ],
-            const SizedBox(height: 14),
+            const SizedBox(height: Gap.lg),
             FilledButton(
               onPressed: _draft.isComplete && !_sending ? _submit : null,
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
@@ -319,9 +265,8 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
                     )
                   : Text(l10n.leaveSubmit),
             ),
-          ],
-        ),
-      ),
+         
+      ],
     );
   }
 
@@ -423,43 +368,4 @@ class _CancelDialogState extends State<_CancelDialog> {
   }
 }
 
-class _Empty extends StatelessWidget {
-  const _Empty({required this.message});
 
-  final String message;
-
-  @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
-    children: [
-      Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
-    ],
-  );
-}
-
-class _Error extends StatelessWidget {
-  const _Error({required this.error, required this.onRetry});
-
-  final Object error;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final status = error is DioException ? (error as DioException).response?.statusCode : null;
-    final message = status != null
-        ? l10n.loadFailedServer(status)
-        : (error is DioException ? l10n.loadFailedOffline : l10n.loadFailed);
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
-      children: [
-        Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 16),
-        Center(
-          child: OutlinedButton(onPressed: onRetry, child: Text(l10n.retry)),
-        ),
-      ],
-    );
-  }
-}

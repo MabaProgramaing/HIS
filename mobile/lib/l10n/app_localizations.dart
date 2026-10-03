@@ -1190,11 +1190,29 @@ abstract class AppLocalizations {
   /// **'مُعتمَد'**
   String get overtimeStatusValidated;
 
+  /// How many hours an overtime request is for
+  ///
+  /// In ar, this message translates to:
+  /// **'{hours, plural, zero{لا ساعات} one{ساعة واحدة} two{ساعتان} few{{hoursText} ساعات} many{{hoursText} ساعة} other{{hoursText} ساعة}}'**
+  String overtimeHoursCount(num hours, String hoursText);
+
   /// How many hours were confirmed, when that differs from the request
   ///
   /// In ar, this message translates to:
   /// **'المحتسَب: {hours}'**
   String overtimeValidated(String hours);
+
+  /// Heading over the employee's own requests and records
+  ///
+  /// In ar, this message translates to:
+  /// **'طلباتي وسجلّي'**
+  String get sectionMine;
+
+  /// Heading over the manager-only rows
+  ///
+  /// In ar, this message translates to:
+  /// **'فريقي'**
+  String get sectionTeam;
 
   /// Home screen tile that opens the staffing pool screen
   ///

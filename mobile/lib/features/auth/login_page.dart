@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/auth/auth_controller.dart';
 import '../../core/auth/session.dart';
 import '../../core/config/locale_controller.dart';
+import '../../app/theme.dart';
 import '../../l10n/app_localizations.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
@@ -88,13 +89,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     style: theme.textTheme.headlineMedium
                         ?.copyWith(fontWeight: FontWeight.w700),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: Gap.sm),
                   Text(
                     l10n.signInSubtitle,
                     style: theme.textTheme.bodyMedium
                         ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: Gap.xl),
                   TextFormField(
                     controller: _username,
                     autocorrect: false,
@@ -105,7 +106,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         ? l10n.usernameRequired
                         : null,
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: Gap.lg),
                   TextFormField(
                     controller: _password,
                     obscureText: _obscurePassword,
@@ -125,7 +126,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     validator: (value) =>
                         (value ?? '').isEmpty ? l10n.passwordRequired : null,
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: Gap.xl),
                   FilledButton(
                     onPressed: _submitting ? null : _submit,
                     child: _submitting

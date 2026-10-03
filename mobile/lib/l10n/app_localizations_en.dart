@@ -631,9 +631,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get overtimeStatusValidated => 'Confirmed';
 
   @override
+  String overtimeHoursCount(num hours, String hoursText) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hours,
+      locale: localeName,
+      other: '$hoursText hours',
+      one: '1 hour',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String overtimeValidated(String hours) {
     return 'Counted: $hours';
   }
+
+  @override
+  String get sectionMine => 'My requests and record';
+
+  @override
+  String get sectionTeam => 'My team';
 
   @override
   String get openPool => 'Staffing pool eligibility';

@@ -148,4 +148,28 @@ void main() {
       expect(profile.displayName('ar'), 'Noura K');
     });
   });
+
+  group('a leave balance', () {
+    LeaveBalance balance({String? arabic}) => LeaveBalance.fromJson({
+          'leaveTypeId': 'lt-1',
+          'leaveTypeName': 'Annual Leave',
+          'leaveTypeArabicName': arabic,
+          'remainingBalance': 14,
+        });
+
+    test('is named in the reading language on the home card', () {
+      // The home screen reads one balance and no catalog, so the name has to travel on the row --
+      // without it the one Arabic screen on the phone says "Annual Leave".
+      expect(balance(arabic: 'إجازة سنوية').displayName('ar'), 'إجازة سنوية');
+    });
+
+    test('falls back to the English name for a type nobody has named in Arabic', () {
+      expect(balance().displayName('ar'), 'Annual Leave');
+      expect(balance(arabic: '').displayName('ar'), 'Annual Leave');
+    });
+
+    test('shows the English name in English whatever Arabic is on file', () {
+      expect(balance(arabic: 'إجازة سنوية').displayName('en'), 'Annual Leave');
+    });
+  });
 }

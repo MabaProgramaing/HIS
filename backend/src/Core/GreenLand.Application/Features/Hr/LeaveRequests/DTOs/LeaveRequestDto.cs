@@ -6,6 +6,7 @@ public sealed record LeaveRequestDto(
     string EmployeeName,
     Guid LeaveTypeId,
     string LeaveTypeName,
+    string? LeaveTypeArabicName,
     DateOnly StartDate,
     DateOnly EndDate,
     decimal TotalDays,

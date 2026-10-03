@@ -142,6 +142,7 @@ class LeaveBalance {
   const LeaveBalance({
     required this.leaveTypeId,
     required this.leaveTypeName,
+    required this.leaveTypeArabicName,
     required this.remainingDays,
   });
 
@@ -150,11 +151,24 @@ class LeaveBalance {
   final String leaveTypeId;
 
   final String leaveTypeName;
+
+  /// Null for a type nobody has given an Arabic name to, which [displayName] falls back from.
+  final String? leaveTypeArabicName;
+
   final double remainingDays;
+
+  /// The same choice [LeaveType.displayName] makes, from the row itself rather than from the
+  /// catalog beside it: the home screen reads one balance and has no reason to fetch a whole
+  /// catalog to find out what to call it.
+  String displayName(String language) =>
+      language.startsWith('ar') && (leaveTypeArabicName?.isNotEmpty ?? false)
+          ? leaveTypeArabicName!
+          : leaveTypeName;
 
   factory LeaveBalance.fromJson(Map<String, dynamic> json) => LeaveBalance(
         leaveTypeId: '${json['leaveTypeId'] ?? ''}',
         leaveTypeName: (json['leaveTypeName'] as String?) ?? '',
+        leaveTypeArabicName: json['leaveTypeArabicName'] as String?,
         remainingDays: (json['remainingBalance'] as num?)?.toDouble() ?? 0,
       );
 }
