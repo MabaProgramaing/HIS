@@ -109,7 +109,10 @@
                 <p-select
                   inputId="new-visit-sex"
                   formControlName="biologicalSex"
-                  [options]="sexOptions"
+                  [options]="sexOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  [placeholder]="'emr.s.select' | translate"
                   appendTo="body"
                   fluid
                 />
