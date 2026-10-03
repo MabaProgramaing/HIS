@@ -773,12 +773,13 @@ form[class*='-tab__inline-form'],
 }
 
 // --- Patient banner + chart navigation ------------------------------------
-// The banner and both navigation rows stay pinned while the clinical content
-// scrolls, so patient identity is never scrolled off screen (spec §7, §85).
+// Only the navigation rows stay pinned; the banner scrolls away and a one-line identity strip takes
+// its place in the pinned bar, so patient identity is never off screen (spec §7, §85).
 
 .patient-chart__sticky {
   position: sticky;
-  top: 0;
+  // Below the site's own 70px header, never over it.
+  top: 70px;
 
   // On a short viewport (phone landscape, a split window) the header is a large fraction of the
   // screen, and pinning it leaves nothing to read. It scrolls away there instead.
@@ -786,12 +787,68 @@ form[class*='-tab__inline-form'],
     position: static;
   }
 
-  z-index: 20;
+  z-index: 15;
   display: flex;
   flex-direction: column;
   gap: var(--gl-space-2);
   padding-bottom: var(--gl-space-2);
   background: var(--gl-color-surface);
+}
+
+// The identity strip shown in the pinned bar once the patient card has scrolled away.
+.pstrip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 14px;
+  border: 1px solid var(--gl-color-border);
+  border-radius: 10px;
+  background: var(--gl-color-bg);
+  font-size: 13px;
+}
+
+.pstrip__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--gl-color-accent-light);
+  color: var(--gl-color-primary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.pstrip__name {
+  font-weight: 700;
+}
+
+.pstrip__mrn {
+  padding: 0 10px;
+  border-radius: 50px;
+  background: color-mix(in srgb, var(--gl-color-accent) 20%, transparent);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.pstrip__allergy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px;
+  border-radius: 50px;
+  background: var(--gl-color-danger-bg);
+  color: var(--gl-color-danger-fg);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 20px;
+
+  .pi {
+    font-size: 10px;
+  }
 }
 
 // --- Patient form ----------------------------------------------------------

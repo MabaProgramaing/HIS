@@ -3,9 +3,13 @@ import { translateLabel } from '../shared/i18n.util';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  ElementRef,
+  afterNextRender,
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -140,7 +144,8 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
       </div>
 
       <div class="patient-chart">
-        <div class="patient-chart__sticky no-print">
+        <!-- The full card scrolls away; only the navigation stays pinned, under the site header. -->
+        <div #headerCard class="no-print">
           <his-emr-patient-header
             [patient]="patient()"
             [context]="chartContext()"
@@ -149,6 +154,23 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
             (openTab)="openTab($event)"
             (print)="printSummary()"
           />
+        </div>
+
+        <div class="patient-chart__sticky no-print">
+          <!-- Patient identity is never off screen (spec §7, §85): once the card has scrolled away,
+               a one-line strip keeps the name, MRN and allergies above the tabs. -->
+          @if (headerHidden() && patient(); as p) {
+            <div class="pstrip" role="status">
+              <span class="pstrip__avatar" aria-hidden="true">{{ initials(p) }}</span>
+              <strong class="pstrip__name">{{ fullName(p) }}</strong>
+              <span class="pstrip__mrn">{{ p.mrn }}</span>
+              @for (allergy of stripAllergies(); track allergy.id) {
+                <span class="pstrip__allergy">
+                  <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>{{ allergy.allergen }}
+                </span>
+              }
+            </div>
+          }
 
           <nav class="ptabs" aria-label="Chart areas">
             <div class="ptabs__groups" role="tablist">
@@ -477,6 +499,15 @@ export class PatientChartPage {
   protected readonly summaryVitals = signal<VitalSigns | null>(null);
 
   protected readonly fullName = fullName;
+
+  private readonly headerCard = viewChild<ElementRef<HTMLElement>>('headerCard');
+  /** True once the patient card has scrolled up under the pinned bar. */
+  protected readonly headerHidden = signal(false);
+  protected readonly stripAllergies = computed(() => this.chartContext()?.activeAllergies ?? []);
+
+  protected initials(patient: Patient): string {
+    return `${patient.firstName.charAt(0)}${patient.lastName.charAt(0)}`.toUpperCase();
+  }
   protected readonly calculateAge = calculateAge;
 
   private readonly translate = inject(TranslateService);
@@ -582,6 +613,23 @@ export class PatientChartPage {
   protected readonly patientId = this.route.snapshot.paramMap.get('id');
 
   constructor() {
+    const destroyRef = inject(DestroyRef);
+
+    // The site header is 70px tall; the card counts as gone once it is entirely beneath it.
+    afterNextRender(() => {
+      const card = this.headerCard()?.nativeElement;
+      if (!card || typeof IntersectionObserver === 'undefined') {
+        return;
+      }
+
+      const observer = new IntersectionObserver(
+        ([entry]) => this.headerHidden.set(!entry.isIntersecting),
+        { rootMargin: '-70px 0px 0px 0px' },
+      );
+      observer.observe(card);
+      destroyRef.onDestroy(() => observer.disconnect());
+    });
+
     if (this.patientId) {
       this.patientService
         .getById(this.patientId)
