@@ -131,7 +131,16 @@ export class NewVisitPage {
     this.translate.currentLang();
     return BIOLOGICAL_SEX_OPTIONS.map((o) => ({ value: o.value, label: this.translate.instant(o.labelKey) }));
   });
-  protected readonly encounterTypes = ENCOUNTER_TYPE_OPTIONS;
+  /** Visit types with labels in the UI language, for the searchable visit-type field. */
+  protected readonly encounterTypeOptions = computed(() => {
+    this.translate.currentLang();
+    return ENCOUNTER_TYPE_OPTIONS.map((value) => ({ value, label: this.translate.instant(`emr.s.encounterType${value}`) }));
+  });
+  protected readonly encounterTypeSuggestions = signal<{ value: EncounterType; label: string }[]>([]);
+  private readonly encounterTypeValue = signal<EncounterType>('Outpatient');
+  protected readonly encounterTypeOption = computed(
+    () => this.encounterTypeOptions().find((option) => option.value === this.encounterTypeValue()) ?? null,
+  );
   protected readonly departmentSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'department' };
   protected readonly facilitySource: ClinicalLookupSource = { kind: 'catalog', catalog: 'facility' };
   protected readonly providerSource: ClinicalLookupSource = { kind: 'users' };
@@ -235,7 +244,7 @@ export class NewVisitPage {
   });
 
   protected readonly summaryDetails = computed<VisitSummaryDetails>(() => ({
-    encounterType: this.visitForm.controls.encounterType.value,
+    encounterType: this.encounterTypeOption()?.label ?? this.visitForm.controls.encounterType.value,
     department: this.department()?.nameEn ?? null,
     facility: this.facility()?.nameEn ?? null,
     physician: this.provider()?.nameEn ?? null,
@@ -262,6 +271,23 @@ export class NewVisitPage {
       !this.injuryDraftPending() &&
       (!this.stay() || this.bed() !== null),
   );
+
+  protected filterEncounterTypes(event: AutoCompleteCompleteEvent): void {
+    const query = event.query.trim().toLowerCase();
+    this.encounterTypeSuggestions.set(
+      this.encounterTypeOptions().filter(
+        (option) => !query || option.label.toLowerCase().includes(query) || option.value.toLowerCase().includes(query),
+      ),
+    );
+  }
+
+  /** Only a real option changes the visit type; keystrokes in between leave the last choice standing. */
+  protected selectEncounterType(option: { value: EncounterType; label: string } | string | null): void {
+    if (option && typeof option !== 'string') {
+      this.encounterTypeValue.set(option.value);
+      this.visitForm.controls.encounterType.setValue(option.value);
+    }
+  }
 
   protected setStay(stay: boolean): void {
     this.stay.set(stay);
