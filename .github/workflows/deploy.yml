@@ -32,6 +32,9 @@ jobs:
   # and again on 2026-09-14 (exit 255 with no compiler error, mid-way through GreenLand.Persistence).
   build:
     name: Build images
+    # Production ships from main only. The push trigger is already main-only; this also refuses a
+    # manual "Run workflow" started from any other branch, before anything is built or deployed.
+    if: github.ref == 'refs/heads/main'
     runs-on: [self-hosted, greenland-vm]
     timeout-minutes: 45
     outputs:
@@ -137,6 +140,7 @@ jobs:
   deploy:
     name: Deploy to maba-prod
     needs: build
+    if: github.ref == 'refs/heads/main'
     runs-on: [self-hosted, greenland-vm]
     timeout-minutes: 30
     steps:
