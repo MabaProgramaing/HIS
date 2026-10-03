@@ -108,7 +108,10 @@ export class NewVisitPage {
   protected readonly provider = signal<ClinicalLookupItem | null>(null);
   protected readonly reason = signal<ClinicalLookupItem | null>(null);
 
-  protected readonly sexOptions = BIOLOGICAL_SEX_OPTIONS;
+  protected readonly sexOptions = computed(() => {
+    this.translate.currentLang();
+    return BIOLOGICAL_SEX_OPTIONS.map((o) => ({ value: o.value, label: this.translate.instant(o.labelKey) }));
+  });
   protected readonly encounterTypes = ENCOUNTER_TYPE_OPTIONS;
   protected readonly departmentSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'department' };
   protected readonly facilitySource: ClinicalLookupSource = { kind: 'catalog', catalog: 'facility' };
@@ -120,7 +123,7 @@ export class NewVisitPage {
     firstName: ['', Validators.required],
     lastName: ['', Validators.required],
     dateOfBirth: ['', Validators.required],
-    biologicalSex: ['Unknown' as BiologicalSex, Validators.required],
+    biologicalSex: [null as BiologicalSex | null, Validators.required],
     nationalId: [''],
     phoneNumber: [''],
   });
@@ -497,7 +500,8 @@ export class NewVisitPage {
       lastName: value.lastName.trim(),
       middleName: null,
       dateOfBirth: value.dateOfBirth,
-      biologicalSex: value.biologicalSex,
+      // Required: create() only runs once the form is valid.
+      biologicalSex: value.biologicalSex as BiologicalSex,
       gender: null,
       bloodType: 'Unknown',
       phoneNumber: value.phoneNumber.trim() || null,

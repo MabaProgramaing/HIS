@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -6,7 +6,7 @@ import { ApiClient, AppShellLayoutComponent, ButtonComponent, ConfirmDialogServi
 import { Observable } from 'rxjs';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
-import { BLOOD_TYPE_OPTIONS, BiologicalSex, BloodType, PATIENT_CONFIDENTIALITY_LEVEL_OPTIONS, PatientConfidentialityLevel } from './patient.models';
+import { BIOLOGICAL_SEX_OPTIONS, BLOOD_TYPE_OPTIONS, BiologicalSex, BloodType, PATIENT_CONFIDENTIALITY_LEVEL_OPTIONS, PatientConfidentialityLevel } from './patient.models';
 import { PatientService } from './patient.service';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import { PhoneInputComponent } from '../shared/phone-input.component';
@@ -46,7 +46,9 @@ import { DuplicateCandidate } from './patient.models';
             <p-select
               inputId="patient-form-biological-sex"
               formControlName="biologicalSex"
-              [options]="biologicalSexOptions"
+              [options]="biologicalSexOptions()"
+              optionLabel="label"
+              optionValue="value"
               [placeholder]="'emr.s.select' | translate"
             />
           </label>
@@ -241,9 +243,13 @@ export class PatientFormPage {
   protected readonly guardianRelationItem = signal<ClinicalLookupItem | null>(null);
 
   private readonly languageService = inject(LanguageService);
+  private readonly translate = inject(TranslateService);
 
   // One merged sex/gender field; the record supports Male and Female only.
-  protected readonly biologicalSexOptions: BiologicalSex[] = ['Male', 'Female'];
+  protected readonly biologicalSexOptions = computed(() => {
+    this.languageService.language();
+    return BIOLOGICAL_SEX_OPTIONS.map((o) => ({ value: o.value, label: this.translate.instant(o.labelKey) }));
+  });
 
   protected readonly countryOptions = computed(() => {
     const arabic = this.languageService.language() === 'ar';
