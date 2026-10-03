@@ -51,7 +51,9 @@
   gap: 24px;
   padding: 21px 26px 24px;
   border-radius: 10px;
-  background: var(--gl-color-surface);
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  box-shadow: var(--gl-shadow-card);
 }
 
 // Later sections stay readable but visibly not current until a patient is chosen.
@@ -300,7 +302,7 @@
 .new-visit__toggle--on {
   margin: 0;
   border-radius: 5px 0 0 5px;
-  background: var(--gl-color-surface) !important;
+  background: var(--gl-color-bg) !important;
   color: var(--gl-color-text) !important;
   font-weight: 600;
 }
