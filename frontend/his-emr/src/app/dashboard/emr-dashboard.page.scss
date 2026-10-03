@@ -1,0 +1,365 @@
+// Clinical dashboard in the Figma card language: four headline numbers with coloured icon tiles
+// (the launcher's module palette), then "needs attention" and the trend beside a worklist rail.
+.dash {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+}
+
+.dash__actions {
+  display: flex;
+  gap: var(--gl-space-2);
+}
+
+.dash__chevron {
+  color: var(--gl-color-text-muted);
+  font-size: 12px;
+
+  :host-context([dir='rtl']) & {
+    transform: scaleX(-1);
+  }
+}
+
+// --- Headline numbers ------------------------------------------------------
+
+.dash__kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 16px;
+}
+
+.dash-kpi {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgb(15 23 42 / 0.08);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.dash-kpi__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  font-size: 22px;
+}
+
+.dash-kpi__icon--blue {
+  background: #e6f2fc;
+  color: #2f6f9f;
+}
+
+.dash-kpi__icon--green {
+  background: #e3f6ec;
+  color: #147036;
+}
+
+.dash-kpi__icon--violet {
+  background: #efeafc;
+  color: #5b3fb6;
+}
+
+.dash-kpi__icon--amber {
+  background: #fdf1df;
+  color: #9a5b00;
+}
+
+.dash-kpi__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dash-kpi__value {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-kpi__label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dash-kpi__hint {
+  color: var(--gl-color-text-muted);
+  font-size: 12px;
+}
+
+// --- Two columns -------------------------------------------------------------
+
+.dash__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.dash__main {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.dash__card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 22px;
+}
+
+.dash__card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  h2 {
+    flex: 1;
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+  }
+}
+
+.dash__badge--danger {
+  background: var(--gl-color-danger-bg);
+  color: var(--gl-color-danger-fg);
+}
+
+.dash__count {
+  padding: 0 12px;
+  border-radius: 50px;
+  background: var(--gl-color-accent-lighter);
+  color: var(--gl-color-primary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 24px;
+}
+
+.dash__count--danger {
+  background: var(--gl-color-danger-bg);
+  color: var(--gl-color-danger-fg);
+}
+
+.dash__empty {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: 13px;
+}
+
+// --- Needs attention --------------------------------------------------------
+
+.dash__alerts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 12px;
+}
+
+.dash-alert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--gl-color-border);
+  border-radius: 10px;
+  background: var(--gl-color-surface);
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: var(--gl-color-accent);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.dash-alert__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--gl-color-accent-lighter);
+  color: var(--gl-color-primary);
+}
+
+.dash-alert__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dash-alert__label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dash-alert__hint {
+  color: var(--gl-color-text-muted);
+  font-size: 11px;
+}
+
+.dash-alert__value {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+// Something is waiting: the tile turns red so it reads before anything else on the page.
+.dash-alert--hot {
+  border-color: var(--gl-color-danger-border, var(--gl-color-danger-bg));
+  background: var(--gl-color-danger-bg);
+
+  .dash-alert__icon {
+    background: var(--gl-color-bg);
+    color: var(--gl-color-danger-fg);
+  }
+
+  .dash-alert__value {
+    color: var(--gl-color-danger-fg);
+  }
+}
+
+// --- Trend -----------------------------------------------------------------
+
+.dash__chart {
+  height: 260px;
+
+  gl-simple-chart {
+    height: 100%;
+  }
+}
+
+// --- Outstanding work rail ---------------------------------------------------
+
+.dash__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li + li {
+    border-top: 1px solid var(--gl-color-border);
+  }
+}
+
+.dash-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover:not(:disabled) .dash-row__label {
+    color: var(--gl-color-primary);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.dash-row__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--gl-color-accent-lighter);
+  color: var(--gl-color-primary);
+}
+
+.dash-row__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dash-row__label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dash-row__hint {
+  color: var(--gl-color-text-muted);
+  font-size: 11px;
+}
+
+.dash-row__value {
+  min-width: 28px;
+  padding: 0 8px;
+  border-radius: 50px;
+  background: var(--gl-color-primary);
+  color: var(--gl-color-text-on-primary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 24px;
+  text-align: center;
+}
+
+.dash-row__value--zero {
+  background: var(--gl-color-neutral-bg);
+  color: var(--gl-color-text-muted);
+}
+
+@media (max-width: 1100px) {
+  .dash__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

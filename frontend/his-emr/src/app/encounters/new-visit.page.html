@@ -143,10 +143,18 @@
         <form [formGroup]="visitForm" class="new-visit__grid new-visit__grid--two">
           <label class="new-visit__field" for="new-visit-type">
             <span class="new-visit__label">{{ 'emr.s.visitType' | translate }} *</span>
-            <p-select
+            <p-autocomplete
               inputId="new-visit-type"
-              formControlName="encounterType"
-              [options]="encounterTypes"
+              [ngModel]="encounterTypeOption()"
+              [ngModelOptions]="{ standalone: true }"
+              (ngModelChange)="selectEncounterType($event)"
+              [suggestions]="encounterTypeSuggestions()"
+              (completeMethod)="filterEncounterTypes($event)"
+              optionLabel="label"
+              [forceSelection]="true"
+              [dropdown]="true"
+              dropdownMode="blank"
+              [completeOnFocus]="true"
               appendTo="body"
               fluid
             />
