@@ -141,6 +141,39 @@ export interface UpdateItemRequest {
 }
 
 /**
+ * The item as the update endpoint wants it, built from the item as last read.
+ *
+ * `PUT /inventory/items/{id}` takes the whole item, so editing one part of it still has to send
+ * every field. This is the starting point a section's own values are laid over (see
+ * `withSectionChanges`), which is what makes section-at-a-time editing possible without a new
+ * endpoint -- and what stops a section save blanking a field it does not render.
+ *
+ * `isActive` is deliberately absent: it has its own endpoint (`PUT /items/{id}/active`) and is not
+ * part of this body.
+ */
+export function toUpdateItemRequest(item: Item): UpdateItemRequest {
+  return {
+    id: item.id,
+    name: item.name,
+    categoryId: item.categoryId,
+    baseUomId: item.baseUomId,
+    arabicName: item.arabicName,
+    description: item.description,
+    barcode: item.barcode,
+    gtin: item.gtin,
+    udiDeviceIdentifier: item.udiDeviceIdentifier,
+    udiIssuingAgency: item.udiIssuingAgency,
+    lotTrackingRequired: item.lotTrackingRequired,
+    expiryTrackingRequired: item.expiryTrackingRequired,
+    serialTrackingRequired: item.serialTrackingRequired,
+    manufacturerId: item.manufacturerId,
+    type: item.type,
+    minQuantity: item.minQuantity,
+    unitsPerCarton: item.unitsPerCarton,
+  };
+}
+
+/**
  * Who issued a device's UDI. The identifier is only decodable against its agency, so the two are
  * always captured together — see the backend `UdiIssuingAgency`.
  */

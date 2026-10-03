@@ -1,13 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import {
-  AbstractControl,
-  FormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {LanguageService, PermissionService, ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { forkJoin, Observable, of } from 'rxjs';
@@ -35,18 +29,7 @@ import {
 } from './item.models';
 import { gtinValidator, normaliseGtin } from './gtin.validator';
 import { ItemService } from './item.service';
-
-/**
- * A UDI device identifier and its issuing agency are entered together or not at all — the identifier
- * cannot be decoded without knowing whose scheme it follows, so half of one is a record that looks
- * populated and is not usable. Mirrors the same rule in `Item.SetGlobalIdentifiers`.
- */
-function udiPairValidator(control: AbstractControl): ValidationErrors | null {
-  const deviceIdentifier = (control.get('udiDeviceIdentifier')?.value as string | null)?.trim();
-  const agency = control.get('udiIssuingAgency')?.value as UdiIssuingAgency | null;
-
-  return !!deviceIdentifier === !!agency ? null : { udiIncomplete: true };
-}
+import { udiPairValidator } from './udi.validator';
 
 @Component({
   selector: 'his-inventory-item-form-page',

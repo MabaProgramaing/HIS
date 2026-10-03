@@ -25,6 +25,7 @@ import {
   MedicationInstructionSheet,
   PickupQueueItem,
 } from './pickup.models';
+import { HandoverScanCheckComponent } from './handover-scan-check.component';
 import { PickupService } from './pickup.service';
 
 /**
@@ -48,6 +49,7 @@ import { PickupService } from './pickup.service';
     InputTextModule,
     MessageModule,
     PharmacyLookupComponent,
+    HandoverScanCheckComponent,
     PharmacyNavComponent,
     SelectModule,
     TableModule,
@@ -270,6 +272,16 @@ import { PickupService } from './pickup.service';
         <p-message severity="error" [closable]="false">{{ message }}</p-message>
       }
 
+      <!--
+        Before the recipient's details, not after: the bag is checked against the dispense while it
+        is still on the counter. The server decides how hard a mismatch stops (HIS-081).
+      -->
+      @if (canCheckLabels()) {
+        @if (handoverFor()?.dispenseId; as dispenseId) {
+          <his-pharmacy-handover-scan-check [dispenseId]="dispenseId" />
+        }
+      }
+
       <div class="pickup__form">
         <label class="pickup__field" for="handover-kind">
           {{ 'pickup.recipient' | translate }}
@@ -417,6 +429,9 @@ export class PickupPage {
   protected readonly canManage = computed(() => this.permissions.hasPermission('pharmacy:pickup:manage'));
   protected readonly canHandover = computed(() => this.permissions.hasPermission('pharmacy:pickup:handover'));
   protected readonly canCounsel = computed(() => this.permissions.hasPermission('pharmacy:counseling:record'));
+
+  /** The permission the scan-check query itself requires, so the panel is absent rather than 403ing. */
+  protected readonly canCheckLabels = computed(() => this.permissions.hasPermission('pharmacy:dispense:label'));
 
   protected readonly counselingStatuses: { label: string; value: CounselingStatus }[] = [
     { label: 'Done', value: 'Done' },

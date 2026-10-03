@@ -1,0 +1,18 @@
+.item-profile-tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-5);
+}
+
+.item-profile-tab__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+}
+
+// The control fills the row it replaces, so a field does not change width between reading and
+// editing and the column of labels stays where the eye left it.
+.item-profile-tab__control {
+  width: 100%;
+  max-width: 28rem;
+}
