@@ -48,8 +48,11 @@ services:
     restart: unless-stopped
     depends_on:
       - api
+    # Now on its own dedicated VM (192.168.1.156) instead of sharing maba-prod with every
+    # other site - the main server's cloudflared reaches this port over the LAN, not localhost,
+    # so it must bind all interfaces, not just loopback.
     ports:
-      - "127.0.0.1:4300:80"
+      - "4300:80"
 
 volumes:
   postgres-data:

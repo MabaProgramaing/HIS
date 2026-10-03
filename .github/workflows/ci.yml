@@ -66,7 +66,7 @@ jobs:
   # `nx affected`, so it compares against the same commit.
   changes:
     name: Changes
-    runs-on: self-hosted
+    runs-on: [self-hosted, greenland-vm]
     timeout-minutes: 5
     outputs:
       backend: ${{ steps.diff.outputs.backend }}
@@ -103,7 +103,7 @@ jobs:
     name: Backend · Release build, Domain + Inventory tests
     needs: changes
     if: needs.changes.outputs.backend == 'true'
-    runs-on: self-hosted
+    runs-on: [self-hosted, greenland-vm]
     timeout-minutes: 60
     services:
       postgres:
@@ -330,7 +330,7 @@ jobs:
     name: Frontend · affected projects lint, test, build
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
-    runs-on: self-hosted
+    runs-on: [self-hosted, greenland-vm]
     timeout-minutes: 30
     defaults:
       run:
@@ -392,7 +392,7 @@ jobs:
   # packaging error on a feature branch first surfaced at the eventual merge to main, in the deploy.
   images:
     name: Images · api + frontend build as the deploy does
-    runs-on: self-hosted
+    runs-on: [self-hosted, greenland-vm]
     needs: [backend, frontend]
     # Not on an ordinary push to a feature branch (HIS-242): this is a deploy-shape check, and on a
     # serial box it spends ~15 minutes after waiting ~33 for the two jobs it needs -- which is what
