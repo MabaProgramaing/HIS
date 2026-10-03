@@ -121,11 +121,13 @@ public sealed class VoidWarehouseTransferCommandHandler(
 
             // Unwinds the transfer's costing the same way it unwinds its quantities: relieve the
             // warehouse that received, and give the value back to the one that sent.
+            var returnedCurrency = await GreenLand.Application.Features.Inventory.Common.InventoryCostProjector.CurrencyOfAsync(
+                dbContext, reversalOut.ItemId, reversalOut.WarehouseId, cancellationToken);
             await GreenLand.Application.Features.Inventory.Common.InventoryCostProjector.ApplyAsync(dbContext, reversalOut, cancellationToken);
             if (reversalOut.UnitCost is { } returnedCost)
             {
                 await GreenLand.Application.Features.Inventory.Common.InventoryCostProjector.AbsorbAsync(
-                    dbContext, reversalIn, returnedCost, "JOD", cancellationToken);
+                    dbContext, reversalIn, returnedCost, returnedCurrency, cancellationToken);
             }
         }
 

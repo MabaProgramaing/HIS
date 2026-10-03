@@ -142,11 +142,13 @@ public sealed class CreateWarehouseTransferCommandHandler(
             // Spec §25.2: an internal transfer preserves cost and creates no new purchase cost. The
             // out leg relieves the source at its own average, and the destination absorbs exactly
             // that figure -- so moving stock between two warehouses cannot change what it is worth.
+            var movedCurrency = await GreenLand.Application.Features.Inventory.Common.InventoryCostProjector.CurrencyOfAsync(
+                dbContext, transferOut.ItemId, transferOut.WarehouseId, cancellationToken);
             await GreenLand.Application.Features.Inventory.Common.InventoryCostProjector.ApplyAsync(dbContext, transferOut, cancellationToken);
             if (transferOut.UnitCost is { } movedCost)
             {
                 await GreenLand.Application.Features.Inventory.Common.InventoryCostProjector.AbsorbAsync(
-                    dbContext, transferIn, movedCost, "JOD", cancellationToken);
+                    dbContext, transferIn, movedCost, movedCurrency, cancellationToken);
             }
         }
 

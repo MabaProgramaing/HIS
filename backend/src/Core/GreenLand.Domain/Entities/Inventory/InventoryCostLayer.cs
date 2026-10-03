@@ -31,7 +31,7 @@ public sealed class InventoryCostLayer : AuditableEntity
     /// <summary>What is left of this layer. Reaches zero and stays; the row is history, not a scratchpad.</summary>
     public decimal QuantityRemaining { get; private set; }
 
-    public string CurrencyCode { get; private set; } = "JOD";
+    public string CurrencyCode { get; private set; } = "ILS";
 
     /// <summary>
     /// The goods receipt batch this layer is the purchase of. Needed so a landed cost allocated to that batch

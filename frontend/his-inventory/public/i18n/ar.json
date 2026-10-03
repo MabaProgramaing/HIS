@@ -2766,7 +2766,7 @@
     "tabVariances": "انحرافات الأسعار",
     "number": "رقم العقد",
     "currency": "العملة",
-    "currencyHint": "رمز آيزو من ثلاثة أحرف، مثل JOD أو USD.",
+    "currencyHint": "رمز آيزو من ثلاثة أحرف، مثل ILS أو JOD أو USD.",
     "effectiveFrom": "ساري من",
     "effectiveTo": "ساري حتى",
     "effectiveToHint": "اتركه فارغًا لعقد مفتوح المدة.",

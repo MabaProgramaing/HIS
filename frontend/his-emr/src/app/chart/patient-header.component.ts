@@ -13,6 +13,7 @@ import { RouterLink } from '@angular/router';
 import {
   ButtonComponent,
   InputComponent,
+  PermissionService,
   ToastService,
 } from '@greenland/his-shared';
 import { calculateAge, fullName, Patient } from '../patients/patient.models';
@@ -222,6 +223,12 @@ import { formatDay, initialsOf } from './profile/profile-format';
             <i class="pi pi-pencil" aria-hidden="true"></i
             >{{ 'emr.s.editPatient' | translate }}
           </a>
+          @if (canAdmit()) {
+            <button type="button" class="pcard__print" (click)="openTab.emit('admissions')">
+              <i class="pi pi-building" aria-hidden="true"></i>
+              {{ (context()?.currentAdmission ? 'emr.s.changeBed' : 'emr.s.admitAssignBed') | translate }}
+            </button>
+          }
           <button
             type="button"
             class="pcard__print"
@@ -291,6 +298,10 @@ export class PatientHeaderComponent {
   private readonly patientService = inject(PatientService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly permissionService = inject(PermissionService);
+
+  /** Admitting and moving beds is an ADT right, not a demographics one. */
+  protected readonly canAdmit = computed(() => this.permissionService.hasPermission('emr:adt:write'));
 
   protected readonly fullName = fullName;
   protected readonly calculateAge = calculateAge;

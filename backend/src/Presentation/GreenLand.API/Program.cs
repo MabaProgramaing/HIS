@@ -285,6 +285,10 @@ try
 
         await HrRequestTypeSeeder.SeedAsync(dbContext);
 
+        // Shekel base plus dinar, dollar and euro, so multi-currency works on a fresh install; never
+        // touches a currency (or base) that already exists.
+        await CurrencySeeder.SeedAsync(dbContext);
+
         // Who is told about low stock, expiry, excursions and the rest: one group-wide rule per alertable
         // event unless the hospital has already decided otherwise (HIS-041).
         await InventoryAlertRuleSeeder.SeedAsync(dbContext);

@@ -16,6 +16,38 @@ namespace GreenLand.Application.Features.Inventory.Common;
 /// </summary>
 public static class InventoryCostProjector
 {
+    /// <summary>Used only when no base currency has been configured in Billing yet.</summary>
+    public const string FallbackCurrency = "ILS";
+
+    /// <summary>
+    /// The currency a new cost enters in when nothing more specific is known: the active base
+    /// currency configured in Billing, or <see cref="FallbackCurrency"/> before one exists.
+    /// </summary>
+    public static async Task<string> BaseCurrencyAsync(IApplicationDbContext dbContext, CancellationToken cancellationToken)
+    {
+        var code = await dbContext.Currencies.AsNoTracking()
+            .Where(c => c.IsBaseCurrency && c.IsActive)
+            .Select(c => c.Code)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return code ?? FallbackCurrency;
+    }
+
+    /// <summary>
+    /// The currency stock is already costed in at a warehouse. Moving stock carries its cost, so a
+    /// transfer must land in the sender's currency rather than whatever the base happens to be.
+    /// </summary>
+    public static async Task<string> CurrencyOfAsync(
+        IApplicationDbContext dbContext, Guid itemId, Guid warehouseId, CancellationToken cancellationToken)
+    {
+        var code = await dbContext.ItemCostStates.AsNoTracking()
+            .Where(c => c.ItemId == itemId && c.WarehouseId == warehouseId)
+            .Select(c => c.CurrencyCode)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return code ?? await BaseCurrencyAsync(dbContext, cancellationToken);
+    }
+
     /// <summary>
     /// Costs an inbound movement at a known purchase price: recomputes the weighted average and
     /// stamps the price paid on the row. Use this only where money actually changed hands (a goods

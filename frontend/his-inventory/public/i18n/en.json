@@ -2766,7 +2766,7 @@
     "tabVariances": "Price variances",
     "number": "Contract number",
     "currency": "Currency",
-    "currencyHint": "Three-letter ISO code, for example JOD or USD.",
+    "currencyHint": "Three-letter ISO code, for example ILS, JOD or USD.",
     "effectiveFrom": "Effective from",
     "effectiveTo": "Effective to",
     "effectiveToHint": "Leave empty for an open-ended contract.",

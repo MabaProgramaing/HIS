@@ -250,8 +250,9 @@ public sealed class CreateGoodsReceiptCommandHandler(
             // recorded price leaves the average untouched rather than dragging it toward zero.
             if (receiptLine.UnitCost is { } unitCost and > 0)
             {
+                var currency = purchaseOrder.Currency ?? await InventoryCostProjector.BaseCurrencyAsync(dbContext, cancellationToken);
                 await InventoryCostProjector.ReceiveAsync(
-                    dbContext, transaction, unitCost, purchaseOrder.Currency ?? "JOD", cancellationToken, receiptLine.Id);
+                    dbContext, transaction, unitCost, currency, cancellationToken, receiptLine.Id);
             }
         }
 

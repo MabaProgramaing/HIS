@@ -361,9 +361,10 @@ public sealed class DispatchStockTransferCommandHandler(
 
             // Dispatch relieves the source at its average and carries that cost into the in-transit
             // bucket at the destination -- no new purchase cost is created by moving stock (spec §25.2).
+            var dispatchedCurrency = await InventoryCostProjector.CurrencyOfAsync(dbContext, outLeg.ItemId, outLeg.WarehouseId, cancellationToken);
             await InventoryCostProjector.ApplyAsync(dbContext, outLeg, cancellationToken);
             if (outLeg.UnitCost is { } dispatchedCost)
-                await InventoryCostProjector.AbsorbAsync(dbContext, inTransitLeg, dispatchedCost, "JOD", cancellationToken);
+                await InventoryCostProjector.AbsorbAsync(dbContext, inTransitLeg, dispatchedCost, dispatchedCurrency, cancellationToken);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
