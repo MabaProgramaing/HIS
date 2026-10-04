@@ -1589,7 +1589,17 @@
       "confirmed": "Confirmed",
       "suspected": "Suspected",
       "linkDiagnoses": "Link diagnoses",
-      "noDiagnosesToLink": "This patient has no recorded diagnoses yet. Record one in the Diagnoses tab, then link it here."
+      "noDiagnosesToLink": "This patient has no recorded diagnoses yet. Record one in the Diagnoses tab, then link it here.",
+      "shiftHandovers": "Shift handovers",
+      "openHandoverBoard": "Open the handover board",
+      "handoversLoadFailed": "Could not load the handovers.",
+      "noHandoversRecorded": "No shift handover has been recorded for this patient.",
+      "handoversAreGivenOnTheBoard": "Handovers are given and acknowledged on the ward handover board.",
+      "shiftMorning": "Morning",
+      "shiftEvening": "Evening",
+      "shiftNight": "Night",
+      "acknowledgedBy": "Acknowledged by {{name}}",
+      "awaitingAcknowledgement": "Awaiting acknowledgement"
     },
     "tab": {
       "accessLog": "Access Log",
@@ -1640,7 +1650,8 @@
       "wounds": "Wounds",
       "treatmentFollowUp": "Treatment & Follow-up",
       "more": "More",
-      "appointments": "Appointments"
+      "appointments": "Appointments",
+      "handovers": "Handovers"
     }
   },
   "reports": {

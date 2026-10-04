@@ -26,6 +26,7 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | EMR · MAR: day navigation | VERIFIED (bug fix) | Next/previous day used UTC dates; in UTC+2/+3 "next day" never advanced |
 | EMR · Order sets: edit draft details | VERIFIED | Draft header (name, Arabic name, specialty, indication, description) editable; published sets still change only by revision |
 | EMR · Body map markers | VERIFIED | A finding recorded by clicking the map stores the clicked point as its annotation; markers can be removed |
+| EMR · Handover history in the chart | VERIFIED | Nursing → Handovers: SBAR per shift, newest first, acknowledgement shown |
 | All apps · "today" in local time | VERIFIED (bug fix) | 60 files used the UTC date as "today"; now one shared `localDateKey()` |
 | EMR · Fluid balance totals | VERIFIED (bug fix) | Day and shift balance computed server-side for the whole day; day navigation fixed for UTC+2/+3 |
 | EMR · Finding ↔ diagnosis link | VERIFIED | Suspected/confirmed diagnosis per anatomical finding, chosen from the patient's own diagnoses |
@@ -36,6 +37,19 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · reassign a task | VERIFIED | Task detail: pick a colleague + mandatory reason; audited (`TaskReassigned`) and the new assignee is notified |
 | Workflow · templates, start instance by hand | NOT STARTED | See *Backlog* |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
+
+## 2026-10-05 (eighth pass) — work completed
+
+- **Deploy of #104:** production deploy and CI green.
+- **Handover history in the chart.** `ListHandoversForPatientQuery` (`emr:handover:read`) had no
+  caller: the ward board shows only the current shift, so earlier SBAR handovers could not be read
+  anywhere. New *Handovers* tab in the chart's Nursing group: every handover newest first, shift,
+  outgoing nurse, S/B/A/R, watch items, and who acknowledged it (or that it is awaiting
+  acknowledgement), with a link to the board where handovers are given. Verified with two
+  handovers (one acknowledged) seeded through the API.
+- **New Visit "no ngSubmit" — no change needed.** The visit form is step 1 of form → review →
+  start, and its fields are mostly autocomplete lookups where Enter selects an option; wiring
+  `ngSubmit` would jump to the summary mid-selection. Left as is deliberately.
 
 ## 2026-10-04 (seventh pass) — work completed
 
@@ -194,8 +208,7 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 
 ## Backlog (audited, not yet done)
 
-EMR (API exists, no UI): handover history in
-the chart. New Visit form has no `ngSubmit` (Enter does not submit).
+EMR: none of the audited API-only items remain (the New Visit `ngSubmit` note was assessed as no change needed).
 
 Pharmacy (service method or endpoint with no UI): authorization create / emergency override /
 return / cancel; substitution acknowledgements and interchange; routing rule create/edit and
