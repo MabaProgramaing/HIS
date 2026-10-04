@@ -4,7 +4,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { AnatomicalStructure } from '../../anatomical-structures/anatomical-structure.models';
 import { AnatomicalStructureService } from '../../anatomical-structures/anatomical-structure.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
@@ -12,9 +12,11 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
 import {
   AnatomicalFinding,
   FINDING_CATEGORY_OPTIONS,
+  FINDING_CLINICAL_STATUS_OPTIONS,
   FINDING_SEVERITY_OPTIONS,
   FINDING_VERIFICATION_STATUS_OPTIONS,
   FindingCategory,
+  FindingClinicalStatus,
   FindingSeverity,
   FindingVerificationStatus,
   Laterality,
@@ -25,6 +27,7 @@ import { AnatomicalAnnotationService } from '../../anatomical-annotations/anatom
 import { BodyMapComponent } from '../body-map/body-map.component';
 import { BodyRegion } from '../body-map/body-map.models';
 import { SectionCardComponent } from '../../shared/section-card.component';
+import { localDateKey } from '../../appointments/appointment.models';
 
 /**
  * v1 simplified body map (blueprint §6): AnteriorBody/PosteriorBody only. The structure
@@ -129,7 +132,12 @@ import { SectionCardComponent } from '../../shared/section-card.component';
         } @else {
           <p-table [value]="findings()">
             <ng-template #header>
-              <tr><th>{{ 'emr.s.structure' | translate }}</th><th>{{ 'emr.s.side' | translate }}</th><th>{{ 'emr.s.type' | translate }}</th><th>{{ 'emr.s.severity' | translate }}</th><th>{{ 'emr.s.status' | translate }}</th></tr>
+              <tr>
+                <th>{{ 'emr.s.structure' | translate }}</th><th>{{ 'emr.s.side' | translate }}</th><th>{{ 'emr.s.type' | translate }}</th><th>{{ 'emr.s.severity' | translate }}</th><th>{{ 'emr.s.status' | translate }}</th>
+                @if (canWrite()) {
+                  <th>{{ 'emr.s.actions' | translate }}</th>
+                }
+              </tr>
             </ng-template>
             <ng-template #body let-finding>
               <tr>
@@ -137,13 +145,55 @@ import { SectionCardComponent } from '../../shared/section-card.component';
                 <td>{{ finding.laterality }}</td>
                 <td>{{ finding.findingTypeName || finding.findingType }}</td>
                 <td>{{ finding.severity }}</td>
-                <td>{{ finding.clinicalStatus }}</td>
+                <td>
+                  {{ finding.clinicalStatus }}
+                  @if (finding.clinicalStatus === 'Resolved' && finding.resolutionDate) {
+                    <span class="anatomical-map-tab__muted" dir="ltr">({{ finding.resolutionDate }})</span>
+                  }
+                </td>
+                @if (canWrite()) {
+                  <td>
+                    <gl-button variant="secondary" (pressed)="openStatusForm(finding)">{{ 'emr.s.changeStatus' | translate }}</gl-button>
+                  </td>
+                }
               </tr>
             </ng-template>
           </p-table>
         }
+
+        @if (statusTarget(); as finding) {
+          <form class="anatomical-map-tab__status-form" (ngSubmit)="saveStatus(finding)">
+            <p class="anatomical-map-tab__status-title">
+              {{ 'emr.s.changeStatus' | translate }} — {{ finding.anatomicalStructureName }} · {{ finding.findingTypeName || finding.findingType }}
+            </p>
+            <label for="anatomical-map-tab-status">{{ 'emr.s.status' | translate }}</label>
+            <p-select inputId="anatomical-map-tab-status" name="status" [options]="clinicalStatusOptions" [ngModel]="newStatus()" (ngModelChange)="newStatus.set($event)" />
+            @if (newStatus() === 'Resolved') {
+              <label for="anatomical-map-tab-resolved">{{ 'emr.s.resolutionDate' | translate }} *</label>
+              <input pInputText id="anatomical-map-tab-resolved" name="resolutionDate" type="date" [max]="today" [ngModel]="resolutionDate()" (ngModelChange)="resolutionDate.set($event)" />
+            }
+            <div class="anatomical-map-tab__status-actions">
+              <gl-button variant="secondary" (pressed)="statusTarget.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
+              <gl-button [loading]="savingStatus()" [disabled]="!canSaveStatus(finding)" (pressed)="saveStatus(finding)">{{ 'emr.s.save' | translate }}</gl-button>
+            </div>
+          </form>
+        }
       </his-emr-section>
     </div>
+  `,
+  styles: `
+    .anatomical-map-tab__muted { color: var(--gl-color-text-muted); font-size: 12px; }
+    .anatomical-map-tab__status-form {
+      display: grid;
+      gap: 8px;
+      max-width: 420px;
+      margin-top: 12px;
+      padding: 14px;
+      border: 1px solid var(--gl-color-border);
+      border-radius: 10px;
+    }
+    .anatomical-map-tab__status-title { margin: 0; font-weight: 600; }
+    .anatomical-map-tab__status-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
   `,
 })
 export class AnatomicalMapTabComponent implements OnInit {
@@ -154,6 +204,15 @@ export class AnatomicalMapTabComponent implements OnInit {
   private readonly annotationService = inject(AnatomicalAnnotationService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly permissionService = inject(PermissionService);
+
+  protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:anatomical-findings:write'));
+  protected readonly clinicalStatusOptions = FINDING_CLINICAL_STATUS_OPTIONS;
+  protected readonly today = localDateKey(new Date());
+  protected readonly statusTarget = signal<AnatomicalFinding | null>(null);
+  protected readonly newStatus = signal<FindingClinicalStatus>('Active');
+  protected readonly resolutionDate = signal('');
+  protected readonly savingStatus = signal(false);
 
   protected readonly view = signal<'AnteriorBody' | 'PosteriorBody'>('AnteriorBody');
   protected readonly structures = signal<AnatomicalStructure[]>([]);
@@ -309,6 +368,42 @@ export class AnatomicalMapTabComponent implements OnInit {
           this.recording.set(false);
         },
       });
+  }
+
+  protected openStatusForm(finding: AnatomicalFinding): void {
+    this.newStatus.set(finding.clinicalStatus);
+    this.resolutionDate.set(finding.resolutionDate ?? this.today);
+    this.statusTarget.set(finding);
+  }
+
+  /** The domain requires a resolution date for Resolved; saving the unchanged status is a no-op, so it is refused. */
+  protected canSaveStatus(finding: AnatomicalFinding): boolean {
+    if (this.savingStatus() || this.newStatus() === finding.clinicalStatus) {
+      return false;
+    }
+    return this.newStatus() !== 'Resolved' || this.resolutionDate().length > 0;
+  }
+
+  protected saveStatus(finding: AnatomicalFinding): void {
+    if (!this.canSaveStatus(finding)) {
+      return;
+    }
+
+    this.savingStatus.set(true);
+    const resolutionDate = this.newStatus() === 'Resolved' ? this.resolutionDate() : null;
+
+    this.findingService.updateStatus(finding.id, this.newStatus(), resolutionDate).subscribe({
+      next: () => {
+        this.toastService.success('Finding status updated.');
+        this.savingStatus.set(false);
+        this.statusTarget.set(null);
+        this.loadFindings();
+      },
+      error: (error: { message?: string }) => {
+        this.toastService.error(error?.message || 'Failed to update the finding status.');
+        this.savingStatus.set(false);
+      },
+    });
   }
 
   private loadFindings(): void {

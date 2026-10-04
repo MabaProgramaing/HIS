@@ -1748,6 +1748,35 @@ p-table.gl-dense table {
   }
 }
 
+.mar-tab__history {
+  margin-top: var(--gl-space-3);
+  padding: var(--gl-space-3);
+  border: 1px dashed var(--gl-color-border);
+  border-radius: 8px;
+  color: var(--gl-color-text-muted);
+  font-size: 13px;
+
+  ul {
+    display: grid;
+    gap: var(--gl-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gl-space-2);
+  }
+}
+
+.mar-tab__history-title {
+  margin: 0 0 var(--gl-space-2);
+  font-weight: 600;
+}
+
 .mar-tab__gap-notice {
   margin: 0 0 var(--gl-space-3);
   padding: var(--gl-space-3);

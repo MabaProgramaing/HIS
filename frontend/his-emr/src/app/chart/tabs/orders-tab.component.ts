@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -109,7 +109,11 @@ interface BasketEntry {
                 <td class="orders-tab__actions-col">
                   @if (canWrite()) {
                     <gl-button variant="secondary" (pressed)="openAdvanceForm(order)">{{ 'emr.s.advance' | translate }}</gl-button>
-                    <gl-button variant="danger" (pressed)="openCancelForm(order)">{{ 'emr.s.cancel' | translate }}</gl-button>
+                    @if (order.status === 'InProgress') {
+                      <gl-button variant="danger" (pressed)="openCancelForm(order, 'discontinue')">{{ 'emr.s.discontinue' | translate }}</gl-button>
+                    } @else {
+                      <gl-button variant="danger" (pressed)="openCancelForm(order)">{{ 'emr.s.cancel' | translate }}</gl-button>
+                    }
                   }
                 </td>
               </tr>
@@ -349,7 +353,7 @@ interface BasketEntry {
       }
 
       @if (cancellingOrder(); as order) {
-        <his-emr-section [heading]="'Cancel — ' + (order.orderableName || order.clinicalIndication)">
+        <his-emr-section [heading]="(stopMode() === 'discontinue' ? 'emr.s.discontinueOrderHeading' : 'emr.s.cancelOrderHeading') | translate: { order: order.orderableName || order.clinicalIndication }">
           <form class="orders-tab__inline-form" [formGroup]="cancelForm" (ngSubmit)="submitCancel(order.id)">
             <his-emr-clinical-lookup
               [source]="cancelReasonSource"
@@ -361,7 +365,7 @@ interface BasketEntry {
             @if (!cancelReasonItem()) {
               <gl-input [label]="'emr.s.reasonOtherFreeText' | translate" formControlName="reason" />
             }
-            <gl-button variant="danger" [loading]="transitioning()" [disabled]="!canCancel()" (pressed)="submitCancel(order.id)">{{ 'emr.s.cancelOrder' | translate }}</gl-button>
+            <gl-button variant="danger" [loading]="transitioning()" [disabled]="!canCancel()" (pressed)="submitCancel(order.id)">{{ (stopMode() === 'discontinue' ? 'emr.s.discontinueOrder' : 'emr.s.cancelOrder') | translate }}</gl-button>
             <gl-button variant="secondary" (pressed)="cancellingOrder.set(null)">{{ 'emr.s.keepOrder' | translate }}</gl-button>
           </form>
         </his-emr-section>
@@ -376,6 +380,7 @@ export class OrdersTabComponent implements OnInit {
   private readonly orderSetService = inject(OrderSetService);
   private readonly encounterService = inject(EncounterService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
@@ -395,6 +400,8 @@ export class OrdersTabComponent implements OnInit {
 
   protected readonly advancingOrder = signal<ClinicalOrder | null>(null);
   protected readonly cancellingOrder = signal<ClinicalOrder | null>(null);
+  /** An order not yet started is cancelled; one already under way is discontinued, so the record shows it ran. */
+  protected readonly stopMode = signal<'cancel' | 'discontinue'>('cancel');
 
   protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:orders:write'));
 
@@ -799,7 +806,8 @@ export class OrdersTabComponent implements OnInit {
     });
   }
 
-  protected openCancelForm(order: ClinicalOrder): void {
+  protected openCancelForm(order: ClinicalOrder, mode: 'cancel' | 'discontinue' = 'cancel'): void {
+    this.stopMode.set(mode);
     this.cancelForm.reset({ reason: '' });
     this.cancelReasonItem.set(null);
     this.cancellingOrder.set(order);
@@ -816,15 +824,20 @@ export class OrdersTabComponent implements OnInit {
     const reasonItem = this.cancelReasonItem();
     const reason = reasonItem?.nameEn ?? this.cancelForm.getRawValue().reason;
 
-    this.orderService.cancel(id, reason, reasonItem?.id ?? null).subscribe({
+    const discontinuing = this.stopMode() === 'discontinue';
+    const request = discontinuing
+      ? this.orderService.discontinue(id, reason, reasonItem?.id ?? null)
+      : this.orderService.cancel(id, reason, reasonItem?.id ?? null);
+
+    request.subscribe({
       next: () => {
-        this.toastService.success('Order cancelled.');
+        this.toastService.success(this.translate.instant(discontinuing ? 'emr.s.orderDiscontinued' : 'emr.s.orderCancelled'));
         this.transitioning.set(false);
         this.cancellingOrder.set(null);
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to cancel the order. No change was saved.');
+        this.toastService.error(this.translate.instant(discontinuing ? 'emr.s.orderDiscontinueFailed' : 'emr.s.orderCancelFailed'));
         this.transitioning.set(false);
       },
     });

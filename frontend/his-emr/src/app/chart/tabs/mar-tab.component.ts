@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, input, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -195,6 +195,36 @@ function localTime(value: string): string {
             }
           </dl>
 
+          @if (correctionHistory().length > 0) {
+            <div class="mar-tab__history">
+              <p class="mar-tab__history-title">{{ 'emr.s.marCorrectionOf' | translate }}</p>
+              <ul>
+                @for (previous of correctionHistory(); track previous.id) {
+                  <li>
+                    <his-emr-status-badge [value]="previous.status" />
+                    @if (previous.administeredAt) {
+                      <span dir="ltr">{{ previous.administeredAt | slice: 0 : 16 }}</span>
+                    }
+                    @if (previous.notGivenReason) {
+                      <span>· {{ previous.notGivenReason }}</span>
+                    }
+                    @if (previous.notes) {
+                      <span>· {{ previous.notes }}</span>
+                    }
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+
+          @if (administration.status !== 'Scheduled' && canWrite()) {
+            <div class="mar-tab__actions">
+              <gl-button variant="secondary" [loading]="acting()" (pressed)="correct(administration)">
+                {{ 'emr.s.correctThisEntry' | translate }}
+              </gl-button>
+            </div>
+          }
+
           @if (administration.status === 'Scheduled' && canWrite()) {
             @if (patientMrn()) {
               <his-emr-wristband-check
@@ -260,6 +290,7 @@ export class MarTabComponent implements OnInit {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly administrations = signal<MedicationAdministration[]>([]);
   protected readonly activeOrders = signal<MedicationOrder[]>([]);
@@ -269,18 +300,44 @@ export class MarTabComponent implements OnInit {
   protected readonly notGivenTarget = signal<MedicationAdministration | null>(null);
   protected readonly identityVerified = signal(false);
   protected readonly selected = signal<MedicationAdministration | null>(null);
-  protected readonly selectedDate = signal(new Date().toISOString().slice(0, 10));
+  protected readonly selectedDate = signal(localDate(new Date().toISOString()));
 
   protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:mar:write'));
 
   protected readonly selectedDateLabel = computed(() => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDate(new Date().toISOString());
     return this.selectedDate() === today ? `${this.selectedDate()} (today)` : this.selectedDate();
   });
 
-  private readonly dayAdministrations = computed(() =>
-    this.administrations().filter((administration) => localDate(administration.scheduledAt) === this.selectedDate()),
+  /** Entries a later correction replaced: kept in the record, but no longer the dose's current state. */
+  private readonly supersededIds = computed(
+    () => new Set(this.administrations().map((a) => a.correctsAdministrationId).filter((id): id is string => id !== null)),
   );
+
+  private readonly dayAdministrations = computed(() =>
+    this.administrations().filter(
+      (administration) =>
+        localDate(administration.scheduledAt) === this.selectedDate() && !this.supersededIds().has(administration.id),
+    ),
+  );
+
+  /** The chain of entries the selected one replaced, newest first, so a correction never hides what was charted. */
+  protected readonly correctionHistory = computed(() => {
+    const byId = new Map(this.administrations().map((a) => [a.id, a]));
+    const history: MedicationAdministration[] = [];
+    const seen = new Set<string>();
+    let previousId = this.selected()?.correctsAdministrationId ?? null;
+    while (previousId && !seen.has(previousId)) {
+      seen.add(previousId);
+      const previous = byId.get(previousId);
+      if (!previous) {
+        break;
+      }
+      history.push(previous);
+      previousId = previous.correctsAdministrationId;
+    }
+    return history;
+  });
 
   protected readonly timeSlots = computed(() =>
     [...new Set(this.dayAdministrations().map((administration) => localTime(administration.scheduledAt)))].sort(),
@@ -338,7 +395,7 @@ export class MarTabComponent implements OnInit {
   protected shiftDay(days: number): void {
     const date = new Date(`${this.selectedDate()}T00:00:00`);
     date.setDate(date.getDate() + days);
-    this.selectedDate.set(date.toISOString().slice(0, 10));
+    this.selectedDate.set(localDate(date.toISOString()));
     this.selected.set(null);
   }
 
@@ -386,6 +443,37 @@ export class MarTabComponent implements OnInit {
         this.acting.set(false);
       },
     });
+  }
+
+  /**
+   * A recorded outcome is never rewritten: the correction is a new Scheduled entry for the same slot,
+   * which the nurse then records properly. The original stays visible under the correction.
+   */
+  protected correct(administration: MedicationAdministration): void {
+    this.confirmDialogService
+      .confirm({
+        title: this.translate.instant('emr.s.correctThisEntryTitle'),
+        message: this.translate.instant('emr.s.correctThisEntryMessage', { medication: administration.medicationName }),
+        confirmLabel: this.translate.instant('emr.s.correctThisEntry'),
+      })
+      .then((confirmed) => {
+        if (!confirmed) {
+          return;
+        }
+
+        this.acting.set(true);
+        this.marService.correct(administration.id).subscribe({
+          next: (correctionId) => {
+            this.acting.set(false);
+            this.toastService.success(this.translate.instant('emr.s.marCorrectionCreated'));
+            this.load(correctionId);
+          },
+          error: (error: { message?: string }) => {
+            this.acting.set(false);
+            this.toastService.error(error?.message || this.translate.instant('emr.s.actionFailed'));
+          },
+        });
+      });
   }
 
   /** A new dose is a new "right patient" check -- the previous scan does not carry over. */
@@ -466,13 +554,17 @@ export class MarTabComponent implements OnInit {
     });
   }
 
-  private load(): void {
+  /** `selectId` reopens the detail on that entry once the list is fresh (a just-created correction). */
+  private load(selectId: string | null = null): void {
     this.loading.set(true);
 
     this.marService.listForPatient(this.patientId).subscribe({
       next: (administrations) => {
         this.administrations.set(administrations);
         this.loading.set(false);
+        if (selectId) {
+          this.select(administrations.find((a) => a.id === selectId) ?? null);
+        }
       },
       error: () => {
         this.toastService.error('Failed to load the medication administration record.');

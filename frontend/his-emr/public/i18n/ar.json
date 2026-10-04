@@ -1492,7 +1492,31 @@
       "reminderTemplateEn": "رسالة التذكير (إنجليزي)",
       "preview": "معاينة",
       "reminderSettingsSaved": "تم حفظ إعدادات التذكير.",
-      "reminderSettingsLoadFailed": "تعذّر تحميل إعدادات التذكير."
+      "reminderSettingsLoadFailed": "تعذّر تحميل إعدادات التذكير.",
+      "upcomingAppointments": "المواعيد القادمة",
+      "pastAppointments": "المواعيد السابقة",
+      "noUpcomingAppointments": "لا توجد مواعيد قادمة لهذا المريض.",
+      "openDayBoard": "لوحة اليوم",
+      "viewVisit": "عرض الزيارة",
+      "cancelAppointmentOn": "إلغاء موعد {{date}} الساعة {{time}}؟",
+      "tryAgain": "إعادة المحاولة",
+      "discontinueOrder": "إيقاف الطلب",
+      "discontinueOrderHeading": "إيقاف — {{order}}",
+      "cancelOrderHeading": "إلغاء — {{order}}",
+      "orderDiscontinued": "تم إيقاف الطلب.",
+      "orderCancelled": "تم إلغاء الطلب.",
+      "orderDiscontinueFailed": "تعذّر إيقاف الطلب. لم يُحفظ أي تغيير.",
+      "orderCancelFailed": "تعذّر إلغاء الطلب. لم يُحفظ أي تغيير.",
+      "withdrawRequest": "سحب الطلب",
+      "withdrawMergeTitle": "سحب طلب الدمج هذا؟",
+      "withdrawMergeMessage": "سيُغلق طلب دمج {{source}} في {{target}} دون تغيير أي من الملفين.",
+      "mergeWithdrawn": "تم سحب طلب الدمج.",
+      "resolutionDate": "تاريخ الشفاء",
+      "correctThisEntry": "تصحيح هذا القيد",
+      "correctThisEntryTitle": "تصحيح قيد سجل إعطاء الأدوية هذا؟",
+      "correctThisEntryMessage": "يبقى قيد {{medication}} المسجَّل في السجل كما هو. يُفتح قيد جديد للجرعة نفسها لتسجيل النتيجة الصحيحة.",
+      "marCorrectionCreated": "تم فتح التصحيح — سجّل النتيجة الصحيحة لهذه الجرعة.",
+      "marCorrectionOf": "يصحّح قيوداً سابقة (محفوظة في السجل):"
     },
     "tab": {
       "accessLog": "سجل الوصول",
@@ -1542,7 +1566,8 @@
       "vitalSigns": "العلامات الحيوية",
       "wounds": "الجروح",
       "treatmentFollowUp": "العلاج والمتابعة",
-      "more": "المزيد"
+      "more": "المزيد",
+      "appointments": "المواعيد"
     }
   },
   "reports": {

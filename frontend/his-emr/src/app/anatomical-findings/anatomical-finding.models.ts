@@ -71,6 +71,7 @@ export const LATERALITY_OPTIONS: Laterality[] = ['NotApplicable', 'Left', 'Right
 export const FINDING_CATEGORY_OPTIONS: FindingCategory[] = [
   'Symptom', 'Sign', 'Injury', 'Deformity', 'Mass', 'Wound', 'Lesion', 'PostSurgical', 'CongenitalFinding', 'Other',
 ];
+export const FINDING_CLINICAL_STATUS_OPTIONS: FindingClinicalStatus[] = ['Active', 'Improving', 'Worsening', 'Chronic', 'Resolved', 'Unknown'];
 export const FINDING_SEVERITY_OPTIONS: FindingSeverity[] = ['Unknown', 'Mild', 'Moderate', 'Severe'];
 export const FINDING_VERIFICATION_STATUS_OPTIONS: FindingVerificationStatus[] = [
   'Unconfirmed', 'Provisional', 'Confirmed', 'Refuted', 'EnteredInError',

@@ -44,6 +44,7 @@ export type ChartTab =
   | 'accessLog'
   | 'corrections'
   | 'followUps'
+  | 'appointments'
   | 'discharge'
   | 'triage'
   | 'fhirExport';
@@ -114,6 +115,11 @@ export const CHART_GROUPS: ChartGroup[] = [
         key: 'followUps',
         label: 'Follow-Ups',
         permission: 'emr:follow-ups:read',
+      },
+      {
+        key: 'appointments',
+        label: 'Appointments',
+        permission: 'emr:appointments:read',
       },
     ],
   },
