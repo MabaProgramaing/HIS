@@ -1579,7 +1579,12 @@
       "orderSetDraftUpdated": "Order set draft updated.",
       "orderSetDrafted": "Order set drafted.",
       "orderSetSaveFailed": "The order set could not be saved. Nothing was changed.",
-      "removeMarker": "Remove marker"
+      "removeMarker": "Remove marker",
+      "babysChart": "Baby's chart",
+      "openBabysChart": "Open baby's chart",
+      "linkChart": "Link chart",
+      "registerBabyFirst": "Not registered yet? Register the baby",
+      "newbornChartLinked": "Newborn linked to the baby's chart."
     },
     "tab": {
       "accessLog": "Access Log",

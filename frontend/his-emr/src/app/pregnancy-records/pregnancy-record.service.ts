@@ -50,6 +50,11 @@ export class PregnancyRecordService {
     return this.apiClient.put<void>(`/emr/pregnancy-records/labor/${laborId}/cancel`, { reason });
   }
 
+  /** Ties a newborn on a recorded delivery to the baby's own (later registered) patient chart. */
+  linkNewbornChart(newbornId: string, newbornPatientId: string): Observable<void> {
+    return this.apiClient.put<void>(`/emr/pregnancy-records/newborns/${newbornId}/chart`, { newbornPatientId });
+  }
+
   recordDelivery(laborId: string, request: RecordDeliveryRequest): Observable<string> {
     return this.apiClient.post<string>(`/emr/pregnancy-records/labor/${laborId}/delivery`, request, crypto.randomUUID());
   }

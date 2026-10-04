@@ -26,11 +26,22 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | EMR · MAR: day navigation | VERIFIED (bug fix) | Next/previous day used UTC dates; in UTC+2/+3 "next day" never advanced |
 | EMR · Order sets: edit draft details | VERIFIED | Draft header (name, Arabic name, specialty, indication, description) editable; published sets still change only by revision |
 | EMR · Body map markers | VERIFIED | A finding recorded by clicking the map stores the clicked point as its annotation; markers can be removed |
+| EMR · Newborn → baby's chart link | VERIFIED | Each newborn on a recorded delivery links to (or opens) the baby's own chart |
 | EMR · Vital signs / assessments edit | DECISION NEEDED | See *Decisions* |
 | AI assistant (general CRUD agent) | DECISION NEEDED | See *Decisions* |
 | Pharmacy · unwired mutations | NOT STARTED | See *Backlog* |
 | Workflow · reassign task / templates | NOT STARTED | See *Backlog* |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
+
+## 2026-10-04 (third pass) — work completed
+
+- **Deploys.** #97 and #99 deployed to production with health checks passing; CI green on both.
+- **Newborn → baby's chart.** `LinkNewbornChartCommand` (HIS-216) had no UI, so every delivery
+  reported a permanently empty chart link. The delivery's newborn table now has a *Baby's chart*
+  column: *Open baby's chart* when linked; otherwise *Link chart* with a patient search (the
+  mother's own chart is excluded) and a shortcut to register the baby first. The server still
+  refuses a missing chart or a second link. Verified: delivery seeded through the API, baby
+  registered, linked from the UI; the workspace returns the baby's id and the row shows the link.
 
 ## 2026-10-04 (second pass) — work completed
 
@@ -123,8 +134,7 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 ## Backlog (audited, not yet done)
 
 EMR (API exists, no UI): link diagnoses to an anatomical
-finding; link a newborn to a chart
-(`PUT emr/pregnancy-records/newborns/{id}/chart`); intake/output totals view; handover history in
+finding; intake/output totals view; handover history in
 the chart. New Visit form has no `ngSubmit` (Enter does not submit).
 
 Pharmacy (service method or endpoint with no UI): authorization create / emergency override /

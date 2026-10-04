@@ -3375,6 +3375,14 @@ $acuity-colors: (1: #b91c1c, 2: #c2410c, 3: #b45309, 4: #15803d, 5: #0f766e);
   gap: var(--gl-space-2);
 }
 
+.labor__link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gl-space-2);
+  min-width: 18rem;
+}
+
 .labor__newborn-row {
   display: flex;
   flex-wrap: wrap;
