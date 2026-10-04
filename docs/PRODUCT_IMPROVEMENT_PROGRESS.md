@@ -1,0 +1,138 @@
+# Product Improvement Progress
+
+Living tracker for the product-completion pass: finish existing workflows end-to-end before
+polishing, reuse existing services/permissions/business rules, never invent product behaviour.
+Newest session first. Status values: `VERIFIED` (built, tested, exercised in a browser against a
+real API + Postgres), `DONE` (built and tested, browser check pending), `IN PROGRESS`,
+`DECISION NEEDED`, `NOT STARTED`.
+
+## Method
+
+Each area was audited for **API capability the UI never reaches**: every frontend service method
+was checked for a caller, and every backend mutation endpoint for a frontend caller. A gap is only
+closed when the domain clearly intends the operation (the entity exposes it, the command exists,
+the permission is seeded). Where the endpoint exists but the domain's own rules argue against
+exposing it, it is recorded under *Decisions* instead of being wired up.
+
+## Scorecard (2026-10-04)
+
+| Area | Status | Notes |
+|---|---|---|
+| EMR · Patient appointments (chart tab) | VERIFIED | New chart tab over the existing `GET emr/appointments/patient/{id}` |
+| EMR · Clinical orders: discontinue | VERIFIED | In-progress orders are discontinued (`PUT emr/orders/{id}/discontinue`), not cancelled |
+| EMR · Patient merges: withdraw | VERIFIED | Requester can withdraw an open request (`PUT emr/patient-merges/{id}/withdraw`) |
+| EMR · Anatomical findings: status | VERIFIED | Change clinical status; Resolved requires a resolution date (domain rule) |
+| EMR · MAR: correct a recorded entry | VERIFIED | `POST emr/mar/{id}/corrections`; superseded entries leave the grid, stay visible as history |
+| EMR · MAR: day navigation | VERIFIED (bug fix) | Next/previous day used UTC dates; in UTC+2/+3 "next day" never advanced |
+| EMR · Vital signs / assessments edit | DECISION NEEDED | See *Decisions* |
+| AI assistant (general CRUD agent) | DECISION NEEDED | See *Decisions* |
+| Pharmacy · unwired mutations | NOT STARTED | See *Backlog* |
+| Workflow · reassign task / templates | NOT STARTED | See *Backlog* |
+| Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
+
+## 2026-10-04 — work completed
+
+### Patient appointments in the chart
+- **Problem.** Appointments could be booked, moved and cancelled only from the day board; the
+  patient chart had no view of a patient's bookings although `ListAppointmentsForPatientQuery`
+  existed (and nothing called it).
+- **Done.** `chart/tabs/appointments-tab.component.ts`, in the *Treatment & Follow-up* group and in
+  every department's shared tab set. Upcoming (booked today or later, or checked in) and past
+  sections; book (pre-selects the patient), move, cancel with a coded reason from the
+  `reason-appointment-cancellation` catalog, open the day board, open the visit a completed booking
+  led to. Loading, error (retry) and empty states; mobile layout stacks each row. Read gated by
+  `emr:appointments:read`, actions by `emr:appointments:write` (the API enforces both).
+- **Deliberately not here.** Check-in and no-show stay on the day board, where the front desk works.
+
+### Clinical orders — discontinue
+- The domain distinguishes *cancel* (never started) from *discontinue* (stopped while running), but
+  the UI only offered cancel. In-progress orders now show **Discontinue**; others keep **Cancel**.
+  Same coded-reason form. Toasts and headings translated (they were hard-coded English).
+
+### Patient merges — withdraw
+- `WithdrawPatientMergeCommand` had no caller. The requester (and only the requester — the domain
+  rule) sees **Withdraw request** on their own open request, behind a confirmation.
+
+### Anatomical findings — status
+- Findings could be recorded but never resolved. **Change status** per finding, with the domain's
+  rule that *Resolved* needs a resolution date; saving an unchanged status is refused. Gated by
+  `emr:anatomical-findings:write`.
+
+### MAR — correct a recorded administration
+- `CorrectMedicationAdministrationCommand` (HIS-205) existed with no UI. **Correct this entry** on a
+  recorded dose opens a new Scheduled entry for the same slot (the original is never rewritten).
+- `MedicationAdministrationDto` now carries `CorrectsAdministrationId` (additive, optional). The grid
+  shows the current entry per slot; the detail panel lists the superseded chain so what was charted
+  stays visible. Backend test:
+  `MedicationAdministrationCorrectionTests.TheMarListCarriesTheCorrectionLink_SoTheChartCanTellCurrentFromSuperseded`.
+- **Bug fixed.** `shiftDay`/`selectedDate` built the date with `toISOString()` from a local-midnight
+  date. In Palestine (UTC+2/+3) local midnight is the previous UTC day, so *Next day* stayed on the
+  same day, and "today" was yesterday between 00:00 and 03:00.
+
+### Verification (local stack: Postgres 16, Redis, API on 8090, EMR dev server, headless Chromium)
+- Appointments tab: three bookings seeded through `POST emr/appointments`; tab lists them; cancel with
+  the coded reason *Patient request* moved one to *Past* with its reason and a toast. A 390 px
+  viewport stacks rows with no horizontal scroll. Double-booking the same slot is refused (409).
+- Orders: an order advanced to InProgress shows *Advance · Discontinue*; the UI discontinue left it
+  `Discontinued` with the typed reason.
+- Findings: *Change status → Resolved* stored `Resolved | <today>` (checked in Postgres).
+- MAR: a Given dose corrected from the UI produced `Given (original)` + `Scheduled corrects
+  original`; the grid shows one current dose, the detail lists the original under *Corrects earlier
+  entries*, and the wristband check re-applies to the correction.
+- Merges: *Withdraw request* (confirm dialog) left the request `Withdrawn`.
+- MAR day navigation with the browser in `Asia/Hebron`: 04 → 05 → 06 → 05.
+- No console errors or failed API calls in any flow. The only 404s are `/brand/*.svg`, which the
+  shell serves in production and the EMR dev server does not.
+
+## Decisions (need a product owner — not built)
+
+1. **In-place edit of vital signs and assessments.** `PUT emr/vital-signs/{id}` and
+   `PUT emr/assessments/{id}` overwrite a recorded observation with no trace. The record's own
+   governance (`RecordCorrectionRequest`: *"Signed clinical records are never quietly edited"*) and
+   the MAR's supersede-don't-rewrite design argue against exposing them. `UpdateReading` also skips
+   the coded consciousness level that recording sets. Options: (a) remove the endpoints;
+   (b) replace them with entered-in-error + re-record, like the MAR; (c) allow edit only within a
+   short window by the recorder. **Recommendation: (b).** Left unwired until decided.
+2. **General AI assistant with CRUD over application data.** The product has no general assistant
+   today — only narrow HR AI features (policy Q&A, CV extraction, job-description drafts) behind
+   `IHrInsightsAiService`. An agent that can create/update/cancel clinical records (orders,
+   appointments, medications) is a new major module with patient-safety, consent, audit and
+   regulatory implications; it is not a completion of an existing feature, so it was not started.
+   If wanted, the safe first slice is **read-only** natural-language querying over the existing
+   MediatR queries (which already enforce `IRequirePermission`), then write actions limited to
+   non-clinical entities (appointments booking/moving) through the same commands, with an
+   "action source = AI" audit tag.
+3. **Follow-up "appointment reference" is free text.** `FollowUp.AppointmentReference` predates the
+   appointments module; the structured-data policy says it should be a link to an `Appointment`.
+   Changing it is a schema + workflow decision (book from the follow-up, auto-link, migrate old text).
+
+## Backlog (audited, not yet done)
+
+EMR (API exists, no UI): anatomical annotations add/remove; link diagnoses to an anatomical
+finding; order-set draft edit (`PUT emr/order-sets/{id}`); link a newborn to a chart
+(`PUT emr/pregnancy-records/newborns/{id}/chart`); intake/output totals view; handover history in
+the chart. New Visit form has no `ngSubmit` (Enter does not submit).
+
+Pharmacy (service method or endpoint with no UI): authorization create / emergency override /
+return / cancel; substitution acknowledgements and interchange; routing rule create/edit and
+reroute; break-glass; shortage edit; LASA group edit; case-supply open/issue; label print logging;
+queue resolve medication / assign location / set priority; formulary decision amend; cold-chain
+handoffs; replenishment recalculate; controlled-drug owner assignment, authorization grant and the
+collect→hold→destroy flow; CDS allergy clarification; clean-room work areas; compounding destroy
+and nutrition limits; alternative edit; devices (whole controller); kit templates; fulfilment
+policy; oral-equivalent link.
+
+Workflow: reassign a task; start an instance by hand; workflow templates (create / draft / publish)
+have no UI at all.
+
+## Local verification recipe
+
+```
+pg_ctlcluster 16 main start          # postgres / postgres
+redis-server --daemonize yes          # the API refuses to start without Redis
+cd backend/src/Presentation/GreenLand.API
+ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://localhost:8090 \
+  dotnet run -c Release --no-launch-profile     # first boot seeds for ~5 minutes
+cd frontend && npx nx serve his-emr --port 4200  # 4200 is the only dev origin CORS allows
+```
+`dotnet run` without `--no-launch-profile` listens on launchSettings' port (5185), not 8090.
