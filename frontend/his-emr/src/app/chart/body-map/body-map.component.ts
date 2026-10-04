@@ -32,7 +32,7 @@ import {
           [class.body-map__region--has-findings]="hasFindings(region)"
           [class.body-map__region--selected]="isSelected(region)"
           [class.body-map__region--read-only]="readOnly"
-          (click)="select(region)"
+          (click)="select(region, $event)"
         >
           <title>{{ region.label }}</title>
         </path>
@@ -67,6 +67,9 @@ export class BodyMapComponent {
 
   @Output() regionSelected = new EventEmitter<BodyRegion>();
 
+  /** Where in the view the region was clicked, normalized to 0..1, for placing an annotation marker. */
+  @Output() pointSelected = new EventEmitter<{ x: number; y: number }>();
+
   protected readonly viewBox = BODY_MAP_VIEWBOX;
   protected readonly viewBoxWidth = 240;
   protected readonly viewBoxHeight = 520;
@@ -80,12 +83,22 @@ export class BodyMapComponent {
     return this.view === 'AnteriorBody' ? ANTERIOR_DETAIL_PATHS : POSTERIOR_DETAIL_PATHS;
   }
 
-  protected select(region: BodyRegion): void {
+  protected select(region: BodyRegion, event?: MouseEvent): void {
     if (this.readOnly) {
       return;
     }
 
     this.regionSelected.emit(region);
+
+    const svg = (event?.target as SVGGraphicsElement | null)?.ownerSVGElement;
+    const matrix = svg?.getScreenCTM();
+    if (event && svg && matrix) {
+      const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+      this.pointSelected.emit({
+        x: Math.min(1, Math.max(0, point.x / this.viewBoxWidth)),
+        y: Math.min(1, Math.max(0, point.y / this.viewBoxHeight)),
+      });
+    }
   }
 
   protected hasFindings(region: BodyRegion): boolean {

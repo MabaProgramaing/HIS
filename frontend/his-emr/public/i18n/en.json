@@ -1573,7 +1573,13 @@
       "waitingRoomScreen": "Waiting-room screen",
       "walkIn": "Walk-in",
       "walkInTicket": "Ticket {{ticket}} issued to {{patient}}.",
-      "welcomeWaitingRoom": "Welcome"
+      "welcomeWaitingRoom": "Welcome",
+      "editDetails": "Edit details",
+      "editingOrderSetDraft": "Editing the draft’s details. Items are changed in the set itself.",
+      "orderSetDraftUpdated": "Order set draft updated.",
+      "orderSetDrafted": "Order set drafted.",
+      "orderSetSaveFailed": "The order set could not be saved. Nothing was changed.",
+      "removeMarker": "Remove marker"
     },
     "tab": {
       "accessLog": "Access Log",
