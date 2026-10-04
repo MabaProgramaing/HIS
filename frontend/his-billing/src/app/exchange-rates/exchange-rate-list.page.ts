@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ToastService, localDateKey } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
@@ -15,7 +15,7 @@ import { ExchangeRateService } from './exchange-rate.service';
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 function today(): string {
-  return new Date().toISOString().slice(0, 10);
+  return localDateKey();
 }
 
 @Component({

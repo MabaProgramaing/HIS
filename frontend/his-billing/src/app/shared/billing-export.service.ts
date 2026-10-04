@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { ApiClient, ApiParamValue, AuthService, ToastService } from '@greenland/his-shared';
+import { ApiClient, ApiParamValue, AuthService, ToastService, localDateKey } from '@greenland/his-shared';
 import { finalize } from 'rxjs';
 
 export const EXPORT_PERMISSION = 'billing:reports:export';
@@ -33,7 +33,7 @@ export class BillingExportService {
           const url = URL.createObjectURL(blob);
           const link = document.createElement('a');
           link.href = url;
-          link.download = `${name}-${new Date().toISOString().slice(0, 10)}.csv`;
+          link.download = `${name}-${localDateKey()}.csv`;
           link.click();
           URL.revokeObjectURL(url);
           this.toastService.success('Export ready.');

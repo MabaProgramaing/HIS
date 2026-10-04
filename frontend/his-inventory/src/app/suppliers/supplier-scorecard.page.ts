@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { LocalizedNamePipe, ToastService } from '@greenland/his-shared';
+import { LocalizedNamePipe, ToastService, localDateKey } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -169,7 +169,7 @@ export class SupplierScorecardPage {
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
 
-  protected readonly periodEnd = new Date().toISOString().slice(0, 10);
+  protected readonly periodEnd = localDateKey();
   protected readonly periodStart = oneYearBefore(this.periodEnd);
 
   private supplierId: string | null = null;
@@ -221,7 +221,8 @@ export class SupplierScorecardPage {
 }
 
 function oneYearBefore(isoDate: string): string {
-  const date = new Date(isoDate);
+  // Parsed as a local date: a bare "yyyy-MM-dd" is UTC midnight to the Date constructor.
+  const date = new Date(`${isoDate}T00:00:00`);
   date.setFullYear(date.getFullYear() - 1);
-  return date.toISOString().slice(0, 10);
+  return localDateKey(date);
 }

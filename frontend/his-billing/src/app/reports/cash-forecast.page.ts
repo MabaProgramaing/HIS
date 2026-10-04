@@ -1,7 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent } from '@greenland/his-shared';
+import { AppShellLayoutComponent, localDateKey } from '@greenland/his-shared';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { BillingNavComponent } from '../shared/billing-nav.component';
@@ -9,7 +9,7 @@ import { CashForecast } from './cash-forecast.models';
 import { CashForecastService } from './cash-forecast.service';
 
 function today(): string {
-  return new Date().toISOString().slice(0, 10);
+  return localDateKey();
 }
 
 @Component({

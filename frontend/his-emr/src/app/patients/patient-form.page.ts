@@ -2,7 +2,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ApiClient, AppShellLayoutComponent, ButtonComponent, ConfirmDialogService, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { ApiClient, AppShellLayoutComponent, ButtonComponent, ConfirmDialogService, InputComponent, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
@@ -244,7 +244,7 @@ export class PatientFormPage {
   private readonly translate = inject(TranslateService);
 
   /** Upper bound for the date picker; the API rejects a future date of birth too. */
-  protected readonly today = new Date().toISOString().slice(0, 10);
+  protected readonly today = localDateKey();
 
   // One merged sex/gender field; the record supports Male and Female only.
   protected readonly biologicalSexOptions = computed(() => {

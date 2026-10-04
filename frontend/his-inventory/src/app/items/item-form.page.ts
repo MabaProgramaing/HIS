@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import {LanguageService, PermissionService, ToastService} from '@greenland/his-shared';
+import { LanguageService, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { forkJoin, Observable, of } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -498,7 +498,7 @@ export class ItemFormPage {
           toUomId: v.toUomId,
           factor: Number(v.factor),
           conversionType: v.conversionType,
-          effectiveDate: new Date().toISOString().slice(0, 10),
+          effectiveDate: localDateKey(),
         },
         crypto.randomUUID(),
       )

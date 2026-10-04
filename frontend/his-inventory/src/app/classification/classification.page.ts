@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import { LocalizedNamePipe, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -370,8 +370,8 @@ export class ClassificationPage {
     yearAgo.setFullYear(today.getFullYear() - 1);
 
     this.analysisForm.reset({
-      periodStart: yearAgo.toISOString().slice(0, 10),
-      periodEnd: today.toISOString().slice(0, 10),
+      periodStart: localDateKey(yearAgo),
+      periodEnd: localDateKey(today),
       classAThresholdPercent: 80,
       classBThresholdPercent: 95,
     });

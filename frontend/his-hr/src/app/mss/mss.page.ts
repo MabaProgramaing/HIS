@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService, localDateKey } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -823,8 +823,8 @@ export class MssPage {
 
     switch (tab) {
       case 'attendance': {
-        const today = new Date().toISOString().substring(0, 10);
-        const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().substring(0, 10);
+        const today = localDateKey();
+        const weekAgo = localDateKey(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000));
         this.attDateFrom = weekAgo;
         this.attDateTo = today;
         this.loadTeamAttendance();

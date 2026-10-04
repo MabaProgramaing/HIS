@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -321,7 +321,7 @@ export class SubstitutionPage {
         scope: this.draftScope(),
         decision: this.draftDecision(),
         alternativeType: this.draftKind(),
-        effectiveFrom: from.toISOString().slice(0, 10),
+        effectiveFrom: localDateKey(from),
       })
       .subscribe({
         next: () => {

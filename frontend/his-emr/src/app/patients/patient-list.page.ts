@@ -6,7 +6,7 @@ import { TableModule } from 'primeng/table';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { AppShellLayoutComponent, ButtonComponent, PageHeaderComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, PageHeaderComponent, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import { SectionCardComponent } from '../shared/section-card.component';
 import { EmptyStateComponent } from '../shared/empty-state.component';
@@ -335,7 +335,7 @@ export class PatientListPage {
   });
 
   /** Upper bound for the "seen since" picker. */
-  protected readonly today = new Date().toISOString().slice(0, 10);
+  protected readonly today = localDateKey();
 
   protected readonly activeFilterCount = computed(
     () =>

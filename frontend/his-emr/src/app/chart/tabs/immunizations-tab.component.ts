@@ -5,7 +5,7 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
 import { Immunization, ImmunizationService } from '../../immunizations/immunization.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
@@ -143,7 +143,7 @@ export class ImmunizationsTabComponent implements OnInit {
     ),
   );
 
-  private readonly today = new Date().toISOString().slice(0, 10);
+  private readonly today = localDateKey();
   protected readonly recording = signal(false);
 
   protected readonly vaccineSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'vaccine' };

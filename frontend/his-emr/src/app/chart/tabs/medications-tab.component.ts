@@ -5,7 +5,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
 import {
   MEDICATION_FORWARD_STATUS_OPTIONS,
   MEDICATION_ROUTE_OPTIONS,
@@ -492,7 +492,7 @@ export class MedicationsTabComponent implements OnInit {
     route: ['Oral' as MedicationRoute, Validators.required],
     frequency: [''],
     durationDays: [null as number | null],
-    startDate: [new Date().toISOString().slice(0, 10), Validators.required],
+    startDate: [localDateKey(), Validators.required],
     source: ['Outpatient' as MedicationSource, Validators.required],
     indication: [''],
     instructions: [''],
@@ -664,7 +664,7 @@ export class MedicationsTabComponent implements OnInit {
             route: 'Oral',
             frequency: '',
             durationDays: null,
-            startDate: new Date().toISOString().slice(0, 10),
+            startDate: localDateKey(),
             source: value.source,
             indication: '',
             instructions: '',

@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ConfirmDialogService, LanguageService, PermissionService, ToastService } from '@greenland/his-shared';
+import { ConfirmDialogService, LanguageService, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -795,7 +795,7 @@ export class ItemPurchasingTabComponent {
           toUomId,
           factor,
           conversionType,
-          effectiveDate: new Date().toISOString().slice(0, 10),
+          effectiveDate: localDateKey(),
         },
         crypto.randomUUID(),
       )

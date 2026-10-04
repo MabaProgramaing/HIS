@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService, localDateKey } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee, EMPLOYMENT_STATUSES } from '../employees/employee.models';
@@ -1603,8 +1603,8 @@ export class EssPage {
         this.essService.listContracts(1, 50).subscribe((page) => this.contracts.set([...page.items]));
         break;
       case 'attendance': {
-        const today = new Date().toISOString().substring(0, 10);
-        const monthAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().substring(0, 10);
+        const today = localDateKey();
+        const monthAgo = localDateKey(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000));
         this.attDateFrom = monthAgo;
         this.attDateTo = today;
         this.loadAttendance();

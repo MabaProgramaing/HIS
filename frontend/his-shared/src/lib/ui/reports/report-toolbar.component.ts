@@ -1,3 +1,4 @@
+import { localDateKey } from '../local-date.util';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -143,7 +144,7 @@ export class ReportToolbarComponent {
     this.reports.exportCsv(report.exportPath, this.currentQueryString(), language).subscribe({
       next: (blob) => {
         const title = language === 'ar' ? report.titleAr : report.titleEn;
-        this.reports.saveBlob(blob, `${title}-${new Date().toISOString().slice(0, 10)}.csv`);
+        this.reports.saveBlob(blob, `${title}-${localDateKey()}.csv`);
         this.toast.success(this.t('reports.exportReady', 'The export is ready.'));
       },
       error: () => this.toast.error(this.t('reports.exportFailed', 'The export could not be produced.')),

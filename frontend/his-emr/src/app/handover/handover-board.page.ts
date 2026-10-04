@@ -12,6 +12,7 @@ import {
   InputComponent,
   PermissionService,
   ToastService,
+  localDateKey,
 } from '@greenland/his-shared';
 import { Ward } from '../adt/adt.models';
 import { AdtService } from '../adt/adt.service';
@@ -381,5 +382,5 @@ export class HandoverBoardPage {
 }
 
 function today(): string {
-  return new Date().toISOString().slice(0, 10);
+  return localDateKey();
 }

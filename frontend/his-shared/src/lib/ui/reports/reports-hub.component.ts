@@ -1,3 +1,4 @@
+import { localDateKey } from '../local-date.util';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
@@ -148,7 +149,7 @@ export class ReportsHubComponent {
     }
     this.reports.exportCsv(report.exportPath, '', language).subscribe({
       next: (blob) => {
-        this.reports.saveBlob(blob, `${report.key}-${language}-${new Date().toISOString().slice(0, 10)}.csv`);
+        this.reports.saveBlob(blob, `${report.key}-${language}-${localDateKey()}.csv`);
         this.toast.success(this.t('reports.exportReady', 'The export is ready.'));
       },
       error: () => this.toast.error(this.t('reports.exportFailed', 'The export could not be produced.')),
