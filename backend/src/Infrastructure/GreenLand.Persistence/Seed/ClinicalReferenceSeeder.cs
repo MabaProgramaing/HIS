@@ -151,6 +151,13 @@ public static class ClinicalReferenceSeeder
                 ("ENTERED-IN-ERROR", "Entered in error", "أدخل بالخطأ"),
                 ("OTHER", "Other", "أخرى"),
             }),
+            ("clinic-room", "Clinic Rooms", "غرف العيادات", new (string, string, string?)[]
+            {
+                ("ROOM-1", "Clinic room 1", "عيادة 1"), ("ROOM-2", "Clinic room 2", "عيادة 2"),
+                ("ROOM-3", "Clinic room 3", "عيادة 3"), ("ROOM-4", "Clinic room 4", "عيادة 4"),
+                ("ROOM-5", "Clinic room 5", "عيادة 5"), ("ROOM-6", "Clinic room 6", "عيادة 6"),
+                ("PROCEDURE", "Procedure room", "غرفة الإجراءات"), ("TRIAGE", "Triage", "الفرز"),
+            }),
             ("reason-discontinuation", "Medication Discontinuation Reasons", "أسباب إيقاف الدواء", new (string, string, string?)[]
             {
                 ("COMPLETED", "Course completed", "اكتملت المدة"),

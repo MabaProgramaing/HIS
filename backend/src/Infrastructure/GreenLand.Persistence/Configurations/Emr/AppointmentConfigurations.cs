@@ -102,3 +102,45 @@ public sealed class AppointmentReminderSettingsConfiguration : IEntityTypeConfig
         builder.HasIndex(x => x.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }
 }
+
+public sealed class ClinicQueueEntryConfiguration : IEntityTypeConfiguration<ClinicQueueEntry>
+{
+    public void Configure(EntityTypeBuilder<ClinicQueueEntry> builder)
+    {
+        builder.ToTable("ClinicQueueEntries", "emr");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Department).IsRequired().HasMaxLength(200);
+        builder.Property(x => x.Room).HasMaxLength(200);
+        builder.Property(x => x.Source).IsRequired().HasConversion<string>().HasMaxLength(16);
+        builder.Property(x => x.Priority).IsRequired().HasConversion<string>().HasMaxLength(16);
+        builder.Property(x => x.Status).IsRequired().HasConversion<string>().HasMaxLength(16);
+        builder.Property(x => x.CreatedAt).IsRequired();
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+        builder.Ignore(x => x.IsActive);
+        builder.Ignore(x => x.DueAt);
+        builder.Ignore(x => x.SortKey);
+
+        builder.HasOne<Patient>().WithMany().HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ProviderId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.DepartmentItemId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.RoomItemId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Appointment>().WithMany().HasForeignKey(x => x.AppointmentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Encounter>().WithMany().HasForeignKey(x => x.EncounterId).OnDelete(DeleteBehavior.Restrict);
+
+        // Two desks checking patients in at once both read the same last ticket; the second insert is
+        // refused and retried with the next number.
+        builder.HasIndex(x => new { x.ProviderId, x.ClinicDate, x.TicketNumber })
+            .IsUnique()
+            .HasDatabaseName("IX_ClinicQueueEntries_Provider_Day_Ticket")
+            .HasFilter("\"IsDeleted\" = false");
+
+        // One live queue place per appointment.
+        builder.HasIndex(x => x.AppointmentId)
+            .IsUnique()
+            .HasFilter("\"AppointmentId\" IS NOT NULL AND \"IsDeleted\" = false");
+
+        builder.HasIndex(x => new { x.ClinicDate, x.Status });
+        builder.HasIndex(x => x.PatientId);
+        builder.HasIndex(x => x.IsDeleted).HasFilter("\"IsDeleted\" = false");
+    }
+}

@@ -3,6 +3,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Emr.ClinicalReference;
+using GreenLand.Application.Features.Emr.Queue;
 using GreenLand.Domain.Entities.Emr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -32,7 +33,8 @@ public sealed record RescheduleAppointmentCommand(Guid Id, DateTimeOffset StartA
     public string PermissionCode => AppointmentPermissions.Write;
 }
 
-public sealed record CheckInAppointmentCommand(Guid Id) : ICommand<Result<int>>, IRequirePermission
+public sealed record CheckInAppointmentCommand(Guid Id, ClinicQueuePriority Priority = ClinicQueuePriority.Normal)
+    : ICommand<Result<int>>, IRequirePermission
 {
     public string PermissionCode => AppointmentPermissions.Write;
 }
@@ -336,16 +338,35 @@ public sealed class CheckInAppointmentCommandHandler(IUnitOfWork unitOfWork, IAp
         if (ClinicClock.LocalDate(clock.UtcNow, timeZoneId) != appointment.ClinicDate)
             return Result.Failure<int>(Error.Validation("Appointment.NotToday", "A patient can only be checked in on the day of the appointment."));
 
-        var lastNumber = await dbContext.Appointments.AsNoTracking()
-            .Where(a => a.ProviderId == appointment.ProviderId && a.ClinicDate == appointment.ClinicDate && a.QueueNumber != null)
-            .MaxAsync(a => a.QueueNumber, cancellationToken);
+        // Arrival puts the patient in the doctor's queue; the ticket is the queue number they are called by.
+        for (var attempt = 1; ; attempt++)
+        {
+            var now = clock.UtcNow;
+            var queueNumber = await ClinicQueue.NextTicketAsync(dbContext, appointment.ProviderId, appointment.ClinicDate, cancellationToken);
+            appointment.CheckIn(now, queueNumber);
+            repository.Update(appointment);
 
-        var queueNumber = (lastNumber ?? 0) + 1;
-        appointment.CheckIn(clock.UtcNow, queueNumber);
-        repository.Update(appointment);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+            await unitOfWork.Repository<ClinicQueueEntry>().AddAsync(
+                ClinicQueueEntry.Join(
+                    appointment.ClinicDate, appointment.ProviderId, appointment.DepartmentItemId, appointment.Department,
+                    appointment.PatientId, queueNumber, now, request.Priority, appointment.Id, appointment.StartAt),
+                cancellationToken);
 
-        return Result.Success(queueNumber);
+            try
+            {
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+                return Result.Success(queueNumber);
+            }
+            catch (UniqueConstraintViolationException) when (attempt < ClinicQueue.TicketAttempts)
+            {
+                // Another desk took the same ticket at the same moment (or checked this patient in): start over.
+                dbContext.DetachAllTracked();
+                appointment = await repository.GetByIdAsync(request.Id, cancellationToken);
+
+                if (appointment is null || appointment.Status != AppointmentStatus.Booked)
+                    return Result.Failure<int>(AppointmentBooking.InvalidStatus("The appointment was checked in at another desk."));
+            }
+        }
     }
 }
 
@@ -376,6 +397,15 @@ public sealed class CancelAppointmentCommandHandler(IUnitOfWork unitOfWork, IApp
         }
 
         repository.Update(appointment);
+
+        // Cancelled after arrival: the patient leaves the waiting room's queue too.
+        var entry = await dbContext.ClinicQueueEntries.FirstOrDefaultAsync(e => e.AppointmentId == appointment.Id, cancellationToken);
+
+        if (entry is { Status: ClinicQueueStatus.Waiting or ClinicQueueStatus.Called or ClinicQueueStatus.Skipped })
+        {
+            entry.Leave(clock.UtcNow);
+            unitOfWork.Repository<ClinicQueueEntry>().Update(entry);
+        }
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();
@@ -426,9 +456,11 @@ public sealed class CompleteAppointmentCommandHandler(IUnitOfWork unitOfWork, IA
         if (!encounterIsThePatients)
             return Result.Failure(Error.Validation("Appointment.InvalidEncounter", "The visit does not exist for this appointment's patient."));
 
+        var now = clock.UtcNow;
+
         try
         {
-            appointment.Complete(request.EncounterId, clock.UtcNow);
+            appointment.Complete(request.EncounterId, now);
         }
         catch (InvalidOperationException ex)
         {
@@ -436,6 +468,20 @@ public sealed class CompleteAppointmentCommandHandler(IUnitOfWork unitOfWork, IA
         }
 
         repository.Update(appointment);
+
+        // The visit opened: in the queue the patient is now with the doctor, against that visit.
+        var entry = await dbContext.ClinicQueueEntries.FirstOrDefaultAsync(e => e.AppointmentId == appointment.Id, cancellationToken);
+
+        if (entry is not null)
+        {
+            if (entry.Status is ClinicQueueStatus.Waiting or ClinicQueueStatus.Called)
+                entry.Start(now, request.EncounterId);
+            else if (entry.Status == ClinicQueueStatus.InConsultation)
+                entry.LinkEncounter(request.EncounterId);
+
+            unitOfWork.Repository<ClinicQueueEntry>().Update(entry);
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();

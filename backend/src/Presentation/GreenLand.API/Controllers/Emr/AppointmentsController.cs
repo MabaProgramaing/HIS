@@ -48,8 +48,8 @@ public sealed class AppointmentsController(ISender sender) : ControllerBase
         => (await sender.Send(new RescheduleAppointmentCommand(id, request.StartAt, request.DurationMinutes), cancellationToken)).ToActionResult(this);
 
     [HttpPut("{id:guid}/check-in")]
-    public async Task<IActionResult> CheckIn(Guid id, CancellationToken cancellationToken)
-        => (await sender.Send(new CheckInAppointmentCommand(id), cancellationToken)).ToActionResult(this);
+    public async Task<IActionResult> CheckIn(Guid id, [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] CheckInAppointmentRequest? request, CancellationToken cancellationToken)
+        => (await sender.Send(new CheckInAppointmentCommand(id, request?.Priority ?? ClinicQueuePriority.Normal), cancellationToken)).ToActionResult(this);
 
     [HttpPut("{id:guid}/cancel")]
     public async Task<IActionResult> Cancel(Guid id, [FromBody] CancelAppointmentRequest request, CancellationToken cancellationToken)
@@ -108,6 +108,8 @@ public sealed class AppointmentsController(ISender sender) : ControllerBase
 }
 
 public sealed record RescheduleAppointmentRequest(DateTimeOffset StartAt, int? DurationMinutes);
+
+public sealed record CheckInAppointmentRequest(ClinicQueuePriority Priority = ClinicQueuePriority.Normal);
 
 public sealed record CancelAppointmentRequest(Guid ReasonItemId);
 

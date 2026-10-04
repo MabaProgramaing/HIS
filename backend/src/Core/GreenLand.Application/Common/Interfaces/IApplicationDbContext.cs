@@ -913,6 +913,8 @@ public interface IApplicationDbContext
 
     DbSet<AppointmentReminderSettings> AppointmentReminderSettings { get; }
 
+    DbSet<ClinicQueueEntry> ClinicQueueEntries { get; }
+
     DbSet<DischargeSummary> DischargeSummaries { get; }
 
     DbSet<TriageAssessment> TriageAssessments { get; }

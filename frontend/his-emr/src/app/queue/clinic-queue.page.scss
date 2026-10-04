@@ -1,0 +1,519 @@
+// The waiting queue: walk-in card, a toolbar that ends in the big "Call next" button, doctor cards
+// (now serving / waiting / average wait), then the queue rows with their ticket badges.
+:host {
+  display: block;
+}
+
+.q {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+}
+
+.q__header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.q__screen-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--gl-color-border);
+  border-radius: 10px;
+  background: var(--gl-color-bg);
+  color: var(--gl-color-primary);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    border-color: var(--gl-color-accent);
+  }
+}
+
+.q__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.q__muted {
+  color: var(--gl-color-text-muted);
+  font-size: 12px;
+}
+
+.q__walkin {
+  padding: 20px 24px;
+  border-inline-start: 4px solid var(--gl-color-primary);
+}
+
+.q__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--gl-space-3) var(--gl-space-4);
+  align-items: end;
+}
+
+.q__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-field-label-gap, 6px);
+  min-width: 0;
+}
+
+.q__field--wide {
+  grid-column: 1 / -1;
+}
+
+.q__label {
+  font-size: var(--gl-field-label-size, 13px);
+  font-weight: var(--gl-field-label-weight, 600);
+}
+
+.q__required {
+  color: var(--gl-color-danger);
+}
+
+.q__option {
+  display: flex;
+  flex-direction: column;
+}
+
+.q__chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--gl-color-accent-lighter);
+}
+
+.q__link {
+  margin-inline-start: auto;
+  border: 0;
+  background: transparent;
+  color: var(--gl-color-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.q__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gl-space-2);
+}
+
+.q__toolbar {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--gl-space-3) var(--gl-space-4);
+  padding: 16px 20px;
+}
+
+.q__filter {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.q__call {
+  display: flex;
+  flex: 1 1 220px;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 40px;
+}
+
+.q-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--gl-color-border);
+  border-radius: 8px;
+  background: var(--gl-color-bg);
+  color: var(--gl-color-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+
+  .pi {
+    font-size: 12px;
+  }
+
+  &:hover:not(:disabled) {
+    border-color: var(--gl-color-accent);
+    color: var(--gl-color-primary);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: 2px;
+  }
+}
+
+.q-btn--primary {
+  border-color: var(--gl-color-primary);
+  background: var(--gl-color-primary);
+  color: var(--gl-color-text-on-primary);
+
+  &:hover:not(:disabled) {
+    background: var(--gl-color-primary-hover);
+    color: var(--gl-color-text-on-primary);
+  }
+}
+
+.q-btn--call {
+  height: 44px;
+  padding: 0 22px;
+  border-color: var(--gl-color-success);
+  border-radius: 10px;
+  background: var(--gl-color-success);
+  color: #fff;
+  font-size: 15px;
+
+  .pi {
+    font-size: 16px;
+  }
+
+  &:hover:not(:disabled) {
+    filter: brightness(0.95);
+    color: #fff;
+  }
+}
+
+.q-btn--icon {
+  justify-content: center;
+  width: 34px;
+  padding: 0;
+
+  &:hover:not(:disabled) {
+    border-color: var(--gl-color-danger-border);
+    color: var(--gl-color-danger-fg);
+  }
+}
+
+// Doctor cards double as a doctor filter.
+.q__doctors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: var(--gl-space-3);
+}
+
+.q-doc {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--gl-color-border);
+  border-radius: 10px;
+  background: var(--gl-color-bg);
+  color: var(--gl-color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--gl-color-accent);
+  }
+}
+
+.q-doc--on {
+  border-color: var(--gl-color-primary);
+  box-shadow: 0 0 0 2px var(--gl-color-accent-light);
+}
+
+.q-doc__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+
+  .pi {
+    color: var(--gl-color-accent-strong);
+    font-size: 12px;
+  }
+}
+
+.q-doc__serving {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+
+  strong {
+    color: var(--gl-color-primary);
+    font-size: 26px;
+    line-height: 1;
+  }
+}
+
+.q-doc__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--gl-color-text-muted);
+  font-size: 12px;
+
+  strong {
+    color: var(--gl-color-text);
+  }
+}
+
+.q__list {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.q__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 48px 16px;
+  color: var(--gl-color-text-muted);
+  text-align: center;
+
+  > .pi {
+    color: var(--gl-color-accent);
+    font-size: 36px;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.q__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.q-row {
+  display: grid;
+  grid-template-columns: 76px minmax(160px, 1.3fr) minmax(140px, 1fr) auto auto;
+  align-items: center;
+  gap: var(--gl-space-3) var(--gl-space-4);
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--gl-color-border);
+  border-inline-start: 4px solid transparent;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.q-row--InConsultation {
+  border-inline-start-color: var(--gl-color-success);
+  background: color-mix(in srgb, var(--gl-color-success-bg) 50%, transparent);
+}
+
+.q-row--Called {
+  border-inline-start-color: var(--gl-color-warning);
+  background: color-mix(in srgb, var(--gl-color-warning-bg) 55%, transparent);
+}
+
+.q-row--Skipped {
+  opacity: 0.75;
+}
+
+.q-row__ticket {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 56px;
+  border-radius: 12px;
+  background: var(--gl-color-accent-lighter);
+  color: var(--gl-color-primary);
+}
+
+.q-row__ticket--Priority {
+  background: var(--gl-color-warning-bg);
+  color: var(--gl-color-warning-fg);
+}
+
+.q-row__ticket--Urgent {
+  background: var(--gl-color-danger-bg);
+  color: var(--gl-color-danger-fg);
+}
+
+.q-row__ticket-num {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.q-row__pos {
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.q-row__who,
+.q-row__clinic {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.q-row__name {
+  overflow: hidden;
+  color: var(--gl-color-text);
+  font-weight: 700;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &:hover {
+    color: var(--gl-color-primary);
+    text-decoration: underline;
+  }
+}
+
+.q-row__doctor {
+  font-weight: 600;
+}
+
+.q-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--gl-color-text-muted);
+  font-size: 12px;
+}
+
+.q-row__mrn {
+  font-family: var(--gl-font-family-mono, monospace);
+}
+
+.q-row__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.q-row__wait {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--gl-color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+
+  .pi {
+    font-size: 11px;
+  }
+}
+
+.q-row__wait--long {
+  color: var(--gl-color-danger-fg);
+}
+
+.q-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.q-row__prio-select {
+  min-width: 120px;
+}
+
+.q-status,
+.q-prio {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--gl-color-neutral-border);
+  border-radius: 50px;
+  background: var(--gl-color-neutral-bg);
+  color: var(--gl-color-neutral-fg);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.q-status--Waiting {
+  border-color: var(--gl-color-info-border);
+  background: var(--gl-color-info-bg);
+  color: var(--gl-color-info-fg);
+}
+
+.q-status--Called,
+.q-prio--Priority {
+  border-color: var(--gl-color-warning-border);
+  background: var(--gl-color-warning-bg);
+  color: var(--gl-color-warning-fg);
+}
+
+.q-status--InConsultation,
+.q-status--Completed {
+  border-color: var(--gl-color-success-border);
+  background: var(--gl-color-success-bg);
+  color: var(--gl-color-success-fg);
+}
+
+.q-prio--Urgent {
+  border-color: var(--gl-color-danger-border);
+  background: var(--gl-color-danger-bg);
+  color: var(--gl-color-danger-fg);
+}
+
+@media (max-width: 900px) {
+  .q-row {
+    grid-template-columns: 64px 1fr;
+  }
+
+  .q-row__clinic,
+  .q-row__state,
+  .q-row__actions {
+    grid-column: 2 / -1;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 560px) {
+  .q__toolbar,
+  .q__walkin {
+    padding: 12px;
+  }
+
+  .q-row {
+    padding: 12px;
+  }
+
+  .q__call {
+    justify-content: stretch;
+
+    .q-btn--call {
+      flex: 1;
+      justify-content: center;
+    }
+  }
+}
