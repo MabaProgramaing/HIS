@@ -1573,7 +1573,13 @@
       "waitingRoomScreen": "شاشة صالة الانتظار",
       "walkIn": "بدون موعد",
       "walkInTicket": "تم إصدار الرقم {{ticket}} لـ {{patient}}.",
-      "welcomeWaitingRoom": "أهلاً وسهلاً"
+      "welcomeWaitingRoom": "أهلاً وسهلاً",
+      "editDetails": "تعديل البيانات",
+      "editingOrderSetDraft": "تعديل بيانات المسودة. تُعدَّل البنود من داخل المجموعة نفسها.",
+      "orderSetDraftUpdated": "تم تحديث مسودة مجموعة الطلبات.",
+      "orderSetDrafted": "تم إنشاء مسودة مجموعة الطلبات.",
+      "orderSetSaveFailed": "تعذّر حفظ مجموعة الطلبات. لم يتغير شيء.",
+      "removeMarker": "إزالة العلامة"
     },
     "tab": {
       "accessLog": "سجل الوصول",

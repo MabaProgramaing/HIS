@@ -58,6 +58,7 @@ import { localDateKey } from '../../appointments/appointment.models';
           [findingStructureCodes]="findingStructureCodes()"
           [selectedRegion]="selectedRegion()"
           (regionSelected)="onRegionSelected($event)"
+          (pointSelected)="selectedPoint.set($event)"
         />
 
         <label class="anatomical-map-tab__field" for="anatomical-map-tab-structure-picker">
@@ -154,6 +155,9 @@ import { localDateKey } from '../../appointments/appointment.models';
                 @if (canWrite()) {
                   <td>
                     <gl-button variant="secondary" (pressed)="openStatusForm(finding)">{{ 'emr.s.changeStatus' | translate }}</gl-button>
+                    @if (annotationFor(finding.id); as marker) {
+                      <gl-button variant="secondary" (pressed)="removeMarker(marker.id)">{{ 'emr.s.removeMarker' | translate }}</gl-button>
+                    }
                   </td>
                 }
               </tr>
@@ -222,6 +226,8 @@ export class AnatomicalMapTabComponent implements OnInit {
   protected readonly recording = signal(false);
 
   protected readonly selectedRegion = signal<BodyRegion | null>(null);
+  /** The exact spot clicked on the map; a finding recorded from it gets a marker there. */
+  protected readonly selectedPoint = signal<{ x: number; y: number } | null>(null);
   protected readonly selectedStructureId = signal<string | null>(null);
   protected readonly findingTypeItem = signal<ClinicalLookupItem | null>(null);
 
@@ -274,6 +280,7 @@ export class AnatomicalMapTabComponent implements OnInit {
   protected setView(view: 'AnteriorBody' | 'PosteriorBody'): void {
     this.view.set(view);
     this.selectedRegion.set(null);
+    this.selectedPoint.set(null);
     this.loadAnnotations();
   }
 
@@ -296,6 +303,8 @@ export class AnatomicalMapTabComponent implements OnInit {
     if (!structureId) {
       return;
     }
+
+    this.selectedPoint.set(null);
 
     this.structurePickerValue.set(structureId);
     this.selectedRegion.set(null);
@@ -347,7 +356,8 @@ export class AnatomicalMapTabComponent implements OnInit {
         onsetDate: value.onsetDate || null,
       })
       .subscribe({
-        next: () => {
+        next: ({ id }) => {
+          this.addMarker(id);
           this.toastService.success('Anatomical finding recorded.');
           this.findingTypeItem.set(null);
           this.form.reset({
@@ -368,6 +378,37 @@ export class AnatomicalMapTabComponent implements OnInit {
           this.recording.set(false);
         },
       });
+  }
+
+  /** The marker of a finding on the view being shown, if it has one. */
+  protected annotationFor(findingId: string): AnatomicalAnnotation | null {
+    return this.annotations().find((annotation) => annotation.anatomicalFindingId === findingId) ?? null;
+  }
+
+  protected removeMarker(annotationId: string): void {
+    this.annotationService.remove(annotationId).subscribe({
+      next: () => {
+        this.toastService.success('Marker removed from the body map.');
+        this.loadAnnotations();
+      },
+      error: () => this.toastService.error('Failed to remove the marker.'),
+    });
+  }
+
+  /** A finding recorded by clicking the map keeps the clicked spot; one picked from the list has none. */
+  private addMarker(findingId: string): void {
+    const point = this.selectedPoint();
+    if (!point || !this.selectedRegion()) {
+      return;
+    }
+
+    this.annotationService
+      .add({ anatomicalFindingId: findingId, bodyMapView: this.view(), coordinateX: point.x, coordinateY: point.y, regionId: this.selectedRegion()?.code ?? null })
+      .subscribe({
+        next: () => this.loadAnnotations(),
+        error: () => this.toastService.error('The finding was recorded, but its marker could not be placed on the map.'),
+      });
+    this.selectedPoint.set(null);
   }
 
   protected openStatusForm(finding: AnatomicalFinding): void {

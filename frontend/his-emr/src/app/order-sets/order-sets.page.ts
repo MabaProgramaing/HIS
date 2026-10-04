@@ -1,4 +1,5 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { Observable } from 'rxjs';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
@@ -60,13 +61,16 @@ import { OrderSet } from './order-set.models';
 
         <his-emr-section [heading]="'emr.s.orderSets' | translate" [count]="loading() ? null : sets().length">
           @if (canManage()) {
-            <gl-button section-actions variant="secondary" (pressed)="createOpen.set(!createOpen())">
+            <gl-button section-actions variant="secondary" (pressed)="toggleCreate()">
               {{ createOpen() ? ('emr.s.cancel' | translate) : ('emr.s.newOrderSet' | translate) }}
             </gl-button>
           }
 
           @if (createOpen()) {
-            <form [formGroup]="createForm" (ngSubmit)="create()">
+            <form [formGroup]="createForm" (ngSubmit)="save()">
+              @if (editingId()) {
+                <p class="order-sets__meta">{{ 'emr.s.editingOrderSetDraft' | translate }}</p>
+              }
               <gl-input [label]="'emr.s.name' | translate" formControlName="name" />
               <gl-input [label]="'emr.s.nameArabic' | translate" formControlName="nameAr" />
 
@@ -87,7 +91,12 @@ import { OrderSet } from './order-set.models';
               <gl-input [label]="'emr.s.description' | translate" formControlName="description" />
 
               <div class="order-sets__form-actions">
-                <gl-button [loading]="acting()" [disabled]="createForm.invalid" (pressed)="create()">{{ 'emr.s.createDraft' | translate }}</gl-button>
+                @if (editingId()) {
+                  <gl-button variant="secondary" (pressed)="closeForm()">{{ 'emr.s.cancel' | translate }}</gl-button>
+                }
+                <gl-button [loading]="acting()" [disabled]="createForm.invalid || acting()" (pressed)="save()">
+                  {{ (editingId() ? 'emr.s.saveChanges' : 'emr.s.createDraft') | translate }}
+                </gl-button>
               </div>
             </form>
           }
@@ -124,6 +133,9 @@ import { OrderSet } from './order-set.models';
                   <td><his-emr-status-badge [value]="set.status" /></td>
                   <td class="order-sets__actions-col">
                     <gl-button variant="secondary" (pressed)="open(set)">{{ 'emr.s.open' | translate }}</gl-button>
+                    @if (canManage() && set.status === 'Draft') {
+                      <gl-button variant="secondary" (pressed)="startEdit(set)">{{ 'emr.s.editDetails' | translate }}</gl-button>
+                    }
                     @if (canManage() && set.status === 'Published') {
                       <gl-button variant="secondary" (pressed)="revise(set)">{{ 'emr.s.revise' | translate }}</gl-button>
                       <gl-button variant="danger" (pressed)="retire(set)">{{ 'emr.s.retire' | translate }}</gl-button>
@@ -224,12 +236,15 @@ export class OrderSetsPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly sets = signal<OrderSet[]>([]);
   protected readonly selected = signal<OrderSet | null>(null);
   protected readonly loading = signal(true);
   protected readonly acting = signal(false);
   protected readonly createOpen = signal(false);
+  /** Set while the header form edits an existing draft instead of creating one. */
+  protected readonly editingId = signal<string | null>(null);
 
   protected readonly canManage = computed(() => this.permissionService.hasPermission('emr:order-sets:manage'));
 
@@ -287,39 +302,76 @@ export class OrderSetsPage {
     return this.itemForm.getRawValue().orderableName.trim().length > 0;
   }
 
-  protected create(): void {
-    if (this.createForm.invalid) {
+  protected toggleCreate(): void {
+    if (this.createOpen()) {
+      this.closeForm();
+    } else {
+      this.resetForm();
+      this.createOpen.set(true);
+    }
+  }
+
+  /** Only a draft's header can change; a published set is changed by revising it into a new draft. */
+  protected startEdit(set: OrderSet): void {
+    this.editingId.set(set.id);
+    this.createForm.reset({ name: set.name, nameAr: set.nameAr ?? '', description: set.description ?? '' });
+    this.specialtyItem.set(
+      set.specialtyItemId ? { id: set.specialtyItemId, code: '', nameEn: set.specialty ?? '', nameAr: null, detail: null } : null,
+    );
+    this.indicationItem.set(
+      set.indicationDiagnosisId
+        ? { id: set.indicationDiagnosisId, code: '', nameEn: set.indication ?? '', nameAr: null, detail: null }
+        : null,
+    );
+    this.createOpen.set(true);
+  }
+
+  protected closeForm(): void {
+    this.createOpen.set(false);
+    this.resetForm();
+  }
+
+  protected save(): void {
+    if (this.createForm.invalid || this.acting()) {
       return;
     }
 
     const value = this.createForm.getRawValue();
+    const request = {
+      name: value.name,
+      nameAr: value.nameAr || null,
+      specialtyItemId: this.specialtyItem()?.id ?? null,
+      specialty: this.specialtyItem()?.nameEn ?? null,
+      indicationDiagnosisId: this.indicationItem()?.id ?? null,
+      indication: this.indicationItem()?.nameEn ?? null,
+      description: value.description || null,
+    };
+    const editingId = this.editingId();
     this.acting.set(true);
 
-    this.orderSetService
-      .createDraft({
-        name: value.name,
-        nameAr: value.nameAr || null,
-        specialtyItemId: this.specialtyItem()?.id ?? null,
-        specialty: this.specialtyItem()?.nameEn ?? null,
-        indicationDiagnosisId: this.indicationItem()?.id ?? null,
-        indication: this.indicationItem()?.nameEn ?? null,
-        description: value.description || null,
-      })
-      .subscribe({
-        next: () => {
-          this.toastService.success('Order set drafted.');
-          this.acting.set(false);
-          this.createOpen.set(false);
-          this.createForm.reset({ name: '', nameAr: '', description: '' });
-          this.specialtyItem.set(null);
-          this.indicationItem.set(null);
-          this.load();
-        },
-        error: () => {
-          this.toastService.error('Failed to create the order set. Nothing was saved.');
-          this.acting.set(false);
-        },
-      });
+    const call: Observable<unknown> = editingId
+      ? this.orderSetService.updateDraft(editingId, request)
+      : this.orderSetService.createDraft(request);
+
+    call.subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant(editingId ? 'emr.s.orderSetDraftUpdated' : 'emr.s.orderSetDrafted'));
+        this.acting.set(false);
+        this.closeForm();
+        this.load(editingId);
+      },
+      error: (error: { message?: string }) => {
+        this.toastService.error(error?.message || this.translate.instant('emr.s.orderSetSaveFailed'));
+        this.acting.set(false);
+      },
+    });
+  }
+
+  private resetForm(): void {
+    this.editingId.set(null);
+    this.createForm.reset({ name: '', nameAr: '', description: '' });
+    this.specialtyItem.set(null);
+    this.indicationItem.set(null);
   }
 
   protected open(set: OrderSet): void {
@@ -437,13 +489,17 @@ export class OrderSetsPage {
     });
   }
 
-  private load(): void {
+  /** `refreshSelectedId` re-reads the open detail panel when the set it shows was just changed. */
+  private load(refreshSelectedId: string | null = null): void {
     this.loading.set(true);
 
     this.orderSetService.list(true).subscribe({
       next: (sets) => {
         this.sets.set(sets);
         this.loading.set(false);
+        if (refreshSelectedId && this.selected()?.id === refreshSelectedId) {
+          this.selected.set(sets.find((set) => set.id === refreshSelectedId) ?? null);
+        }
       },
       error: () => {
         this.toastService.error('Failed to load order sets.');

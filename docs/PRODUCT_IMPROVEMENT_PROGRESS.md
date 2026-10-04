@@ -24,11 +24,25 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | EMR · Anatomical findings: status | VERIFIED | Change clinical status; Resolved requires a resolution date (domain rule) |
 | EMR · MAR: correct a recorded entry | VERIFIED | `POST emr/mar/{id}/corrections`; superseded entries leave the grid, stay visible as history |
 | EMR · MAR: day navigation | VERIFIED (bug fix) | Next/previous day used UTC dates; in UTC+2/+3 "next day" never advanced |
+| EMR · Order sets: edit draft details | VERIFIED | Draft header (name, Arabic name, specialty, indication, description) editable; published sets still change only by revision |
+| EMR · Body map markers | VERIFIED | A finding recorded by clicking the map stores the clicked point as its annotation; markers can be removed |
 | EMR · Vital signs / assessments edit | DECISION NEEDED | See *Decisions* |
 | AI assistant (general CRUD agent) | DECISION NEEDED | See *Decisions* |
 | Pharmacy · unwired mutations | NOT STARTED | See *Backlog* |
 | Workflow · reassign task / templates | NOT STARTED | See *Backlog* |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
+
+## 2026-10-04 (second pass) — work completed
+
+- **Order sets — edit a draft.** `UpdateOrderSetDraftCommand` had no caller; a typo in a draft's name
+  could only be fixed by abandoning it. *Edit details* on a draft reuses the header form, prefilled
+  (coded specialty and indication included). Published sets are unchanged: they are revised.
+  Verified: rename via UI persisted; description untouched.
+- **Body map — markers.** The map already drew `AnatomicalAnnotation` markers, but nothing created
+  one. The map now reports the clicked point (normalized through the SVG's screen matrix, so it is
+  independent of rendered size); a finding recorded from a map click gets its marker there. A
+  finding picked from the structure list gets none (there is no point). *Remove marker* per finding.
+  Verified: shoulder click → annotation `(0.34, 0.19, shoulder)` drawn on the map; removal clears it.
 
 ## 2026-10-04 — work completed
 
@@ -108,8 +122,8 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 
 ## Backlog (audited, not yet done)
 
-EMR (API exists, no UI): anatomical annotations add/remove; link diagnoses to an anatomical
-finding; order-set draft edit (`PUT emr/order-sets/{id}`); link a newborn to a chart
+EMR (API exists, no UI): link diagnoses to an anatomical
+finding; link a newborn to a chart
 (`PUT emr/pregnancy-records/newborns/{id}/chart`); intake/output totals view; handover history in
 the chart. New Visit form has no `ngSubmit` (Enter does not submit).
 
