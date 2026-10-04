@@ -39,9 +39,9 @@ export class EmrNavComponent {
   private readonly permissionService = inject(PermissionService);
   private readonly translate = inject(TranslateService);
 
-  // The Figma sidebar, and nothing it does not draw: three entries, then Reports and Calendar as
-  // dropdowns, then Settings for the people who configure the module. The clinical worklists
-  // (critical labs, alerts, medications due, unsigned notes, consultations, referrals, discharge
+  // The Figma sidebar, and nothing it does not draw: four entries (Appointments is the front desk's
+  // day), then Reports and Calendar as dropdowns, then Settings for the people who configure the
+  // module. The clinical worklists (critical labs, alerts, medications due, unsigned notes, consultations, referrals, discharge
   // summaries) are not repeated here: every one is a tile on Home -- with its live count -- and a
   // row in Reports, which is where a clinician meets them anyway. The design's "Profile" is the user
   // card at the foot of the sidebar: its menu opens the account page.
@@ -63,6 +63,12 @@ export class EmrNavComponent {
       icon: 'pi-users',
       routerLink: '/patients',
       permission: 'emr:patients:read',
+    },
+    {
+      label: 'Appointments',
+      icon: 'pi-calendar-clock',
+      routerLink: '/appointments',
+      permission: 'emr:appointments:read',
     },
 
     {
@@ -150,6 +156,12 @@ export class EmrNavComponent {
       icon: 'pi-th-large',
       routerLink: '/adt-structure',
       permission: 'emr:adt:manage',
+    },
+    {
+      label: 'Clinic Schedules',
+      icon: 'pi-clock',
+      routerLink: '/clinic-schedules',
+      permission: 'emr:clinic-schedules:manage',
     },
     {
       label: 'Growth References',

@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { AutoComplete, AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 import { SelectModule } from 'primeng/select';
 import { catchError, forkJoin, map, of, startWith, switchMap } from 'rxjs';
-import { ClinicalLookupItem, ClinicalLookupSource } from '../clinical-reference/clinical-reference.service';
+import { ClinicalLookupItem, ClinicalLookupSource, ClinicalReferenceService } from '../clinical-reference/clinical-reference.service';
 import { ClinicalLookupComponent } from '../clinical-reference/clinical-lookup.component';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import {
@@ -28,6 +28,7 @@ import { VisitStep, VisitStepperComponent } from './new-visit/visit-stepper.comp
 import { PhoneInputComponent } from '../shared/phone-input.component';
 import { BedPickerComponent } from '../adt/bed-picker.component';
 import { AdtService } from '../adt/adt.service';
+import { AppointmentService } from '../appointments/appointment.service';
 import { ADMISSION_TYPE_OPTIONS, AdmissionSource, AdmissionType, AvailableBed } from '../adt/adt.models';
 import { VisitSummaryComponent, VisitSummaryDetails } from './new-visit/visit-summary.component';
 import {
@@ -94,6 +95,12 @@ export class NewVisitPage {
   private readonly destroyRef = inject(DestroyRef);
   private readonly adtService = inject(AdtService);
   private readonly permissionService = inject(PermissionService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly referenceService = inject(ClinicalReferenceService);
+  private readonly appointmentService = inject(AppointmentService);
+
+  /** The appointment this visit is for (Start visit on the appointments board); completed once the visit opens. */
+  private readonly appointmentId = this.route.snapshot.queryParamMap.get('appointmentId');
 
   protected readonly textMax = INJURY_DESCRIPTION_MAX;
   protected readonly lateralityKey = lateralityKey;
@@ -271,6 +278,10 @@ export class NewVisitPage {
       !this.injuryDraftPending() &&
       (!this.stay() || this.bed() !== null),
   );
+
+  constructor() {
+    this.prefillFromQuery();
+  }
 
   protected filterEncounterTypes(event: AutoCompleteCompleteEvent): void {
     const query = event.query.trim().toLowerCase();
@@ -461,7 +472,8 @@ export class NewVisitPage {
       })
       .pipe(
         switchMap(({ id: encounterId }) =>
-          this.admitIfStaying(patient.id, encounterId, value.encounterType).pipe(
+          this.completeAppointment(encounterId).pipe(
+            switchMap(() => this.admitIfStaying(patient.id, encounterId, value.encounterType)),
             switchMap((admissionError) =>
               this.recordInjuries(patient.id, encounterId).pipe(map((failedInjuries) => ({ failedInjuries, admissionError }))),
             ),
@@ -586,6 +598,60 @@ export class NewVisitPage {
     this.swelling.set(null);
     this.rangeOfMotion.set(null);
     this.injuryDescription.set('');
+  }
+
+  /**
+   * Arriving from an appointment (or a chart's "new visit") the patient is already known, and so are
+   * the clinic and doctor: they are chosen up front so the desk only confirms them.
+   */
+  private prefillFromQuery(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const patientId = params.get('patientId');
+
+    if (patientId) {
+      this.loadSelectedPatient(patientId);
+    }
+
+    this.preselect(this.departmentSource, params.get('departmentItemId'), (item) => this.department.set(item));
+    this.preselect({ kind: 'users' }, params.get('providerId'), (item) => this.provider.set(item));
+  }
+
+  /** The lookups take a whole item, not an id; small masters (departments, staff) are read once to find it. */
+  private preselect(source: ClinicalLookupSource, id: string | null, apply: (item: ClinicalLookupItem) => void): void {
+    if (!id) {
+      return;
+    }
+
+    this.referenceService
+      .lookup(source, '', 200)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (items) => {
+          const item = items.find((candidate) => candidate.id === id);
+          if (item) {
+            apply(item);
+          }
+        },
+        error: () => undefined,
+      });
+  }
+
+  /**
+   * Closes the appointment against the visit just opened. A failure here must not lose the visit, so
+   * it is reported and the appointment is left for the desk to close from the board.
+   */
+  private completeAppointment(encounterId: string) {
+    if (!this.appointmentId) {
+      return of(null);
+    }
+
+    return this.appointmentService.complete(this.appointmentId, encounterId).pipe(
+      map(() => null),
+      catchError(() => {
+        this.toastService.error(this.translate.instant('emr.s.appointmentNotClosed'));
+        return of(null);
+      }),
+    );
   }
 
   private loadSelectedPatient(id: string): void {

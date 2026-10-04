@@ -140,6 +140,17 @@ public static class ClinicalReferenceSeeder
                 ("EQUIPMENT-UNAVAILABLE", "Equipment/service unavailable", "الخدمة غير متاحة"),
                 ("OTHER", "Other", "أخرى"),
             }),
+            ("reason-appointment-cancellation", "Appointment Cancellation Reasons", "أسباب إلغاء المواعيد", new (string, string, string?)[]
+            {
+                ("PATIENT-REQUEST", "Patient request", "طلب المريض"),
+                ("PATIENT-ILL", "Patient unwell / admitted elsewhere", "المريض مريض أو منوّم في مكان آخر"),
+                ("PROVIDER-UNAVAILABLE", "Doctor unavailable", "الطبيب غير متاح"),
+                ("CLINIC-CLOSED", "Clinic closed", "العيادة مغلقة"),
+                ("RESCHEDULED", "Moved to another date", "نُقل لموعد آخر"),
+                ("DUPLICATE", "Duplicate booking", "حجز مكرر"),
+                ("ENTERED-IN-ERROR", "Entered in error", "أدخل بالخطأ"),
+                ("OTHER", "Other", "أخرى"),
+            }),
             ("reason-discontinuation", "Medication Discontinuation Reasons", "أسباب إيقاف الدواء", new (string, string, string?)[]
             {
                 ("COMPLETED", "Course completed", "اكتملت المدة"),
