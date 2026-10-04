@@ -7,7 +7,7 @@ import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { distinctUntilChanged, map, of, switchMap } from 'rxjs';
+import { Observable, catchError, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import {
   InvoiceLinesEditorComponent,
@@ -18,8 +18,11 @@ import {
 } from '../shared/invoice-lines-editor.component';
 import { Quotation, QuotationAction, QuotationStatus, PRICING_CHANGED_CODES } from './sales-order.models';
 import { SalesDocumentLinesComponent } from './sales-document-lines.component';
+import { PriceList } from '../price-lists/price-list.models';
+import { PriceListService } from '../price-lists/price-list.service';
 import { SalesOrderService } from './sales-order.service';
 import { SalesDocumentLookups, addDays, today, ISO_DATE_PATTERN } from './sales-document-lookups';
+import { CompanyService } from '../shared/company.service';
 
 /**
  * Quotations (spec §16 "Quotations", "Quote Versions"): drafted with the same line editor and Discount Engine
@@ -63,6 +66,9 @@ import { SalesDocumentLookups, addDays, today, ISO_DATE_PATTERN } from './sales-
           <form [formGroup]="form" (ngSubmit)="save()" class="inv-page__form">
             <div class="inv-page__row">
               <gl-select label="Customer" [required]="true" formControlName="customerId" [options]="lookups.customerOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" placeholder="Select customer..." />
+              @if (companyOptions().length > 0) {
+                <gl-select label="Company" formControlName="companyId" [options]="companyOptions()" optionLabel="label" optionValue="id" [showClear]="true" placeholder="(the warehouse's company)" />
+              }
               <gl-input label="Quotation Date" type="date" [required]="true" formControlName="quotationDate" />
               <gl-input label="Valid Until" type="date" [required]="true" formControlName="validUntil" />
             </div>
@@ -70,6 +76,10 @@ import { SalesDocumentLookups, addDays, today, ISO_DATE_PATTERN } from './sales-
               <gl-select label="Contract" formControlName="contractId" [options]="lookups.contractOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="None" />
               <gl-select label="Salesperson" formControlName="salespersonId" [options]="lookups.salespersonOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="Unassigned" />
               <gl-input label="Description" formControlName="description" />
+            </div>
+
+            <div class="inv-page__row">
+              <gl-select label="Price List" [options]="priceLists()" optionLabel="name" optionValue="id" [showClear]="true" placeholder="(type prices by hand)" [ngModel]="priceListId()" (ngModelChange)="priceListId.set($event)" [ngModelOptions]="{ standalone: true }" />
             </div>
 
             <his-billing-invoice-lines-editor
@@ -81,6 +91,7 @@ import { SalesDocumentLookups, addDays, today, ISO_DATE_PATTERN } from './sales-
               [taxCodes]="lookups.taxCodes()"
               [taxGroups]="lookups.taxGroups()"
               accountLabel="Revenue Account"
+              [priceLookup]="priceLookup"
             />
 
             <div class="inv-page__form-actions">
@@ -176,6 +187,19 @@ export class QuotationListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
   protected readonly lookups = inject(SalesDocumentLookups);
+  protected readonly companyOptions = signal<{ id: string; label: string }[]>([]);
+  private readonly priceListService = inject(PriceListService);
+  protected readonly priceLists = signal<PriceList[]>([]);
+  protected readonly priceListId = signal<string | null>(null);
+
+  /** Fills a line's unit price from the chosen price list, at the document's date and the line's quantity. */
+  protected readonly priceLookup = (itemId: string, quantity: number): Observable<number | null> => {
+    const priceListId = this.priceListId();
+    const asOf = this.form.getRawValue().quotationDate;
+    return priceListId && asOf
+      ? this.priceListService.resolvePrice(priceListId, itemId, quantity, asOf).pipe(map((r) => r.price), catchError(() => of(null)))
+      : of(null);
+  };
 
   protected readonly quotations = signal<Quotation[]>([]);
   protected readonly discountRuleSets = this.lookups.discountRuleSets;
@@ -186,6 +210,7 @@ export class QuotationListPage {
 
   protected readonly form = this.formBuilder.nonNullable.group({
     customerId: [null as string | null, Validators.required],
+    companyId: [null as string | null],
     quotationDate: [today(), [Validators.required, Validators.pattern(ISO_DATE_PATTERN)]],
     validUntil: [addDays(today(), 30), [Validators.required, Validators.pattern(ISO_DATE_PATTERN)]],
     contractId: [null as string | null],
@@ -196,6 +221,8 @@ export class QuotationListPage {
   });
 
   constructor() {
+    inject(CompanyService).list().subscribe((companies) => this.companyOptions.set(companies.map((c) => ({ id: c.id, label: `${c.code} -- ${c.name}` }))));
+    this.priceListService.list(false).subscribe((lists) => this.priceLists.set(lists));
     this.load();
 
     this.form.valueChanges
@@ -231,6 +258,7 @@ export class QuotationListPage {
       .createQuotation(
         {
           customerId: value.customerId,
+          companyId: value.companyId,
           quotationDate: value.quotationDate,
           validUntil: value.validUntil,
           description: value.description || null,

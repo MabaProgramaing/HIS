@@ -27,7 +27,7 @@ export interface SalesDocumentLine {
   invoicedQuantity: number;
 }
 
-export type QuotationStatus = 'Draft' | 'PendingApproval' | 'Sent' | 'Accepted' | 'Rejected' | 'Expired' | 'Superseded' | 'Converted' | 'Cancelled';
+export type QuotationStatus = 'Draft' | 'Sent' | 'Accepted' | 'Rejected' | 'Expired' | 'Superseded' | 'Converted' | 'Cancelled' | 'PendingApproval';
 
 export type QuotationAction = 'send' | 'accept' | 'reject' | 'expire' | 'cancel';
 
@@ -59,6 +59,8 @@ export interface Quotation {
 }
 
 export interface CreateQuotationRequest extends InvoiceDiscountRequest {
+  /** The group company making the sale (spec §47). */
+  companyId?: string | null;
   customerId: string;
   quotationDate: string;
   validUntil: string;
@@ -114,6 +116,8 @@ export interface SalesOrder {
 }
 
 export interface CreateSalesOrderRequest extends InvoiceDiscountRequest {
+  /** The group company making the sale (spec §47). */
+  companyId?: string | null;
   customerId: string;
   orderDate: string;
   warehouseId: string | null;
@@ -152,6 +156,8 @@ export interface DeliveryNoteLine {
   itemName: string;
   orderedQuantity: number;
   quantity: number;
+  /** What the customer has sent back of it since. */
+  returnedQuantity: number;
 }
 
 export interface DeliveryNote {
@@ -178,6 +184,30 @@ export interface CreateDeliveryNoteRequest {
   notes: string | null;
   /** Null ships everything still open on the order. */
   lines: { salesOrderLineId: string; quantity: number }[] | null;
+  /** Use the override permission when the customer is over their credit limit. */
+  overrideCreditLimit?: boolean;
+}
+
+export interface SalesReturnRequest {
+  returnDate: string;
+  fiscalPeriodId: string;
+  lines: { deliveryNoteLineId: string; quantity: number }[];
+  reason: string | null;
+}
+
+export interface SalesReturn {
+  id: string;
+  number: string;
+  deliveryNoteId: string;
+  deliveryNoteNumber: string;
+  salesInvoiceId: string;
+  salesInvoiceNumber: string;
+  customerName: string;
+  returnDate: string;
+  reason: string | null;
+  customerCreditNoteId: string | null;
+  creditAmount: number;
+  lines: { id: string; lineNumber: number; itemCode: string; quantity: number; unitCost: number }[];
 }
 
 export interface WarehouseLookup {

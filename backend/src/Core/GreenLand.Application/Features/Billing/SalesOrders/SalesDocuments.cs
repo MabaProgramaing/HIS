@@ -6,6 +6,8 @@ using GreenLand.Application.Features.Billing.SalesInvoices.Commands.CreateSalesI
 using GreenLand.Domain.Entities.Billing;
 using Microsoft.EntityFrameworkCore;
 
+using GreenLand.Application.Features.Billing.Currencies;
+
 namespace GreenLand.Application.Features.Billing.SalesOrders;
 
 /// <summary>A quotation, order or line as the API shows it. The progress quantities are zero on a quotation.</summary>
@@ -40,7 +42,9 @@ internal sealed record SalesDocumentHeader(
     Guid? SalespersonId,
     Guid? DiscountRuleSetId,
     InvoiceDiscountType? DiscountType,
-    decimal DiscountValue);
+    decimal DiscountValue,
+    string? CurrencyCode = null,
+    decimal ExchangeRate = 1m);
 
 /// <summary>
 /// What quotations and orders share with invoices before anything is saved: the same reference-data checks
@@ -93,9 +97,31 @@ internal static class SalesDocuments
         return await new InvoicePricingResolver(dbContext).ResolveAsync(
             new InvoiceHeaderSpec(
                 DiscountDirection.Sales, header.Date, header.CustomerId, null, header.ContractId,
-                header.DiscountRuleSetId, header.DiscountType, header.DiscountValue),
+                header.DiscountRuleSetId, header.DiscountType, header.DiscountValue, header.ExchangeRate),
             lines,
             cancellationToken);
+    }
+
+    /// <summary>
+    /// The currency a new quotation or order is priced in: the one asked for, else the customer's own, else the base
+    /// currency -- at the buying rate on the document date, as invoices are (spec §45). The header comes back carrying it.
+    /// </summary>
+    public static async Task<Result<SalesDocumentHeader>> WithCurrencyAsync(
+        IApplicationDbContext dbContext, SalesDocumentHeader header, string? requestedCurrency, bool useCustomerDefault, CancellationToken cancellationToken)
+    {
+        var customerCurrency = useCustomerDefault
+            ? await dbContext.Customers.AsNoTracking().Where(c => c.Id == header.CustomerId).Select(c => c.CurrencyCode).FirstOrDefaultAsync(cancellationToken)
+            : null;
+
+        var currency = await DocumentCurrencies.ForDraftAsync(
+            dbContext, requestedCurrency ?? customerCurrency, null, header.Date, cancellationToken, ExchangeRateType.Buying);
+
+        if (currency.IsFailure)
+            return Result.Failure<SalesDocumentHeader>(currency.FirstError);
+
+        return Result.Success(currency.Value is { IsBaseCurrency: false } c
+            ? header with { CurrencyCode = c.Code, ExchangeRate = c.Rate }
+            : header with { CurrencyCode = null, ExchangeRate = 1m });
     }
 
     public static InvoiceLineSpec SpecFrom(SalesInvoiceLineInput line) => new(

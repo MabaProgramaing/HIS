@@ -35,7 +35,7 @@ public sealed class GetPrepaidScheduleQueryHandler(IApplicationDbContext dbConte
             schedule.Id, schedule.Number, schedule.Type.ToString(),
             schedule.PrepaidAccountId, prepaidAccount.Code, prepaidAccount.Name,
             schedule.RecognitionAccountId, recognitionAccount.Code, recognitionAccount.Name,
-            schedule.Description, schedule.TotalAmount, lines);
+            schedule.Description, schedule.TotalAmount, lines, schedule.CompanyId);
 
         return Result.Success(dto);
     }

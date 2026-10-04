@@ -7,7 +7,8 @@ import { CashFlowStatement } from './cash-flow-statement.models';
 export class CashFlowStatementService {
   private readonly apiClient = inject(ApiClient);
 
-  get(fiscalPeriodId: string): Observable<CashFlowStatement> {
-    return this.apiClient.get<CashFlowStatement>('/billing/reports/cash-flow-statement', { fiscalPeriodId });
+  /** One company's statement when <code>companyId</code> is given (spec §47); all companies together otherwise. */
+  get(fiscalPeriodId: string, companyId: string | null = null): Observable<CashFlowStatement> {
+    return this.apiClient.get<CashFlowStatement>('/billing/reports/cash-flow-statement', { fiscalPeriodId, companyId: companyId ?? undefined });
   }
 }

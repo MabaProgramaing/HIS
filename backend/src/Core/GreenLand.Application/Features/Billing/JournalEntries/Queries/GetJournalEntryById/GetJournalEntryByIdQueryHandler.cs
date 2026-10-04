@@ -37,7 +37,9 @@ public sealed class GetJournalEntryByIdQueryHandler(IApplicationDbContext dbCont
             .ToDictionaryAsync(p => p.Id, p => p.Code, cancellationToken);
 
         // The other ten spec §7 dimensions -- same lookup-by-id pattern as Cost/Profit Center above.
-        var companyIds = lineEntities.Where(l => l.CompanyId is not null).Select(l => l.CompanyId!.Value).Distinct().ToList();
+        var companyIds = lineEntities.Where(l => l.CompanyId is not null).Select(l => l.CompanyId!.Value)
+            .Concat(lineEntities.Where(l => l.IntercompanyPartnerId is not null).Select(l => l.IntercompanyPartnerId!.Value))
+            .Distinct().ToList();
         var companiesById = await dbContext.Companies.AsNoTracking().Where(x => companyIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Code, cancellationToken);
 
         var branchIds = lineEntities.Where(l => l.BranchId is not null).Select(l => l.BranchId!.Value).Distinct().ToList();
@@ -81,7 +83,8 @@ public sealed class GetJournalEntryByIdQueryHandler(IApplicationDbContext dbCont
             l.SalesChannelId, l.SalesChannelId is null ? null : salesChannelsById[l.SalesChannelId.Value],
             l.RegionId, l.RegionId is null ? null : regionsById[l.RegionId.Value],
             l.ContractId, l.ContractId is null ? null : contractsById[l.ContractId.Value],
-            l.CustomDimensionId, l.CustomDimensionId is null ? null : customDimensionsById[l.CustomDimensionId.Value]))
+            l.CustomDimensionId, l.CustomDimensionId is null ? null : customDimensionsById[l.CustomDimensionId.Value],
+            l.IntercompanyPartnerId, l.IntercompanyPartnerId is null ? null : companiesById[l.IntercompanyPartnerId.Value]))
             .ToList();
 
         var dto = new JournalEntryDto(

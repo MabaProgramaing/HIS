@@ -1,6 +1,7 @@
 using GreenLand.Application.Features.Billing.Quotations;
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.CancelSalesInvoice;
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.CreateSalesInvoice;
+using GreenLand.Application.Features.Billing.SalesInvoices.Commands.PostSalesInvoice;
 using GreenLand.Application.Features.Billing.SalesOrders;
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Tests.TestDoubles;
@@ -238,6 +239,31 @@ public class OrderToCashTests : IDisposable
         Assert.Equal(0m, await BalanceAsync(StockStatus.Reserved));
     }
 
+    /// <summary>Credit is checked again before goods leave: invoices raised since confirmation may have used the room.</summary>
+    [Fact]
+    public async Task Delivery_WhenTheCustomerIsNowOverTheirLimit_IsBlockedUnlessOverridden()
+    {
+        await StockOnHandAsync(25m);
+        var orderId = await ConfirmedOrderAsync();
+
+        var customer = await _fixture.DbContext.Customers.FirstAsync(c => c.Id == _customerId);
+        customer.SetCreditTerms(100m, CreditLimitAction.Block);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var blocked = await DeliveryHandler().Handle(new CreateDeliveryNoteCommand(orderId, Day), CancellationToken.None);
+
+        Assert.True(blocked.IsFailure);
+        Assert.Equal("SalesOrder.CreditLimitExceeded", blocked.FirstError.Code);
+        Assert.Equal(15m, await BalanceAsync(StockStatus.Available));
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        _user.GrantedPermissions = ["billing:credit:override"];
+        var overridden = await DeliveryHandler().Handle(new CreateDeliveryNoteCommand(orderId, Day, OverrideCreditLimit: true), CancellationToken.None);
+
+        Assert.True(overridden.IsSuccess, overridden.IsFailure ? overridden.FirstError.Message : null);
+    }
+
     [Fact]
     public async Task Delivery_BeyondReservedAndAvailableStock_FailsWithoutTouchingStock()
     {
@@ -394,6 +420,189 @@ public class OrderToCashTests : IDisposable
         var note = await _fixture.DbContext.DeliveryNotes.AsNoTracking().FirstAsync(n => n.Id == noteId);
         Assert.Equal(DeliveryNoteStatus.Delivered, note.Status);
         Assert.Null(note.SalesInvoiceId);
+    }
+
+    // ---- company ---------------------------------------------------------------------------------------
+
+    /// <summary>An order takes the company that owns its warehouse, and the invoice raised from it books there too.</summary>
+    [Fact]
+    public async Task AnOrder_TakesItsWarehousesCompany_AndItsInvoiceBooksThere()
+    {
+        var company = Company.Create("LAB", "GreenLand Labs");
+        _fixture.DbContext.Companies.Add(company);
+        _fixture.DbContext.WarehouseCompanies.Add(WarehouseCompany.Create(_warehouseId, company.Id));
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        await StockOnHandAsync(25m);
+        var orderId = await ConfirmedOrderAsync();
+        Assert.Equal(company.Id, (await OrderAsync(orderId)).CompanyId);
+
+        var noteId = await DeliverAsync(orderId);
+        var invoiced = await new CreateInvoiceFromDeliveryCommandHandler(_fixture.UnitOfWork, _fixture.DbContext)
+            .Handle(new CreateInvoiceFromDeliveryCommand(noteId, _fiscalPeriodId, Day), CancellationToken.None);
+        Assert.True(invoiced.IsSuccess, invoiced.IsFailure ? invoiced.FirstError.Message : null);
+        Assert.Equal(company.Id, (await InvoiceAsync(invoiced.Value)).CompanyId);
+    }
+
+    [Fact]
+    public async Task AnOrderForOneCompany_ShippingFromAnothersWarehouse_IsRefused()
+    {
+        var lab = Company.Create("LAB", "GreenLand Labs");
+        var hospital = Company.Create("HOSP", "GreenLand Hospital");
+        _fixture.DbContext.Companies.AddRange(lab, hospital);
+        _fixture.DbContext.WarehouseCompanies.Add(WarehouseCompany.Create(_warehouseId, lab.Id));
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var created = await new CreateSalesOrderCommandHandler(_fixture.UnitOfWork, _fixture.DbContext).Handle(
+            new CreateSalesOrderCommand(_customerId, Day, _warehouseId, null, Lines(), CompanyId: hospital.Id), CancellationToken.None);
+
+        Assert.Equal("SalesOrder.WarehouseOfAnotherCompany", created.FirstError.Code);
+    }
+
+    // ---- voids and returns ---------------------------------------------------------------------------
+
+    /// <summary>Receives stock at a known cost, so deliveries and returns carry it.</summary>
+    private async Task CostedStockOnHandAsync(decimal quantity, decimal unitCost)
+    {
+        _fixture.DbContext.Currencies.Add(Currency.Create("USD", "US Dollar", "$", 2, isBaseCurrency: true));
+        var receipt = InventoryTransaction.Create(InventoryTransactionType.Receipt, _itemId, _warehouseId, quantity, stockStatus: StockStatus.Available);
+        await _fixture.UnitOfWork.Repository<InventoryTransaction>().AddAsync(receipt, CancellationToken.None);
+        await StockBalanceProjector.ApplyAsync(_fixture.DbContext, receipt, CancellationToken.None);
+        await InventoryCostProjector.AbsorbAsync(_fixture.DbContext, receipt, unitCost, "USD", CancellationToken.None);
+        await _fixture.UnitOfWork.SaveChangesAsync(CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+    }
+
+    /// <summary>All 10 gloves delivered, invoiced (180 net + 27 VAT) and posted.</summary>
+    private async Task<(Guid NoteId, Guid InvoiceId)> InvoicedDeliveryAsync()
+    {
+        await CostedStockOnHandAsync(25m, 8m);
+        var orderId = await ConfirmedOrderAsync();
+        var noteId = await DeliverAsync(orderId);
+
+        var invoiced = await new CreateInvoiceFromDeliveryCommandHandler(_fixture.UnitOfWork, _fixture.DbContext)
+            .Handle(new CreateInvoiceFromDeliveryCommand(noteId, _fiscalPeriodId, Day), CancellationToken.None);
+        Assert.True(invoiced.IsSuccess, invoiced.IsFailure ? invoiced.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var posted = await new PostSalesInvoiceCommandHandler(_fixture.DbContext, _fixture.UnitOfWork, _clock, _user)
+            .Handle(new PostSalesInvoiceCommand(invoiced.Value), CancellationToken.None);
+        Assert.True(posted.IsSuccess, posted.IsFailure ? posted.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        return (noteId, invoiced.Value);
+    }
+
+    private CreateSalesReturnCommandHandler ReturnHandler() =>
+        new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, _clock);
+
+    private async Task<Guid> NoteLineIdAsync(Guid noteId) =>
+        (await _fixture.DbContext.DeliveryNotes.AsNoTracking().Include(n => n.Lines).FirstAsync(n => n.Id == noteId)).Lines.Single().Id;
+
+    [Fact]
+    public async Task VoidDelivery_PutsTheGoodsBackOnTheShelf_AndTheOrderCanDeliverThemAgain()
+    {
+        await CostedStockOnHandAsync(25m, 8m);
+        var orderId = await ConfirmedOrderAsync();
+        var noteId = await DeliverAsync(orderId, 4m);
+
+        var result = await new VoidDeliveryNoteCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock)
+            .Handle(new VoidDeliveryNoteCommand(noteId), CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var note = await _fixture.DbContext.DeliveryNotes.AsNoTracking().FirstAsync(n => n.Id == noteId);
+        Assert.Equal(DeliveryNoteStatus.Voided, note.Status);
+        var goods = (await OrderAsync(orderId)).Lines.Single(l => l.ItemId is not null);
+        Assert.Equal(0m, goods.DeliveredQuantity);
+        Assert.Equal(19m, await BalanceAsync(StockStatus.Available)); // 15 left unreserved + the 4 back
+        Assert.Equal(6m, await BalanceAsync(StockStatus.Reserved));
+
+        var back = await _fixture.DbContext.InventoryTransactions.AsNoTracking()
+            .SingleAsync(t => t.Type == InventoryTransactionType.ReturnIn && t.ReasonCode == InventoryReasonCodes.SalesDeliveryVoid);
+        Assert.Equal(8m, back.UnitCost);
+
+        var again = await DeliveryHandler().Handle(new CreateDeliveryNoteCommand(orderId, Day), CancellationToken.None);
+        Assert.True(again.IsSuccess, again.IsFailure ? again.FirstError.Message : null);
+    }
+
+    [Fact]
+    public async Task VoidDelivery_OnceInvoiced_IsRefused()
+    {
+        var (noteId, _) = await InvoicedDeliveryAsync();
+
+        var result = await new VoidDeliveryNoteCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock)
+            .Handle(new VoidDeliveryNoteCommand(noteId), CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("DeliveryNote.CannotVoid", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task SalesReturn_RestocksAtTheDeliveredCost_AndCreditsJustTheReturnedShareOfThatLine()
+    {
+        var (noteId, invoiceId) = await InvoicedDeliveryAsync();
+        var lineId = await NoteLineIdAsync(noteId);
+
+        var result = await ReturnHandler().Handle(
+            new CreateSalesReturnCommand(noteId, Day, _fiscalPeriodId, [new SalesReturnLineInput(lineId, 4m)], "Damaged box"),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var salesReturn = await _fixture.DbContext.SalesReturns.AsNoTracking().Include(r => r.Lines).FirstAsync(r => r.Id == result.Value);
+        Assert.Equal(82.8m, salesReturn.CreditAmount); // 4 of 10: 72 net + 10.8 VAT
+        Assert.Equal(8m, Assert.Single(salesReturn.Lines).UnitCost);
+
+        var invoice = await InvoiceAsync(invoiceId);
+        Assert.Equal(207m - 82.8m, invoice.Balance);
+
+        var credit = await _fixture.DbContext.CustomerCreditNotes.AsNoTracking().FirstAsync(c => c.Id == salesReturn.CustomerCreditNoteId);
+        Assert.Equal(82.8m, credit.Amount);
+
+        var reversal = await _fixture.DbContext.TaxTransactions.AsNoTracking().SingleAsync(t => t.ReversesTaxTransactionId != null);
+        Assert.Equal(-10.8m, reversal.TaxAmount);
+
+        var note = await _fixture.DbContext.DeliveryNotes.AsNoTracking().Include(n => n.Lines).FirstAsync(n => n.Id == noteId);
+        Assert.Equal(4m, note.Lines.Single().ReturnedQuantity);
+        Assert.Equal(19m, await BalanceAsync(StockStatus.Available)); // 15 never ordered + 4 back
+    }
+
+    [Fact]
+    public async Task SalesReturn_MoreThanIsLeftToReturn_IsRefused()
+    {
+        var (noteId, _) = await InvoicedDeliveryAsync();
+        var lineId = await NoteLineIdAsync(noteId);
+
+        var first = await ReturnHandler().Handle(
+            new CreateSalesReturnCommand(noteId, Day, _fiscalPeriodId, [new SalesReturnLineInput(lineId, 6m)]), CancellationToken.None);
+        Assert.True(first.IsSuccess, first.IsFailure ? first.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var second = await ReturnHandler().Handle(
+            new CreateSalesReturnCommand(noteId, Day, _fiscalPeriodId, [new SalesReturnLineInput(lineId, 5m)]), CancellationToken.None);
+
+        Assert.True(second.IsFailure);
+        Assert.Equal(15m + 6m, await BalanceAsync(StockStatus.Available));
+    }
+
+    [Fact]
+    public async Task SalesReturn_OnADeliveryNotYetInvoiced_IsRefused()
+    {
+        await CostedStockOnHandAsync(25m, 8m);
+        var orderId = await ConfirmedOrderAsync();
+        var noteId = await DeliverAsync(orderId);
+        var lineId = await NoteLineIdAsync(noteId);
+
+        var result = await ReturnHandler().Handle(
+            new CreateSalesReturnCommand(noteId, Day, _fiscalPeriodId, [new SalesReturnLineInput(lineId, 1m)]), CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("SalesReturn.NotInvoiced", result.FirstError.Code);
     }
 
     // ---- quotation ----------------------------------------------------------------------------------

@@ -16,6 +16,12 @@ public sealed class ListJournalEntriesQueryHandler(IApplicationDbContext dbConte
         if (request.FiscalPeriodId is { } fiscalPeriodId)
             query = query.Where(e => e.FiscalPeriodId == fiscalPeriodId);
 
+        if (request.BranchId is { } branchId)
+            query = query.Where(e => e.Lines.Any(l => l.BranchId == branchId));
+
+        if (request.CompanyId is { } companyId)
+            query = query.Where(e => e.Lines.Any(l => l.CompanyId == companyId));
+
         var entries = await query
             .OrderByDescending(e => e.EntryDate)
             .ThenByDescending(e => e.Number)

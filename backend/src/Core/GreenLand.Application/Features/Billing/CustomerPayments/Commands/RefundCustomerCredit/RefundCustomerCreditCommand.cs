@@ -15,7 +15,8 @@ public sealed record RefundCustomerCreditCommand(
     Guid CashAccountId,
     Guid FiscalPeriodId,
     DateOnly EntryDate,
-    string? Description)
+    string? Description,
+    decimal? ExchangeRate = null)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:customer-payments:write";

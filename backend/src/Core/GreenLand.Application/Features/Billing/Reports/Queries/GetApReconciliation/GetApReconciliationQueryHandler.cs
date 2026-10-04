@@ -14,7 +14,7 @@ public sealed class GetApReconciliationQueryHandler(IApplicationDbContext dbCont
     {
         var invoices = await dbContext.PurchaseInvoices.AsNoTracking()
             .Where(i => i.Status == PurchaseInvoiceStatus.Posted || i.Status == PurchaseInvoiceStatus.PartiallyPaid)
-            .Select(i => new { i.PayableAccountId, Balance = i.Amount - i.AmountPaid - i.AmountCredited })
+            .Select(i => new { i.PayableAccountId, Balance = i.BaseAmount - i.BaseAmountSettled })
             .ToListAsync(cancellationToken);
 
         var subledgerByAccount = invoices

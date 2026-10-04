@@ -18,6 +18,12 @@ public sealed class ListPurchaseInvoicesQueryHandler(IApplicationDbContext dbCon
         if (request.SupplierId is { } supplierId)
             query = query.Where(i => i.SupplierId == supplierId);
 
+        if (request.BranchId is { } branchId)
+            query = query.Where(i => i.BranchId == branchId);
+
+        if (request.CompanyId is { } companyId)
+            query = query.Where(i => i.CompanyId == companyId);
+
         // Order before projecting to the DTO -- EF can't translate an OrderBy over a member of a
         // record just constructed in the same query (the AR equivalent of this handler shipped with
         // that bug; ordering the raw entity here avoids repeating it).
@@ -82,7 +88,10 @@ public sealed class ListPurchaseInvoicesQueryHandler(IApplicationDbContext dbCon
                 i.Status, i.JournalEntryId, i.VoidJournalEntryId, i.PurchaseInvoiceReferenceId,
                 match.Outcome.ToString(), match.Detail, i.MatchOverrideReason, i.MatchOverriddenBy, i.SupplierInvoiceNumber,
                 linesByInvoice.GetValueOrDefault(i.Id) ?? [],
-                i.ContractId, i.DiscountRuleSetId, codes.SetCode(i.DiscountRuleSetId), i.HeaderDiscountType, i.HeaderDiscountValue);
+                i.ContractId, i.DiscountRuleSetId, codes.SetCode(i.DiscountRuleSetId), i.HeaderDiscountType, i.HeaderDiscountValue,
+                i.CurrencyCode, i.ExchangeRate, i.ExchangeRateDate, i.ExchangeRateSource,
+                i.JournalEntryId is null ? null : i.BaseAmount, i.JournalEntryId is null ? null : i.BaseBalance, i.CompanyId,
+                i.LandedCostAllocationId, i.BranchId);
         }).ToList();
 
         return Result.Success<IReadOnlyList<PurchaseInvoiceDto>>(invoices);

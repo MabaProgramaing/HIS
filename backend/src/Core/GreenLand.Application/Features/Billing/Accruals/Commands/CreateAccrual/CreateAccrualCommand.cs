@@ -14,7 +14,8 @@ public sealed record CreateAccrualCommand(
     decimal Amount,
     Guid FiscalPeriodId,
     DateOnly EntryDate,
-    string? Description)
+    string? Description,
+    Guid? CompanyId = null)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:accruals:write";

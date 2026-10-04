@@ -34,6 +34,14 @@ public sealed class RecurringJournalsController(ISender sender) : ControllerBase
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
     }
 
+    /// <summary>Edits the template's name, lines and schedule; entries already generated are untouched.</summary>
+    [HttpPut("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateRecurringJournalCommand command, CancellationToken cancellationToken) =>
+        (await sender.Send(command with { Id = id }, cancellationToken)).ToActionResult(this);
+
     /// <summary>Pauses or resumes a schedule.</summary>
     [HttpPut("{id:guid}/active")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

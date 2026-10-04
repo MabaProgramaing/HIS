@@ -37,7 +37,9 @@ public sealed record JournalEntryLineDto(
     Guid? ContractId,
     string? ContractCode,
     Guid? CustomDimensionId,
-    string? CustomDimensionCode);
+    string? CustomDimensionCode,
+    Guid? IntercompanyPartnerId = null,
+    string? IntercompanyPartnerCode = null);
 
 public sealed record JournalEntryDto(
     Guid Id,

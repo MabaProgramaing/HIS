@@ -54,7 +54,9 @@ public sealed class InvoiceTaxResolver(IApplicationDbContext dbContext)
     /// Journal Entry. The tax is recomputed from the current configuration and must still equal what the
     /// line recorded when it was drafted -- a tax group can gain a member or a code be deactivated in the
     /// meantime, and posting a figure the tax records can't reproduce would put the ledger and the tax
-    /// reports out of step.
+    /// reports out of step. Tax is reported in the base currency: for a foreign-currency invoice
+    /// (<paramref name="toBaseCurrency"/> given) each component's taxable amount is converted at the invoice's rate
+    /// and the tax recomputed on that, the way a tax return values a foreign-currency supply.
     /// </summary>
     public async Task<Result<IReadOnlyList<TaxTransaction>>> BuildTransactionsAsync(
         IEnumerable<TaxedInvoiceLine> lines,
@@ -64,7 +66,8 @@ public sealed class InvoiceTaxResolver(IApplicationDbContext dbContext)
         Guid journalEntryId,
         Guid? taxAccountId,
         string documentNumber,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<decimal, decimal>? toBaseCurrency = null)
     {
         var transactions = new List<TaxTransaction>();
         var rounding = await RoundingAsync(cancellationToken);
@@ -92,12 +95,17 @@ public sealed class InvoiceTaxResolver(IApplicationDbContext dbContext)
             // positive rate that rounds to nothing on a tiny amount has no tax event to record.
             foreach (var component in components.Where(c => c.TaxAmount > 0 || (c.Rate == 0 && c.TaxableAmount > 0)))
             {
+                var taxable = toBaseCurrency?.Invoke(component.TaxableAmount) ?? component.TaxableAmount;
+
+                if (taxable <= 0)
+                    continue;
+
                 var description = $"{documentNumber} line {line.LineNumber}";
                 var transaction = component.Rate == 0
                     ? TaxTransaction.CreateZeroRated(
-                        component.TaxCodeId, direction, transactionDate, component.TaxableAmount, fiscalPeriodId, journalEntryId, taxAccountId.Value, description)
+                        component.TaxCodeId, direction, transactionDate, taxable, fiscalPeriodId, journalEntryId, taxAccountId.Value, description)
                     : TaxTransaction.Create(
-                        component.TaxCodeId, direction, transactionDate, component.TaxableAmount, component.Rate,
+                        component.TaxCodeId, direction, transactionDate, taxable, component.Rate,
                         fiscalPeriodId, journalEntryId, taxAccountId.Value, description, rounding.Tax);
 
                 transaction.AttributeToLine(line.LineNumber);

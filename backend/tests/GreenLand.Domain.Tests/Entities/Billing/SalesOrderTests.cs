@@ -318,6 +318,27 @@ public class QuotationTests
     }
 
     [Fact]
+    public void HeldForApproval_IsNotWithTheCustomer_UntilReleased()
+    {
+        var quotation = Sent();
+
+        quotation.HoldForApproval();
+        Assert.Equal(QuotationStatus.PendingApproval, quotation.Status);
+        Assert.Null(quotation.SentAt);
+        Assert.Throws<InvalidOperationException>(() => quotation.Accept(Today, DateTimeOffset.UtcNow));
+
+        quotation.ReleaseApproved(DateTimeOffset.UtcNow);
+        Assert.Equal(QuotationStatus.Sent, quotation.Status);
+        Assert.NotNull(quotation.SentAt);
+    }
+
+    [Fact]
+    public void ReleaseApproved_WhenNotPending_Throws()
+    {
+        Assert.Throws<InvalidOperationException>(() => Sent().ReleaseApproved(DateTimeOffset.UtcNow));
+    }
+
+    [Fact]
     public void Accept_WithinValidity_Accepts()
     {
         var quotation = Sent();

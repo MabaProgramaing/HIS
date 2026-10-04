@@ -99,3 +99,11 @@
     color: var(--gl-color-danger);
   }
 }
+
+.is-page__account-row {
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gl-color-surface);
+  }
+}

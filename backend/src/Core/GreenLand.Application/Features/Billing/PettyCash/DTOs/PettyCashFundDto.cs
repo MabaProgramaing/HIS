@@ -9,7 +9,8 @@ public sealed record PettyCashFundDto(
     string FundAccountCode,
     string FundAccountName,
     decimal ImprestAmount,
-    bool IsActive);
+    bool IsActive,
+    Guid? CompanyId = null);
 
 public sealed record PettyCashTransactionDto(
     Guid Id,

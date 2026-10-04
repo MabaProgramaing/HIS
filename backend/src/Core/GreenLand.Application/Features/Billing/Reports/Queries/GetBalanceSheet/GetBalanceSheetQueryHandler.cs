@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Currencies;
 using GreenLand.Application.Features.Billing.Reports.DTOs;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
@@ -16,7 +17,7 @@ public sealed class GetBalanceSheetQueryHandler(IApplicationDbContext dbContext)
         // of the fiscal-year boundary, so they need the since-inception figure (the same reasoning
         // behind Cash Flow Statement's own BeginningCash fix), not ComputeAsync's fiscal-year-scoped
         // one, which would otherwise silently reset every account to zero at each fiscal year's start.
-        var sinceInception = await PeriodToDateActivity.ComputeSinceInceptionAsync(dbContext, request.FiscalPeriodId, cancellationToken);
+        var sinceInception = await PeriodToDateActivity.ComputeSinceInceptionAsync(dbContext, request.FiscalPeriodId, cancellationToken, request.CompanyId);
 
         if (sinceInception is null)
             return Result.Failure<BalanceSheetDto>(Error.NotFound("BalanceSheet.PeriodNotFound", $"Fiscal period '{request.FiscalPeriodId}' was not found."));
@@ -47,11 +48,32 @@ public sealed class GetBalanceSheetQueryHandler(IApplicationDbContext dbContext)
         if (currentYearEarnings != 0)
             equity = [.. equity, new BalanceSheetLineDto(Guid.Empty, string.Empty, "Current Year Earnings", currentYearEarnings)];
 
+        var totalAssets = assets.Sum(l => l.Balance);
+        var totalLiabilities = liabilities.Sum(l => l.Balance);
+        var totalEquity = equity.Sum(l => l.Balance);
+
+        var reportingCurrency = await DocumentCurrencies.ResolveReportingCurrencyCodeAsync(
+            dbContext, request.ReportingCurrencyCode, request.CompanyId, cancellationToken);
+
+        decimal? assetsReporting = null, liabilitiesReporting = null, equityReporting = null;
+
+        if (reportingCurrency is not null)
+        {
+            var translated = await DocumentCurrencies.TranslateManyFromBaseAsync(dbContext, reportingCurrency, sinceInception.Period.EndDate, cancellationToken,
+                totalAssets, totalLiabilities, totalEquity);
+
+            if (translated.IsFailure)
+                return Result.Failure<BalanceSheetDto>(translated.FirstError);
+
+            (assetsReporting, liabilitiesReporting, equityReporting) = (translated.Value[0], translated.Value[1], translated.Value[2]);
+        }
+
         var dto = new BalanceSheetDto(
             sinceInception.FiscalYear.Id, sinceInception.FiscalYear.Name, sinceInception.Period.Id, sinceInception.Period.Name,
-            assets, assets.Sum(l => l.Balance),
-            liabilities, liabilities.Sum(l => l.Balance),
-            equity, equity.Sum(l => l.Balance));
+            assets, totalAssets,
+            liabilities, totalLiabilities,
+            equity, totalEquity,
+            reportingCurrency, assetsReporting, liabilitiesReporting, equityReporting);
 
         return Result.Success(dto);
     }

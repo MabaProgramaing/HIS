@@ -82,6 +82,10 @@ public sealed record InvoiceDiscountTerms
 
     /// <summary>How each figure is rounded (spec §94).</summary>
     public RoundingRules Rounding { get; init; } = RoundingRules.Default;
+
+    /// <summary>The document's rate to the base currency, for rule amounts configured in base currency (fixed discounts,
+    /// minimum invoice amounts). 1 for a base-currency document.</summary>
+    public decimal ExchangeRate { get; init; } = 1m;
 }
 
 /// <summary>A priced line. Each stage's discount is kept apart with the rule that gave it (null for a
@@ -258,17 +262,17 @@ public static class InvoicePricing
         bool Matches(DiscountRule r) => r.Stage == stage && r.MatchesLine(line.ItemId, line.ItemCategoryId, line.Quantity);
 
         if (line.DiscountRuleSet is { } linePicked)
-            candidates.AddRange(RuleCandidates(linePicked, LineChoice, amount, Matches, terms.Rounding.Line));
+            candidates.AddRange(RuleCandidates(linePicked, LineChoice, amount, Matches, terms.Rounding.Line, terms.ExchangeRate));
 
         if (terms.DiscountRuleSet is { } headerPicked)
         {
-            var fromHeader = RuleCandidates(headerPicked, HeaderChoice, amount, Matches, terms.Rounding.Line).ToList();
+            var fromHeader = RuleCandidates(headerPicked, HeaderChoice, amount, Matches, terms.Rounding.Line, terms.ExchangeRate).ToList();
             headerSetMatched |= fromHeader.Count > 0;
             candidates.AddRange(fromHeader);
         }
 
         foreach (var set in automatic)
-            candidates.AddRange(RuleCandidates(set, Automatic, amount, Matches, terms.Rounding.Line));
+            candidates.AddRange(RuleCandidates(set, Automatic, amount, Matches, terms.Rounding.Line, terms.ExchangeRate));
 
         return Best(candidates);
     }
@@ -289,26 +293,26 @@ public static class InvoicePricing
                 candidates.Add(new Candidate(HeaderChoice, 0, 0m, manual, string.Empty, 0, null));
         }
 
-        bool Matches(DiscountRule r) => r.MatchesInvoice(invoiceAmount);
+        bool Matches(DiscountRule r) => r.MatchesInvoice(invoiceAmount, terms.ExchangeRate);
 
         if (terms.DiscountRuleSet is { } headerPicked)
         {
-            var fromHeader = RuleCandidates(headerPicked, HeaderChoice, invoiceAmount, Matches, terms.Rounding.Invoice).ToList();
+            var fromHeader = RuleCandidates(headerPicked, HeaderChoice, invoiceAmount, Matches, terms.Rounding.Invoice, terms.ExchangeRate).ToList();
             headerSetMatched |= fromHeader.Count > 0;
             candidates.AddRange(fromHeader);
         }
 
         foreach (var set in automatic)
-            candidates.AddRange(RuleCandidates(set, Automatic, invoiceAmount, Matches, terms.Rounding.Invoice));
+            candidates.AddRange(RuleCandidates(set, Automatic, invoiceAmount, Matches, terms.Rounding.Invoice, terms.ExchangeRate));
 
         return Best(candidates);
     }
 
     private static IEnumerable<Candidate> RuleCandidates(
-        DiscountRuleSet set, int tier, decimal amount, Func<DiscountRule, bool> matches, RoundingRule rounding) =>
+        DiscountRuleSet set, int tier, decimal amount, Func<DiscountRule, bool> matches, RoundingRule rounding, decimal exchangeRate = 1m) =>
         set.Rules
             .Where(matches)
-            .Select(r => new Candidate(tier, r.Specificity + set.Specificity, r.Breakpoint, r.DiscountOn(amount, rounding), set.Code, r.SortOrder, r.Id))
+            .Select(r => new Candidate(tier, r.Specificity + set.Specificity, r.Breakpoint, r.DiscountOn(amount, rounding, exchangeRate), set.Code, r.SortOrder, r.Id))
             .Where(c => c.Amount < amount);
 
     private static Candidate? Best(List<Candidate> candidates) =>

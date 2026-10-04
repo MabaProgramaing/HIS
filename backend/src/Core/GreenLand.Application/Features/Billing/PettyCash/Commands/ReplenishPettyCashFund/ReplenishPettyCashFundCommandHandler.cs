@@ -59,9 +59,9 @@ public sealed class ReplenishPettyCashFundCommandHandler(IApplicationDbContext d
         try
         {
             foreach (var (expenseAccountId, amount) in byExpenseAccount)
-                journalEntry.AddLine(JournalEntryLine.Create(expenseAccountId, amount, 0m, baseCurrency.Code, 1m, amount, 0m));
+                journalEntry.AddLine(JournalEntryLine.Create(expenseAccountId, amount, 0m, baseCurrency.Code, 1m, amount, 0m, companyId: fund.CompanyId));
 
-            journalEntry.AddLine(JournalEntryLine.Create(request.SourceAccountId, 0m, totalAmount, baseCurrency.Code, 1m, 0m, totalAmount));
+            journalEntry.AddLine(JournalEntryLine.Create(request.SourceAccountId, 0m, totalAmount, baseCurrency.Code, 1m, 0m, totalAmount, companyId: fund.CompanyId));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();

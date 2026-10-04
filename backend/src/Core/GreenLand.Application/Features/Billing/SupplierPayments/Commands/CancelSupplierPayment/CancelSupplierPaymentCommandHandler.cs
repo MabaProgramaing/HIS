@@ -68,7 +68,7 @@ public sealed class CancelSupplierPaymentCommandHandler(IApplicationDbContext db
             originalEntry.MarkReversed(reversal.Id);
 
             foreach (var allocation in payment.Allocations)
-                invoicesById[allocation.PurchaseInvoiceId].UndoPayment(allocation.Amount);
+                invoicesById[allocation.PurchaseInvoiceId].UndoPayment(allocation.Amount, allocation.BaseAmount);
 
             payment.Cancel();
         }

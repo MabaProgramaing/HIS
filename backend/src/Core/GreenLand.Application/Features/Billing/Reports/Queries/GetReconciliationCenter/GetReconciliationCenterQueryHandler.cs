@@ -30,7 +30,7 @@ public sealed class GetReconciliationCenterQueryHandler(IApplicationDbContext db
         // the whole call, the same "each section only shown to someone who could open the records
         // behind it" rule the Alerts dashboard already follows.
         var bank = currentUser.HasPermission("billing:bank-reconciliations:read")
-            ? (await new GetBankUnreconciledSummaryQueryHandler(dbContext).Handle(new GetBankUnreconciledSummaryQuery(), cancellationToken)).Value
+            ? (await new GetBankUnreconciledSummaryQueryHandler(dbContext, currentUser).Handle(new GetBankUnreconciledSummaryQuery(), cancellationToken)).Value
             : null;
 
         return Result.Success(new ReconciliationCenterDto(ar, ap, tax, fixedAsset, bank));

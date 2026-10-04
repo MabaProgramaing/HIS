@@ -17,7 +17,7 @@ public sealed class ListPrepaidSchedulesQueryHandler(IApplicationDbContext dbCon
             .ToListAsync(cancellationToken);
 
         var dtos = schedules.Select(s => new PrepaidScheduleSummaryDto(
-            s.Id, s.Number, s.Type.ToString(), s.Description, s.TotalAmount, s.Lines.Count, s.Lines.Count(l => l.Recognized)))
+            s.Id, s.Number, s.Type.ToString(), s.Description, s.TotalAmount, s.Lines.Count, s.Lines.Count(l => l.Recognized), s.CompanyId))
             .ToList();
 
         return Result.Success<IReadOnlyList<PrepaidScheduleSummaryDto>>(dtos);

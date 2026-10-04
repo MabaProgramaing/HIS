@@ -149,6 +149,16 @@ public sealed class SalesOrder : PricedSalesDocument
         Status = SalesOrderStatus.PendingApproval;
     }
 
+    /// <summary>Puts an order the workflow approved back to Submitted when it can no longer be confirmed as it stands (its
+    /// customer's credit or the sales controls changed while it waited), so a person confirms it where those checks apply.</summary>
+    public void ReturnToSubmitted()
+    {
+        if (Status != SalesOrderStatus.PendingApproval)
+            throw new InvalidOperationException($"Only an order awaiting approval goes back to Submitted (current: {Status}).");
+
+        Status = SalesOrderStatus.Submitted;
+    }
+
     /// <summary>The business commits to the order (spec §16 "Order Confirmation"), inline or by workflow approval.</summary>
     public void Confirm(DateTimeOffset confirmedAt)
     {
@@ -206,13 +216,14 @@ public sealed class SalesOrder : PricedSalesDocument
         return fromReserved;
     }
 
-    /// <summary>Takes back a delivery that was voided: the quantity is open to deliver (and reserve) again.</summary>
+    /// <summary>Takes back goods recorded as shipped when their delivery note is voided before it was invoiced: they are
+    /// open to deliver again. Reservations are not restored -- the stock goes back to Available for anyone.</summary>
     public void ReverseDelivery(Guid lineId, decimal quantity)
     {
-        if (Status is not (SalesOrderStatus.Confirmed or SalesOrderStatus.Reserved or SalesOrderStatus.PartiallyDelivered or SalesOrderStatus.Delivered))
+        if (Status is not (SalesOrderStatus.PartiallyDelivered or SalesOrderStatus.Delivered))
             throw new InvalidOperationException($"A {Status} sales order has no delivery to take back.");
 
-        Line(lineId).ReverseDeliver(quantity);
+        Line(lineId).UndoDeliver(quantity);
         RefreshStatus();
     }
 
@@ -344,7 +355,7 @@ public sealed class SalesOrderLine : PricedSalesLine
         return fromReserved;
     }
 
-    internal void ReverseDeliver(decimal quantity)
+    internal void UndoDeliver(decimal quantity)
     {
         Positive(quantity);
 

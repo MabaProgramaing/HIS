@@ -48,8 +48,8 @@ public sealed class FundPettyCashCommandHandler(IApplicationDbContext dbContext,
 
         try
         {
-            journalEntry.AddLine(JournalEntryLine.Create(fund.FundAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m));
-            journalEntry.AddLine(JournalEntryLine.Create(request.SourceAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount));
+            journalEntry.AddLine(JournalEntryLine.Create(fund.FundAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m, companyId: fund.CompanyId));
+            journalEntry.AddLine(JournalEntryLine.Create(request.SourceAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount, companyId: fund.CompanyId));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();

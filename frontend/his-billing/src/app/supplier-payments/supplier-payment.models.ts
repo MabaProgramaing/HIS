@@ -22,6 +22,14 @@ export interface SupplierPayment {
   allocations: SupplierPaymentAllocation[];
   /** The bank/wire reference or cheque number this payment was recorded from, if any. The same one cannot be reused for this supplier (spec §102). */
   paymentReference: string | null;
+  /** The currency the payment moved in -- its invoices' currency (spec §44); null means the base currency. */
+  currencyCode: string | null;
+  /** The rate on the payment date the cash was converted at. */
+  exchangeRate: number;
+  /** Realized exchange gain (positive) or loss (negative) in the base currency (spec §46). */
+  realizedExchangeDifference: number;
+  /** The group company that received/made the payment; null in a single-company setup. */
+  companyId: string | null;
 }
 
 export interface SupplierPaymentAllocationInput {
@@ -37,6 +45,10 @@ export interface RecordSupplierPaymentRequest {
   description: string | null;
   allocations: SupplierPaymentAllocationInput[];
   paymentReference: string | null;
+  /** The payment-date rate entered by hand; null takes the recorded rate. Only meaningful for foreign-currency invoices. */
+  exchangeRate: number | null;
+  /** The branch the payment was taken at; its journal lines carry it. */
+  branchId?: string | null;
 }
 
 export interface CancelSupplierPaymentRequest {
@@ -54,6 +66,8 @@ export interface RecordSupplierAdvanceRequest {
   amount: number;
   description: string | null;
   paymentReference: string | null;
+  /** The group company the advance is held for; it can only settle that company's invoices. */
+  companyId: string | null;
 }
 
 export interface ApplySupplierCreditRequest {

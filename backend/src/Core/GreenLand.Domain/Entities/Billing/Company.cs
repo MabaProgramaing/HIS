@@ -2,11 +2,12 @@ using GreenLand.Domain.Common;
 
 namespace GreenLand.Domain.Entities.Billing;
 
-/// <summary>A GL accounting dimension for tagging which legal entity a journal entry line belongs to
-/// (spec §7). This is a labeling dimension only -- it does not itself implement Multi-Company/
-/// Consolidation (spec §47-50, a separate, much larger architectural concern involving inter-company
-/// eliminations and consolidated reporting, not started). The spec doesn't describe companies as
-/// hierarchical here, so this has no parent reference (unlike <see cref="CostCenter"/>).</summary>
+/// <summary>A legal entity of the group, and the GL dimension that says which one a journal entry line belongs to
+/// (spec §7, §47). The companies share one chart of accounts and one base currency; a company's own books are the
+/// lines tagged with it. Transactions between companies carry the other company as trading partner
+/// (<see cref="JournalEntryLine.IntercompanyPartnerId"/>, <see cref="IntercompanyTransaction"/>), which the
+/// intercompany reconciliation and the consolidation worksheet use (spec §49-50). The spec doesn't describe companies
+/// as hierarchical, so this has no parent reference (unlike <see cref="CostCenter"/>).</summary>
 public sealed class Company : AuditableEntity
 {
     public string Code { get; private set; } = null!;
@@ -14,6 +15,12 @@ public sealed class Company : AuditableEntity
     public string Name { get; private set; } = null!;
 
     public bool IsActive { get; private set; } = true;
+
+    /// <summary>The extra currency this company's financial statements are also shown in (spec §44 Reporting
+    /// Currency), alongside the group's one shared base currency -- e.g. a subsidiary that books in its own base
+    /// currency but whose parent wants figures translated to the currency it reports in. Null means no translation
+    /// is offered; every figure stays in base currency, as before this existed.</summary>
+    public string? ReportingCurrencyCode { get; private set; }
 
     private Company()
     {
@@ -37,4 +44,7 @@ public sealed class Company : AuditableEntity
     public void Deactivate() => IsActive = false;
 
     public void Reactivate() => IsActive = true;
+
+    public void SetReportingCurrency(string? currencyCode) =>
+        ReportingCurrencyCode = string.IsNullOrWhiteSpace(currencyCode) ? null : currencyCode.Trim().ToUpperInvariant();
 }

@@ -148,6 +148,23 @@ public sealed class ItemCostState : AuditableEntity
     /// landed cost is journalled by its own allocation against whichever accrual its charge belongs to.
     /// Raising it here would book the same value twice.
     /// </summary>
+    /// <summary>Takes a reversed landed cost back out of the running value -- never more than the stock is worth.</summary>
+    public void RemoveLandedCost(decimal value)
+    {
+        if (value < 0 || value > TotalValue)
+            throw new ArgumentOutOfRangeException(nameof(value), "A reversed landed cost must lie between zero and what the stock is worth.");
+
+        if (value == 0)
+            return;
+
+        TotalValue = Math.Round(TotalValue - value, 4);
+
+        if (QuantityOnHand > 0)
+            AverageUnitCost = Math.Round(TotalValue / QuantityOnHand, 6);
+
+        LastCostedAt = DateTimeOffset.UtcNow;
+    }
+
     public void Revalue(decimal value)
     {
         if (value < 0)

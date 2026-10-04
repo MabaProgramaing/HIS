@@ -146,7 +146,9 @@ internal static class SalesOrderInvoicing
             order.ContractId,
             order.DiscountRuleSetId,
             order.HeaderDiscountType,
-            SalesDocuments.HeaderDiscountValueFor(order, carried.Select(c => ((PricedSalesLine)c.Line, c.Quantity))));
+            SalesDocuments.HeaderDiscountValueFor(order, carried.Select(c => ((PricedSalesLine)c.Line, c.Quantity))),
+            CurrencyCode: order.CurrencyCode,
+            CompanyId: order.CompanyId);
 
         var drafted = await SalesInvoiceDrafting.DraftAsync(
             dbContext, command, new SalesInvoiceSource(order.Id, note?.Id, carried.Select(c => c.Line.Id).ToList()), cancellationToken);

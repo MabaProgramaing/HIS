@@ -16,6 +16,12 @@ public sealed class ListSupplierPaymentsQueryHandler(IApplicationDbContext dbCon
         if (request.SupplierId is { } supplierId)
             query = query.Where(p => p.SupplierId == supplierId);
 
+        if (request.BranchId is { } branchId)
+            query = query.Where(p => p.BranchId == branchId);
+
+        if (request.CompanyId is { } companyId)
+            query = query.Where(p => p.CompanyId == companyId);
+
         var payments = await query
             .OrderByDescending(p => p.PaymentDate)
             .ThenByDescending(p => p.Number)
@@ -35,7 +41,7 @@ public sealed class ListSupplierPaymentsQueryHandler(IApplicationDbContext dbCon
             p.Id, p.Number, p.SupplierId, suppliersById[p.SupplierId].Code, suppliersById[p.SupplierId].Name, p.FiscalPeriodId,
             p.PaymentDate, p.Description, p.CashAccountId, p.Amount, p.UnappliedAmount, p.RemainingCredit, p.JournalEntryId, p.Status.ToString(),
             p.Allocations.Select(a => new SupplierPaymentAllocationDto(a.PurchaseInvoiceId, invoiceNumbersById[a.PurchaseInvoiceId], a.Amount)).ToList(),
-            p.PaymentReference))
+            p.PaymentReference, p.CurrencyCode, p.ExchangeRate, p.RealizedExchangeDifference, p.CompanyId, p.BranchId))
             .ToList();
 
         return Result.Success<IReadOnlyList<SupplierPaymentDto>>(dtos);

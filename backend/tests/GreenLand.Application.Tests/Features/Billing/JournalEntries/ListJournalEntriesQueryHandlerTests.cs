@@ -41,5 +41,45 @@ public class ListJournalEntriesQueryHandlerTests : IDisposable
         Assert.Equal(150m, summary.TotalCredit);
     }
 
+    [Fact]
+    public async Task Handle_FilteredByBranchOrCompany_OnlyReturnsEntriesWithALineCarryingIt()
+    {
+        var accountA = Account.Create("1010", "Cash", AccountType.Asset, isPostingAccount: true);
+        var accountB = Account.Create("4000", "Sales Revenue", AccountType.Revenue, isPostingAccount: true);
+        var fiscalYear = FiscalYear.Create("FY2026", "Fiscal Year 2026", new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31));
+        var fiscalPeriod = FiscalPeriod.Create(fiscalYear.Id, "January", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31));
+        var branch = Branch.Create("HEB", "Hebron");
+        var company = Company.Create("MAIN", "Main Co");
+
+        var taggedEntry = JournalEntry.Create(id => $"JE-{id:N}", fiscalPeriod.Id, new DateOnly(2026, 1, 10), "Tagged");
+        taggedEntry.AddLine(JournalEntryLine.Create(accountA.Id, 150m, 0m, "USD", 1m, 150m, 0m, branchId: branch.Id, companyId: company.Id));
+        taggedEntry.AddLine(JournalEntryLine.Create(accountB.Id, 0m, 150m, "USD", 1m, 0m, 150m, branchId: branch.Id, companyId: company.Id));
+
+        var untaggedEntry = JournalEntry.Create(id => $"JE-{id:N}", fiscalPeriod.Id, new DateOnly(2026, 1, 11), "Untagged");
+        untaggedEntry.AddLine(JournalEntryLine.Create(accountA.Id, 200m, 0m, "USD", 1m, 200m, 0m));
+        untaggedEntry.AddLine(JournalEntryLine.Create(accountB.Id, 0m, 200m, "USD", 1m, 0m, 200m));
+
+        _fixture.DbContext.Accounts.AddRange(accountA, accountB);
+        _fixture.DbContext.FiscalYears.Add(fiscalYear);
+        _fixture.DbContext.FiscalPeriods.Add(fiscalPeriod);
+        _fixture.DbContext.Branches.Add(branch);
+        _fixture.DbContext.Companies.Add(company);
+        _fixture.DbContext.JournalEntries.AddRange(taggedEntry, untaggedEntry);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var byBranch = await CreateHandler().Handle(new ListJournalEntriesQuery { BranchId = branch.Id }, CancellationToken.None);
+        Assert.True(byBranch.IsSuccess);
+        Assert.Equal(150m, Assert.Single(byBranch.Value).TotalDebit);
+
+        var byCompany = await CreateHandler().Handle(new ListJournalEntriesQuery { CompanyId = company.Id }, CancellationToken.None);
+        Assert.True(byCompany.IsSuccess);
+        Assert.Equal(150m, Assert.Single(byCompany.Value).TotalDebit);
+
+        var byOtherBranch = await CreateHandler().Handle(new ListJournalEntriesQuery { BranchId = Guid.NewGuid() }, CancellationToken.None);
+        Assert.True(byOtherBranch.IsSuccess);
+        Assert.Empty(byOtherBranch.Value);
+    }
+
     public void Dispose() => _fixture.Dispose();
 }

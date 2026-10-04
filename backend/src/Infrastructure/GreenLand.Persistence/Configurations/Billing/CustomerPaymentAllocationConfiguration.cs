@@ -15,6 +15,7 @@ public sealed class CustomerPaymentAllocationConfiguration : IEntityTypeConfigur
         builder.Property(a => a.CustomerPaymentId).IsRequired();
         builder.Property(a => a.SalesInvoiceId).IsRequired();
         builder.Property(a => a.Amount).HasPrecision(18, 4).IsRequired();
+        builder.Property(a => a.BaseAmount).HasPrecision(18, 4).IsRequired();
 
         builder.HasOne<SalesInvoice>().WithMany().HasForeignKey(a => a.SalesInvoiceId).OnDelete(DeleteBehavior.Restrict);
 

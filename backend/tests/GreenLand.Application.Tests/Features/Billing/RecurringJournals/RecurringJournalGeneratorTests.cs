@@ -56,6 +56,29 @@ public class RecurringJournalGeneratorTests : IDisposable
     }
 
     [Fact]
+    public async Task Update_RewritesTheLinesAndSchedule_ForLaterOccurrences()
+    {
+        var id = await TemplateAsync();
+
+        var result = await new UpdateRecurringJournalCommandHandler(_fixture.DbContext, _fixture.UnitOfWork).Handle(
+            new UpdateRecurringJournalCommand(
+                id, "Office rent (new lease)", null,
+                [new RecurringJournalLineInput(_rentId, 1800m, 0m, "Rent"), new RecurringJournalLineInput(_bankId, 0m, 1800m)],
+                RecurrenceFrequency.Monthly, 1, new DateOnly(2026, 2, 5), AutoPost: true),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var template = await _fixture.DbContext.RecurringJournalTemplates.AsNoTracking().Include(t => t.Lines).FirstAsync(t => t.Id == id);
+        Assert.Equal("Office rent (new lease)", template.Name);
+        Assert.Equal(1800m, template.Lines.Sum(l => l.Debit));
+        Assert.Equal(2, await _fixture.DbContext.RecurringJournalTemplateLines.CountAsync());
+        Assert.Equal(new DateOnly(2026, 2, 5), template.NextRunDate);
+        Assert.True(template.AutoPost);
+    }
+
+    [Fact]
     public async Task GenerateDue_CatchesUpEveryOccurrenceOnce()
     {
         var id = await TemplateAsync();

@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService, type AppError } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
@@ -7,8 +7,11 @@ import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { Currency } from '../currencies/currency.models';
+import { CurrencyService } from '../currencies/currency.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { Supplier, SupplierInvoiceAccuracy, SupplierProcurementStatus } from './supplier.models';
 import { SupplierService } from './supplier.service';
@@ -27,6 +30,7 @@ import { SupplierService } from './supplier.service';
     DecimalPipe,
     DialogModule,
     InputTextModule,
+    SelectModule,
     TableModule,
     TagModule,
   ],
@@ -94,6 +98,7 @@ import { SupplierService } from './supplier.service';
                     <th>Name</th>
                     <th>Email</th>
                     <th>Terms</th>
+                    <th>Currency</th>
                     <th>Status</th>
                     <th>Procurement</th>
                     <th>Invoice accuracy</th>
@@ -107,6 +112,19 @@ import { SupplierService } from './supplier.service';
                     <td>{{ supplier.name }}</td>
                     <td>{{ supplier.email }}</td>
                     <td>{{ supplier.paymentTermsDays }}d</td>
+                    <td>
+                      <p-select
+                        [options]="currencies()"
+                        optionLabel="code"
+                        optionValue="code"
+                        [placeholder]="baseCurrencyCode() + ' (base)'"
+                        [showClear]="true"
+                        [ngModel]="supplier.currencyCode"
+                        (ngModelChange)="setCurrency(supplier, $event)"
+                        [ngModelOptions]="{ standalone: true }"
+                        [ariaLabel]="'Invoicing currency of ' + supplier.name"
+                      />
+                    </td>
                     <td><p-tag [severity]="supplier.isActive ? 'success' : 'secondary'" [value]="supplier.isActive ? 'Active' : 'Inactive'" /></td>
                     <td>
                       <p-tag
@@ -200,11 +218,14 @@ import { SupplierService } from './supplier.service';
 })
 export class SupplierListPage {
   private readonly supplierService = inject(SupplierService);
+  private readonly currencyService = inject(CurrencyService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly suppliers = signal<Supplier[]>([]);
+  protected readonly currencies = signal<Currency[]>([]);
+  protected readonly baseCurrencyCode = computed(() => this.currencies().find((c) => c.isBaseCurrency)?.code ?? '');
   protected readonly creating = signal(false);
   protected readonly showInactive = signal(false);
   protected readonly accuracy = signal<Record<string, SupplierInvoiceAccuracy>>({});
@@ -222,6 +243,18 @@ export class SupplierListPage {
 
   constructor() {
     this.loadSuppliers();
+    this.currencyService.list(false).subscribe((currencies) => this.currencies.set(currencies));
+  }
+
+  /** Only invoices drafted afterwards pick the new currency up; existing ones keep theirs. */
+  protected setCurrency(supplier: Supplier, currencyCode: string | null): void {
+    this.supplierService.setCurrency(supplier.id, currencyCode).subscribe({
+      next: () => {
+        this.toastService.success(`${supplier.code} now invoices in ${currencyCode ?? this.baseCurrencyCode()}.`);
+        this.loadSuppliers();
+      },
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to set the currency.'),
+    });
   }
 
   protected toggleShowInactive(): void {

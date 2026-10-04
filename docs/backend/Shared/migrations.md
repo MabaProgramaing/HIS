@@ -1,8 +1,8 @@
-# Database migrations — the squashed baselines (HIS-060, HIS-134, HIS-141, HIS-173, HIS-229)
+# Database migrations — the squashed baselines (HIS-060, HIS-134, HIS-141, HIS-173, HIS-229, link 6)
 
 `backend/src/Infrastructure/GreenLand.Persistence/Migrations/` holds **one baseline migration**
-(`20260925083141_Baseline5`, its `.Designer.cs` and `ApplicationDbContextModelSnapshot.cs`) plus
-whatever has been added after it. Everything before it has been squashed into it, in **five links**:
+(`20261004141324_Baseline6`, its `.Designer.cs` and `ApplicationDbContextModelSnapshot.cs`) plus
+whatever has been added after it. Everything before it has been squashed into it, in **six links**:
 
 | Link | Retired by | What it retired |
 |---|---|---|
@@ -11,6 +11,7 @@ whatever has been added after it. Everything before it has been squashed into it
 | 3 | HIS-141 | that baseline plus Phase 16's 11 migrations, ending at `20260922165600_AddPatientLeaflets`, into `20260922175616_Baseline3` |
 | 4 | HIS-173 | that baseline, the seven migrations after it **and one dated before it** (`20260913234330_AddPurchaseInvoiceGoodsReceiptLink`, which `main` created while this branch squashed without it), ending at `20260923201035_OutboxDeadLettering`, into `20260923204326_Baseline4`. **This link also fixed a defect — see "The fourth squash also fixed a defect" below.** |
 | 5 | HIS-229 | that baseline plus the six migrations after it, ending at `20260925003458_JournalEntrySourceReferenceUnique`, into `20260925083141_Baseline5`. **The routine kind: no schema change and no defect fixed.** The folder had reached 455,205 lines across 15 files — 75.9 % of the compile budget — and one more migration would have crossed the 500,000-line trigger `MigrationsFolder_IsNotYetDueForARoutineSquash` fails at. It fired; this is the response. After: **143,417 lines across 3 files, 23.9 %.** |
+| 6 | PR #94 | that baseline plus the seven migrations after it, ending at `20261004140236_BillingFinancialCoreDomainModel`, into `20261004141324_Baseline6`. **Due on both counts:** PR #94 took the folder to 912,027 lines across 34 files, past the 500,000 trigger *and* the 600,000 budget. Its nine `20260927*` migrations were also unusable: written before `main`'s `20260930` billing migrations, they re-created `SalesReturns` and failed on a production-shaped database with `relation "SalesReturns" already exists`. They were replaced by one migration generated from `main`'s snapshot (the last id retired here, carrying their two data backfills), verified on a database built from `main`'s chain and on an empty one, then squashed. After: **~160,000 lines across 4 files.** |
 
 Each link leaves behind the same three artefacts, and **they stay in the repository forever**:
 together they are the only path from an old database to the current one, and the only record of what
@@ -33,9 +34,12 @@ the retired migrations did.
 | `deploy/baseline-4-migration-ids.txt` | 5 | the 7 retired ids (`Baseline4` + the six after it), in order |
 | `deploy/migrate-baseline-4-idempotent.sql` | 5 | the same script over those 7, generated before they were deleted |
 | `deploy/adopt-baseline-5.sql` | 5 | swaps those 7 history rows for the single `Baseline5` row |
+| `deploy/baseline-5-migration-ids.txt` | 6 | the 8 retired ids (`Baseline5` + the seven after it), in order |
+| `deploy/migrate-baseline-5-idempotent.sql` | 6 | the same script over those 8, generated before they were deleted; on an existing database this is what applies PR #94's billing schema |
+| `deploy/adopt-baseline-6.sql` | 6 | swaps those 8 history rows for the single `Baseline6` row |
 
 **A link costs two files in the deploy chain, not one** — an idempotent script and an adopt script,
-alternating. That is why the chain is now **ten** scripts rather than four, and it is the number to
+alternating. That is why the chain is now **twelve** scripts rather than four, and it is the number to
 check against `deploy.yml` whenever a link is added.
 
 ## Why

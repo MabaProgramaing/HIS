@@ -64,8 +64,8 @@ public sealed class RecordAssetImpairmentCommandHandler(IApplicationDbContext db
 
         try
         {
-            journalEntry.AddLine(JournalEntryLine.Create(request.ImpairmentLossAccountId, request.ImpairmentAmount, 0m, baseCurrency.Code, 1m, request.ImpairmentAmount, 0m));
-            journalEntry.AddLine(JournalEntryLine.Create(asset.AccumulatedDepreciationAccountId, 0m, request.ImpairmentAmount, baseCurrency.Code, 1m, 0m, request.ImpairmentAmount));
+            journalEntry.AddLine(JournalEntryLine.Create(request.ImpairmentLossAccountId, request.ImpairmentAmount, 0m, baseCurrency.Code, 1m, request.ImpairmentAmount, 0m, companyId: asset.CompanyId));
+            journalEntry.AddLine(JournalEntryLine.Create(asset.AccumulatedDepreciationAccountId, 0m, request.ImpairmentAmount, baseCurrency.Code, 1m, 0m, request.ImpairmentAmount, companyId: asset.CompanyId));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();

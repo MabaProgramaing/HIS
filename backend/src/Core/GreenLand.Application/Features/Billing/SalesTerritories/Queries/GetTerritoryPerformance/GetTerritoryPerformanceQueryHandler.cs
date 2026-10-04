@@ -31,7 +31,7 @@ public sealed class GetTerritoryPerformanceQueryHandler(IApplicationDbContext db
         var invoices = await dbContext.SalesInvoices.AsNoTracking()
             .Where(i => i.SalespersonId != null && salespersonIds.Contains(i.SalespersonId!.Value)
                 && i.FiscalPeriodId == request.FiscalPeriodId && RevenueStatuses.Contains(i.Status))
-            .Select(i => new { i.SalespersonId, i.Amount })
+            .Select(i => new { i.SalespersonId, Amount = i.BaseAmount })
             .ToListAsync(cancellationToken);
 
         var revenue = invoices.Sum(i => i.Amount);

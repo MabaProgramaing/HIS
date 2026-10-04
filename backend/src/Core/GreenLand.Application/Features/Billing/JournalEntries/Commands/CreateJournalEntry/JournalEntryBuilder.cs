@@ -79,7 +79,7 @@ internal static class JournalEntryBuilder
         foreach (var currencyCode in nonBaseCurrencyCodes)
         {
             var rate = await dbContext.ExchangeRates.AsNoTracking()
-                .Where(r => r.CurrencyCode == currencyCode && r.EffectiveDate <= entryDate)
+                .Where(r => r.CurrencyCode == currencyCode && r.EffectiveDate <= entryDate && r.RateType == ExchangeRateType.Average)
                 .OrderByDescending(r => r.EffectiveDate)
                 .Select(r => (decimal?)r.Rate)
                 .FirstOrDefaultAsync(cancellationToken);
@@ -167,6 +167,12 @@ internal static class JournalEntryBuilder
         if (customDimensionIds.Count > 0 && await dbContext.CustomDimensions.AsNoTracking().CountAsync(x => customDimensionIds.Contains(x.Id), cancellationToken) != customDimensionIds.Count)
             return Result.Failure<JournalEntry>(Error.Validation("JournalEntry.InvalidCustomDimension", "One or more specified custom dimension values do not exist."));
 
+        // A trading partner is another company of the group (spec §49); the line's own company is checked by the line itself.
+        var partnerIds = lines.Where(l => l.IntercompanyPartnerId is not null).Select(l => l.IntercompanyPartnerId!.Value).Distinct().ToList();
+
+        if (partnerIds.Count > 0 && await dbContext.Companies.AsNoTracking().CountAsync(x => partnerIds.Contains(x.Id), cancellationToken) != partnerIds.Count)
+            return Result.Failure<JournalEntry>(Error.Validation("JournalEntry.InvalidIntercompanyPartner", "One or more specified intercompany partners are not companies."));
+
         var journalEntry = JournalEntry.Create(
             id => $"JE-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
             fiscalPeriodId,
@@ -209,7 +215,8 @@ internal static class JournalEntryBuilder
                     line.SalesChannelId,
                     line.RegionId,
                     line.ContractId,
-                    line.CustomDimensionId));
+                    line.CustomDimensionId,
+                    line.IntercompanyPartnerId));
             }
             catch (ArgumentException ex)
             {

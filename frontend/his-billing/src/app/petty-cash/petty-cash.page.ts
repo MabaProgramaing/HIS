@@ -13,6 +13,7 @@ import { AccountService } from '../accounts/account.service';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
+import { Company, CompanyService } from '../shared/company.service';
 import { PettyCashFund, PettyCashTransaction } from './petty-cash.models';
 import { PettyCashService } from './petty-cash.service';
 
@@ -102,6 +103,7 @@ function today(): string {
                   <th>Custodian</th>
                   <th>GL Account</th>
                   <th>Imprest</th>
+                  <th>Company</th>
                   <th>Status</th>
                   <th></th>
                 </tr>
@@ -113,6 +115,19 @@ function today(): string {
                   <td>{{ fund.custodianName }}</td>
                   <td>{{ fund.fundAccountCode }} -- {{ fund.fundAccountName }}</td>
                   <td>{{ fund.imprestAmount | number: '1.2-2' }}</td>
+                  <td (click)="$event.stopPropagation()">
+                    <p-select
+                      [options]="activeCompanies()"
+                      optionLabel="code"
+                      optionValue="id"
+                      placeholder="--"
+                      [showClear]="true"
+                      [ngModel]="fund.companyId"
+                      (ngModelChange)="assignCompany(fund, $event)"
+                      [ngModelOptions]="{ standalone: true }"
+                      [ariaLabel]="'Company of ' + fund.code"
+                    />
+                  </td>
                   <td><p-tag [severity]="fund.isActive ? 'success' : 'danger'" [value]="fund.isActive ? 'Active' : 'Inactive'" /></td>
                   <td>
                     @if (fund.isActive) {
@@ -299,6 +314,9 @@ function today(): string {
 })
 export class PettyCashPage {
   private readonly pettyCashService = inject(PettyCashService);
+  private readonly companyService = inject(CompanyService);
+  protected readonly companies = signal<Company[]>([]);
+  protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
   private readonly accountService = inject(AccountService);
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly toastService = inject(ToastService);
@@ -357,6 +375,7 @@ export class PettyCashPage {
   });
 
   constructor() {
+    this.companyService.list(true).subscribe((companies) => this.companies.set(companies));
     this.loadFunds();
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.fiscalYearService.list().subscribe((years) => {
@@ -569,6 +588,17 @@ export class PettyCashPage {
           this.settling.set(false);
         },
       });
+  }
+
+  /** Later postings carry the new company; what is already posted keeps its own. */
+  protected assignCompany(item: PettyCashFund, companyId: string | null): void {
+    this.companyService.assign('petty-cash-funds', item.id, companyId).subscribe({
+      next: () => {
+        this.toastService.success(companyId ? 'Company assigned.' : 'Company cleared.');
+        this.loadFunds();
+      },
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to assign the company.'),
+    });
   }
 
   private loadFunds(): void {

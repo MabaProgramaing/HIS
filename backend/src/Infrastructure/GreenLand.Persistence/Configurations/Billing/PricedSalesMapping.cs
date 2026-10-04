@@ -61,6 +61,8 @@ internal static class PricedSalesMapping
         builder.Ignore(d => d.PricingDate);
         builder.Property(d => d.HeaderDiscountType).HasConversion<string>().HasMaxLength(16);
         builder.Property(d => d.HeaderDiscountValue).HasPrecision(18, 4).IsRequired();
+        builder.Property(d => d.CurrencyCode).HasMaxLength(3);
+        builder.Property(d => d.ExchangeRate).HasPrecision(18, 8).IsRequired();
 
         builder.Property(d => d.CreatedAt).IsRequired();
         builder.Property(d => d.RowVersion).IsConcurrencyToken();
@@ -70,6 +72,9 @@ internal static class PricedSalesMapping
         builder.HasOne<Salesperson>().WithMany().HasForeignKey(d => d.SalespersonId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<DiscountRuleSet>().WithMany().HasForeignKey(d => d.DiscountRuleSetId).OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<Company>().WithMany().HasForeignKey(d => d.CompanyId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(d => d.CustomerId);
+        builder.HasIndex(d => d.CompanyId);
     }
 }

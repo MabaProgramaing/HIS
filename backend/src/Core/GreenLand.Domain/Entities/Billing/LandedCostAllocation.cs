@@ -24,6 +24,9 @@ public sealed record LandedCostShare(Guid ChargeId, Guid ReceiptLineId, decimal 
 /// </summary>
 public sealed class LandedCostAllocation : AuditableEntity
 {
+    /// <summary>The group company this landed cost allocation belongs to (spec §47); null in a single-company setup. Set when it is drafted; its entry posts to this company's books.</summary>
+    public Guid? CompanyId { get; private set; }
+
     public string Number { get; private set; } = null!;
 
     public DateOnly AllocationDate { get; private set; }
@@ -35,6 +38,10 @@ public sealed class LandedCostAllocation : AuditableEntity
     public Guid? JournalEntryId { get; private set; }
 
     public DateTimeOffset? PostedAt { get; private set; }
+
+    public Guid? ReversalJournalEntryId { get; private set; }
+
+    public DateTimeOffset? ReversedAt { get; private set; }
 
     private readonly List<LandedCostReceiptLine> _receiptLines = [];
 
@@ -194,6 +201,55 @@ public sealed class LandedCostAllocation : AuditableEntity
         Status = LandedCostAllocationStatus.Posted;
     }
 
+    /// <summary>
+    /// Records the reversing entry of a posted landed cost. Refused while a third-party invoice is linked to one of its
+    /// charges: that invoice has cleared (or will clear) the accrual this would release, so it must be unlinked, cancelled
+    /// or voided first.
+    /// </summary>
+    public void MarkReversed(Guid journalEntryId, DateTimeOffset reversedAt)
+    {
+        if (Status != LandedCostAllocationStatus.Posted)
+            throw new InvalidOperationException($"Only a posted landed cost can be reversed; this one is {Status}.");
+
+        if (journalEntryId == Guid.Empty)
+            throw new ArgumentException("Journal entry is required.", nameof(journalEntryId));
+
+        if (_charges.FirstOrDefault(c => c.PurchaseInvoiceId is not null) is { } linked)
+            throw new InvalidOperationException($"Charge {linked.LineNumber} is linked to a supplier invoice; unlink, cancel or void that invoice first.");
+
+        ReversalJournalEntryId = journalEntryId;
+        ReversedAt = reversedAt;
+        Status = LandedCostAllocationStatus.Reversed;
+    }
+
+    /// <summary>The charges a third party's invoice bills: this supplier's third-party charges not yet linked to an invoice.</summary>
+    public IReadOnlyList<LandedCostCharge> OpenThirdPartyCharges(Guid supplierId) =>
+        Status == LandedCostAllocationStatus.Posted
+            ? _charges.Where(c => c.Payee == LandedCostPayee.ThirdParty && c.SupplierId == supplierId && c.PurchaseInvoiceId is null)
+                .OrderBy(c => c.LineNumber).ToList()
+            : [];
+
+    /// <summary>Marks the supplier's open third-party charges as billed by <paramref name="purchaseInvoiceId"/>.</summary>
+    public IReadOnlyList<LandedCostCharge> LinkThirdPartyInvoice(Guid supplierId, Guid purchaseInvoiceId)
+    {
+        var charges = OpenThirdPartyCharges(supplierId);
+
+        if (charges.Count == 0)
+            throw new InvalidOperationException($"Landed cost {Number} has no posted third-party charge from this supplier awaiting its invoice.");
+
+        foreach (var charge in charges)
+            charge.LinkInvoice(purchaseInvoiceId);
+
+        return charges;
+    }
+
+    /// <summary>Releases the charges an invoice was linked to -- the invoice was cancelled or voided, so the accrual is open again.</summary>
+    public void UnlinkInvoice(Guid purchaseInvoiceId)
+    {
+        foreach (var charge in _charges.Where(c => c.PurchaseInvoiceId == purchaseInvoiceId))
+            charge.UnlinkInvoice();
+    }
+
     public void Cancel()
     {
         if (Status != LandedCostAllocationStatus.Draft)
@@ -222,5 +278,14 @@ public sealed class LandedCostAllocation : AuditableEntity
         var largest = Array.IndexOf(measures, measures.Max());
         shares[largest] += amount - shares.Sum();
         return shares;
+    }
+
+    /// <summary>Which group company the landed cost allocation belongs to, or none.</summary>
+    public void AssignCompany(Guid? companyId)
+    {
+        if (companyId == Guid.Empty)
+            throw new ArgumentException("Company cannot be an empty id.", nameof(companyId));
+
+        CompanyId = companyId;
     }
 }

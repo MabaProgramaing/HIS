@@ -13,7 +13,11 @@ namespace GreenLand.Application.Features.Billing.Reports.Queries.GetTrialBalance
 /// original entry's own lines are still real historical postings -- only a *later*, separate
 /// reversing entry offsets them, so excluding a Reversed entry's lines while including its reversal's
 /// would double-count the correction instead of netting it to zero.</summary>
-public sealed record GetTrialBalanceQuery(Guid FiscalPeriodId) : IQuery<Result<TrialBalanceDto>>, IRequirePermission
+/// <param name="CompanyId">One group company's own statement (spec §47); null for all companies together.</param>
+/// <param name="ReportingCurrencyCode">Also translate the totals into this currency (spec §44); defaults to the
+/// filtered company's own configured reporting currency when left null.</param>
+public sealed record GetTrialBalanceQuery(Guid FiscalPeriodId, Guid? CompanyId = null, string? ReportingCurrencyCode = null)
+    : IQuery<Result<TrialBalanceDto>>, IRequirePermission
 {
     public string PermissionCode => "billing:journal-entries:read";
 }

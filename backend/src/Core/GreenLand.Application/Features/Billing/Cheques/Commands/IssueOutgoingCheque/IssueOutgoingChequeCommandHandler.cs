@@ -55,8 +55,8 @@ public sealed class IssueOutgoingChequeCommandHandler(IApplicationDbContext dbCo
 
         try
         {
-            journalEntry.AddLine(JournalEntryLine.Create(request.OffsetAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m));
-            journalEntry.AddLine(JournalEntryLine.Create(bankAccount.GlAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount));
+            journalEntry.AddLine(JournalEntryLine.Create(request.OffsetAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m, companyId: bankAccount.CompanyId));
+            journalEntry.AddLine(JournalEntryLine.Create(bankAccount.GlAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount, companyId: bankAccount.CompanyId));
 
             // Budget Control (spec §54): this entry is built here, so the pipeline never sees it; without this a
             // budgeted expense account could be overspent through this route.

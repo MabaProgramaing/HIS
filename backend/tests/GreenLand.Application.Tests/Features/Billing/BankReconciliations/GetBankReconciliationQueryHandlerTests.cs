@@ -40,7 +40,9 @@ public class GetBankReconciliationQueryHandlerTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
     }
 
-    private GetBankReconciliationQueryHandler CreateHandler() => new(_fixture.DbContext);
+    private readonly FakeCurrentUserService _user = new();
+
+    private GetBankReconciliationQueryHandler CreateHandler() => new(_fixture.DbContext, _user);
 
     private JournalEntry PostEntry(DateOnly entryDate, Action<JournalEntry> addLines)
     {
@@ -138,6 +140,41 @@ public class GetBankReconciliationQueryHandlerTests : IDisposable
         Assert.Equal(5000m, result.Value.BookBalance);
         Assert.Equal(4900m, result.Value.AdjustedBankBalance);
         Assert.Equal(-100m, result.Value.Difference);
+    }
+
+    [Fact]
+    public async Task Handle_WithoutViewBankBalance_WithholdsBalancesButKeepsTransactionDetail()
+    {
+        var entry = PostEntry(new DateOnly(2026, 1, 15), e =>
+        {
+            e.AddLine(JournalEntryLine.Create(_cashGlAccountId, 5000m, 0m, "USD", 1m, 5000m, 0m));
+            e.AddLine(JournalEntryLine.Create(_revenueId, 0m, 5000m, "USD", 1m, 0m, 5000m));
+        });
+        _fixture.DbContext.JournalEntries.Add(entry);
+        await _fixture.DbContext.SaveChangesAsync();
+
+        var deposit = CreateTransaction(BankTransactionType.Deposit, 5000m, new DateOnly(2026, 1, 15), _revenueId, entry.Id);
+        _fixture.DbContext.BankTransactions.Add(deposit);
+        await _fixture.DbContext.SaveChangesAsync();
+
+        var reconciliation = BankReconciliation.Create(_bankAccountId, new DateOnly(2026, 1, 31), 5000m);
+        var line = reconciliation.AddStatementLine(new DateOnly(2026, 1, 15), "Deposit", 5000m, null);
+        reconciliation.MatchLine(line.Id, [deposit.Id]);
+        _fixture.DbContext.BankReconciliations.Add(reconciliation);
+        await _fixture.DbContext.SaveChangesAsync();
+
+        _user.GrantedPermissions = ["billing:bank-reconciliations:read"];
+
+        var result = await CreateHandler().Handle(new GetBankReconciliationQuery(reconciliation.Id), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(result.Value.StatementEndingBalance);
+        Assert.Null(result.Value.BookBalance);
+        Assert.Null(result.Value.AdjustedBankBalance);
+        Assert.Null(result.Value.Difference);
+        // The reconciliation's shape (which transactions matched which lines) is not itself a balance.
+        Assert.Single(result.Value.StatementLines);
+        Assert.Equal(5000m, result.Value.StatementLines[0].Matches[0].Amount);
     }
 
     [Fact]

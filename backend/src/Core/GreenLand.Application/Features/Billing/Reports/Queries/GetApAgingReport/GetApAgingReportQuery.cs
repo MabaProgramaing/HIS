@@ -6,7 +6,8 @@ namespace GreenLand.Application.Features.Billing.Reports.Queries.GetApAgingRepor
 
 /// <summary>Mirrors <c>GetArAgingReportQuery</c> for the AP side -- every Posted/PartiallyPaid
 /// Purchase Invoice's remaining balance owed to a supplier, bucketed by days past due.</summary>
-public sealed record GetApAgingReportQuery(DateOnly? AsOfDate) : IQuery<Result<ApAgingReportDto>>, IRequirePermission
+/// <param name="CompanyId">Only one group company's invoices; null for all.</param>
+public sealed record GetApAgingReportQuery(DateOnly? AsOfDate, Guid? CompanyId = null) : IQuery<Result<ApAgingReportDto>>, IRequirePermission
 {
     public string PermissionCode => "billing:purchase-invoices:read";
 }

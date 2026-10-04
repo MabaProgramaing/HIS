@@ -9,6 +9,7 @@ import { TagModule } from 'primeng/tag';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
+import { Company, CompanyService } from '../shared/company.service';
 import { BalanceSheet } from './balance-sheet.models';
 import { BalanceSheetService } from './balance-sheet.service';
 
@@ -39,6 +40,10 @@ import { BalanceSheetService } from './balance-sheet.service';
             <label class="bs-page__field">
               Fiscal Period
               <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="selectedFiscalPeriodId()" (ngModelChange)="onFiscalPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
+            </label>
+            <label class="bs-page__field">
+              Company
+              <p-select [options]="companies()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="All companies" [ngModel]="companyId()" (ngModelChange)="onCompanyChange($event)" [ngModelOptions]="{ standalone: true }" />
             </label>
           </div>
         </p-card>
@@ -118,6 +123,13 @@ import { BalanceSheetService } from './balance-sheet.service';
               <span>Assets ({{ balanceSheet()!.totalAssets | number: '1.2-2' }}) vs. Liabilities + Equity ({{ liabilitiesPlusEquity() | number: '1.2-2' }})</span>
               <p-tag [severity]="isBalanced() ? 'success' : 'warn'" [value]="isBalanced() ? 'Balanced' : 'Unclosed Net Income of ' + unclosedNetIncome().toFixed(2)" />
             </div>
+            @if (balanceSheet()!.reportingCurrencyCode; as code) {
+              <p class="bs-page__subtitle">
+                Also in {{ code }}: Assets {{ balanceSheet()!.totalAssetsReportingCurrency | number: '1.2-2' }},
+                Liabilities {{ balanceSheet()!.totalLiabilitiesReportingCurrency | number: '1.2-2' }},
+                Equity {{ balanceSheet()!.totalEquityReportingCurrency | number: '1.2-2' }}
+              </p>
+            }
           </p-card>
         }
       </div>
@@ -133,6 +145,8 @@ export class BalanceSheetPage {
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
   protected readonly selectedFiscalYearId = signal<string | null>(null);
   protected readonly selectedFiscalPeriodId = signal<string | null>(null);
+  protected readonly companyId = signal<string | null>(null);
+  protected readonly companies = signal<Company[]>([]);
   protected readonly balanceSheet = signal<BalanceSheet | null>(null);
   protected readonly loading = signal(false);
 
@@ -152,6 +166,7 @@ export class BalanceSheetPage {
   });
 
   constructor() {
+    inject(CompanyService).list().subscribe((companies) => this.companies.set(companies));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
   }
 
@@ -167,6 +182,11 @@ export class BalanceSheetPage {
     }
   }
 
+  protected onCompanyChange(companyId: string | null): void {
+    this.companyId.set(companyId);
+    this.onFiscalPeriodChange(this.selectedFiscalPeriodId());
+  }
+
   protected onFiscalPeriodChange(fiscalPeriodId: string | null): void {
     this.selectedFiscalPeriodId.set(fiscalPeriodId);
 
@@ -176,7 +196,7 @@ export class BalanceSheetPage {
     }
 
     this.loading.set(true);
-    this.balanceSheetService.get(fiscalPeriodId).subscribe({
+    this.balanceSheetService.get(fiscalPeriodId, this.companyId()).subscribe({
       next: (balanceSheet) => {
         this.balanceSheet.set(balanceSheet);
         this.loading.set(false);

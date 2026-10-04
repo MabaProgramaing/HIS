@@ -38,7 +38,10 @@ public sealed record QuotationDto(
     DateTimeOffset? SentAt,
     DateTimeOffset? ClosedAt,
     Guid? SalesOrderId,
-    IReadOnlyList<SalesDocumentLineDto> Lines);
+    IReadOnlyList<SalesDocumentLineDto> Lines,
+    Guid? CompanyId = null,
+    string? CurrencyCode = null,
+    decimal ExchangeRate = 1m);
 
 // ---- Create --------------------------------------------------------------------------------------
 
@@ -54,7 +57,9 @@ public sealed record CreateQuotationCommand(
     Guid? SalespersonId = null,
     Guid? DiscountRuleSetId = null,
     InvoiceDiscountType? DiscountType = null,
-    decimal DiscountValue = 0m) : ICommand<Result<Guid>>, IRequirePermission
+    decimal DiscountValue = 0m,
+    Guid? CompanyId = null,
+    string? CurrencyCode = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:quotations:write";
 }
@@ -84,15 +89,28 @@ public sealed class CreateQuotationCommandHandler(IUnitOfWork unitOfWork, IAppli
 {
     public async Task<Result<Guid>> Handle(CreateQuotationCommand request, CancellationToken cancellationToken)
     {
-        var header = new SalesDocumentHeader(
-            request.CustomerId, request.QuotationDate, request.ContractId, request.SalespersonId,
-            request.DiscountRuleSetId, request.DiscountType, request.DiscountValue);
+        var withCurrency = await SalesOrders.SalesDocuments.WithCurrencyAsync(
+            dbContext,
+            new SalesDocumentHeader(
+                request.CustomerId, request.QuotationDate, request.ContractId, request.SalespersonId,
+                request.DiscountRuleSetId, request.DiscountType, request.DiscountValue),
+            request.CurrencyCode, useCustomerDefault: true, cancellationToken);
+
+        if (withCurrency.IsFailure)
+            return Result.Failure<Guid>(withCurrency.FirstError);
+
+        var header = withCurrency.Value;
 
         var pricing = await SalesDocuments.ValidateAndPriceAsync(
             dbContext, "Quotation", header, request.Lines.Select(SalesDocuments.SpecFrom).ToList(), cancellationToken);
 
         if (pricing.IsFailure)
             return Result.Failure<Guid>(pricing.FirstError);
+
+        var company = await SalesOrders.SalesDocumentCompany.ResolveAsync(dbContext, request.CompanyId, null, "Quotation", cancellationToken);
+
+        if (company.IsFailure)
+            return Result.Failure<Guid>(company.FirstError);
 
         var numbering = await DocumentNumberGenerator.GenerateNextForDateAsync(
             dbContext, NumberingDocumentType.Quotation, request.QuotationDate, cancellationToken);
@@ -108,6 +126,8 @@ public sealed class CreateQuotationCommandHandler(IUnitOfWork unitOfWork, IAppli
                 _ => numbering.Value.Number, request.CustomerId, request.QuotationDate, request.ValidUntil,
                 request.Description, request.ContractId, request.SalespersonId);
             quotation.SetLines(pricing.Value.Lines, pricing.Value.Discounts);
+            quotation.AssignCompany(company.Value);
+            quotation.SetCurrency(header.CurrencyCode, header.ExchangeRate);
         }
         catch (ArgumentException ex)
         {
@@ -175,9 +195,9 @@ public sealed class ReviseQuotationCommandHandler(IUnitOfWork unitOfWork, IAppli
 
         var header = request.Lines is null
             ? new SalesDocumentHeader(current.CustomerId, request.QuotationDate, current.ContractId, current.SalespersonId,
-                current.DiscountRuleSetId, current.HeaderDiscountType, current.HeaderDiscountValue)
+                current.DiscountRuleSetId, current.HeaderDiscountType, current.HeaderDiscountValue, current.CurrencyCode, current.ExchangeRate)
             : new SalesDocumentHeader(current.CustomerId, request.QuotationDate, current.ContractId, current.SalespersonId,
-                request.DiscountRuleSetId, request.DiscountType, request.DiscountValue);
+                request.DiscountRuleSetId, request.DiscountType, request.DiscountValue, current.CurrencyCode, current.ExchangeRate);
 
         var pricing = await SalesDocuments.ValidateAndPriceAsync(
             dbContext, "Quotation", header, lines.Select(SalesDocuments.SpecFrom).ToList(), cancellationToken);
@@ -304,7 +324,7 @@ public sealed class ListQuotationsQueryHandler(IApplicationDbContext dbContext)
             q.Id, q.Number, q.Revision, q.PreviousRevisionId, q.CustomerId, customers[q.CustomerId].Code, customers[q.CustomerId].Name,
             q.QuotationDate, q.ValidUntil, q.Description, q.ContractId, q.SalespersonId, q.DiscountRuleSetId, q.HeaderDiscountType,
             q.HeaderDiscountValue, q.Subtotal, q.DiscountTotal, q.TaxTotal, q.Total, q.Status, q.SentAt, q.ClosedAt, q.SalesOrderId,
-            q.Lines.OrderBy(l => l.LineNumber).Select(l => linesById[l.Id]).ToList())).ToList();
+            q.Lines.OrderBy(l => l.LineNumber).Select(l => linesById[l.Id]).ToList(), q.CompanyId, q.CurrencyCode, q.ExchangeRate)).ToList();
 
         return Result.Success<IReadOnlyList<QuotationDto>>(dtos);
     }

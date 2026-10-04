@@ -14,11 +14,14 @@ public sealed class CustomerPaymentAllocation
 
     public decimal Amount { get; private set; }
 
+    /// <summary>What this allocation cleared off the invoice's account in the base currency, at the invoice's own rate.</summary>
+    public decimal BaseAmount { get; private set; }
+
     private CustomerPaymentAllocation()
     {
     }
 
-    internal static CustomerPaymentAllocation Create(Guid salesInvoiceId, decimal amount)
+    internal static CustomerPaymentAllocation Create(Guid salesInvoiceId, decimal amount, decimal baseAmount)
     {
         if (salesInvoiceId == Guid.Empty)
             throw new ArgumentException("Sales invoice is required.", nameof(salesInvoiceId));
@@ -26,10 +29,14 @@ public sealed class CustomerPaymentAllocation
         if (amount <= 0)
             throw new ArgumentOutOfRangeException(nameof(amount), "Allocation amount must be greater than zero.");
 
+        if (baseAmount < 0)
+            throw new ArgumentOutOfRangeException(nameof(baseAmount), "The base-currency amount cannot be negative.");
+
         return new CustomerPaymentAllocation
         {
             SalesInvoiceId = salesInvoiceId,
-            Amount = amount
+            Amount = amount,
+            BaseAmount = baseAmount
         };
     }
 

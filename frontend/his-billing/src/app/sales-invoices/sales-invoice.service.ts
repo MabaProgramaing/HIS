@@ -21,8 +21,9 @@ export class SalesInvoiceService {
     return this.apiClient.post<{ id: string }>('/billing/sales-invoices', request, idempotencyKey);
   }
 
-  post(id: string, overrideCreditLimit = false): Observable<void> {
-    const query = overrideCreditLimit ? '?overrideCreditLimit=true' : '';
+  post(id: string, overrideCreditLimit = false, overrideSalesControls = false): Observable<void> {
+    const flags = [overrideCreditLimit ? 'overrideCreditLimit=true' : '', overrideSalesControls ? 'overrideSalesControls=true' : ''].filter(Boolean);
+    const query = flags.length > 0 ? `?${flags.join('&')}` : '';
     return this.apiClient.put<void>(`/billing/sales-invoices/${id}/post${query}`, {});
   }
 

@@ -1,6 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
-using GreenLand.Application.Features.Billing.Rounding;
+using GreenLand.Application.Features.Billing.Currencies;
 using GreenLand.Application.Features.Billing.Tax;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
@@ -31,10 +31,14 @@ public sealed class IssueSupplierDebitNoteCommandHandler(IApplicationDbContext d
             return Result.Failure<Guid>(Error.Validation(
                 "SupplierDebitNote.ExceedsBalance", $"Debit note of {request.Amount} would exceed invoice '{invoice.Number}''s remaining balance of {invoice.Balance}."));
 
-        var baseCurrency = await dbContext.Currencies.AsNoTracking().FirstOrDefaultAsync(c => c.IsBaseCurrency, cancellationToken);
+        var currency = await DocumentCurrencies.ForDocumentAsync(
+            dbContext, invoice.CurrencyCode, invoice.ExchangeRate, invoice.ExchangeRateDate, invoice.ExchangeRateSource, invoice.InvoiceDate,
+            cancellationToken);
 
-        if (baseCurrency is null)
-            return Result.Failure<Guid>(Error.Validation("SupplierDebitNote.NoBaseCurrency", "No base currency is configured yet."));
+        if (currency.IsFailure)
+            return Result.Failure<Guid>(currency.FirstError);
+
+        var money = currency.Value;
 
         var fiscalPeriod = await dbContext.FiscalPeriods.AsNoTracking().FirstOrDefaultAsync(p => p.Id == request.FiscalPeriodId, cancellationToken);
 
@@ -50,7 +54,7 @@ public sealed class IssueSupplierDebitNoteCommandHandler(IApplicationDbContext d
             sourceType: "SupplierDebitNote",
             sourceId: invoice.Id);
 
-        var rounding = await RoundingRulesLoader.LoadAsync(dbContext, cancellationToken);
+        var rounding = money.Rounding;
         // The note that credits the last of the invoice takes back whatever tax is still open.
         var share = invoice.AmountCredited + request.Amount >= invoice.Amount ? 1m : request.Amount / invoice.Amount;
         var open = invoice.JournalEntryId is { } invoiceEntryId
@@ -61,43 +65,37 @@ public sealed class IssueSupplierDebitNoteCommandHandler(IApplicationDbContext d
             open.Select(o => new TaxReversalPortion(o, share)), rounding.Tax, request.EntryDate, request.FiscalPeriodId, journalEntry.Id,
             $"Debit note against {invoice.Number}");
 
-        var tax = -taxReversals.Sum(t => t.TaxAmount);
-        var net = request.Amount - tax;
+        var taxAlreadyTakenBack = await dbContext.SupplierDebitNotes.AsNoTracking()
+            .Where(n => n.PurchaseInvoiceId == invoice.Id && n.Status == SupplierDebitNoteStatus.Posted)
+            .SumAsync(n => n.TaxAmount, cancellationToken);
 
-        var expenseSplit = TaxReversal.Split(
-            net, invoice.Lines.GroupBy(l => l.ExpenseAccountId).Select(g => (g.Key, g.Sum(l => l.NetAmount))).ToList(), rounding.Line);
-
-        if (expenseSplit.Count == 0 && net > 0)
-            expenseSplit = [(invoice.ExpenseAccountId, net)];
+        var amounts = NoteAmounts.Compute(
+            money, request.Amount, share, invoice.TaxTotal, taxAlreadyTakenBack, invoice.BaseShareOf(request.Amount, money.RoundBase), taxReversals,
+            invoice.Lines.GroupBy(l => l.ExpenseAccountId).Select(g => (g.Key, g.Sum(l => l.NetAmount))).ToList(), invoice.ExpenseAccountId);
 
         SupplierDebitNote debitNote;
 
         try
         {
-            var currency = baseCurrency.Code;
+            var (code, rate) = (money.Currency.Code, money.Currency.Rate);
 
-            journalEntry.AddLine(JournalEntryLine.Create(invoice.PayableAccountId, request.Amount, 0m, currency, 1m, request.Amount, 0m));
+            journalEntry.AddLine(JournalEntryLine.Create(invoice.PayableAccountId, request.Amount, 0m, code, rate, amounts.BaseShare, 0m, companyId: invoice.CompanyId, branchId: invoice.BranchId));
 
-            foreach (var (accountId, amount) in expenseSplit.Where(r => r.Amount != 0))
-                journalEntry.AddLine(JournalEntryLine.Create(accountId, 0m, amount, currency, 1m, 0m, amount));
+            foreach (var (accountId, amount, baseAmount) in amounts.Accounts.Where(r => r.Amount != 0))
+                journalEntry.AddLine(JournalEntryLine.Create(accountId, 0m, amount, code, rate, 0m, baseAmount, companyId: invoice.CompanyId, branchId: invoice.BranchId));
 
-            foreach (var taxAccount in taxReversals.GroupBy(t => t.TaxAccountId))
-            {
-                var amount = -taxAccount.Sum(t => t.TaxAmount);
-
-                if (amount != 0)
-                    journalEntry.AddLine(JournalEntryLine.Create(taxAccount.Key, 0m, amount, currency, 1m, 0m, amount));
-            }
+            foreach (var (taxAccountId, amount, baseAmount) in amounts.TaxAccounts)
+                journalEntry.AddLine(JournalEntryLine.Create(taxAccountId, 0m, amount, code, rate, 0m, baseAmount, companyId: invoice.CompanyId, branchId: invoice.BranchId));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();
             journalEntry.Post(dateTimeProvider.UtcNow);
 
-            invoice.ApplyDebitNote(request.Amount);
+            invoice.ApplyDebitNote(request.Amount, amounts.BaseShare);
 
             debitNote = SupplierDebitNote.Create(
                 id => $"DN-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
-                invoice.SupplierId, invoice.Id, request.FiscalPeriodId, request.EntryDate, journalEntry.Id, request.Amount, request.Description, tax);
+                invoice.SupplierId, invoice.Id, request.FiscalPeriodId, request.EntryDate, journalEntry.Id, request.Amount, request.Description, amounts.Tax, amounts.BaseShare);
         }
         catch (InvalidOperationException ex)
         {

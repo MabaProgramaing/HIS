@@ -10,6 +10,8 @@ export interface BankAccount {
   glAccountCode: string;
   glAccountName: string;
   isActive: boolean;
+  /** The group company it belongs to; null in a single-company setup. */
+  companyId: string | null;
 }
 
 export interface CreateBankAccountRequest {

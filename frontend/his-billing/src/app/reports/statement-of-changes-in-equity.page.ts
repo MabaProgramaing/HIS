@@ -8,6 +8,7 @@ import { TagModule } from 'primeng/tag';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
+import { Company, CompanyService } from '../shared/company.service';
 import { StatementOfChangesInEquity } from './statement-of-changes-in-equity.models';
 import { StatementOfChangesInEquityService } from './statement-of-changes-in-equity.service';
 
@@ -38,6 +39,10 @@ import { StatementOfChangesInEquityService } from './statement-of-changes-in-equ
             <label class="soe-page__field">
               Fiscal Period
               <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="selectedFiscalPeriodId()" (ngModelChange)="onFiscalPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
+            </label>
+            <label class="soe-page__field">
+              Company
+              <p-select [options]="companies()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="All companies" [ngModel]="companyId()" (ngModelChange)="onCompanyChange($event)" [ngModelOptions]="{ standalone: true }" />
             </label>
           </div>
         </p-card>
@@ -93,6 +98,12 @@ import { StatementOfChangesInEquityService } from './statement-of-changes-in-equ
                 <span class="soe-page__amount">{{ statement()!.impliedEndingEquityIfClosed | number: '1.2-2' }}</span>
               </div>
               <p class="soe-page__subtitle">"Total Equity" above matches the Balance Sheet's own Equity section exactly; "Implied Ending Equity if Closed" is what it would become once Net Income is actually closed into Equity -- the same gap the Balance Sheet's Unclosed Net Income tag shows.</p>
+              @if (statement()!.reportingCurrencyCode; as code) {
+                <p class="soe-page__subtitle">
+                  Also in {{ code }}: Total Equity {{ statement()!.totalEndingEquityReportingCurrency | number: '1.2-2' }},
+                  Implied Ending Equity if Closed {{ statement()!.impliedEndingEquityIfClosedReportingCurrency | number: '1.2-2' }}
+                </p>
+              }
             </div>
           </p-card>
         }
@@ -109,10 +120,13 @@ export class StatementOfChangesInEquityPage {
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
   protected readonly selectedFiscalYearId = signal<string | null>(null);
   protected readonly selectedFiscalPeriodId = signal<string | null>(null);
+  protected readonly companyId = signal<string | null>(null);
+  protected readonly companies = signal<Company[]>([]);
   protected readonly statement = signal<StatementOfChangesInEquity | null>(null);
   protected readonly loading = signal(false);
 
   constructor() {
+    inject(CompanyService).list().subscribe((companies) => this.companies.set(companies));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
   }
 
@@ -128,6 +142,11 @@ export class StatementOfChangesInEquityPage {
     }
   }
 
+  protected onCompanyChange(companyId: string | null): void {
+    this.companyId.set(companyId);
+    this.onFiscalPeriodChange(this.selectedFiscalPeriodId());
+  }
+
   protected onFiscalPeriodChange(fiscalPeriodId: string | null): void {
     this.selectedFiscalPeriodId.set(fiscalPeriodId);
 
@@ -137,7 +156,7 @@ export class StatementOfChangesInEquityPage {
     }
 
     this.loading.set(true);
-    this.statementService.get(fiscalPeriodId).subscribe({
+    this.statementService.get(fiscalPeriodId, this.companyId()).subscribe({
       next: (statement) => {
         this.statement.set(statement);
         this.loading.set(false);

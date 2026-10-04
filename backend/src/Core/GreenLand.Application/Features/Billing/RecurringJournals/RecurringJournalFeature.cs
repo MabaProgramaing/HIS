@@ -14,7 +14,7 @@ namespace GreenLand.Application.Features.Billing.RecurringJournals;
 
 public sealed record RecurringJournalLineDto(
     int LineNumber, Guid AccountId, string AccountCode, string AccountName, decimal Debit, decimal Credit, string? Description,
-    Guid? CostCenterId, Guid? DepartmentId, Guid? ProjectId, Guid? BranchId);
+    Guid? CostCenterId, Guid? DepartmentId, Guid? ProjectId, Guid? BranchId, Guid? CompanyId = null);
 
 public sealed record RecurringJournalRunDto(DateOnly OccurrenceDate, Guid JournalEntryId, string JournalEntryNumber, JournalEntryStatus JournalEntryStatus, DateTimeOffset GeneratedAt);
 
@@ -39,7 +39,7 @@ public sealed record RecurringJournalTemplateDto(
 
 public sealed record RecurringJournalLineInput(
     Guid AccountId, decimal Debit, decimal Credit, string? Description = null,
-    Guid? CostCenterId = null, Guid? DepartmentId = null, Guid? ProjectId = null, Guid? BranchId = null);
+    Guid? CostCenterId = null, Guid? DepartmentId = null, Guid? ProjectId = null, Guid? BranchId = null, Guid? CompanyId = null);
 
 /// <summary>What one generation pass did: entries created, and templates that could not generate (with why).</summary>
 public sealed record RecurringJournalGenerationDto(int Generated, IReadOnlyList<string> Skipped);
@@ -109,7 +109,7 @@ public sealed class CreateRecurringJournalCommandHandler(IApplicationDbContext d
             var template = RecurringJournalTemplate.Create(
                 code, request.Name, request.Description,
                 request.Lines.Select(l => new RecurringJournalLineDraft(
-                    l.AccountId, l.Debit, l.Credit, l.Description, l.CostCenterId, l.DepartmentId, l.ProjectId, l.BranchId)).ToList(),
+                    l.AccountId, l.Debit, l.Credit, l.Description, l.CostCenterId, l.DepartmentId, l.ProjectId, l.BranchId, l.CompanyId)).ToList(),
                 request.Frequency, request.IntervalCount, request.StartDate, request.EndDate, request.MaxOccurrences, request.AutoPost);
 
             await unitOfWork.Repository<RecurringJournalTemplate>().AddAsync(template, cancellationToken);
@@ -121,6 +121,91 @@ public sealed class CreateRecurringJournalCommandHandler(IApplicationDbContext d
         {
             return Result.Failure<Guid>(Error.Validation("RecurringJournal.Invalid", ex.Message));
         }
+    }
+}
+
+// ---- Update --------------------------------------------------------------------------------------
+
+/// <summary>Edits a template or recurring journal: its name, lines and schedule (the code stays -- it is how people
+/// refer to it). Entries already generated are untouched, and the schedule never goes back over an occurrence already
+/// generated.</summary>
+public sealed record UpdateRecurringJournalCommand(
+    Guid Id,
+    string Name,
+    string? Description,
+    IReadOnlyList<RecurringJournalLineInput> Lines,
+    RecurrenceFrequency? Frequency = null,
+    int IntervalCount = 1,
+    DateOnly? StartDate = null,
+    DateOnly? EndDate = null,
+    int? MaxOccurrences = null,
+    bool AutoPost = false) : ICommand<Result>, IRequirePermission
+{
+    public string PermissionCode => "billing:recurring-journals:write";
+}
+
+public sealed class UpdateRecurringJournalCommandValidator : AbstractValidator<UpdateRecurringJournalCommand>
+{
+    public UpdateRecurringJournalCommandValidator()
+    {
+        RuleFor(x => x.Id).NotEmpty();
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.Description).MaximumLength(1000);
+        RuleFor(x => x.Frequency).IsInEnum().When(x => x.Frequency is not null);
+        RuleFor(x => x.IntervalCount).InclusiveBetween(1, 366);
+        RuleFor(x => x.StartDate).NotNull().When(x => x.Frequency is not null);
+        RuleFor(x => x.EndDate).GreaterThanOrEqualTo(x => x.StartDate).When(x => x.EndDate is not null && x.StartDate is not null);
+        RuleFor(x => x.MaxOccurrences).GreaterThanOrEqualTo(1).When(x => x.MaxOccurrences is not null);
+        RuleFor(x => x.Lines).NotEmpty();
+        RuleFor(x => x.Lines.Count).InclusiveBetween(2, 200).When(x => x.Lines is not null);
+        RuleForEach(x => x.Lines).ChildRules(line =>
+        {
+            line.RuleFor(l => l.AccountId).NotEmpty();
+            line.RuleFor(l => l.Debit).GreaterThanOrEqualTo(0m);
+            line.RuleFor(l => l.Credit).GreaterThanOrEqualTo(0m);
+            line.RuleFor(l => l.Description).MaximumLength(500);
+        });
+    }
+}
+
+public sealed class UpdateRecurringJournalCommandHandler(IApplicationDbContext dbContext, IUnitOfWork unitOfWork)
+    : IRequestHandler<UpdateRecurringJournalCommand, Result>
+{
+    public async Task<Result> Handle(UpdateRecurringJournalCommand request, CancellationToken cancellationToken)
+    {
+        var template = await dbContext.RecurringJournalTemplates.Include(t => t.Lines).FirstOrDefaultAsync(t => t.Id == request.Id, cancellationToken);
+
+        if (template is null)
+            return Result.Failure(Error.NotFound("RecurringJournal.NotFound", $"Journal template '{request.Id}' was not found."));
+
+        var accountIds = request.Lines.Select(l => l.AccountId).Distinct().ToList();
+        var usable = await dbContext.Accounts.AsNoTracking()
+            .CountAsync(a => accountIds.Contains(a.Id) && a.IsActive && a.IsPostingAccount, cancellationToken);
+
+        if (usable != accountIds.Count)
+            return Result.Failure(Error.Validation("RecurringJournal.InvalidAccount", "Every line needs an active posting account."));
+
+        var previous = template.Lines.ToList();
+
+        try
+        {
+            template.Revise(
+                request.Name, request.Description,
+                request.Lines.Select(l => new RecurringJournalLineDraft(
+                    l.AccountId, l.Debit, l.Credit, l.Description, l.CostCenterId, l.DepartmentId, l.ProjectId, l.BranchId, l.CompanyId)).ToList());
+            template.SetSchedule(request.Frequency, request.IntervalCount, request.StartDate, request.EndDate, request.MaxOccurrences, request.AutoPost);
+        }
+        catch (ArgumentException ex)
+        {
+            return Result.Failure(Error.Validation("RecurringJournal.Invalid", ex.Message));
+        }
+
+        // Lines beyond the old count carry their own ids, which EF would otherwise take for existing rows being modified.
+        dbContext.RecurringJournalTemplateLines.RemoveRange(previous.Except(template.Lines));
+        dbContext.RecurringJournalTemplateLines.AddRange(template.Lines.Except(previous));
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result.Success();
     }
 }
 
@@ -239,7 +324,7 @@ public sealed class ListRecurringJournalsQueryHandler(IApplicationDbContext dbCo
             t.Lines.OrderBy(l => l.LineNumber).Select(l => new RecurringJournalLineDto(
                 l.LineNumber, l.AccountId, accounts.GetValueOrDefault(l.AccountId)?.Code ?? string.Empty,
                 accounts.GetValueOrDefault(l.AccountId)?.Name ?? string.Empty, l.Debit, l.Credit, l.Description,
-                l.CostCenterId, l.DepartmentId, l.ProjectId, l.BranchId)).ToList(),
+                l.CostCenterId, l.DepartmentId, l.ProjectId, l.BranchId, l.CompanyId)).ToList(),
             runsByTemplate[t.Id].OrderByDescending(r => r.OccurrenceDate).Take(RecentRunCount)
                 .Select(r => new RecurringJournalRunDto(r.OccurrenceDate, r.JournalEntryId, r.Number, r.Status, r.GeneratedAt)).ToList()))
             .ToList());
@@ -379,7 +464,7 @@ public sealed class RecurringJournalGenerator(
         var lines = template.Lines.OrderBy(l => l.LineNumber)
             .Select(l => new CreateJournalEntryLineInput(
                 l.AccountId, l.Debit, l.Credit, baseCurrency, l.Description,
-                CostCenterId: l.CostCenterId, BranchId: l.BranchId, DepartmentId: l.DepartmentId, ProjectId: l.ProjectId))
+                CostCenterId: l.CostCenterId, BranchId: l.BranchId, DepartmentId: l.DepartmentId, ProjectId: l.ProjectId, CompanyId: l.CompanyId))
             .ToList();
 
         return await JournalEntryBuilder.BuildAsync(

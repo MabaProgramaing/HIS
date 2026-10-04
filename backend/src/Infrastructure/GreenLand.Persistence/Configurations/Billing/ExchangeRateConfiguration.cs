@@ -16,6 +16,7 @@ public sealed class ExchangeRateConfiguration : IEntityTypeConfiguration<Exchang
         builder.Property(r => r.Rate).HasPrecision(18, 8).IsRequired();
         builder.Property(r => r.EffectiveDate).IsRequired();
         builder.Property(r => r.Source).IsRequired().HasConversion<string>().HasMaxLength(32);
+        builder.Property(r => r.RateType).IsRequired().HasConversion<string>().HasMaxLength(16);
 
         builder.Property(r => r.CreatedAt).IsRequired();
         builder.Property(r => r.RowVersion).IsConcurrencyToken();
@@ -23,6 +24,6 @@ public sealed class ExchangeRateConfiguration : IEntityTypeConfiguration<Exchang
         // A currency can have at most one rate per effective date -- the application layer looks up
         // "most recent rate on/before the entry date" (spec §45), which only makes sense if dates
         // per currency are unique.
-        builder.HasIndex(r => new { r.CurrencyCode, r.EffectiveDate }).IsUnique();
+        builder.HasIndex(r => new { r.CurrencyCode, r.EffectiveDate, r.RateType }).IsUnique();
     }
 }

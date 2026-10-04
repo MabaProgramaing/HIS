@@ -8,6 +8,8 @@ export interface PettyCashFund {
   fundAccountName: string;
   imprestAmount: number;
   isActive: boolean;
+  /** The group company it belongs to; null in a single-company setup. */
+  companyId: string | null;
 }
 
 export interface CreatePettyCashFundRequest {

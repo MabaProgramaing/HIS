@@ -50,13 +50,13 @@ public sealed class RevalueFixedAssetCommandHandler(IApplicationDbContext dbCont
         {
             if (request.AdjustmentAmount > 0)
             {
-                journalEntry.AddLine(JournalEntryLine.Create(asset.AssetAccountId, amount, 0m, baseCurrency.Code, 1m, amount, 0m));
-                journalEntry.AddLine(JournalEntryLine.Create(request.RevaluationAccountId, 0m, amount, baseCurrency.Code, 1m, 0m, amount));
+                journalEntry.AddLine(JournalEntryLine.Create(asset.AssetAccountId, amount, 0m, baseCurrency.Code, 1m, amount, 0m, companyId: asset.CompanyId));
+                journalEntry.AddLine(JournalEntryLine.Create(request.RevaluationAccountId, 0m, amount, baseCurrency.Code, 1m, 0m, amount, companyId: asset.CompanyId));
             }
             else
             {
-                journalEntry.AddLine(JournalEntryLine.Create(request.RevaluationAccountId, amount, 0m, baseCurrency.Code, 1m, amount, 0m));
-                journalEntry.AddLine(JournalEntryLine.Create(asset.AssetAccountId, 0m, amount, baseCurrency.Code, 1m, 0m, amount));
+                journalEntry.AddLine(JournalEntryLine.Create(request.RevaluationAccountId, amount, 0m, baseCurrency.Code, 1m, amount, 0m, companyId: asset.CompanyId));
+                journalEntry.AddLine(JournalEntryLine.Create(asset.AssetAccountId, 0m, amount, baseCurrency.Code, 1m, 0m, amount, companyId: asset.CompanyId));
             }
 
             journalEntry.SubmitForApproval();

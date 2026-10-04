@@ -55,16 +55,16 @@ public sealed class SalesOrdersController(ISender sender) : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    public async Task<IActionResult> Submit(Guid id, [FromQuery] bool overrideCreditLimit, CancellationToken cancellationToken) =>
-        (await sender.Send(new SubmitSalesOrderCommand(id, overrideCreditLimit), cancellationToken)).ToActionResult(this);
+    public async Task<IActionResult> Submit(Guid id, [FromQuery] bool overrideCreditLimit, [FromQuery] bool overrideSalesControls, CancellationToken cancellationToken) =>
+        (await sender.Send(new SubmitSalesOrderCommand(id, overrideCreditLimit, overrideSalesControls), cancellationToken)).ToActionResult(this);
 
     /// <summary>Confirms a Submitted order and reserves as much of its goods as is available.</summary>
     [HttpPut("{id:guid}/confirm")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    public async Task<IActionResult> Confirm(Guid id, [FromQuery] bool overrideCreditLimit, CancellationToken cancellationToken) =>
-        (await sender.Send(new ConfirmSalesOrderCommand(id, overrideCreditLimit), cancellationToken)).ToActionResult(this);
+    public async Task<IActionResult> Confirm(Guid id, [FromQuery] bool overrideCreditLimit, [FromQuery] bool overrideSalesControls, CancellationToken cancellationToken) =>
+        (await sender.Send(new ConfirmSalesOrderCommand(id, overrideCreditLimit, overrideSalesControls), cancellationToken)).ToActionResult(this);
 
     /// <summary>Reserves whatever of the order's goods is still unheld and now available.</summary>
     [HttpPut("{id:guid}/reserve")]
@@ -130,6 +130,33 @@ public sealed class DeliveryNotesController(ISender sender) : ControllerBase
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
     }
 
+    /// <summary>Takes back a delivery that was not invoiced: its goods return to stock and the order can deliver them again.</summary>
+    [HttpPut("{id:guid}/void")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Void(Guid id, CancellationToken cancellationToken) =>
+        (await sender.Send(new VoidDeliveryNoteCommand(id), cancellationToken)).ToActionResult(this);
+
+    /// <summary>Goods sent back after invoicing: back on the shelf, and the returned lines credited off the invoice.</summary>
+    [HttpPost("{id:guid}/returns")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> Return(Guid id, [FromBody] SalesReturnRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new CreateSalesReturnCommand(id, request.ReturnDate, request.FiscalPeriodId, request.Lines, request.Reason), cancellationToken);
+        return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
+    }
+
+    /// <summary>Sales returns, newest first, optionally for one delivery.</summary>
+    [HttpGet("returns")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListReturns([FromQuery] Guid? deliveryNoteId, CancellationToken cancellationToken) =>
+        (await sender.Send(new ListSalesReturnsQuery(deliveryNoteId), cancellationToken)).ToActionResult(this);
+
+    public sealed record SalesReturnRequest(DateOnly ReturnDate, Guid FiscalPeriodId, IReadOnlyList<SalesReturnLineInput> Lines, string? Reason);
+
     /// <summary>"Invoice from Delivery": drafts the Sales Invoice for exactly what this delivery shipped.</summary>
     [HttpPost("{id:guid}/invoice")]
     [Idempotent]
@@ -142,12 +169,4 @@ public sealed class DeliveryNotesController(ISender sender) : ControllerBase
         var result = await sender.Send(command, cancellationToken);
         return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
     }
-
-    /// <summary>Voids a delivery that has not been invoiced: its goods go back into stock and the order re-opens.</summary>
-    [HttpPut("{id:guid}/void")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
-    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    public async Task<IActionResult> Void(Guid id, CancellationToken cancellationToken) =>
-        (await sender.Send(new VoidDeliveryNoteCommand(id), cancellationToken)).ToActionResult(this);
 }

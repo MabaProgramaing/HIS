@@ -1,19 +1,21 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { AppShellLayoutComponent } from '@greenland/his-shared';
 import { CardModule } from 'primeng/card';
 import { SelectModule } from 'primeng/select';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
+import { Company, CompanyService } from '../shared/company.service';
 import { IncomeStatement } from './income-statement.models';
 import { IncomeStatementService } from './income-statement.service';
 
 @Component({
   selector: 'his-billing-income-statement-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, CardModule, SelectModule],
+  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, RouterLink, CardModule, SelectModule],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -38,6 +40,10 @@ import { IncomeStatementService } from './income-statement.service';
               Fiscal Period
               <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="selectedFiscalPeriodId()" (ngModelChange)="onFiscalPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
             </label>
+            <label class="is-page__field">
+              Company
+              <p-select [options]="companies()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="All companies" [ngModel]="companyId()" (ngModelChange)="onCompanyChange($event)" [ngModelOptions]="{ standalone: true }" />
+            </label>
           </div>
         </p-card>
 
@@ -60,7 +66,7 @@ import { IncomeStatementService } from './income-statement.service';
               <table class="is-page__table">
                 <tbody>
                   @for (line of incomeStatement()!.revenue; track line.accountId) {
-                    <tr>
+                    <tr class="is-page__account-row" routerLink="/account-activity" [queryParams]="activityParams(line.accountId)">
                       <td class="is-page__code">{{ line.accountCode }}</td>
                       <td>{{ line.accountName }}</td>
                       <td class="is-page__amount">{{ line.amount | number: '1.2-2' }}</td>
@@ -79,7 +85,7 @@ import { IncomeStatementService } from './income-statement.service';
               <table class="is-page__table">
                 <tbody>
                   @for (line of incomeStatement()!.expenses; track line.accountId) {
-                    <tr>
+                    <tr class="is-page__account-row" routerLink="/account-activity" [queryParams]="activityParams(line.accountId)">
                       <td class="is-page__code">{{ line.accountCode }}</td>
                       <td>{{ line.accountName }}</td>
                       <td class="is-page__amount">{{ line.amount | number: '1.2-2' }}</td>
@@ -101,6 +107,15 @@ import { IncomeStatementService } from './income-statement.service';
                 <span class="is-page__amount">{{ incomeStatement()!.netIncome | number: '1.2-2' }}</span>
               }
             </div>
+            @if (incomeStatement()!.reportingCurrencyCode; as code) {
+              <p class="is-page__subtitle">
+                Also in {{ code }}: Revenue {{ incomeStatement()!.totalRevenueReportingCurrency | number: '1.2-2' }},
+                Expenses {{ incomeStatement()!.totalExpensesReportingCurrency | number: '1.2-2' }}
+                @if (incomeStatement()!.netIncomeReportingCurrency !== null) {
+                  , Net Income {{ incomeStatement()!.netIncomeReportingCurrency | number: '1.2-2' }}
+                }
+              </p>
+            }
           </p-card>
         }
       </div>
@@ -116,10 +131,27 @@ export class IncomeStatementPage {
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
   protected readonly selectedFiscalYearId = signal<string | null>(null);
   protected readonly selectedFiscalPeriodId = signal<string | null>(null);
+  protected readonly companyId = signal<string | null>(null);
+  protected readonly companies = signal<Company[]>([]);
   protected readonly incomeStatement = signal<IncomeStatement | null>(null);
   protected readonly loading = signal(false);
 
+  /** The fiscal year's own start through the selected period's own end for the account-activity drill-down
+   * (spec §75) -- Revenue/Expense accounts reset each fiscal year, unlike Balance Sheet's since-inception scope. */
+  protected activityParams(accountId: string): Record<string, string> {
+    const from = this.fiscalYears().find((y) => y.id === this.selectedFiscalYearId())?.startDate ?? '';
+    const to = this.fiscalPeriods().find((p) => p.id === this.selectedFiscalPeriodId())?.endDate ?? '';
+    const params: Record<string, string> = { accountId, from, to };
+
+    if (this.companyId()) {
+      params['companyId'] = this.companyId()!;
+    }
+
+    return params;
+  }
+
   constructor() {
+    inject(CompanyService).list().subscribe((companies) => this.companies.set(companies));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
   }
 
@@ -135,6 +167,11 @@ export class IncomeStatementPage {
     }
   }
 
+  protected onCompanyChange(companyId: string | null): void {
+    this.companyId.set(companyId);
+    this.onFiscalPeriodChange(this.selectedFiscalPeriodId());
+  }
+
   protected onFiscalPeriodChange(fiscalPeriodId: string | null): void {
     this.selectedFiscalPeriodId.set(fiscalPeriodId);
 
@@ -144,7 +181,7 @@ export class IncomeStatementPage {
     }
 
     this.loading.set(true);
-    this.incomeStatementService.get(fiscalPeriodId).subscribe({
+    this.incomeStatementService.get(fiscalPeriodId, this.companyId()).subscribe({
       next: (incomeStatement) => {
         this.incomeStatement.set(incomeStatement);
         this.loading.set(false);

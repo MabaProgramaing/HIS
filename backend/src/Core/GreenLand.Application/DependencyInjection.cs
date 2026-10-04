@@ -38,6 +38,7 @@ public static class DependencyInjection
             cfg.AddOpenBehavior(typeof(RequestedFacilityBehavior<,>));
             cfg.AddOpenBehavior(typeof(ExportCollectBehavior<,>));
             cfg.AddOpenBehavior(typeof(FacilityScopeBehavior<,>));
+            cfg.AddOpenBehavior(typeof(BillingDataScopeBehavior<,>));
             cfg.AddOpenBehavior(typeof(WarehouseScopeBehavior<,>));
             cfg.AddOpenBehavior(typeof(TransactionBehavior<,>));
             cfg.AddOpenBehavior(typeof(AuditLoggingBehavior<,>));
@@ -61,6 +62,7 @@ public static class DependencyInjection
         services.AddScoped<GreenLand.Application.Features.Integrations.Webhooks.WebhookDispatcher>();
         services.AddScoped<ICurrentEmployeeResolver, CurrentEmployeeResolver>();
         services.AddScoped<ICurrentUserFacilityScopeResolver, CurrentUserFacilityScopeResolver>();
+        services.AddScoped<IBillingDataScopeResolver, GreenLand.Application.Common.Services.BillingDataScopeResolver>();
         // The transactional outbox seam (HIS-049 inventory, HIS-059 pharmacy): one staging store per
         // request, one publisher, one envelope source per module.
         services.AddScoped<Common.Integration.IOutboxStaging, Common.Integration.OutboxStaging>();
@@ -263,6 +265,8 @@ public static class DependencyInjection
         services.AddScoped<GreenLand.Application.Features.Billing.Notifications.BillingNotificationJob>();
         services.AddScoped<GreenLand.Application.Features.Billing.RecurringJournals.RecurringJournalGenerator>();
         services.AddScoped<GreenLand.Application.Features.Billing.RecurringJournals.RecurringJournalJob>();
+        services.AddScoped<GreenLand.Application.Features.Billing.RecurringInvoices.RecurringSalesInvoiceGenerator>();
+        services.AddScoped<GreenLand.Application.Features.Billing.RecurringInvoices.RecurringSalesInvoiceJob>();
         services.AddScoped<ProbationEndingNotificationJob>();
         services.AddScoped<ComplianceExceptionExpiryJob>();
         services.AddScoped<WorkAuthorizationExpiryNotificationJob>();

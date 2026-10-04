@@ -119,7 +119,7 @@ public class QuotationApprovalWorkflowTests : IDisposable
         Assert.Null(pending.SentAt);
 
         var instance = await _fixture.DbContext.PlatformWorkflowInstances.AsNoTracking().SingleAsync();
-        await new ApplyQuotationOutcomeHandler(_fixture.UnitOfWork, _fixture.DbContext, _clock, NullLogger<ApplyQuotationOutcomeHandler>.Instance)
+        await new ApplyQuotationOutcomeHandler(_fixture.DbContext, _clock, NullLogger<ApplyQuotationOutcomeHandler>.Instance)
             .Handle(new DomainEventNotification<WorkflowInstanceCompletedDomainEvent>(
                 new WorkflowInstanceCompletedDomainEvent(instance.Id, QuotationWorkflowCodes.DefinitionCode, QuotationWorkflowCodes.SourceModule, QuotationWorkflowCodes.EntityType, instance.SourceEntityId)),
                 CancellationToken.None);

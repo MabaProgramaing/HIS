@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ConfirmDialogService, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { BillingNavComponent } from '../shared/billing-nav.component';
@@ -19,7 +20,7 @@ import { SalesOrderService } from './sales-order.service';
 @Component({
   selector: 'his-billing-delivery-note-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, DecimalPipe, FormsModule, BillingNavComponent, InputComponent, SelectComponent, ButtonModule, CardModule, TableModule, TagModule],
+  imports: [AppShellLayoutComponent, DecimalPipe, FormsModule, BillingNavComponent, InputComponent, SelectComponent, ButtonModule, CardModule, InputTextModule, TableModule, TagModule],
   providers: [SalesDocumentLookups],
   template: `
     <gl-app-shell-layout>
@@ -37,9 +38,9 @@ import { SalesOrderService } from './sales-order.service';
 
         <p-card header="Delivery Notes">
           <div class="inv-page__row">
-            <gl-select label="Invoice Fiscal Year" [options]="lookups.fiscalYears()" optionLabel="name" optionValue="id" placeholder="Select fiscal year..." [ngModel]="fiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" />
-            <gl-select label="Invoice Fiscal Period" [options]="lookups.fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="fiscalPeriodId()" (ngModelChange)="fiscalPeriodId.set($event)" />
-            <gl-input label="Invoice Date" type="date" [ngModel]="invoiceDate()" (ngModelChange)="invoiceDate.set($event)" />
+            <gl-select label="Fiscal Year" [options]="lookups.fiscalYears()" optionLabel="name" optionValue="id" placeholder="Select fiscal year..." [ngModel]="fiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" />
+            <gl-select label="Fiscal Period" [options]="lookups.fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="fiscalPeriodId()" (ngModelChange)="fiscalPeriodId.set($event)" />
+            <gl-input label="Date (invoice or return)" type="date" [ngModel]="invoiceDate()" (ngModelChange)="invoiceDate.set($event)" />
           </div>
 
           @if (notes().length === 0) {
@@ -88,7 +89,7 @@ import { SalesOrderService } from './sales-order.service';
                   <td colspan="9">
                     <table class="inv-page__lines">
                       <thead>
-                        <tr><th>#</th><th>Item</th><th>Ordered</th><th>Shipped</th></tr>
+                        <tr><th>#</th><th>Item</th><th>Ordered</th><th>Shipped</th><th>Returned</th>@if (note.status === 'Invoiced') {<th>Return now</th>}</tr>
                       </thead>
                       <tbody>
                         @for (line of note.lines; track line.id) {
@@ -97,10 +98,25 @@ import { SalesOrderService } from './sales-order.service';
                             <td>{{ line.itemCode }} -- {{ line.itemName }}</td>
                             <td>{{ line.orderedQuantity | number: '1.0-4' }}</td>
                             <td>{{ line.quantity | number: '1.0-4' }}</td>
+                            <td>{{ line.returnedQuantity | number: '1.0-4' }}</td>
+                            @if (note.status === 'Invoiced') {
+                              <td>
+                                <input pInputText type="number" min="0" [max]="line.quantity - line.returnedQuantity" step="any"
+                                  [disabled]="line.quantity - line.returnedQuantity <= 0"
+                                  [ngModel]="returnQuantities()[line.id] ?? null" (ngModelChange)="setReturnQuantity(line.id, $event)"
+                                  [attr.aria-label]="'Quantity returned of ' + line.itemCode" />
+                              </td>
+                            }
                           </tr>
                         }
                       </tbody>
                     </table>
+                    @if (note.status === 'Invoiced') {
+                      <div class="inv-page__form-actions">
+                        <input pInputText placeholder="Reason for the return" [ngModel]="returnReason()" (ngModelChange)="returnReason.set($event)" aria-label="Reason for the return" />
+                        <p-button severity="secondary" label="Record Return" (onClick)="recordReturn(note)" />
+                      </div>
+                    }
                   </td>
                 </tr>
               </ng-template>
@@ -122,6 +138,8 @@ export class DeliveryNoteListPage {
   protected readonly fiscalYearId = signal<string | null>(null);
   protected readonly fiscalPeriodId = signal<string | null>(null);
   protected readonly invoiceDate = signal(today());
+  protected readonly returnQuantities = signal<Record<string, number>>({});
+  protected readonly returnReason = signal('');
 
   constructor() {
     this.load();
@@ -165,6 +183,38 @@ export class DeliveryNoteListPage {
         this.toastService.error(err?.error?.detail ?? 'Failed to create the invoice.');
       },
     });
+  }
+
+  protected setReturnQuantity(lineId: string, quantity: number | string | null): void {
+    this.returnQuantities.update((q) => ({ ...q, [lineId]: Number(quantity) || 0 }));
+  }
+
+  protected recordReturn(note: DeliveryNote): void {
+    const fiscalPeriodId = this.fiscalPeriodId();
+    const quantities = this.returnQuantities();
+    const lines = note.lines.filter((l) => (quantities[l.id] ?? 0) > 0).map((l) => ({ deliveryNoteLineId: l.id, quantity: quantities[l.id] }));
+
+    if (!fiscalPeriodId) {
+      this.toastService.error('Choose the fiscal period to credit the return into first.');
+      return;
+    }
+
+    if (lines.length === 0) {
+      this.toastService.error('Enter how much of each line came back.');
+      return;
+    }
+
+    this.service
+      .recordReturn(note.id, { returnDate: this.invoiceDate(), fiscalPeriodId, lines, reason: this.returnReason() || null }, crypto.randomUUID())
+      .subscribe({
+        next: () => {
+          this.toastService.success(`Return recorded for ${note.number}: goods back in stock and credited off ${note.salesInvoiceNumber}.`);
+          this.returnQuantities.set({});
+          this.returnReason.set('');
+          this.load();
+        },
+        error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to record the return.'),
+      });
   }
 
   protected async voidNote(note: DeliveryNote): Promise<void> {

@@ -32,6 +32,37 @@ public sealed class SupplierPayment : AuditableEntity
 
     public Guid JournalEntryId { get; private set; }
 
+    /// <summary>The currency the payment moved in (spec §44) -- always the currency of the invoices it settles. Null only
+    /// on payments from before multi-currency; like every payment with no <see cref="ExchangeRateSource"/>, base currency.</summary>
+    /// <summary>The group company that received/made the payment -- its invoices' company, or the one an advance was
+    /// recorded for. Every line the payment, its credit applications and refunds post is tagged with it.</summary>
+    public Guid? CompanyId { get; private set; }
+
+    /// <summary>The branch the document was raised at (spec §7); its journal lines carry it. Null when not tracked.</summary>
+    public Guid? BranchId { get; private set; }
+
+    public void AssignBranch(Guid? branchId)
+    {
+        if (branchId == Guid.Empty)
+            throw new ArgumentException("Branch cannot be an empty id.", nameof(branchId));
+
+        BranchId = branchId;
+    }
+
+    public string? CurrencyCode { get; private set; }
+
+    /// <summary>The rate in force on the payment date, at which the cash side was converted to the base currency.</summary>
+    public decimal ExchangeRate { get; private set; } = 1m;
+
+    public DateOnly? ExchangeRateDate { get; private set; }
+
+    public ExchangeRateSource? ExchangeRateSource { get; private set; }
+
+    /// <summary>Realized exchange gain (positive) or loss (negative) in the base currency (spec §46): what the cash was
+    /// worth at <see cref="ExchangeRate"/> against what the settled invoices were booked at on the payable. Zero for a
+    /// base-currency payment.</summary>
+    public decimal RealizedExchangeDifference { get; private set; }
+
     /// <summary>The external number this payment was recorded from -- a bank/wire reference or a cheque number -- as keyed
     /// (spec §102 duplicate detection). Optional: not every payment method carries one.</summary>
     public string? PaymentReference { get; private set; }
@@ -72,9 +103,16 @@ public sealed class SupplierPayment : AuditableEntity
         string? description = null,
         decimal unappliedAmount = 0m,
         Guid? advanceAccountId = null,
-        string? paymentReference = null)
+        string? paymentReference = null,
+        DocumentCurrency? currency = null,
+        Guid? companyId = null)
     {
         ArgumentNullException.ThrowIfNull(numberFactory);
+
+        if (companyId == Guid.Empty)
+            throw new ArgumentException("Company cannot be an empty id.", nameof(companyId));
+
+        currency = currency?.Validated();
 
         if (supplierId == Guid.Empty)
             throw new ArgumentException("Supplier is required.", nameof(supplierId));
@@ -112,6 +150,11 @@ public sealed class SupplierPayment : AuditableEntity
             AdvanceAccountId = advanceAccountId,
             PaymentReference = referenceKey is null ? null : paymentReference!.Trim(),
             PaymentReferenceKey = referenceKey,
+            CurrencyCode = currency?.Code,
+            ExchangeRate = currency?.Rate ?? 1m,
+            ExchangeRateDate = currency?.RateDate,
+            ExchangeRateSource = currency?.Source,
+            CompanyId = companyId,
             Status = SupplierPaymentStatus.Posted
         };
 
@@ -126,12 +169,15 @@ public sealed class SupplierPayment : AuditableEntity
         return payment;
     }
 
-    public void AddAllocation(Guid purchaseInvoiceId, decimal amount)
+    /// <param name="baseAmount">What the allocation cleared off the payable in the base currency, at the invoice's own
+    /// rate -- kept so cancelling the payment puts back exactly that. Defaults to <paramref name="amount"/>, which is only
+    /// right for a base-currency payment.</param>
+    public void AddAllocation(Guid purchaseInvoiceId, decimal amount, decimal? baseAmount = null)
     {
         if (_allocations.Any(a => a.PurchaseInvoiceId == purchaseInvoiceId))
             throw new ArgumentException("This payment already has an allocation for that invoice.", nameof(purchaseInvoiceId));
 
-        var allocation = SupplierPaymentAllocation.Create(purchaseInvoiceId, amount);
+        var allocation = SupplierPaymentAllocation.Create(purchaseInvoiceId, amount, baseAmount ?? SameInBase(amount));
         allocation.AssignToPayment(Id);
         _allocations.Add(allocation);
         Amount += amount;
@@ -173,4 +219,17 @@ public sealed class SupplierPayment : AuditableEntity
 
         Status = SupplierPaymentStatus.Cancelled;
     }
+
+    /// <summary>Records the realized exchange difference the payment's entry posted (spec §46).</summary>
+    public void RecordRealizedExchangeDifference(decimal amount)
+    {
+        if (amount != 0 && ExchangeRateSource is null)
+            throw new InvalidOperationException("A base-currency payment has no exchange difference.");
+
+        RealizedExchangeDifference = amount;
+    }
+
+    private decimal SameInBase(decimal amount) => ExchangeRateSource is null
+        ? amount
+        : throw new InvalidOperationException($"Payment '{Number}' is in {CurrencyCode} -- each allocation's base-currency value must be given.");
 }

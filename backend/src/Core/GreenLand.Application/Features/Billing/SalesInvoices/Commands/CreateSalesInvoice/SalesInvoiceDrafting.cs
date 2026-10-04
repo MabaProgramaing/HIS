@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Currencies;
 using GreenLand.Application.Features.Billing.Discounts;
 using GreenLand.Application.Features.Billing.Numbering;
 using GreenLand.Application.Features.Billing.PostingRules;
@@ -94,10 +95,19 @@ internal static class SalesInvoiceDrafting
             return Fail("SalesInvoice.InvalidContract", "The specified contract does not exist or is deactivated.");
         }
 
+        // Receivables convert at the buying rate (spec §45). An invoice raised from an order bills in the order's currency
+        // (null: the base currency), never the customer's default -- re-denominating agreed prices would re-price them.
+        var currency = await DocumentCurrencies.ForDraftAsync(
+            dbContext, source is not null ? request.CurrencyCode : request.CurrencyCode ?? customer.CurrencyCode, request.ExchangeRate,
+            request.InvoiceDate, cancellationToken, ExchangeRateType.Buying);
+
+        if (currency.IsFailure)
+            return Result.Failure<Drafted>(currency.FirstError);
+
         var pricing = await new InvoicePricingResolver(dbContext).ResolveAsync(
             new InvoiceHeaderSpec(
                 DiscountDirection.Sales, request.InvoiceDate, request.CustomerId, null, request.ContractId,
-                request.DiscountRuleSetId, request.DiscountType, request.DiscountValue),
+                request.DiscountRuleSetId, request.DiscountType, request.DiscountValue, currency.Value?.Rate ?? 1m),
             request.Lines.Select(l => new InvoiceLineSpec(
                 l.ItemId, l.Description, l.Quantity, l.UnitPrice, l.RevenueAccountId, l.TaxCodeId, l.TaxGroupId,
                 l.DiscountType, l.DiscountValue, l.DiscountRuleSetId)).ToList(),
@@ -109,6 +119,16 @@ internal static class SalesInvoiceDrafting
         var drafts = source is null
             ? pricing.Value.Lines
             : pricing.Value.Lines.Select((draft, i) => draft with { SourceLineId = source.SalesOrderLineIds[i] }).ToList();
+
+
+        if (request.CompanyId is { } companyId
+            && !await dbContext.Companies.AsNoTracking().AnyAsync(c => c.Id == companyId && c.IsActive, cancellationToken))
+        {
+            return Fail("SalesInvoice.InvalidCompany", "The specified company does not exist or is deactivated.");
+        }
+
+        if (await Branches.BranchChecks.InvalidAsync(dbContext, request.BranchId, "SalesInvoice", cancellationToken) is { } badBranch)
+            return Result.Failure<Drafted>(badBranch);
 
         var numbering = await DocumentNumberGenerator.GenerateNextAsync(
             dbContext, NumberingDocumentType.SalesInvoice, fiscalPeriod.FiscalYearId, cancellationToken);
@@ -129,7 +149,11 @@ internal static class SalesInvoiceDrafting
                 revenueAccountId,
                 taxAccountId,
                 request.Description,
-                request.ContractId);
+                request.ContractId,
+                currency.Value,
+                request.CompanyId);
+
+            invoice.AssignBranch(request.BranchId);
 
             if (source is not null)
                 invoice.RaiseFrom(source.SalesOrderId, source.DeliveryNoteId);

@@ -53,6 +53,88 @@ public class RecordCustomerPaymentCommandHandlerTests : IDisposable
 
     private RecordCustomerPaymentCommandHandler CreateHandler() => new(_fixture.DbContext, _fixture.UnitOfWork, new FakeDateTimeProvider());
 
+    /// <summary>Cash counted in 0.05 coins, a 10.02 invoice, and accounts for the rounding difference.</summary>
+    private async Task<(Guid InvoiceId, Guid LossId, Guid GainId)> CashRoundingAsync()
+    {
+        var loss = Account.Create("6900", "Cash rounding loss", AccountType.Expense, isPostingAccount: true);
+        var gain = Account.Create("4900", "Cash rounding gain", AccountType.Revenue, isPostingAccount: true);
+        var policy = RoundingPolicy.Create(RoundingRules.Default);
+        policy.SetCashRounding(0.05m);
+        var invoice = TestInvoices.Sales(
+            id => $"INV-{id:N}", _customerId, _fiscalPeriodId, new DateOnly(2026, 1, 17), _receivableAccountId,
+            (await _fixture.DbContext.Accounts.FirstAsync(a => a.Code == "4000")).Id, 10.02m);
+        invoice.MarkPosted(Guid.NewGuid());
+
+        _fixture.DbContext.Accounts.AddRange(loss, gain);
+        _fixture.DbContext.RoundingPolicies.Add(policy);
+        _fixture.DbContext.PostingRules.Add(PostingRule.Create(PostingRuleEvents.CashRoundingDifference, loss.Id, gain.Id, null));
+        _fixture.DbContext.SalesInvoices.Add(invoice);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        return (invoice.Id, loss.Id, gain.Id);
+    }
+
+    [Theory]
+    [InlineData(10.00, 0.02)]
+    [InlineData(10.05, -0.03)]
+    public async Task CashRounding_SettlesTheInvoiceInFull_AndBooksTheDifference(decimal cash, decimal rounding)
+    {
+        var (invoiceId, lossId, gainId) = await CashRoundingAsync();
+
+        var result = await CreateHandler().Handle(
+            new RecordCustomerPaymentCommand(_customerId, _fiscalPeriodId, new DateOnly(2026, 1, 20), _cashAccountId, null,
+                [new CustomerPaymentAllocationInput(invoiceId, cash)], ApplyCashRounding: true),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var invoice = await _fixture.DbContext.SalesInvoices.FirstAsync(i => i.Id == invoiceId);
+        Assert.Equal(SalesInvoiceStatus.Paid, invoice.Status);
+
+        var payment = await _fixture.DbContext.CustomerPayments.Include(p => p.Allocations).FirstAsync(p => p.Id == result.Value);
+        Assert.Equal(10.02m, Assert.Single(payment.Allocations).Amount);
+        Assert.Equal(rounding, payment.CashRoundingDifference);
+
+        var entry = await _fixture.DbContext.JournalEntries.Include(e => e.Lines).FirstAsync(e => e.Id == payment.JournalEntryId);
+        Assert.Equal(cash, entry.Lines.Single(l => l.AccountId == _cashAccountId).DebitAmount);
+        Assert.Equal(10.02m, entry.Lines.Single(l => l.AccountId == _receivableAccountId).CreditAmount);
+        Assert.Equal(Math.Max(rounding, 0m), entry.Lines.Where(l => l.AccountId == lossId).Sum(l => l.DebitAmount));
+        Assert.Equal(Math.Max(-rounding, 0m), entry.Lines.Where(l => l.AccountId == gainId).Sum(l => l.CreditAmount));
+    }
+
+    [Fact]
+    public async Task CashRounding_NotAsked_LeavesTheCentsOpen()
+    {
+        var (invoiceId, _, _) = await CashRoundingAsync();
+
+        var result = await CreateHandler().Handle(
+            new RecordCustomerPaymentCommand(_customerId, _fiscalPeriodId, new DateOnly(2026, 1, 20), _cashAccountId, null,
+                [new CustomerPaymentAllocationInput(invoiceId, 10.00m)]),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var invoice = await _fixture.DbContext.SalesInvoices.AsNoTracking().FirstAsync(i => i.Id == invoiceId);
+        Assert.Equal(SalesInvoiceStatus.PartiallyPaid, invoice.Status);
+        Assert.Equal(0.02m, invoice.Balance);
+    }
+
+    [Fact]
+    public async Task CashRounding_ADifferenceOfACoinOrMore_IsAPartPaymentNotRounding()
+    {
+        var (invoiceId, _, _) = await CashRoundingAsync();
+
+        var result = await CreateHandler().Handle(
+            new RecordCustomerPaymentCommand(_customerId, _fiscalPeriodId, new DateOnly(2026, 1, 20), _cashAccountId, null,
+                [new CustomerPaymentAllocationInput(invoiceId, 9.95m)], ApplyCashRounding: true),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var invoice = await _fixture.DbContext.SalesInvoices.AsNoTracking().FirstAsync(i => i.Id == invoiceId);
+        Assert.Equal(0.07m, invoice.Balance);
+    }
+
     [Fact]
     public async Task Handle_SingleAllocation_RecordsPaymentAndMarksInvoicePaid()
     {

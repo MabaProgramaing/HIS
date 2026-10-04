@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.Application.Features.Billing.Reports.Queries.GetAccountActivity;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetApAgingReport;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetApReconciliation;
 using GreenLand.Application.Features.Billing.Reports.Queries.GetArAgingReport;
@@ -38,9 +39,9 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     [HttpGet("trial-balance")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    public async Task<IActionResult> TrialBalance([FromQuery] Guid fiscalPeriodId, CancellationToken cancellationToken)
+    public async Task<IActionResult> TrialBalance([FromQuery] Guid fiscalPeriodId, [FromQuery] Guid? companyId, [FromQuery] string? reportingCurrencyCode, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new GetTrialBalanceQuery(fiscalPeriodId), cancellationToken);
+        var result = await sender.Send(new GetTrialBalanceQuery(fiscalPeriodId, companyId, reportingCurrencyCode), cancellationToken);
         return result.ToActionResult(this);
     }
 
@@ -49,9 +50,9 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     [HttpGet("balance-sheet")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    public async Task<IActionResult> BalanceSheet([FromQuery] Guid fiscalPeriodId, CancellationToken cancellationToken)
+    public async Task<IActionResult> BalanceSheet([FromQuery] Guid fiscalPeriodId, [FromQuery] Guid? companyId, [FromQuery] string? reportingCurrencyCode, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new GetBalanceSheetQuery(fiscalPeriodId), cancellationToken);
+        var result = await sender.Send(new GetBalanceSheetQuery(fiscalPeriodId, companyId, reportingCurrencyCode), cancellationToken);
         return result.ToActionResult(this);
     }
 
@@ -60,9 +61,9 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     [HttpGet("income-statement")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    public async Task<IActionResult> IncomeStatement([FromQuery] Guid fiscalPeriodId, CancellationToken cancellationToken)
+    public async Task<IActionResult> IncomeStatement([FromQuery] Guid fiscalPeriodId, [FromQuery] Guid? companyId, [FromQuery] string? reportingCurrencyCode, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new GetIncomeStatementQuery(fiscalPeriodId), cancellationToken);
+        var result = await sender.Send(new GetIncomeStatementQuery(fiscalPeriodId, companyId, reportingCurrencyCode), cancellationToken);
         return result.ToActionResult(this);
     }
 
@@ -72,9 +73,24 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     [HttpGet("cash-flow-statement")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    public async Task<IActionResult> CashFlowStatement([FromQuery] Guid fiscalPeriodId, CancellationToken cancellationToken)
+    public async Task<IActionResult> CashFlowStatement([FromQuery] Guid fiscalPeriodId, [FromQuery] Guid? companyId, [FromQuery] string? reportingCurrencyCode, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new GetCashFlowStatementQuery(fiscalPeriodId), cancellationToken);
+        var result = await sender.Send(new GetCashFlowStatementQuery(fiscalPeriodId, companyId, reportingCurrencyCode), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Spec §75/§151 drill-down: every Posted/Reversed Journal Entry line for one account within a
+    /// date range, each naming the source document that posted it (a Sales Invoice, a Customer Payment, ...)
+    /// when it did not originate as a hand-keyed journal entry -- the step between a financial statement's
+    /// account row and the document that caused it.</summary>
+    [HttpGet("account-activity")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> AccountActivity(
+        [FromQuery] Guid accountId, [FromQuery] DateOnly from, [FromQuery] DateOnly to,
+        [FromQuery] Guid? companyId, [FromQuery] Guid? branchId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetAccountActivityQuery(accountId, from, to, companyId, branchId), cancellationToken);
         return result.ToActionResult(this);
     }
 
@@ -82,18 +98,18 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     /// due as of the given date (defaults to today). A snapshot, not tied to a fiscal period.</summary>
     [HttpGet("ar-aging")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ArAging([FromQuery] DateOnly? asOfDate, CancellationToken cancellationToken)
+    public async Task<IActionResult> ArAging([FromQuery] DateOnly? asOfDate, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new GetArAgingReportQuery(asOfDate), cancellationToken);
+        var result = await sender.Send(new GetArAgingReportQuery(asOfDate, companyId), cancellationToken);
         return result.ToActionResult(this);
     }
 
     /// <summary>Mirrors <see cref="ArAging"/> for the AP side.</summary>
     [HttpGet("ap-aging")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ApAging([FromQuery] DateOnly? asOfDate, CancellationToken cancellationToken)
+    public async Task<IActionResult> ApAging([FromQuery] DateOnly? asOfDate, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new GetApAgingReportQuery(asOfDate), cancellationToken);
+        var result = await sender.Send(new GetApAgingReportQuery(asOfDate, companyId), cancellationToken);
         return result.ToActionResult(this);
     }
 
@@ -143,9 +159,9 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     [HttpGet("statement-of-changes-in-equity")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    public async Task<IActionResult> StatementOfChangesInEquity([FromQuery] Guid fiscalPeriodId, CancellationToken cancellationToken)
+    public async Task<IActionResult> StatementOfChangesInEquity([FromQuery] Guid fiscalPeriodId, [FromQuery] Guid? companyId, [FromQuery] string? reportingCurrencyCode, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new GetStatementOfChangesInEquityQuery(fiscalPeriodId), cancellationToken);
+        var result = await sender.Send(new GetStatementOfChangesInEquityQuery(fiscalPeriodId, companyId, reportingCurrencyCode), cancellationToken);
         return result.ToActionResult(this);
     }
 

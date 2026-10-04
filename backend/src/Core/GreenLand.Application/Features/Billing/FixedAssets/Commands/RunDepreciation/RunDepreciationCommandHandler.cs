@@ -77,8 +77,8 @@ public sealed class RunDepreciationCommandHandler(IApplicationDbContext dbContex
 
         try
         {
-            journalEntry.AddLine(JournalEntryLine.Create(asset.DepreciationExpenseAccountId, amount, 0m, baseCurrency.Code, 1m, amount, 0m));
-            journalEntry.AddLine(JournalEntryLine.Create(asset.AccumulatedDepreciationAccountId, 0m, amount, baseCurrency.Code, 1m, 0m, amount));
+            journalEntry.AddLine(JournalEntryLine.Create(asset.DepreciationExpenseAccountId, amount, 0m, baseCurrency.Code, 1m, amount, 0m, companyId: asset.CompanyId));
+            journalEntry.AddLine(JournalEntryLine.Create(asset.AccumulatedDepreciationAccountId, 0m, amount, baseCurrency.Code, 1m, 0m, amount, companyId: asset.CompanyId));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();

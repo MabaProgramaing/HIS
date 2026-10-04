@@ -1,5 +1,6 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Features.Billing.Companies;
 using GreenLand.Application.Features.Billing.PettyCash.Commands.CreatePettyCashFund;
 using GreenLand.Application.Features.Billing.PettyCash.Commands.SetPettyCashFundActive;
 using GreenLand.Application.Features.Billing.PettyCash.Queries.GetPettyCashFundBalance;
@@ -51,6 +52,16 @@ public sealed class PettyCashFundsController(ISender sender) : ControllerBase
         var result = await sender.Send(new SetPettyCashFundActiveCommand(id, request.IsActive), cancellationToken);
         return result.ToActionResult(this);
     }
+
+    /// <summary>Moves it to a group company, or out of any with null; later postings carry that company.</summary>
+    [HttpPut("{id:guid}/company")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> AssignCompany(Guid id, [FromBody] AssignCompanyRequest request, CancellationToken cancellationToken) =>
+        (await sender.Send(new AssignPettyCashFundCompanyCommand(id, request.CompanyId), cancellationToken)).ToActionResult(this);
+
+    public sealed record AssignCompanyRequest(Guid? CompanyId);
 
     public sealed record SetActiveRequest(bool IsActive);
 

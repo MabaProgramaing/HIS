@@ -1,3 +1,4 @@
+using GreenLand.Application.Features.Billing.Currencies;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Domain.Entities.Billing;
@@ -37,6 +38,31 @@ public sealed class RecordBankTransferCommandHandler(IApplicationDbContext dbCon
             return Result.Failure<Guid>(Error.Validation(
                 "BankTransfer.PeriodClosed", $"Fiscal period is {(fiscalPeriod is null ? "missing" : fiscalPeriod.Status.ToString())} and cannot accept new postings."));
 
+        if (fromAccount.CompanyId != toAccount.CompanyId)
+            return Result.Failure<Guid>(Error.Validation(
+                "BankTransfer.DifferentCompanies",
+                "The two bank accounts belong to different companies -- record it as an intercompany loan or settlement instead."));
+
+        // What left the source, in its currency, sets the transfer's base value; the destination receives it in its own
+        // currency -- the same amount between accounts of one currency, the stated amount between two.
+        var fromCurrency = await DocumentCurrencies.ResolveAsync(dbContext, fromAccount.CurrencyCode, request.ExchangeRate, request.TransactionDate, cancellationToken);
+
+        if (fromCurrency.IsFailure)
+            return Result.Failure<Guid>(fromCurrency.FirstError);
+
+        var sameCurrency = (fromAccount.CurrencyCode ?? baseCurrency.Code) == (toAccount.CurrencyCode ?? baseCurrency.Code);
+
+        if (!sameCurrency && request.ToAmount is not > 0)
+            return Result.Failure<Guid>(Error.Validation(
+                "BankTransfer.ToAmountRequired", "The accounts hold different currencies -- give the amount that arrived in the destination account's currency."));
+
+        var toAmount = sameCurrency ? request.Amount : request.ToAmount!.Value;
+        // Into a base-currency account, what arrived is the base value itself; otherwise what left, converted.
+        var baseAmount = !sameCurrency && toAccount.CurrencyCode is null ? toAmount : fromCurrency.Value.ToBase(request.Amount);
+        var toCode = toAccount.CurrencyCode ?? baseCurrency.Code;
+        var toRate = toAccount.CurrencyCode is null ? 1m : Math.Round(baseAmount / toAmount, 8, MidpointRounding.AwayFromZero);
+        var fromRate = fromAccount.CurrencyCode is null ? 1m : Math.Round(baseAmount / request.Amount, 8, MidpointRounding.AwayFromZero);
+
         var journalEntry = JournalEntry.Create(
             id => $"JE-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
             request.FiscalPeriodId,
@@ -50,8 +76,9 @@ public sealed class RecordBankTransferCommandHandler(IApplicationDbContext dbCon
 
         try
         {
-            journalEntry.AddLine(JournalEntryLine.Create(toAccount.GlAccountId, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m));
-            journalEntry.AddLine(JournalEntryLine.Create(fromAccount.GlAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount));
+            journalEntry.AddLine(JournalEntryLine.Create(toAccount.GlAccountId, toAmount, 0m, toCode, toRate, baseAmount, 0m, companyId: fromAccount.CompanyId));
+            journalEntry.AddLine(JournalEntryLine.Create(
+                fromAccount.GlAccountId, 0m, request.Amount, fromCurrency.Value.Currency.Code, fromRate, 0m, baseAmount, companyId: fromAccount.CompanyId));
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();
@@ -64,7 +91,7 @@ public sealed class RecordBankTransferCommandHandler(IApplicationDbContext dbCon
 
             inbound = BankTransaction.Create(
                 id => $"BTX-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
-                request.ToBankAccountId, BankTransactionType.TransferIn, request.Amount, request.TransactionDate,
+                request.ToBankAccountId, BankTransactionType.TransferIn, toAmount, request.TransactionDate,
                 fromAccount.GlAccountId, journalEntry.Id, request.Description ?? request.ReferenceNumber);
         }
         catch (InvalidOperationException ex)

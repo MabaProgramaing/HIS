@@ -61,6 +61,19 @@ export interface SalesInvoice {
   discountRuleSetCode: string | null;
   headerDiscountType: InvoiceDiscountType | null;
   headerDiscountValue: number;
+  /** The transaction currency every amount above is in (spec §44); null means the base currency. */
+  currencyCode: string | null;
+  /** Base-currency units per unit of currencyCode, fixed when the invoice was drafted. */
+  exchangeRate: number;
+  exchangeRateDate: string | null;
+  exchangeRateSource: 'Manual' | 'Api' | null;
+  /** What the invoice was booked at in the base currency; null until it posts. */
+  baseAmount: number | null;
+  /** The open balance at the invoice's own rate, in the base currency; null until it posts. */
+  baseBalance: number | null;
+  /** The group company whose books the invoice belongs to; null in a single-company setup. */
+  companyId: string | null;
+  branchId?: string | null;
 }
 
 export interface CreateSalesInvoiceRequest extends InvoiceDiscountRequest {
@@ -76,6 +89,14 @@ export interface CreateSalesInvoiceRequest extends InvoiceDiscountRequest {
   lines: SalesInvoiceLineRequest[];
   /** The contract the invoice is raised under; makes that contract's discounts apply. */
   contractId: string | null;
+  /** Null uses the party's currency, else the base currency. */
+  currencyCode: string | null;
+  /** A rate entered by hand; null takes the recorded rate effective on the invoice date. */
+  exchangeRate: number | null;
+  /** The group company whose books the invoice belongs to; null in a single-company setup. */
+  companyId: string | null;
+  /** The branch the invoice is raised at; its journal lines carry it. */
+  branchId?: string | null;
 }
 
 export interface IssueCustomerCreditNoteRequest {

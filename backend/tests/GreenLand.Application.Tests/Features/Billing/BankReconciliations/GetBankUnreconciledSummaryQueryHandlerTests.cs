@@ -53,7 +53,9 @@ public class GetBankUnreconciledSummaryQueryHandlerTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
     }
 
-    private GetBankUnreconciledSummaryQueryHandler CreateHandler() => new(_fixture.DbContext);
+    private readonly FakeCurrentUserService _user = new();
+
+    private GetBankUnreconciledSummaryQueryHandler CreateHandler() => new(_fixture.DbContext, _user);
 
     [Fact]
     public async Task Handle_OnlyCountsTransactionsNeverMatchedToAnyStatementLine()
@@ -67,6 +69,21 @@ public class GetBankUnreconciledSummaryQueryHandlerTests : IDisposable
         Assert.Equal(200m, account.UnmatchedAmount); // +300 deposit, -100 withdrawal
         Assert.Equal(2, result.Value.TotalUnmatchedTransactionCount);
         Assert.Equal(200m, result.Value.TotalUnmatchedAmount);
+    }
+
+    [Fact]
+    public async Task Handle_WithoutViewBankBalance_WithholdsAmountsButKeepsCounts()
+    {
+        _user.GrantedPermissions = ["billing:bank-reconciliations:read"];
+
+        var result = await CreateHandler().Handle(new GetBankUnreconciledSummaryQuery(), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var account = Assert.Single(result.Value.Accounts);
+        Assert.Equal(2, account.UnmatchedTransactionCount);
+        Assert.Null(account.UnmatchedAmount);
+        Assert.Equal(2, result.Value.TotalUnmatchedTransactionCount);
+        Assert.Null(result.Value.TotalUnmatchedAmount);
     }
 
     public void Dispose() => _fixture.Dispose();

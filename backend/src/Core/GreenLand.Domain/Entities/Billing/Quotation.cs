@@ -17,6 +17,9 @@ public enum QuotationStatus
     Superseded = 6,
     Converted = 7,
     Cancelled = 8,
+
+    /// <summary>Sent for internal approval (spec §55) before it may go to the customer; only while an approval
+    /// workflow is published -- without one a quotation is sent straight away.</summary>
     PendingApproval = 9,
 }
 
@@ -133,26 +136,24 @@ public sealed class Quotation : PricedSalesDocument
 
         Status = QuotationStatus.Sent;
         SentAt = sentAt;
-
-        AddDomainEvent(new QuotationSentDomainEvent(Id, Number, Revision, CustomerId, Total));
+        AddDomainEvent(new Events.Billing.QuotationSentDomainEvent(Id, Number, Revision, CustomerId, Total));
     }
 
-    /// <summary>Holds a just-sent quotation back until the approval workflow decides -- it has not reached the
-    /// customer yet.</summary>
+    /// <summary>Holds a just-sent quotation back until the approval workflow decides; it is not with the customer yet.</summary>
     public void HoldForApproval()
     {
         if (Status != QuotationStatus.Sent)
-            throw new InvalidOperationException($"Only a quotation being sent can wait for approval (current: {Status}).");
+            throw new InvalidOperationException($"Only a just-sent quotation can be held for approval (current: {Status}).");
 
         Status = QuotationStatus.PendingApproval;
         SentAt = null;
     }
 
-    /// <summary>The approval workflow approved the quotation: it goes to the customer now.</summary>
-    public void ApproveSend(DateTimeOffset sentAt)
+    /// <summary>The workflow approved it: it goes to the customer now.</summary>
+    public void ReleaseApproved(DateTimeOffset sentAt)
     {
         if (Status != QuotationStatus.PendingApproval)
-            throw new InvalidOperationException($"Only a quotation awaiting approval can be approved (current: {Status}).");
+            throw new InvalidOperationException($"Only a quotation awaiting approval can be released (current: {Status}).");
 
         Status = QuotationStatus.Sent;
         SentAt = sentAt;
@@ -197,6 +198,8 @@ public sealed class Quotation : PricedSalesDocument
     {
         if (Status is not (QuotationStatus.Draft or QuotationStatus.Sent or QuotationStatus.PendingApproval))
             throw new InvalidOperationException($"Only a Draft, Sent or pending quotation can be cancelled (current: {Status}).");
+        if (Status is not (QuotationStatus.Draft or QuotationStatus.Sent or QuotationStatus.PendingApproval))
+            throw new InvalidOperationException($"Only a Draft, Sent or pending quotation can be cancelled (current: {Status}).");
 
         Status = QuotationStatus.Cancelled;
         ClosedAt = cancelledAt;
@@ -210,13 +213,15 @@ public sealed class Quotation : PricedSalesDocument
     /// </summary>
     public Quotation Revise(DateOnly quotationDate, DateOnly validUntil)
     {
-        if (Status is not (QuotationStatus.Draft or QuotationStatus.Sent or QuotationStatus.Rejected or QuotationStatus.Expired))
+        if (Status is not (QuotationStatus.Draft or QuotationStatus.Sent or QuotationStatus.PendingApproval or QuotationStatus.Rejected or QuotationStatus.Expired))
             throw new InvalidOperationException($"A {Status} quotation cannot be revised.");
 
         var next = New(CustomerId, quotationDate, validUntil, Description, ContractId, SalespersonId);
         next.Number = Number;
         next.Revision = Revision + 1;
         next.PreviousRevisionId = Id;
+        next.AssignCompany(CompanyId);
+        next.SetCurrency(CurrencyCode, ExchangeRate);
 
         Status = QuotationStatus.Superseded;
 

@@ -1,4 +1,5 @@
 using GreenLand.Application.Features.Billing.LandedCosts;
+using GreenLand.Application.Features.Billing.PurchaseInvoices.Commands.CancelPurchaseInvoice;
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Application.Features.Inventory.GoodsReceipts.Commands.CreateGoodsReceipt;
 using GreenLand.Application.Features.Inventory.GoodsReceipts.Commands.VoidGoodsReceipt;
@@ -162,6 +163,138 @@ public class LandedCostHandlerTests : IDisposable
 
     private PostLandedCostAllocationCommandHandler PostHandler() =>
         new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, _dateTimeProvider);
+
+    private ReverseLandedCostAllocationCommandHandler ReverseHandler() =>
+        new(_fixture.UnitOfWork, _fixture.DbContext, _fixture.ConcurrencyLock, _dateTimeProvider);
+
+    private async Task<Guid> PostedShipmentAsync()
+    {
+        ConfigurePostingRule();
+        var (lineA, lineB) = await ReceiveAsync();
+        var id = await CreateDraftAsync(Lines(lineA, lineB), ShipmentCharges());
+        var posted = await PostHandler().Handle(new PostLandedCostAllocationCommand(id), CancellationToken.None);
+        Assert.True(posted.IsSuccess, posted.IsFailure ? posted.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+        return id;
+    }
+
+    [Fact]
+    public async Task Reverse_TakesTheLandedCostBackOutOfEveryBatch_AndReleasesTheAccruals()
+    {
+        var id = await PostedShipmentAsync();
+
+        var result = await ReverseHandler().Handle(new ReverseLandedCostAllocationCommand(id, AllocationDate), CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        Assert.All(await _fixture.DbContext.GoodsReceiptLines.ToListAsync(), l => Assert.Equal(0m, l.LandedCostPerUnit));
+        Assert.All(await _fixture.DbContext.InventoryCostLayers.ToListAsync(), l => Assert.Equal(5m, l.UnitCost));
+        var stateA = await _fixture.DbContext.ItemCostStates.SingleAsync(s => s.ItemId == _itemA);
+        var stateB = await _fixture.DbContext.ItemCostStates.SingleAsync(s => s.ItemId == _itemB);
+        Assert.Equal(50m, stateA.TotalValue);
+        Assert.Equal(150m, stateB.TotalValue);
+
+        var allocation = await _fixture.DbContext.LandedCostAllocations.SingleAsync(a => a.Id == id);
+        Assert.Equal(LandedCostAllocationStatus.Reversed, allocation.Status);
+
+        var entry = await _fixture.DbContext.JournalEntries.Include(e => e.Lines).SingleAsync(e => e.Id == allocation.ReversalJournalEntryId);
+        decimal Debit(Guid account) => entry.Lines.Where(l => l.AccountId == account).Sum(l => l.DebitAmount);
+        decimal Credit(Guid account) => entry.Lines.Where(l => l.AccountId == account).Sum(l => l.CreditAmount);
+        Assert.Equal(40m, Debit(_grniAccountId));
+        Assert.Equal(115m, Debit(_accrualAccountId));
+        Assert.Equal(140m, Credit(_inventoryAccountId));
+        Assert.Equal(15m, Credit(_expenseAccountId));
+    }
+
+    [Fact]
+    public async Task Reverse_AfterSomeOfTheBatchWasIssued_CreditsTheIssuedShareToConsumption()
+    {
+        var (lineA, _) = await ReceiveAsync();
+        LandedCostChargeInput[] freight =
+        [
+            new(LandedCostChargeType.Shipping, LandedCostTreatment.InventoryCost, LandedCostAllocationBasis.Quantity, LandedCostPayee.GoodsSupplier, 20m),
+        ];
+        var id = await CreateDraftAsync([new(lineA)], freight);
+        Assert.True((await PostHandler().Handle(new PostLandedCostAllocationCommand(id), CancellationToken.None)).IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        // 6 of the 10 leave at the landed 7 a unit; 4 stay.
+        var issue = InventoryTransaction.Create(InventoryTransactionType.Issue, _itemA, _warehouseId, 6m, stockStatus: StockStatus.PendingInspection);
+        _fixture.DbContext.InventoryTransactions.Add(issue);
+        await StockBalanceProjector.ApplyAsync(_fixture.DbContext, issue, CancellationToken.None);
+        await InventoryCostProjector.ApplyAsync(_fixture.DbContext, issue, CancellationToken.None);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await ReverseHandler().Handle(new ReverseLandedCostAllocationCommand(id, AllocationDate), CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var state = await _fixture.DbContext.ItemCostStates.SingleAsync(s => s.ItemId == _itemA);
+        Assert.Equal(20m, state.TotalValue); // the 4 left, back at the supplier's 5
+
+        var allocation = await _fixture.DbContext.LandedCostAllocations.SingleAsync(a => a.Id == id);
+        var entry = await _fixture.DbContext.JournalEntries.Include(e => e.Lines).SingleAsync(e => e.Id == allocation.ReversalJournalEntryId);
+        Assert.Equal(8m, entry.Lines.Where(l => l.AccountId == _inventoryAccountId).Sum(l => l.CreditAmount));
+        Assert.Equal(12m, entry.Lines.Where(l => l.AccountId == _consumptionAccountId).Sum(l => l.CreditAmount));
+        Assert.Equal(20m, entry.Lines.Where(l => l.AccountId == _grniAccountId).Sum(l => l.DebitAmount));
+    }
+
+    [Fact]
+    public async Task ThirdPartyInvoice_IsFoundAndLinkedToTheAccrual_AndHoldsOffReversalUntilCancelled()
+    {
+        var id = await PostedShipmentAsync();
+        var periodId = (await _fixture.DbContext.FiscalPeriods.AsNoTracking().FirstAsync()).Id;
+
+        // The broker bills duty 100 and the fee 15: 115 before tax, the two charges it owes.
+        var invoice = TestDoubles.TestInvoices.Purchase(_ => "PINV-FWD", _forwarderId, periodId, AllocationDate, _grniAccountId, _expenseAccountId, 115m);
+        _fixture.DbContext.PurchaseInvoices.Add(invoice);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var linked = await new LinkPurchaseInvoiceToLandedCostCommandHandler(_fixture.DbContext, _fixture.UnitOfWork)
+            .Handle(new LinkPurchaseInvoiceToLandedCostCommand(invoice.Id), CancellationToken.None);
+
+        Assert.True(linked.IsSuccess, linked.IsFailure ? linked.FirstError.Message : null);
+        Assert.Equal(id, linked.Value);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var stored = await _fixture.DbContext.PurchaseInvoices.Include(i => i.Lines).SingleAsync(i => i.Id == invoice.Id);
+        Assert.Equal(id, stored.LandedCostAllocationId);
+        Assert.All(stored.Lines, l => Assert.Equal(_accrualAccountId, l.ExpenseAccountId));
+        var charges = await _fixture.DbContext.LandedCostAllocations.Include(a => a.Charges).SelectMany(a => a.Charges).ToListAsync();
+        Assert.Equal(2, charges.Count(c => c.PurchaseInvoiceId == invoice.Id));
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var refused = await ReverseHandler().Handle(new ReverseLandedCostAllocationCommand(id, AllocationDate), CancellationToken.None);
+        Assert.Equal("LandedCost.InvoiceLinked", refused.FirstError.Code);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        Assert.True((await new CancelPurchaseInvoiceCommandHandler(_fixture.UnitOfWork, _fixture.DbContext)
+            .Handle(new CancelPurchaseInvoiceCommand(invoice.Id), CancellationToken.None)).IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var reversed = await ReverseHandler().Handle(new ReverseLandedCostAllocationCommand(id, AllocationDate), CancellationToken.None);
+        Assert.True(reversed.IsSuccess, reversed.IsFailure ? reversed.FirstError.Message : null);
+    }
+
+    [Fact]
+    public async Task ThirdPartyInvoice_ThatMatchesNoLandedCost_IsNotLinked()
+    {
+        await PostedShipmentAsync();
+        var periodId = (await _fixture.DbContext.FiscalPeriods.AsNoTracking().FirstAsync()).Id;
+        var invoice = TestDoubles.TestInvoices.Purchase(_ => "PINV-FWD", _forwarderId, periodId, AllocationDate, _grniAccountId, _expenseAccountId, 90m);
+        _fixture.DbContext.PurchaseInvoices.Add(invoice);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var linked = await new LinkPurchaseInvoiceToLandedCostCommandHandler(_fixture.DbContext, _fixture.UnitOfWork)
+            .Handle(new LinkPurchaseInvoiceToLandedCostCommand(invoice.Id), CancellationToken.None);
+
+        Assert.Equal("PurchaseInvoice.LandedCostNotFound", linked.FirstError.Code);
+    }
 
     [Fact]
     public async Task Preview_ShowsEachLinesShareAndLandedUnitCost_WithoutSavingAnything()

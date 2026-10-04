@@ -162,18 +162,12 @@ public sealed class InventoryCostToJournalHandler(
 
         var description = $"Inventory {Describe(movement)}: item {movement.ItemId}";
 
-        // PostSystemJournalEntryCommand, not CreateJournalEntryCommand, and this is the whole of HIS-182.
-        // The in-process publisher re-raises the event inside the triggering request's scope, so the command
-        // sent from here runs AS WHOEVER MOVED THE STOCK -- and the permission-gated one demands
-        // "billing:journal-entries:write", which no seeded role holds. A storekeeper's costed movement was
-        // refused at the ledger door and recorded as a rejected posting. The re-drive could not recover it
-        // either: the dispatcher is a BackgroundService with no HttpContext, so authorization refused every
-        // retry as unauthenticated, forever.
-        //
-        // No drafter is recorded on purpose: nobody drafted this entry, and JournalEntry's own doc
-        // comment says null is the right answer for a system-derived one. Recording the storekeeper as the
-        // maker would be worse than recording nobody, because maker-checker would then be comparing an
-        // approver against a person who never made a decision.
+        // Stock is on the books of the company that owns its warehouse (spec §47), if one does.
+        var companyId = await dbContext.WarehouseCompanies.AsNoTracking()
+            .Where(w => w.WarehouseId == movement.WarehouseId)
+            .Select(w => (Guid?)w.CompanyId)
+            .FirstOrDefaultAsync(cancellationToken);
+
         var result = await sender.Send(
             new PostSystemJournalEntryCommand(
                 period.Id,
@@ -183,9 +177,9 @@ public sealed class InventoryCostToJournalHandler(
                 message.EventId,
                 [
                     new CreateJournalEntryLineInput(
-                        accounts.Value.DebitAccountId, amount, 0m, currencyCode, description),
+                        accounts.Value.DebitAccountId, amount, 0m, currencyCode, description, CompanyId: companyId),
                     new CreateJournalEntryLineInput(
-                        accounts.Value.CreditAccountId, 0m, amount, currencyCode, description),
+                        accounts.Value.CreditAccountId, 0m, amount, currencyCode, description, CompanyId: companyId),
                 ]),
             cancellationToken);
 
@@ -284,10 +278,9 @@ public sealed class InventoryCostToJournalHandler(
 
                 if (movement.ReasonCode == InventoryReasonCodes.SalesDelivery)
                 {
-                    // Goods sold to a customer: Dr Cost of Goods Sold / Cr Inventory (spec §26).
-                    var costOfSales = await CostOfSalesAccountAsync(facilityId, cancellationToken);
-
-                    return costOfSales is null ? null : (costOfSales.Value, asset.Value);
+                    // Goods sold to a customer: cost of goods sold where finance has mapped one.
+                    var cogs = await CostOfSalesAccountAsync(facilityId, cancellationToken);
+                    return cogs is null ? null : (cogs.Value, asset.Value);
                 }
 
                 var purpose = movement.TransactionType switch
@@ -304,13 +297,12 @@ public sealed class InventoryCostToJournalHandler(
 
             case InventoryCostDirection.Absorbed:
             {
-                // Goods a customer sent back (or a voided delivery) come back at the cost they shipped at,
-                // taking that cost back out of the cost of sales the delivery charged it to.
+                // Goods back from a customer, at the cost they left at: the cost of goods sold their
+                // delivery posted is taken back.
                 if (movement.ReasonCode is InventoryReasonCodes.SalesReturn or InventoryReasonCodes.SalesDeliveryVoid)
                 {
-                    var costOfSales = await CostOfSalesAccountAsync(facilityId, cancellationToken);
-
-                    return costOfSales is null ? null : (asset.Value, costOfSales.Value);
+                    var cogs = await CostOfSalesAccountAsync(facilityId, cancellationToken);
+                    return cogs is null ? null : (asset.Value, cogs.Value);
                 }
 
                 // Mostly the receiving leg of an internal move, where the general ledger has nothing
@@ -329,6 +321,11 @@ public sealed class InventoryCostToJournalHandler(
         }
     }
 
+    /// <summary>Cost of goods sold when finance has mapped it, else the consumption expense deliveries always went to.</summary>
+    private async Task<Guid?> CostOfSalesAccountAsync(Guid? facilityId, CancellationToken cancellationToken) =>
+        await AccountForAsync(InventoryPostingPurpose.CostOfGoodsSold, facilityId, cancellationToken)
+        ?? await AccountForAsync(InventoryPostingPurpose.ConsumptionExpense, facilityId, cancellationToken);
+
     /// <summary>What the movement was, in words a ledger reader can use -- "issued" alone would
     /// describe a receipt void or a write-off just as well as consumption.</summary>
     private static string Describe(Movement movement) => movement.Direction switch
@@ -339,18 +336,12 @@ public sealed class InventoryCostToJournalHandler(
         InventoryCostDirection.Issued when movement.TransactionType == InventoryTransactionType.DisposalOut => "written off",
         InventoryCostDirection.Issued when movement.TransactionType == InventoryTransactionType.NegativeAdjustment => "count loss",
         InventoryCostDirection.Issued when movement.ReasonCode == InventoryReasonCodes.SalesDelivery => "sold",
-        InventoryCostDirection.Issued => "issued",
-        InventoryCostDirection.Absorbed when movement.TransactionType == InventoryTransactionType.PositiveAdjustment => "count gain",
         InventoryCostDirection.Absorbed when movement.ReasonCode == InventoryReasonCodes.SalesReturn => "returned by customer",
         InventoryCostDirection.Absorbed when movement.ReasonCode == InventoryReasonCodes.SalesDeliveryVoid => "delivery voided",
+        InventoryCostDirection.Issued => "issued",
+        InventoryCostDirection.Absorbed when movement.TransactionType == InventoryTransactionType.PositiveAdjustment => "count gain",
         _ => movement.Direction.ToString().ToLowerInvariant(),
     };
-
-    /// <summary>The Cost of Goods Sold account where one is mapped, otherwise Consumption Expense -- so a chart with no
-    /// COGS mapping keeps booking deliveries exactly as it did before the purpose existed.</summary>
-    private async Task<Guid?> CostOfSalesAccountAsync(Guid? facilityId, CancellationToken cancellationToken) =>
-        await AccountForAsync(InventoryPostingPurpose.CostOfGoodsSold, facilityId, cancellationToken)
-        ?? await AccountForAsync(InventoryPostingPurpose.ConsumptionExpense, facilityId, cancellationToken);
 
     /// <summary>A facility mapping wins over the central fallback, which is the row with no facility.</summary>
     private async Task<Guid?> AccountForAsync(

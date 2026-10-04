@@ -578,6 +578,10 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<Company> Companies => Set<Company>();
 
+    public DbSet<WarehouseCompany> WarehouseCompanies => Set<WarehouseCompany>();
+
+    public DbSet<BillingDataScope> BillingDataScopes => Set<BillingDataScope>();
+
     public DbSet<Branch> Branches => Set<Branch>();
 
     public DbSet<Department> Departments => Set<Department>();
@@ -775,13 +779,28 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<CreditLimitApproval> CreditLimitApprovals => Set<CreditLimitApproval>();
 
+    public DbSet<SalesControlPolicy> SalesControlPolicies => Set<SalesControlPolicy>();
+
+    public DbSet<ItemSalesControl> ItemSalesControls => Set<ItemSalesControl>();
+
+    public DbSet<SalesControlApproval> SalesControlApprovals => Set<SalesControlApproval>();
+
+
     public DbSet<RoundingPolicy> RoundingPolicies => Set<RoundingPolicy>();
 
     public DbSet<RecurringJournalTemplate> RecurringJournalTemplates => Set<RecurringJournalTemplate>();
 
+    public DbSet<IntercompanyTransaction> IntercompanyTransactions => Set<IntercompanyTransaction>();
+
     public DbSet<RecurringJournalTemplateLine> RecurringJournalTemplateLines => Set<RecurringJournalTemplateLine>();
 
     public DbSet<RecurringJournalRun> RecurringJournalRuns => Set<RecurringJournalRun>();
+
+    public DbSet<RecurringSalesInvoice> RecurringSalesInvoices => Set<RecurringSalesInvoice>();
+
+    public DbSet<RecurringSalesInvoiceLine> RecurringSalesInvoiceLines => Set<RecurringSalesInvoiceLine>();
+
+    public DbSet<RecurringSalesInvoiceRun> RecurringSalesInvoiceRuns => Set<RecurringSalesInvoiceRun>();
 
     public DbSet<LandedCostAllocation> LandedCostAllocations => Set<LandedCostAllocation>();
 

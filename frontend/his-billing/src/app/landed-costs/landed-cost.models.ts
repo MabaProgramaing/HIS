@@ -1,5 +1,5 @@
 export type LandedCostAllocationBasis = 'Quantity' | 'Weight' | 'Value' | 'Volume' | 'Custom';
-export type LandedCostAllocationStatus = 'Draft' | 'Posted' | 'Cancelled';
+export type LandedCostAllocationStatus = 'Draft' | 'Posted' | 'Cancelled' | 'Reversed';
 export type LandedCostChargeType = 'Shipping' | 'Customs' | 'Insurance' | 'HandlingFee' | 'ServiceFee';
 export type LandedCostPayee = 'GoodsSupplier' | 'ThirdParty';
 export type LandedCostTreatment = 'InventoryCost' | 'Expense';
@@ -134,4 +134,6 @@ export interface LandedCostDraftRequest {
   description: string | null;
   receiptLines: LandedCostReceiptLineInput[];
   charges: LandedCostChargeInput[];
+  /** The group company it belongs to; null in a single-company setup. */
+  companyId: string | null;
 }

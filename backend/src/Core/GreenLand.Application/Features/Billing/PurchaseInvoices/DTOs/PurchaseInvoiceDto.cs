@@ -24,6 +24,9 @@ public sealed record PurchaseInvoiceLineDto(
     InvoiceLineDiscountDto Discount);
 
 /// <param name="Amount">The grand total: <paramref name="Subtotal"/> - <paramref name="DiscountTotal"/> + <paramref name="TaxTotal"/>.</param>
+/// <param name="CurrencyCode">The transaction currency every amount is in (spec §44); null means the base currency.</param>
+/// <param name="BaseAmount">What the invoice was booked at in the base currency; null until it posts.</param>
+/// <param name="BaseBalance">The open balance at the invoice's own rate, in the base currency; null until it posts.</param>
 public sealed record PurchaseInvoiceDto(
     Guid Id,
     string Number,
@@ -57,4 +60,13 @@ public sealed record PurchaseInvoiceDto(
     Guid? DiscountRuleSetId,
     string? DiscountRuleSetCode,
     InvoiceDiscountType? HeaderDiscountType,
-    decimal HeaderDiscountValue);
+    decimal HeaderDiscountValue,
+    string? CurrencyCode = null,
+    decimal ExchangeRate = 1m,
+    DateOnly? ExchangeRateDate = null,
+    ExchangeRateSource? ExchangeRateSource = null,
+    decimal? BaseAmount = null,
+    decimal? BaseBalance = null,
+    Guid? CompanyId = null,
+    Guid? LandedCostAllocationId = null,
+    Guid? BranchId = null);

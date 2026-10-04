@@ -20,7 +20,8 @@ public sealed record CreateJournalEntryLineInput(
     Guid? SalesChannelId = null,
     Guid? RegionId = null,
     Guid? ContractId = null,
-    Guid? CustomDimensionId = null);
+    Guid? CustomDimensionId = null,
+    Guid? IntercompanyPartnerId = null);
 
 /// <param name="SourceType">What produced this entry, e.g. <c>"inventory"</c> — optional, and null for a
 /// hand-written entry. <c>JournalEntry</c> has carried <c>SourceType</c>/<c>SourceId</c> all along and

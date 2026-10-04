@@ -1,3 +1,4 @@
+using GreenLand.Application.Features.Billing.Currencies;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Domain.Entities.Billing;
@@ -42,6 +43,29 @@ public sealed class RefundCustomerCreditCommandHandler(IApplicationDbContext dbC
         if (baseCurrency is null)
             return Result.Failure<Guid>(Error.Validation("CustomerRefund.NoBaseCurrency", "No base currency is configured yet."));
 
+        // The cash goes back in the advance's currency at today's rate; the advance clears at the rate it came in at.
+        var currency = await DocumentCurrencies.ResolveAsync(
+            dbContext, payment.CurrencyCode, request.ExchangeRate, request.EntryDate, cancellationToken, ExchangeRateType.Buying);
+
+        if (currency.IsFailure)
+            return Result.Failure<Guid>(currency.FirstError);
+
+        var money = currency.Value;
+        var cashBase = money.ToBase(request.Amount);
+        var advanceBase = payment.CurrencyCode is null ? request.Amount : money.RoundBase(request.Amount * payment.ExchangeRate);
+        var gain = advanceBase - cashBase;
+        (Guid LossAccountId, Guid GainAccountId) exchangeAccounts = default;
+
+        if (gain != 0)
+        {
+            var accounts = await DocumentCurrencies.ExchangeDifferenceAccountsAsync(dbContext, cancellationToken);
+
+            if (accounts.IsFailure)
+                return Result.Failure<Guid>(accounts.FirstError);
+
+            exchangeAccounts = accounts.Value;
+        }
+
         var fiscalPeriod = await dbContext.FiscalPeriods.AsNoTracking().FirstOrDefaultAsync(p => p.Id == request.FiscalPeriodId, cancellationToken);
 
         if (fiscalPeriod is null || !fiscalPeriod.CanAcceptPostings)
@@ -58,8 +82,9 @@ public sealed class RefundCustomerCreditCommandHandler(IApplicationDbContext dbC
 
         try
         {
-            journalEntry.AddLine(JournalEntryLine.Create(payment.AdvanceAccountId.Value, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m));
-            journalEntry.AddLine(JournalEntryLine.Create(request.CashAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount));
+            journalEntry.AddLine(JournalEntryLine.Create(payment.AdvanceAccountId.Value, request.Amount, 0m, money.Currency.Code, payment.ExchangeRate, advanceBase, 0m, companyId: payment.CompanyId, branchId: payment.BranchId));
+            journalEntry.AddLine(JournalEntryLine.Create(request.CashAccountId, 0m, request.Amount, money.Currency.Code, money.Currency.Rate, 0m, cashBase, companyId: payment.CompanyId, branchId: payment.BranchId));
+            DocumentCurrencies.AddExchangeDifference(journalEntry, gain, exchangeAccounts, baseCurrency.Code, payment.CompanyId, payment.BranchId);
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();

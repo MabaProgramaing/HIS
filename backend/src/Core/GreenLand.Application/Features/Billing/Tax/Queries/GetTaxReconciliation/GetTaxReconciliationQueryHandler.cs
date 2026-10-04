@@ -42,9 +42,11 @@ public sealed class GetTaxReconciliationQueryHandler(IApplicationDbContext dbCon
             .Where(l => accountIds.Contains(l.AccountId) && postedOrReversedEntryIds.Contains(l.JournalEntryId))
             .ToListAsync(cancellationToken);
 
+        // Base currency on both sides: tax transactions record base-currency tax, and a foreign-currency invoice's tax line
+        // carries its own currency's amount alongside the base equivalent.
         var glByAccount = allLinesForTheseAccounts
             .GroupBy(l => l.AccountId)
-            .ToDictionary(g => g.Key, g => g.Sum(l => l.DebitAmount) - g.Sum(l => l.CreditAmount));
+            .ToDictionary(g => g.Key, g => g.Sum(l => l.BaseCurrencyDebitAmount) - g.Sum(l => l.BaseCurrencyCreditAmount));
 
         var accountsById = await dbContext.Accounts.AsNoTracking()
             .Where(a => accountIds.Contains(a.Id))

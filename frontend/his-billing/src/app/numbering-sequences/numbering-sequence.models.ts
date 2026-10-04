@@ -1,4 +1,4 @@
-export type NumberingDocumentType = 'SalesInvoice' | 'PurchaseInvoice' | 'Quotation' | 'SalesOrder' | 'DeliveryNote';
+export type NumberingDocumentType = 'SalesInvoice' | 'PurchaseInvoice' | 'Quotation' | 'SalesOrder' | 'DeliveryNote' | 'SalesReturn';
 
 export interface NumberingSequence {
   id: string;

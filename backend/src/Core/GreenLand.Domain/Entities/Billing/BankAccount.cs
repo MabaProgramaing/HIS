@@ -10,6 +10,9 @@ namespace GreenLand.Domain.Entities.Billing;
 /// own posting-account check follows.</summary>
 public sealed class BankAccount : AuditableEntity
 {
+    /// <summary>The group company this bank account belongs to (spec §47); null in a single-company setup. Deposits, withdrawals, transfers and cheques through it post to this company's books.</summary>
+    public Guid? CompanyId { get; private set; }
+
     public string Code { get; private set; } = null!;
 
     public string Name { get; private set; } = null!;
@@ -24,11 +27,18 @@ public sealed class BankAccount : AuditableEntity
 
     public Guid GlAccountId { get; private set; }
 
+    /// <summary>The currency the account is held in (spec §44); null for the base currency. Its deposits, withdrawals and
+    /// transfers are in this currency and convert to the base currency at the rate of their day.</summary>
+    public string? CurrencyCode { get; private set; }
+
     public bool IsActive { get; private set; } = true;
 
     private BankAccount()
     {
     }
+
+    public void SetCurrency(string? currencyCode) =>
+        CurrencyCode = string.IsNullOrWhiteSpace(currencyCode) ? null : currencyCode.Trim().ToUpperInvariant();
 
     public static BankAccount Create(
         string code, string name, string bankName, string accountNumber, Guid glAccountId, string? iban = null, string? swift = null)
@@ -63,4 +73,13 @@ public sealed class BankAccount : AuditableEntity
     public void Deactivate() => IsActive = false;
 
     public void Reactivate() => IsActive = true;
+
+    /// <summary>Which group company the bank account belongs to, or none.</summary>
+    public void AssignCompany(Guid? companyId)
+    {
+        if (companyId == Guid.Empty)
+            throw new ArgumentException("Company cannot be an empty id.", nameof(companyId));
+
+        CompanyId = companyId;
+    }
 }

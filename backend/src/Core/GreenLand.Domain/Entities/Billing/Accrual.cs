@@ -14,6 +14,9 @@ namespace GreenLand.Domain.Entities.Billing;
 /// swapped, exactly what that method already builds.</summary>
 public sealed class Accrual : AuditableEntity
 {
+    /// <summary>The group company this accrual belongs to (spec §47); null in a single-company setup. Set when it is recorded; its entry and reversal post to this company's books.</summary>
+    public Guid? CompanyId { get; private set; }
+
     public string Number { get; private set; } = null!;
 
     public AccrualType Type { get; private set; }
@@ -94,5 +97,14 @@ public sealed class Accrual : AuditableEntity
 
         Status = AccrualStatus.Reversed;
         ReversalJournalEntryId = reversalJournalEntryId;
+    }
+
+    /// <summary>Which group company the accrual belongs to, or none.</summary>
+    public void AssignCompany(Guid? companyId)
+    {
+        if (companyId == Guid.Empty)
+            throw new ArgumentException("Company cannot be an empty id.", nameof(companyId));
+
+        CompanyId = companyId;
     }
 }

@@ -7,7 +7,9 @@ namespace GreenLand.Domain.Entities.Billing;
 /// plus <see cref="PurchaseInvoiceLine"/>s, posting Dr Expense (per line) / Dr Input Tax / Cr Payable.
 /// Posting one is an application-layer orchestration -- this aggregate doesn't build its own
 /// <see cref="JournalEntry"/> (that would blur the aggregate boundary); it only records the resulting
-/// entry's id once the application layer has created and posted it. Single-currency.
+/// entry's id once the application layer has created and posted it. Every document amount is in the
+/// invoice's own transaction currency (<see cref="CurrencyCode"/>, spec §44), converted at the rate fixed
+/// when it was drafted.
 ///
 /// <see cref="ExpenseAccountId"/> and each line's own expense account are debited regardless of what
 /// they actually are -- normally a real Expense account, but <see cref="LinkToGoodsReceipt"/> can
@@ -40,6 +42,10 @@ public sealed class PurchaseInvoice : AuditableEntity
     /// Null for an invoice that isn't inventory-sourced (a service or expense purchase). Matching is
     /// per invoice, not per line: the reference itself carries one invoiced amount for the receipt.</summary>
     public Guid? PurchaseInvoiceReferenceId { get; private set; }
+
+    /// <summary>The posted landed cost whose third-party charges this invoice bills (spec §131-132): its lines then debit
+    /// that landed cost's accrual instead of an expense, clearing what the landed cost booked. Null otherwise.</summary>
+    public Guid? LandedCostAllocationId { get; private set; }
 
     /// <summary>The number printed on the supplier's own invoice, as keyed (spec §102 duplicate supplier invoice).</summary>
     public string? SupplierInvoiceNumber { get; private set; }
@@ -100,6 +106,47 @@ public sealed class PurchaseInvoice : AuditableEntity
 
     public decimal Balance => Amount - AmountPaid - AmountCredited;
 
+    /// <summary>The transaction currency (spec §44) every document amount above is in. Null only on invoices from
+    /// before multi-currency that were never backfilled -- they, like every invoice with no
+    /// <see cref="ExchangeRateSource"/>, are in the base currency.</summary>
+    /// <summary>The group company whose books this document belongs to (spec §47): every line it posts is tagged with it,
+    /// so the company's own statements, the intercompany reconciliation and the consolidation see it. Null for a
+    /// single-company setup, where documents post without a company as they always did.</summary>
+    public Guid? CompanyId { get; private set; }
+
+    /// <summary>The branch the document was raised at (spec §7); its journal lines carry it. Null when not tracked.</summary>
+    public Guid? BranchId { get; private set; }
+
+    public void AssignBranch(Guid? branchId)
+    {
+        if (branchId == Guid.Empty)
+            throw new ArgumentException("Branch cannot be an empty id.", nameof(branchId));
+
+        BranchId = branchId;
+    }
+
+    public string? CurrencyCode { get; private set; }
+
+    /// <summary>Base-currency units per unit of <see cref="CurrencyCode"/>, fixed when the invoice was drafted.</summary>
+    public decimal ExchangeRate { get; private set; } = 1m;
+
+    public DateOnly? ExchangeRateDate { get; private set; }
+
+    /// <summary>Where <see cref="ExchangeRate"/> came from; null for a base-currency invoice, where nothing was looked up.</summary>
+    public ExchangeRateSource? ExchangeRateSource { get; private set; }
+
+    public bool IsForeignCurrency => ExchangeRateSource is not null;
+
+    /// <summary>What the payable account was booked at in the base currency when the invoice posted.</summary>
+    public decimal BaseAmount { get; private set; }
+
+    /// <summary>How much of <see cref="BaseAmount"/> payments and debit notes have cleared off the payable -- at this
+    /// invoice's own rate, so the difference against a settlement rate is realized exchange gain/loss (spec §46), and
+    /// <see cref="BaseBalance"/> always equals what the payable account still carries for this invoice.</summary>
+    public decimal BaseAmountSettled { get; private set; }
+
+    public decimal BaseBalance => BaseAmount - BaseAmountSettled;
+
     private readonly List<PurchaseInvoiceLine> _lines = [];
 
     public IReadOnlyCollection<PurchaseInvoiceLine> Lines => _lines.AsReadOnly();
@@ -118,9 +165,16 @@ public sealed class PurchaseInvoice : AuditableEntity
         Guid? taxAccountId = null,
         string? description = null,
         string? supplierInvoiceNumber = null,
-        Guid? contractId = null)
+        Guid? contractId = null,
+        DocumentCurrency? currency = null,
+        Guid? companyId = null)
     {
         ArgumentNullException.ThrowIfNull(numberFactory);
+
+        if (companyId == Guid.Empty)
+            throw new ArgumentException("Company cannot be an empty id.", nameof(companyId));
+
+        currency = currency?.Validated();
 
         if (supplierId == Guid.Empty)
             throw new ArgumentException("Supplier is required.", nameof(supplierId));
@@ -151,6 +205,11 @@ public sealed class PurchaseInvoice : AuditableEntity
             PayableAccountId = payableAccountId,
             ExpenseAccountId = expenseAccountId,
             TaxAccountId = taxAccountId,
+            CurrencyCode = currency?.Code,
+            ExchangeRate = currency?.Rate ?? 1m,
+            ExchangeRateDate = currency?.RateDate,
+            ExchangeRateSource = currency?.Source,
+            CompanyId = companyId,
             Status = PurchaseInvoiceStatus.Draft,
             SupplierInvoiceNumber = supplierKey is null ? null : supplierInvoiceNumber!.Trim(),
             SupplierInvoiceKey = supplierKey,
@@ -243,6 +302,29 @@ public sealed class PurchaseInvoice : AuditableEntity
         MatchOverriddenAt = null;
     }
 
+    /// <summary>Bills the third-party charges of a posted landed cost: every line is repointed at the accrual the landed
+    /// cost credited, so posting this invoice clears it rather than booking the charge a second time as expense.</summary>
+    public void LinkToLandedCost(Guid landedCostAllocationId, Guid accrualAccountId)
+    {
+        if (Status != PurchaseInvoiceStatus.Draft)
+            throw new InvalidOperationException($"Cannot link an invoice in {Status} status -- it must still be Draft.");
+
+        if (landedCostAllocationId == Guid.Empty)
+            throw new ArgumentException("Landed cost is required.", nameof(landedCostAllocationId));
+
+        if (accrualAccountId == Guid.Empty)
+            throw new ArgumentException("The landed cost accrual account is required.", nameof(accrualAccountId));
+
+        if (PurchaseInvoiceReferenceId is not null)
+            throw new InvalidOperationException("This invoice bills a goods receipt; a landed cost's third-party charges are billed on their own invoice.");
+
+        LandedCostAllocationId = landedCostAllocationId;
+        ExpenseAccountId = accrualAccountId;
+
+        foreach (var line in _lines)
+            line.RepointExpenseAccount(accrualAccountId);
+    }
+
     /// <summary>
     /// Records that the variance against the goods receipt was reviewed and accepted. Only a linked Draft
     /// has a match to override, and the reason is mandatory: this is the audit trail for paying more than
@@ -267,7 +349,9 @@ public sealed class PurchaseInvoice : AuditableEntity
         MatchOverriddenAt = at;
     }
 
-    public void MarkPosted(Guid journalEntryId)
+    /// <param name="baseAmount">What the payable was booked at in the base currency. Required for a foreign-currency
+    /// invoice; a base-currency one is booked at its own <see cref="Amount"/>.</param>
+    public void MarkPosted(Guid journalEntryId, decimal? baseAmount = null)
     {
         if (Status != PurchaseInvoiceStatus.Draft)
             throw new InvalidOperationException($"Cannot post an invoice in {Status} status.");
@@ -275,6 +359,10 @@ public sealed class PurchaseInvoice : AuditableEntity
         if (_lines.Count == 0)
             throw new InvalidOperationException("Cannot post an invoice with no lines.");
 
+        if (baseAmount < 0)
+            throw new ArgumentOutOfRangeException(nameof(baseAmount), "The base-currency amount cannot be negative.");
+
+        BaseAmount = baseAmount ?? InBaseCurrency(Amount);
         Status = PurchaseInvoiceStatus.Posted;
         JournalEntryId = journalEntryId;
 
@@ -300,7 +388,7 @@ public sealed class PurchaseInvoice : AuditableEntity
 
     /// <summary>Mirrors SalesInvoice.ApplyPayment -- reachable from Posted or PartiallyPaid,
     /// overpayment rejected rather than accepted.</summary>
-    public void ApplyPayment(decimal amount)
+    public void ApplyPayment(decimal amount, decimal? baseAmount = null)
     {
         if (Status is not (PurchaseInvoiceStatus.Posted or PurchaseInvoiceStatus.PartiallyPaid))
             throw new InvalidOperationException($"Cannot apply a payment to an invoice in {Status} status -- it must be Posted or PartiallyPaid.");
@@ -311,6 +399,7 @@ public sealed class PurchaseInvoice : AuditableEntity
         if (amount > Balance)
             throw new ArgumentOutOfRangeException(nameof(amount), $"Payment of {amount} would exceed the remaining balance of {Balance}.");
 
+        BaseAmountSettled += CheckedBaseShare(baseAmount ?? InBaseCurrency(amount));
         AmountPaid += amount;
         Status = Balance == 0 ? PurchaseInvoiceStatus.Paid : PurchaseInvoiceStatus.PartiallyPaid;
     }
@@ -318,7 +407,7 @@ public sealed class PurchaseInvoice : AuditableEntity
     /// <summary>Mirrors <see cref="SalesInvoice.ApplyCreditNote"/> for the AP side (a Supplier
     /// Debit Note, spec §14) -- a non-cash reduction of what's owed, posted as its own Journal
     /// Entry (Dr the invoice's own payable account, Cr the invoice's expense account).</summary>
-    public void ApplyDebitNote(decimal amount)
+    public void ApplyDebitNote(decimal amount, decimal? baseAmount = null)
     {
         if (Status is not (PurchaseInvoiceStatus.Posted or PurchaseInvoiceStatus.PartiallyPaid))
             throw new InvalidOperationException($"Cannot apply a debit note to an invoice in {Status} status -- it must be Posted or PartiallyPaid.");
@@ -329,12 +418,13 @@ public sealed class PurchaseInvoice : AuditableEntity
         if (amount > Balance)
             throw new ArgumentOutOfRangeException(nameof(amount), $"Debit note of {amount} would exceed the remaining balance of {Balance}.");
 
+        BaseAmountSettled += CheckedBaseShare(baseAmount ?? InBaseCurrency(amount));
         AmountCredited += amount;
         Status = Balance == 0 ? PurchaseInvoiceStatus.Paid : PurchaseInvoiceStatus.PartiallyPaid;
     }
 
     /// <summary>Mirrors SalesInvoice.UndoPayment -- reachable from Paid or PartiallyPaid only.</summary>
-    public void UndoPayment(decimal amount)
+    public void UndoPayment(decimal amount, decimal? baseAmount = null)
     {
         if (Status is not (PurchaseInvoiceStatus.Paid or PurchaseInvoiceStatus.PartiallyPaid))
             throw new InvalidOperationException($"Cannot undo a payment on an invoice in {Status} status -- it must be Paid or PartiallyPaid.");
@@ -345,12 +435,13 @@ public sealed class PurchaseInvoice : AuditableEntity
         if (amount > AmountPaid)
             throw new ArgumentOutOfRangeException(nameof(amount), $"Cannot undo {amount} -- only {AmountPaid} has been paid.");
 
+        BaseAmountSettled -= CheckedBaseUndo(baseAmount ?? InBaseCurrency(amount));
         AmountPaid -= amount;
         Status = Balance == Amount ? PurchaseInvoiceStatus.Posted : PurchaseInvoiceStatus.PartiallyPaid;
     }
 
     /// <summary>Mirrors <see cref="SalesInvoice.UndoCreditNote"/> for the AP side.</summary>
-    public void UndoDebitNote(decimal amount)
+    public void UndoDebitNote(decimal amount, decimal? baseAmount = null)
     {
         if (Status is not (PurchaseInvoiceStatus.Paid or PurchaseInvoiceStatus.PartiallyPaid))
             throw new InvalidOperationException($"Cannot undo a debit note on an invoice in {Status} status -- it must be Paid or PartiallyPaid.");
@@ -361,7 +452,30 @@ public sealed class PurchaseInvoice : AuditableEntity
         if (amount > AmountCredited)
             throw new ArgumentOutOfRangeException(nameof(amount), $"Cannot undo {amount} -- only {AmountCredited} has been credited.");
 
+        BaseAmountSettled -= CheckedBaseUndo(baseAmount ?? InBaseCurrency(amount));
         AmountCredited -= amount;
         Status = Balance == Amount ? PurchaseInvoiceStatus.Posted : PurchaseInvoiceStatus.PartiallyPaid;
     }
+
+    /// <summary>The base-currency value of settling <paramref name="amount"/> of this invoice at the invoice's own rate
+    /// (spec §46: the gap to the settlement rate is realized gain/loss). Settling everything still open clears exactly
+    /// the open base balance, so a run of partial settlements never leaves a rounding residue on the account.</summary>
+    public decimal BaseShareOf(decimal amount, Func<decimal, decimal> toBaseCurrency)
+    {
+        ArgumentNullException.ThrowIfNull(toBaseCurrency);
+
+        return amount >= Balance ? BaseBalance : Math.Min(toBaseCurrency(amount * ExchangeRate), BaseBalance);
+    }
+
+    private decimal InBaseCurrency(decimal amount) => IsForeignCurrency
+        ? throw new InvalidOperationException($"Invoice '{Number}' is in {CurrencyCode} -- its base-currency value must be given.")
+        : amount;
+
+    private decimal CheckedBaseShare(decimal baseShare) => baseShare >= 0 && baseShare <= BaseBalance
+        ? baseShare
+        : throw new ArgumentOutOfRangeException(nameof(baseShare), $"A base-currency share of {baseShare} is outside the open base balance of {BaseBalance}.");
+
+    private decimal CheckedBaseUndo(decimal baseShare) => baseShare >= 0 && baseShare <= BaseAmountSettled
+        ? baseShare
+        : throw new ArgumentOutOfRangeException(nameof(baseShare), $"Cannot undo a base-currency share of {baseShare} -- only {BaseAmountSettled} has been settled.");
 }

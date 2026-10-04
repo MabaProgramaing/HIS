@@ -22,6 +22,12 @@ public sealed class ListCustomerPaymentsQueryHandler(IApplicationDbContext dbCon
         if (request.CustomerId is { } customerId)
             query = query.Where(p => p.CustomerId == customerId);
 
+        if (request.BranchId is { } branchId)
+            query = query.Where(p => p.BranchId == branchId);
+
+        if (request.CompanyId is { } companyId)
+            query = query.Where(p => p.CompanyId == companyId);
+
         var payments = await query
             .OrderByDescending(p => p.PaymentDate)
             .ThenByDescending(p => p.Number)
@@ -41,7 +47,7 @@ public sealed class ListCustomerPaymentsQueryHandler(IApplicationDbContext dbCon
             p.Id, p.Number, p.CustomerId, customersById[p.CustomerId].Code, customersById[p.CustomerId].Name, p.FiscalPeriodId,
             p.PaymentDate, p.Description, p.CashAccountId, p.Amount, p.UnappliedAmount, p.RemainingCredit, p.JournalEntryId, p.Status.ToString(),
             p.Allocations.Select(a => new CustomerPaymentAllocationDto(a.SalesInvoiceId, invoiceNumbersById[a.SalesInvoiceId], a.Amount)).ToList(),
-            p.PaymentReference))
+            p.PaymentReference, p.CurrencyCode, p.ExchangeRate, p.RealizedExchangeDifference, p.CompanyId, p.BranchId))
             .ToList();
 
         return Result.Success<IReadOnlyList<CustomerPaymentDto>>(dtos);

@@ -32,6 +32,11 @@ export class PurchaseInvoiceService {
     return this.apiClient.put<void>(`/billing/purchase-invoices/${id}/link-goods-receipt`, request);
   }
 
+  /** Links a freight/customs/insurance invoice to the landed cost it bills; with no id the matching one is found. */
+  linkLandedCost(id: string, landedCostAllocationId: string | null): Observable<{ landedCostAllocationId: string }> {
+    return this.apiClient.put<{ landedCostAllocationId: string }>(`/billing/purchase-invoices/${id}/link-landed-cost`, { landedCostAllocationId });
+  }
+
   post(id: string): Observable<void> {
     return this.apiClient.put<void>(`/billing/purchase-invoices/${id}/post`, {});
   }

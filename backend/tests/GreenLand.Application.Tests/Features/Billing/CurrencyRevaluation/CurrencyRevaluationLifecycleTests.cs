@@ -61,6 +61,40 @@ public class CurrencyRevaluationLifecycleTests : IDisposable
     private RunCurrencyRevaluationCommandHandler Handler() => new(_fixture.DbContext, _fixture.UnitOfWork, new FakeDateTimeProvider());
     private ListCurrencyRevaluationsQueryHandler ListHandler() => new(_fixture.DbContext);
 
+    /// <summary>With a company, only that company's exposure on the account is revalued, and booked to it (spec §47).</summary>
+    [Fact]
+    public async Task Run_ForOneCompany_RevaluesOnlyItsExposure()
+    {
+        var lab = Company.Create("LAB", "GreenLand Labs");
+        _fixture.DbContext.Companies.Add(lab);
+        // The lab holds 500 EUR of its own on the same account, booked at 1.10.
+        var entry = JournalEntry.Create(id => $"JE-{id:N}", _januaryId, new DateOnly(2026, 1, 2));
+        entry.AddLine(JournalEntryLine.Create(_foreignBankAccountId, 500m, 0m, "EUR", 1.10m, 550m, 0m, companyId: lab.Id));
+        entry.AddLine(JournalEntryLine.Create(_ownerEquityAccountId, 0m, 550m, "USD", 1m, 0m, 550m, companyId: lab.Id));
+        entry.SubmitForApproval();
+        entry.Approve();
+        entry.Post(DateTimeOffset.UtcNow);
+        _fixture.DbContext.JournalEntries.Add(entry);
+        _fixture.DbContext.ExchangeRates.Add(ExchangeRate.Create("EUR", 1.20m, new DateOnly(2026, 1, 31), ExchangeRateSource.Manual));
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await Handler().Handle(
+            new RunCurrencyRevaluationCommand(_foreignBankAccountId, "EUR", _januaryId, new DateOnly(2026, 1, 31), _fxGainAccountId, _fxLossAccountId, lab.Id),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        var lines = await _fixture.DbContext.JournalEntryLines.AsNoTracking().Where(l => l.JournalEntryId == result.Value).ToListAsync();
+        Assert.Equal(50m, lines.Single(l => l.AccountId == _fxGainAccountId).CreditAmount); // 500 x 0.10, not the whole 1,500
+        Assert.All(lines, l => Assert.Equal(lab.Id, l.CompanyId));
+
+        // The rest of the account can still be revalued on its own run.
+        var whole = await Handler().Handle(
+            new RunCurrencyRevaluationCommand(_foreignBankAccountId, "EUR", _januaryId, new DateOnly(2026, 1, 31), _fxGainAccountId, _fxLossAccountId),
+            CancellationToken.None);
+        Assert.True(whole.IsSuccess, whole.IsFailure ? whole.FirstError.Message : null);
+    }
+
     [Fact]
     public async Task Run_RateStrengthens_PostsUnrealizedGainAndUpdatesRunningTotal()
     {

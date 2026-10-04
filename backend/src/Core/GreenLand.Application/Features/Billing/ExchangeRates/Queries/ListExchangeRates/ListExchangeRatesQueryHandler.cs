@@ -21,7 +21,7 @@ public sealed class ListExchangeRatesQueryHandler(IApplicationDbContext dbContex
 
         var rates = await query
             .OrderByDescending(r => r.EffectiveDate)
-            .Select(r => new ExchangeRateDto(r.Id, r.CurrencyCode, r.Rate, r.EffectiveDate, r.Source))
+            .Select(r => new ExchangeRateDto(r.Id, r.CurrencyCode, r.Rate, r.EffectiveDate, r.Source, r.RateType))
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<ExchangeRateDto>>(rates);

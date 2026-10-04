@@ -13,7 +13,11 @@ namespace GreenLand.Application.Features.Billing.Reports.Queries.GetCashFlowStat
 /// (spec §5) or period-end closing (§116-119) yet, <c>BeginningCash</c> is always zero -- correct
 /// for this system's single fiscal year of demo data, wrong the moment a second fiscal year needs
 /// its own beginning cash carried forward from the first.</summary>
-public sealed record GetCashFlowStatementQuery(Guid FiscalPeriodId) : IQuery<Result<CashFlowStatementDto>>, IRequirePermission
+/// <param name="CompanyId">One group company's own statement (spec §47); null for all companies together.</param>
+/// <param name="ReportingCurrencyCode">Also translate the cash totals into this currency (spec §44); defaults to the
+/// filtered company's own configured reporting currency when left null.</param>
+public sealed record GetCashFlowStatementQuery(Guid FiscalPeriodId, Guid? CompanyId = null, string? ReportingCurrencyCode = null)
+    : IQuery<Result<CashFlowStatementDto>>, IRequirePermission
 {
     public string PermissionCode => "billing:journal-entries:read";
 }

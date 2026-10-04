@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Currencies;
 using GreenLand.Application.Features.Billing.Reports.DTOs;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
@@ -18,7 +19,7 @@ public sealed class GetCashFlowStatementQueryHandler(IApplicationDbContext dbCon
             return Result.Failure<CashFlowStatementDto>(Error.NotFound("CashFlowStatement.PeriodNotFound", $"Fiscal period '{request.FiscalPeriodId}' was not found."));
 
         var lines = await dbContext.JournalEntryLines.AsNoTracking()
-            .Where(l => resolution.PostedEntryIds.Contains(l.JournalEntryId))
+            .Where(l => resolution.PostedEntryIds.Contains(l.JournalEntryId) && (request.CompanyId == null || l.CompanyId == request.CompanyId))
             .Select(l => new { l.JournalEntryId, l.AccountId, l.BaseCurrencyDebitAmount, l.BaseCurrencyCreditAmount })
             .ToListAsync(cancellationToken);
 
@@ -65,7 +66,7 @@ public sealed class GetCashFlowStatementQueryHandler(IApplicationDbContext dbCon
         // The true cash balance as of the instant before this fiscal year started -- every prior
         // fiscal year's own cash movement, computed the exact same live-derived way as everything
         // else in this handler rather than a stored opening balance (spec §5).
-        var priorTotals = await PeriodToDateActivity.ComputeTotalsBeforeDateAsync(dbContext, resolution.FiscalYear.StartDate, cancellationToken);
+        var priorTotals = await PeriodToDateActivity.ComputeTotalsBeforeDateAsync(dbContext, resolution.FiscalYear.StartDate, cancellationToken, request.CompanyId);
         var priorAccountIds = priorTotals.Select(t => t.AccountId).ToList();
         var priorAccountsById = priorAccountIds.Count == 0
             ? new Dictionary<Guid, Account>()
@@ -73,13 +74,30 @@ public sealed class GetCashFlowStatementQueryHandler(IApplicationDbContext dbCon
         var beginningCash = priorTotals.Where(t => priorAccountsById[t.AccountId].IsCashAccount).Sum(t => t.TotalDebit - t.TotalCredit);
         var endingCash = beginningCash + netChangeInCash;
 
+        var reportingCurrency = await DocumentCurrencies.ResolveReportingCurrencyCodeAsync(
+            dbContext, request.ReportingCurrencyCode, request.CompanyId, cancellationToken);
+
+        decimal? netChangeReporting = null, beginningReporting = null, endingReporting = null;
+
+        if (reportingCurrency is not null)
+        {
+            var translated = await DocumentCurrencies.TranslateManyFromBaseAsync(dbContext, reportingCurrency, resolution.Period.EndDate, cancellationToken,
+                netChangeInCash, beginningCash, endingCash);
+
+            if (translated.IsFailure)
+                return Result.Failure<CashFlowStatementDto>(translated.FirstError);
+
+            (netChangeReporting, beginningReporting, endingReporting) = (translated.Value[0], translated.Value[1], translated.Value[2]);
+        }
+
         var dto = new CashFlowStatementDto(
             resolution.FiscalYear.Id, resolution.FiscalYear.Name, resolution.Period.Id, resolution.Period.Name,
             operating, operating.Sum(l => l.Amount),
             investing, investing.Sum(l => l.Amount),
             financing, financing.Sum(l => l.Amount),
             uncategorized, uncategorized.Sum(l => l.Amount),
-            netChangeInCash, beginningCash, endingCash);
+            netChangeInCash, beginningCash, endingCash,
+            reportingCurrency, netChangeReporting, beginningReporting, endingReporting);
 
         return Result.Success(dto);
     }

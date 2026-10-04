@@ -16,6 +16,7 @@ public sealed class GetApAgingReportQueryHandler(IApplicationDbContext dbContext
 
         var invoices = await dbContext.PurchaseInvoices.AsNoTracking()
             .Where(i => i.Status == PurchaseInvoiceStatus.Posted || i.Status == PurchaseInvoiceStatus.PartiallyPaid)
+            .Where(i => request.CompanyId == null || i.CompanyId == request.CompanyId)
             .ToListAsync(cancellationToken);
 
         var supplierIds = invoices.Select(i => i.SupplierId).Distinct().ToList();
@@ -35,11 +36,11 @@ public sealed class GetApAgingReportQueryHandler(IApplicationDbContext dbContext
                     var dueDate = invoice.InvoiceDate.AddDays(supplier.PaymentTermsDays);
                     var daysOverdue = asOfDate.DayNumber - dueDate.DayNumber;
 
-                    if (daysOverdue <= 0) current += invoice.Balance;
-                    else if (daysOverdue <= 30) days1To30 += invoice.Balance;
-                    else if (daysOverdue <= 60) days31To60 += invoice.Balance;
-                    else if (daysOverdue <= 90) days61To90 += invoice.Balance;
-                    else over90 += invoice.Balance;
+                    if (daysOverdue <= 0) current += invoice.BaseBalance;
+                    else if (daysOverdue <= 30) days1To30 += invoice.BaseBalance;
+                    else if (daysOverdue <= 60) days31To60 += invoice.BaseBalance;
+                    else if (daysOverdue <= 90) days61To90 += invoice.BaseBalance;
+                    else over90 += invoice.BaseBalance;
                 }
 
                 var total = current + days1To30 + days31To60 + days61To90 + over90;

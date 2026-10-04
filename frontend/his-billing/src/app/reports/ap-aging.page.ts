@@ -1,11 +1,13 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { BillingExportService } from '../shared/billing-export.service';
 import { AppShellLayoutComponent } from '@greenland/his-shared';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
+import { Company, CompanyService } from '../shared/company.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { ApAgingReport } from './ap-aging.models';
 import { ApAgingService } from './ap-aging.service';
@@ -17,7 +19,7 @@ function today(): string {
 @Component({
   selector: 'his-billing-ap-aging-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, BillingNavComponent, ButtonModule, DecimalPipe, FormsModule, CardModule, InputTextModule],
+  imports: [AppShellLayoutComponent, BillingNavComponent, ButtonModule, DecimalPipe, FormsModule, CardModule, InputTextModule, SelectModule],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -40,6 +42,12 @@ function today(): string {
             As Of
             <input pInputText [ngModel]="asOfDate()" (ngModelChange)="onAsOfDateChange($event)" placeholder="YYYY-MM-DD" />
           </label>
+          @if (companies().length > 0) {
+            <label class="ag-page__field">
+              Company
+              <p-select [options]="companies()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="All companies" [ngModel]="companyId()" (ngModelChange)="onCompanyChange($event)" />
+            </label>
+          }
         </p-card>
 
         @if (loading()) {
@@ -106,14 +114,23 @@ export class ApAgingPage {
   protected readonly exporter = inject(BillingExportService);
 
   protected exportCsv(): void {
-    this.exporter.download('/billing/reports/ap-aging', { asOfDate: this.asOfDate() }, 'ap-aging');
+    this.exporter.download('/billing/reports/ap-aging', { asOfDate: this.asOfDate(), companyId: this.companyId() ?? undefined }, 'ap-aging');
   }
 
   protected readonly asOfDate = signal(today());
   protected readonly report = signal<ApAgingReport | null>(null);
   protected readonly loading = signal(false);
+  protected readonly companyId = signal<string | null>(null);
+  private readonly allCompanies = signal<Company[]>([]);
+  protected readonly companies = computed(() => this.allCompanies());
 
   constructor() {
+    this.load();
+    inject(CompanyService).list(true).subscribe((companies) => this.allCompanies.set(companies));
+  }
+
+  protected onCompanyChange(value: string | null): void {
+    this.companyId.set(value);
     this.load();
   }
 
@@ -124,7 +141,7 @@ export class ApAgingPage {
 
   private load(): void {
     this.loading.set(true);
-    this.apAgingService.get(this.asOfDate()).subscribe({
+    this.apAgingService.get(this.asOfDate(), this.companyId()).subscribe({
       next: (report) => {
         this.report.set(report);
         this.loading.set(false);

@@ -63,3 +63,11 @@
     border-top: 2px solid var(--gl-color-border);
   }
 }
+
+.tb-page__account-row {
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gl-color-surface);
+  }
+}

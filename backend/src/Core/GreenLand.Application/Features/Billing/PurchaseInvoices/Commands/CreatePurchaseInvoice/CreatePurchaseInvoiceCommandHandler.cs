@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Currencies;
 using GreenLand.Application.Features.Billing.Discounts;
 using GreenLand.Application.Features.Billing.Numbering;
 using GreenLand.Application.Features.Billing.PostingRules;
@@ -91,10 +92,17 @@ public sealed class CreatePurchaseInvoiceCommandHandler(IUnitOfWork unitOfWork, 
             return Result.Failure<Guid>(Error.Validation("PurchaseInvoice.InvalidContract", "The specified contract does not exist or is deactivated."));
         }
 
+        // Payables convert at the selling rate (spec §45); fixed discounts and minimums are converted at it too.
+        var currency = await DocumentCurrencies.ForDraftAsync(
+            dbContext, request.CurrencyCode ?? supplier.CurrencyCode, request.ExchangeRate, request.InvoiceDate, cancellationToken, ExchangeRateType.Selling);
+
+        if (currency.IsFailure)
+            return Result.Failure<Guid>(currency.FirstError);
+
         var pricing = await new InvoicePricingResolver(dbContext).ResolveAsync(
             new InvoiceHeaderSpec(
                 DiscountDirection.Purchase, request.InvoiceDate, null, request.SupplierId, request.ContractId,
-                request.DiscountRuleSetId, request.DiscountType, request.DiscountValue),
+                request.DiscountRuleSetId, request.DiscountType, request.DiscountValue, currency.Value?.Rate ?? 1m),
             request.Lines.Select(l => new InvoiceLineSpec(
                 l.ItemId, l.Description, l.Quantity, l.UnitPrice, l.ExpenseAccountId, l.TaxCodeId, l.TaxGroupId,
                 l.DiscountType, l.DiscountValue, l.DiscountRuleSetId)).ToList(),
@@ -121,6 +129,16 @@ public sealed class CreatePurchaseInvoiceCommandHandler(IUnitOfWork unitOfWork, 
             }
         }
 
+
+        if (request.CompanyId is { } companyId
+            && !await dbContext.Companies.AsNoTracking().AnyAsync(c => c.Id == companyId && c.IsActive, cancellationToken))
+        {
+            return Result.Failure<Guid>(Error.Validation("PurchaseInvoice.InvalidCompany", "The specified company does not exist or is deactivated."));
+        }
+
+        if (await Branches.BranchChecks.InvalidAsync(dbContext, request.BranchId, "PurchaseInvoice", cancellationToken) is { } badBranch)
+            return Result.Failure<Guid>(badBranch);
+
         var numbering = await DocumentNumberGenerator.GenerateNextAsync(
             dbContext, NumberingDocumentType.PurchaseInvoice, fiscalPeriod.FiscalYearId, cancellationToken);
 
@@ -141,9 +159,12 @@ public sealed class CreatePurchaseInvoiceCommandHandler(IUnitOfWork unitOfWork, 
                 taxAccountId,
                 request.Description,
                 request.SupplierInvoiceNumber,
-                request.ContractId);
+                request.ContractId,
+                currency.Value,
+                request.CompanyId);
 
             invoice.SetLines(pricing.Value.Lines, pricing.Value.Discounts);
+            invoice.AssignBranch(request.BranchId);
         }
         catch (ArgumentException ex)
         {

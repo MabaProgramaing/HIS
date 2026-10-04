@@ -11,6 +11,8 @@ namespace GreenLand.Application.Features.Billing.CustomerPayments.Commands.Recor
 /// this advance to a future invoice -- it only records the advance correctly in the ledger
 /// (Dr Cash, Cr the caller-chosen advance/on-account liability account) and shows up on the
 /// customer's payment history.</summary>
+/// <param name="CurrencyCode">The currency the advance was paid in (spec §44); null for the base currency. It is held in
+/// that currency and settles invoices in it.</param>
 public sealed record RecordCustomerAdvanceCommand(
     Guid CustomerId,
     Guid FiscalPeriodId,
@@ -19,7 +21,11 @@ public sealed record RecordCustomerAdvanceCommand(
     Guid AdvanceAccountId,
     decimal Amount,
     string? Description,
-    string? PaymentReference = null)
+    string? PaymentReference = null,
+    Guid? CompanyId = null,
+    Guid? BranchId = null,
+    string? CurrencyCode = null,
+    decimal? ExchangeRate = null)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:customer-payments:write";

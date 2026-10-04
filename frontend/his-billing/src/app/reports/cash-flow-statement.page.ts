@@ -8,6 +8,7 @@ import { TagModule } from 'primeng/tag';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
+import { Company, CompanyService } from '../shared/company.service';
 import { CashFlowStatement } from './cash-flow-statement.models';
 import { CashFlowStatementService } from './cash-flow-statement.service';
 
@@ -38,6 +39,10 @@ import { CashFlowStatementService } from './cash-flow-statement.service';
             <label class="cf-page__field">
               Fiscal Period
               <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="selectedFiscalPeriodId()" (ngModelChange)="onFiscalPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
+            </label>
+            <label class="cf-page__field">
+              Company
+              <p-select [options]="companies()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="All companies" [ngModel]="companyId()" (ngModelChange)="onCompanyChange($event)" [ngModelOptions]="{ standalone: true }" />
             </label>
           </div>
         </p-card>
@@ -140,6 +145,13 @@ import { CashFlowStatementService } from './cash-flow-statement.service';
               <div class="cf-page__reconciliation-row"><span>Beginning Cash</span><span class="cf-page__amount">{{ cashFlowStatement()!.beginningCash | number: '1.2-2' }}</span></div>
               <div class="cf-page__reconciliation-row cf-page__reconciliation-row--total"><span>Ending Cash</span><span class="cf-page__amount">{{ cashFlowStatement()!.endingCash | number: '1.2-2' }}</span></div>
             </div>
+            @if (cashFlowStatement()!.reportingCurrencyCode; as code) {
+              <p class="cf-page__subtitle">
+                Also in {{ code }}: Net Change {{ cashFlowStatement()!.netChangeInCashReportingCurrency | number: '1.2-2' }},
+                Beginning {{ cashFlowStatement()!.beginningCashReportingCurrency | number: '1.2-2' }},
+                Ending {{ cashFlowStatement()!.endingCashReportingCurrency | number: '1.2-2' }}
+              </p>
+            }
           </p-card>
         }
       </div>
@@ -155,10 +167,13 @@ export class CashFlowStatementPage {
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
   protected readonly selectedFiscalYearId = signal<string | null>(null);
   protected readonly selectedFiscalPeriodId = signal<string | null>(null);
+  protected readonly companyId = signal<string | null>(null);
+  protected readonly companies = signal<Company[]>([]);
   protected readonly cashFlowStatement = signal<CashFlowStatement | null>(null);
   protected readonly loading = signal(false);
 
   constructor() {
+    inject(CompanyService).list().subscribe((companies) => this.companies.set(companies));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
   }
 
@@ -174,6 +189,11 @@ export class CashFlowStatementPage {
     }
   }
 
+  protected onCompanyChange(companyId: string | null): void {
+    this.companyId.set(companyId);
+    this.onFiscalPeriodChange(this.selectedFiscalPeriodId());
+  }
+
   protected onFiscalPeriodChange(fiscalPeriodId: string | null): void {
     this.selectedFiscalPeriodId.set(fiscalPeriodId);
 
@@ -183,7 +203,7 @@ export class CashFlowStatementPage {
     }
 
     this.loading.set(true);
-    this.cashFlowStatementService.get(fiscalPeriodId).subscribe({
+    this.cashFlowStatementService.get(fiscalPeriodId, this.companyId()).subscribe({
       next: (cashFlowStatement) => {
         this.cashFlowStatement.set(cashFlowStatement);
         this.loading.set(false);

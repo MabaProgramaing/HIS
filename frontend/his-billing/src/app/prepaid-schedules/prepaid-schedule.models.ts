@@ -45,6 +45,8 @@ export interface CreatePrepaidScheduleRequest {
   recognitionAccountId: string;
   description: string | null;
   lines: CreatePrepaidScheduleLineInput[];
+  /** The group company it belongs to; null in a single-company setup. */
+  companyId: string | null;
 }
 
 export interface RecognizeLineRequest {

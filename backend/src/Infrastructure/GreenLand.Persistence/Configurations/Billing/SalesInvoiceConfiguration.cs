@@ -25,6 +25,18 @@ public sealed class SalesInvoiceConfiguration : IEntityTypeConfiguration<SalesIn
         builder.Property(i => i.Status).IsRequired().HasConversion<string>().HasMaxLength(32);
         builder.Ignore(i => i.Balance);
 
+        builder.Property(i => i.CurrencyCode).HasMaxLength(3);
+        builder.HasOne<Company>().WithMany().HasForeignKey(i => i.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Branch>().WithMany().HasForeignKey(i => i.BranchId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(i => i.BranchId);
+        builder.HasIndex(i => i.CompanyId);
+        builder.Property(i => i.ExchangeRate).HasPrecision(18, 8).IsRequired().HasDefaultValue(1m);
+        builder.Property(i => i.ExchangeRateSource).HasConversion<string>().HasMaxLength(32);
+        builder.Ignore(i => i.IsForeignCurrency);
+        builder.Property(i => i.BaseAmount).HasPrecision(18, 4).IsRequired();
+        builder.Property(i => i.BaseAmountSettled).HasPrecision(18, 4).IsRequired();
+        builder.Ignore(i => i.BaseBalance);
+
         builder.Property(i => i.CreatedAt).IsRequired();
         builder.Property(i => i.RowVersion).IsConcurrencyToken();
 

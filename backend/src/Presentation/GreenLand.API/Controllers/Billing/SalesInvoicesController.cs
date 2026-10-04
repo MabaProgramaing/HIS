@@ -28,12 +28,14 @@ namespace GreenLand.API.Controllers.Billing;
 [Produces("application/json")]
 public sealed class SalesInvoicesController(ISender sender) : ControllerBase
 {
-    /// <summary>Lists sales invoices, optionally filtered to one customer.</summary>
+    /// <summary>Lists sales invoices, optionally filtered to one customer, branch or company (the last two
+    /// forced to the caller's own assigned data scope where a restriction applies, spec §60).</summary>
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> List([FromQuery] Guid? customerId, CancellationToken cancellationToken)
+    public async Task<IActionResult> List(
+        [FromQuery] Guid? customerId, [FromQuery] Guid? branchId, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new ListSalesInvoicesQuery(customerId), cancellationToken);
+        var result = await sender.Send(new ListSalesInvoicesQuery(customerId) { BranchId = branchId, CompanyId = companyId }, cancellationToken);
         return result.ToActionResult(this);
     }
 
@@ -53,9 +55,9 @@ public sealed class SalesInvoicesController(ISender sender) : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    public async Task<IActionResult> Post(Guid id, [FromQuery] bool overrideCreditLimit, CancellationToken cancellationToken)
+    public async Task<IActionResult> Post(Guid id, [FromQuery] bool overrideCreditLimit, [FromQuery] bool overrideSalesControls, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new PostSalesInvoiceCommand(id, overrideCreditLimit), cancellationToken);
+        var result = await sender.Send(new PostSalesInvoiceCommand(id, overrideCreditLimit, overrideSalesControls), cancellationToken);
         return result.ToActionResult(this);
     }
 

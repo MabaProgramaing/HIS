@@ -19,6 +19,7 @@ public sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         builder.Property(c => c.PaymentTermsDays).IsRequired();
         builder.Property(c => c.CreditAction).HasConversion<string>().HasMaxLength(24);
         builder.Property(c => c.IsActive).IsRequired();
+        builder.Property(c => c.CurrencyCode).HasMaxLength(3);
 
         builder.Property(c => c.CreatedAt).IsRequired();
         builder.Property(c => c.RowVersion).IsConcurrencyToken();

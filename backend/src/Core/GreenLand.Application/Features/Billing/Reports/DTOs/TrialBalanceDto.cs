@@ -17,4 +17,7 @@ public sealed record TrialBalanceDto(
     string FiscalPeriodName,
     IReadOnlyList<TrialBalanceLineDto> Lines,
     decimal TotalDebit,
-    decimal TotalCredit);
+    decimal TotalCredit,
+    string? ReportingCurrencyCode = null,
+    decimal? TotalDebitReportingCurrency = null,
+    decimal? TotalCreditReportingCurrency = null);

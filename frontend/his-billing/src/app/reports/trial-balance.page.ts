@@ -1,8 +1,10 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { BillingExportService } from '../shared/billing-export.service';
+import { Company, CompanyService } from '../shared/company.service';
 import { AppShellLayoutComponent } from '@greenland/his-shared';
 import { CardModule } from 'primeng/card';
 import { SelectModule } from 'primeng/select';
@@ -17,7 +19,7 @@ import { TrialBalanceService } from './trial-balance.service';
 @Component({
   selector: 'his-billing-trial-balance-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, BillingNavComponent, ButtonModule, DecimalPipe, FormsModule, CardModule, SelectModule, TableModule, TagModule],
+  imports: [AppShellLayoutComponent, BillingNavComponent, ButtonModule, DecimalPipe, FormsModule, RouterLink, CardModule, SelectModule, TableModule, TagModule],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -44,6 +46,10 @@ import { TrialBalanceService } from './trial-balance.service';
             <label class="tb-page__field">
               Fiscal Period
               <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="selectedFiscalPeriodId()" (ngModelChange)="onFiscalPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
+            </label>
+            <label class="tb-page__field">
+              Company
+              <p-select [options]="companies()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="All companies" [ngModel]="companyId()" (ngModelChange)="onCompanyChange($event)" [ngModelOptions]="{ standalone: true }" />
             </label>
           </div>
         </p-card>
@@ -77,7 +83,7 @@ import { TrialBalanceService } from './trial-balance.service';
                   </tr>
                 </ng-template>
                 <ng-template #body let-line>
-                  <tr>
+                  <tr class="tb-page__account-row" routerLink="/account-activity" [queryParams]="activityParams(line.accountId)">
                     <td class="tb-page__code">{{ line.accountCode }}</td>
                     <td>{{ line.accountName }}</td>
                     <td>{{ line.accountType }}</td>
@@ -97,6 +103,12 @@ import { TrialBalanceService } from './trial-balance.service';
                   </tr>
                 </ng-template>
               </p-table>
+              @if (trialBalance()!.reportingCurrencyCode; as code) {
+                <p class="tb-page__subtitle">
+                  Also in {{ code }}: Debit {{ trialBalance()!.totalDebitReportingCurrency | number: '1.2-2' }},
+                  Credit {{ trialBalance()!.totalCreditReportingCurrency | number: '1.2-2' }}
+                </p>
+              }
             }
           </p-card>
         }
@@ -112,15 +124,30 @@ export class TrialBalancePage {
   protected readonly exporter = inject(BillingExportService);
 
   protected exportCsv(): void {
-    this.exporter.download('/billing/reports/trial-balance', { fiscalPeriodId: this.selectedFiscalPeriodId() ?? undefined }, 'trial-balance');
+    this.exporter.download('/billing/reports/trial-balance', { fiscalPeriodId: this.selectedFiscalPeriodId() ?? undefined, companyId: this.companyId() ?? undefined }, 'trial-balance');
   }
 
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
   protected readonly selectedFiscalYearId = signal<string | null>(null);
   protected readonly selectedFiscalPeriodId = signal<string | null>(null);
+  protected readonly companyId = signal<string | null>(null);
+  protected readonly companies = signal<Company[]>([]);
   protected readonly trialBalance = signal<TrialBalance | null>(null);
   protected readonly loading = signal(false);
+
+  /** Since-inception "from" for the account-activity drill-down (spec §75) -- this report's own scope --
+   * through the selected period's own end date. */
+  protected activityParams(accountId: string): Record<string, string> {
+    const to = this.fiscalPeriods().find((p) => p.id === this.selectedFiscalPeriodId())?.endDate ?? '';
+    const params: Record<string, string> = { accountId, from: '1900-01-01', to };
+
+    if (this.companyId()) {
+      params['companyId'] = this.companyId()!;
+    }
+
+    return params;
+  }
 
   protected readonly isBalanced = computed(() => {
     const tb = this.trialBalance();
@@ -128,6 +155,7 @@ export class TrialBalancePage {
   });
 
   constructor() {
+    inject(CompanyService).list().subscribe((companies) => this.companies.set(companies));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
   }
 
@@ -143,6 +171,11 @@ export class TrialBalancePage {
     }
   }
 
+  protected onCompanyChange(companyId: string | null): void {
+    this.companyId.set(companyId);
+    this.onFiscalPeriodChange(this.selectedFiscalPeriodId());
+  }
+
   protected onFiscalPeriodChange(fiscalPeriodId: string | null): void {
     this.selectedFiscalPeriodId.set(fiscalPeriodId);
 
@@ -152,7 +185,7 @@ export class TrialBalancePage {
     }
 
     this.loading.set(true);
-    this.trialBalanceService.get(fiscalPeriodId).subscribe({
+    this.trialBalanceService.get(fiscalPeriodId, this.companyId()).subscribe({
       next: (trialBalance) => {
         this.trialBalance.set(trialBalance);
         this.loading.set(false);

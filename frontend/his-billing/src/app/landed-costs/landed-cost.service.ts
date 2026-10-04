@@ -38,6 +38,11 @@ export class LandedCostService {
     return this.apiClient.put<void>(`/billing/landed-costs/${id}/post`, {});
   }
 
+  /** Takes a posted landed cost back out of the batches' cost with a reversing entry dated today. */
+  reverse(id: string): Observable<void> {
+    return this.apiClient.put<void>(`/billing/landed-costs/${id}/reverse`, {});
+  }
+
   cancel(id: string): Observable<void> {
     return this.apiClient.put<void>(`/billing/landed-costs/${id}/cancel`, {});
   }

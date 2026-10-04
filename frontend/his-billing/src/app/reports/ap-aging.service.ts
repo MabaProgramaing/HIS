@@ -7,7 +7,7 @@ import { ApAgingReport } from './ap-aging.models';
 export class ApAgingService {
   private readonly apiClient = inject(ApiClient);
 
-  get(asOfDate: string | null = null): Observable<ApAgingReport> {
-    return this.apiClient.get<ApAgingReport>('/billing/reports/ap-aging', { asOfDate: asOfDate ?? undefined });
+  get(asOfDate: string | null = null, companyId: string | null = null): Observable<ApAgingReport> {
+    return this.apiClient.get<ApAgingReport>('/billing/reports/ap-aging', { asOfDate: asOfDate ?? undefined, companyId: companyId ?? undefined });
   }
 }

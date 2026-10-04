@@ -18,6 +18,12 @@ public sealed class ListSalesInvoicesQueryHandler(IApplicationDbContext dbContex
         if (request.CustomerId is { } customerId)
             query = query.Where(i => i.CustomerId == customerId);
 
+        if (request.BranchId is { } branchId)
+            query = query.Where(i => i.BranchId == branchId);
+
+        if (request.CompanyId is { } companyId)
+            query = query.Where(i => i.CompanyId == companyId);
+
         // Order before projecting to the DTO -- EF can't translate an OrderBy over a member of a
         // record just constructed in the same query (it did here originally: an OrderByDescending
         // after .Join(...resultSelector: new SalesInvoiceDto(...)) threw at runtime, not build time,
@@ -67,7 +73,9 @@ public sealed class ListSalesInvoicesQueryHandler(IApplicationDbContext dbContex
                 i.Amount, i.AmountPaid, i.AmountCredited, i.Balance,
                 i.Status, i.JournalEntryId, i.VoidJournalEntryId, i.SalespersonId,
                 linesByInvoice.GetValueOrDefault(i.Id) ?? [],
-                i.ContractId, i.DiscountRuleSetId, codes.SetCode(i.DiscountRuleSetId), i.HeaderDiscountType, i.HeaderDiscountValue);
+                i.ContractId, i.DiscountRuleSetId, codes.SetCode(i.DiscountRuleSetId), i.HeaderDiscountType, i.HeaderDiscountValue,
+                i.CurrencyCode, i.ExchangeRate, i.ExchangeRateDate, i.ExchangeRateSource,
+                i.JournalEntryId is null ? null : i.BaseAmount, i.JournalEntryId is null ? null : i.BaseBalance, i.CompanyId, i.BranchId);
         }).ToList();
 
         return Result.Success<IReadOnlyList<SalesInvoiceDto>>(invoices);

@@ -30,12 +30,14 @@ namespace GreenLand.API.Controllers.Billing;
 [Produces("application/json")]
 public sealed class PurchaseInvoicesController(ISender sender) : ControllerBase
 {
-    /// <summary>Lists purchase invoices, optionally filtered to one supplier.</summary>
+    /// <summary>Lists purchase invoices, optionally filtered to one supplier, branch or company (the last two
+    /// forced to the caller's own assigned data scope where a restriction applies, spec §60).</summary>
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> List([FromQuery] Guid? supplierId, CancellationToken cancellationToken)
+    public async Task<IActionResult> List(
+        [FromQuery] Guid? supplierId, [FromQuery] Guid? branchId, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new ListPurchaseInvoicesQuery(supplierId), cancellationToken);
+        var result = await sender.Send(new ListPurchaseInvoicesQuery(supplierId) { BranchId = branchId, CompanyId = companyId }, cancellationToken);
         return result.ToActionResult(this);
     }
 
@@ -91,6 +93,22 @@ public sealed class PurchaseInvoicesController(ISender sender) : ControllerBase
     }
 
     public sealed record LinkGoodsReceiptRequest(Guid PurchaseInvoiceReferenceId);
+
+    /// <summary>Links a Draft freight/customs/insurance invoice to the posted landed cost whose third-party charges it
+    /// bills, so posting it clears that accrual. With no landed cost given, the matching one is found automatically.</summary>
+    [HttpPut("{id:guid}/link-landed-cost")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> LinkLandedCost(Guid id, [FromBody] LinkLandedCostRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new GreenLand.Application.Features.Billing.LandedCosts.LinkPurchaseInvoiceToLandedCostCommand(id, request.LandedCostAllocationId), cancellationToken);
+        return result.IsSuccess ? Ok(new { landedCostAllocationId = result.Value }) : result.ToActionResult(this);
+    }
+
+    public sealed record LinkLandedCostRequest(Guid? LandedCostAllocationId);
 
     public sealed record OverrideMatchRequest(string Reason);
 

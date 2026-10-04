@@ -12,12 +12,18 @@
   color: var(--gl-color-text);
 }
 
+// The title sits on a card, like the KPI tiles beside it, so a page opens with a clear heading block.
 @mixin page-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--gl-space-4);
   flex-wrap: wrap;
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  padding: var(--gl-space-4);
+  box-shadow: var(--gl-shadow-xs);
 
   h1 {
     margin: 0;

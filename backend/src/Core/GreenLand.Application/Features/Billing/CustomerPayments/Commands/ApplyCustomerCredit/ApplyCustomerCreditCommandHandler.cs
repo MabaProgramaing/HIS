@@ -1,3 +1,4 @@
+using GreenLand.Application.Features.Billing.Currencies;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Domain.Entities.Billing;
@@ -47,10 +48,40 @@ public sealed class ApplyCustomerCreditCommandHandler(IApplicationDbContext dbCo
             return Result.Failure<Guid>(Error.Validation(
                 "CustomerCredit.ExceedsBalance", $"Applying {request.Amount} to invoice '{invoice.Number}' would exceed its remaining balance of {invoice.Balance}."));
 
+        if (invoice.CompanyId != payment.CompanyId)
+            return Result.Failure<Guid>(Error.Validation(
+                "CustomerCredit.CompanyMismatch", $"Invoice '{invoice.Number}' belongs to a different company than this advance -- one company's credit cannot settle another's invoice."));
+
+
         var baseCurrency = await dbContext.Currencies.AsNoTracking().FirstOrDefaultAsync(c => c.IsBaseCurrency, cancellationToken);
 
         if (baseCurrency is null)
             return Result.Failure<Guid>(Error.Validation("CustomerCredit.NoBaseCurrency", "No base currency is configured yet."));
+
+        // An advance settles invoices in its own currency (spec §44); a different one needs a payment of its own.
+        var advanceCurrency = payment.CurrencyCode ?? baseCurrency.Code;
+
+        if ((invoice.CurrencyCode ?? baseCurrency.Code) != advanceCurrency)
+            return Result.Failure<Guid>(Error.Validation(
+                "CustomerCredit.CurrencyMismatch", $"Invoice '{invoice.Number}' is in {invoice.CurrencyCode ?? baseCurrency.Code} but the advance is held in {advanceCurrency}."));
+
+        var rounding = new RoundingRule(baseCurrency.DecimalPlaces, (await Rounding.RoundingRulesLoader.LoadAsync(dbContext, cancellationToken)).CurrencyMethod);
+        // The advance leaves at the rate it came in at, the invoice's receivable clears at the rate it was booked at;
+        // the gap is a realized exchange difference (spec §46).
+        var advanceBase = payment.CurrencyCode is null ? request.Amount : rounding.Round(request.Amount * payment.ExchangeRate);
+        var invoiceBase = invoice.BaseShareOf(request.Amount, rounding.Round);
+        var gain = advanceBase - invoiceBase;
+        (Guid LossAccountId, Guid GainAccountId) exchangeAccounts = default;
+
+        if (gain != 0)
+        {
+            var accounts = await DocumentCurrencies.ExchangeDifferenceAccountsAsync(dbContext, cancellationToken);
+
+            if (accounts.IsFailure)
+                return Result.Failure<Guid>(accounts.FirstError);
+
+            exchangeAccounts = accounts.Value;
+        }
 
         var fiscalPeriod = await dbContext.FiscalPeriods.AsNoTracking().FirstOrDefaultAsync(p => p.Id == request.FiscalPeriodId, cancellationToken);
 
@@ -68,15 +99,16 @@ public sealed class ApplyCustomerCreditCommandHandler(IApplicationDbContext dbCo
 
         try
         {
-            journalEntry.AddLine(JournalEntryLine.Create(payment.AdvanceAccountId.Value, request.Amount, 0m, baseCurrency.Code, 1m, request.Amount, 0m));
-            journalEntry.AddLine(JournalEntryLine.Create(invoice.ReceivableAccountId, 0m, request.Amount, baseCurrency.Code, 1m, 0m, request.Amount));
+            journalEntry.AddLine(JournalEntryLine.Create(payment.AdvanceAccountId.Value, request.Amount, 0m, advanceCurrency, payment.ExchangeRate, advanceBase, 0m, companyId: payment.CompanyId, branchId: payment.BranchId));
+            journalEntry.AddLine(JournalEntryLine.Create(invoice.ReceivableAccountId, 0m, request.Amount, advanceCurrency, invoice.ExchangeRate, 0m, invoiceBase, companyId: payment.CompanyId, branchId: payment.BranchId));
+            DocumentCurrencies.AddExchangeDifference(journalEntry, gain, exchangeAccounts, baseCurrency.Code, payment.CompanyId, payment.BranchId);
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();
             journalEntry.Post(dateTimeProvider.UtcNow);
 
             payment.ApplyCredit(invoice.Id, request.Amount);
-            invoice.ApplyPayment(request.Amount);
+            invoice.ApplyPayment(request.Amount, invoiceBase);
         }
         catch (InvalidOperationException ex)
         {

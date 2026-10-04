@@ -41,6 +41,9 @@ public sealed class MergeFixedAssetsCommandHandler(IApplicationDbContext dbConte
             return Result.Failure<Guid>(Error.Validation(
                 "FixedAsset.MergeMethodMismatch", "Assets can only be merged when they share the same depreciation method, and units-of-production assets cannot be merged."));
 
+        if (sources.Select(a => a.CompanyId).Distinct().Count() > 1)
+            return Result.Failure<Guid>(Error.Validation("FixedAsset.MergeCompanyMismatch", "Assets of different companies cannot be merged."));
+
         var code = request.Code.Trim().ToUpperInvariant();
         var codeTaken = await dbContext.FixedAssets.AsNoTracking().AnyAsync(a => a.Code == code, cancellationToken);
 
@@ -58,6 +61,8 @@ public sealed class MergeFixedAssetsCommandHandler(IApplicationDbContext dbConte
                 request.Code, request.Name, first.AssetAccountId, first.AccumulatedDepreciationAccountId, first.DepreciationExpenseAccountId,
                 request.AcquisitionDate, mergedCost, request.ResidualValue, request.UsefulLifeMonths, request.DepreciationStartDate, request.SerialNumber,
                 depreciationMethod: sources[0].DepreciationMethod);
+
+            merged.AssignCompany(first.CompanyId);
 
             foreach (var source in sources)
                 source.MarkMergedInto(merged.Id);

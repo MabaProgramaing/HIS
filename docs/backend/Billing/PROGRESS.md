@@ -70,12 +70,16 @@ Confirmed by direct codebase inventory:
 | 19 | Integrations | §95-101, §208-210 | **In Progress** -- **§99 client applications and API keys** and **§98 webhooks are built.** An external system (POS, e-commerce, bank feed) is a `ClientApplication` holding scopes and authenticates with an `X-Api-Key` header. Keys are 256-bit random, stored only as a SHA-256 hash with a public prefix, shown once at issue; they can be issued with an expiry, **rotated** (old key keeps working for a chosen grace window, never longer than it already would) and **revoked** (reason required, immediate); deactivating the application kills all its keys at once. Scopes are an allowlist of Billing permissions that excludes every approve / reverse / reopen / override-match / set-status / cancel permission, and a key is refused outright anywhere outside `/billing`. Every issue/rotate/revoke/scope change and every rejected key is audited. **Webhooks:** Billing facts (sales invoice posted / paid, customer payment received, purchase invoice posted, supplier payment made) go through the outbox to a fan-out that queues one signed delivery per subscription, in the same transaction as the change, so a slow or dead receiver can never hold up posting; a background worker delivers with backoff (1m, 5m, 30m, 2h, 6h) and parks a delivery after 6 attempts for a person to retry. An application is only told about data its scopes let it read, and only while active. HMAC-SHA256 signed with a secret that is derived, not stored, and shown once; https-only with a server-side-request-forgery guard checked both when saved and at connect time. Delivery history is pruned automatically (daily, plus an on-demand endpoint) once a delivery is old enough nobody would still be looking at it -- 30 days for a success, 90 for a parked failure -- so the table stays bounded. **In-app alerts (§100):** an Alerts page and navigation badge, worked out from live data on each request (so an alert vanishes the moment its cause is dealt with): overdue sales invoices, supplier payments due within 7 days or overdue, cheques reaching their date, customers over their credit limit, journal entries waiting for approval, and inventory movements that never reached the ledger; each section only shown to someone who could open the records behind it. **Access limits:** per application, an IP allow-list (addresses or CIDR ranges, IPv4 and IPv6; blank means anywhere) and a requests-a-minute limit shared by all its keys (default 600). Admin UI: Integrations, Webhooks, Alerts and Notifications pages. **Notification engine (§101, everything that needs no outside account):** a daily 06:00 run (and a "Check now" button) tells each person about the alerts their permissions let them see, once a day per channel, in English or Arabic, on the channels they chose -- in-app (on by default) and email (through the existing mail service), with SMS / WhatsApp / push built as pluggable ports that say "no provider configured" until an account is registered. A per-person inbox and preferences page. **Not built:** the final hop of SMS, WhatsApp and push (needs a provider account and credentials), admin-editable templates (the wording is built in, Ar/En), alerts for budget exceeded / large discount / suspicious transaction / payment failed (no data behind them yet), the §98 events that need data Billing does not own (PO approved, stock low), OAuth, §208-210 |
 
 Cross-cutting concerns that apply across *every* step above, per spec (not a single step to
-"finish" and move past): Multi-Currency (§44-46, **in progress** — real `ExchangeRate` lookup and
-conversion runs on every Journal Entry line, and §46's Period-End Currency Revaluation now posts a
+"finish" and move past): Multi-Currency (§44-46, **mostly done** — real `ExchangeRate` lookup and
+conversion runs on every Journal Entry line, and §46's Period-End Currency Revaluation posts a
 real Unrealized FX Gain or Loss for any account's own foreign-currency exposure, see the vertical
-slice below; realized gain/loss on an AR/AP invoice settled at a different rate than it was booked
-is still not modeled, since AR/AP itself carries no currency at all yet -- extending it would be an
-architecture decision touching every subledger, not a pure addition), Multi-Company/Consolidation (§47-50),
+slice below; a customer/supplier advance settling an invoice in the same currency, or refunded later,
+realizes its own exchange gain/loss the same way a payment already did (2026-09-27, see
+"multi-currency leftovers" below) -- receivables/payables price at their own buying/selling rate
+rather than the average; every §44 currency role (Base, Transaction, Reporting, Customer, Supplier,
+Bank Account) now exists, Reporting Currency closed 2026-09-28. Genuinely left: §45's Daily Rate/API
+Rate as an *automated* external feed -- only Manual entry and the effective-dated stored rate lookup
+exist, no scheduled fetch job or third-party rate API integration), Multi-Company/Consolidation (§47-50),
 Idempotency/Concurrency (§89-91), Master Data Management (§105-111), Business Document State Machines (§112),
 Validation Engine (§113), Reference System (§159), Change History
 (§161), Background Jobs/Outbox (§162-167), API Versioning (§168), Error Handling (§169-171), CQRS
@@ -6193,3 +6197,375 @@ cost / GRNI reversal.
   decision flagged as needing to be made now rather than later), Intercompany/Consolidation (§49-50),
   and RBAC data-scope permissions (§60).
 
+
+### 2026-09-27 (multi-currency documents, spec §44-46)
+
+- **Largest document-side gap closed: multi-currency Sales/Purchase invoices, payments and notes.** Picked as the
+  largest remaining gap from the reconciled tracker; multi-tenancy (§141-142) was left alone because it is an
+  architecture decision for the user, not something to start unasked.
+- What shipped: `Customer`/`Supplier.CurrencyCode` (default invoicing currency, `PUT .../currency`); invoices store
+  transaction currency, rate, rate date and rate source (`DocumentCurrency`), resolved by `DocumentCurrencies` from the
+  requested currency → the party's → base, at a hand-entered rate (Manual) or the recorded rate as of the invoice date.
+  Posting books every line in the invoice currency with base equivalents that balance exactly
+  (`InvoicePostingAmounts`: receivable/payable = converted total, tax = base-currency tax from the tax transactions,
+  revenue/expense share the rest). Tax transactions are recorded in the base currency (taxable converted, tax
+  recomputed). Invoices keep `BaseAmount`/`BaseAmountSettled`; payments clear each invoice at its own booked rate and
+  post the difference against the payment-date rate as **realized FX gain/loss** to the new
+  `ExchangeDifferenceRealized` posting rule (Debit = loss, Credit = gain); the last settlement clears exactly the open
+  base balance. Credit/debit notes convert at the invoice rate (`NoteAmounts`). Allocations and notes remember their
+  base amount so cancellations restore it exactly. Aging, AR/AP reconciliation, credit exposure, supplier purchase
+  limit, cash forecast, alerts, dashboard top parties and sales performance now sum base amounts. 3-way match flags a
+  supplier invoice captured in a different currency. Frontend: currency pickers on customers/suppliers, currency +
+  rate on invoice forms, currency and base-balance columns, rate + realized FX on payments.
+- **Real bug found by the new tests:** tax reconciliation summed journal lines' *transaction-currency* amounts, so any
+  foreign-currency tax line would have shown a false difference. It now compares base-currency amounts. Also widened
+  `JournalEntryLines.ExchangeRate` from 6 to 8 decimals to match the rates table (`RoundingRules.MaxRateDecimals`).
+- Migration `AddMultiCurrencyDocuments` stamps every existing document with the base currency code, books posted
+  invoices at their own amount and counts already-settled amounts at rate 1. Drafting still works with no base
+  currency configured (the draft carries none, as before); posting needs one, as before.
+- Verified: 13 new Application tests (`MultiCurrencyInvoiceTests`) + 5 domain tests. Full suite: Domain 1997/1997,
+  API 55/55, Application 2780/2781 (the one failure is the pre-existing EMR `VisitReasonSeed_CoversEveryDepartment`).
+  Frontend `nx build his-billing` clean. Live against the local API + Postgres (the local DB was also 9 migrations
+  behind and took them all cleanly): a EUR customer's invoice of 1,150 EUR posted at 1.08 = 1,242.00 base; a 575 EUR
+  payment at a hand-entered 1.10 realized an 11.50 gain; a 115 EUR credit note left a 496.80 base balance equal to
+  what the receivable account carries for it; output tax on the ledger (145.80) equals the tax transactions;
+  cancelling the payment restored 1,117.80. Pages checked in the browser (invoices, payments, customers, posting
+  rules), all API calls 200. Test data deleted afterwards (audit events and login sessions left in place). The local
+  AR reconciliation's pre-existing -1.00 and tax reconciliation difference come from older dev data, unchanged.
+- Remaining for multi-currency: advances (payments on account) are base-currency only and cannot be applied to a
+  foreign invoice; quotations/sales orders are base-currency, so order-sourced invoices are too; fixed discount
+  values and invoice-amount tiers are read in the invoice currency; no Reporting Currency or Buy/Sell/Average rate
+  types; bank accounts carry no currency.
+
+### 2026-09-27 (intercompany and consolidation, spec §49-50)
+
+- **Gap closed (mostly): Intercompany transactions, reconciliation and consolidation.** Chosen by the user over
+  multi-tenancy, which stays an open architecture decision.
+- What shipped: `JournalEntryLine.IntercompanyPartnerId` (trading partner; requires the line's own company, never the
+  same one), accepted on manual journal entries too. `IntercompanyTransaction` (Sale, Service, Cost recharge, Loan,
+  Settlement; Draft→Posted→Voided/Cancelled) posts one entry balanced for each company, Due From/Due To from the new
+  `IntercompanyTransactionPosted` posting rule. Due lines always carry the partner; revenue/expense lines of trading
+  kinds do too; the cash of loans/settlements never does. `GetIntercompanyReconciliationQuery` pairs companies'
+  balance-sheet (since inception) and trading (year to date) sides. `GetConsolidationQuery` gives the trial balance by
+  company plus Unassigned, computed eliminations, consolidated column and headline figures. Controller
+  `/billing/intercompany`, page `/intercompany`, permissions `billing:intercompany:read/write/post`.
+- **Design flaw caught by the tests before it shipped:** the first cut tagged every leg with the partner, so a
+  settlement's or loan's *cash* lines would have been eliminated on consolidation, and the settlement made the
+  reconciliation read 1,000 instead of 600. Fixed by tagging only due balances and trading P&L, and holding trading
+  kinds to revenue/expense accounts and loans/settlements to balance-sheet accounts, which also keeps every elimination
+  balanced.
+- **Pre-existing bug fixed:** `JournalEntry.CreateReversal` copied only cost/profit centre, dropping company, branch,
+  department, project and the other dimensions -- every void or cancellation of a tagged entry left the tagged figures
+  standing. It now copies all of them plus the partner; the migration backfills existing reversal lines that exactly
+  mirror a tagged original (0 rows in the local dev data; dry-run verified in a rolled-back transaction).
+- Verified: 9 new Application tests (`IntercompanyTests`) + 3 domain tests. Full suite: Domain 2000/2000, API 55/55,
+  Application 2787/2790 -- the pre-existing EMR `VisitReasonSeed` failure plus two timing-sensitive tests
+  (`WebhookCommandTests.Deliveries_AreNewestFirst...`, already tracked as flaky, and
+  `GetStockValuationQueryHandlerTests...UsesMostRecentByReceivedDate`) that each pass 3/3 in isolation and touch
+  nothing changed here. Frontend build clean. Live against the local API: a 1,000 service charge and a 400
+  settlement between two test companies reconciled to 600 / -600 (difference 0), the worksheet eliminated the due
+  balances and the 1,000 of intercompany revenue/expense but not the cash, eliminations netted to 0, and voiding the
+  charge reversed both sides with their tags. Page checked in the browser. Test data deleted afterwards.
+- Remaining: invoices, payments and other business documents carry no company (their postings show as Unassigned);
+  no unrealized-profit elimination for intercompany stock; single base currency across the group (no translation);
+  no minority interest; eliminations computed rather than posted.
+
+### 2026-09-27 (company on receivables/payables documents, spec §47)
+
+- **Gap closed for the AR/AP cycle:** business documents carried no company, so everything they posted showed as
+  Unassigned on the new consolidation worksheet and no company's own books included its sales, purchases or cash.
+  `SalesInvoice`, `PurchaseInvoice`, `CustomerPayment` and `SupplierPayment` now have an optional `CompanyId`
+  (create commands take `CompanyId`; inactive companies refused). Every line posted by invoices, credit/debit notes,
+  payments (including realized FX lines), advances, credit applications and refunds is tagged with it. A payment takes
+  its invoices' company and refuses invoices of different companies (`MixedCompanies`); an advance names its company
+  and can only settle that company's invoices (`CompanyMismatch`). AR/AP aging take an optional company filter (API
+  `companyId`, a picker on both pages, carried into CSV export). Frontend: company picker on invoice and advance forms,
+  company column on invoice and payment lists; the intercompany page now uses the shared `CompanyService`.
+- Verified: 5 new Application tests (`CompanyOnDocumentsTests`). Full suite: Domain 2000/2000, API 55/55,
+  Application 2794/2795 (only the pre-existing EMR `VisitReasonSeed` failure). Frontend build clean. Live against the
+  local API: invoices of 700 (company A) and 300 (company B) posted to their companies; a payment across both was
+  refused; paying A's invoice tagged the receipt with A; a B advance applied to B's invoice and was refused on an open
+  A invoice; B's aging showed 200; the worksheet showed revenue -700/-300 and receivables 0/200 under A/B. Company
+  picker, company column and aging filter checked in the browser. Test data (3 invoices, 3 payments, 7 entries, the
+  customer, both companies and the numbering sequence the test created) deleted afterwards.
+- Remaining: treasury (bank transactions, cheques, petty cash), fixed assets/depreciation, accruals, prepaid
+  schedules, recurring journals, landed costs, the inventory bridge and order-to-cash documents still post without a
+  company; branch is not carried on business documents; financial statements have no company filter of their own.
+
+### 2026-09-27 (company on treasury, assets, accruals, landed costs; per-company year-end close)
+
+- **Extended company ownership beyond AR/AP.** `BankAccount`, `PettyCashFund` and `FixedAsset` have a `CompanyId`
+  (optional on their create commands, changeable via `PUT /billing/{bank-accounts|petty-cash-funds|fixed-assets}/{id}/company`,
+  `AssignCompanyFeature`); `Accrual`, `PrepaidSchedule` and `LandedCostAllocation` take one at creation; recurring
+  template lines carry one like their other dimensions. Every line posted by bank deposits/withdrawals/transfers,
+  cheques, petty cash, depreciation/impairment/revaluation/sale/disposal, accruals (and their reversals), prepaid
+  recognition and landed costs is tagged. A bank transfer between banks of different companies is refused
+  (`BankTransfer.DifferentCompanies` -- that is an intercompany loan/settlement); split assets keep their parent's
+  company and assets of different companies cannot be merged.
+- **Year-end close fixed for multiple companies:** it netted every company's revenue and expense per account into one
+  untagged retained-earnings line, so after closing no company's own P&L was actually closed and consolidation would
+  have kept intercompany trading in retained earnings. It now closes per account, company and trading partner, each
+  company's result going to its own retained earnings with the partner kept. With no companies it posts exactly the
+  same lines as before.
+- Frontend: inline company pickers on the bank account, petty cash fund and fixed asset lists; company picker on the
+  accrual, prepaid schedule and landed cost forms. Recurring-journal line company has API support but no UI yet.
+- Verified: 4 new Application tests (`CompanyOnTreasuryAndAssetsTests`, incl. the per-company close with an
+  intercompany charge: hospital retained earnings 1,300, lab -50, consolidated -1,250, eliminations net 0). Full
+  suite: Domain 2000/2000, API 55/55, Application 2797/2799 (pre-existing EMR `VisitReasonSeed` and the tracked flaky
+  webhook-ordering test). Frontend build clean. Live against the local API: bank A created with company A, bank B
+  assigned to company B afterwards; a deposit into bank A posted to A; the A→B transfer was refused; B's accrual posted
+  to B; the worksheet split them accordingly; pickers checked in the browser. No live year-end close (it would
+  permanently close a dev fiscal year) -- covered by the test. Test data deleted afterwards.
+- Remaining: inventory bridge (needs a warehouse → company link), order-to-cash documents, standalone tax
+  transactions and currency revaluation still post without a company; recurring-line company UI.
+
+### 2026-09-27 (sales controls, sales returns, quotation approval, and the smaller leftovers)
+
+- **Sales controls (spec §124-125).** `SalesControlPolicy` (one admin row: minimum margin %, maximum line discount %,
+  manual-discount approval threshold %, flag loss-making sales, and a Warn/Block/Require-Approval action) plus
+  `ItemSalesControl` (per-item minimum price in base currency, or restricted). `SalesControlEngine` checks an order or
+  invoice line by line (restricted item, below minimum price, discount over the maximum, a large *manual* discount --
+  rule-driven discounts don't count) and as a whole (loss, margin below minimum, costed from `ItemCostState`). Enforced
+  at order submit/confirm and invoice posting, after the credit check; an override needs `billing:sales-control:override`
+  and is recorded, Require-Approval goes through the `billing-sales-control-approval` workflow (`SalesControlApproval`,
+  keyed by a hash of the breaches so an approval only covers what was approved). Page `/sales-controls`; order/invoice
+  pages offer override or approval request on a breach.
+- **Sales returns and voided deliveries (spec §184-185).** A delivery not yet invoiced can be voided: goods go back to
+  Available stock at the cost they left at (`SALES_DELIVERY_VOID`), the order's delivered quantity is handed back.
+  After invoicing, a `SalesReturn` (numbered `SR`) puts the returned quantity back on the shelf (`SALES_RETURN`,
+  delivered cost) and a customer credit note takes exactly those lines' net and *their own* tax transactions off the
+  invoice (refused beyond the open balance or the returnable quantity). The inventory bridge now books a sale's
+  issue to a new `CostOfGoodsSold` mapping (falling back to consumption) and customer returns/voids back out of it.
+  Delivery Notes page: Void, per-line Return quantities, reason.
+- **Quotation approval (spec §16, §55).** With a published `billing-quotation-approval` workflow a sent quotation is
+  held in `PendingApproval` until approved (released as Sent) or rejected (cancelled). **Order approval re-check:** a
+  workflow-approved order is checked for credit and sales controls again before it is confirmed; if either no longer
+  passes it goes back to Submitted for a person to confirm or override.
+- **Price-list lookup on order/quotation lines:** choosing a price list fills each line's unit price as the item is
+  picked (still editable).
+- **Delivery credit check:** creating a delivery checks the customer's credit again (an approval or override already on
+  the order covers it); over-limit deliveries can be overridden or sent for approval from the Sales Orders page.
+- **Per-line three-way match (spec §21):** a linked purchase invoice is now also matched line by line against its goods
+  receipt -- each item's invoiced quantity against what was received, each line's net unit price against the received
+  unit cost, items the receipt never took in -- so errors in opposite directions can't cancel out in the totals.
+  Enforced at posting and in the override check.
+- **Separate sales-discount account (spec §11):** a new `SalesDiscountGranted` posting rule; when its debit account is
+  set, invoices credit revenue at the undiscounted price and debit the discount apart, and credit notes/returns take back
+  the same share of it. Without it nothing changes.
+- **Cash rounding (spec §94):** `RoundingPolicy.CashRoundingIncrement` (smallest coin) and a `CashRoundingDifference`
+  posting rule. A customer payment recorded with "Cash rounding" settles an invoice in full when the cash is within a
+  coin of its balance; the shortfall/excess is booked and kept on the payment (`CashRoundingDifference`).
+- **Recurring journals are editable** (name, lines incl. company per line, schedule; `PUT /billing/recurring-journals/{id}`),
+  and the page has an Edit mode and a company picker per line (closes the "recurring-line company UI" gap).
+  `RecurrenceCalendar` now holds the shared occurrence arithmetic.
+- **Recurring sales invoices (spec §82):** `RecurringSalesInvoice` (customer, lines, schedule, auto-post, currency,
+  company). A nightly Hangfire job (`billing-recurring-invoices`, 02:30) raises each due occurrence through the ordinary
+  create (and, when auto-posting, post) handlers in one transaction with its `RecurringSalesInvoiceRun`, unique per
+  occurrence (spec §164); a failing occurrence (closed period, credit block) is reported and retried. Page
+  `/recurring-invoices`; permissions `billing:recurring-invoices:read/write/run`.
+- **Landed cost reversal and third-party invoice link (spec §131-132):** a posted landed cost can be reversed -- each
+  batch's landed unit cost comes off its receipt line and FIFO layer, the stock value loses what is still on the shelf,
+  the part that left with issued goods is credited back to consumption, and accruals/expenses are reversed. A Draft
+  purchase invoice from a freight forwarder/broker can be linked (`PUT .../link-landed-cost`, found automatically by
+  supplier and pre-tax total) so its lines clear the landed-cost accrual; cancelling/voiding it releases the link, and a
+  landed cost with a linked invoice can't be reversed.
+- One migration: `AddSalesControlsReturnsRecurringInvoices`.
+- Verified: new tests for sales controls (7), returns/voids/delivery credit (6), bridge COGS/returns (4), quotation hold
+  (2 domain), per-line match (4), cash rounding (4), sales discount account (3), recurring invoices (5), recurring
+  journal edit (1 app + 2 domain), landed cost reversal/link (4). Full suite: Domain 2004/2004, API 55/55,
+  Application 2836/2837 (pre-existing EMR `VisitReasonSeed`). Frontend build clean. Live against the local API:
+  new posting-rule events listed; recurring invoice created, "raise due" drafted exactly one September invoice and a
+  second run none; edited to two lines; recurring journal created and edited through the API and the page (edit
+  populates, save round-trips); cash rounding increment saved and shown on the rounding page. Found and fixed live: the
+  recurring-invoice validator used a delegate FluentValidation cannot name (500 on create), and the recurring-journal
+  form rebound stale line controls on edit. Test data, the temporary posting rule, rounding row and numbering sequence
+  deleted afterwards.
+- Still open from the list: company/branch leftovers (warehouse→company for the inventory bridge, company on
+  quotations/orders/deliveries, tax transactions and revaluation, branch on invoices/payments, statement company
+  filter), multi-currency leftovers, consolidation extras, data-scope permissions/view-price/salaries/bank-balance
+  masking, dashboard drill-down/KPIs/caching.
+
+### 2026-09-27 (company and branch leftovers, spec §47 / §7)
+
+- **Warehouse → company.** Inventory owns warehouses and knows nothing of companies, so the link is Billing's
+  (`WarehouseCompany`, one per warehouse; `GET/PUT /billing/companies/warehouses[/{id}]`, "Warehouse Companies" card on
+  the Intercompany page). The inventory-to-ledger bridge now tags every receipt/issue/adjustment it posts with the
+  warehouse's company -- the last untagged source of stock postings.
+- **Company on quotations and sales orders** (`PricedSalesDocument.CompanyId`). An order with no company takes its
+  warehouse's; one for a company shipping from another company's warehouse is refused
+  (`SalesOrder.WarehouseOfAnotherCompany`). Quotation revisions and quote→order carry it; invoices raised from an order or
+  delivery book to it. Company picker on the order and quotation forms.
+- **Branch on invoices and payments.** Sales/purchase invoices and customer/supplier payments (incl. advances) take an
+  optional `BranchId` (validated active); every line they post -- revenue, tax, receivable, cash, exchange differences,
+  credit notes, returns, debit notes, credit applications and refunds -- carries it. Branch pickers on the invoice and
+  payment forms.
+- **Tax transactions have a company**: set from the invoice at posting (and on reversals), or given on a standalone/group
+  tax transaction; the tax summary takes `companyId` (each legal entity files its own return).
+- **Currency revaluation per company**: an optional `CompanyId` revalues only that company's exposure on the account
+  (its lines, its own prior adjustments) and books the adjustment to it; the whole-account run still works.
+- **Financial statements per company**: trial balance, balance sheet, income statement, cash flow and changes in equity
+  take `companyId` (Company filter on each report page; trial balance export too).
+- One migration: `AddCompanyBranchOnDocuments`.
+- Verified: new tests -- branch on invoice + payment lines, unknown branch refused, statements per company, tax
+  transactions/summary per company, bridge posts to the warehouse's company, order takes the warehouse's company and its
+  invoice books there, conflicting warehouse refused, revaluation for one company (11 total). Full suite: Domain 2004/2004, API 55/55, Application
+  2844/2845 (pre-existing EMR `VisitReasonSeed`). Frontend build clean.
+  Live against the local API: company and branch created, MAIN warehouse assigned (listed) and unassigned, an invoice
+  with company+branch posted with both on every line (checked in the DB), trial balance / income statement / tax summary
+  for that company returned just its figures; the Warehouse Companies card, invoice Branch picker and trial-balance
+  Company filter checked in the browser. Test data deleted afterwards.
+- Remaining: multi-currency leftovers, consolidation extras, data-scope permissions / view-price / salaries /
+  bank-balance masking, dashboard drill-down / KPIs / caching.
+
+### 2026-09-27 (multi-currency leftovers, spec §44-46)
+
+- **Buying/selling rates (spec §45).** `ExchangeRate` now carries a `RateType` (Average/Buying/Selling); receivables and
+  receipts price at the buying rate, payables and payments at the selling rate, and valuations still at average -- each
+  falling back to the average when its own type isn't recorded for the day (`DocumentCurrencies.LatestRateAsync`).
+- **Fixed discounts and minimum amounts convert to the document's currency (spec §44).** A fixed-amount discount rule and
+  an invoice's minimum-amount threshold are configured in the base currency; `DiscountRule.DiscountOn`/`MatchesInvoice`
+  now take the document's exchange rate so a 7.09 JOD fixed discount is 10 USD on a dollar invoice booked at 0.709, not
+  7.09 dollars, and a base-currency minimum is compared after converting the foreign invoice's own total into base.
+- **Quotations and sales orders price in a currency** (`PricedSalesDocument.CurrencyCode`/`ExchangeRate`, shared by both
+  document types). A quotation revision carries its currency and rate forward; credit exposure values an open order in
+  base currency at the rate it was priced at, not the base currency's own units.
+- **Advances and refunds can be held in a currency** (the base-currency-only restriction on `CustomerPayment`/
+  `SupplierPayment`'s unapplied amount is gone -- `ApplyCustomerCredit`/`ApplySupplierCredit` and
+  `RefundCustomerCredit`/`RefundSupplierCredit` now realize their own exchange gain/loss). An advance in dollars settles
+  a dollar invoice at each side's own booked rate, the gap between the advance's rate and the invoice's posted to the
+  configured `ExchangeDifferenceRealized` accounts (spec §46) the same way a payment already did; a later refund at a
+  different day's rate books its own difference; an advance in one currency is refused against an invoice in another.
+- **Bank accounts can be held in a currency** (`BankAccount.CurrencyCode`). A deposit or withdrawal in that account's
+  currency posts to its GL account in that currency, converted to base at the day's rate; a transfer between accounts of
+  different currencies now requires what arrived on the other side (`ToAmount`) since the two legs' rates never agree
+  exactly.
+- One migration: `AddMultiCurrencyLeftovers`.
+- Verified: 6 new tests (`MultiCurrencyLeftoversTests` -- buying/selling rate fallback, fixed-discount currency
+  conversion, order currency and credit exposure, advance settlement and refund with the exchange difference booked,
+  bank account currency and a cross-currency transfer). Full suite: Domain 2004/2004, API 55/55, Application 2850/2851
+  (pre-existing EMR `VisitReasonSeed`). Live against the local API: a Buying-rate JOD exchange rate and a JOD-currency
+  bank account created and round-tripped through their list endpoints. Found and fixed live: the new test's two GL
+  accounts weren't flagged `isCashAccount`, so creating either leg of the cross-currency-transfer test's bank accounts
+  failed the existing cash-account check -- every other bank-account test in the suite already sets the flag, this one
+  had simply been left out (the session that wrote it was interrupted before a full run caught it). Test data
+  deactivated afterwards (bank accounts and GL accounts are never hard-deleted in this codebase).
+- Remaining: consolidation extras, data-scope permissions / view-price / salaries / bank-balance masking, dashboard
+  drill-down / KPIs / caching.
+
+### 2026-09-28 (Reporting Currency, spec §44; closes the multi-currency backlog)
+
+- **Business decision recorded**: multi-tenancy (§141-142) is out of scope -- this system is built for one deploying
+  business with its own internal Company/Branch multi-org, not sold as multi-tenant SaaS. `Company`/`Branch` and
+  Intercompany/Consolidation stay in scope and in the backlog; only the `Tenant` layer itself is dropped.
+- **Reporting Currency (spec §44's last unbuilt bullet).** `Company.ReportingCurrencyCode` (optional, validated against
+  an active `Currency`; `PUT /billing/companies/{id}/reporting-currency`) names a second currency a company's financial
+  statements are also shown translated into, alongside the group's one shared base currency. `DocumentCurrencies.
+  TranslateFromBaseAsync`/`TranslateManyFromBaseAsync` convert a base-currency total at the latest recorded *average*
+  rate on or before the report's period-end date (identity when the reporting currency is the base currency);
+  `ResolveReportingCurrencyCodeAsync` picks the currency explicitly asked for, else the filtered company's own
+  configured one, else none -- unchanged from base-currency-only. Wired into all five Financial Statements (Trial
+  Balance, Balance Sheet, Income Statement, Cash Flow, Statement of Changes in Equity): each takes an optional
+  `reportingCurrencyCode` query parameter and returns its own handful of headline totals translated alongside the base
+  figures, which remain the ledger of record (never posted, purely presentational). Income Statement's translated Net
+  Income is withheld the same way the base figure already is for a viewer without View Net Profit (spec §61).
+- One migration: `AddCompanyReportingCurrency`.
+- UI: a "Companies" card on the Intercompany page lets an admin pick each company's reporting currency; the five
+  report pages show a second line ("Also in {code}: ...") under their totals when the filtered company has one
+  configured.
+- Verified: 9 new tests (`ReportingCurrencyTests` -- explicit currency, company-default currency, explicit override of
+  a company's default, base-currency identity, no-rate failure, Balance Sheet translation, invalid/clearing the
+  company setting). Full suite: Application 2859/2860 (same pre-existing EMR `VisitReasonSeed`), frontend build clean.
+- This closes every item the multi-currency backlog listed as remaining as of the 2026-09-27 entry above. Remaining
+  work is now: consolidation extras (unrealized profit, currency translation, minority interest), data-scope
+  permissions / view-price / salaries / bank-balance masking, dashboard drill-down / KPIs / caching -- exactly the
+  scope of the two sessions that follow this one.
+
+### 2026-09-28 (bank-balance masking, §60 Data Scope Permissions; re-scopes the consolidation extras)
+
+- **Bank-balance masking (spec §61's last unmasked figure).** `GetBankReconciliationQueryHandler`,
+  `ListBankReconciliationsQueryHandler` and `GetBankUnreconciledSummaryQueryHandler` now withhold their balance
+  figures (`StatementEndingBalance`, `BookBalance`, `AdjustedBankBalance`, `Difference`, `UnmatchedAmount`,
+  `TotalUnmatchedAmount`) from a caller without `billing:bank-balance:view`, the same way the dashboard and cash
+  forecast already do -- a reconciliation's own shape (which transaction matched which statement line) is not
+  itself a balance, so that stays visible. `GetReconciliationCenterQueryHandler`'s existing call site updated
+  for the new constructor parameter.
+- **Data Scope Permissions (spec §60 -- "User can view invoices BUT only for Hebron Branch").** New
+  `BillingDataScope` (one row per user, optional `BranchId`/`CompanyId`) plus the same generic pipeline-behavior
+  shape this codebase's HR/Inventory `FacilityScopeBehavior` already established: `IBranchScopedQuery`/
+  `ICompanyScopedQuery` marker interfaces, `BillingDataScopeBehavior` (registered as an open MediatR behavior)
+  overrides a scoped query's `BranchId`/`CompanyId` to the caller's own assignment whenever one exists and they
+  lack `billing:data-scope:cross-branch:read`/`cross-company:read` -- a client can ask for a different value,
+  never get it. Wired into five representative document lists (Sales Invoices, Purchase Invoices, Customer
+  Payments, Supplier Payments, Journal Entries -- the last filtered by `Lines.Any(...)` since journal entries
+  carry these dimensions per line, not on the header); each controller also takes optional `branchId`/`companyId`
+  query parameters so an unrestricted caller can filter voluntarily. Admin CRUD: `GET/PUT /billing/data-scopes[/{userId}]`
+  (`billing:data-scope:manage`), page `/data-scopes` (user/branch/company pickers, assignments table).
+  One migration: `AddBillingDataScopes`. **Not yet extended** to the remaining ~46 billing list/report queries --
+  this closes the spec's own literal example and proves the mechanism, the same incremental-rollout shape
+  Inventory's own FacilityScope took (sixteen queries at a time, not the whole module at once, per `CHANGELOG.md`
+  HIS-040).
+- **Consolidation extras re-scoped, not built hollow.** Investigated unrealized-profit elimination, currency
+  translation and minority interest (this session's original third target) and confirmed each is blocked on
+  infrastructure that doesn't exist, not on effort: `IntercompanyTransaction` is a pure GL/monetary construct
+  (`FromCompanyId`, `ToCompanyId`, `Amount`, the four GL accounts) with no `ItemId`/`Quantity`/`WarehouseId` --
+  there is no link from an intercompany sale to the physical stock Inventory tracks, so there is no way to know
+  which units of on-hand inventory came from an intercompany transfer to eliminate profit on. Currency
+  translation needs a group spanning more than one *base* currency, and this architecture's own `Company` doc
+  comment is explicit that "the companies share one chart of accounts and one base currency." Minority interest
+  needs an ownership-percentage concept between companies that doesn't exist. Spec §50 itself frames all three
+  as forward-looking ("يجب التفكير مستقبلاً بدعم" -- "should think about supporting in future") and minority
+  interest explicitly "when needed" -- building any of them now would mean inventing a disconnected, unusable
+  feature (an elimination with nothing real to eliminate) rather than closing a real gap. Correctly deferred
+  until an actual intercompany goods-transfer feature and/or a multi-base-currency group exists to hang them off.
+- Verified: 16 new tests (bank-balance masking x2, `BillingDataScopeBehaviorTests` x4, `BillingDataScopeTests`
+  x13 across resolver/admin-CRUD/list, journal-entry branch/company filter x1 -- some counted in both groups).
+  Full suite: Application 2875/2876 (same pre-existing EMR `VisitReasonSeed`), Domain and API test projects and
+  the frontend build clean.
+- Remaining: the incremental data-scope rollout to more lists, View Selling Price / View Salaries permissions
+  (not modelled), consolidation extras (blocked as above), dashboard drill-down / KPIs / caching.
+
+### 2026-09-28 (dashboard drill-down, branch/department cuts, top products, inventory KPIs; closes the 3-session plan)
+
+- **Account -> journal -> source document drill-down (spec §75, §151).** New `GET /billing/reports/account-activity`
+  (`billing:journal-entries:read`): every Posted/Reversed Journal Entry line for one account within a date range,
+  optionally filtered to a company/branch, each carrying the entry's own `SourceType`/`SourceId` (spec §87) --
+  the document that posted it (a Sales Invoice, a Customer Payment, ...), or null for a hand-keyed entry. No new
+  read model: a straight join over `JournalEntryLines`/`JournalEntries`, the same "derive, don't store" precedent
+  every other reporting handler here follows. Page `/account-activity` (reached by query params, not a nav item --
+  it's a drill-down destination) shows the lines, expands a row to that entry's own full line detail (reusing the
+  existing `GET .../journal-entries/{id}`, previously wired in the service but never called from any page), and
+  links each source type to the screen that manages it, from a table of 30-odd spec `SourceType` strings to a
+  human label and route. Trial Balance and Income Statement now link each account row into it (since-inception and
+  fiscal-year-scoped date ranges respectively, matching each statement's own scope); Balance Sheet/Cash Flow/Changes
+  in Equity not yet wired -- the same incremental-rollout shape the data-scope permissions took last session.
+- **Branch/department revenue cuts and Top Products (spec §74).** The dashboard's existing ledger read now also
+  selects each line's `BranchId`/`DepartmentId`; year-to-date revenue lines are grouped by each (in memory --
+  branches/departments are small master data, and the reference tables can't be joined to the ledger's `Movement`
+  in one shared query) into `RevenueByBranch`/`RevenueByDepartment`, pooling untagged lines under a null id/code/name
+  rather than dropping them. **Top Products** mirrors the existing Top Customers/Suppliers pattern exactly: posted
+  Sales Invoice lines with an `ItemId`, grouped and summed by item, top 5 by net amount.
+- **Inventory KPIs on the Billing dashboard (spec §203).** Composes Inventory's own `GetInventoryKpisQuery` directly
+  (the same "call the handler, skip the outer pipeline" composition `GetReconciliationCenterQueryHandler` already
+  uses for cross-subledger sections) when the caller holds `inventory:analytics:read` -- a separate module's grant,
+  not a billing one; null (the section doesn't render) without it. Verified against real Postgres (see below):
+  `GetInventoryKpisQueryHandler`'s own `DateTimeOffset` range query does not translate under this codebase's
+  lightweight SQLite test fixture, a known, already-documented limitation (`PostgresFixture`'s own doc comment,
+  "twenty-two inventory handlers materialise a whole table to work around it" -- this one doesn't), not something
+  this session introduced or needed to fix to compose it correctly against the real database.
+- One new query, no migration.
+- **Reporting-table caching (§151) deliberately not built.** Every report and the dashboard already compute live,
+  specifically so a figure "can never disagree with the statements it drills down to" (this file's own words from
+  when the dashboard was first built, 2026-09-26). A cache table trades that correctness-by-construction guarantee
+  for a performance optimization against a load problem nobody has measured on this system -- the same
+  "when needed" reasoning Session 2 applied to minority interest. Revisit if a real deployment's data volume
+  actually makes the dashboard slow.
+- Verified: 12 new tests (`GetAccountActivityQueryHandlerTests` x3, `FinancialDashboardTests` +3 for cuts/top
+  products/permission-gating, `FinancialDashboardInventoryKpiTests` x2 against real Postgres). Full suite:
+  Application 2882/2884 (the pre-existing EMR `VisitReasonSeed` failure, plus one confirmed-flaky, unrelated
+  webhook-delivery-ordering test that passes in isolation -- not a regression), frontend build clean.
+- **This closes the 3-session closing plan** (§44-46 multi-currency, §49-50/§60/§61 data-scope and masking, §74-77
+  dashboard) agreed 2026-09-27. Remaining, all correctly out of scope or deferred with a stated reason rather than
+  simply undone: multi-tenancy (business decision, single deploying company), consolidation's unrealized-profit/
+  currency-translation/minority-interest (blocked on infrastructure -- item-level intercompany stock linkage, a
+  second base currency -- that doesn't exist, spec §50 itself frames them as forward-looking), the data-scope
+  rollout to more lists, View Selling Price/Salaries permissions, and reporting-table caching (no measured need).

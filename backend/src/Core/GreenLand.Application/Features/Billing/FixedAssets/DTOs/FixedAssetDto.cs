@@ -31,7 +31,8 @@ public sealed record FixedAssetDto(
     Guid? SplitFromFixedAssetId,
     Guid? MergedIntoFixedAssetId,
     decimal? TotalExpectedUnits,
-    decimal? NextDepreciationAmount);
+    decimal? NextDepreciationAmount,
+    Guid? CompanyId = null);
 
 public sealed record DepreciationEntryDto(Guid Id, Guid FixedAssetId, DateOnly PeriodEndDate, decimal Amount, Guid JournalEntryId, decimal? Units = null);
 

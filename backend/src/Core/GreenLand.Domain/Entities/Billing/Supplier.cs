@@ -20,6 +20,10 @@ public sealed class Supplier : AuditableEntity
 
     public bool IsActive { get; private set; } = true;
 
+    /// <summary>The currency this supplier is invoiced in by default (spec §44 Supplier Currency); null means the base
+    /// currency. Only a default: purchase invoices may still be drafted in another currency.</summary>
+    public string? CurrencyCode { get; private set; }
+
     /// <summary>Every supplier starts Approved, so introducing the control changes nothing for existing ones.</summary>
     public SupplierProcurementStatus ProcurementStatus { get; private set; } = SupplierProcurementStatus.Approved;
 
@@ -86,6 +90,16 @@ public sealed class Supplier : AuditableEntity
             throw new ArgumentOutOfRangeException(nameof(limit), "A purchase limit must be greater than zero; remove it instead of setting zero.");
 
         PurchaseLimit = limit;
+    }
+
+    /// <summary>Changes the default invoicing currency (null = base currency). Only documents drafted afterwards
+    /// pick it up; existing invoices keep the currency and rate they were issued at.</summary>
+    public void SetCurrency(string? currencyCode)
+    {
+        if (currencyCode is not null && currencyCode.Trim().Length != 3)
+            throw new ArgumentException("Currency code must be a 3-letter ISO 4217 code.", nameof(currencyCode));
+
+        CurrencyCode = currencyCode?.Trim().ToUpperInvariant();
     }
 
     public void Deactivate() => IsActive = false;

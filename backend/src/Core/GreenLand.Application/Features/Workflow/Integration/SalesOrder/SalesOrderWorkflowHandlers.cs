@@ -109,7 +109,10 @@ public sealed class StartSalesOrderWorkflowHandler(
 
 /// <summary>
 /// Applies a terminal workflow outcome back to the sales order: approval confirms it and reserves its goods,
-/// exactly as an inline confirmation does; rejection cancels it, and it stays historically visible.
+/// exactly as an inline confirmation does -- after checking credit and the sales controls again, since the
+/// customer's exposure may have grown while the order waited; if either no longer passes, the order goes back to
+/// Submitted for a person to confirm (or override) where those checks apply. Rejection cancels it, and it stays
+/// historically visible.
 /// Idempotent through the order's own status guards. A technical failure is logged for reconciliation, not
 /// rolled back -- the same stance <c>ApplyPurchaseOrderOutcomeHandler</c> takes.
 /// </summary>
@@ -157,6 +160,27 @@ public sealed class ApplySalesOrderOutcomeHandler(
 
         try
         {
+            if (approved && order.Status == GreenLand.Domain.Entities.Billing.SalesOrderStatus.PendingApproval)
+            {
+                var credit = await SalesOrderCredit.EnforceAsync(dbContext, currentUser, dateTimeProvider, order, overrideLimit: false, cancellationToken);
+                var controls = credit.IsSuccess
+                    ? await SalesOrderCredit.EnforceControlsAsync(dbContext, currentUser, dateTimeProvider, order, overrideControls: false, cancellationToken)
+                    : credit;
+
+                if (controls.IsFailure)
+                {
+                    logger.LogWarning(
+                        "Sales order {Number} was approved but can no longer be confirmed as it stands ({Error}); it is back in Submitted.",
+                        order.Number, controls.FirstError.Message);
+
+                    order.ReturnToSubmitted();
+                    reference?.RecordOutcome(ExternalProcessStatus.Approved, dateTimeProvider.UtcNow, controls.FirstError.Message);
+                    unitOfWork.Repository<GreenLand.Domain.Entities.Billing.SalesOrder>().Update(order);
+                    await unitOfWork.SaveChangesAsync(cancellationToken);
+                    return;
+                }
+            }
+
             if (approved)
                 order.Confirm(dateTimeProvider.UtcNow);
             else

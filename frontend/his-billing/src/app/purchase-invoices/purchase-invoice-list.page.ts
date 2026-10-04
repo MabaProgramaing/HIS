@@ -28,6 +28,9 @@ import { CodeLookup, DiscountRuleSet } from '../discounts/discount.models';
 import { DiscountService } from '../discounts/discount.service';
 import { describeLineDiscount } from '../discounts/discount-labels';
 import { distinctUntilChanged, map, of, switchMap } from 'rxjs';
+import { Currency } from '../currencies/currency.models';
+import { Company, CompanyService } from '../shared/company.service';
+import { CurrencyService } from '../currencies/currency.service';
 import { Supplier } from '../suppliers/supplier.models';
 import { SupplierService } from '../suppliers/supplier.service';
 import { TaxCode, TaxGroup } from '../tax/tax.models';
@@ -41,6 +44,8 @@ import {
   UnlinkedPurchaseInvoiceReference,
 } from './purchase-invoice.models';
 import { PurchaseInvoiceService } from './purchase-invoice.service';
+import { Branch } from '../branches/branch.models';
+import { BranchService } from '../branches/branch.service';
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -102,6 +107,14 @@ function today(): string {
               <gl-select label="Payable Account" formControlName="payableAccountId" [options]="accountOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="(use posting rule)" />
               <gl-select label="Expense Account" formControlName="expenseAccountId" [options]="accountOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="(use posting rule)" />
               <gl-select label="Input Tax Account" formControlName="taxAccountId" [options]="accountOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="(use posting rule)" />
+            </div>
+            <div class="pinv-page__row">
+              <gl-select label="Currency" formControlName="currencyCode" [options]="currencyOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="supplierCurrencyPlaceholder()" />
+              <gl-input label="Exchange Rate" type="number" formControlName="exchangeRate" placeholder="(recorded rate on the invoice date)" />
+              @if (activeCompanies().length > 0) {
+                <gl-select label="Company" formControlName="companyId" [options]="companyOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="(no company)" />
+                <gl-select label="Branch" formControlName="branchId" [options]="branchOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="(no branch)" />
+              }
             </div>
 
             <his-billing-invoice-lines-editor
@@ -196,10 +209,13 @@ function today(): string {
                   <th>Supplier inv. no.</th>
                   <th>Supplier</th>
                   <th>Date</th>
+                  <th>Company</th>
+                  <th>Currency</th>
                   <th>Net</th>
                   <th>Tax</th>
                   <th>Total</th>
                   <th>Balance</th>
+                  <th>Base Balance</th>
                   <th>Status</th>
                   <th>Goods Receipt</th>
                   <th>Match</th>
@@ -215,14 +231,19 @@ function today(): string {
                   <td>{{ invoice.supplierInvoiceNumber ?? '—' }}</td>
                   <td>{{ invoice.supplierCode }} -- {{ invoice.supplierName }}</td>
                   <td>{{ invoice.invoiceDate }}</td>
+                  <td>{{ companyCode(invoice.companyId) }}</td>
+                  <td>{{ currencyLabel(invoice) }}</td>
                   <td>{{ invoice.subtotal - invoice.discountTotal | number: '1.2-2' }}</td>
                   <td>{{ invoice.taxTotal | number: '1.2-2' }}</td>
                   <td>{{ invoice.amount | number: '1.2-2' }}</td>
                   <td>{{ invoice.balance | number: '1.2-2' }}</td>
+                  <td>{{ invoice.baseBalance === null ? '--' : (invoice.baseBalance | number: '1.2-2') }}</td>
                   <td><p-tag [severity]="statusSeverity(invoice.status)" [value]="invoice.status" /></td>
                   <td>
                     @if (invoice.purchaseInvoiceReferenceId) {
                       <p-tag severity="info" value="Linked" />
+                    } @else if (invoice.landedCostAllocationId) {
+                      <p-tag severity="info" value="Landed cost" title="Bills a landed cost's third-party charges; posting clears its accrual." />
                     } @else if (invoice.status === 'Draft') {
                       <div class="pinv-page__goods-receipt-link">
                         <p-select
@@ -241,6 +262,13 @@ function today(): string {
                           label="Link"
                           [disabled]="!selectedReferenceIdFor(invoice.id)"
                           (onClick)="linkGoodsReceipt(invoice)"
+                        />
+                        <p-button
+                          [text]="true"
+                          severity="secondary"
+                          label="Link Landed Cost"
+                          title="A freight, customs or insurance invoice: find the posted landed cost whose charges from this supplier it bills"
+                          (onClick)="linkLandedCost(invoice)"
                         />
                       </div>
                     } @else {
@@ -281,7 +309,7 @@ function today(): string {
               </ng-template>
               <ng-template #expandedrow let-invoice>
                 <tr>
-                  <td colspan="13">
+                  <td colspan="16">
                     <table class="pinv-page__lines">
                       <thead>
                         <tr>
@@ -360,6 +388,8 @@ function today(): string {
 export class PurchaseInvoiceListPage {
   private readonly purchaseInvoiceService = inject(PurchaseInvoiceService);
   private readonly supplierService = inject(SupplierService);
+  private readonly currencyService = inject(CurrencyService);
+  private readonly companyService = inject(CompanyService);
   private readonly accountService = inject(AccountService);
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly taxService = inject(TaxService);
@@ -371,6 +401,13 @@ export class PurchaseInvoiceListPage {
 
   protected readonly invoices = signal<PurchaseInvoice[]>([]);
   protected readonly suppliers = signal<Supplier[]>([]);
+  protected readonly currencies = signal<Currency[]>([]);
+  protected readonly companies = signal<Company[]>([]);
+  protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
+  protected readonly companyOptions = computed<PickerOption[]>(() => this.activeCompanies().map((c) => ({ id: c.id, label: `${c.code} -- ${c.name}` })));
+  private readonly branches = signal<Branch[]>([]);
+  protected readonly branchOptions = computed<PickerOption[]>(() => this.branches().map((b) => ({ id: b.id, label: `${b.code} -- ${b.name}` })));
+  private readonly selectedSupplierId = signal<string | null>(null);
   protected readonly accounts = signal<Account[]>([]);
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
@@ -392,6 +429,13 @@ export class PurchaseInvoiceListPage {
       .map((a) => ({ id: a.id, label: `${a.code} -- ${a.name}` })),
   );
   protected readonly supplierOptions = computed<PickerOption[]>(() => this.suppliers().map((s) => ({ id: s.id, label: `${s.code} -- ${s.name}` })));
+  protected readonly currencyOptions = computed<PickerOption[]>(() => this.currencies().map((c) => ({ id: c.code, label: `${c.code} -- ${c.name}` })));
+  private readonly baseCurrencyCode = computed(() => this.currencies().find((c) => c.isBaseCurrency)?.code ?? '');
+  /** Left empty, the invoice is drafted in the supplier's own currency, else the base currency. */
+  protected readonly supplierCurrencyPlaceholder = computed(() => {
+    const supplier = this.suppliers().find((s) => s.id === this.selectedSupplierId());
+    return `(${supplier?.currencyCode ?? this.baseCurrencyCode()} -- supplier's currency)`;
+  });
   protected readonly debitableInvoices = computed(() =>
     this.invoices().filter((i) => i.status === 'Posted' || i.status === 'PartiallyPaid'),
   );
@@ -421,13 +465,21 @@ export class PurchaseInvoiceListPage {
     supplierInvoiceNumber: ['', [Validators.maxLength(64)]],
     description: [''],
     contractId: [null as string | null],
+    currencyCode: [null as string | null],
+    companyId: [null as string | null],
+    branchId: [null as string | null],
+    exchangeRate: [null as number | null, Validators.min(0.00000001)],
     lines: new FormArray([createInvoiceLineForm()], Validators.minLength(1)),
     invoiceDiscount: createInvoiceDiscountForm(),
   });
 
   constructor() {
+    inject(BranchService).list().subscribe((branches) => this.branches.set(branches));
     this.loadInvoices();
     this.supplierService.list(false).subscribe((suppliers) => this.suppliers.set(suppliers));
+    this.currencyService.list(false).subscribe((currencies) => this.currencies.set(currencies));
+    this.companyService.list(true).subscribe((companies) => this.companies.set(companies));
+    this.form.controls.supplierId.valueChanges.pipe(takeUntilDestroyed()).subscribe((id) => this.selectedSupplierId.set(id));
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
     this.taxService.listCodes().subscribe((codes) => this.taxCodes.set(codes));
@@ -464,6 +516,17 @@ export class PurchaseInvoiceListPage {
 
   protected setReferenceSelection(invoiceId: string, referenceId: string | null): void {
     this.pendingReferenceSelections.update((selections) => ({ ...selections, [invoiceId]: referenceId ?? '' }));
+  }
+
+  /** Finds the posted landed cost whose open third-party charges from this supplier add up to the invoice, and links it. */
+  protected linkLandedCost(invoice: PurchaseInvoice): void {
+    this.purchaseInvoiceService.linkLandedCost(invoice.id, null).subscribe({
+      next: () => {
+        this.toastService.success(`${invoice.number} now clears its landed cost accrual when posted.`);
+        this.loadInvoices();
+      },
+      error: (err: AppError) => this.toastService.error(err.detail),
+    });
   }
 
   protected linkGoodsReceipt(invoice: PurchaseInvoice): void {
@@ -516,7 +579,17 @@ export class PurchaseInvoiceListPage {
   }
 
   protected debitableInvoiceLabel(invoice: PurchaseInvoice | undefined): string {
-    return invoice ? `${invoice.number} (balance ${invoice.balance.toFixed(2)})` : '';
+    return invoice ? `${invoice.number} (balance ${invoice.balance.toFixed(2)} ${invoice.currencyCode ?? this.baseCurrencyCode()})` : '';
+  }
+
+  protected companyCode(companyId: string | null): string {
+    return companyId === null ? '--' : (this.companies().find((c) => c.id === companyId)?.code ?? '?');
+  }
+
+  /** The invoice's currency, and for a foreign one the rate it was booked at. */
+  protected currencyLabel(invoice: PurchaseInvoice): string {
+    const code = invoice.currencyCode ?? this.baseCurrencyCode();
+    return invoice.exchangeRateSource === null ? code : `${code} @ ${invoice.exchangeRate}`;
   }
 
   protected statusSeverity(status: PurchaseInvoiceStatus): 'secondary' | 'success' | 'info' | 'warn' | 'danger' {
@@ -563,6 +636,10 @@ export class PurchaseInvoiceListPage {
           description: value.description || null,
           supplierInvoiceNumber: value.supplierInvoiceNumber.trim() || null,
           contractId: value.contractId,
+          currencyCode: value.currencyCode,
+          exchangeRate: value.exchangeRate ? Number(value.exchangeRate) : null,
+          companyId: value.companyId,
+          branchId: value.branchId,
           ...toInvoiceDiscountRequest(value.invoiceDiscount),
           lines: value.lines.map((line) => {
             const { accountId, ...request } = toInvoiceLineRequest(line);

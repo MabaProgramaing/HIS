@@ -31,11 +31,19 @@ public sealed class CreatePrepaidScheduleCommandHandler(IApplicationDbContext db
 
         PrepaidSchedule schedule;
 
+        if (request.CompanyId is { } companyId
+            && !await dbContext.Companies.AsNoTracking().AnyAsync(c => c.Id == companyId && c.IsActive, cancellationToken))
+        {
+            return Result.Failure<Guid>(Error.Validation("PrepaidSchedule.InvalidCompany", "The specified company does not exist or is deactivated."));
+        }
+
         try
         {
             schedule = PrepaidSchedule.Create(
                 id => $"PPD-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
                 request.Type, request.PrepaidAccountId, request.RecognitionAccountId, request.Description);
+
+            schedule.AssignCompany(request.CompanyId);
 
             foreach (var line in request.Lines)
                 schedule.AddLine(line.FiscalPeriodId, line.Amount);

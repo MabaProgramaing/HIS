@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Currencies;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +8,8 @@ using Microsoft.EntityFrameworkCore;
 namespace GreenLand.Application.Features.Billing.SupplierPayments.Commands.RecordSupplierPayment;
 
 /// <summary>The AP mirror of RecordCustomerPaymentCommandHandler: one Cr Cash line for the total,
-/// one Dr Payable line per allocated invoice.</summary>
+/// one Dr Payable line per allocated invoice, each payable cleared at its invoice's own rate and the cash at the
+/// payment-date rate, the difference being the realized exchange gain or loss (spec §46).</summary>
 public sealed class RecordSupplierPaymentCommandHandler(IApplicationDbContext dbContext, IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider)
     : IRequestHandler<RecordSupplierPaymentCommand, Result<Guid>>
 {
@@ -38,10 +40,6 @@ public sealed class RecordSupplierPaymentCommandHandler(IApplicationDbContext db
             return Result.Failure<Guid>(Error.Validation(
                 "SupplierPayment.InvalidCashAccount", $"Account '{cashAccount.Code}' must be an active posting account."));
 
-        var baseCurrency = await dbContext.Currencies.AsNoTracking().FirstOrDefaultAsync(c => c.IsBaseCurrency, cancellationToken);
-
-        if (baseCurrency is null)
-            return Result.Failure<Guid>(Error.Validation("SupplierPayment.NoBaseCurrency", "No base currency is configured yet."));
 
         var fiscalPeriod = await dbContext.FiscalPeriods.AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id == request.FiscalPeriodId, cancellationToken);
@@ -75,7 +73,50 @@ public sealed class RecordSupplierPaymentCommandHandler(IApplicationDbContext db
                     "SupplierPayment.ExceedsBalance", $"Payment of {allocation.Amount} against invoice '{invoice.Number}' would exceed its remaining balance of {invoice.Balance}."));
         }
 
+        var baseCurrencyCode = await dbContext.Currencies.AsNoTracking()
+            .Where(c => c.IsBaseCurrency).Select(c => c.Code).FirstOrDefaultAsync(cancellationToken);
+        var invoiceCurrencies = invoices.Select(i => i.CurrencyCode ?? baseCurrencyCode).Distinct().ToList();
+
+        if (invoiceCurrencies.Count > 1)
+            return Result.Failure<Guid>(Error.Validation(
+                "SupplierPayment.MixedCurrencies", $"One payment moves in one currency, but these invoices are in {string.Join(", ", invoiceCurrencies)}."));
+
+        var currency = await DocumentCurrencies.ResolveAsync(dbContext, invoiceCurrencies[0], request.ExchangeRate, request.PaymentDate, cancellationToken, ExchangeRateType.Selling);
+
+        if (currency.IsFailure)
+            return Result.Failure<Guid>(currency.FirstError);
+
+        var money = currency.Value;
+
+        // A payment is one company's receipt/disbursement; invoices of different companies are paid separately.
+        var companies = invoices.Select(i => i.CompanyId).Distinct().ToList();
+
+        if (companies.Count > 1)
+            return Result.Failure<Guid>(Error.Validation(
+                "SupplierPayment.MixedCompanies", "One payment belongs to one company, but these invoices belong to different companies."));
+
+        var companyId = companies[0];
+
+        if (await Branches.BranchChecks.InvalidAsync(dbContext, request.BranchId, "SupplierPayment", cancellationToken) is { } badBranch)
+            return Result.Failure<Guid>(badBranch);
         var totalAmount = request.Allocations.Sum(a => a.Amount);
+        var cashBase = money.ToBase(totalAmount);
+        var baseShares = request.Allocations.ToDictionary(
+            a => a.PurchaseInvoiceId, a => invoicesById[a.PurchaseInvoiceId].BaseShareOf(a.Amount, x => money.RoundBase(x)));
+
+        // Paid out less base currency than the payable carried for what was settled: a gain.
+        var exchangeDifference = baseShares.Values.Sum() - cashBase;
+        (Guid LossAccountId, Guid GainAccountId) exchangeAccounts = default;
+
+        if (exchangeDifference != 0)
+        {
+            var accounts = await DocumentCurrencies.ExchangeDifferenceAccountsAsync(dbContext, cancellationToken);
+
+            if (accounts.IsFailure)
+                return Result.Failure<Guid>(accounts.FirstError);
+
+            exchangeAccounts = accounts.Value;
+        }
 
         var journalEntry = JournalEntry.Create(
             id => $"JE-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
@@ -112,10 +153,13 @@ public sealed class RecordSupplierPaymentCommandHandler(IApplicationDbContext db
             {
                 var invoice = invoicesById[allocation.PurchaseInvoiceId];
                 journalEntry.AddLine(JournalEntryLine.Create(
-                    invoice.PayableAccountId, allocation.Amount, 0m, baseCurrency.Code, 1m, allocation.Amount, 0m));
+                    invoice.PayableAccountId, allocation.Amount, 0m, money.Currency.Code, invoice.ExchangeRate, baseShares[invoice.Id], 0m, companyId: companyId, branchId: request.BranchId));
             }
 
-            journalEntry.AddLine(JournalEntryLine.Create(request.CashAccountId, 0m, totalAmount, baseCurrency.Code, 1m, 0m, totalAmount));
+            journalEntry.AddLine(JournalEntryLine.Create(
+                request.CashAccountId, 0m, totalAmount, money.Currency.Code, money.Currency.Rate, 0m, cashBase, companyId: companyId, branchId: request.BranchId));
+
+            DocumentCurrencies.AddExchangeDifference(journalEntry, exchangeDifference, exchangeAccounts, money.BaseCurrency.Code, companyId, request.BranchId);
 
             journalEntry.SubmitForApproval();
             journalEntry.Approve();
@@ -124,13 +168,18 @@ public sealed class RecordSupplierPaymentCommandHandler(IApplicationDbContext db
             payment = SupplierPayment.Create(
                 id => $"PMT-{dateTimeProvider.UtcNow:yyyyMMdd}-{id.ToString()[^8..].ToUpperInvariant()}",
                 request.SupplierId, request.FiscalPeriodId, request.PaymentDate,
-                request.CashAccountId, journalEntry.Id, request.Description, paymentReference: request.PaymentReference);
+                request.CashAccountId, journalEntry.Id, request.Description, paymentReference: request.PaymentReference,
+                currency: money.Currency, companyId: companyId);
+            payment.AssignBranch(request.BranchId);
 
             foreach (var allocation in request.Allocations)
             {
-                payment.AddAllocation(allocation.PurchaseInvoiceId, allocation.Amount);
-                invoicesById[allocation.PurchaseInvoiceId].ApplyPayment(allocation.Amount);
+                var baseShare = baseShares[allocation.PurchaseInvoiceId];
+                payment.AddAllocation(allocation.PurchaseInvoiceId, allocation.Amount, baseShare);
+                invoicesById[allocation.PurchaseInvoiceId].ApplyPayment(allocation.Amount, baseShare);
             }
+
+            payment.RecordRealizedExchangeDifference(exchangeDifference);
         }
         catch (InvalidOperationException ex)
         {

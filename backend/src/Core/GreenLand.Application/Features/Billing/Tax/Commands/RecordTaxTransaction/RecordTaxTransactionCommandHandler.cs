@@ -14,7 +14,7 @@ public sealed class RecordTaxTransactionCommandHandler(IApplicationDbContext dbC
             dbContext, dateTimeProvider,
             new TaxLegRecorder.Request(
                 request.TaxCodeId, request.Direction, request.TransactionDate, request.TaxableAmount,
-                request.FiscalPeriodId, request.TaxAccountId, request.OffsetAccountId, request.Description),
+                request.FiscalPeriodId, request.TaxAccountId, request.OffsetAccountId, request.Description, request.CompanyId),
             cancellationToken);
 
         if (built.IsFailure)

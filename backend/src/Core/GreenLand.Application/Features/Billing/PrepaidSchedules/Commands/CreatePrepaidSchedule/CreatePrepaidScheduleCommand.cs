@@ -16,7 +16,8 @@ public sealed record CreatePrepaidScheduleCommand(
     Guid PrepaidAccountId,
     Guid RecognitionAccountId,
     string? Description,
-    IReadOnlyList<CreatePrepaidScheduleLineInput> Lines)
+    IReadOnlyList<CreatePrepaidScheduleLineInput> Lines,
+    Guid? CompanyId = null)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:prepaid-schedules:write";

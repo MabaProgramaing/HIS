@@ -23,6 +23,10 @@ export class SupplierService {
     return this.apiClient.put<void>(`/billing/suppliers/${id}/procurement-status`, request);
   }
 
+  setCurrency(id: string, currencyCode: string | null): Observable<void> {
+    return this.apiClient.put<void>(`/billing/suppliers/${id}/currency`, { currencyCode });
+  }
+
   setPurchaseLimit(id: string, limit: number | null): Observable<void> {
     return this.apiClient.put<void>(`/billing/suppliers/${id}/purchase-limit`, { limit });
   }

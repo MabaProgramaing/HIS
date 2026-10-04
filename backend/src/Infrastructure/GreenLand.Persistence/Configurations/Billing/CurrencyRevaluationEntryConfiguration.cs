@@ -24,6 +24,10 @@ public sealed class CurrencyRevaluationEntryConfiguration : IEntityTypeConfigura
         builder.HasOne<Account>().WithMany().HasForeignKey(e => e.AccountId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<JournalEntry>().WithMany().HasForeignKey(e => e.JournalEntryId).OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasIndex(e => new { e.AccountId, e.CurrencyCode, e.PeriodEndDate }).IsUnique();
+        builder.HasOne<Company>().WithMany().HasForeignKey(e => e.CompanyId).OnDelete(DeleteBehavior.Restrict);
+
+        // One run per account, currency, period end and company (the handler also refuses a repeat whole-account run,
+        // which a unique index cannot, since a null company never collides).
+        builder.HasIndex(e => new { e.AccountId, e.CurrencyCode, e.PeriodEndDate, e.CompanyId }).IsUnique();
     }
 }

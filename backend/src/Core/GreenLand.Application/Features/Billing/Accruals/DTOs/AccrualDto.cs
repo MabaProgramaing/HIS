@@ -15,4 +15,5 @@ public sealed record AccrualDto(
     string? Description,
     string Status,
     Guid JournalEntryId,
-    Guid? ReversalJournalEntryId);
+    Guid? ReversalJournalEntryId,
+    Guid? CompanyId = null);

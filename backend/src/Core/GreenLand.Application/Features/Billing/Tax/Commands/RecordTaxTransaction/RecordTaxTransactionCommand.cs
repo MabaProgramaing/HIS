@@ -16,7 +16,8 @@ public sealed record RecordTaxTransactionCommand(
     Guid FiscalPeriodId,
     Guid TaxAccountId,
     Guid OffsetAccountId,
-    string? Description)
+    string? Description,
+    Guid? CompanyId = null)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "billing:tax-transactions:write";

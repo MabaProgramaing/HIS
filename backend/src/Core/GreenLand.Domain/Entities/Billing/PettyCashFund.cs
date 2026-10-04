@@ -10,6 +10,9 @@ namespace GreenLand.Domain.Entities.Billing;
 /// decide how much to actually fund/replenish.</summary>
 public sealed class PettyCashFund : AuditableEntity
 {
+    /// <summary>The group company this petty cash fund belongs to (spec §47); null in a single-company setup. Funding, replenishing and settling it post to this company's books.</summary>
+    public Guid? CompanyId { get; private set; }
+
     public string Code { get; private set; } = null!;
 
     public string Name { get; private set; } = null!;
@@ -56,4 +59,13 @@ public sealed class PettyCashFund : AuditableEntity
     public void Deactivate() => IsActive = false;
 
     public void Reactivate() => IsActive = true;
+
+    /// <summary>Which group company the petty cash fund belongs to, or none.</summary>
+    public void AssignCompany(Guid? companyId)
+    {
+        if (companyId == Guid.Empty)
+            throw new ArgumentException("Company cannot be an empty id.", nameof(companyId));
+
+        CompanyId = companyId;
+    }
 }

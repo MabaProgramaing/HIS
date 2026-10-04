@@ -105,10 +105,10 @@ public sealed class BillingAlertsBuilder(IApplicationDbContext dbContext)
             "Overdue sales invoices",
             $"{overdue.Count} invoice(s) are past their due date; the oldest is {oldest} day(s) overdue.",
             overdue.Count,
-            overdue.Sum(x => x.Invoice.Balance),
+            overdue.Sum(x => x.Invoice.BaseBalance),
             overdue.Take(ItemsPerAlert)
                 .Select(x => new BillingAlertItemDto(
-                    $"{x.Invoice.Number} — {x.Customer.Name}", $"{x.DaysOverdue} day(s) overdue", x.Invoice.Balance, "SalesInvoice", x.Invoice.Id))
+                    $"{x.Invoice.Number} — {x.Customer.Name}", $"{x.DaysOverdue} day(s) overdue", x.Invoice.BaseBalance, "SalesInvoice", x.Invoice.Id))
                 .ToList());
     }
 
@@ -124,7 +124,7 @@ public sealed class BillingAlertsBuilder(IApplicationDbContext dbContext)
                 .Where(i => ids.Contains(i.CustomerId) && (i.Status == SalesInvoiceStatus.Posted || i.Status == SalesInvoiceStatus.PartiallyPaid))
                 .ToListAsync(cancellationToken))
             .GroupBy(i => i.CustomerId)
-            .ToDictionary(g => g.Key, g => g.Sum(i => i.Balance));
+            .ToDictionary(g => g.Key, g => g.Sum(i => i.BaseBalance));
 
         var over = limited
             .Select(c => (Customer: c, Balance: balances.GetValueOrDefault(c.Id)))
@@ -183,12 +183,12 @@ public sealed class BillingAlertsBuilder(IApplicationDbContext dbContext)
                 ? $"{due.Count} supplier invoice(s) fall due within {DueSoonDays} days; {overdue} already overdue."
                 : $"{due.Count} supplier invoice(s) fall due within {DueSoonDays} days.",
             due.Count,
-            due.Sum(x => x.Invoice.Balance),
+            due.Sum(x => x.Invoice.BaseBalance),
             due.Take(ItemsPerAlert)
                 .Select(x => new BillingAlertItemDto(
                     $"{x.Invoice.Number} — {x.Supplier.Name}",
                     x.DaysUntilDue < 0 ? $"{-x.DaysUntilDue} day(s) overdue" : x.DaysUntilDue == 0 ? "due today" : $"due in {x.DaysUntilDue} day(s)",
-                    x.Invoice.Balance, "PurchaseInvoice", x.Invoice.Id))
+                    x.Invoice.BaseBalance, "PurchaseInvoice", x.Invoice.Id))
                 .ToList());
     }
 

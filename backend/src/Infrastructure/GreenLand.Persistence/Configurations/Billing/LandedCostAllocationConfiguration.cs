@@ -12,6 +12,8 @@ public sealed class LandedCostAllocationConfiguration : IEntityTypeConfiguration
         builder.ToTable("LandedCostAllocations", "billing");
 
         builder.HasKey(a => a.Id);
+        builder.HasOne<Company>().WithMany().HasForeignKey(a => a.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(a => a.CompanyId);
 
         builder.Property(a => a.Number).HasMaxLength(64).IsRequired();
         builder.Property(a => a.AllocationDate).IsRequired();
@@ -27,6 +29,8 @@ public sealed class LandedCostAllocationConfiguration : IEntityTypeConfiguration
         builder.Property(a => a.RowVersion).IsConcurrencyToken();
 
         builder.HasOne<JournalEntry>().WithMany().HasForeignKey(a => a.JournalEntryId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<JournalEntry>().WithMany().HasForeignKey(a => a.ReversalJournalEntryId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(a => a.ReversalJournalEntryId);
 
         builder.HasMany(a => a.ReceiptLines).WithOne().HasForeignKey(l => l.LandedCostAllocationId).OnDelete(DeleteBehavior.Restrict);
         builder.Navigation(a => a.ReceiptLines).HasField("_receiptLines").UsePropertyAccessMode(PropertyAccessMode.Field);
@@ -105,6 +109,8 @@ public sealed class LandedCostChargeConfiguration : IEntityTypeConfiguration<Lan
 
         builder.HasIndex(c => new { c.LandedCostAllocationId, c.LineNumber }).IsUnique();
         builder.HasIndex(c => c.SupplierId);
+        builder.HasOne<PurchaseInvoice>().WithMany().HasForeignKey(c => c.PurchaseInvoiceId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(c => c.PurchaseInvoiceId);
         builder.HasIndex(c => c.TaxCodeId);
         builder.HasIndex(c => c.ExpenseAccountId);
     }

@@ -25,6 +25,10 @@ public sealed class Customer : AuditableEntity
 
     public bool IsActive { get; private set; } = true;
 
+    /// <summary>The currency this customer is invoiced in by default (spec §44 Customer Currency); null means the base
+    /// currency. Only a default: sales invoices may still be drafted in another currency.</summary>
+    public string? CurrencyCode { get; private set; }
+
     /// <summary>The <see cref="CustomerGroup"/> whose discounts this customer receives; null for none.</summary>
     public Guid? CustomerGroupId { get; private set; }
 
@@ -79,6 +83,16 @@ public sealed class Customer : AuditableEntity
 
         CreditLimit = creditLimit;
         CreditAction = creditLimitAction;
+    }
+
+    /// <summary>Changes the default invoicing currency (null = base currency). Only documents drafted afterwards
+    /// pick it up; existing invoices keep the currency and rate they were issued at.</summary>
+    public void SetCurrency(string? currencyCode)
+    {
+        if (currencyCode is not null && currencyCode.Trim().Length != 3)
+            throw new ArgumentException("Currency code must be a 3-letter ISO 4217 code.", nameof(currencyCode));
+
+        CurrencyCode = currencyCode?.Trim().ToUpperInvariant();
     }
 
     public void Deactivate() => IsActive = false;
