@@ -45,6 +45,7 @@ export type ChartTab =
   | 'corrections'
   | 'followUps'
   | 'appointments'
+  | 'handovers'
   | 'discharge'
   | 'triage'
   | 'fhirExport';
@@ -205,6 +206,11 @@ export const CHART_GROUPS: ChartGroup[] = [
         key: 'woundAssessments',
         label: 'Wounds',
         permission: 'emr:wound-assessments:read',
+      },
+      {
+        key: 'handovers',
+        label: 'Handovers',
+        permission: 'emr:handover:read',
       },
       {
         key: 'anatomicalMap',

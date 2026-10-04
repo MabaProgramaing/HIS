@@ -1589,7 +1589,17 @@
       "confirmed": "مؤكد",
       "suspected": "مشتبه",
       "linkDiagnoses": "ربط التشخيصات",
-      "noDiagnosesToLink": "لا توجد تشخيصات مسجلة لهذا المريض بعد. سجّل تشخيصاً في تبويب التشخيصات ثم اربطه هنا."
+      "noDiagnosesToLink": "لا توجد تشخيصات مسجلة لهذا المريض بعد. سجّل تشخيصاً في تبويب التشخيصات ثم اربطه هنا.",
+      "shiftHandovers": "تسليم المناوبات",
+      "openHandoverBoard": "فتح لوحة التسليم",
+      "handoversLoadFailed": "تعذّر تحميل التسليمات.",
+      "noHandoversRecorded": "لم يُسجَّل أي تسليم مناوبة لهذا المريض.",
+      "handoversAreGivenOnTheBoard": "يتم التسليم والاستلام من لوحة تسليم القسم.",
+      "shiftMorning": "صباحية",
+      "shiftEvening": "مسائية",
+      "shiftNight": "ليلية",
+      "acknowledgedBy": "استلمه {{name}}",
+      "awaitingAcknowledgement": "بانتظار الاستلام"
     },
     "tab": {
       "accessLog": "سجل الوصول",
@@ -1640,7 +1650,8 @@
       "wounds": "الجروح",
       "treatmentFollowUp": "العلاج والمتابعة",
       "more": "المزيد",
-      "appointments": "المواعيد"
+      "appointments": "المواعيد",
+      "handovers": "التسليمات"
     }
   },
   "reports": {
