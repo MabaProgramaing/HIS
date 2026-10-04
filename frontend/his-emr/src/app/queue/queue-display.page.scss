@@ -1,0 +1,301 @@
+// The waiting-room TV: navy full-screen, the current ticket huge, recent calls beside it, each doctor's
+// next tickets along the bottom. Sized in viewport units so it reads from across the room on any screen.
+:host {
+  display: block;
+}
+
+.qd {
+  --qd-bg: var(--gl-color-brand-navy, #1d3a6b);
+  --qd-panel: rgb(255 255 255 / 8%);
+  --qd-text: #fff;
+  --qd-muted: rgb(255 255 255 / 72%);
+  --qd-accent: #7fd1ff;
+  --qd-call: #ffd166;
+
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 2vh;
+  padding: 2.5vh 2.5vw;
+  overflow: hidden;
+  background: radial-gradient(circle at 20% 0%, color-mix(in srgb, var(--qd-bg) 80%, #fff) 0%, var(--qd-bg) 55%);
+  color: var(--qd-text);
+  font-family: var(--gl-font-family);
+}
+
+.qd__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2vw;
+}
+
+.qd__brand {
+  display: flex;
+  align-items: center;
+  gap: 1.2vw;
+
+  div {
+    display: flex;
+    flex-direction: column;
+  }
+
+  strong {
+    font-size: clamp(18px, 2.4vw, 40px);
+  }
+
+  span {
+    color: var(--qd-muted);
+    font-size: clamp(14px, 1.5vw, 26px);
+  }
+}
+
+.qd__logo {
+  width: clamp(40px, 4.5vw, 80px);
+  height: auto;
+  padding: 6px;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.qd__clock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+
+  strong {
+    font-size: clamp(24px, 3.5vw, 64px);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  span {
+    color: var(--qd-muted);
+    font-size: clamp(13px, 1.3vw, 22px);
+  }
+}
+
+.qd__main {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 2vw;
+  min-height: 0;
+}
+
+.qd__current {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5vh;
+  padding: 3vh 2vw;
+  border: 2px solid transparent;
+  border-radius: 28px;
+  background: var(--qd-panel);
+  text-align: center;
+  transition: border-color 0.3s, background 0.3s;
+}
+
+.qd__current--flash {
+  border-color: var(--qd-call);
+  background: color-mix(in srgb, var(--qd-call) 14%, transparent);
+  animation: qd-pulse 1.2s ease-in-out 4;
+}
+
+@keyframes qd-pulse {
+  50% {
+    transform: scale(1.015);
+    box-shadow: 0 0 0 1.2vw color-mix(in srgb, var(--qd-call) 25%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qd__current--flash {
+    animation: none;
+  }
+}
+
+.qd__current-label {
+  color: var(--qd-muted);
+  font-size: clamp(18px, 2.4vw, 44px);
+  font-weight: 700;
+}
+
+.qd__ticket {
+  color: var(--qd-call);
+  font-size: clamp(96px, 20vw, 360px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.95;
+}
+
+.qd__room {
+  display: inline-flex;
+  align-items: center;
+  gap: 1vw;
+  font-size: clamp(26px, 4vw, 72px);
+  font-weight: 800;
+
+  .pi {
+    color: var(--qd-accent);
+    font-size: 0.8em;
+  }
+
+  [dir='ltr'] & .pi {
+    transform: scaleX(-1);
+  }
+}
+
+.qd__doctor {
+  color: var(--qd-muted);
+  font-size: clamp(16px, 1.8vw, 32px);
+}
+
+.qd__idle {
+  color: var(--qd-accent);
+  font-size: clamp(22px, 3vw, 54px);
+  font-weight: 700;
+}
+
+.qd__recent {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5vh;
+  min-height: 0;
+  padding: 2.5vh 1.5vw;
+  border-radius: 28px;
+  background: var(--qd-panel);
+
+  h2 {
+    margin: 0;
+    color: var(--qd-muted);
+    font-size: clamp(16px, 1.8vw, 32px);
+  }
+
+  ol {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2vh;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1vw;
+    padding: 1.2vh 1.2vw;
+    border-radius: 16px;
+    background: rgb(255 255 255 / 6%);
+  }
+}
+
+.qd__recent-active {
+  outline: 2px solid color-mix(in srgb, var(--qd-accent) 60%, transparent);
+}
+
+.qd__recent-ticket {
+  font-size: clamp(26px, 3.4vw, 60px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.qd__recent-room {
+  color: var(--qd-muted);
+  font-size: clamp(14px, 1.6vw, 28px);
+  font-weight: 700;
+  text-align: end;
+}
+
+.qd__recent-empty {
+  justify-content: center;
+  color: var(--qd-muted);
+}
+
+.qd__doctors {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(200px, 1fr);
+  gap: 1vw;
+  overflow-x: auto;
+}
+
+.qd__doc {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6vh;
+  padding: 1.6vh 1.2vw;
+  border-radius: 18px;
+  background: var(--qd-panel);
+  font-size: clamp(13px, 1.3vw, 24px);
+
+  strong {
+    font-size: 1.15em;
+  }
+
+  b {
+    color: var(--qd-accent);
+    font-size: 1.3em;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.qd__doc-wait {
+  color: var(--qd-muted);
+}
+
+.qd__sound {
+  position: fixed;
+  inset-block-end: 3vh;
+  inset-inline-start: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 26px;
+  border: 0;
+  border-radius: 50px;
+  background: var(--qd-call);
+  color: #1b1b1b;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 800;
+  box-shadow: 0 8px 30px rgb(0 0 0 / 35%);
+  cursor: pointer;
+  transform: translateX(-50%);
+
+  [dir='rtl'] & {
+    transform: translateX(50%);
+  }
+}
+
+.qd__offline {
+  position: fixed;
+  inset-block-start: 2vh;
+  inset-inline-start: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  border-radius: 50px;
+  background: #b42318;
+  font-weight: 700;
+  transform: translateX(-50%);
+
+  [dir='rtl'] & {
+    transform: translateX(50%);
+  }
+}
+
+@media (max-width: 800px) {
+  .qd__main {
+    grid-template-columns: 1fr;
+  }
+
+  .qd__recent {
+    display: none;
+  }
+}

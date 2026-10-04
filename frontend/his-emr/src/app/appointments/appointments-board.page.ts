@@ -39,6 +39,7 @@ import {
       <div class="appt">
         <gl-page-header icon="pi-calendar-clock" [title]="'emr.nav.appointments' | translate" [subtitle]="'emr.s.appointmentsSubtitle' | translate">
           <div gl-page-header-actions class="appt__header-actions">
+            <gl-button variant="secondary" routerLink="/queue">{{ 'emr.nav.waitingQueue' | translate }}</gl-button>
             @if (canManageSchedules()) {
               <gl-button variant="secondary" routerLink="/clinic-schedules">{{ 'emr.nav.clinicSchedules' | translate }}</gl-button>
             }

@@ -909,6 +909,8 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<AppointmentReminderSettings> AppointmentReminderSettings => Set<AppointmentReminderSettings>();
 
+    public DbSet<ClinicQueueEntry> ClinicQueueEntries => Set<ClinicQueueEntry>();
+
     public DbSet<DischargeSummary> DischargeSummaries => Set<DischargeSummary>();
 
     public DbSet<TriageAssessment> TriageAssessments => Set<TriageAssessment>();

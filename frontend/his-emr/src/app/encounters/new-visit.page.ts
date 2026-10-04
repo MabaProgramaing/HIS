@@ -29,6 +29,7 @@ import { PhoneInputComponent } from '../shared/phone-input.component';
 import { BedPickerComponent } from '../adt/bed-picker.component';
 import { AdtService } from '../adt/adt.service';
 import { AppointmentService } from '../appointments/appointment.service';
+import { QueueService } from '../queue/queue.service';
 import { ADMISSION_TYPE_OPTIONS, AdmissionSource, AdmissionType, AvailableBed } from '../adt/adt.models';
 import { VisitSummaryComponent, VisitSummaryDetails } from './new-visit/visit-summary.component';
 import {
@@ -98,9 +99,13 @@ export class NewVisitPage {
   private readonly route = inject(ActivatedRoute);
   private readonly referenceService = inject(ClinicalReferenceService);
   private readonly appointmentService = inject(AppointmentService);
+  private readonly queueService = inject(QueueService);
 
   /** The appointment this visit is for (Start visit on the appointments board); completed once the visit opens. */
   private readonly appointmentId = this.route.snapshot.queryParamMap.get('appointmentId');
+
+  /** The queue place this visit is for (Start visit on the waiting queue); moved to "with the doctor" once open. */
+  private readonly queueEntryId = this.route.snapshot.queryParamMap.get('queueEntryId');
 
   protected readonly textMax = INJURY_DESCRIPTION_MAX;
   protected readonly lateralityKey = lateralityKey;
@@ -642,13 +647,32 @@ export class NewVisitPage {
    */
   private completeAppointment(encounterId: string) {
     if (!this.appointmentId) {
-      return of(null);
+      return this.startQueueEntry(encounterId);
     }
 
     return this.appointmentService.complete(this.appointmentId, encounterId).pipe(
       map(() => null),
       catchError(() => {
         this.toastService.error(this.translate.instant('emr.s.appointmentNotClosed'));
+        return of(null);
+      }),
+    );
+  }
+
+  /**
+   * A walk-in from the queue: the visit is open, so the patient is with the doctor, against this visit.
+   * (A booked patient's queue place follows the appointment on the server.) Like the appointment, a
+   * failure here is reported and never loses the visit.
+   */
+  private startQueueEntry(encounterId: string) {
+    if (!this.queueEntryId) {
+      return of(null);
+    }
+
+    return this.queueService.act(this.queueEntryId, 'Start', { encounterId }).pipe(
+      map(() => null),
+      catchError(() => {
+        this.toastService.error(this.translate.instant('emr.s.queueNotUpdated'));
         return of(null);
       }),
     );

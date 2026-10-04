@@ -39,8 +39,8 @@ export class EmrNavComponent {
   private readonly permissionService = inject(PermissionService);
   private readonly translate = inject(TranslateService);
 
-  // The Figma sidebar, and nothing it does not draw: four entries (Appointments is the front desk's
-  // day), then Reports and Calendar as dropdowns, then Settings for the people who configure the
+  // The Figma sidebar, and nothing it does not draw: five entries (Appointments and the Waiting
+  // Queue are the front desk's day), then Reports and Calendar as dropdowns, then Settings for the people who configure the
   // module. The clinical worklists (critical labs, alerts, medications due, unsigned notes, consultations, referrals, discharge
   // summaries) are not repeated here: every one is a tile on Home -- with its live count -- and a
   // row in Reports, which is where a clinician meets them anyway. The design's "Profile" is the user
@@ -69,6 +69,12 @@ export class EmrNavComponent {
       icon: 'pi-calendar-clock',
       routerLink: '/appointments',
       permission: 'emr:appointments:read',
+    },
+    {
+      label: 'Waiting Queue',
+      icon: 'pi-list-check',
+      routerLink: '/queue',
+      permission: 'emr:queue:read',
     },
 
     {
