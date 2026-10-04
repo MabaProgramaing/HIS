@@ -1,4 +1,5 @@
 using GreenLand.Application.Features.Emr.MedicationAdministrations.Commands;
+using GreenLand.Application.Features.Emr.MedicationAdministrations.Queries;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Emr;
 using GreenLand.Domain.Entities.Shared;
@@ -252,6 +253,24 @@ public class MedicationAdministrationCorrectionTests : IDisposable
             .Validate(new CorrectMedicationAdministrationCommand(Guid.Empty));
 
         Assert.False(result.IsValid);
+    }
+
+    [Fact]
+    public async Task TheMarListCarriesTheCorrectionLink_SoTheChartCanTellCurrentFromSuperseded()
+    {
+        var originalId = await RecordedAdministrationAsync();
+
+        var correction = await CorrectHandler().Handle(
+            new CorrectMedicationAdministrationCommand(originalId), CancellationToken.None);
+        Assert.True(correction.IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var list = await new ListMedicationAdministrationsForPatientQueryHandler(_fixture.DbContext).Handle(
+            new ListMedicationAdministrationsForPatientQuery(_patientId), CancellationToken.None);
+
+        Assert.True(list.IsSuccess);
+        Assert.Null(list.Value.Single(a => a.Id == originalId).CorrectsAdministrationId);
+        Assert.Equal(originalId, list.Value.Single(a => a.Id == correction.Value).CorrectsAdministrationId);
     }
 
     public void Dispose() => _fixture.Dispose();

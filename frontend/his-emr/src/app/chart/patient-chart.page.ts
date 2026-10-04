@@ -75,6 +75,7 @@ import { ImmunizationsTabComponent } from './tabs/immunizations-tab.component';
 import { DevicesTabComponent } from './tabs/devices-tab.component';
 import { ConsentsTabComponent } from './tabs/consents-tab.component';
 import { FollowUpsTabComponent } from './tabs/follow-ups-tab.component';
+import { AppointmentsTabComponent } from './tabs/appointments-tab.component';
 import { DischargeTabComponent } from './tabs/discharge-tab.component';
 import { TriageTabComponent } from './tabs/triage-tab.component';
 import { SurgeryTabComponent } from './tabs/surgery-tab.component';
@@ -133,6 +134,7 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
     AccessLogTabComponent,
     CorrectionsTabComponent,
     FollowUpsTabComponent,
+    AppointmentsTabComponent,
     DischargeTabComponent,
     TriageTabComponent,
   ],
@@ -459,6 +461,9 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
               }
               @case ('followUps') {
                 <his-emr-follow-ups-tab [patientId]="id" />
+              }
+              @case ('appointments') {
+                <his-emr-appointments-tab [patientId]="id" />
               }
               @case ('discharge') {
                 <his-emr-discharge-tab [patientId]="id" />

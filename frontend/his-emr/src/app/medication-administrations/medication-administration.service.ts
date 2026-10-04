@@ -24,6 +24,8 @@ export interface MedicationAdministration {
   /** Whether the medication has physically left the pharmacy — the go/no-go signal for this dose. */
   isDispensed: boolean;
   notes: string | null;
+  /** The recorded entry this one supersedes; null for an original entry. */
+  correctsAdministrationId: string | null;
 }
 
 export const NOT_GIVEN_STATUS_OPTIONS: MedicationAdministrationStatus[] = [
@@ -63,6 +65,11 @@ export class MedicationAdministrationService {
     id: string, status: MedicationAdministrationStatus, reason: string | null, reasonItemId: string | null, notes: string | null,
   ): Observable<void> {
     return this.apiClient.put<void>(`/emr/mar/${id}/not-given`, { status, reason, reasonItemId, notes });
+  }
+
+  /** Supersedes a recorded entry with a new Scheduled one; the original stays in the record unchanged. */
+  correct(id: string): Observable<string> {
+    return this.apiClient.post<string>(`/emr/mar/${id}/corrections`, {});
   }
 
   getDueWorklist(lookaheadMinutes = 60): Observable<DueMedicationWorklistItem[]> {

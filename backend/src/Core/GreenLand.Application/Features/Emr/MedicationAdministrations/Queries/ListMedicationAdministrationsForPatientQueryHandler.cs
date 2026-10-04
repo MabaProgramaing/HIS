@@ -28,7 +28,7 @@ public sealed class ListMedicationAdministrationsForPatientQueryHandler(IApplica
             {
                 a.Id, a.PatientId, a.MedicationOrderId, a.MedicationName, a.Dose, a.Route,
                 a.ScheduledAt, a.AdministeredAt, a.AdministeredBy, a.Status,
-                a.NotGivenReasonItemId, a.NotGivenReason, a.Notes,
+                a.NotGivenReasonItemId, a.NotGivenReason, a.Notes, a.CorrectsAdministrationId,
             })
             .ToListAsync(cancellationToken);
 
@@ -68,7 +68,8 @@ public sealed class ListMedicationAdministrationsForPatientQueryHandler(IApplica
                     a.NotGivenReasonItemId, a.NotGivenReason, a.Notes,
                     pharmacy?.Status.ToString(),
                     dispensed is > 0 ? dispensed : null,
-                    dispensed is > 0);
+                    dispensed is > 0,
+                    a.CorrectsAdministrationId);
             })
             .ToList();
 

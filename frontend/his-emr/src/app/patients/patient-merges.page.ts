@@ -1,10 +1,11 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   ApiClient,
   AppShellLayoutComponent,
+  AuthService,
   ButtonComponent,
   ConfirmDialogService,
   InputComponent,
@@ -117,6 +118,9 @@ interface PatientMergeRequest {
                         <gl-button variant="secondary" (pressed)="openReview(item)">{{ 'emr.s.review' | translate }}</gl-button>
                       }
                     }
+                    @if (item.status === 'Requested' && item.requestedBy === currentUserId()) {
+                      <gl-button variant="secondary" [loading]="acting()" (pressed)="withdraw(item)">{{ 'emr.s.withdrawRequest' | translate }}</gl-button>
+                    }
                     @if (item.status === 'Approved' && canExecute()) {
                       <gl-button variant="danger" [loading]="acting()" (pressed)="execute(item)">{{ 'emr.s.executeMerge' | translate }}</gl-button>
                     }
@@ -136,6 +140,8 @@ export class PatientMergesPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly authService = inject(AuthService);
+  private readonly translate = inject(TranslateService);
 
   protected readonly items = signal<PatientMergeRequest[]>([]);
   protected readonly loading = signal(true);
@@ -143,6 +149,8 @@ export class PatientMergesPage {
   protected readonly deciding = signal<string | null>(null);
 
   protected readonly canReview = computed(() => this.permissionService.hasPermission('emr:patient-merge:review'));
+  /** Only the requester may withdraw their own open request (the domain enforces the same rule). */
+  protected readonly currentUserId = computed(() => this.authService.currentUser()?.userId ?? null);
   protected readonly canExecute = computed(() => this.permissionService.hasPermission('emr:patient-merge:execute'));
 
   protected readonly reviewForm = this.formBuilder.nonNullable.group({
@@ -198,6 +206,34 @@ export class PatientMergesPage {
         this.acting.set(false);
       },
     });
+  }
+
+  protected withdraw(item: PatientMergeRequest): void {
+    this.confirmDialogService
+      .confirm({
+        title: this.translate.instant('emr.s.withdrawMergeTitle'),
+        message: this.translate.instant('emr.s.withdrawMergeMessage', { source: item.sourceMrn, target: item.targetMrn }),
+        confirmLabel: this.translate.instant('emr.s.withdrawRequest'),
+      })
+      .then((confirmed) => {
+        if (!confirmed) {
+          return;
+        }
+
+        this.acting.set(true);
+
+        this.apiClient.put<void>(`/emr/patient-merges/${item.id}/withdraw`, {}).subscribe({
+          next: () => {
+            this.toastService.success(this.translate.instant('emr.s.mergeWithdrawn'));
+            this.acting.set(false);
+            this.load();
+          },
+          error: (error: { message?: string }) => {
+            this.toastService.error(error?.message || this.translate.instant('emr.s.actionFailed'));
+            this.acting.set(false);
+          },
+        });
+      });
   }
 
   protected execute(item: PatientMergeRequest): void {

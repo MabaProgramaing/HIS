@@ -1492,7 +1492,31 @@
       "reminderTemplateEn": "Reminder (English)",
       "preview": "Preview",
       "reminderSettingsSaved": "Reminder settings saved.",
-      "reminderSettingsLoadFailed": "Could not load reminder settings."
+      "reminderSettingsLoadFailed": "Could not load reminder settings.",
+      "upcomingAppointments": "Upcoming appointments",
+      "pastAppointments": "Past appointments",
+      "noUpcomingAppointments": "No upcoming appointments for this patient.",
+      "openDayBoard": "Day board",
+      "viewVisit": "View visit",
+      "cancelAppointmentOn": "Cancel the appointment on {{date}} at {{time}}?",
+      "tryAgain": "Try again",
+      "discontinueOrder": "Discontinue order",
+      "discontinueOrderHeading": "Discontinue — {{order}}",
+      "cancelOrderHeading": "Cancel — {{order}}",
+      "orderDiscontinued": "Order discontinued.",
+      "orderCancelled": "Order cancelled.",
+      "orderDiscontinueFailed": "The order could not be discontinued. No change was saved.",
+      "orderCancelFailed": "The order could not be cancelled. No change was saved.",
+      "withdrawRequest": "Withdraw request",
+      "withdrawMergeTitle": "Withdraw this merge request?",
+      "withdrawMergeMessage": "The request to merge {{source}} into {{target}} will be closed without changing either chart.",
+      "mergeWithdrawn": "Merge request withdrawn.",
+      "resolutionDate": "Resolution date",
+      "correctThisEntry": "Correct this entry",
+      "correctThisEntryTitle": "Correct this MAR entry?",
+      "correctThisEntryMessage": "The recorded {{medication}} entry stays in the record as charted. A new entry for the same dose is opened for you to record the correct outcome.",
+      "marCorrectionCreated": "Correction opened — record the correct outcome for this dose.",
+      "marCorrectionOf": "Corrects earlier entries (kept in the record):"
     },
     "tab": {
       "accessLog": "Access Log",
@@ -1542,7 +1566,8 @@
       "vitalSigns": "Vital Signs",
       "wounds": "Wounds",
       "treatmentFollowUp": "Treatment & Follow-up",
-      "more": "More"
+      "more": "More",
+      "appointments": "Appointments"
     }
   },
   "reports": {
