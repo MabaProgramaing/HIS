@@ -1579,7 +1579,12 @@
       "orderSetDraftUpdated": "تم تحديث مسودة مجموعة الطلبات.",
       "orderSetDrafted": "تم إنشاء مسودة مجموعة الطلبات.",
       "orderSetSaveFailed": "تعذّر حفظ مجموعة الطلبات. لم يتغير شيء.",
-      "removeMarker": "إزالة العلامة"
+      "removeMarker": "إزالة العلامة",
+      "babysChart": "ملف المولود",
+      "openBabysChart": "فتح ملف المولود",
+      "linkChart": "ربط الملف",
+      "registerBabyFirst": "لم يُسجَّل بعد؟ سجّل المولود",
+      "newbornChartLinked": "تم ربط المولود بملفه."
     },
     "tab": {
       "accessLog": "سجل الوصول",

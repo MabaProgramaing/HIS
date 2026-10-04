@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,6 +12,11 @@ import {
   signal,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
+import { PatientService } from '../patients/patient.service';
+import { PatientSearchResult } from '../patients/patient.models';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -50,6 +55,9 @@ const HEIGHT = 356;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe, 
     DatePipe,
+    FormsModule,
+    RouterLink,
+    AutoCompleteModule,
     ReactiveFormsModule,
     SelectModule,
     InputNumberModule,
@@ -331,6 +339,7 @@ const HEIGHT = 356;
                 <th>{{ 'emr.s.weight' | translate }}</th>
                 <th>{{ 'emr.s.apgar1510' | translate }}</th>
                 <th>{{ 'emr.s.resuscitated' | translate }}</th>
+                <th>{{ 'emr.s.babysChart' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #body let-newborn>
@@ -341,6 +350,41 @@ const HEIGHT = 356;
                 <td>{{ newborn.birthWeightGrams !== null ? newborn.birthWeightGrams + ' g' : '—' }}</td>
                 <td>{{ newborn.apgarAt1Minute ?? '—' }} / {{ newborn.apgarAt5Minutes ?? '—' }} / {{ newborn.apgarAt10Minutes ?? '—' }}</td>
                 <td>{{ newborn.resuscitationRequired ? ('emr.s.yes' | translate) : ('emr.s.no' | translate) }}</td>
+                <td>
+                  @if (newborn.newbornPatientId) {
+                    <a [routerLink]="['/patients', newborn.newbornPatientId]">{{ 'emr.s.openBabysChart' | translate }}</a>
+                  } @else if (canWrite()) {
+                    @if (linkingNewbornId() === newborn.id) {
+                      <div class="labor__link">
+                        <p-autocomplete
+                          [inputId]="'labor-link-' + newborn.id"
+                          [ariaLabel]="'emr.s.searchPatient' | translate"
+                          [ngModel]="null"
+                          (ngModelChange)="pickChart($event)"
+                          [suggestions]="chartSuggestions()"
+                          (completeMethod)="searchCharts($event)"
+                          [forceSelection]="true"
+                          [delay]="250"
+                          [placeholder]="'emr.s.searchPatient' | translate"
+                          optionLabel="label"
+                          appendTo="body"
+                        />
+                        @if (chartToLink(); as chart) {
+                          <span class="labor__meta">{{ chart.label }}</span>
+                        }
+                        <gl-button [loading]="linking()" [disabled]="!chartToLink() || linking()" (pressed)="linkChart(newborn.id)">
+                          {{ 'emr.s.linkChart' | translate }}
+                        </gl-button>
+                        <gl-button variant="secondary" (pressed)="linkingNewbornId.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
+                        <a class="labor__meta" routerLink="/patients/new">{{ 'emr.s.registerBabyFirst' | translate }}</a>
+                      </div>
+                    } @else {
+                      <gl-button variant="secondary" (pressed)="startLink(newborn.id)">{{ 'emr.s.linkChart' | translate }}</gl-button>
+                    }
+                  } @else {
+                    —
+                  }
+                </td>
               </tr>
             </ng-template>
           </p-table>
@@ -358,6 +402,7 @@ export class LaborDeliveryComponent implements OnInit {
 
   private readonly pregnancyService = inject(PregnancyRecordService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
@@ -384,6 +429,13 @@ export class LaborDeliveryComponent implements OnInit {
   protected readonly showDeliveryForm = signal(false);
 
   protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:pregnancy:write'));
+
+  private readonly patientService = inject(PatientService);
+  /** The newborn whose chart link is being chosen; the baby is registered as a patient after delivery. */
+  protected readonly linkingNewbornId = signal<string | null>(null);
+  protected readonly chartSuggestions = signal<{ id: string; label: string }[]>([]);
+  protected readonly chartToLink = signal<{ id: string; label: string } | null>(null);
+  protected readonly linking = signal(false);
   protected readonly active = computed(() => this.episodes().find((episode) => episode.status === 'Active') ?? null);
   protected readonly pastEpisodes = computed(() => this.episodes().filter((episode) => episode.status !== 'Active'));
 
@@ -733,6 +785,57 @@ export class LaborDeliveryComponent implements OnInit {
     const max = 220;
     const clamped = Math.min(max, Math.max(min, bpm));
     return FHR_BOTTOM - ((FHR_BOTTOM - FHR_TOP) * (clamped - min)) / (max - min);
+  }
+
+  protected startLink(newbornId: string): void {
+    this.chartToLink.set(null);
+    this.chartSuggestions.set([]);
+    this.linkingNewbornId.set(newbornId);
+  }
+
+  protected searchCharts(event: AutoCompleteCompleteEvent): void {
+    const term = event.query.trim();
+    if (term.length < 2) {
+      this.chartSuggestions.set([]);
+      return;
+    }
+    this.patientService.search(term, null, 10).subscribe({
+      next: (page) =>
+        this.chartSuggestions.set(
+          page.items
+            // The mother's own chart is never the baby's.
+            .filter((p: PatientSearchResult) => p.id !== this.patientId)
+            .map((p: PatientSearchResult) => ({ id: p.id, label: `${p.firstName} ${p.lastName} · ${p.mrn} · ${p.dateOfBirth}` })),
+        ),
+      error: () => this.chartSuggestions.set([]),
+    });
+  }
+
+  protected pickChart(value: { id: string; label: string } | string | null): void {
+    // forceSelection still streams keystrokes through ngModel; only a real selection counts.
+    if (value && typeof value !== 'string') {
+      this.chartToLink.set(value);
+    }
+  }
+
+  protected linkChart(newbornId: string): void {
+    const chart = this.chartToLink();
+    if (!chart || this.linking()) {
+      return;
+    }
+    this.linking.set(true);
+    this.pregnancyService.linkNewbornChart(newbornId, chart.id).subscribe({
+      next: () => {
+        this.linking.set(false);
+        this.linkingNewbornId.set(null);
+        this.toastService.success(this.translate.instant('emr.s.newbornChartLinked'));
+        this.load();
+      },
+      error: (error: { message?: string }) => {
+        this.linking.set(false);
+        this.toastService.error(error?.message || this.translate.instant('emr.s.actionFailed'));
+      },
+    });
   }
 
   private load(): void {
