@@ -26,6 +26,7 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | EMR · MAR: day navigation | VERIFIED (bug fix) | Next/previous day used UTC dates; in UTC+2/+3 "next day" never advanced |
 | EMR · Order sets: edit draft details | VERIFIED | Draft header (name, Arabic name, specialty, indication, description) editable; published sets still change only by revision |
 | EMR · Body map markers | VERIFIED | A finding recorded by clicking the map stores the clicked point as its annotation; markers can be removed |
+| EMR · Finding ↔ diagnosis link | VERIFIED | Suspected/confirmed diagnosis per anatomical finding, chosen from the patient's own diagnoses |
 | EMR · Newborn → baby's chart link | VERIFIED | Each newborn on a recorded delivery links to (or opens) the baby's own chart |
 | EMR · Vital signs / assessments edit | DECISION NEEDED | See *Decisions* |
 | AI assistant (general CRUD agent) | DECISION NEEDED | See *Decisions* |
@@ -33,6 +34,19 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · reassign a task | VERIFIED | Task detail: pick a colleague + mandatory reason; audited (`TaskReassigned`) and the new assignee is notified |
 | Workflow · templates, start instance by hand | NOT STARTED | See *Backlog* |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
+
+## 2026-10-04 (fifth pass) — work completed
+
+- **Deploy of #101:** production deploy and CI green.
+- **Anatomical finding ↔ diagnosis.** `LinkAnatomicalFindingDiagnosisCommand` had no UI, so the
+  finding's suspected/confirmed diagnosis fields were never set. *Link diagnoses* per finding picks
+  either from the patient's own recorded diagnoses (the server refuses another patient's); the
+  findings table shows the linked diagnoses. Verified: diagnosis recorded via the API, linked as
+  confirmed from the UI, stored on the finding and shown in the row.
+- **Workflow / billing / lab / shell i18n 404, re-assessed:** these apps ship no `public/i18n`
+  catalogs. The language toggle still works (shared chrome has en/ar fallbacks; checked: RTL and
+  Arabic chrome after toggling in the workflow app), so the only cost is a 404 in the console per
+  load. Low priority; the real gap is that those apps' own pages are English-only.
 
 ## 2026-10-04 (fourth pass) — work completed
 
@@ -44,8 +58,8 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
   Verified with a real `inventory-adjustment-approval` instance raised by a second user for admin:
   reassigned from the UI → task assignee changed, `TaskReassigned` audit event with the reason,
   one notification to the new assignee, task left admin's inbox.
-- **Found, not fixed:** the workflow app requests `/workflow/i18n/en.json`, which its `public/`
-  folder does not contain (404 on every page; pre-existing).
+- **Found:** the workflow app requests `/workflow/i18n/en.json`, which its `public/` folder does
+  not contain (see the fifth pass for the assessment).
 
 ## 2026-10-04 (third pass) — work completed
 
@@ -147,8 +161,7 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 
 ## Backlog (audited, not yet done)
 
-EMR (API exists, no UI): link diagnoses to an anatomical
-finding; intake/output totals view; handover history in
+EMR (API exists, no UI): intake/output totals view; handover history in
 the chart. New Visit form has no `ngSubmit` (Enter does not submit).
 
 Pharmacy (service method or endpoint with no UI): authorization create / emergency override /
