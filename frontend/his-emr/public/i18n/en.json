@@ -1584,7 +1584,12 @@
       "openBabysChart": "Open baby's chart",
       "linkChart": "Link chart",
       "registerBabyFirst": "Not registered yet? Register the baby",
-      "newbornChartLinked": "Newborn linked to the baby's chart."
+      "newbornChartLinked": "Newborn linked to the baby's chart.",
+      "diagnoses": "Diagnoses",
+      "confirmed": "Confirmed",
+      "suspected": "Suspected",
+      "linkDiagnoses": "Link diagnoses",
+      "noDiagnosesToLink": "This patient has no recorded diagnoses yet. Record one in the Diagnoses tab, then link it here."
     },
     "tab": {
       "accessLog": "Access Log",

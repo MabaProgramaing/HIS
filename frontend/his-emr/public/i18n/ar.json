@@ -1584,7 +1584,12 @@
       "openBabysChart": "فتح ملف المولود",
       "linkChart": "ربط الملف",
       "registerBabyFirst": "لم يُسجَّل بعد؟ سجّل المولود",
-      "newbornChartLinked": "تم ربط المولود بملفه."
+      "newbornChartLinked": "تم ربط المولود بملفه.",
+      "diagnoses": "التشخيصات",
+      "confirmed": "مؤكد",
+      "suspected": "مشتبه",
+      "linkDiagnoses": "ربط التشخيصات",
+      "noDiagnosesToLink": "لا توجد تشخيصات مسجلة لهذا المريض بعد. سجّل تشخيصاً في تبويب التشخيصات ثم اربطه هنا."
     },
     "tab": {
       "accessLog": "سجل الوصول",

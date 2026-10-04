@@ -22,6 +22,8 @@ import {
   Laterality,
 } from '../../anatomical-findings/anatomical-finding.models';
 import { AnatomicalFindingService } from '../../anatomical-findings/anatomical-finding.service';
+import { DiagnosisService } from '../../diagnoses/diagnosis.service';
+import { Diagnosis } from '../../diagnoses/diagnosis.models';
 import { AnatomicalAnnotation } from '../../anatomical-annotations/anatomical-annotation.models';
 import { AnatomicalAnnotationService } from '../../anatomical-annotations/anatomical-annotation.service';
 import { BodyMapComponent } from '../body-map/body-map.component';
@@ -134,7 +136,7 @@ import { localDateKey } from '../../appointments/appointment.models';
           <p-table [value]="findings()">
             <ng-template #header>
               <tr>
-                <th>{{ 'emr.s.structure' | translate }}</th><th>{{ 'emr.s.side' | translate }}</th><th>{{ 'emr.s.type' | translate }}</th><th>{{ 'emr.s.severity' | translate }}</th><th>{{ 'emr.s.status' | translate }}</th>
+                <th>{{ 'emr.s.structure' | translate }}</th><th>{{ 'emr.s.side' | translate }}</th><th>{{ 'emr.s.type' | translate }}</th><th>{{ 'emr.s.severity' | translate }}</th><th>{{ 'emr.s.status' | translate }}</th><th>{{ 'emr.s.diagnoses' | translate }}</th>
                 @if (canWrite()) {
                   <th>{{ 'emr.s.actions' | translate }}</th>
                 }
@@ -152,9 +154,21 @@ import { localDateKey } from '../../appointments/appointment.models';
                     <span class="anatomical-map-tab__muted" dir="ltr">({{ finding.resolutionDate }})</span>
                   }
                 </td>
+                <td>
+                  @if (diagnosisLabel(finding.confirmedDiagnosisId); as confirmed) {
+                    <div><span class="anatomical-map-tab__muted">{{ 'emr.s.confirmed' | translate }}:</span> {{ confirmed }}</div>
+                  }
+                  @if (diagnosisLabel(finding.suspectedDiagnosisId); as suspected) {
+                    <div><span class="anatomical-map-tab__muted">{{ 'emr.s.suspected' | translate }}:</span> {{ suspected }}</div>
+                  }
+                  @if (!finding.confirmedDiagnosisId && !finding.suspectedDiagnosisId) {
+                    —
+                  }
+                </td>
                 @if (canWrite()) {
                   <td>
                     <gl-button variant="secondary" (pressed)="openStatusForm(finding)">{{ 'emr.s.changeStatus' | translate }}</gl-button>
+                    <gl-button variant="secondary" (pressed)="openDiagnosisForm(finding)">{{ 'emr.s.linkDiagnoses' | translate }}</gl-button>
                     @if (annotationFor(finding.id); as marker) {
                       <gl-button variant="secondary" (pressed)="removeMarker(marker.id)">{{ 'emr.s.removeMarker' | translate }}</gl-button>
                     }
@@ -163,6 +177,28 @@ import { localDateKey } from '../../appointments/appointment.models';
               </tr>
             </ng-template>
           </p-table>
+        }
+
+        @if (diagnosisTarget(); as finding) {
+          <form class="anatomical-map-tab__status-form" (ngSubmit)="saveDiagnoses(finding)">
+            <p class="anatomical-map-tab__status-title">
+              {{ 'emr.s.linkDiagnoses' | translate }} — {{ finding.anatomicalStructureName }} · {{ finding.findingTypeName || finding.findingType }}
+            </p>
+            @if (diagnosisOptions().length === 0) {
+              <p class="anatomical-map-tab__muted">{{ 'emr.s.noDiagnosesToLink' | translate }}</p>
+            } @else {
+              <label for="anatomical-map-tab-suspected">{{ 'emr.s.suspected' | translate }}</label>
+              <p-select inputId="anatomical-map-tab-suspected" name="suspected" [options]="diagnosisOptions()" optionLabel="label" optionValue="value"
+                [showClear]="true" [filter]="true" [ngModel]="suspectedId()" (ngModelChange)="suspectedId.set($event ?? null)" />
+              <label for="anatomical-map-tab-confirmed">{{ 'emr.s.confirmed' | translate }}</label>
+              <p-select inputId="anatomical-map-tab-confirmed" name="confirmed" [options]="diagnosisOptions()" optionLabel="label" optionValue="value"
+                [showClear]="true" [filter]="true" [ngModel]="confirmedId()" (ngModelChange)="confirmedId.set($event ?? null)" />
+            }
+            <div class="anatomical-map-tab__status-actions">
+              <gl-button variant="secondary" (pressed)="diagnosisTarget.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
+              <gl-button [loading]="savingDiagnoses()" [disabled]="savingDiagnoses() || diagnosisOptions().length === 0" (pressed)="saveDiagnoses(finding)">{{ 'emr.s.save' | translate }}</gl-button>
+            </div>
+          </form>
         }
 
         @if (statusTarget(); as finding) {
@@ -217,6 +253,16 @@ export class AnatomicalMapTabComponent implements OnInit {
   protected readonly newStatus = signal<FindingClinicalStatus>('Active');
   protected readonly resolutionDate = signal('');
   protected readonly savingStatus = signal(false);
+
+  private readonly diagnosisService = inject(DiagnosisService);
+  private readonly diagnoses = signal<Diagnosis[]>([]);
+  protected readonly diagnosisOptions = computed(() =>
+    this.diagnoses().map((d) => ({ label: `${d.codeDisplay || d.clinicalText} (${d.code}) · ${d.diagnosedAt.slice(0, 10)}`, value: d.id })),
+  );
+  protected readonly diagnosisTarget = signal<AnatomicalFinding | null>(null);
+  protected readonly suspectedId = signal<string | null>(null);
+  protected readonly confirmedId = signal<string | null>(null);
+  protected readonly savingDiagnoses = signal(false);
 
   protected readonly view = signal<'AnteriorBody' | 'PosteriorBody'>('AnteriorBody');
   protected readonly structures = signal<AnatomicalStructure[]>([]);
@@ -275,6 +321,7 @@ export class AnatomicalMapTabComponent implements OnInit {
     this.structureService.list().subscribe((structures) => this.structures.set(structures));
     this.loadFindings();
     this.loadAnnotations();
+    this.loadDiagnoses();
   }
 
   protected setView(view: 'AnteriorBody' | 'PosteriorBody'): void {
@@ -411,7 +458,50 @@ export class AnatomicalMapTabComponent implements OnInit {
     this.selectedPoint.set(null);
   }
 
+  protected diagnosisLabel(id: string | null): string | null {
+    if (!id) {
+      return null;
+    }
+    const diagnosis = this.diagnoses().find((d) => d.id === id);
+    return diagnosis ? `${diagnosis.codeDisplay || diagnosis.clinicalText} (${diagnosis.code})` : null;
+  }
+
+  /** Only this patient's recorded diagnoses can be linked -- the server enforces the same. */
+  protected openDiagnosisForm(finding: AnatomicalFinding): void {
+    this.statusTarget.set(null);
+    this.suspectedId.set(finding.suspectedDiagnosisId);
+    this.confirmedId.set(finding.confirmedDiagnosisId);
+    this.diagnosisTarget.set(finding);
+  }
+
+  protected saveDiagnoses(finding: AnatomicalFinding): void {
+    if (this.savingDiagnoses()) {
+      return;
+    }
+    this.savingDiagnoses.set(true);
+    this.findingService.linkDiagnoses(finding.id, this.suspectedId(), this.confirmedId()).subscribe({
+      next: () => {
+        this.toastService.success('Diagnoses linked to the finding.');
+        this.savingDiagnoses.set(false);
+        this.diagnosisTarget.set(null);
+        this.loadFindings();
+      },
+      error: (error: { message?: string }) => {
+        this.toastService.error(error?.message || 'Failed to link the diagnoses.');
+        this.savingDiagnoses.set(false);
+      },
+    });
+  }
+
+  private loadDiagnoses(): void {
+    this.diagnosisService.listForPatient(this.patientId, null, 100).subscribe({
+      next: (page) => this.diagnoses.set([...page.items]),
+      error: () => this.diagnoses.set([]),
+    });
+  }
+
   protected openStatusForm(finding: AnatomicalFinding): void {
+    this.diagnosisTarget.set(null);
     this.newStatus.set(finding.clinicalStatus);
     this.resolutionDate.set(finding.resolutionDate ?? this.today);
     this.statusTarget.set(finding);
