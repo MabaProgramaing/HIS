@@ -38,13 +38,8 @@ public class IdentitySeederGrantCoverageTests
     /// </summary>
     private static readonly Dictionary<string, string> KnownGrantsWithNoEnforcement = new(StringComparer.Ordinal)
     {
-        ["module:shell"] =
-            "DELIBERATELY UNTOUCHED, and reported rather than fixed (HIS-222 put it out of scope on purpose). "
-            + "It is declared, granted to Technical Administrator, and referenced nowhere in the backend or in "
-            + "his-shell -- but unlike hr:workflows:access it may be intentional: the launcher may be open to "
-            + "any authenticated user, in which case the code is a label for a capability no guard needs to "
-            + "check. Removing it could lock people out of the shell, and the direction of that risk is the "
-            + "opposite of the lockout this task fixed, so it wants its own block with its own evidence.",
+        // module:shell left this list once GetModuleUserCountsQuery (the launcher's per-module user
+        // counts) started requiring it: the launcher's data is gated on the code, so it is enforced.
     };
 
     [Fact]

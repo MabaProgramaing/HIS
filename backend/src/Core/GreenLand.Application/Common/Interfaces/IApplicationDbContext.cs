@@ -905,6 +905,10 @@ public interface IApplicationDbContext
 
     DbSet<FollowUp> FollowUps { get; }
 
+    DbSet<ClinicSchedule> ClinicSchedules { get; }
+
+    DbSet<Appointment> Appointments { get; }
+
     DbSet<DischargeSummary> DischargeSummaries { get; }
 
     DbSet<TriageAssessment> TriageAssessments { get; }

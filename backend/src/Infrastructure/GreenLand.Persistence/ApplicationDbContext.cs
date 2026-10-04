@@ -901,6 +901,10 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<FollowUp> FollowUps => Set<FollowUp>();
 
+    public DbSet<ClinicSchedule> ClinicSchedules => Set<ClinicSchedule>();
+
+    public DbSet<Appointment> Appointments => Set<Appointment>();
+
     public DbSet<DischargeSummary> DischargeSummaries => Set<DischargeSummary>();
 
     public DbSet<TriageAssessment> TriageAssessments => Set<TriageAssessment>();
