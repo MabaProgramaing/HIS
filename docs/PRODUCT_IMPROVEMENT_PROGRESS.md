@@ -26,6 +26,7 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | EMR · MAR: day navigation | VERIFIED (bug fix) | Next/previous day used UTC dates; in UTC+2/+3 "next day" never advanced |
 | EMR · Order sets: edit draft details | VERIFIED | Draft header (name, Arabic name, specialty, indication, description) editable; published sets still change only by revision |
 | EMR · Body map markers | VERIFIED | A finding recorded by clicking the map stores the clicked point as its annotation; markers can be removed |
+| EMR · Fluid balance totals | VERIFIED (bug fix) | Day and shift balance computed server-side for the whole day; day navigation fixed for UTC+2/+3 |
 | EMR · Finding ↔ diagnosis link | VERIFIED | Suspected/confirmed diagnosis per anatomical finding, chosen from the patient's own diagnoses |
 | EMR · Newborn → baby's chart link | VERIFIED | Each newborn on a recorded delivery links to (or opens) the baby's own chart |
 | EMR · Vital signs / assessments edit | DECISION NEEDED | See *Decisions* |
@@ -34,6 +35,20 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · reassign a task | VERIFIED | Task detail: pick a colleague + mandatory reason; audited (`TaskReassigned`) and the new assignee is notified |
 | Workflow · templates, start instance by hand | NOT STARTED | See *Backlog* |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
+
+## 2026-10-04 (sixth pass) — work completed
+
+- **Deploy of #102:** production deploy and CI green.
+- **Fluid balance was understated (bug).** The intake/output tab summed the day's and each shift's
+  balance in the browser from the *loaded* records -- the first page of 20 -- so an hourly-charted
+  patient's net balance at handover was short, and an earlier day often showed 0 until "Load more"
+  was pressed enough times. The unused `GET emr/intake-output/patient/{id}/totals` endpoint now
+  supplies the day total and each shift (night = two ranges either side of midnight, matching the
+  existing bucketing), queried with local-day boundaries; the client sum remains only as a fallback.
+  The tab's day navigation had the same UTC-date bug as the MAR (fixed the same way).
+  Verified in `Asia/Hebron` just after local midnight: before the fix the tab showed yesterday as
+  "today" with a 0 mL balance and *Next day* did not move; after it, 25 entries (more than a page)
+  total 2400 / 500 / +1900 mL, and next/previous day move correctly.
 
 ## 2026-10-04 (fifth pass) — work completed
 
@@ -161,7 +176,7 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 
 ## Backlog (audited, not yet done)
 
-EMR (API exists, no UI): intake/output totals view; handover history in
+EMR (API exists, no UI): handover history in
 the chart. New Visit form has no `ngSubmit` (Enter does not submit).
 
 Pharmacy (service method or endpoint with no UI): authorization create / emergency override /

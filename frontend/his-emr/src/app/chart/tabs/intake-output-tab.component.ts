@@ -1,6 +1,7 @@
 import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
+import { forkJoin } from 'rxjs';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
@@ -35,6 +36,20 @@ const SHIFTS: { label: string; startHour: number; endHour: number }[] = [
   { label: 'Day (07:00–15:00)', startHour: 7, endHour: 15 },
   { label: 'Evening (15:00–23:00)', startHour: 15, endHour: 23 },
 ];
+
+/**
+ * The [from, to) hour ranges of a shift inside one calendar day. The night shift wraps midnight, so
+ * within a day it is two pieces -- the same bucketing the day view has always used.
+ */
+function shiftRanges(shift: { startHour: number; endHour: number }): [number, number][] {
+  return shift.startHour < shift.endHour ? [[shift.startHour, shift.endHour]] : [[0, shift.endHour], [shift.startHour, 24]];
+}
+
+/** The instant a local hour of a local calendar day starts, as ISO (hour 24 = next midnight). */
+function localInstant(dateKey: string, hour: number): string {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  return new Date(year, month - 1, day, hour).toISOString();
+}
 
 function localDate(value: string): string {
   const date = new Date(value);
@@ -220,7 +235,7 @@ export class IntakeOutputTabComponent implements OnInit {
   protected readonly recording = signal(false);
   protected readonly hasMore = signal(false);
   protected readonly formOpen = signal(false);
-  protected readonly selectedDate = signal(new Date().toISOString().slice(0, 10));
+  protected readonly selectedDate = signal(localDate(new Date().toISOString()));
   protected readonly totals = signal<IntakeOutputTotals | null>(null);
 
   protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:intake-output:write'));
@@ -228,7 +243,7 @@ export class IntakeOutputTabComponent implements OnInit {
   protected readonly typeOptions: IntakeOutputType[] = ['Intake', 'Output'];
 
   protected readonly selectedDateLabel = computed(() => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDate(new Date().toISOString());
     return this.selectedDate() === today ? `${this.selectedDate()} (today)` : this.selectedDate();
   });
 
@@ -238,9 +253,24 @@ export class IntakeOutputTabComponent implements OnInit {
       .sort((a, b) => a.recordedAt.localeCompare(b.recordedAt)),
   );
 
-  protected readonly dayTotals = computed<ShiftTotals>(() => this.sum(this.dayRecords(), 'Day total'));
+  /**
+   * The balance comes from the server for the whole day. Summing the loaded records instead only
+   * counted the first page (20 entries), so an hourly-charted patient's day -- and any earlier day --
+   * showed a net balance short of the truth. The record list below stays paginated.
+   */
+  private readonly serverTotals = signal<{ date: string; day: ShiftTotals; shifts: ShiftTotals[] } | null>(null);
 
-  protected readonly shiftTotals = computed<ShiftTotals[]>(() =>
+  protected readonly dayTotals = computed<ShiftTotals>(() => {
+    const server = this.serverTotals();
+    return server && server.date === this.selectedDate() ? server.day : this.sum(this.dayRecords(), 'Day total');
+  });
+
+  protected readonly shiftTotals = computed<ShiftTotals[]>(() => {
+    const server = this.serverTotals();
+    return server && server.date === this.selectedDate() ? server.shifts : this.clientShiftTotals();
+  });
+
+  private readonly clientShiftTotals = computed<ShiftTotals[]>(() =>
     SHIFTS.map((shift) =>
       this.sum(
         this.dayRecords().filter((record) => {
@@ -277,6 +307,7 @@ export class IntakeOutputTabComponent implements OnInit {
 
   ngOnInit(): void {
     this.load(true);
+    this.loadTotals();
 
     this.encounterService.listForPatient(this.patientId, null, 50).subscribe((page) => {
       const encounters = [...page.items];
@@ -293,11 +324,15 @@ export class IntakeOutputTabComponent implements OnInit {
   protected shiftDay(days: number): void {
     const date = new Date(`${this.selectedDate()}T00:00:00`);
     date.setDate(date.getDate() + days);
-    this.selectedDate.set(date.toISOString().slice(0, 10));
+    this.selectedDate.set(localDate(date.toISOString()));
+    this.loadTotals();
   }
 
   protected onDateChange(value: string): void {
-    this.selectedDate.set(value);
+    if (value) {
+      this.selectedDate.set(value);
+      this.loadTotals();
+    }
   }
 
   protected loadMore(): void {
@@ -341,6 +376,7 @@ export class IntakeOutputTabComponent implements OnInit {
           this.form.reset({ encounterId: value.encounterId, type: value.type, category: value.category, amountMl: 0, notes: '' });
           this.recording.set(false);
           this.load(true);
+          this.loadTotals();
         },
         error: () => {
           this.toastService.error('Failed to record intake/output. Nothing was saved.');
@@ -352,6 +388,36 @@ export class IntakeOutputTabComponent implements OnInit {
   private sum(records: IntakeOutputRecord[], label: string): ShiftTotals {
     const intakeMl = records.filter((record) => record.type === 'Intake').reduce((total, record) => total + record.amountMl, 0);
     const outputMl = records.filter((record) => record.type === 'Output').reduce((total, record) => total + record.amountMl, 0);
+    return { label, intakeMl, outputMl, netMl: intakeMl - outputMl };
+  }
+
+  private loadTotals(): void {
+    const date = this.selectedDate();
+    const range = (fromHour: number, toHour: number) =>
+      this.recordService.getTotals(this.patientId, localInstant(date, fromHour), localInstant(date, toHour));
+
+    forkJoin({
+      day: range(0, 24),
+      shifts: forkJoin(SHIFTS.map((shift) => forkJoin(shiftRanges(shift).map(([from, to]) => range(from, to))))),
+    }).subscribe({
+      next: ({ day, shifts }) => {
+        if (date !== this.selectedDate()) {
+          return;
+        }
+        this.serverTotals.set({
+          date,
+          day: this.fromServer('Day total', [day]),
+          shifts: SHIFTS.map((shift, index) => this.fromServer(shift.label, shifts[index])),
+        });
+      },
+      // The client-side sum stays on screen; it is exact whenever the day fits in the loaded page.
+      error: () => this.serverTotals.set(null),
+    });
+  }
+
+  private fromServer(label: string, parts: IntakeOutputTotals[]): ShiftTotals {
+    const intakeMl = parts.reduce((total, part) => total + part.totalIntakeMl, 0);
+    const outputMl = parts.reduce((total, part) => total + part.totalOutputMl, 0);
     return { label, intakeMl, outputMl, netMl: intakeMl - outputMl };
   }
 
