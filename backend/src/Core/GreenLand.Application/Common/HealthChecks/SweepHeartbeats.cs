@@ -78,3 +78,20 @@ public sealed class StockExpiryHeartbeatHealthCheck(
 
     protected override TimeSpan PollInterval => Interval;
 }
+
+/// <summary>Heartbeat check for <c>AppointmentReminderHostedService</c>.</summary>
+public sealed class AppointmentReminderHeartbeatHealthCheck(
+    IWorkflowHeartbeat heartbeat, IDateTimeProvider dateTimeProvider)
+    : SweepHeartbeatHealthCheck(heartbeat, dateTimeProvider)
+{
+    public const string JobName = "appointment-reminder-sweep";
+
+    /// <summary>The sweep's cadence. <c>AppointmentReminderHostedService</c> times itself by this.</summary>
+    public static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
+
+    protected override string HeartbeatJobName => JobName;
+
+    protected override string DisplayName => "Appointment reminder sweep";
+
+    protected override TimeSpan PollInterval => Interval;
+}

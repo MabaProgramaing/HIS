@@ -62,6 +62,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./appointments/book-appointment.page').then((m) => m.BookAppointmentPage),
       },
       {
+        path: 'appointment-reminders',
+        loadComponent: () => import('./appointments/reminder-settings.page').then((m) => m.ReminderSettingsPage),
+      },
+      {
         path: 'clinic-schedules',
         loadComponent: () => import('./appointments/clinic-schedules.page').then((m) => m.ClinicSchedulesPage),
       },

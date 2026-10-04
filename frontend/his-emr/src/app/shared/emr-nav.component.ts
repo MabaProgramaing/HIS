@@ -164,6 +164,12 @@ export class EmrNavComponent {
       permission: 'emr:clinic-schedules:manage',
     },
     {
+      label: 'Appointment Reminders',
+      icon: 'pi-bell',
+      routerLink: '/appointment-reminders',
+      permission: 'emr:appointment-reminders:manage',
+    },
+    {
       label: 'Growth References',
       icon: 'pi-chart-line',
       routerLink: '/growth-references',

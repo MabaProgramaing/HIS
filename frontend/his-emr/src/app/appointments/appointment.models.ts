@@ -30,6 +30,56 @@ export interface Appointment {
   checkedInAt: string | null;
   encounterId: string | null;
   cancellationReason: string | null;
+  lastReminder: AppointmentReminderSummary | null;
+}
+
+export type ReminderChannel = 'Sms' | 'Email' | 'WhatsApp';
+export type ReminderStatus = 'Sent' | 'Failed' | 'NotConfigured' | 'NoAddress';
+export type ReminderKind = 'Confirmation' | 'DayBefore' | 'SameDay' | 'Manual';
+
+export interface AppointmentReminderSummary {
+  kind: ReminderKind;
+  channel: ReminderChannel;
+  status: ReminderStatus;
+  attemptedAt: string;
+  detail: string | null;
+}
+
+export interface AppointmentReminder extends AppointmentReminderSummary {
+  id: string;
+  recipient: string | null;
+  message: string;
+}
+
+export interface WhatsAppReminder {
+  phone: string;
+  message: string;
+  url: string;
+}
+
+export interface ReminderSettings {
+  isEnabled: boolean;
+  smsEnabled: boolean;
+  emailEnabled: boolean;
+  sendConfirmation: boolean;
+  sendDayBefore: boolean;
+  dayBeforeHours: number;
+  sendSameDay: boolean;
+  sameDayHours: number;
+  quietFrom: string;
+  quietUntil: string;
+  hospitalNameAr: string;
+  hospitalNameEn: string;
+  confirmationTemplateAr: string;
+  confirmationTemplateEn: string;
+  reminderTemplateAr: string;
+  reminderTemplateEn: string;
+}
+
+export interface ReminderSettingsView extends ReminderSettings {
+  smsConfigured: boolean;
+  emailConfigured: boolean;
+  placeholders: string[];
 }
 
 export interface AppointmentSlot {

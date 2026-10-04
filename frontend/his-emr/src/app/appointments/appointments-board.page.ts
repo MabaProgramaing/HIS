@@ -10,11 +10,14 @@ import { AppointmentService } from './appointment.service';
 import {
   addDays,
   Appointment,
+  AppointmentReminder,
+  AppointmentReminderSummary,
   APPOINTMENT_STATUSES,
   AppointmentStatus,
   localDateKey,
   localTime,
   statusKey,
+  WhatsAppReminder,
 } from './appointment.models';
 
 /**
@@ -122,6 +125,53 @@ import {
           </section>
         }
 
+        @if (reminding(); as appointment) {
+          <section class="appt__remind pf-card" role="dialog" [attr.aria-label]="'emr.s.remindPatient' | translate">
+            <div class="appt__remind-head">
+              <p class="appt__cancel-title">
+                <i class="pi pi-bell" aria-hidden="true"></i>
+                {{ 'emr.s.remindPatientFor' | translate: { patient: appointment.patientName, time: time(appointment.startAt) } }}
+              </p>
+              <button type="button" class="appt-btn appt-btn--icon" [attr.aria-label]="'emr.s.close' | translate" (click)="closeReminder()">
+                <i class="pi pi-times" aria-hidden="true"></i>
+              </button>
+            </div>
+
+            @if (whatsApp(); as wa) {
+              <blockquote class="appt__message" dir="auto">{{ wa.message }}</blockquote>
+            } @else if (whatsAppError()) {
+              <p class="appt__remind-note">{{ whatsAppError() }}</p>
+            }
+
+            <div class="appt__cancel-actions">
+              <button type="button" class="appt-btn appt-btn--whatsapp" [disabled]="!whatsApp() || busy()" (click)="sendWhatsApp(appointment)">
+                <i class="pi pi-whatsapp" aria-hidden="true"></i>{{ 'emr.s.sendViaWhatsApp' | translate }}
+              </button>
+              <button type="button" class="appt-btn appt-btn--primary" [disabled]="busy()" (click)="sendReminder(appointment)">
+                <i class="pi pi-send" aria-hidden="true"></i>{{ 'emr.s.sendSmsEmail' | translate }}
+              </button>
+            </div>
+
+            @if (reminderLog().length > 0) {
+              <ul class="appt__log" role="list">
+                @for (entry of reminderLog(); track entry.id) {
+                  <li>
+                    <span class="appt__log-dot" [class]="'appt__log-dot appt__log-dot--' + entry.status"></span>
+                    <span class="appt__log-when" dir="ltr">{{ when(entry.attemptedAt) }}</span>
+                    <span>{{ 'emr.s.reminderKind' + entry.kind | translate }} · {{ 'emr.s.reminderChannel' + entry.channel | translate }}</span>
+                    <span class="appt__log-status">{{ 'emr.s.reminderStatus' + entry.status | translate }}</span>
+                    @if (entry.recipient) {
+                      <span class="appt-row__meta" dir="ltr">{{ entry.recipient }}</span>
+                    }
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="appt__remind-note">{{ 'emr.s.noRemindersYet' | translate }}</p>
+            }
+          </section>
+        }
+
         <section class="appt__list pf-card">
           @if (loading()) {
             <p class="appt__empty">{{ 'emr.s.loading' | translate }}</p>
@@ -161,6 +211,17 @@ import {
                     <span class="appt-status" [class]="'appt-status appt-status--' + appointment.status">
                       {{ statusKey(appointment.status) | translate }}
                     </span>
+                    @if (appointment.lastReminder; as last) {
+                      <span
+                        class="appt-row__bell"
+                        [class.appt-row__bell--sent]="last.status === 'Sent'"
+                        [attr.title]="reminderTitle(last)"
+                        [attr.aria-label]="reminderTitle(last)"
+                        role="img"
+                      >
+                        <i class="pi" [class.pi-bell]="last.status === 'Sent'" [class.pi-bell-slash]="last.status !== 'Sent'" aria-hidden="true"></i>
+                      </span>
+                    }
                     @if (appointment.queueNumber) {
                       <span class="appt-row__queue" [attr.title]="'emr.s.queueNumber' | translate">#{{ appointment.queueNumber }}</span>
                     }
@@ -187,6 +248,11 @@ import {
                         <a class="appt-btn" routerLink="/appointments/book" [queryParams]="{ reschedule: appointment.id }">
                           <i class="pi pi-calendar-plus" aria-hidden="true"></i>{{ 'emr.s.move' | translate }}
                         </a>
+                      }
+                      @if (appointment.status === 'Booked' && !isPast(appointment)) {
+                        <button type="button" class="appt-btn" (click)="openReminder(appointment)">
+                          <i class="pi pi-bell" aria-hidden="true"></i>{{ 'emr.s.remind' | translate }}
+                        </button>
                       }
                       @if (appointment.status === 'Booked' && isPast(appointment)) {
                         <button type="button" class="appt-btn" [disabled]="busy()" (click)="noShow(appointment)">
@@ -237,6 +303,10 @@ export class AppointmentsBoardPage {
   protected readonly busy = signal(false);
   protected readonly cancelling = signal<Appointment | null>(null);
   protected readonly cancelReason = signal<ClinicalLookupItem | null>(null);
+  protected readonly reminding = signal<Appointment | null>(null);
+  protected readonly whatsApp = signal<WhatsAppReminder | null>(null);
+  protected readonly whatsAppError = signal<string | null>(null);
+  protected readonly reminderLog = signal<AppointmentReminder[]>([]);
 
   protected readonly departmentSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'department' };
   protected readonly providerSource: ClinicalLookupSource = { kind: 'users' };
@@ -285,6 +355,7 @@ export class AppointmentsBoardPage {
   protected load(): void {
     this.loading.set(true);
     this.cancelling.set(null);
+    this.reminding.set(null);
     this.appointmentService
       .list({
         from: this.date(),
@@ -316,6 +387,7 @@ export class AppointmentsBoardPage {
   }
 
   protected startCancel(appointment: Appointment): void {
+    this.closeReminder();
     this.cancelReason.set(null);
     this.cancelling.set(appointment);
   }
@@ -325,6 +397,92 @@ export class AppointmentsBoardPage {
     if (reason) {
       this.act(this.appointmentService.cancel(appointment.id, reason.id), () => this.translate.instant('emr.s.appointmentCancelled'));
     }
+  }
+
+  protected reminderTitle(last: AppointmentReminderSummary): string {
+    return this.translate.instant('emr.s.lastReminder', {
+      channel: this.translate.instant(`emr.s.reminderChannel${last.channel}`),
+      status: this.translate.instant(`emr.s.reminderStatus${last.status}`),
+      when: this.when(last.attemptedAt),
+    });
+  }
+
+  protected when(instant: string): string {
+    const date = new Date(instant);
+    return `${localDateKey(date)} ${localTime(instant)}`;
+  }
+
+  /** Opens the reminder panel: the WhatsApp text is fetched now, so the send click can open WhatsApp at once. */
+  protected openReminder(appointment: Appointment): void {
+    this.cancelling.set(null);
+    this.reminding.set(appointment);
+    this.whatsApp.set(null);
+    this.whatsAppError.set(null);
+    this.reminderLog.set([]);
+    this.appointmentService.prepareWhatsApp(appointment.id).subscribe({
+      next: (wa) => this.whatsApp.set(wa),
+      error: (error: { message?: string }) => this.whatsAppError.set(error?.message || this.translate.instant('emr.s.actionFailed')),
+    });
+    this.loadReminderLog(appointment.id);
+  }
+
+  protected closeReminder(): void {
+    this.reminding.set(null);
+  }
+
+  /**
+   * WhatsApp click-to-chat: the desk's own WhatsApp opens with the text ready, and the reminder is logged.
+   * The window is opened inside the click so no popup blocker stands in the way.
+   */
+  protected sendWhatsApp(appointment: Appointment): void {
+    const wa = this.whatsApp();
+    if (!wa) {
+      return;
+    }
+    window.open(wa.url, '_blank', 'noopener');
+    this.appointmentService.recordWhatsApp(appointment.id).subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant('emr.s.whatsAppReminderLogged'));
+        this.loadReminderLog(appointment.id);
+        this.refreshQuietly();
+      },
+      error: (error: { message?: string }) => this.toastService.error(error?.message || this.translate.instant('emr.s.actionFailed')),
+    });
+  }
+
+  protected sendReminder(appointment: Appointment): void {
+    this.busy.set(true);
+    this.appointmentService.sendReminder(appointment.id).subscribe({
+      next: (results) => {
+        this.busy.set(false);
+        const sent = results.filter((r) => r.status === 'Sent').length;
+        if (sent > 0) {
+          this.toastService.success(this.translate.instant('emr.s.reminderSentCount', { count: sent }));
+        } else {
+          this.toastService.error(this.translate.instant('emr.s.reminderNotDelivered'));
+        }
+        this.loadReminderLog(appointment.id);
+        this.refreshQuietly();
+      },
+      error: (error: { message?: string }) => {
+        this.busy.set(false);
+        this.toastService.error(error?.message || this.translate.instant('emr.s.actionFailed'));
+      },
+    });
+  }
+
+  private loadReminderLog(id: string): void {
+    this.appointmentService.reminders(id).subscribe({
+      next: (log) => this.reminderLog.set(log),
+      error: () => this.reminderLog.set([]),
+    });
+  }
+
+  /** Re-reads the day without the loading state or closing the open panel, so the bell updates in place. */
+  private refreshQuietly(): void {
+    this.appointmentService
+      .list({ from: this.date(), to: this.date(), providerId: this.provider()?.id ?? null, departmentItemId: this.department()?.id ?? null })
+      .subscribe({ next: (appointments) => this.appointments.set(appointments), error: () => undefined });
   }
 
   /** The visit is opened on New Visit with this patient chosen; finishing it closes the appointment. */
