@@ -184,6 +184,91 @@
   gap: var(--gl-space-2);
 }
 
+// Reminder panel: the message as the patient will read it, the two ways to send it, and what was sent.
+.appt__remind {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  padding: 16px 20px;
+  border-inline-start: 4px solid var(--gl-color-primary);
+}
+
+.appt__remind-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+
+  .appt__cancel-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .pi-bell {
+    color: var(--gl-color-accent-strong);
+  }
+}
+
+.appt__message {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--gl-color-success-bg);
+  color: var(--gl-color-text);
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+
+.appt__remind-note {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: 13px;
+}
+
+.appt__log {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--gl-color-border);
+  list-style: none;
+  font-size: 13px;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+  }
+}
+
+.appt__log-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gl-color-warning);
+}
+
+.appt__log-dot--Sent {
+  background: var(--gl-color-success);
+}
+
+.appt__log-dot--Failed {
+  background: var(--gl-color-danger);
+}
+
+.appt__log-when {
+  color: var(--gl-color-text-muted);
+  font-size: 12px;
+}
+
+.appt__log-status {
+  font-weight: 700;
+}
+
 .appt__list {
   gap: 0;
   padding: 0;
@@ -314,6 +399,23 @@
   gap: 8px;
 }
 
+.appt-row__bell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--gl-color-warning-bg);
+  color: var(--gl-color-warning-fg);
+  font-size: 12px;
+}
+
+.appt-row__bell--sent {
+  background: var(--gl-color-success-bg);
+  color: var(--gl-color-success-fg);
+}
+
 .appt-row__queue {
   display: inline-flex;
   align-items: center;
@@ -418,6 +520,18 @@
   &:hover:not(:disabled) {
     background: var(--gl-color-primary-hover);
     color: var(--gl-color-text-on-primary);
+  }
+}
+
+// WhatsApp's own green, darkened to keep white text above 4.5:1.
+.appt-btn--whatsapp {
+  border-color: #128c4a;
+  background: #128c4a;
+  color: #fff;
+
+  &:hover:not(:disabled) {
+    background: #0e7a40;
+    color: #fff;
   }
 }
 

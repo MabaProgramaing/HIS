@@ -148,6 +148,8 @@ try
         .AddCheck<GreenLand.Application.Common.HealthChecks.ReservationExpiryHeartbeatHealthCheck>("reservation-expiry-sweep", tags: ["ready"])
         .AddCheck<GreenLand.Application.Common.HealthChecks.FirstDoseSweepHeartbeatHealthCheck>("first-dose-sweep", tags: ["ready"])
         .AddCheck<GreenLand.Application.Common.HealthChecks.StockExpiryHeartbeatHealthCheck>("stock-expiry-sweep", tags: ["ready"])
+        .AddCheck<GreenLand.Application.Common.HealthChecks.AppointmentReminderHeartbeatHealthCheck>(
+            GreenLand.Application.Common.HealthChecks.AppointmentReminderHeartbeatHealthCheck.JobName, tags: ["ready"])
         .AddCheck<GreenLand.Application.Common.HealthChecks.WebhookDeliveryHeartbeatHealthCheck>(
             GreenLand.Application.Common.HealthChecks.WebhookDeliveryHeartbeatHealthCheck.JobName, tags: ["ready"]);
 
@@ -223,6 +225,8 @@ try
     builder.Services.AddHostedService<GreenLand.API.Services.FirstDoseSweepHostedService>();
 
     builder.Services.AddHostedService<GreenLand.API.Services.StockExpiryHostedService>();
+
+    builder.Services.AddHostedService<GreenLand.API.Services.AppointmentReminderHostedService>();
 
     builder.Services.AddHostedService<GreenLand.API.Services.ReferenceDataBootstrapper>();
 

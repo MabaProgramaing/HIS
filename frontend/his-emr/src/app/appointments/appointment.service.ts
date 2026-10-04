@@ -1,7 +1,17 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { Appointment, AppointmentSlot, AppointmentStatus, ClinicSchedule, ClinicScheduleRequest } from './appointment.models';
+import {
+  Appointment,
+  AppointmentReminder,
+  AppointmentSlot,
+  AppointmentStatus,
+  ClinicSchedule,
+  ClinicScheduleRequest,
+  ReminderSettings,
+  ReminderSettingsView,
+  WhatsAppReminder,
+} from './appointment.models';
 
 @Injectable({ providedIn: 'root' })
 export class AppointmentService {
@@ -89,5 +99,29 @@ export class AppointmentService {
 
   setScheduleActive(id: string, isActive: boolean): Observable<void> {
     return this.apiClient.put<void>(`/emr/appointments/schedules/${id}/active`, { isActive });
+  }
+
+  reminders(id: string): Observable<AppointmentReminder[]> {
+    return this.apiClient.get<AppointmentReminder[]>(`/emr/appointments/${id}/reminders`);
+  }
+
+  sendReminder(id: string): Observable<AppointmentReminder[]> {
+    return this.apiClient.post<AppointmentReminder[]>(`/emr/appointments/${id}/reminders/send`, {}, crypto.randomUUID());
+  }
+
+  prepareWhatsApp(id: string): Observable<WhatsAppReminder> {
+    return this.apiClient.get<WhatsAppReminder>(`/emr/appointments/${id}/reminders/whatsapp`);
+  }
+
+  recordWhatsApp(id: string): Observable<string> {
+    return this.apiClient.post<string>(`/emr/appointments/${id}/reminders/whatsapp`, {}, crypto.randomUUID());
+  }
+
+  reminderSettings(): Observable<ReminderSettingsView> {
+    return this.apiClient.get<ReminderSettingsView>('/emr/appointments/reminder-settings');
+  }
+
+  updateReminderSettings(settings: ReminderSettings): Observable<void> {
+    return this.apiClient.put<void>('/emr/appointments/reminder-settings', settings);
   }
 }

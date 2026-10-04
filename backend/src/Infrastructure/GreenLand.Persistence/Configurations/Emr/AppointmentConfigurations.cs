@@ -60,3 +60,45 @@ public sealed class AppointmentConfiguration : IEntityTypeConfiguration<Appointm
         builder.HasIndex(x => x.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }
 }
+
+public sealed class AppointmentReminderConfiguration : IEntityTypeConfiguration<AppointmentReminder>
+{
+    public void Configure(EntityTypeBuilder<AppointmentReminder> builder)
+    {
+        builder.ToTable("AppointmentReminders", "emr");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Kind).IsRequired().HasConversion<string>().HasMaxLength(16);
+        builder.Property(x => x.Channel).IsRequired().HasConversion<string>().HasMaxLength(16);
+        builder.Property(x => x.Status).IsRequired().HasConversion<string>().HasMaxLength(16);
+        builder.Property(x => x.Recipient).HasMaxLength(256);
+        builder.Property(x => x.Message).IsRequired().HasMaxLength(AppointmentReminder.MaxMessageLength);
+        builder.Property(x => x.Detail).HasMaxLength(AppointmentReminder.MaxDetailLength);
+        builder.Property(x => x.CreatedAt).IsRequired();
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
+        builder.HasOne<Appointment>().WithMany().HasForeignKey(x => x.AppointmentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Patient>().WithMany().HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(x => new { x.AppointmentId, x.Kind, x.Channel });
+        builder.HasIndex(x => x.PatientId);
+        builder.HasIndex(x => x.IsDeleted).HasFilter("\"IsDeleted\" = false");
+    }
+}
+
+public sealed class AppointmentReminderSettingsConfiguration : IEntityTypeConfiguration<AppointmentReminderSettings>
+{
+    public void Configure(EntityTypeBuilder<AppointmentReminderSettings> builder)
+    {
+        builder.ToTable("AppointmentReminderSettings", "emr");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.HospitalNameAr).IsRequired().HasMaxLength(AppointmentReminderSettings.MaxHospitalNameLength);
+        builder.Property(x => x.HospitalNameEn).IsRequired().HasMaxLength(AppointmentReminderSettings.MaxHospitalNameLength);
+        builder.Property(x => x.ConfirmationTemplateAr).IsRequired().HasMaxLength(AppointmentReminderSettings.MaxTemplateLength);
+        builder.Property(x => x.ConfirmationTemplateEn).IsRequired().HasMaxLength(AppointmentReminderSettings.MaxTemplateLength);
+        builder.Property(x => x.ReminderTemplateAr).IsRequired().HasMaxLength(AppointmentReminderSettings.MaxTemplateLength);
+        builder.Property(x => x.ReminderTemplateEn).IsRequired().HasMaxLength(AppointmentReminderSettings.MaxTemplateLength);
+        builder.Property(x => x.CreatedAt).IsRequired();
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+        builder.HasIndex(x => x.IsDeleted).HasFilter("\"IsDeleted\" = false");
+    }
+}

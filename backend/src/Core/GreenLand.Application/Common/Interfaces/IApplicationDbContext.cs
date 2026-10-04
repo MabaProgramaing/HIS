@@ -909,6 +909,10 @@ public interface IApplicationDbContext
 
     DbSet<Appointment> Appointments { get; }
 
+    DbSet<AppointmentReminder> AppointmentReminders { get; }
+
+    DbSet<AppointmentReminderSettings> AppointmentReminderSettings { get; }
+
     DbSet<DischargeSummary> DischargeSummaries { get; }
 
     DbSet<TriageAssessment> TriageAssessments { get; }

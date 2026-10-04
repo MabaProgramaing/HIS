@@ -1,6 +1,7 @@
 using GreenLand.API.Extensions;
 using GreenLand.Application.Features.Emr.Appointments.Commands;
 using GreenLand.Application.Features.Emr.Appointments.Queries;
+using GreenLand.Application.Features.Emr.Appointments.Reminders;
 using GreenLand.Domain.Entities.Emr;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -61,6 +62,30 @@ public sealed class AppointmentsController(ISender sender) : ControllerBase
     [HttpPut("{id:guid}/complete")]
     public async Task<IActionResult> Complete(Guid id, [FromBody] CompleteAppointmentRequest request, CancellationToken cancellationToken)
         => (await sender.Send(new CompleteAppointmentCommand(id, request.EncounterId), cancellationToken)).ToActionResult(this);
+
+    [HttpGet("{id:guid}/reminders")]
+    public async Task<IActionResult> Reminders(Guid id, CancellationToken cancellationToken)
+        => (await sender.Send(new ListAppointmentRemindersQuery(id), cancellationToken)).ToActionResult(this);
+
+    [HttpPost("{id:guid}/reminders/send")]
+    public async Task<IActionResult> SendReminder(Guid id, CancellationToken cancellationToken)
+        => (await sender.Send(new SendAppointmentReminderCommand(id), cancellationToken)).ToActionResult(this);
+
+    [HttpGet("{id:guid}/reminders/whatsapp")]
+    public async Task<IActionResult> PrepareWhatsApp(Guid id, CancellationToken cancellationToken)
+        => (await sender.Send(new PrepareWhatsAppReminderQuery(id), cancellationToken)).ToActionResult(this);
+
+    [HttpPost("{id:guid}/reminders/whatsapp")]
+    public async Task<IActionResult> RecordWhatsApp(Guid id, CancellationToken cancellationToken)
+        => (await sender.Send(new RecordWhatsAppReminderCommand(id), cancellationToken)).ToActionResult(this);
+
+    [HttpGet("reminder-settings")]
+    public async Task<IActionResult> ReminderSettings(CancellationToken cancellationToken)
+        => (await sender.Send(new GetAppointmentReminderSettingsQuery(), cancellationToken)).ToActionResult(this);
+
+    [HttpPut("reminder-settings")]
+    public async Task<IActionResult> UpdateReminderSettings(UpdateAppointmentReminderSettingsCommand command, CancellationToken cancellationToken)
+        => (await sender.Send(command, cancellationToken)).ToActionResult(this);
 
     [HttpGet("schedules")]
     public async Task<IActionResult> ListSchedules(

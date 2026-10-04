@@ -213,6 +213,24 @@ internal static class AppointmentProjection
             })
             .ToListAsync(cancellationToken);
 
+        var ids = rows.Select(r => r.Appointment.Id).ToList();
+        var reminders = ids.Count == 0
+            ? []
+            : await dbContext.AppointmentReminders.AsNoTracking()
+                .Where(r => ids.Contains(r.AppointmentId))
+                .Select(r => new { r.AppointmentId, r.Kind, r.Channel, r.Status, r.AttemptedAt, r.Detail })
+                .ToListAsync(cancellationToken);
+
+        // The latest attempt per appointment, picked in memory for the same reason as the ordering below.
+        var lastReminder = reminders
+            .GroupBy(r => r.AppointmentId)
+            .ToDictionary(g => g.Key, g =>
+            {
+                var latest = g.OrderByDescending(r => r.AttemptedAt).First();
+                return new AppointmentReminderSummaryDto(
+                    latest.Kind.ToString(), latest.Channel.ToString(), latest.Status.ToString(), latest.AttemptedAt, latest.Detail);
+            });
+
         // Ordered in memory: DateTimeOffset ORDER BY does not translate on every provider.
         return
         [
@@ -223,7 +241,8 @@ internal static class AppointmentProjection
                 r.Appointment.StartAt, r.Appointment.EndAt, r.Appointment.ClinicDate,
                 r.Appointment.ReasonItemId, r.Appointment.Reason, r.Appointment.Notes,
                 r.Appointment.Status.ToString(), r.Appointment.QueueNumber, r.Appointment.CheckedInAt,
-                r.Appointment.EncounterId, r.Appointment.CancellationReason)),
+                r.Appointment.EncounterId, r.Appointment.CancellationReason,
+                lastReminder.GetValueOrDefault(r.Appointment.Id))),
         ];
     }
 }

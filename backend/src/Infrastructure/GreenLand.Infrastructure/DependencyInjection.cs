@@ -27,6 +27,7 @@ public static class DependencyInjection
 
         services.Configure<SessionSecuritySettings>(configuration.GetSection(SessionSecuritySettings.SectionName));
         services.Configure<EmailSettings>(configuration.GetSection(EmailSettings.SectionName));
+        services.Configure<SmsGatewaySettings>(configuration.GetSection(SmsGatewaySettings.SectionName));
         services.Configure<StorageSettings>(configuration.GetSection(StorageSettings.SectionName));
         services.Configure<OpenAiSettings>(configuration.GetSection(OpenAiSettings.SectionName));
 
@@ -41,6 +42,12 @@ public static class DependencyInjection
         services.AddScoped<ICacheService, CacheService>();
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IEmailService, SmtpEmailService>();
+        services.AddSingleton<IEmailDeliveryStatus, EmailDeliveryStatus>();
+
+        // Registered after the application's "unconfigured" default, so this one is what resolves. It
+        // reports IsConfigured=false until Sms:Url is set, which keeps the unconfigured behaviour.
+        services.AddHttpClient(HttpSmsGatewayProvider.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(20));
+        services.AddSingleton<GreenLand.Application.Features.Billing.Notifications.ISmsProvider, HttpSmsGatewayProvider>();
         services.AddScoped<IFileStorageService, LocalFileStorageService>();
         services.AddScoped<IDocumentTextExtractor, DocumentTextExtractor>();
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();

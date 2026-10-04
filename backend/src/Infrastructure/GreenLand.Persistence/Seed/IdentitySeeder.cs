@@ -78,6 +78,7 @@ public static class IdentitySeeder
         ("emr:appointments:read", "View clinic appointments, the day board and free slots."),
         ("emr:appointments:write", "Book, move, check in, cancel and close clinic appointments."),
         ("emr:clinic-schedules:manage", "Set the weekly clinic sessions (provider, department, hours, slot length) appointments are booked into."),
+        ("emr:appointment-reminders:manage", "Turn patient appointment reminders on or off and set their channels, timing and wording."),
         ("emr:discharge:read", "View discharge summaries."),
         ("emr:discharge:write", "Prepare and finalize discharge summaries."),
         ("emr:order-sets:manage", "Author, publish and retire clinical order sets."),
