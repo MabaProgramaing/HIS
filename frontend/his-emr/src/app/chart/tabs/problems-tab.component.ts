@@ -4,7 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
 import {
   PROBLEM_CERTAINTY_OPTIONS,
   PROBLEM_CHRONICITY_OPTIONS,
@@ -251,7 +251,7 @@ export class ProblemsTabComponent implements OnInit {
   }
 
   protected changeStatus(problem: Problem, status: ProblemStatus): void {
-    const resolvedDate = status === 'Resolved' ? new Date().toISOString().slice(0, 10) : null;
+    const resolvedDate = status === 'Resolved' ? localDateKey() : null;
 
     this.problemService.updateStatus(problem.id, status, resolvedDate).subscribe({
       next: () => {

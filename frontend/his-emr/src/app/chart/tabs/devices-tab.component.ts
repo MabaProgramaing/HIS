@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, si
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
 import { PatientDevice, PatientDeviceService } from '../../patient-devices/patient-device.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
@@ -154,7 +154,7 @@ export class DevicesTabComponent implements OnInit {
 
   protected readonly form = this.formBuilder.nonNullable.group({
     deviceTypeName: [''],
-    implantedOn: [new Date().toISOString().slice(0, 10), Validators.required],
+    implantedOn: [localDateKey(), Validators.required],
     manufacturer: [''],
     model: [''],
     serialNumber: [''],
@@ -164,7 +164,7 @@ export class DevicesTabComponent implements OnInit {
   });
 
   protected readonly removalForm = this.formBuilder.nonNullable.group({
-    removedOn: [new Date().toISOString().slice(0, 10), Validators.required],
+    removedOn: [localDateKey(), Validators.required],
     reason: [''],
   });
 
@@ -203,7 +203,7 @@ export class DevicesTabComponent implements OnInit {
           this.toastService.success('Device recorded.');
           this.deviceTypeItem.set(null);
           this.form.reset({
-            deviceTypeName: '', implantedOn: new Date().toISOString().slice(0, 10), manufacturer: '', model: '',
+            deviceTypeName: '', implantedOn: localDateKey(), manufacturer: '', model: '',
             serialNumber: '', lotNumber: '', implantLocation: '', notes: '',
           });
           this.recording.set(false);
@@ -217,7 +217,7 @@ export class DevicesTabComponent implements OnInit {
   }
 
   protected openRemovalForm(device: PatientDevice): void {
-    this.removalForm.reset({ removedOn: new Date().toISOString().slice(0, 10), reason: '' });
+    this.removalForm.reset({ removedOn: localDateKey(), reason: '' });
     this.removalTarget.set(device);
   }
 

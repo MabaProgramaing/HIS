@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { ApiClient, ApiConfigService } from '@greenland/his-shared';
+import { ApiClient, ApiConfigService, localDateKey } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
 import { ReportResultDto } from './report.models';
 
@@ -230,7 +230,7 @@ export class ReportsService {
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = `${fileNamePrefix}-${new Date().toISOString().slice(0, 10)}.csv`;
+      anchor.download = `${fileNamePrefix}-${localDateKey()}.csv`;
       anchor.click();
       URL.revokeObjectURL(url);
     });

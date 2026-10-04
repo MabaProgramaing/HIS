@@ -26,6 +26,7 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | EMR · MAR: day navigation | VERIFIED (bug fix) | Next/previous day used UTC dates; in UTC+2/+3 "next day" never advanced |
 | EMR · Order sets: edit draft details | VERIFIED | Draft header (name, Arabic name, specialty, indication, description) editable; published sets still change only by revision |
 | EMR · Body map markers | VERIFIED | A finding recorded by clicking the map stores the clicked point as its annotation; markers can be removed |
+| All apps · "today" in local time | VERIFIED (bug fix) | 60 files used the UTC date as "today"; now one shared `localDateKey()` |
 | EMR · Fluid balance totals | VERIFIED (bug fix) | Day and shift balance computed server-side for the whole day; day navigation fixed for UTC+2/+3 |
 | EMR · Finding ↔ diagnosis link | VERIFIED | Suspected/confirmed diagnosis per anatomical finding, chosen from the patient's own diagnoses |
 | EMR · Newborn → baby's chart link | VERIFIED | Each newborn on a recorded delivery links to (or opens) the baby's own chart |
@@ -35,6 +36,23 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · reassign a task | VERIFIED | Task detail: pick a colleague + mandatory reason; audited (`TaskReassigned`) and the new assignee is notified |
 | Workflow · templates, start instance by hand | NOT STARTED | See *Backlog* |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
+
+## 2026-10-04 (seventh pass) — work completed
+
+- **Deploy of #103:** production deploy and CI green.
+- **"Today" was yesterday after midnight, system-wide (bug).** After finding the UTC-date bug twice
+  (MAR, fluid balance) a sweep found 77 uses of `toISOString().slice(0, 10)` /
+  `.substring(0, 10)` across EMR, HR, billing, inventory, pharmacy and shared. `toISOString()` is
+  the UTC date, so in Palestine (UTC+2/+3) from local midnight until 02:00/03:00 every form
+  defaulting to "today" (posting dates, effective dates, implant/start dates, problem resolution
+  date, report ranges, dashboards' "as of", the follow-up calendar's today highlight) used
+  yesterday. One real data bug: the pharmacy substitution rule's *effective from* comes from a
+  datepicker (local midnight), so the stored date was always the day before the one picked.
+  Fixed with one shared helper, `localDateKey()` in `his-shared` (unit-tested under
+  `TZ=Asia/Hebron`), used in 60 files. Deliberately unchanged: the follow-up calendar's month grid
+  (UTC arithmetic by design), billing's `addDays` (UTC by design), and the MAR / fluid-balance
+  helpers (already offset correctly). Verified in a browser at 02:25 Asia/Hebron: the device
+  *implanted on* default reads the local date.
 
 ## 2026-10-04 (sixth pass) — work completed
 

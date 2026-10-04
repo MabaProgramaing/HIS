@@ -16,11 +16,12 @@ import { TaxCode, TaxGroup } from '../tax/tax.models';
 import { TaxService } from '../tax/tax.service';
 import { WarehouseLookup } from './sales-order.models';
 import { SalesOrderService } from './sales-order.service';
+import { localDateKey } from '@greenland/his-shared';
 
 export const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export function today(): string {
-  return new Date().toISOString().slice(0, 10);
+  return localDateKey();
 }
 
 export function addDays(isoDate: string, days: number): string {

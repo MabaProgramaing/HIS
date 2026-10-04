@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, si
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, InputComponent, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
 import { FollowUp, FollowUpService } from '../../follow-ups/follow-up.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
@@ -143,7 +143,7 @@ export class FollowUpsTabComponent implements OnInit {
     this.followUps().filter((followUp) => followUp.status !== 'Planned' && followUp.status !== 'Scheduled'),
   );
 
-  private readonly today = new Date().toISOString().slice(0, 10);
+  private readonly today = localDateKey();
 
   protected isOverdue(recommendedDate: string): boolean {
     return recommendedDate < this.today;

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
+import { LocalizedNamePipe, ToastService, localDateKey } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -230,11 +230,11 @@ export class WarehouseShortagesPage {
     // One scorecard report over the trailing year, loaded once, lets each shortage row's suggested-supplier
     // chip show the fill rate without a round trip per row. The badge is a courtesy: a reader without the
     // scorecard permission simply sees no badge.
-    const periodEnd = new Date().toISOString().slice(0, 10);
+    const periodEnd = localDateKey();
     const start = new Date(periodEnd);
     start.setFullYear(start.getFullYear() - 1);
     this.scorecardService
-      .get({ periodStart: start.toISOString().slice(0, 10), periodEnd })
+      .get({ periodStart: localDateKey(start), periodEnd })
       .subscribe({
         next: (report) => this.scorecardsById.set(new Map(report.scorecards.map((s) => [s.supplierId, s]))),
         error: () => undefined,

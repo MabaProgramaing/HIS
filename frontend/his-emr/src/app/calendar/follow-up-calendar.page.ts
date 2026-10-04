@@ -2,10 +2,10 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { AppShellLayoutComponent, AuthService, ButtonComponent, PageHeaderComponent } from '@greenland/his-shared';
+import { AppShellLayoutComponent, AuthService, ButtonComponent, PageHeaderComponent, localDateKey } from '@greenland/his-shared';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import { FollowUpCalendarItem, FollowUpService } from '../follow-ups/follow-up.service';
-import { buildMonthGrid, toIsoDate, weekdayOrder } from './month-grid';
+import { buildMonthGrid, weekdayOrder } from './month-grid';
 
 /**
  * Screen: Calendar (the Figma sidebar's last entry). The follow-ups the hospital has asked patients to
@@ -95,7 +95,8 @@ export class FollowUpCalendarPage {
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly today = toIsoDate(new Date());
+  // The grid's cells are UTC calendar dates; "today" is the viewer's local day, keyed the same way.
+  protected readonly today = localDateKey();
   protected readonly statuses = ['Planned', 'Scheduled', 'Completed', 'Cancelled'] as const;
 
   private readonly cursor = signal(this.currentMonth());

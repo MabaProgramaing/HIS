@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { ApiClient, ApiParamValue, ToastService } from '@greenland/his-shared';
+import { ApiClient, ApiParamValue, ToastService, localDateKey } from '@greenland/his-shared';
 import { TranslateService } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
 
@@ -39,7 +39,7 @@ export class ListExportService {
       .pipe(finalize(() => this.exporting.set(false)))
       .subscribe({
         next: (blob) => {
-          this.save(blob, `${request.name}-${new Date().toISOString().slice(0, 10)}.csv`);
+          this.save(blob, `${request.name}-${localDateKey()}.csv`);
           this.toastService.success(this.translate.instant('common.exportReady'));
         },
         error: (error: { status?: number; error?: { detail?: string } }) => {

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, FormsModule, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, InputComponent, SelectComponent, ToastService, localDateKey } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -29,7 +29,7 @@ import {
 import { DiscountService } from './discount.service';
 
 function today(): string {
-  return new Date().toISOString().slice(0, 10);
+  return localDateKey();
 }
 
 function distinctStages(group: AbstractControl): ValidationErrors | null {

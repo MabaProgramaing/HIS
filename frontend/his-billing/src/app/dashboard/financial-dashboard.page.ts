@@ -2,7 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ApiClient, AppShellLayoutComponent, SimpleChartComponent, SimpleChartDatum } from '@greenland/his-shared';
+import { ApiClient, AppShellLayoutComponent, SimpleChartComponent, SimpleChartDatum, localDateKey } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
@@ -301,7 +301,7 @@ interface TrendChart {
 export class FinancialDashboardPage {
   private readonly api = inject(ApiClient);
 
-  protected readonly asOf = signal(new Date().toISOString().slice(0, 10));
+  protected readonly asOf = signal(localDateKey());
   protected readonly dashboard = signal<FinancialDashboard | null>(null);
 
   protected readonly tiles = computed<Tile[]>(() => {

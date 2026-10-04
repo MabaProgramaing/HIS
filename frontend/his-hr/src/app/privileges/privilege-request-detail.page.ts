@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, statusBadgeTone, ToastService, localDateKey } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { EssService } from '../ess/ess.service';
@@ -248,7 +248,7 @@ export class PrivilegeRequestDetailPage {
   }
 
   protected revokeGrant(grant: PrivilegeHistory): void {
-    this.privilegeService.revokeGrant(grant.id, new Date().toISOString().substring(0, 10)).subscribe({
+    this.privilegeService.revokeGrant(grant.id, localDateKey()).subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('privileges.toast.grantRevoked'));
         this.load();

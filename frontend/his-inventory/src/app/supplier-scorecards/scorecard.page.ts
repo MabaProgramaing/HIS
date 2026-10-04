@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
+import { LocalizedNamePipe, ToastService, localDateKey } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -163,7 +163,7 @@ export class ScorecardPage {
 
   protected readonly filterForm = this.formBuilder.nonNullable.group({
     periodStart: [this.oneYearAgo(), [Validators.required]],
-    periodEnd: [new Date().toISOString().slice(0, 10), [Validators.required]],
+    periodEnd: [localDateKey(), [Validators.required]],
   });
 
   constructor() {
@@ -202,6 +202,6 @@ export class ScorecardPage {
   private oneYearAgo(): string {
     const date = new Date();
     date.setFullYear(date.getFullYear() - 1);
-    return date.toISOString().slice(0, 10);
+    return localDateKey(date);
   }
 }

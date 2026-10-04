@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService, localDateKey } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -282,8 +282,8 @@ export class OnCallPage {
     const thirtyDaysAhead = new Date(today);
     thirtyDaysAhead.setDate(today.getDate() + 30);
 
-    this.dateFromFilter = today.toISOString().substring(0, 10);
-    this.dateToFilter = thirtyDaysAhead.toISOString().substring(0, 10);
+    this.dateFromFilter = localDateKey(today);
+    this.dateToFilter = localDateKey(thirtyDaysAhead);
 
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));

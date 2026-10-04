@@ -1,7 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ToastService, type AppError } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ToastService, type AppError, localDateKey } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
@@ -18,7 +18,7 @@ import { PREPAID_SCHEDULE_TYPES, PrepaidSchedule, PrepaidScheduleSummary, Prepai
 import { PrepaidScheduleService } from './prepaid-schedule.service';
 
 function today(): string {
-  return new Date().toISOString().slice(0, 10);
+  return localDateKey();
 }
 
 @Component({
