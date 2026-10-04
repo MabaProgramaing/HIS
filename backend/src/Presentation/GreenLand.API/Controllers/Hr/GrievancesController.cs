@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.GrievanceManagement.Commands.AddGrievanceInvestigationNote;
 using GreenLand.Application.Features.Hr.GrievanceManagement.Commands.AssignGrievanceInvestigator;
 using GreenLand.Application.Features.Hr.GrievanceManagement.Commands.DismissGrievance;
@@ -54,6 +55,7 @@ public sealed class GrievancesController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Create(FileGrievanceCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

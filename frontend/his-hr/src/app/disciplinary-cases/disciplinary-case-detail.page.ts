@@ -258,8 +258,13 @@ type ActionRowKind = 'approve' | 'reject' | 'appeal' | 'resolveAppeal';
                     <td class="master-data-page__actions-col">
                       @if (activeActionRowId() === a.id && activeActionRowKind() === 'approve') {
                         <div class="contract-form__row">
-                          <gl-input [label]="'disciplinaryCases.detail.approvedBy' | translate" [(ngModel)]="approvedByInput" [ngModelOptions]="{ standalone: true }" />
-                          <gl-button [loading]="rowActionLoading()" [disabled]="!approvedByInput" (pressed)="approveAction(a)">
+                          <!--
+                            No approver field (HIS-179). This used to be a free-text box whose contents the
+                            server stored as the HR approver, so whoever clicked could name somebody else.
+                            The confirm step stays: a disciplinary sign-off should not be one stray click.
+                          -->
+                          <span>{{ 'disciplinaryCases.detail.approveAsSignedIn' | translate }}</span>
+                          <gl-button [loading]="rowActionLoading()" (pressed)="approveAction(a)">
                             {{ 'disciplinaryCases.detail.confirm' | translate }}
                           </gl-button>
                           <gl-button variant="secondary" (pressed)="cancelRowAction()">{{ 'common.cancel' | translate }}</gl-button>
@@ -391,7 +396,6 @@ export class DisciplinaryCaseDetailPage {
   protected newActionSuspensionStartInput = '';
   protected newActionSuspensionEndInput = '';
 
-  protected approvedByInput = '';
   protected rejectReasonInput = '';
   protected appealReasonInput = '';
   protected appealOutcomeInput = 0;
@@ -536,7 +540,6 @@ export class DisciplinaryCaseDetailPage {
   protected startRowAction(action: DisciplinaryAction, kind: ActionRowKind): void {
     this.activeActionRowId.set(action.id);
     this.activeActionRowKind.set(kind);
-    this.approvedByInput = '';
     this.rejectReasonInput = '';
     this.appealReasonInput = '';
     this.appealOutcomeInput = 0;
@@ -549,13 +552,9 @@ export class DisciplinaryCaseDetailPage {
   }
 
   protected approveAction(action: DisciplinaryAction): void {
-    if (!this.approvedByInput) {
-      return;
-    }
-
     this.rowActionLoading.set(true);
 
-    this.caseService.approveAction(action.id, this.approvedByInput).subscribe({
+    this.caseService.approveAction(action.id).subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('disciplinaryCases.toast.actionApproved'));
         this.rowActionLoading.set(false);

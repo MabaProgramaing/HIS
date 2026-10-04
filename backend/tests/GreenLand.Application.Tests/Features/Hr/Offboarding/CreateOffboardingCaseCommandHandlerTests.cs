@@ -16,7 +16,7 @@ public sealed class CreateOffboardingCaseCommandHandlerTests : IDisposable
 
     private CreateOffboardingCaseCommandHandler CreateHandler() => new(_fixture.UnitOfWork, _fixture.DbContext);
 
-    private Employee SeedEmployee()
+    private Employee SeedEmployee(Action<Employee>? configure = null)
     {
         var organization = Organization.Create("ORG1", "GreenLand Health");
         var facility = Facility.Create(organization.Id, "FAC1", "Main Hospital", FacilityType.Hospital);
@@ -29,6 +29,10 @@ public sealed class CreateOffboardingCaseCommandHandlerTests : IDisposable
         var employee = Employee.Create(
             "OFF-EMP", PersonName.Create("Test", "Offboarding"), Gender.Female, new DateOnly(1990, 1, 1),
             new DateOnly(2020, 1, 1), EmployeeType.FullTime, position.Id, 1.0m);
+
+        // The employee reaches the table in the state the test wants. Inserting and then attaching a
+        // detached copy is the shape the child-insert guard refuses (HIS-104).
+        configure?.Invoke(employee);
 
         _fixture.DbContext.AddRange(organization, facility, jobFamily, job, orgUnit, position, employee);
         _fixture.DbContext.SaveChanges();
@@ -56,11 +60,7 @@ public sealed class CreateOffboardingCaseCommandHandlerTests : IDisposable
     [Fact]
     public async Task Handle_OnLeaveEmployee_KeepsOnLeaveStatus()
     {
-        var employee = SeedEmployee();
-        employee.ChangeStatus(EmploymentStatus.OnLeave);
-        _fixture.DbContext.Employees.Update(employee);
-        await _fixture.DbContext.SaveChangesAsync();
-        _fixture.DbContext.ChangeTracker.Clear();
+        var employee = SeedEmployee(e => e.ChangeStatus(EmploymentStatus.OnLeave));
 
         var command = new CreateOffboardingCaseCommand(
             employee.Id, TerminationReason.Resignation, new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31), "Manager");
@@ -76,11 +76,7 @@ public sealed class CreateOffboardingCaseCommandHandlerTests : IDisposable
     [Fact]
     public async Task Handle_AlreadyTerminatedEmployee_Fails()
     {
-        var employee = SeedEmployee();
-        employee.ChangeStatus(EmploymentStatus.Terminated);
-        _fixture.DbContext.Employees.Update(employee);
-        await _fixture.DbContext.SaveChangesAsync();
-        _fixture.DbContext.ChangeTracker.Clear();
+        var employee = SeedEmployee(e => e.ChangeStatus(EmploymentStatus.Terminated));
 
         var command = new CreateOffboardingCaseCommand(
             employee.Id, TerminationReason.Resignation, new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31), "Manager");

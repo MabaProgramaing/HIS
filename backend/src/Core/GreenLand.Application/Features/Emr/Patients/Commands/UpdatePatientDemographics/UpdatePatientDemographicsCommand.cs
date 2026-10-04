@@ -16,7 +16,9 @@ public sealed record UpdatePatientDemographicsCommand(
     string? Email,
     string? AddressLine,
     string? City,
-    string? NationalId) : ICommand<Result>, IRequirePermission
+    string? NationalId,
+    // Optional so older clients that never sent it leave the stored date untouched.
+    DateOnly? DateOfBirth = null) : ICommand<Result>, IRequirePermission
 {
     public string PermissionCode => "emr:patients:write";
 }

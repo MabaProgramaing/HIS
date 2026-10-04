@@ -8,12 +8,14 @@
 .gl-module-nav__link {
   display: flex;
   align-items: center;
-  gap: var(--gl-space-3);
-  padding: var(--gl-space-3) var(--gl-space-3);
-  border-radius: var(--gl-radius);
+  gap: var(--gl-module-nav-gap, var(--gl-space-3));
+  padding-block: var(--gl-module-nav-padding-block, var(--gl-space-3));
+  padding-inline: var(--gl-module-nav-padding-inline, var(--gl-space-3));
+  border-radius: var(--gl-module-nav-radius, var(--gl-radius));
   color: var(--gl-module-nav-text, var(--gl-color-text));
   text-decoration: none;
-  font-size: var(--gl-font-size-sm);
+  font-size: var(--gl-module-nav-font-size, var(--gl-font-size-sm));
+  font-weight: var(--gl-module-nav-font-weight, var(--gl-font-weight-normal));
   line-height: 1.4;
   white-space: nowrap;
   transition:
@@ -224,4 +226,38 @@
   font-size: 0.6875rem;
   font-weight: 700;
   line-height: 1;
+}
+
+// A section drawn as a menu entry (ModuleNavItem.groupIcon): a link-sized row with a chevron at the
+// end that turns when the section opens; its links sit indented beneath it.
+.gl-module-nav__dropdown {
+  width: 100%;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--gl-module-nav-active-bg, var(--gl-color-primary));
+    outline-offset: -2px;
+  }
+}
+
+.gl-module-nav__dropdown--current {
+  color: var(--gl-module-nav-hover-text, var(--gl-color-primary));
+}
+
+.gl-module-nav__dropdown-chevron {
+  margin-inline-start: auto;
+  font-size: 0.8em;
+  transition: transform 0.15s ease;
+
+  [aria-expanded='true'] > & {
+    transform: rotate(180deg);
+  }
+}
+
+.gl-module-nav__dropdown + .gl-module-nav__section-body {
+  padding-inline-start: var(--gl-space-4);
 }

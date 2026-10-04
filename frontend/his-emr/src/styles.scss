@@ -2,6 +2,7 @@
 @use '../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../../his-shared/src/lib/ui/styles/forms.scss' as forms;
 @use '../../his-shared/src/lib/ui/styles/print.scss';
+@use '../../his-shared/src/lib/ui/styles/icons.scss';
 
 html,
 body {
@@ -772,12 +773,13 @@ form[class*='-tab__inline-form'],
 }
 
 // --- Patient banner + chart navigation ------------------------------------
-// The banner and both navigation rows stay pinned while the clinical content
-// scrolls, so patient identity is never scrolled off screen (spec §7, §85).
+// Only the navigation rows stay pinned; the banner scrolls away and a one-line identity strip takes
+// its place in the pinned bar, so patient identity is never off screen (spec §7, §85).
 
 .patient-chart__sticky {
   position: sticky;
-  top: 0;
+  // Below the site's own 70px header, never over it.
+  top: 70px;
 
   // On a short viewport (phone landscape, a split window) the header is a large fraction of the
   // screen, and pinning it leaves nothing to read. It scrolls away there instead.
@@ -785,7 +787,7 @@ form[class*='-tab__inline-form'],
     position: static;
   }
 
-  z-index: 20;
+  z-index: 15;
   display: flex;
   flex-direction: column;
   gap: var(--gl-space-2);
@@ -793,557 +795,60 @@ form[class*='-tab__inline-form'],
   background: var(--gl-color-surface);
 }
 
-.patient-banner {
-  display: grid;
-  grid-template-columns: minmax(12rem, auto) minmax(0, 1fr) auto;
-  align-items: start;
-  gap: var(--gl-space-4);
+// The identity strip shown in the pinned bar once the patient card has scrolled away.
+.pstrip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 14px;
+  border: 1px solid var(--gl-color-border);
+  border-radius: 10px;
   background: var(--gl-color-bg);
-  border: 1px solid var(--gl-color-border);
-  border-inline-start: 4px solid var(--gl-color-primary);
-  border-radius: var(--gl-radius);
-  padding: var(--gl-space-3) var(--gl-space-4);
-  font-family: var(--gl-font-family);
-  color: var(--gl-color-text);
-
-  // Nothing in the banner may widen it. Every child is a grid item with content that can run long --
-  // a long name, a long encounter reason -- and without this they push the banner past the viewport
-  // instead of truncating inside it.
-  > * {
-    min-width: 0;
-  }
-
-  // The actions column cannot shrink (it is nowrap), so at this width it stops competing with the
-  // chip strip and moves under the identity block instead.
-  @media (max-width: 1250px) {
-    grid-template-columns: minmax(0, 1fr) auto;
-
-    .patient-banner__context {
-      grid-column: 1 / -1;
-    }
-  }
-
-  @media (max-width: 760px) {
-    grid-template-columns: minmax(0, 1fr);
-    padding: var(--gl-space-3);
-  }
+  font-size: 13px;
 }
 
-.patient-banner--deceased {
-  border-inline-start-color: var(--gl-color-danger);
-}
-
-.patient-banner__identity {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-1);
-  min-width: 0;
-}
-
-.patient-banner__name-row {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--gl-space-3);
-}
-
-.patient-banner__name {
-  margin: 0;
-  font-size: var(--gl-font-size-lg);
-  font-weight: 700;
-  line-height: 1.2;
-  // A long name is allowed to wrap rather than force a scrollbar, but never mid-word.
-  overflow-wrap: break-word;
-  min-width: 0;
-}
-
-.patient-banner__name-ar {
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-base);
-}
-
-.patient-banner__ids {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--gl-space-1) var(--gl-space-3);
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
-  font-variant-numeric: tabular-nums;
-}
-
-.patient-banner__mrn,
-.patient-banner__blood {
-  font-weight: 700;
-  color: var(--gl-color-text);
-}
-
-.patient-banner__flags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--gl-space-2);
-
-  &:empty {
-    display: none;
-  }
-}
-
-// The clinical context strip: one chip per question the clinician asks on sight.
-.patient-banner__context {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--gl-space-2);
-  align-items: stretch;
-  min-width: 0;
-
-  // Stacked chips are what made the sticky header eat two thirds of a phone screen. Below the
-  // width where two of them fit side by side they become one swipeable row, so the header stays a
-  // predictable height no matter how many context chips a patient has.
-  @media (max-width: 1024px) {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: thin;
-    padding-bottom: var(--gl-space-1);
-    -webkit-overflow-scrolling: touch;
-
-    .patient-banner__chip {
-      flex: 0 0 min(17rem, 78%);
-      scroll-snap-align: start;
-    }
-  }
-}
-
-.patient-banner__chip {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  align-items: flex-start;
-  text-align: start;
-  appearance: none;
-  font-family: inherit;
-  flex: 1 1 auto;
-  min-width: min(9rem, 100%);
-  max-width: 100%;
-  padding: var(--gl-space-2) var(--gl-space-3);
-  border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius);
-  background: var(--gl-color-surface);
-  color: var(--gl-color-text);
-  cursor: pointer;
-
-  &:hover {
-    border-color: var(--gl-color-primary);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--gl-color-primary);
-    outline-offset: 1px;
-  }
-}
-
-span.patient-banner__chip {
-  cursor: default;
-
-  &:hover {
-    border-color: var(--gl-color-border);
-  }
-}
-
-.patient-banner__chip-label {
-  display: flex;
+.pstrip__avatar {
+  display: inline-flex;
   align-items: center;
-  gap: var(--gl-space-2);
-  font-size: var(--gl-font-size-sm);
-  font-weight: 700;
-}
-
-.patient-banner__chip-value {
-  font-size: var(--gl-font-size-sm);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
-}
-
-.patient-banner__chip-meta {
-  font-size: var(--gl-font-size-sm);
-  color: var(--gl-color-text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
-}
-
-.patient-banner__chip--admitted {
-  border-inline-start: 3px solid var(--gl-color-primary);
-}
-
-.patient-banner__chip--encounter {
-  border-inline-start: 3px solid #1d4ed8;
-}
-
-.patient-banner__chip--warning {
-  border-inline-start: 3px solid var(--gl-color-warning);
-  background: color-mix(in srgb, var(--gl-color-warning) 10%, var(--gl-color-surface));
-}
-
-.patient-banner__chip--critical {
-  border-inline-start: 3px solid var(--gl-color-danger);
-  background: color-mix(in srgb, var(--gl-color-danger) 10%, var(--gl-color-surface));
-
-  .patient-banner__chip-label {
-    color: var(--gl-color-danger);
-  }
-}
-
-.patient-banner__chip--muted {
-  color: var(--gl-color-text-muted);
-}
-
-.patient-banner__loading {
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
-}
-
-.patient-banner__actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--gl-space-3);
-}
-
-.patient-banner__link {
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--gl-color-accent-light);
   color: var(--gl-color-primary);
-  font-size: var(--gl-font-size-sm);
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
-  }
-}
-
-.patient-banner__break-glass {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: var(--gl-space-4);
-  padding: var(--gl-space-4);
-  background: color-mix(in srgb, var(--gl-color-warning) 12%, transparent);
-  border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius);
-  font-family: var(--gl-font-family);
-
-  // A fixed 20rem floor here put a 320px box inside a 360px phone and scrolled the whole chart
-  // sideways. It still wants to be wide, but never wider than what it is sitting in.
-  > gl-input {
-    flex: 1;
-    min-width: min(20rem, 100%);
-  }
-}
-
-.patient-banner__break-glass-warning {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: var(--gl-font-size-sm);
-}
-
-.patient-banner__break-glass-actions {
-  display: flex;
-  gap: var(--gl-space-3);
-}
-
-// Group bar (primary) + section strip (secondary).
-.chart-nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--gl-space-2) var(--gl-space-4);
-  border-bottom: 1px solid var(--gl-color-border);
-}
-
-.chart-nav__groups {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--gl-space-1);
-}
-
-.chart-nav__group {
-  appearance: none;
-  border: none;
-  background: none;
-  padding: var(--gl-space-2) var(--gl-space-3);
-  font-family: inherit;
-  font-size: var(--gl-font-size-sm);
-  font-weight: 600;
-  color: var(--gl-color-text-muted);
-  border-bottom: 2px solid transparent;
-  cursor: pointer;
-
-  &:hover {
-    color: var(--gl-color-text);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--gl-color-primary);
-    outline-offset: -2px;
-  }
-}
-
-.chart-nav__group--active {
-  color: var(--gl-color-primary);
-  border-bottom-color: var(--gl-color-primary);
-}
-
-.chart-nav__tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--gl-space-1);
-}
-
-// Groups the area chip with the print action so the whole trailing cluster wraps or scrolls as one.
-.chart-nav__trailing {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-2);
-  // Shrinkable: on a 320px screen the chip and the print action together are wider than the row,
-  // and the chip is the half that can give -- the action cannot be made narrower than its label.
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-// Says which department the chart is currently shaped for, and is the way back to the whole
-// record. It has to read as a statement about what is being hidden, not as a decoration -- a
-// clinician who cannot tell the chart is filtered will assume the missing tab has no data.
-.chart-area {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.1rem;
-  padding: var(--gl-space-1) var(--gl-space-3);
-  border: 1px solid var(--gl-color-primary);
-  border-radius: var(--gl-radius);
-  background: color-mix(in srgb, var(--gl-color-primary) 8%, transparent);
-  color: var(--gl-color-text);
-  font: inherit;
-  line-height: 1.15;
-  cursor: pointer;
-  text-align: start;
-  min-width: 0;
-  overflow: hidden;
-
-  &:hover {
-    background: color-mix(in srgb, var(--gl-color-primary) 14%, transparent);
-  }
-
-  // Showing everything is the neutral state, so it stops advertising itself.
-  &--all {
-    border-color: var(--gl-color-border);
-    background: transparent;
-  }
-}
-
-.chart-area__name,
-.chart-area__hint {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chart-area__name {
-  font-size: var(--gl-font-size-sm);
+  font-size: 11px;
   font-weight: 700;
 }
 
-.chart-area__hint {
-  font-size: var(--gl-font-size-xs);
-  color: var(--gl-color-text-muted);
-}
-
-// The tab strip is inside sticky chrome, so wrapping ten tabs onto five rows eats the screen the
-// chart is supposed to be showing. Below this width both strips scroll sideways instead, which
-// keeps the header a fixed, small height no matter how many tabs or groups the chart has.
-@media (max-width: 1024px) {
-  .chart-nav__tabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: thin;
-    padding-bottom: var(--gl-space-1);
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .chart-nav__tab {
-    flex: 0 0 auto;
-  }
-
-  // The groups scroll sideways, so the trailing cluster can stay on the same row instead of
-  // wrapping onto one of its own and costing another 42px of pinned header. The squeeze has to
-  // land on the groups strip, which is built to scroll -- letting the cluster shrink instead just
-  // pushed the print action out past the edge of the screen.
-  .chart-nav {
-    flex-wrap: nowrap;
-  }
-
-  .chart-nav__groups {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: thin;
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
-  .chart-nav__trailing {
-    flex: 0 0 auto;
-
-    > gl-button {
-      flex: 0 0 auto;
-      white-space: nowrap;
-    }
-  }
-
-  // Narrower than this the chip and the action cannot share a row without the chip being ground
-  // down to an ellipsis, and a filter indicator nobody can read is worse than one extra row.
-  @media (max-width: 560px) {
-    .chart-nav {
-      flex-wrap: wrap;
-    }
-
-    .chart-nav__trailing {
-      flex: 1 0 100%;
-      justify-content: space-between;
-    }
-  }
-
-  .chart-nav__group {
-    flex: 0 0 auto;
-  }
-}
-
-.chart-nav__tab {
-  appearance: none;
-  border: 1px solid transparent;
-  background: none;
-  border-radius: var(--gl-radius-full);
-  padding: var(--gl-space-1) var(--gl-space-3);
-  font-family: inherit;
-  font-size: var(--gl-font-size-sm);
-  color: var(--gl-color-text-muted);
-  cursor: pointer;
-
-  &:hover {
-    background: var(--gl-color-bg);
-    color: var(--gl-color-text);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--gl-color-primary);
-    outline-offset: 1px;
-  }
-}
-
-.chart-nav__tab--active {
-  background: var(--gl-color-bg);
-  border-color: var(--gl-color-border);
-  color: var(--gl-color-text);
+.pstrip__name {
   font-weight: 700;
 }
 
-// --- Patient search --------------------------------------------------------
-
-.patient-search {
-  @include layout.page;
-  gap: var(--gl-space-4);
+.pstrip__mrn {
+  padding: 0 10px;
+  border-radius: 50px;
+  background: color-mix(in srgb, var(--gl-color-accent) 20%, transparent);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 20px;
 }
 
-.patient-search__header {
-  @include layout.page-header;
-}
+.pstrip__allergy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px;
+  border-radius: 50px;
+  background: var(--gl-color-danger-bg);
+  color: var(--gl-color-danger-fg);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 20px;
 
-.patient-search__query {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-1);
-  max-width: 42rem;
-}
-
-.patient-search__hint {
-  margin: 0;
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
-
-  kbd {
-    font-family: inherit;
-    font-weight: 700;
-    border: 1px solid var(--gl-color-border);
-    border-radius: var(--gl-radius);
-    padding: 0 var(--gl-space-1);
+  .pi {
+    font-size: 10px;
   }
-}
-
-.patient-search__duplicate-warning {
-  margin: 0;
-  padding: var(--gl-space-3);
-  border-radius: var(--gl-radius);
-  border: 1px solid color-mix(in srgb, var(--gl-color-warning) 45%, transparent);
-  background: color-mix(in srgb, var(--gl-color-warning) 12%, transparent);
-  font-size: var(--gl-font-size-sm);
-  font-weight: 600;
-}
-
-.patient-search__row {
-  @include layout.clickable-row;
-
-  &:focus-visible {
-    outline: 2px solid var(--gl-color-primary);
-    outline-offset: -2px;
-  }
-}
-
-.patient-search__mrn {
-  @include layout.code-cell;
-}
-
-.patient-search__name {
-  font-weight: 600;
-}
-
-.patient-search__name-ar {
-  display: block;
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
-}
-
-.patient-search__duplicate-flag {
-  display: block;
-  color: var(--gl-color-warning);
-  font-size: var(--gl-font-size-sm);
-  font-weight: 600;
-}
-
-.patient-search__status {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--gl-space-1);
-}
-
-.patient-search__admitted {
-  font-weight: 600;
-  color: var(--gl-color-primary);
-}
-
-.patient-search__outpatient,
-.patient-search__loading {
-  color: var(--gl-color-text-muted);
-}
-
-.patient-search__loading,
-.patient-search__empty {
-  padding: var(--gl-space-4);
-}
-
-.patient-search__actions-col {
-  @include layout.actions-col;
 }
 
 // --- Patient form ----------------------------------------------------------
@@ -1490,102 +995,6 @@ span.patient-banner__chip {
 }
 
 .pending-referrals__empty {
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
-}
-
-// --- EMR dashboard ---------------------------------------------------------
-
-.emr-dashboard {
-  @include layout.page;
-}
-
-.emr-dashboard__header {
-  @include layout.page-header;
-}
-
-.emr-dashboard__stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-  gap: var(--gl-space-3);
-}
-
-// Compact metric tile -- a number the size of the worklist behind it, not a hero card.
-.emr-dashboard__stat {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  align-items: flex-start;
-  text-align: start;
-  appearance: none;
-  font-family: inherit;
-  color: var(--gl-color-text);
-  background: var(--gl-color-bg);
-  border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius);
-  padding: var(--gl-space-3) var(--gl-space-4);
-  cursor: pointer;
-  transition: background-color 0.1s ease;
-
-  &:hover:not(:disabled) {
-    background: var(--gl-color-surface);
-    border-color: var(--gl-color-primary);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--gl-color-primary);
-    outline-offset: 1px;
-  }
-
-  &:disabled {
-    cursor: default;
-  }
-
-  &--attention {
-    border-inline-start: 4px solid var(--gl-color-danger);
-
-    .emr-dashboard__stat-value {
-      color: var(--gl-color-danger);
-    }
-  }
-}
-
-.emr-dashboard__stat-value {
-  font-size: var(--gl-font-size-xl);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-}
-
-.emr-dashboard__stat-label {
-  font-weight: 600;
-}
-
-.emr-dashboard__stat-hint {
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
-}
-
-.emr-dashboard__trend {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-4);
-  background: var(--gl-color-bg);
-  border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius);
-  padding: var(--gl-space-5);
-}
-
-.emr-dashboard__trend-title {
-  @include layout.card-title;
-}
-
-.emr-dashboard__chart {
-  height: 18rem;
-}
-
-.emr-dashboard__empty {
-  margin: 0;
   color: var(--gl-color-text-muted);
   font-size: var(--gl-font-size-sm);
 }
@@ -1778,6 +1187,10 @@ span.patient-banner__chip {
 
   &__label {
     @include forms.field-label;
+
+    // The label is one line of text with an inline "*": the mixin's column flow would drop the
+    // asterisk onto a line of its own and push this field's input below its neighbours'.
+    display: block;
   }
 
   &__required {
@@ -2052,9 +1465,8 @@ span.patient-banner__chip {
     color: #fca5a5;
   }
 
-  .gl-status--active {
-    color: #5eead4;
-  }
+  // .gl-status--active needs no override: it is drawn in --gl-color-primary, which the dark theme
+  // already lifts to the light sky blue.
 }
 
 // --- Empty states ----------------------------------------------------------
@@ -4104,7 +3516,7 @@ body {
     inset-inline: 0;
     top: 0;
     height: 3px;
-    background: linear-gradient(90deg, var(--gl-color-primary), #14b8a6 55%, #67e8f9);
+    background: linear-gradient(90deg, var(--gl-color-primary), var(--gl-color-accent-strong) 55%, var(--gl-color-accent));
   }
 }
 
@@ -4124,36 +3536,45 @@ body {
 
 /* ---- Cards: sections, panels ---- */
 
+// The Figma panel ("Visit details", "Injury details"): a white card with a light border, the heading
+// sitting in the card rather than on a grey band, and an optional round icon badge before it.
 .gl-section {
-  border: 1px solid color-mix(in srgb, var(--gl-color-border) 70%, transparent);
+  border: 1px solid var(--gl-color-border);
   border-radius: var(--gl-radius-lg);
-  box-shadow: var(--gl-shadow-card);
-  transition: box-shadow 0.18s ease;
-
-  &:hover {
-    box-shadow: var(--gl-shadow-card-hover);
-  }
+  background: var(--gl-color-bg);
+  box-shadow: var(--gl-shadow-xs);
 }
 
 .gl-section__header {
-  border-bottom: 1px solid color-mix(in srgb, var(--gl-color-border) 60%, transparent);
+  padding: var(--gl-space-5) var(--gl-space-5) var(--gl-space-2);
+  border-bottom: none;
+  background: transparent;
+
+  h2 {
+    font-size: var(--gl-font-size-md);
+    font-weight: var(--gl-font-weight-semibold);
+    letter-spacing: 0;
+  }
 }
 
-.gl-section__heading h2,
-.gl-section__heading h3 {
-  position: relative;
-  padding-inline-start: var(--gl-space-3);
+.gl-section__heading {
+  align-items: center;
+}
 
-  &::before {
-    content: '';
-    position: absolute;
-    inset-inline-start: 0;
-    top: 0.18em;
-    bottom: 0.18em;
-    width: 3px;
-    border-radius: var(--gl-radius-full);
-    background: linear-gradient(180deg, var(--gl-color-primary), #2dd4bf);
-  }
+.gl-section__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 35px;
+  height: 35px;
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-primary-light);
+  color: var(--gl-color-primary);
+}
+
+.gl-section__body {
+  padding: var(--gl-space-3) var(--gl-space-5) var(--gl-space-5);
 }
 
 .gl-section__count {
@@ -4162,88 +3583,10 @@ body {
   font-weight: 700;
 }
 
-/* ---- Patient banner ---- */
-
-.patient-banner {
-  border: none;
-  border-inline-start: none;
-  border-radius: var(--gl-radius-lg);
-  background:
-    linear-gradient(135deg, color-mix(in srgb, var(--gl-color-primary-soft) 60%, #ffffff) 0%, #ffffff 34%);
-  box-shadow: var(--gl-shadow-card-hover);
-  padding: var(--gl-space-4) var(--gl-space-5);
-
-  // This block lands after the layout rules, so the narrow-screen padding has to be restated here
-  // or the roomier redesign padding wins and eats the width on a phone.
-  @media (max-width: 760px) {
-    padding: var(--gl-space-3);
-  }
-}
-
-.patient-banner__name {
-  // Fluid rather than fixed: the name is the largest thing in the banner, so it is what pushes a
-  // narrow screen over the edge first.
-  font-size: clamp(1.05rem, 0.85rem + 1vw, 1.35rem);
-  font-weight: 800;
-  letter-spacing: -0.015em;
-}
-
-.patient-banner__mrn,
-.patient-banner__blood {
-  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
-  font-size: 0.8rem;
-  padding: 0.1rem var(--gl-space-2);
-  border-radius: var(--gl-radius);
-  background: color-mix(in srgb, var(--gl-color-primary) 8%, transparent);
-  color: var(--gl-color-text);
-}
-
-.patient-banner__chip {
-  border-radius: var(--gl-radius);
-  box-shadow: var(--gl-shadow-card);
-  border-color: color-mix(in srgb, var(--gl-color-border) 70%, transparent);
-}
-
-.patient-banner--deceased {
-  background: linear-gradient(135deg, #f1f5f9 0%, #ffffff 40%);
-  filter: grayscale(0.35);
-}
-
 /* The sticky chart chrome floats above content with a soft edge. */
 .patient-chart__sticky {
   background: var(--gl-color-canvas);
   box-shadow: 0 10px 12px -12px rgb(15 23 42 / 0.18);
-}
-
-/* ---- Chart navigation ---- */
-
-.chart-nav__group {
-  border-radius: var(--gl-radius) var(--gl-radius) 0 0;
-
-  &:hover {
-    background: color-mix(in srgb, var(--gl-color-primary) 5%, transparent);
-  }
-}
-
-.chart-nav__tab {
-  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
-
-  &:hover {
-    background: var(--gl-color-primary-soft);
-    color: var(--gl-color-primary);
-  }
-}
-
-.chart-nav__tab--active {
-  background: var(--gl-color-primary);
-  border-color: var(--gl-color-primary);
-  color: var(--gl-color-text-on-primary);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--gl-color-primary) 35%, transparent);
-
-  &:hover {
-    background: var(--gl-color-primary-hover);
-    color: var(--gl-color-text-on-primary);
-  }
 }
 
 /* ---- Dashboard tiles ---- */
@@ -4261,21 +3604,17 @@ body {
   }
 }
 
+// Solid brand ink, as the Figma sets its figures; gradient text is not part of the design and loses
+// contrast at its pale end.
 .emr-dashboard__stat-value {
   font-size: 1.75rem;
-  font-weight: 800;
+  font-weight: var(--gl-font-weight-bold);
   letter-spacing: -0.02em;
-  background: linear-gradient(120deg, var(--gl-color-primary), #0d9488);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--gl-color-primary);
 }
 
 .emr-dashboard__stat--attention .emr-dashboard__stat-value {
-  background: linear-gradient(120deg, var(--gl-color-danger), #ef4444);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--gl-color-danger);
 }
 
 /* ---- Status chips ---- */
@@ -4334,79 +3673,6 @@ body {
 
 :focus-visible {
   outline-color: var(--gl-color-primary);
-}
-
-// --- Patient search: clinical filters ---------------------------------------
-
-.patient-search__filters {
-  border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius-sm);
-  padding: var(--gl-space-2) var(--gl-space-3);
-  background: var(--gl-color-surface);
-}
-
-.patient-search__filters-summary {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-2);
-  cursor: pointer;
-  font-size: var(--gl-font-size-sm);
-  font-weight: var(--gl-font-weight-semibold, 600);
-}
-
-.patient-search__filter-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.25rem;
-  padding: 0 var(--gl-space-1);
-  border-radius: var(--gl-radius-full);
-  background: var(--gl-color-primary);
-  color: var(--gl-color-text-on-primary);
-  font-size: var(--gl-font-size-xs);
-}
-
-.patient-search__filter-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-  gap: var(--gl-space-3);
-  margin-top: var(--gl-space-3);
-  align-items: end;
-}
-
-.patient-search__filter-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-1);
-  font-size: var(--gl-font-size-sm);
-}
-
-.patient-search__filter-check {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-2);
-  font-size: var(--gl-font-size-sm);
-}
-
-.patient-search__select {
-  padding: var(--gl-space-2);
-  border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius-sm);
-  background: var(--gl-color-surface);
-  color: var(--gl-color-text);
-  font-family: var(--gl-font-family);
-  font-size: var(--gl-font-size-sm);
-}
-
-.patient-search__clear {
-  border: none;
-  background: none;
-  padding: 0;
-  margin-top: var(--gl-space-2);
-  color: var(--gl-color-primary);
-  font-family: var(--gl-font-family);
-  font-size: var(--gl-font-size-sm);
-  cursor: pointer;
 }
 
 // --- Encounter board: department grouping -----------------------------------
@@ -4483,4 +3749,264 @@ body {
 .phone-input__number {
   flex: 1;
   min-width: 0;
+}
+
+/* ---- Patient profile cards (Figma "Patient-Profile") ---- */
+
+// White 10px cards on the canvas, a 35-45px round icon badge before a bold title, a sky-blue
+// "View all ->" link on the right. Text that the frame paints #76C0EC/#3B82B6 uses the primary
+// token instead: neither design blue reaches 4.5:1 on white.
+.pf-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+  min-width: 0;
+  padding: 20px;
+  border-radius: 10px;
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  box-shadow: var(--gl-shadow-card);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+}
+
+.pf-card--rail {
+  padding: 12px 16px 16px;
+  gap: var(--gl-space-3);
+}
+
+.pf-card__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pf-card__title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
+
+  small {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--gl-color-text-muted);
+    font-size: 12px;
+    font-weight: 400;
+  }
+}
+
+.pf-card__title--lg {
+  font-size: 18px;
+}
+
+.pf-card__title--sm {
+  font-size: 14px;
+}
+
+.pf-card__end {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  margin-inline-start: auto;
+}
+
+.pf-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 45px;
+  height: 45px;
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-canvas);
+  color: var(--gl-color-accent-strong);
+  font-size: 22px;
+
+  &--sm {
+    width: 35px;
+    height: 35px;
+    font-size: 18px;
+  }
+
+  &--xs {
+    width: 32px;
+    height: 32px;
+    font-size: 15px;
+    background: var(--gl-color-accent-lighter);
+    color: var(--gl-color-accent-strong);
+  }
+
+  &--solid {
+    width: 38px;
+    height: 38px;
+    background: var(--gl-color-accent);
+    color: #fff;
+    font-size: 18px;
+  }
+
+  &--danger {
+    background: var(--gl-color-danger-bg);
+    color: var(--gl-color-danger);
+  }
+
+  &--success {
+    background: var(--gl-color-success);
+    color: #fff;
+  }
+}
+
+.pf-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gl-color-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 22px;
+  white-space: nowrap;
+  cursor: pointer;
+
+  .pi {
+    font-size: 13px;
+  }
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &--lg {
+    font-size: 14px;
+  }
+
+  [dir='rtl'] & .pi-arrow-right {
+    transform: scaleX(-1);
+  }
+}
+
+.pf-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 22px;
+  border: 1px solid var(--gl-color-accent);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--gl-color-primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gl-color-accent-lighter);
+  }
+
+  &--sm {
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 5px;
+    font-size: 12px;
+  }
+
+  &--fill {
+    border-width: 0.5px;
+    background: var(--gl-color-canvas);
+  }
+}
+
+.pf-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 10px;
+  border-radius: 15px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 22px;
+  white-space: nowrap;
+
+  &--xs {
+    padding: 0 8px;
+    font-size: 10px;
+    line-height: 18px;
+  }
+
+  &--success {
+    background: var(--gl-color-success-bg);
+    color: var(--gl-color-success-fg);
+  }
+
+  &--danger {
+    background: var(--gl-color-danger-bg);
+    color: var(--gl-color-danger-fg);
+  }
+
+  &--warning {
+    background: var(--gl-color-warning-bg);
+    color: var(--gl-color-warning-fg);
+  }
+
+  &--info {
+    background: var(--gl-color-accent-lighter);
+    color: var(--gl-color-primary);
+  }
+
+  &--neutral {
+    background: var(--gl-color-neutral-bg);
+    color: var(--gl-color-neutral-fg);
+  }
+
+  &--solid {
+    background: var(--gl-color-accent-strong);
+    color: #fff;
+  }
+}
+
+.pf-tile {
+  border: 0.8px solid color-mix(in srgb, var(--gl-color-text-muted) 18%, transparent);
+  border-radius: 5px;
+}
+
+.pf-empty {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: 12px;
+}
+
+.pf-card button:focus-visible,
+.pf-card a:focus-visible {
+  outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+  outline-offset: var(--gl-focus-ring-offset);
+}
+
+
+// Autocomplete fields show their arrow the way a plain select does -- same input, a quiet chevron
+// inside it -- rather than as a separate grey button bolted on the end.
+.p-autocomplete .p-autocomplete-dropdown {
+  border-color: var(--gl-field-border);
+  border-inline-start: 0;
+  background: var(--gl-field-bg, var(--gl-color-bg));
+  color: var(--gl-color-text-muted);
+
+  &:hover {
+    background: var(--gl-field-bg, var(--gl-color-bg));
+    color: var(--gl-color-text);
+  }
+}
+
+.p-autocomplete:has(.p-autocomplete-dropdown) .p-autocomplete-input {
+  border-inline-end: 0;
 }

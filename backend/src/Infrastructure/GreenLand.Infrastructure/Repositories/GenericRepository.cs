@@ -80,7 +80,17 @@ public sealed class GenericRepository<T>(ApplicationDbContext dbContext) : IGene
     public async Task AddAsync(T entity, CancellationToken cancellationToken = default) =>
         await _set.AddAsync(entity, cancellationToken);
 
-    public void Update(T entity) => _set.Update(entity);
+    /// <summary>
+    /// Attaches the aggregate as Modified. Specifications read AsNoTracking by default, so the
+    /// instance handed here is often detached; naming it to the child-insert guard first says this
+    /// UPDATE is deliberate rather than a child EF inferred out of a navigation (HIS-104). Only this
+    /// object is named: anything new that the graph drags in with it is still the defect.
+    /// </summary>
+    public void Update(T entity)
+    {
+        dbContext.ChildInsertGuard.Allow(entity);
+        _set.Update(entity);
+    }
 
     public async Task SoftDeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
@@ -91,6 +101,6 @@ public sealed class GenericRepository<T>(ApplicationDbContext dbContext) : IGene
 
         entity.IsDeleted = true;
         entity.DeletedAt = DateTimeOffset.UtcNow;
-        _set.Update(entity);
+        Update(entity);
     }
 }

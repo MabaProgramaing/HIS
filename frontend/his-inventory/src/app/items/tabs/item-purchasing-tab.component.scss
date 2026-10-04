@@ -1,0 +1,74 @@
+.item-purchasing-tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-5);
+}
+
+.item-purchasing-tab__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  min-width: 0;
+
+  .inventory-section-title {
+    margin: 0;
+  }
+}
+
+.item-purchasing-tab__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+}
+
+// The control fills the row it replaces, so a field does not change width between reading and
+// editing and the column of labels stays where the eye left it.
+.item-purchasing-tab__control {
+  width: 100%;
+  max-width: 28rem;
+}
+
+.item-purchasing-tab__hint {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+  margin: 0;
+}
+
+.item-purchasing-tab__muted {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.item-purchasing-tab__num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+// Wraps to one field per row on a phone rather than squeezing five controls across.
+.item-purchasing-tab__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--gl-space-3);
+}
+
+.item-purchasing-tab__panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+}
+
+.item-purchasing-tab__drawer-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+.item-purchasing-tab__drawer-subject {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  margin: 0 0 var(--gl-space-4);
+}

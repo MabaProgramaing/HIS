@@ -1,0 +1,5 @@
+@use '../shared/pharmacy-page' as page;
+
+.pharmacy-empty {
+  @include page.empty-state;
+}

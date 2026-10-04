@@ -1,0 +1,83 @@
+.handover-scan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-4);
+  margin-bottom: var(--gl-space-4);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+  background: var(--gl-color-surface-muted, transparent);
+}
+
+.handover-scan__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+}
+
+.handover-scan__title {
+  margin: 0;
+  font-size: var(--gl-font-size-base);
+  font-weight: 700;
+}
+
+.handover-scan__progress {
+  font-size: var(--gl-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--gl-color-text-muted);
+}
+
+.handover-scan__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+}
+
+.handover-scan__prompt {
+  font-size: var(--gl-font-size-sm);
+}
+
+.handover-scan__muted {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.handover-scan__outcome,
+.handover-scan__warning {
+  display: block;
+}
+
+.handover-scan__lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+}
+
+.handover-scan__line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-2);
+  border-radius: var(--gl-radius);
+
+  &--verified {
+    color: var(--gl-color-success);
+  }
+
+  // The bag being asked for, so a pharmacist holding three of them knows which to pick up.
+  &--current {
+    background: var(--gl-color-primary-bg, transparent);
+    font-weight: 600;
+  }
+}
+
+.handover-scan__line-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}

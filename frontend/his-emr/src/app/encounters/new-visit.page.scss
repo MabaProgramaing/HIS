@@ -1,123 +1,319 @@
+// Figma "Add-visitor": a back link, the stepper card, then white 10px panels -- Patient, Visit
+// Details, Injury Details -- with Cancel / Next at the foot of the last one.
 .new-visit {
   display: flex;
   flex-direction: column;
-  gap: var(--gl-space-4);
+  gap: 22px;
+  max-width: 1077px;
   font-family: var(--gl-font-family);
   color: var(--gl-color-text);
 }
 
-.new-visit__header h1 {
-  margin: 0;
-  font-size: var(--gl-font-size-xl);
-}
-
-.new-visit__subtitle {
-  margin: var(--gl-space-1) 0 0;
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
-}
-
-.new-visit__steps {
-  display: flex;
-  gap: var(--gl-space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.new-visit__step {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-2);
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
-}
-
-.new-visit__step--active {
-  color: var(--gl-color-primary);
-  font-weight: var(--gl-font-weight-semibold, 600);
-}
-
-.new-visit__step-number {
+.new-visit__back {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border: 1px solid currentcolor;
-  border-radius: var(--gl-radius-full);
-  font-size: var(--gl-font-size-xs);
+  gap: 12px;
+  align-self: flex-start;
+  color: var(--gl-color-text);
+  text-decoration: none;
+  line-height: 22px;
+
+  > .pi {
+    font-size: 20px;
+
+    :host-context([dir='rtl']) & {
+      transform: scaleX(-1);
+    }
+  }
+
+  span {
+    display: flex;
+    flex-direction: column;
+  }
+
+  strong {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  small {
+    font-size: 12px;
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+  }
 }
 
 .new-visit__panel {
   display: flex;
   flex-direction: column;
-  gap: var(--gl-space-3);
-  padding: var(--gl-space-4);
+  gap: 24px;
+  padding: 21px 26px 24px;
+  border-radius: 10px;
+  background: var(--gl-color-bg);
   border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius-lg);
-  background: var(--gl-color-surface);
+  box-shadow: var(--gl-shadow-card);
 }
 
-// Step 2 stays readable but visibly not the current step until a patient is chosen.
+// "Will the patient stay?" -- a rule above it separates it from the visit fields.
+.new-visit__stay {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 20px;
+  border-top: 1px solid var(--gl-color-border);
+}
+
+// Later sections stay readable but visibly not current until a patient is chosen.
 .new-visit__panel--muted {
   opacity: 0.65;
 }
 
-.new-visit__panel h2 {
+.new-visit__panel-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 22px;
+  }
+}
+
+.new-visit__panel-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 15px;
+  font-size: 18px;
+  font-weight: 700;
+
+  .pi {
+    color: var(--gl-color-accent-strong);
+    font-size: 18px;
+  }
+}
+
+.new-visit__subtitle {
   margin: 0;
-  font-size: var(--gl-font-size-md, 1rem);
+  font-size: 12px;
+  line-height: 22px;
+}
+
+.new-visit__subheading {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
 }
 
 .new-visit__modes {
   display: flex;
-  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+  gap: 13px;
+  margin-top: -6px;
 }
 
 .new-visit__mode {
-  padding: var(--gl-space-2) var(--gl-space-3);
-  border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius-sm);
-  background: var(--gl-color-surface);
-  color: var(--gl-color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 156px;
+  height: 33px;
+  padding: 0 21px;
+  border: 1px solid var(--gl-color-accent);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--gl-color-primary);
   font-family: var(--gl-font-family);
-  font-size: var(--gl-font-size-sm);
+  font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
 }
 
+// The design fills the chosen mode sky blue; white on that blue is 2:1, so the fill is the
+// contrast-safe primary step of the same hue.
 .new-visit__mode--active {
   border-color: var(--gl-color-primary);
-  color: var(--gl-color-primary);
+  background: var(--gl-color-primary);
+  color: var(--gl-color-text-on-primary);
+}
+
+.new-visit__patient-row {
+  display: grid;
+  grid-template-columns: minmax(0, 451px) 1px minmax(0, 1fr);
+  gap: 0 47px;
+  align-items: start;
+
+  &::before {
+    content: '';
+    grid-column: 2;
+    grid-row: 1;
+    align-self: stretch;
+    background: color-mix(in srgb, var(--gl-color-text) 50%, transparent);
+  }
+
+  > :first-child {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  > :last-child:not(:first-child) {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
+.new-visit__patient-search {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+
+  h3 {
+    margin: 0;
+    color: var(--gl-color-brand-navy, var(--gl-color-primary));
+    font-size: 16px;
+    font-weight: 600;
+  }
+}
+
+// The design's patient search: a 44px rounded box with the magnifier inside it.
+.new-visit__search-box {
+  position: relative;
+  display: block;
+
+  > .pi {
+    position: absolute;
+    inset-inline-start: 16px;
+    top: 50%;
+    z-index: 1;
+    color: var(--gl-color-text-muted);
+    font-size: 18px;
+    transform: translateY(-50%);
+  }
+
+  // PrimeNG renders the input inside its own component, out of reach of this page's scoped styles.
+  ::ng-deep input {
+    height: 44px;
+    padding-inline: 50px 16px;
+    border-radius: 10px;
+  }
+}
+
+.new-visit__search-button {
+  height: 48px;
+  border: 0;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--gl-color-accent) 20%, transparent);
+  color: var(--gl-color-text-muted);
+  font-family: var(--gl-font-family);
+  font-size: 20px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(in srgb, var(--gl-color-accent) 30%, transparent);
+  }
 }
 
 .new-visit__grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: var(--gl-space-3);
+  gap: 16px 35px;
   align-items: end;
+}
+
+.new-visit__grid--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .new-visit__field {
   display: flex;
   flex-direction: column;
-  gap: var(--gl-space-1);
-  font-size: var(--gl-font-size-sm);
+  gap: var(--gl-field-label-gap);
+  font-size: var(--gl-field-label-size);
 }
 
-.new-visit__chosen {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gl-space-3);
-  flex-wrap: wrap;
-  padding: var(--gl-space-3);
-  border: 1px solid var(--gl-color-primary);
-  border-radius: var(--gl-radius-sm);
+.new-visit__field--wide {
+  grid-column: 1 / -1;
 }
 
-.new-visit__chosen-name {
+.new-visit__label {
+  font-weight: var(--gl-field-label-weight);
+}
+
+.new-visit__textarea {
+  position: relative;
   display: block;
-  font-weight: var(--gl-font-weight-semibold, 600);
+
+  textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 91px;
+    padding: 10px 18px 26px;
+    border: 1px solid var(--gl-field-border);
+    border-radius: var(--gl-field-radius);
+    background: var(--gl-field-bg);
+    color: var(--gl-color-text);
+    font-family: var(--gl-font-family);
+    font-size: var(--gl-field-font-size);
+    resize: vertical;
+
+    &::placeholder {
+      color: var(--gl-field-placeholder);
+    }
+
+    &:focus-visible {
+      border-color: var(--gl-color-primary);
+      outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    }
+  }
+}
+
+.new-visit__counter {
+  position: absolute;
+  inset-block-end: 6px;
+  inset-inline-end: 12px;
+  color: var(--gl-color-text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+// Yes / No and Left / Right / Both: a sky-blue track with the chosen option in white, as the design
+// draws Swelling.
+.new-visit__toggle {
+  display: inline-flex;
+  align-self: flex-start;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--gl-color-accent);
+
+  button {
+    min-width: 72px;
+    height: 40px;
+    padding: 0 18px;
+    border: 0;
+    background: transparent;
+    color: #000;
+    font-family: var(--gl-font-family);
+    font-size: 12px;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+      outline-offset: -3px;
+    }
+  }
+}
+
+.new-visit__toggle--on {
+  margin: 0;
+  border-radius: 5px 0 0 5px;
+  background: var(--gl-color-bg) !important;
+  color: var(--gl-color-text) !important;
+  font-weight: 600;
 }
 
 .new-visit__option {
@@ -125,30 +321,176 @@
   flex-direction: column;
 }
 
-.new-visit__meta {
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-xs);
-}
-
+.new-visit__meta,
 .new-visit__hint {
   margin: 0;
   color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-xs);
+  font-size: 12px;
 }
 
-.new-visit__actions {
-  display: flex;
-  justify-content: flex-end;
-}
-
-// Stands in for the reason field until a department is chosen. It reads as a required step rather
-// than as help text, because the form genuinely cannot be completed without it.
+// Stands in for the reason field until a department is chosen: a required step, not help text.
 .new-visit__hint--blocking {
   align-self: center;
-  margin: 0;
-  padding: var(--gl-space-2) var(--gl-space-3);
+  padding: 8px 12px;
   border: 1px dashed var(--gl-color-border);
-  border-radius: var(--gl-radius);
+  border-radius: 5px;
+}
+
+.new-visit__row-end,
+.new-visit__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.new-visit__row-end {
+  justify-content: space-between;
+}
+
+.new-visit__next {
+  min-width: 103px;
+  height: 40px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--gl-color-accent-light);
+  color: var(--gl-color-text);
+  font-family: var(--gl-font-family);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.new-visit__cancel {
+  min-width: 103px;
+  height: 40px;
+  border-radius: 5px;
+}
+
+.new-visit__empty {
+  margin: 0;
+  padding: 24px;
+  border: 1px dashed var(--gl-color-border);
+  border-radius: 5px;
   color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
+  font-size: 13px;
+  text-align: center;
+}
+
+.new-visit__icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.new-visit__injury-layout {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+
+// The design's vertical rule between the region list and the injury form.
+.new-visit__injury-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding-inline-start: 24px;
+  border-inline-start: 0.5px solid color-mix(in srgb, var(--gl-color-text) 50%, transparent);
+}
+
+.new-visit__injury-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+// "Selected Area | Head ×": a canvas chip whose value end is a solid brand-blue tab.
+.new-visit__area-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  overflow: hidden;
+  padding-inline-start: 6px;
+  border-radius: 5px;
+  background: var(--gl-color-canvas);
+  color: var(--gl-color-primary);
+  font-size: 12px;
+
+  > .pi {
+    color: var(--gl-color-accent-strong);
+  }
+}
+
+.new-visit__area-chip--empty {
+  padding-inline-end: 12px;
+  color: var(--gl-color-text-muted);
+}
+
+.new-visit__area-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: stretch;
+  margin-inline-start: 6px;
+  padding: 0 6px 0 10px;
+  background: var(--gl-color-accent-strong);
+  color: #fff;
+  font-weight: 900;
+}
+
+.new-visit__injuries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.new-visit__injury {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--gl-color-accent);
+  border-radius: 50px;
+  background: var(--gl-color-accent-lighter);
+  font-size: 13px;
+}
+
+@media (max-width: 60rem) {
+  .new-visit__injury-layout,
+  .new-visit__patient-row {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .new-visit__injury-form {
+    padding-inline-start: 0;
+    border: 0;
+  }
+
+  .new-visit__grid--two {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -144,7 +144,16 @@ public sealed class DepartmentRequisition : AuditableEntity
         return requisition;
     }
 
-    public DepartmentRequisitionLine AddLine(Guid itemId, decimal requestedQuantity, string? note = null)
+    public DepartmentRequisitionLine AddLine(
+        Guid itemId,
+        decimal requestedQuantity,
+        string? note = null,
+        Guid? requiredManufacturerId = null,
+        Guid? doseFormItemId = null,
+        Guid? storageConditionItemId = null,
+        bool requiresColdChain = false,
+        SubstitutionAcceptability substitutionAcceptability = SubstitutionAcceptability.AnyEquivalent,
+        SupplyPriority priority = SupplyPriority.Routine)
     {
         if (Status != DepartmentRequisitionStatus.Draft)
             throw new InvalidOperationException($"Cannot add lines to a requisition in {Status} status.");
@@ -153,6 +162,9 @@ public sealed class DepartmentRequisition : AuditableEntity
             throw new InvalidOperationException("That item is already on this requisition; adjust the existing line instead.");
 
         var line = DepartmentRequisitionLine.Create(itemId, requestedQuantity, note);
+        line.ApplyConstraints(
+            requiredManufacturerId, doseFormItemId, storageConditionItemId,
+            requiresColdChain, substitutionAcceptability, priority);
         _lines.Add(line);
 
         return line;
@@ -329,6 +341,25 @@ public sealed class DepartmentRequisitionLine : AuditableEntity
 
     public string? Note { get; private set; }
 
+    /// <summary>
+    /// The clinical constraints the requesting department attaches to this line (spec §11; HIS-076).
+    /// Structured, so the picker can filter and the store can be held to them: pharmacy sends the
+    /// product's approved manufacturer, its dose form and storage condition, whether it needs cold
+    /// chain, how far substitution may go, and how hard the line presses. All optional -- a line from
+    /// a department with nothing to say about them carries the defaults.
+    /// </summary>
+    public Guid? RequiredManufacturerId { get; private set; }
+
+    public Guid? DoseFormItemId { get; private set; }
+
+    public Guid? StorageConditionItemId { get; private set; }
+
+    public bool RequiresColdChain { get; private set; }
+
+    public SubstitutionAcceptability SubstitutionAcceptability { get; private set; } = SubstitutionAcceptability.AnyEquivalent;
+
+    public SupplyPriority Priority { get; private set; } = SupplyPriority.Routine;
+
     private DepartmentRequisitionLine()
     {
     }
@@ -351,6 +382,27 @@ public sealed class DepartmentRequisitionLine : AuditableEntity
 
     /// <summary>What the department is still owed: requested, less issued, less what was written off.</summary>
     public decimal OutstandingQuantity => RequestedQuantity - IssuedQuantity - UnfulfilledQuantity;
+
+    /// <summary>
+    /// Attaches the requesting department's clinical constraints (spec §11; HIS-076). Set at creation
+    /// from master data, not edited afterwards: a line already being picked against one set of rules
+    /// must not change them underneath the picker.
+    /// </summary>
+    internal void ApplyConstraints(
+        Guid? requiredManufacturerId,
+        Guid? doseFormItemId,
+        Guid? storageConditionItemId,
+        bool requiresColdChain,
+        SubstitutionAcceptability substitutionAcceptability,
+        SupplyPriority priority)
+    {
+        RequiredManufacturerId = requiredManufacturerId;
+        DoseFormItemId = doseFormItemId;
+        StorageConditionItemId = storageConditionItemId;
+        RequiresColdChain = requiresColdChain;
+        SubstitutionAcceptability = substitutionAcceptability;
+        Priority = priority;
+    }
 
     internal void RecordIssue(decimal quantity)
     {

@@ -20,7 +20,11 @@ public sealed class GetAnatomicalFindingByIdQueryHandler(IApplicationDbContext d
                 f.FindingTypeItemId,
                 dbContext.ClinicalCatalogItems.Where(item => item.Id == f.FindingTypeItemId)
                     .Select(item => item.NameEn).FirstOrDefault(),
-                f.Description, f.ClinicianNotes,
+                f.Description,
+                f.PainScore, f.Swelling, f.RangeOfMotionItemId,
+                dbContext.ClinicalCatalogItems.Where(item => item.Id == f.RangeOfMotionItemId)
+                    .Select(item => item.NameEn).FirstOrDefault(),
+                f.ClinicianNotes,
                 f.Severity.ToString(), f.ClinicalStatus.ToString(), f.VerificationStatus.ToString(),
                 f.Code == null ? null : f.Code.System,
                 f.Code == null ? null : f.Code.Code,

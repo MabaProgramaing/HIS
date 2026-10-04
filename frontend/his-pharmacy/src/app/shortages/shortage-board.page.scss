@@ -10,6 +10,8 @@
 
 .shortages__header-actions {
   display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
   gap: var(--gl-space-2);
 }
 
@@ -22,7 +24,8 @@
   font-size: var(--gl-font-size-md, 1rem);
 }
 
-.shortages__form {
+.shortages__form,
+.shortages__projection {
   display: flex;
   flex-direction: column;
   gap: var(--gl-space-4);
@@ -67,4 +70,14 @@
   padding: var(--gl-space-8);
   text-align: center;
   color: var(--gl-color-text-muted);
+}
+
+/* A rule of its own, because the line between the two tables is the point (HIS-170). */
+.shortages__projection {
+  padding-top: var(--gl-space-4);
+  border-top: 1px solid var(--gl-color-border);
+}
+
+.shortages__num {
+  text-align: end;
 }

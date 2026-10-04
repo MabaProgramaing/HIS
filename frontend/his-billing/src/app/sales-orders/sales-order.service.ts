@@ -89,6 +89,11 @@ export class SalesOrderService {
     return this.apiClient.post<{ id: string }>(`/billing/delivery-notes/${deliveryNoteId}/invoice`, request, idempotencyKey);
   }
 
+  /** Voids a delivery not yet invoiced: its goods go back into stock and the order re-opens and re-reserves. */
+  voidDeliveryNote(deliveryNoteId: string): Observable<void> {
+    return this.apiClient.put<void>(`/billing/delivery-notes/${deliveryNoteId}/void`, {});
+  }
+
   listWarehouses(): Observable<WarehouseLookup[]> {
     return this.apiClient.get<WarehouseLookup[]>('/inventory/warehouses', { includeInactive: false });
   }

@@ -1,24 +1,98 @@
-<div class="launcher-page">
-  <header class="launcher-page__header">
-    <h1>Your modules</h1>
-    <p class="launcher-page__subtitle">Pick a system to open. Only modules assigned to your account appear here.</p>
+<div class="launcher">
+  <header class="launcher__intro">
+    <h1>{{ greeting() }} <span aria-hidden="true">👋</span></h1>
+    <p>{{ t('Here are the systems available for your account. Choose a module to get started.', 'هذه الأنظمة المتاحة لحسابك. اختر نظامًا للبدء.') }}</p>
   </header>
 
-  <div class="launcher-page__grid">
-    @for (tile of tiles(); track tile.code) {
-      <a class="launcher-tile" [href]="tile.url">
-        <p-card class="launcher-tile__card">
-          <div class="launcher-tile__body">
-            <gl-module-icon [code]="tile.code" />
-            <div class="launcher-tile__text">
-              <span class="launcher-tile__label">{{ tile.label }}</span>
-              <span class="launcher-tile__description">{{ tile.description }}</span>
-            </div>
-          </div>
-        </p-card>
-      </a>
-    } @empty {
-      <p class="launcher-page__empty">No modules are assigned to your account yet.</p>
-    }
+  <div class="launcher__toolbar">
+    <label class="launcher__search">
+      <i class="pi pi-search" aria-hidden="true"></i>
+      <input
+        #search
+        type="search"
+        [placeholder]="t('Search modules…', 'ابحث في الأنظمة…')"
+        [attr.aria-label]="t('Search modules', 'ابحث في الأنظمة')"
+        [value]="query()"
+        (input)="query.set(search.value)"
+      />
+    </label>
+
+    <label class="launcher__filter">
+      <i class="pi pi-filter" aria-hidden="true"></i>
+      <select #filter [attr.aria-label]="t('Filter modules', 'تصفية الأنظمة')" [value]="category()" (change)="setCategory(filter.value)">
+        <option value="all">{{ t('All modules', 'كل الأنظمة') }}</option>
+        <option value="clinical">{{ t('Clinical', 'سريرية') }}</option>
+        <option value="operations">{{ t('Operations & finance', 'العمليات والمالية') }}</option>
+        <option value="administration">{{ t('Administration', 'الإدارة') }}</option>
+      </select>
+      <i class="pi pi-chevron-down launcher__select-chevron" aria-hidden="true"></i>
+    </label>
+
+    <div class="launcher__views" role="group" [attr.aria-label]="t('Layout', 'طريقة العرض')">
+      <button type="button" class="launcher__view" [class.launcher__view--active]="view() === 'grid'" [attr.aria-pressed]="view() === 'grid'" [attr.aria-label]="t('Grid', 'شبكة')" (click)="setView('grid')">
+        <i class="pi pi-th-large" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="launcher__view" [class.launcher__view--active]="view() === 'list'" [attr.aria-pressed]="view() === 'list'" [attr.aria-label]="t('List', 'قائمة')" (click)="setView('list')">
+        <i class="pi pi-list" aria-hidden="true"></i>
+      </button>
+    </div>
   </div>
+
+  <div class="launcher__heading">
+    <h2>{{ t('Available Modules', 'الأنظمة المتاحة') }}</h2>
+    <label class="launcher__sort">
+      <span>{{ t('Sort by', 'ترتيب حسب') }}</span>
+      <select #sorter [value]="sort()" (change)="setSort(sorter.value)">
+        <option value="name-asc">{{ t('Name (A-Z)', 'الاسم (أ-ي)') }}</option>
+        <option value="name-desc">{{ t('Name (Z-A)', 'الاسم (ي-أ)') }}</option>
+        <option value="most-used">{{ t('Most used', 'الأكثر استخدامًا') }}</option>
+      </select>
+      <i class="pi pi-chevron-down launcher__select-chevron" aria-hidden="true"></i>
+    </label>
+  </div>
+
+  @if (visibleTiles().length > 0) {
+    <div class="launcher__modules" [class.launcher__modules--list]="view() === 'list'">
+      @for (tile of visibleTiles(); track tile.code) {
+        <a class="lcard" [href]="tile.url" (click)="recordOpen(tile.code)">
+          <gl-module-icon [code]="tile.code" />
+          <span class="lcard__title">
+            {{ tile.label }}
+            @if (tile.mostUsed) {
+              <span class="lcard__badge"><i class="pi pi-star-fill" aria-hidden="true"></i>{{ t('Most used', 'الأكثر استخدامًا') }}</span>
+            }
+          </span>
+          <span class="lcard__go" aria-hidden="true"><i class="pi pi-chevron-right"></i></span>
+          <span class="lcard__description">{{ tile.description }}</span>
+          @if (tile.users !== null) {
+            <span class="lcard__users">
+              <svg class="lcard__users-icon" viewBox="0 0 20 20" aria-hidden="true">
+                <circle cx="13.2" cy="6.2" r="3" fill="#95baf9" />
+                <path d="M9.4 18.3v-.6c0-3.3 1.7-5.9 4.6-5.9s6 2.3 6 5.9v.6z" fill="#95baf9" />
+                <circle cx="7.1" cy="6.2" r="3.3" fill="currentColor" />
+                <path d="M0 18.3v-.6c0-3.6 3-6.3 7-6.3s7 2.7 7 6.3v.6z" fill="currentColor" />
+              </svg>{{ usersLabel(tile.users) }}
+            </span>
+          }
+        </a>
+      }
+    </div>
+  } @else if (hasModules()) {
+    <p class="launcher__empty">{{ t('No module matches your search.', 'لا يوجد نظام يطابق البحث.') }}</p>
+  } @else {
+    <p class="launcher__empty">{{ t('No modules are assigned to your account yet.', 'لم يُسنَد أي نظام إلى حسابك بعد.') }}</p>
+  }
+
+  <aside class="launcher__help">
+    <span class="launcher__help-icon" aria-hidden="true"><i class="pi pi-lightbulb"></i></span>
+    <span class="launcher__help-text">
+      <strong>{{ t('Need Help?', 'تحتاج مساعدة؟') }}</strong>
+      <span>{{ t("Contact your administrator if you don't see a module you need.", 'تواصل مع مسؤول النظام إن لم تجد نظامًا تحتاجه.') }}</span>
+    </span>
+    <svg class="launcher__lamp" viewBox="0 0 60 60" aria-hidden="true">
+      <path d="M30 0v10" stroke="currentColor" stroke-width="2.4" />
+      <path d="M30 10c-9.4 0-17 7.6-17 17v3h34v-3c0-9.4-7.6-17-17-17Z" fill="currentColor" />
+      <path d="M23.5 30a6.5 6.5 0 0 0 13 0" fill="currentColor" opacity=".55" />
+    </svg>
+  </aside>
 </div>

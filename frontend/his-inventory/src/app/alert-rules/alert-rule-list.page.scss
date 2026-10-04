@@ -1,0 +1,11 @@
+// The event filter is the only control in the bar; wide enough to read a title in full.
+.alert-rules__filter {
+  min-width: 18rem;
+}
+
+.alert-rules__hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}

@@ -198,6 +198,8 @@ public sealed record SetItemVedCommand(Guid ItemId, VedClass Ved, string? Ration
     public string PermissionCode => "inventory:classification:write";
 
     public string EntityName => "ItemClassification";
+
+    public string? EntityId => ItemId.ToString();
 }
 
 /// <summary>

@@ -10,12 +10,13 @@ import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { PostingRule, PostingRuleEventType } from './posting-rule.models';
+import { InventoryPostingAccountsComponent } from './inventory-posting-accounts.component';
 import { PostingRuleService } from './posting-rule.service';
 
 @Component({
   selector: 'his-billing-posting-rule-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, FormsModule, ReactiveFormsModule, BillingNavComponent, ButtonModule, CardModule, SelectModule, TableModule, TagModule],
+  imports: [AppShellLayoutComponent, FormsModule, ReactiveFormsModule, BillingNavComponent, InventoryPostingAccountsComponent, ButtonModule, CardModule, SelectModule, TableModule, TagModule],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -107,6 +108,8 @@ import { PostingRuleService } from './posting-rule.service';
             </p-table>
           }
         </p-card>
+
+        <his-billing-inventory-posting-accounts [accounts]="accounts()" />
       </div>
     </gl-app-shell-layout>
   `,

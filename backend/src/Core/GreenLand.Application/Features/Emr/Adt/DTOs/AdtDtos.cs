@@ -8,7 +8,8 @@ public sealed record BedDto(Guid Id, Guid RoomId, string Code, string Status, bo
 
 /// <summary>A free bed with its full location path, for the admission/transfer pickers.</summary>
 public sealed record AvailableBedDto(
-    Guid BedId, string BedCode, Guid RoomId, string RoomCode, Guid WardId, string WardCode, string WardNameEn);
+    Guid BedId, string BedCode, Guid RoomId, string RoomCode, Guid WardId, string WardCode, string WardNameEn,
+    string? WardNameAr = null);
 
 public sealed record AdmissionDto(
     Guid Id,

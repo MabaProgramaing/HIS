@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.HealthChecks;
 using GreenLand.Application.Features.Integrations.Webhooks;
 using Microsoft.Extensions.Options;
 
@@ -11,9 +12,12 @@ namespace GreenLand.API.Services;
 public sealed class WebhookDeliveryHostedService(
     IServiceScopeFactory scopeFactory,
     IOptions<WebhookOptions> options,
+    IWorkflowHeartbeat heartbeat,
     ILogger<WebhookDeliveryHostedService> logger) : BackgroundService
 {
-    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(10);
+    // The cadence lives on the health check, so the check cannot judge this dispatcher against an interval
+    // it no longer keeps.
+    private static readonly TimeSpan PollInterval = WebhookDeliveryHeartbeatHealthCheck.Interval;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -34,6 +38,8 @@ public sealed class WebhookDeliveryHostedService(
 
                 using var scope = scopeFactory.CreateScope();
                 var attempted = await scope.ServiceProvider.GetRequiredService<WebhookDispatcher>().DispatchDueAsync(stoppingToken);
+
+                heartbeat.RecordSuccess(WebhookDeliveryHeartbeatHealthCheck.JobName);
 
                 if (attempted > 0)
                     logger.LogInformation("Webhook dispatcher attempted {Count} delivery(ies).", attempted);

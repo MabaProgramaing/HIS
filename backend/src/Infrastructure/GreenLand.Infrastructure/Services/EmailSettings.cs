@@ -19,7 +19,7 @@ public sealed class EmailSettings
 
     public string FromAddress { get; init; } = string.Empty;
 
-    public string FromName { get; init; } = "GreenLand HIS";
+    public string FromName { get; init; } = "Al-Rahma HIS";
 
     public bool UseStartTls { get; init; } = true;
 

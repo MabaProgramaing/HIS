@@ -35,7 +35,7 @@ public sealed record TraceNodeDto(
     DateTimeOffset OccurredAt,
     decimal? Quantity,
     string? Detail,
-    /// <summary>True for nodes upstream of the batch (how it arrived), false for downstream (where it went).</summary>
+    // True for nodes upstream of the batch (how it arrived), false for downstream (where it went).
     bool IsBackward);
 
 public sealed record TraceChainDto(

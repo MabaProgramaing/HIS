@@ -13,8 +13,8 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { MedicationConceptLookup } from '../medications/medication.models';
-import { MedicationService } from '../medications/medication.service';
 import { PharmacyLookupComponent } from '../shared/pharmacy-lookup.component';
+import { MedicationPickerComponent } from '../shared/medication-picker.component';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import { PharmacyLookupItem, PharmacyReferenceService, PharmacyUnitOfMeasure } from '../shared/pharmacy-reference.service';
 import {
@@ -53,6 +53,7 @@ interface IngredientRow extends FormulaIngredientInput {
   imports: [
     AppShellLayoutComponent,
     FormsModule,
+    MedicationPickerComponent,
     PharmacyNavComponent,
     PharmacyLookupComponent,
     ButtonModule,
@@ -341,18 +342,10 @@ interface IngredientRow extends FormulaIngredientInput {
             <h2 class="formulas__section">{{ 'compounding.formulas.ingredients' | translate }}</h2>
 
             <div class="formulas__ingredient-add">
-              <p-select
-                [ngModel]="ingredientConceptId()"
-                (ngModelChange)="ingredientConceptId.set($event)"
-                [options]="concepts()"
-                optionLabel="displayName"
-                optionValue="id"
-                [filter]="true"
-                filterBy="displayName"
-                [showClear]="true"
-                appendTo="body"
+              <his-pharmacy-medication-picker
                 [placeholder]="'compounding.formulas.selectIngredient' | translate"
-                (onFilter)="searchConcepts($event.filter)"
+                [ngModel]="ingredientConcept()"
+                (ngModelChange)="ingredientConcept.set($event)"
               />
               <p-inputnumber
                 [(ngModel)]="ingredientQuantity"
@@ -432,14 +425,12 @@ interface IngredientRow extends FormulaIngredientInput {
 })
 export class FormulasPage {
   private readonly compoundingService = inject(CompoundingService);
-  private readonly medicationService = inject(MedicationService);
   private readonly referenceService = inject(PharmacyReferenceService);
   private readonly permissionService = inject(PermissionService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
 
   protected readonly formulas = signal<CompoundingFormula[]>([]);
-  protected readonly concepts = signal<(MedicationConceptLookup & { displayName: string })[]>([]);
   protected readonly units = signal<PharmacyUnitOfMeasure[]>([]);
   protected readonly loading = signal(false);
   protected readonly search = signal('');
@@ -468,7 +459,7 @@ export class FormulasPage {
   protected readonly versionEquipmentNotes = signal('');
   protected readonly ingredients = signal<IngredientRow[]>([]);
 
-  protected readonly ingredientConceptId = signal<string | null>(null);
+  protected readonly ingredientConcept = signal<MedicationConceptLookup | null>(null);
   protected readonly ingredientQuantity = signal<number | null>(null);
   protected readonly ingredientUnitId = signal<string | null>(null);
   protected readonly ingredientIsBase = signal(false);
@@ -484,7 +475,6 @@ export class FormulasPage {
   constructor() {
     this.load();
     this.loadUnits();
-    this.searchConcepts(null);
   }
 
   protected statusTone(status: FormulaVersionStatus): 'success' | 'warn' | 'secondary' {
@@ -588,26 +578,25 @@ export class FormulasPage {
   }
 
   protected canAddIngredient(): boolean {
-    return this.ingredientConceptId() !== null && (this.ingredientQuantity() ?? 0) > 0;
+    return this.ingredientConcept() !== null && (this.ingredientQuantity() ?? 0) > 0;
   }
 
   protected addIngredient(): void {
-    const conceptId = this.ingredientConceptId();
+    const concept = this.ingredientConcept();
     const quantity = this.ingredientQuantity();
 
-    if (!conceptId || !quantity) {
+    if (!concept || !quantity) {
       return;
     }
 
-    const concept = this.concepts().find((c) => c.id === conceptId);
     const unitId = this.ingredientUnitId();
     const unit = this.units().find((u) => u.id === unitId);
 
     this.ingredients.set([
       ...this.ingredients(),
       {
-        medicationConceptId: conceptId,
-        medicationName: concept?.displayName ?? '',
+        medicationConceptId: concept.id,
+        medicationName: concept.strengthDisplay ? `${concept.genericNameEn} ${concept.strengthDisplay}` : concept.genericNameEn,
         quantity,
         unitOfMeasureId: unitId,
         unitName: unit?.name ?? null,
@@ -617,7 +606,7 @@ export class FormulasPage {
       },
     ]);
 
-    this.ingredientConceptId.set(null);
+    this.ingredientConcept.set(null);
     this.ingredientQuantity.set(null);
     this.ingredientUnitId.set(null);
     this.ingredientIsBase.set(false);
@@ -699,19 +688,6 @@ export class FormulasPage {
       },
       error: (error: { message?: string }) =>
         this.toastService.error(error?.message || this.translate.instant('compounding.saveError')),
-    });
-  }
-
-  protected searchConcepts(term: string | null): void {
-    this.medicationService.search(term, { limit: 50 }).subscribe({
-      next: (rows) =>
-        this.concepts.set(
-          rows.map((row) => ({
-            ...row,
-            displayName: row.strengthDisplay ? `${row.genericNameEn} ${row.strengthDisplay}` : row.genericNameEn,
-          })),
-        ),
-      error: () => this.concepts.set([]),
     });
   }
 

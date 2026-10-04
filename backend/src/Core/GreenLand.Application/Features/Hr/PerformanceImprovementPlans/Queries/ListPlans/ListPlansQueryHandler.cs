@@ -25,7 +25,7 @@ public sealed class ListPlansQueryHandler(IApplicationDbContext dbContext)
             join m in dbContext.Employees.AsNoTracking() on p.ManagerId equals m.Id
             join hr in dbContext.Employees.AsNoTracking() on p.HrRepresentativeId equals hr.Id into hrJoin
             from hr in hrJoin.DefaultIfEmpty()
-            orderby p.CreatedAt descending
+            orderby p.CreatedAt descending, p.Id
             select new { p, e, m, hr };
 
         var totalCount = await joined.CountAsync(cancellationToken);

@@ -16,13 +16,13 @@
         "tsConfig": "his-workflow/tsconfig.app.json",
         "inlineStyleLanguage": "scss",
         "assets": [{ "glob": "**/*", "input": "his-workflow/public" }],
-        "styles": ["node_modules/primeicons/primeicons.css", "his-workflow/src/styles.scss"]
+        "styles": ["node_modules/@fontsource-variable/raleway/index.css", "node_modules/primeicons/primeicons.css", "his-workflow/src/styles.scss"]
       },
       "configurations": {
         "production": {
           "budgets": [
-            { "type": "initial", "maximumWarning": "500kb", "maximumError": "1mb" },
-            { "type": "anyComponentStyle", "maximumWarning": "4kb", "maximumError": "8kb" }
+            { "type": "initial", "maximumWarning": "850kb", "maximumError": "1mb" },
+            { "type": "anyComponentStyle", "maximumWarning": "10kb", "maximumError": "14kb" }
           ],
           "outputHashing": "all",
           "baseHref": "/workflow/"

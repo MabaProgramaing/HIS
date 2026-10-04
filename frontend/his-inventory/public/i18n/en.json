@@ -61,11 +61,15 @@
     "pageNotFoundTitle": "That page does not exist",
     "pageNotFoundHint": "The link may be out of date, or the address mistyped.",
     "switchTheme": "Switch theme",
-    "switchToLightMode": "Switch to light mode",
+    "switchToLightMode": "Following the system — switch to light mode",
     "switchToDarkMode": "Switch to dark mode",
     "exportReady": "Export downloaded.",
     "exportTooLarge": "The export would exceed 50,000 rows; narrow the filters.",
-    "exportFailed": "The export could not be produced."
+    "exportFailed": "The export could not be produced.",
+    "switchToSystemTheme": "Follow the system theme",
+    "switchDensity": "Switch density",
+    "switchToCompact": "Switch to compact spacing",
+    "switchToComfortable": "Switch to comfortable spacing"
   },
   "cycleCounts": {
     "form": {
@@ -202,7 +206,71 @@
     "emptySubtitle": "Significant inventory actions (creating warehouses, posting stock, completing cycle counts, etc.) will appear here.",
     "loadMore": "Load More",
     "loadError": "Failed to load the activity log.",
-    "loadMoreError": "Failed to load more activity."
+    "loadMoreError": "Failed to load more activity.",
+    "actions": {
+      "AddItemTagCommand": "Tag added to item",
+      "AddPurchaseOrderDeliveryScheduleCommand": "Delivery schedule added",
+      "AmendPurchaseOrderCommand": "Purchase order amended",
+      "AmendRfqCommand": "RFQ amended",
+      "ApprovePurchaseOrderCommand": "Purchase order approved",
+      "AuthorizeInventoryAdjustmentCommand": "Adjustment authorized",
+      "AwardQuotationLinesCommand": "Quotation lines awarded",
+      "CancelCycleCountCommand": "Cycle count cancelled",
+      "CancelInventoryAdjustmentCommand": "Adjustment cancelled",
+      "CancelPurchaseOrderCommand": "Purchase order cancelled",
+      "CancelPurchaseRequisitionCommand": "Requisition cancelled",
+      "CancelPurchaseRequisitionLineCommand": "Requisition line cancelled",
+      "CancelRfqCommand": "RFQ cancelled",
+      "CaptureSupplierQuotationCommand": "Supplier quotation captured",
+      "ClosePurchaseOrderCommand": "Purchase order closed",
+      "CloseRfqCommand": "RFQ closed",
+      "CreateInventoryAdjustmentCommand": "Adjustment created",
+      "CreateItemCategoryCommand": "Item category created",
+      "CreateItemCommand": "Item created",
+      "CreateItemTagCommand": "Item tag created",
+      "CreateItemUnitConversionCommand": "Unit conversion created",
+      "CreateManufacturerCommand": "Manufacturer created",
+      "CreatePurchaseOrderCommand": "Purchase order created",
+      "CreatePurchaseRequisitionCommand": "Requisition created",
+      "CreateRfqCommand": "RFQ created",
+      "CreateSupplierCommand": "Supplier created",
+      "CreateSupplierItemCommand": "Supplier item created",
+      "CreateUnitOfMeasureCommand": "Unit of measure created",
+      "CreateWarehouseLocationCommand": "Warehouse location created",
+      "DeactivateItemUnitConversionCommand": "Unit conversion deactivated",
+      "PostInventoryAdjustmentCommand": "Adjustment posted",
+      "ProposeInventoryAdjustmentCommand": "Adjustment proposed",
+      "RebuildStockBalanceCommand": "Stock balances rebuilt",
+      "RecordCycleCountLinesCommand": "Count lines recorded",
+      "RecordPurchaseRequisitionApprovalOutcomeCommand": "Requisition approval outcome recorded",
+      "RecordRfqInvitationResponseCommand": "RFQ response recorded",
+      "RecordSupplierConfirmationCommand": "Supplier confirmation recorded",
+      "ReducePurchaseRequisitionLineCommand": "Requisition line reduced",
+      "RemoveItemTagCommand": "Tag removed from item",
+      "RemoveSupplierItemCommand": "Supplier item removed",
+      "SendPurchaseOrderCommand": "Purchase order sent",
+      "SendRfqCommand": "RFQ sent",
+      "SetItemActiveCommand": "Item activated / deactivated",
+      "SetItemCategoryActiveCommand": "Item category activated / deactivated",
+      "SetItemTagActiveCommand": "Item tag activated / deactivated",
+      "SetManufacturerActiveCommand": "Manufacturer activated / deactivated",
+      "SetPurchaseOrderTermsCommand": "Purchase order terms set",
+      "SetSupplierActiveCommand": "Supplier activated / deactivated",
+      "SetUnitOfMeasureActiveCommand": "Unit of measure activated / deactivated",
+      "SetWarehouseLocationActiveCommand": "Warehouse location activated / deactivated",
+      "StartCycleCountCommand": "Cycle count started",
+      "SubmitPurchaseOrderCommand": "Purchase order submitted",
+      "SubmitPurchaseRequisitionCommand": "Requisition submitted",
+      "UpdateItemCategoryCommand": "Item category updated",
+      "UpdateItemCommand": "Item updated",
+      "UpdateItemTagCommand": "Item tag updated",
+      "UpdateManufacturerCommand": "Manufacturer updated",
+      "UpdatePurchaseRequisitionDraftCommand": "Requisition draft updated",
+      "UpdateSupplierCommand": "Supplier updated",
+      "UpdateSupplierItemCommand": "Supplier item updated",
+      "UpdateUnitOfMeasureCommand": "Unit of measure updated",
+      "UpdateWarehouseLocationCommand": "Warehouse location updated"
+    }
   },
   "purchaseOrders": {
     "list": {
@@ -461,7 +529,9 @@
     "tooltipReceived": "received",
     "tooltipIssued": "issued",
     "tooltipBalance": "balance",
-    "loadError": "Failed to load item movement analysis."
+    "loadError": "Failed to load item movement analysis.",
+    "period": "Period",
+    "openWorkspace": "Open the item workspace"
   },
   "items": {
     "list": {
@@ -481,7 +551,8 @@
       "loadMore": "Load more",
       "emptyTitle": "No items found",
       "emptySubtitle": "Try a different search, or create a new item to get started.",
-      "loadError": "Failed to load items."
+      "loadError": "Failed to load items.",
+      "edit": "Edit"
     },
     "form": {
       "backToItems": "Back to Items",
@@ -558,14 +629,11 @@
     }
   },
   "navGroup": {
-    "overview": "Overview",
-    "masterData": "Master Data",
-    "procurement": "Procurement",
-    "receivingQuality": "Receiving & Quality",
-    "stockMovement": "Stock Movement",
-    "stockControl": "Stock Control",
-    "analysis": "Analysis",
-    "monitoring": "Monitoring"
+    "catalogue": "What we stock",
+    "buying": "Buying & receiving",
+    "stockOperations": "Stock operations",
+    "audits": "Audits & adjustments",
+    "insights": "Insights & settings"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -614,7 +682,10 @@
     "supplierContracts": "Supplier contracts",
     "specReports": "Analysis reports",
     "rfid": "RFID",
-    "asns": "Shipping Notices"
+    "asns": "Shipping Notices",
+    "alertRules": "Alert rules",
+    "reportsHub": "Reports",
+    "procurementWizard": "Procurement wizard"
   },
   "navSearch": {
     "placeholder": "Search the menu…",
@@ -724,7 +795,16 @@
       "pendingInspectionNotice": "This stock is pending inspection and is not yet available for issue.",
       "openDiscrepanciesNotice": "This delivery has unresolved discrepancies.",
       "notFound": "This goods receipt was not found.",
-      "loadError": "Could not load the goods receipt."
+      "loadError": "Could not load the goods receipt.",
+      "pharmaceuticalAcceptance": "Pharmaceutical acceptance",
+      "noPharmaceuticalAcceptance": "No medication line on this receipt needs pharmaceutical acceptance.",
+      "pharmaceuticalAcceptanceHint": "A pharmacist accepts or rejects these lots in the Pharmacy module; a lot is not dispensable until they do.",
+      "decidedBy": "Decided by"
+    },
+    "pharmaceuticalAcceptance": {
+      "Pending": "Awaiting pharmacist",
+      "Accepted": "Accepted",
+      "Rejected": "Rejected"
     }
   },
   "warehouseShortages": {
@@ -832,7 +912,7 @@
       "dismiss": "Dismiss"
     },
     "loadErrorTitle": "Some dashboard data couldn't be loaded",
-    "partialDataError": "One or more KPI tiles may be showing stale or partial data.",
+    "partialDataError": "The overview could not be loaded. The tiles and alerts may be stale.",
     "kpi": {
       "activeItems": "Active Items",
       "openShortages": "Open Shortages",
@@ -853,17 +933,17 @@
     "analytics": "Analytics",
     "charts": {
       "topConsumedItems": "Top Consumed Items",
-      "topConsumedItemsCaption": "Top 10 items by quantity issued, last 3 months.",
+      "topConsumedItemsCaption": "Top {{top}} items by quantity issued, last {{months}} months.",
       "quantityIssued": "Quantity Issued",
-      "topConsumedItemsAriaLabel": "Top consumed items over the last 3 months",
+      "topConsumedItemsAriaLabel": "Top consumed items over the last {{months}} months",
       "noConsumptionYet": "No consumption yet",
-      "noConsumption3Months": "No issue transactions were posted in the last 3 months.",
+      "noConsumptionInWindow": "No issue transactions were posted in the last {{months}} months.",
       "consumptionTrend": "Consumption Trend",
-      "consumptionTrendCaption": "Total quantity issued per month, last 12 months.",
-      "consumptionTrendAriaLabel": "Consumption trend over the last 12 months",
-      "noConsumption12Months": "No issue transactions were posted in the last 12 months.",
+      "consumptionTrendCaption": "Total quantity issued per month, last {{months}} months.",
+      "consumptionTrendAriaLabel": "Consumption trend over the last {{months}} months",
+      "noTrendInWindow": "No issue transactions were posted in the last {{months}} months.",
       "stockMovementByWarehouse": "Stock Movement by Warehouse",
-      "stockMovementCaption": "Total inbound and outbound quantity per warehouse, last 3 months.",
+      "stockMovementCaption": "Total inbound and outbound quantity per warehouse, last {{months}} months.",
       "inbound": "Inbound",
       "inboundQuantity": "Inbound Quantity",
       "inboundAriaLabel": "Inbound stock movement per warehouse",
@@ -871,7 +951,7 @@
       "outboundQuantity": "Outbound Quantity",
       "outboundAriaLabel": "Outbound stock movement per warehouse",
       "noStockMovementYet": "No stock movement yet",
-      "noStockMovementDetail": "No inbound or outbound transactions were posted in the last 3 months."
+      "noStockMovementDetail": "No inbound or outbound transactions were posted in the last {{months}} months."
     },
     "reportsAndViews": "Reports & Views",
     "links": {
@@ -887,7 +967,35 @@
       "allClearHint": "Shortages, expiring stock and pending approvals will appear here.",
       "needsAttention": "Needs attention",
       "review": "Review"
-    }
+    },
+    "tiles": {
+      "stockOuts": "Stock-outs",
+      "belowMin": "Below minimum",
+      "expiring": "Expiring within {{days}} days",
+      "quarantined": "Quarantined",
+      "openRecalls": "Open recalls",
+      "overduePurchaseOrders": "Overdue purchase orders",
+      "pendingReceipts": "Pending receipts"
+    },
+    "heatmap": {
+      "title": "Days of cover",
+      "caption": "Days of stock per warehouse and category at the last {{days}} days' consumption rate. Select a cell to open its replenishment view.",
+      "corner": "Warehouse / Category",
+      "dayUnit": "d",
+      "noConsumption": "—",
+      "short": "Short",
+      "tight": "Tight",
+      "covered": "Covered",
+      "unknown": "No consumption",
+      "empty": "No cover figures yet: no warehouses or categories have stock and consumption in the window."
+    },
+    "alerts": {
+      "title": "Your alerts",
+      "empty": "No alerts for you",
+      "emptyHint": "Inventory alerts routed to your roles will appear here as they happen.",
+      "manageRules": "Manage alert rules"
+    },
+    "startProcurement": "Start procurement"
   },
   "warehouses": {
     "list": {
@@ -1013,7 +1121,12 @@
     },
     "available": "Available",
     "reserved": "Reserved",
-    "unavailable": "Unavailable"
+    "unavailable": "Unavailable",
+    "errors": {
+      "InventoryTransaction.LotNotFound": "That lot does not exist for this item. An outbound movement cannot create a lot — check the lot number.",
+      "InventoryTransaction.LotNotAvailable": "That lot is not available for issue at this warehouse (quarantined, recall-held or otherwise not in Available status).",
+      "InventoryTransaction.LotExpired": "That lot has expired. Issuing from it needs the issue-expired permission and a written reason."
+    }
   },
   "itemMasterData": {
     "title": "Item Master Data",
@@ -1217,7 +1330,9 @@
     "empty": "No unit conversions defined.",
     "addedToast": "Unit conversion added.",
     "removedToast": "Unit conversion removed.",
-    "saveError": "Could not save the unit conversion."
+    "saveError": "Could not save the unit conversion.",
+    "removeConfirmTitle": "Remove this conversion?",
+    "removeConfirmMessage": "Receipts and issues in {{from}} will no longer convert to {{to}} for this item."
   },
   "supplierItems": {
     "title": "Supplier catalog",
@@ -1238,7 +1353,9 @@
     "removeConfirmTitle": "Remove catalog item",
     "removeConfirmMessage": "Remove this item from the supplier catalog?",
     "emptyTitle": "Nothing in this catalogue",
-    "emptySubtitle": "Link items to this supplier to record their part numbers, prices and lead times."
+    "emptySubtitle": "Link items to this supplier to record their part numbers, prices and lead times.",
+    "editTerms": "Edit terms",
+    "savedToast": "Catalog item saved."
   },
   "requisitionStatus": {
     "Draft": "Draft",
@@ -2412,6 +2529,16 @@
       "Accepted": "Accepted",
       "Overridden": "Overridden",
       "Dismissed": "Dismissed"
+    },
+    "cover": "Cover",
+    "coverDays": "{{days}} d",
+    "coverNoUse": "Nothing issued in the last 30 days — the shelf is not running out",
+    "measuredLeadTime": "Measured lead time",
+    "coverStatus": {
+      "Covered": "Covered",
+      "Tight": "Tight",
+      "Short": "Short",
+      "Unknown": "No lead time"
     }
   },
   "classification": {
@@ -2515,7 +2642,8 @@
       "QrCode": "QR code"
     },
     "deactivateConfirmTitle": "Retire this barcode?",
-    "deactivateConfirmMessage": "\"{{code}}\" will stop resolving at the scanner. The record is kept so past receipts booked against it can still be read."
+    "deactivateConfirmMessage": "\"{{code}}\" will stop resolving at the scanner. The record is kept so past receipts booked against it can still be read.",
+    "deactivate": "Deactivate"
   },
   "coldChain": {
     "subtitle": "Whether the fridge held it, not just whether it arrived cold.",
@@ -2638,7 +2766,7 @@
     "tabVariances": "Price variances",
     "number": "Contract number",
     "currency": "Currency",
-    "currencyHint": "Three-letter ISO code, for example JOD or USD.",
+    "currencyHint": "Three-letter ISO code, for example ILS, JOD or USD.",
     "effectiveFrom": "Effective from",
     "effectiveTo": "Effective to",
     "effectiveToHint": "Leave empty for an open-ended contract.",
@@ -2796,7 +2924,8 @@
     "boundToLot": "Lot {{lot}}",
     "boundToSerial": "Serial {{serial}}",
     "bound": "Tag bound.",
-    "bindFailed": "The tag could not be bound."
+    "bindFailed": "The tag could not be bound.",
+    "manageTags": "Manage tags"
   },
   "asns": {
     "subtitle": "What suppliers say is on the way. A notice moves no stock — the goods receipt raised from it does.",
@@ -2895,6 +3024,348 @@
       "complete": "Nothing left to scan for this item",
       "recalled": "Batch is recalled",
       "expired": "Batch is expired"
+    },
+    "terminator": {
+      "label": "Wedge ends a code with",
+      "enter": "Enter",
+      "tab": "Tab",
+      "both": "Enter or Tab",
+      "timeout": "Silence (no suffix)"
+    }
+  },
+  "alertRules": {
+    "title": "Alert rules",
+    "subtitle": "Who is told when stock runs low, a batch approaches expiry, a fridge drifts, a recall lands, a receipt disagrees or a kanban bin empties.",
+    "newButton": "New rule",
+    "create": "Create rule",
+    "event": "Event",
+    "role": "Notified role",
+    "facility": "Facility",
+    "groupWide": "Group-wide",
+    "facilityHint": "Leave the facility empty for a rule that applies wherever a facility has none of its own.",
+    "allEvents": "All events",
+    "activeToggle": "Rule active",
+    "duplicate": "That role is already notified about this event for this facility.",
+    "createdToast": "Alert rule created.",
+    "createError": "Could not create the alert rule.",
+    "updateError": "Could not update the alert rule.",
+    "deletedToast": "Alert rule deleted.",
+    "deleteError": "Could not delete the alert rule.",
+    "deleteTitle": "Delete alert rule",
+    "deleteMessage": "Stop notifying \"{{role}}\" about \"{{event}}\"? Nobody else will be told unless another rule names them.",
+    "loadError": "Could not load the alert rules.",
+    "emptyTitle": "No alert rules",
+    "emptySubtitle": "Until a rule names a role, every inventory alert is silent. Create one for each event that matters here.",
+    "module": "Module",
+    "moduleInventory": "Inventory",
+    "modulePharmacy": "Pharmacy"
+  },
+  "palette": {
+    "title": "Search and commands",
+    "placeholder": "Search items, lots, orders, patients… or type a command",
+    "results": "Results",
+    "commands": "Commands",
+    "recent": "Recent",
+    "noResults": "Nothing found",
+    "hint": "Type to search, or pick a command",
+    "navigate": "navigate",
+    "open": "open",
+    "toggle": "toggle",
+    "openAria": "Search and commands (Ctrl+K)",
+    "openTooltip": "Search (Ctrl+K)",
+    "types": {
+      "item": "Items",
+      "lot": "Lots",
+      "purchase-order": "Purchase orders",
+      "goods-receipt": "Goods receipts",
+      "supplier": "Suppliers",
+      "medication": "Medications",
+      "pharmacy-order": "Pharmacy orders",
+      "patient": "Patients"
+    },
+    "cmd": {
+      "newPurchaseOrder": "New purchase order",
+      "newItem": "New item",
+      "postIssue": "Post an issue",
+      "newAdjustment": "New stock adjustment",
+      "startCycleCount": "Start a cycle count",
+      "newTransfer": "New warehouse transfer",
+      "newRequisition": "New requisition",
+      "receiveGoods": "Receive goods",
+      "goDashboard": "Go to dashboard",
+      "goShortages": "Go to warehouse shortages",
+      "goExpiring": "Go to expiring stock",
+      "goRecalls": "Go to recalls",
+      "goReplenishment": "Go to replenishment",
+      "goScan": "Scan a barcode",
+      "procurementWizard": "Procurement wizard"
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "unread": "unread",
+    "markAllRead": "Mark all read",
+    "markGroupRead": "Mark read",
+    "settings": "Notification settings",
+    "settingsTitle": "Notification settings",
+    "settingsSubtitle": "Which kinds of notification reach your inbox and your e-mail.",
+    "preferencesIntro": "Choose which kinds of notification reach you. Escalations always do.",
+    "category": "Category",
+    "inApp": "In app",
+    "email": "E-mail",
+    "locked": "always on",
+    "loading": "Loading…",
+    "loadError": "Notifications could not be loaded.",
+    "empty": "Nothing for you right now.",
+    "saved": "Notification preferences saved.",
+    "saveError": "The preferences could not be saved.",
+    "categories": {
+      "inventory-alert": "Inventory alerts",
+      "pharmacy-alert": "Pharmacy alerts",
+      "task-assigned": "Tasks",
+      "workflow-outcome": "Workflow outcomes",
+      "workflow-step": "Workflow steps",
+      "sla-reminder": "SLA reminders",
+      "escalation": "Escalations",
+      "system": "System"
+    }
+  },
+  "item360": {
+    "loadError": "The item could not be loaded.",
+    "lotTracked": "lot-tracked",
+    "lastMovement": "last movement",
+    "actions": {
+      "order": "Order",
+      "adjust": "Adjust",
+      "transfer": "Transfer",
+      "printLabel": "Print label",
+      "edit": "Edit item",
+      "source": "Source via RFQ"
+    },
+    "tiles": {
+      "onHand": "On hand",
+      "warehouses": "warehouses",
+      "available": "Available",
+      "quarantined": "Quarantined",
+      "expiringLots": "Lots expiring in {{days}} d",
+      "openDocuments": "Open documents",
+      "openRecalls": "Open recalls"
+    },
+    "tabs": {
+      "profile": "Profile",
+      "identification": "Identification",
+      "stock": "Stock & batches",
+      "purchasing": "Purchasing",
+      "history": "History",
+      "lots": "Batches",
+      "documents": "On order"
+    },
+    "balances": {
+      "title": "Stock by warehouse",
+      "warehouse": "Warehouse",
+      "location": "Location",
+      "quantity": "Quantity",
+      "empty": "No stock anywhere in your scope."
+    },
+    "cover": {
+      "title": "Days of cover",
+      "rate": "rate",
+      "day": "day",
+      "days": "days",
+      "reorderPoint": "reorder at",
+      "par": "par",
+      "leadTime": "lead time",
+      "openReplenishment": "Open replenishment",
+      "empty": "No warehouse holds this item.",
+      "status": {
+        "Unknown": "No consumption",
+        "Covered": "Covered",
+        "Tight": "Tight",
+        "Short": "Short"
+      }
+    },
+    "recalls": {
+      "title": "Recalls",
+      "blockedLots": "lots blocked"
+    },
+    "lots": {
+      "number": "Lot",
+      "expiry": "Expiry",
+      "onHand": "On hand",
+      "warehouses": "Warehouses",
+      "empty": "No lots recorded for this item.",
+      "blocked": "Blocked (recall)",
+      "expired": "Expired",
+      "expiringSoon": "Expiring soon",
+      "ok": "OK"
+    },
+    "movements": {
+      "analysis": "Movement analysis",
+      "empty": "No movements in your scope.",
+      "recent": "Recent movements"
+    },
+    "suppliers": {
+      "supplier": "Supplier",
+      "leadTime": "Lead time",
+      "catalogPrice": "Catalogue price",
+      "lastReceiptCost": "Last receipt cost",
+      "preferred": "Preferred",
+      "catalog": "Catalogue",
+      "empty": "No supplier lists this item.",
+      "title": "Suppliers"
+    },
+    "documents": {
+      "kind": "Kind",
+      "number": "Number",
+      "quantity": "Quantity",
+      "outstanding": "Outstanding",
+      "expected": "Expected",
+      "empty": "Nothing on order or announced.",
+      "kinds": {
+        "purchase-order": "Purchase order",
+        "asn": "Shipment notice"
+      }
+    },
+    "pharmacy": {
+      "title": "Pharmacy availability",
+      "hint": "What each pharmacy location can dispense right now, as the pharmacy module reads it from this ledger.",
+      "none": "No pharmacy location holds this item.",
+      "panel": {
+        "available": "Available",
+        "reserved": "Reserved",
+        "quarantined": "Quarantined",
+        "damaged": "Damaged",
+        "expired": "Expired",
+        "inTransit": "In transit",
+        "lots": "Eligible lots (FEFO)",
+        "lot": "Lot",
+        "expiry": "Expiry",
+        "manufacturer": "Manufacturer",
+        "quantity": "Available",
+        "fefo": "FEFO",
+        "nearExpiry": "Near expiry",
+        "noLots": "No eligible lot at this location.",
+        "alternatives": "Also held at",
+        "noAlternatives": "No other pharmacy location holds eligible stock.",
+        "asOf": "As of",
+        "reservedFor": "Held for"
+      }
+    }
+  },
+  "reports": {
+    "title": "Reports",
+    "subtitle": "Every report in one place: run it, keep your filters, export it in either language, or print it.",
+    "loading": "Loading…",
+    "loadError": "The report catalogue could not be loaded.",
+    "empty": "No reports are available to you.",
+    "savedFilters": "Saved filters",
+    "run": "Run",
+    "print": "Print",
+    "toolbar": "Report actions",
+    "saveFilters": "Save filters",
+    "saveFiltersHint": "The filters currently in the address bar are kept under this name.",
+    "filterName": "Name",
+    "filtersSaved": "Filters saved.",
+    "saveFailed": "The filters could not be saved.",
+    "deleteFilter": "Delete saved filter",
+    "deleteFailed": "The saved filter could not be deleted.",
+    "exportReady": "The export is ready.",
+    "exportFailed": "The export could not be produced.",
+    "areas": {
+      "stock": "Stock",
+      "master-data": "Master data",
+      "procurement": "Procurement",
+      "control": "Control",
+      "analytics": "Analytics",
+      "clinical": "Clinical",
+      "activity": "Activity",
+      "worklists": "Worklists"
+    }
+  },
+  "procurement": {
+    "title": "Procurement wizard",
+    "subtitle": "From lines to a sent purchase order in one flow: pick, invite, compare, award, order.",
+    "next": "Next",
+    "back": "Back",
+    "days": "d",
+    "resumed": "Resumed from",
+    "resumeFailed": "The draft could not be loaded.",
+    "steps": {
+      "label": "Procurement steps",
+      "lines": "Lines",
+      "suppliers": "Suppliers",
+      "send": "Send RFQ",
+      "compare": "Compare quotes",
+      "order": "Purchase order"
+    },
+    "lines": {
+      "title": "What to buy",
+      "hint": "Add the items and quantities, or start from a requisition, an item page or a shortage tile.",
+      "pickItem": "Pick an item",
+      "quantity": "Quantity",
+      "add": "Add line",
+      "item": "Item",
+      "remove": "Remove line",
+      "empty": "No lines yet.",
+      "warehouse": "Deliver to",
+      "pickWarehouse": "Pick a warehouse"
+    },
+    "suppliers": {
+      "title": "Who to ask",
+      "hint": "Preferred suppliers of your items start ticked. The scorecard covers the last six months; the catalogue says what each supplier listed for these items.",
+      "onTime": "on time",
+      "fill": "fill",
+      "unrated": "no deliveries in the window",
+      "preferred": "preferred",
+      "loadError": "Suppliers could not be loaded."
+    },
+    "send": {
+      "title": "Send the request for quotation",
+      "summary": "{{lines}} line(s) to {{suppliers}} supplier(s). Sending creates the RFQ and invites them; you can resume from it any time.",
+      "draftReady": "{{number}} is drafted and not yet sent.",
+      "createAndSend": "Create and send",
+      "send": "Send",
+      "sent": "{{number}} sent.",
+      "failed": "The RFQ could not be sent.",
+      "rfqNote": "Raised from the procurement wizard."
+    },
+    "compare": {
+      "title": "Compare quotes",
+      "hint": "One column per quotation, one row per line. The best price is starred and pre-picked; pick a different cell to award elsewhere.",
+      "line": "Line",
+      "best": "best price",
+      "leadTime": "lead",
+      "expired": "expired",
+      "stale": "older RFQ version",
+      "belowMoq": "below MOQ",
+      "unavailable": "not offered",
+      "lastPrice": "last",
+      "noQuotes": "No quotation has been captured for this RFQ yet.",
+      "captureQuote": "Capture a quotation",
+      "noScorecard": "Supplier scorecards are not visible to you; the comparison judges on price and catalogue alone.",
+      "picked": "{{picked}} of {{total}} lines picked",
+      "total": "award total",
+      "award": "Award the picked lines",
+      "awarded": "Lines awarded.",
+      "awardFailed": "The award could not be recorded.",
+      "bestPriceRationale": "Best price in the comparison.",
+      "loadError": "The comparison could not be loaded."
+    },
+    "order": {
+      "title": "Purchase orders",
+      "hint": "One purchase order per winning supplier, priced from the award, pointing back at the quotation and the requisition. Each is submitted; approved and sent where you may.",
+      "create": "Create the purchase orders",
+      "created": "{{count}} purchase order(s) created.",
+      "failed": "The purchase orders could not be created.",
+      "awaitingApproval": "awaiting approval",
+      "openList": "Open purchase orders",
+      "state": {
+        "created": "Created",
+        "submitted": "Submitted",
+        "approved": "Approved",
+        "sent": "Sent",
+        "failed": "Failed"
+      }
     }
   }
 }

@@ -27,7 +27,7 @@ public sealed class ListSalaryBandsQueryHandler(IApplicationDbContext dbContext)
             join g in dbContext.JobGrades.AsNoTracking() on b.JobGradeId equals g.Id
             join f in dbContext.Facilities.AsNoTracking() on b.FacilityId equals f.Id into facilityJoin
             from f in facilityJoin.DefaultIfEmpty()
-            orderby g.Level
+            orderby g.Level, b.Id
             select new { b, g, f };
 
         var totalCount = await joined.CountAsync(cancellationToken);

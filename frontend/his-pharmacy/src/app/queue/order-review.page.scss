@@ -1,5 +1,18 @@
 @use '../shared/pharmacy-page' as page;
 
+.review__dose-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+
+  label {
+    align-self: center;
+    font-size: 0.85rem;
+  }
+}
+
 .review {
   @include page.shell;
 }
@@ -134,4 +147,48 @@
   display: flex;
   justify-content: flex-end;
   gap: var(--gl-space-2);
+}
+
+// Patient parameters at verification (spec §20, §35; HIS-055): one cell per parameter, the ones
+// this order needs outlined so a stale weight on a renal drug is not one grey box among four.
+.review__parameter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--gl-space-3);
+  margin: var(--gl-space-3) 0;
+}
+
+.review__parameter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-md);
+
+  &--required {
+    border-color: var(--gl-color-primary);
+  }
+}
+
+// The degraded banner (spec §17; HIS-087). Loud on purpose: a pharmacist who signs an order the
+// knowledge base never checked has to know that is what they are doing.
+.review__degraded {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-3);
+  background: var(--gl-color-danger-bg);
+  color: var(--gl-color-danger-fg);
+  border: 2px solid var(--gl-color-danger-border);
+  border-radius: var(--gl-radius-lg);
+
+  i {
+    font-size: var(--gl-font-size-lg);
+  }
+
+  p {
+    margin: var(--gl-space-1) 0 0;
+    font-size: var(--gl-font-size-sm);
+  }
 }

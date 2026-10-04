@@ -28,7 +28,7 @@ public sealed class ListLeaveBalancesQueryHandler(IApplicationDbContext dbContex
             join lt in dbContext.LeaveTypes.AsNoTracking() on b.LeaveTypeId equals lt.Id
             orderby lt.Name
             select new LeaveBalanceDto(
-                b.Id, b.EmployeeId, e.Name.FirstName + " " + e.Name.LastName, b.LeaveTypeId, lt.Name, b.PolicyYear,
+                b.Id, b.EmployeeId, e.Name.FirstName + " " + e.Name.LastName, b.LeaveTypeId, lt.Name, lt.ArabicName, b.PolicyYear,
                 b.OpeningBalance, b.AccruedToDate, b.AdjustedToDate, b.ReservedToDate, b.ConsumedToDate,
                 b.ExpiredToDate, b.EncashedToDate, b.RemainingBalance))
             .ToListAsync(cancellationToken);

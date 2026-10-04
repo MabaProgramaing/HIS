@@ -22,28 +22,14 @@
   --gl-radius-lg: 0.5rem;
 
   // One height for every control, so a button beside a select beside an input line up without each
-  // page nudging them. Compact density shortens them the way it shortens table rows.
-  --gl-control-height: 2.25rem;
+  // page nudging them. It is the shared field height (the Al-Rahma Figma field, 40px, 34px compact)
+  // rather than this module's own 36px, so inventory's fields match every other module's and its
+  // buttons still land on the same line as them. Compact density comes with the token.
+  --gl-control-height: var(--gl-field-height);
 }
 
-[data-density='compact'] {
-  --gl-control-height: 2rem;
-}
-
-// The dark palette redefines 28 tokens but leaves the brand teal alone, and #0f766e was chosen to
-// sit on white. Measured against the dark surfaces it reaches 3.14 on a card and 2.85 on a raised
-// panel -- fine for a filled button's edge, well under the 4.5 a teal link or an active nav item
-// needs. Lifting it to teal-400 clears every dark surface at 8.38.
-//
-// The foreground flips with it: white on #2dd4bf is 1.86, so a filled button in dark mode takes the
-// near-black canvas colour as its label instead. Both values are dark-only; light mode keeps the
-// brand teal and white exactly as they are.
-[data-theme='dark'] {
-  --gl-color-primary: #2dd4bf;
-  --gl-color-primary-hover: #5eead4;
-  --gl-color-primary-active: #99f6e4;
-  --gl-color-text-on-primary: #0a1614;
-}
+// The dark-mode primary lift this file used to carry moved into his-shared tokens.scss (HIS-070),
+// where the contrast spec guards it for every app.
 
 html, body {
   margin: 0;

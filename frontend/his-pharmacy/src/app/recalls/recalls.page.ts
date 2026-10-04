@@ -5,12 +5,15 @@ import { AppShellLayoutComponent, PermissionService, ToastService } from '@green
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
+import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
+import { NotifyIndicatorComponent } from '../shared/notify-indicator.component';
+import { PHARMACY_ALERT_EVENTS } from '../shared/pharmacy-alerts.service';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import {
   PharmacyRecall,
@@ -18,7 +21,9 @@ import {
   RecallFollowUp,
   RecallFollowUpStatus,
   RecallReconciliation,
+  RecallTraceability,
 } from './recall.models';
+import { RecallBalanceComponent } from './recall-balance.component';
 import { RecallService } from './recall.service';
 
 /**
@@ -37,8 +42,11 @@ import { RecallService } from './recall.service';
     DatePipe,
     FormsModule,
     PharmacyNavComponent,
+    NotifyIndicatorComponent,
+    RecallBalanceComponent,
     ButtonModule,
     DialogModule,
+    InputNumberModule,
     InputTextModule,
     MessageModule,
     SelectModule,
@@ -120,6 +128,10 @@ import { RecallService } from './recall.service';
 
         @if (selectedRecall(); as recall) {
           <h2 class="recalls__section">{{ 'recalls.affected' | translate }} · {{ recall.number }}</h2>
+          <!-- Who the follow-ups were routed to, by the shared alert rules (HIS-057). -->
+          <p class="recalls__notify">
+            <his-pharmacy-notify-indicator [eventType]="recallFollowUpEvent" />
+          </p>
 
           @if (reconciliation(); as summary) {
             <div class="pharmacy-kpi-grid">
@@ -150,9 +162,17 @@ import { RecallService } from './recall.service';
             }
           }
 
+          <his-pharmacy-recall-balance
+            [traceability]="traceability()"
+            [canManage]="canManage()"
+            (quarantine)="quarantineShelfStock()"
+            (closeRequested)="closeRecall($event)"
+          />
+
           <p-table [value]="followUps()" dataKey="id" [rowHover]="true" styleClass="pharmacy-table">
             <ng-template #header>
               <tr>
+                <th>{{ 'recalls.balance.wentTo' | translate }}</th>
                 <th>{{ 'queue.patient' | translate }}</th>
                 <th>{{ 'products.medication' | translate }}</th>
                 <th>{{ 'recalls.source' | translate }}</th>
@@ -163,6 +183,15 @@ import { RecallService } from './recall.service';
             </ng-template>
             <ng-template #body let-followUp>
               <tr>
+                <td>
+                  <p-tag severity="secondary" [value]="'recalls.exposure.' + followUp.exposureKind | translate" />
+                  @if (followUp.wardName) {
+                    <div class="recalls__meta">{{ followUp.wardName }}</div>
+                  }
+                  @if (followUp.kitCode) {
+                    <div class="recalls__meta">{{ followUp.kitCode }}</div>
+                  }
+                </td>
                 <td>
                   {{ followUp.patientName || ('recalls.noPatient' | translate) }}
                   @if (followUp.patientMrn) {
@@ -181,7 +210,14 @@ import { RecallService } from './recall.service';
                     <div class="recalls__meta">{{ followUp.dispensedAt | date: 'short' }}</div>
                   }
                 </td>
-                <td>{{ followUp.quantity }}</td>
+                <td>
+                  {{ followUp.quantity }}
+                  @if (followUp.retrievedQuantity > 0) {
+                    <div class="recalls__meta">
+                      {{ 'recalls.balance.retrieved' | translate }}: {{ followUp.retrievedQuantity }}
+                    </div>
+                  }
+                </td>
                 <td>
                   <p-tag
                     [severity]="statusTone(followUp.status)"
@@ -193,6 +229,13 @@ import { RecallService } from './recall.service';
                 </td>
                 <td>
                   @if (!followUp.isClosed && canManage()) {
+                    @if (!followUp.acknowledgedAt) {
+                      <p-button
+                        [text]="true"
+                        [label]="'recalls.acknowledge' | translate"
+                        (onClick)="acknowledge(followUp)"
+                      />
+                    }
                     <p-button [text]="true" [label]="'recalls.record' | translate" (onClick)="openOutcome(followUp)" />
                   }
                 </td>
@@ -200,7 +243,7 @@ import { RecallService } from './recall.service';
             </ng-template>
             <ng-template #emptymessage>
               <tr>
-                <td colspan="6" class="recalls__empty">{{ 'recalls.noFollowUps' | translate }}</td>
+                <td colspan="7" class="recalls__empty">{{ 'recalls.noFollowUps' | translate }}</td>
               </tr>
             </ng-template>
           </p-table>
@@ -238,6 +281,18 @@ import { RecallService } from './recall.service';
                 <input id="followup-evidence" pInputText [(ngModel)]="evidenceReference" />
               </label>
               <p class="recalls__hint">{{ 'recalls.evidenceHint' | translate }}</p>
+
+              <label class="recalls__field" for="followup-retrieved">
+                {{ 'recalls.balance.retrieved' | translate }}
+                <p-inputnumber
+                  inputId="followup-retrieved"
+                  [ngModel]="retrievedQuantity()"
+                  (ngModelChange)="retrievedQuantity.set($event)"
+                  [min]="0"
+                  [max]="outcomeTargetQuantity()"
+                />
+              </label>
+              <p class="recalls__hint">{{ 'recalls.balance.retrievedHint' | translate }}</p>
             }
 
             <label class="recalls__field" for="followup-notes">
@@ -268,6 +323,8 @@ import { RecallService } from './recall.service';
   styleUrl: './recalls.page.scss',
 })
 export class RecallsPage {
+  protected readonly recallFollowUpEvent = PHARMACY_ALERT_EVENTS.recallFollowUpCreated;
+
   private readonly recallService = inject(RecallService);
   private readonly permissionService = inject(PermissionService);
   private readonly toastService = inject(ToastService);
@@ -276,6 +333,7 @@ export class RecallsPage {
   protected readonly recalls = signal<PharmacyRecall[]>([]);
   protected readonly followUps = signal<RecallFollowUp[]>([]);
   protected readonly reconciliation = signal<RecallReconciliation | null>(null);
+  protected readonly traceability = signal<RecallTraceability | null>(null);
   protected readonly selectedRecall = signal<PharmacyRecall | null>(null);
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
@@ -285,6 +343,14 @@ export class RecallsPage {
   protected readonly contactReference = signal('');
   protected readonly evidenceReference = signal('');
   protected readonly outcomeNotes = signal('');
+
+  /**
+   * How much actually came back. Partial is the normal case for floor stock and a kit: a ward
+   * returns four of the six it was sent and used the other two, and the balance has to see that.
+   */
+  protected readonly retrievedQuantity = signal<number | null>(null);
+
+  protected readonly outcomeTargetQuantity = signal<number>(0);
   private readonly outcomeTargetId = signal<string | null>(null);
 
   protected readonly canManage = computed(() => this.permissionService.hasPermission('pharmacy:recalls:manage'));
@@ -355,6 +421,8 @@ export class RecallsPage {
   protected openOutcome(followUp: RecallFollowUp): void {
     this.errorMessage.set(null);
     this.outcomeTargetId.set(followUp.id);
+    this.outcomeTargetQuantity.set(followUp.quantity);
+    this.retrievedQuantity.set(followUp.quantity);
     this.outcomeStatus.set('Returned');
     this.contactReference.set('');
     this.evidenceReference.set('');
@@ -392,6 +460,7 @@ export class RecallsPage {
         this.contactReference().trim() || null,
         this.evidenceReference().trim() || null,
         this.outcomeNotes().trim() || null,
+        this.retrievedQuantity(),
       )
       .subscribe({
         next: () => {
@@ -410,6 +479,56 @@ export class RecallsPage {
       });
   }
 
+  /** The ward has seen it. Progress, not closure — the balance keeps saying so. */
+  protected acknowledge(followUp: RecallFollowUp): void {
+    this.recallService.acknowledge(followUp.id).subscribe({
+      next: () => {
+        const recall = this.selectedRecall();
+        if (recall) {
+          this.loadFollowUps(recall.id);
+        }
+      },
+      error: (error: { message?: string }) =>
+        this.toastService.error(error?.message || this.translate.instant('recalls.saveError')),
+    });
+  }
+
+  /** Takes what is still on the pharmacy's own shelves off them. Safe to re-run. */
+  protected quarantineShelfStock(): void {
+    const recall = this.selectedRecall();
+
+    if (!recall) {
+      return;
+    }
+
+    this.recallService.quarantine(recall.id, crypto.randomUUID()).subscribe({
+      next: (quantity) => {
+        this.toastService.success(this.translate.instant('recalls.balance.quarantinedToast', { count: quantity }));
+        this.loadFollowUps(recall.id);
+      },
+      error: (error: { message?: string }) =>
+        this.toastService.error(error?.message || this.translate.instant('recalls.saveError')),
+    });
+  }
+
+  protected closeRecall(closureNote: string | null): void {
+    const recall = this.selectedRecall();
+
+    if (!recall) {
+      return;
+    }
+
+    this.recallService.close(recall.id, closureNote).subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant('recalls.balance.closedToast'));
+        this.loadFollowUps(recall.id);
+        this.load();
+      },
+      error: (error: { message?: string }) =>
+        this.toastService.error(error?.message || this.translate.instant('recalls.saveError')),
+    });
+  }
+
   private loadFollowUps(productRecallId: string): void {
     this.recallService.followUps(productRecallId).subscribe({
       next: (rows) => this.followUps.set(rows),
@@ -419,6 +538,13 @@ export class RecallsPage {
     this.recallService.reconciliation(productRecallId).subscribe({
       next: (summary) => this.reconciliation.set(summary),
       error: () => this.reconciliation.set(null),
+    });
+
+    // The balance panel reads separately: a pharmacy without the report permission still sees the
+    // follow-ups rather than an empty screen.
+    this.recallService.traceability(productRecallId).subscribe({
+      next: (report) => this.traceability.set(report),
+      error: () => this.traceability.set(null),
     });
   }
 

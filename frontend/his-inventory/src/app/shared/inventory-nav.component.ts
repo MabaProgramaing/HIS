@@ -48,15 +48,17 @@ export class InventoryNavComponent {
     this.badges.counts();
 
     // A section is filtered as a unit: the heading lands on whichever of its entries survives
-    // first, and a section whose entries are all hidden renders no heading at all.
+    // first, and a section whose entries are all hidden renders no heading at all. A section with
+    // no `groupKey` stays headingless, which gl-module-nav renders above the collapsible sections.
     return INVENTORY_NAV_SECTIONS.flatMap((section) => {
       const visible = section.items.filter((item) => this.permissionService.hasPermission(item.permission));
+      const groupKey = section.groupKey;
 
       return visible.map((item, index) => ({
         label: this.translate.instant(item.key),
         icon: item.icon,
         routerLink: item.routerLink,
-        group: index === 0 ? this.translate.instant(section.groupKey) : undefined,
+        group: index === 0 && groupKey ? this.translate.instant(groupKey) : undefined,
         badge: item.badge ? this.badges.badge(item.badge) : undefined,
       }));
     });

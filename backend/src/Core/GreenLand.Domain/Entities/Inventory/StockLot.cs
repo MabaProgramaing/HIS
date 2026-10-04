@@ -127,4 +127,30 @@ public sealed class StockLot : AuditableEntity
 
         AddDomainEvent(new StockExpiredDomainEvent(Id, ItemId, LotNumber, expiry, quantityExpired));
     }
+
+    /// <summary>
+    /// Flags this lot as having fallen below the shelf life a picking policy requires (HIS-218).
+    ///
+    /// <para>
+    /// <b>Raised by a sweep rather than at pick time, and that is the whole design question.</b>
+    /// <c>PickLotSuggestionService</c> is a QUERY: raising from there would fire an alert every time
+    /// somebody merely looked at pick candidates. "Below minimum shelf life" is a fact about the batch and
+    /// the clock, like <see cref="RaiseExpiringSoon"/> above it, so it belongs to the same kind of sweep.
+    /// </para>
+    ///
+    /// <para>
+    /// The warehouse, the required days and whether policy blocks are passed in rather than read off the
+    /// lot, because none of them is a property of the batch: a lot sits in balances across warehouses and
+    /// the requirement comes from whichever <c>PickingStrategyPolicy</c> is most specific for that pairing.
+    /// </para>
+    /// </summary>
+    public void RaiseMinimumShelfLifeViolation(
+        Guid warehouseId, int remainingShelfLifeDays, int requiredShelfLifeDays, bool blocked)
+    {
+        if (ExpiryDate is not { } expiry)
+            throw new InvalidOperationException("This lot has no expiry date.");
+
+        AddDomainEvent(new MinimumShelfLifeViolationDetectedDomainEvent(
+            ItemId, warehouseId, Id, LotNumber, expiry, remainingShelfLifeDays, requiredShelfLifeDays, blocked));
+    }
 }

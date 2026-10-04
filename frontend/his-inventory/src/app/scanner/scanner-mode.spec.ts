@@ -25,6 +25,20 @@ describe('scanner mode', () => {
     expect(sessionStorage.getItem('his-inventory.scanner-mode')).toBeNull();
   });
 
+  it('keeps the wedge terminator beside the flag, for the session, defaulting to either key', () => {
+    const service = TestBed.inject(ScannerModeService);
+
+    expect(service.terminator()).toBe('both');
+    service.setTerminator('tab');
+    expect(service.terminator()).toBe('tab');
+    expect(sessionStorage.getItem('his-inventory.scanner-terminator')).toBe('tab');
+
+    sessionStorage.setItem('his-inventory.scanner-terminator', 'sideways');
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    expect(TestBed.inject(ScannerModeService).terminator()).toBe('both');
+  });
+
   function snapshot(segments: string[], query: Record<string, string> = {}): ActivatedRouteSnapshot {
     const route = {
       url: segments.map((s) => new UrlSegment(s, {})),

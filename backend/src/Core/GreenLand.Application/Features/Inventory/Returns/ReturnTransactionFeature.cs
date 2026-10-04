@@ -55,11 +55,13 @@ public sealed record CreateReturnCommand(
     Guid? SourceLocationId = null,
     Guid? DestinationLocationId = null,
     string? EvidenceNote = null,
-    bool PostImmediately = false) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    bool PostImmediately = false) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:returns:write";
 
     public string EntityName => "ReturnTransaction";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
 }
 
 /// <summary>
@@ -167,11 +169,17 @@ internal static class ReturnPosting
 
 // ---- Post ------------------------------------------------------------------------------------
 
-public sealed record PostReturnCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record PostReturnCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:returns:post";
 
     public string EntityName => "ReturnTransaction";
+
+    public string? EntityId => Id.ToString();
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ReturnTransaction;
 }
 
 /// <summary>
@@ -209,11 +217,17 @@ public sealed class PostReturnCommandHandler(
 
 // ---- Cancel ------------------------------------------------------------------------------------
 
-public sealed record CancelReturnCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record CancelReturnCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:returns:write";
 
     public string EntityName => "ReturnTransaction";
+
+    public string? EntityId => Id.ToString();
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ReturnTransaction;
 }
 
 public sealed class CancelReturnCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)

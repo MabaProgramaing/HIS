@@ -26,10 +26,18 @@ public sealed class OutboxDispatcher(
 
     public async Task<int> DispatchPendingAsync(CancellationToken cancellationToken = default)
     {
+        var now = dateTimeProvider.UtcNow;
+
         // Order by Id (time-ordered GUID v7) not OccurredAt — the SQLite test fixture cannot
         // ORDER BY a DateTimeOffset column, and Id preserves creation order anyway.
+        //
+        // The NextAttemptAt filter is applied SQL-side on purpose (HIS-155). Filtering in memory after
+        // Take would let a handful of backing-off rows occupy the whole batch and starve rows that are
+        // actually due — and DeadLettered rows would accumulate in every single query forever. This is
+        // the shape WorkflowNotificationDelivery.IsDue already expresses.
         var due = await dbContext.OutboxMessages
-            .Where(m => m.Status == OutboxMessageStatus.Pending || m.Status == OutboxMessageStatus.Failed)
+            .Where(m => (m.Status == OutboxMessageStatus.Pending || m.Status == OutboxMessageStatus.Failed)
+                        && (m.NextAttemptAt == null || m.NextAttemptAt <= now))
             .OrderBy(m => m.Id)
             .Take(BatchSize)
             .ToListAsync(cancellationToken);
@@ -47,14 +55,29 @@ public sealed class OutboxDispatcher(
                         DeserializePayload(message.Payload), message.FacilityId, message.CausationId, message.ActorId)),
                     cancellationToken);
 
-                message.MarkPublished(dateTimeProvider.UtcNow);
+                message.MarkPublished(now);
                 dispatched++;
             }
             catch (Exception exception)
             {
-                message.MarkFailed(dateTimeProvider.UtcNow, exception.Message);
-                logger.LogError(exception, "Outbox message {EventId} ({EventType}) failed to publish; will retry.",
-                    message.EventId, message.EventType);
+                message.MarkFailed(now, exception.Message);
+
+                if (message.Status == OutboxMessageStatus.DeadLettered)
+                {
+                    // Logged apart from an ordinary retry, and at Critical, because it is not a retry:
+                    // nothing will pick this up again. For a Pharmacy.Dispense* message that means an
+                    // unbilled charge or -- worse -- a credit that never reached the patient's account.
+                    logger.LogCritical(exception,
+                        "Outbox message {EventId} ({EventType}) DEAD-LETTERED after {AttemptCount} attempts and will not be retried. "
+                        + "This is a financial exception, not a queue entry.",
+                        message.EventId, message.EventType, message.AttemptCount);
+                }
+                else
+                {
+                    logger.LogError(exception,
+                        "Outbox message {EventId} ({EventType}) failed to publish; retry {AttemptCount} due at {NextAttemptAt}.",
+                        message.EventId, message.EventType, message.AttemptCount, message.NextAttemptAt);
+                }
             }
         }
 

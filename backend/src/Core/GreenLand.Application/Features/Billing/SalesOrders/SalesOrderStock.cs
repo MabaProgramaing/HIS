@@ -176,6 +176,92 @@ internal sealed class SalesOrderStock(
         return Result.Success();
     }
 
+    /// <summary>
+    /// Puts <paramref name="quantity"/> of an item a delivery shipped back on the shelf -- a customer return, or the
+    /// whole delivery being voided. Stock goes back into the lot and location it left from, at the unit cost it
+    /// was issued at (spec §184: the cost of sale is reversed at its original cost, not today's average), so the
+    /// inventory bridge journals Dr Inventory / Cr Cost of Goods Sold for exactly what the delivery charged. What
+    /// earlier returns from the same delivery put back is subtracted first, so no bucket is returned twice.
+    /// </summary>
+    public async Task<Result> ReturnToStockAsync(
+        Guid itemId, Guid warehouseId, string deliveryNumber, decimal quantity, string reasonCode, string currencyCode, CancellationToken cancellationToken)
+    {
+        await concurrencyLock.AcquireAsync(itemId, warehouseId, cancellationToken);
+
+        var movements = await dbContext.InventoryTransactions.AsNoTracking()
+            .Where(t => t.ItemId == itemId && t.WarehouseId == warehouseId && t.ReferenceNumber == deliveryNumber
+                && ((t.Type == InventoryTransactionType.Issue && t.ReasonCode == InventoryReasonCodes.SalesDelivery)
+                    || (t.Type == InventoryTransactionType.ReturnIn
+                        && (t.ReasonCode == InventoryReasonCodes.SalesReturn || t.ReasonCode == InventoryReasonCodes.SalesDeliveryVoid))))
+            .Select(t => new { t.Type, t.LocationId, t.StockLotId, t.LotNumber, t.Quantity, t.TotalCost, t.CreatedAt })
+            .ToListAsync(cancellationToken);
+
+        var buckets = movements
+            .GroupBy(m => new { m.LocationId, m.StockLotId })
+            .Select(g =>
+            {
+                var issued = g.Where(m => m.Type == InventoryTransactionType.Issue).ToList();
+                var issuedQuantity = issued.Sum(m => m.Quantity);
+                var costed = issued.Where(m => m.TotalCost is not null).ToList();
+                decimal? unitCost = costed.Count == 0 ? null : costed.Sum(m => m.TotalCost!.Value) / costed.Sum(m => m.Quantity);
+
+                return new
+                {
+                    g.Key.LocationId,
+                    g.Key.StockLotId,
+                    LotNumber = issued.Select(m => m.LotNumber).FirstOrDefault(),
+                    FirstIssuedAt = issued.Count == 0 ? DateTimeOffset.MaxValue : issued.Min(m => m.CreatedAt),
+                    Open = issuedQuantity - g.Where(m => m.Type == InventoryTransactionType.ReturnIn).Sum(m => m.Quantity),
+                    UnitCost = unitCost,
+                };
+            })
+            .Where(b => b.Open > 0)
+            .OrderBy(b => b.FirstIssuedAt)
+            .ToList();
+
+        var returnable = buckets.Sum(b => b.Open);
+
+        if (returnable < quantity)
+        {
+            return Result.Failure(Error.Validation(
+                "SalesReturn.NotDelivered", $"Delivery {deliveryNumber} shipped only {returnable} of this item that has not already come back; {quantity} cannot be returned."));
+        }
+
+        var remaining = quantity;
+
+        foreach (var bucket in buckets)
+        {
+            var take = Math.Min(remaining, bucket.Open);
+
+            if (take <= 0)
+                break;
+
+            var receipt = InventoryTransaction.Create(
+                InventoryTransactionType.ReturnIn, itemId, warehouseId, take,
+                locationId: bucket.LocationId,
+                referenceNumber: deliveryNumber,
+                reasonCode: reasonCode,
+                lotNumber: bucket.LotNumber,
+                stockLotId: bucket.StockLotId,
+                stockStatus: StockStatus.Available);
+
+            await unitOfWork.Repository<InventoryTransaction>().AddAsync(receipt, cancellationToken);
+            await StockBalanceProjector.ApplyAsync(dbContext, receipt, cancellationToken);
+
+            if (bucket.UnitCost is { } unitCost)
+            {
+                var rounded = Math.Round(unitCost, 6);
+                await InventoryCostProjector.AbsorbAsync(dbContext, receipt, rounded, currencyCode, cancellationToken);
+                InventoryFifoCosting.AddLayer(dbContext, receipt, rounded, currencyCode, clock.UtcNow);
+            }
+
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            remaining -= take;
+        }
+
+        return Result.Success();
+    }
+
     private async Task PostIssueAsync(
         Guid itemId, Guid warehouseId, decimal quantity, Guid? locationId, Guid? stockLotId, string? lotNumber,
         StockStatus fromStatus, string deliveryNumber, CancellationToken cancellationToken)

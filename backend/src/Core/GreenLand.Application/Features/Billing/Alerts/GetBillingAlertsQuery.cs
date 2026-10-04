@@ -35,4 +35,4 @@ public sealed record BillingAlertsDto(DateTimeOffset GeneratedAt, int Total, IRe
 /// nothing to acknowledge or clean up. Each section is only computed for a caller who could open the underlying
 /// records: the feed must not reveal what the screens behind it would refuse.
 /// </summary>
-public sealed record GetBillingAlertsQuery : IQuery<Result<BillingAlertsDto>>;
+public sealed record GetBillingAlertsQuery : IQuery<Result<BillingAlertsDto>>, ISelfScopedRequest;

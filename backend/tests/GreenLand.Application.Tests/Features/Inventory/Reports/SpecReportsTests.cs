@@ -66,7 +66,7 @@ public class SpecReportsTests : IAsyncLifetime
         var order = PurchaseOrder.Create(_ => $"PO-{Guid.NewGuid():N}"[..10], _supplierId, _warehouseId);
         order.AddLine(_itemId, quantity, unitCost: unitCost);
         order.Submit();
-        order.Approve();
+        order.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
 
         if (received > 0)
             order.RecordReceipt(order.Lines.First().Id, received);

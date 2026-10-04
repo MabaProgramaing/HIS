@@ -6,10 +6,10 @@ using GreenLand.Domain.Entities.Hr;
 namespace GreenLand.Application.Features.Hr.NumberingSequences;
 
 /// <summary>
-/// Spec §129 "Numbering Sequences" -- the one place <see cref="HireEmployeeCommandHandler"/>,
-/// <see cref="CreateRequisitionCommandHandler"/>, and <see cref="GeneratePayrollBankBatchCommandHandler"/> all
+/// Spec §129 "Numbering Sequences" -- the one place <c>HireEmployeeCommandHandler</c>,
+/// <c>CreateRequisitionCommandHandler</c>, and <c>GeneratePayrollBankBatchCommandHandler</c> all
 /// go to auto-generate a number when the caller didn't supply one. Resolution order: an active
-/// facility-specific sequence for <paramref name="facilityId"/>, falling back to an active company-wide
+/// facility-specific sequence for <c>facilityId</c>, falling back to an active company-wide
 /// sequence (<c>FacilityId == null</c>), failing cleanly if neither exists rather than silently inventing a
 /// number with no sequence configured. A plain static helper, matching <c>FinalSettlementCalculator</c>'s own
 /// "callable engine, not a service" shape -- every caller already has <see cref="IUnitOfWork"/> injected. Does

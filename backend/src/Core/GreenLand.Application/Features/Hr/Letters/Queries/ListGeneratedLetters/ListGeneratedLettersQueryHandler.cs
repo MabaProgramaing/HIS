@@ -20,7 +20,7 @@ public sealed class ListGeneratedLettersQueryHandler(IApplicationDbContext dbCon
             from l in query
             join t in dbContext.LetterTemplates.AsNoTracking() on l.TemplateId equals t.Id
             join e in dbContext.Employees.AsNoTracking() on l.EmployeeId equals e.Id
-            orderby l.CreatedAt descending
+            orderby l.CreatedAt descending, l.Id
             select new { l, t, e };
 
         var totalCount = await joined.CountAsync(cancellationToken);

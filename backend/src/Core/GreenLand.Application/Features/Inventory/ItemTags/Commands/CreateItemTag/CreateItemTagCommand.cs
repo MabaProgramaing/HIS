@@ -3,7 +3,11 @@ using GreenLand.Application.Common.Models;
 
 namespace GreenLand.Application.Features.Inventory.ItemTags.Commands.CreateItemTag;
 
-public sealed record CreateItemTagCommand(string Name, string? ArabicName = null) : ICommand<Result<Guid>>, IRequirePermission
+public sealed record CreateItemTagCommand(string Name, string? ArabicName = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
 {
     public string PermissionCode => "inventory:item-tags:write";
+
+    public string EntityName => "ItemTag";
+
+    public string? Summary => $"Item tag {Name} created";
 }

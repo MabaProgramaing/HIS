@@ -57,7 +57,7 @@ public class LandedCostHandlerTests : IDisposable
         po.AddLine(itemA.Id, 10m);
         po.AddLine(itemB.Id, 30m);
         po.Submit();
-        po.Approve();
+        po.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
         _fixture.DbContext.PurchaseOrders.Add(po);
 
         var currency = Currency.Create("JOD", "Jordanian Dinar", "JD", 3, isBaseCurrency: true);

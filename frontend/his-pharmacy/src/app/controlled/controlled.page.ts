@@ -23,6 +23,7 @@ import { QueueService } from '../queue/queue.service';
 import { PharmacyLookupComponent } from '../shared/pharmacy-lookup.component';
 import { PharmacyLookupItem } from '../shared/pharmacy-reference.service';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
+import { writeErrorMessage } from '../shared/write-conflict';
 import {
   ControlledDiscrepancy,
   ControlledReconciliation,
@@ -109,6 +110,19 @@ import { ControlledDrugService } from './controlled.service';
             {{ 'controlled.periodEnd' | translate }}
             <p-datepicker inputId="controlled-to" [ngModel]="periodEnd()" (ngModelChange)="onPeriodChange('end', $event)" dateFormat="yy-mm-dd" appendTo="body" />
           </label>
+
+          <!-- Exporting is a recorded event (spec §22, §47; HIS-090): who pulled which range, and
+               how many rows left the building. -->
+          @if (canExport()) {
+            <p-button
+              icon="pi pi-download"
+              [text]="true"
+              [label]="'controlled.export' | translate"
+              [loading]="exporting()"
+              [disabled]="!locationId()"
+              (onClick)="exportRegister()"
+            />
+          }
         </div>
 
         <p-tabs value="register">
@@ -376,6 +390,38 @@ export class ControlledDrugsPage {
   protected readonly periodStart = signal<Date>(startOfToday());
   protected readonly periodEnd = signal<Date>(endOfToday());
 
+  /** Exporting the register is permissioned separately: it is a disclosure, not a read (HIS-090). */
+  protected readonly canExport = computed(() => this.permissionService.hasPermission('pharmacy:controlled:export'));
+
+  protected readonly exporting = signal(false);
+
+  protected exportRegister(): void {
+    const locationId = this.locationId();
+
+    if (!locationId) {
+      return;
+    }
+
+    this.exporting.set(true);
+
+    this.controlledService
+      .exportRegister(
+        locationId,
+        this.periodStart().toISOString(),
+        this.periodEnd().toISOString(),
+        this.productId())
+      .subscribe({
+        next: (result) => {
+          this.exporting.set(false);
+          this.toastService.success(this.translate.instant('controlled.exported', { rows: result.rowCount }));
+        },
+        error: (error: { message?: string }) => {
+          this.exporting.set(false);
+          this.toastService.error(error?.message || this.translate.instant('controlled.exportError'));
+        },
+      });
+  }
+
   protected readonly countVisible = signal(false);
   protected readonly resolveVisible = signal(false);
   protected readonly countError = signal<string | null>(null);
@@ -524,7 +570,7 @@ export class ControlledDrugsPage {
           this.loadDiscrepancies();
         },
         error: (error: { message?: string }) =>
-          this.countError.set(error?.message || this.translate.instant('controlled.countError')),
+          this.countError.set(writeErrorMessage(this.translate, error, this.translate.instant('controlled.countError'))),
       });
   }
 
@@ -536,7 +582,7 @@ export class ControlledDrugsPage {
       },
       // The server refuses while the variance is unresolved, and that refusal is the useful message.
       error: (error: { message?: string }) =>
-        this.toastService.error(error?.message || this.translate.instant('controlled.closeError')),
+        this.toastService.error(writeErrorMessage(this.translate, error, this.translate.instant('controlled.closeError')) ?? ''),
     });
   }
 
@@ -547,7 +593,7 @@ export class ControlledDrugsPage {
         this.loadDiscrepancies();
       },
       error: (error: { message?: string }) =>
-        this.toastService.error(error?.message || this.translate.instant('controlled.escalateError')),
+        this.toastService.error(writeErrorMessage(this.translate, error, this.translate.instant('controlled.escalateError')) ?? ''),
     });
   }
 
@@ -576,7 +622,7 @@ export class ControlledDrugsPage {
         this.loadReconciliations();
       },
       error: (error: { message?: string }) =>
-        this.resolveError.set(error?.message || this.translate.instant('controlled.resolveError')),
+        this.resolveError.set(writeErrorMessage(this.translate, error, this.translate.instant('controlled.resolveError'))),
     });
   }
 

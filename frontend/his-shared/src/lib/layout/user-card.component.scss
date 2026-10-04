@@ -1,0 +1,74 @@
+// Card variant (sidebar foot): pale-blue rounded card, 46px avatar, 14px name over a 12px role.
+.gl-user-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: var(--gl-space-5);
+  border: 0;
+  border-radius: 15px;
+  background: var(--gl-color-accent-lighter);
+  color: var(--gl-color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: var(--gl-focus-ring-offset);
+  }
+}
+
+.gl-user-card__avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--gl-color-primary);
+  color: var(--gl-color-text-on-primary);
+  font-size: 0.9375rem;
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.gl-user-card__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.gl-user-card__name {
+  font-size: 0.875rem;
+  font-weight: var(--gl-font-weight-medium);
+  line-height: 1.6;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gl-user-card__role {
+  font-size: 0.75rem;
+  color: var(--gl-color-text-muted);
+  line-height: 1.6;
+}
+
+.gl-user-card__chevron {
+  flex: none;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--gl-color-primary);
+}
+
+// Compact variant (top bar): no card, avatar + name + a down chevron.
+.gl-user-card--compact {
+  width: auto;
+  padding: 0;
+  background: transparent;
+  border-radius: var(--gl-radius);
+
+  .gl-user-card__chevron {
+    color: var(--gl-color-text);
+  }
+}

@@ -108,7 +108,7 @@ export class PayslipsPage {
 
   protected readonly statusLabels = computed(() => {
     this.translate.currentLang();
-    return Object.fromEntries(PAYSLIP_STATUSES.map((s) => [s.name, this.translate.instant(`payslips.statuses.${s.translationKey}`)])) as Record<string, string>;
+    return Object.fromEntries(PAYSLIP_STATUSES.map((s) => [s.name, this.translate.instant(`payslips.statuses.${s.translationKey}`)])) as Partial<Record<string, string>>;
   });
 
   protected filterPayrollRunId: string | null = null;

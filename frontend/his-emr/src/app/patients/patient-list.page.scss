@@ -1,0 +1,450 @@
+// Patient search: one card holding the search bar and a single row of filters, then the results
+// table. Same card language as the Figma screens -- white 10px cards on the canvas, sky-blue accents.
+:host {
+  display: block;
+}
+
+.plist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+}
+
+.plist__header-actions {
+  display: flex;
+  gap: var(--gl-space-2);
+}
+
+.plist__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.plist__search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+  padding: 20px 24px;
+}
+
+.plist__query {
+  display: flex;
+  gap: var(--gl-space-3);
+}
+
+.plist__search-box {
+  position: relative;
+  flex: 1;
+
+  > .pi {
+    position: absolute;
+    inset-inline-start: 16px;
+    top: 50%;
+    color: var(--gl-color-text-muted);
+    font-size: 18px;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 48px;
+    padding-inline: 48px 16px;
+    border-radius: 10px;
+    font-size: 15px;
+  }
+}
+
+.plist__search-button {
+  min-width: 120px;
+  height: 48px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--gl-color-primary);
+  color: var(--gl-color-text-on-primary);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gl-color-primary-hover, var(--gl-color-accent-strong));
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: 2px;
+  }
+}
+
+// One wrapping row: title, two lookups, visit type, date, the admitted toggle and Clear.
+.plist__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--gl-space-3) var(--gl-space-4);
+  padding: 14px 16px;
+  border: 1px solid var(--gl-color-border);
+  border-radius: 10px;
+  background: var(--gl-color-surface);
+}
+
+.plist__filters-title {
+  display: inline-flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+
+  .pi {
+    color: var(--gl-color-accent-strong);
+  }
+}
+
+.plist__filter-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 50px;
+  background: var(--gl-color-primary);
+  color: var(--gl-color-text-on-primary);
+  font-size: 11px;
+}
+
+.plist__filter {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.plist__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-field-label-gap, 6px);
+  font-size: var(--gl-field-label-size, 13px);
+  font-weight: var(--gl-field-label-weight, 600);
+
+  input {
+    box-sizing: border-box;
+    width: 100%;
+  }
+}
+
+.plist__toggle,
+.plist__clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 50px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: 2px;
+  }
+}
+
+.plist__toggle {
+  border: 1px solid var(--gl-color-border);
+  background: var(--gl-color-bg);
+  color: var(--gl-color-text-muted);
+
+  &:hover {
+    border-color: var(--gl-color-accent);
+  }
+}
+
+.plist__toggle--on {
+  border-color: var(--gl-color-primary);
+  background: var(--gl-color-accent-lighter);
+  color: var(--gl-color-primary);
+}
+
+.plist__clear {
+  border: 0;
+  background: transparent;
+  color: var(--gl-color-danger-fg, var(--gl-color-primary));
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.plist__hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: 12px;
+}
+
+.plist__duplicate-warning {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--gl-color-warning-border);
+  border-radius: 10px;
+  background: var(--gl-color-warning-bg);
+  color: var(--gl-color-warning-fg);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.plist__loading,
+.plist__empty {
+  margin: 0;
+  padding: var(--gl-space-6);
+  color: var(--gl-color-text-muted);
+}
+
+// --- Results table ---------------------------------------------------------
+
+:host ::ng-deep .plist__table {
+  th {
+    padding: 12px 16px;
+    background: var(--gl-color-surface);
+    color: var(--gl-color-text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    text-align: start;
+  }
+
+  td {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--gl-color-border);
+    font-size: 13px;
+    vertical-align: middle;
+    text-align: start;
+  }
+}
+
+.plist__row {
+  cursor: pointer;
+  transition: background-color var(--gl-transition-fast, 0.15s);
+
+  &:hover {
+    background: var(--gl-color-accent-lighter);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: -2px;
+  }
+}
+
+.plist__row--inactive {
+  color: var(--gl-color-text-muted);
+}
+
+.plist__row--warning {
+  background: var(--gl-color-warning-bg);
+}
+
+.plist__person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 220px;
+}
+
+.plist__avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--gl-color-accent-light);
+  color: var(--gl-color-primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.plist__who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.plist__name {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.plist__name-ar,
+.plist__sub,
+.plist__muted {
+  color: var(--gl-color-text-muted);
+  font-size: 12px;
+}
+
+.plist__sub {
+  display: block;
+}
+
+.plist__name-ar {
+  align-self: flex-start;
+}
+
+.plist__mrn {
+  align-self: flex-start;
+  padding: 0 10px;
+  border-radius: 50px;
+  background: color-mix(in srgb, var(--gl-color-accent) 20%, transparent);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.plist__duplicate-flag {
+  color: var(--gl-color-warning-fg);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.plist__nowrap {
+  white-space: nowrap;
+}
+
+.plist__strong {
+  font-weight: 600;
+}
+
+.plist__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.plist__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px;
+  border-radius: 50px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 22px;
+  white-space: nowrap;
+
+  .pi {
+    font-size: 10px;
+  }
+}
+
+.plist__chip--ok {
+  background: var(--gl-color-success-bg);
+  color: var(--gl-color-success-fg);
+}
+
+.plist__chip--danger {
+  background: var(--gl-color-danger-bg);
+  color: var(--gl-color-danger-fg);
+}
+
+.plist__chip--warning {
+  background: var(--gl-color-warning-bg);
+  color: var(--gl-color-warning-fg);
+}
+
+.plist__chip--muted {
+  background: var(--gl-color-neutral-bg);
+  color: var(--gl-color-neutral-fg);
+}
+
+.plist__admitted {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gl-color-primary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.plist__actions-col {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.plist__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.plist__open,
+.plist__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  border: 1px solid var(--gl-color-accent);
+  border-radius: 8px;
+  background: var(--gl-color-bg);
+  color: var(--gl-color-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gl-color-accent-lighter);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: 2px;
+  }
+}
+
+.plist__open {
+  padding: 0 14px;
+}
+
+.plist__icon-btn {
+  width: 32px;
+}
+
+.plist__more {
+  align-self: center;
+}
+
+@media (max-width: 760px) {
+  .plist__search {
+    padding: var(--gl-space-4);
+  }
+
+  .plist__query {
+    flex-direction: column;
+  }
+
+  .plist__filter {
+    flex-basis: 100%;
+  }
+}

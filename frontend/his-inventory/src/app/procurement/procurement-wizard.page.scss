@@ -1,0 +1,197 @@
+.wizard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}
+
+// The stepper: numbered pills joined by a rail; done ones filled, the current one ringed.
+.wizard__steps {
+  display: flex;
+  gap: var(--gl-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+}
+
+.wizard__step {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  color: var(--gl-color-text-muted);
+  white-space: nowrap;
+
+  &--done {
+    color: var(--gl-color-text);
+  }
+
+  &--current {
+    color: var(--gl-color-text);
+    font-weight: var(--gl-font-weight-semibold);
+  }
+}
+
+.wizard__step-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--gl-radius-full);
+  border: 1px solid var(--gl-color-border);
+  background: var(--gl-color-surface);
+  font-size: var(--gl-font-size-sm);
+
+  .wizard__step--done & {
+    background: var(--gl-color-success-bg);
+    color: var(--gl-color-success-fg);
+    border-color: var(--gl-color-success-border);
+  }
+
+  .wizard__step--current & {
+    background: var(--gl-color-primary);
+    color: var(--gl-color-bg);
+    border-color: var(--gl-color-primary);
+  }
+}
+
+.wizard__resume {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  margin: 0;
+  padding: var(--gl-space-2) var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+  font-size: var(--gl-font-size-sm);
+
+  a {
+    color: var(--gl-color-primary);
+  }
+}
+
+.wizard__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-4);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+  background: var(--gl-color-bg);
+
+  .inventory-section-title {
+    margin: 0;
+  }
+}
+
+.wizard__hint,
+.wizard__muted {
+  margin: 0;
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.wizard__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.wizard__item-select {
+  min-width: 22rem;
+}
+
+.wizard__lines {
+  width: 100%;
+}
+
+.wizard__num {
+  text-align: end;
+}
+
+.wizard__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  max-width: 24rem;
+  font-size: var(--gl-font-size-sm);
+}
+
+.wizard__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gl-space-2);
+  margin-top: var(--gl-space-2);
+}
+
+.wizard__suppliers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+}
+
+.wizard__supplier {
+  display: flex;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius);
+
+  &--picked {
+    border-color: var(--gl-color-primary);
+    background: var(--gl-color-primary-soft);
+  }
+}
+
+.wizard__supplier-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  min-width: 0;
+}
+
+.wizard__supplier-name {
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.wizard__supplier-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gl-space-2);
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.wizard__catalogue {
+  padding: 0 var(--gl-space-2);
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-surface);
+  border: 1px solid var(--gl-color-border);
+}
+
+.wizard__orders {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+}
+
+.wizard__order {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+
+  a {
+    color: var(--gl-color-primary);
+    font-weight: var(--gl-font-weight-semibold);
+  }
+}

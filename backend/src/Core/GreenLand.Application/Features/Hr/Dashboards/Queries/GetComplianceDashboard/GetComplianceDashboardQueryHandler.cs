@@ -24,7 +24,7 @@ public sealed class GetComplianceDashboardQueryHandler(IApplicationDbContext dbC
 
     public async Task<Result<ComplianceDashboardDto>> Handle(GetComplianceDashboardQuery request, CancellationToken cancellationToken)
     {
-        var credentials = await DashboardMetrics.ComputeCredentialComplianceAsync(dbContext, request.FacilityId, cancellationToken);
+        var credentials = await DashboardMetrics.ComputeCredentialComplianceAsync(dbContext, dateTimeProvider, request.FacilityId, cancellationToken);
         var training = await DashboardMetrics.ComputeTrainingComplianceAsync(dbContext, dateTimeProvider, null, request.FacilityId, cancellationToken);
         var vaccinationCompliancePercent = await DashboardMetrics.ComputeVaccinationComplianceAsync(dbContext, request.FacilityId, cancellationToken);
 

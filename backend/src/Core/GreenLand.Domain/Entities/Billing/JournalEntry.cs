@@ -24,6 +24,26 @@ public sealed class JournalEntry : AuditableEntity
 
     public Guid? SourceId { get; private set; }
 
+    /// <summary>
+    /// The AppUser who drafted this entry, if known — the maker half of maker-checker (HIS-157).
+    ///
+    /// <para>
+    /// <b>Why a typed id and not <c>AuditableEntity.CreatedBy</c>, which already exists.</b> The audit
+    /// interceptor sets <c>CreatedBy</c> to <c>currentUser.Username</c> — a <b>mutable display
+    /// string</b>. A control that refuses "the same person" by comparing usernames stops working the
+    /// moment someone is renamed, and it fails <em>open</em>: the drafter would simply be allowed to
+    /// approve. So this is the user id, the same choice <c>PayrollRun.CreatedByUserId</c> made.
+    /// </para>
+    ///
+    /// <para>
+    /// Null for entries drafted before HIS-157 and for system-derived ones (a reversal, which never
+    /// went through a fresh human decision). Every check reads <c>is not null &amp;&amp;</c>, so a null
+    /// drafter is not a refusal — an entry nobody can be shown to have drafted is not evidence that
+    /// this approver drafted it.
+    /// </para>
+    /// </summary>
+    public Guid? CreatedByUserId { get; private set; }
+
     /// <summary>Set on the reversing entry, pointing back at the entry it reverses (spec §158).</summary>
     public Guid? ReversalOfJournalEntryId { get; private set; }
 
@@ -46,7 +66,8 @@ public sealed class JournalEntry : AuditableEntity
         DateOnly entryDate,
         string? description = null,
         string? sourceType = null,
-        Guid? sourceId = null)
+        Guid? sourceId = null,
+        Guid? createdByUserId = null)
     {
         ArgumentNullException.ThrowIfNull(numberFactory);
 
@@ -60,6 +81,7 @@ public sealed class JournalEntry : AuditableEntity
             Description = description?.Trim(),
             SourceType = sourceType?.Trim(),
             SourceId = sourceId,
+            CreatedByUserId = createdByUserId,
             Status = JournalEntryStatus.Draft
         };
 

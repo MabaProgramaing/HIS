@@ -22,7 +22,8 @@ internal static class JournalEntryBuilder
         IReadOnlyList<CreateJournalEntryLineInput> lines,
         string? sourceType,
         Guid? sourceId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? createdByUserId = null)
     {
         if (lines.Count == 0)
             return Result.Failure<JournalEntry>(Error.Validation("JournalEntry.NoLines", "A journal entry must have at least one line."));
@@ -178,7 +179,8 @@ internal static class JournalEntryBuilder
             entryDate,
             description,
             sourceType,
-            sourceId);
+            sourceId,
+            createdByUserId);
 
         var rounding = await Rounding.RoundingRulesLoader.LoadAsync(dbContext, cancellationToken);
 
@@ -224,4 +226,33 @@ internal static class JournalEntryBuilder
 
         return Result.Success(journalEntry);
     }
+
+    /// <summary>
+    /// Refuses a source reference that is already on an entry (HIS-223). A source reference is an
+    /// idempotency key for the system postings that carry one, so a re-drive of an event whose entry
+    /// committed must come back as a named conflict the caller can act on ("already posted, mark the
+    /// message done") rather than a second posting or a DbUpdateException from the unique index. The
+    /// index stays the real guarantee; this read does not try to close the race between two dispatchers.
+    /// <c>ReversalOfJournalEntryId == null</c> mirrors the index's own filter: a reversal carries the
+    /// original's reference on purpose (spec §158). Trimmed because <see cref="JournalEntry.Create"/> trims.
+    /// </summary>
+    public static async Task<Result> EnsureSourceUnusedAsync(
+        IApplicationDbContext dbContext, string? sourceType, Guid? sourceId, CancellationToken cancellationToken)
+    {
+        var trimmed = sourceType?.Trim();
+
+        if (string.IsNullOrEmpty(trimmed) || sourceId is not { } id)
+            return Result.Success();
+
+        var alreadyPosted = await dbContext.JournalEntries.AsNoTracking()
+            .AnyAsync(e => e.SourceType == trimmed && e.SourceId == id && e.ReversalOfJournalEntryId == null, cancellationToken);
+
+        return alreadyPosted
+            ? Result.Failure(Error.Conflict(
+                DuplicateSourceReferenceErrorCode, $"A journal entry for source '{trimmed}' {id} already exists."))
+            : Result.Success();
+    }
+
+    /// <summary>Named so a caller can tell "already posted" from every other refusal (HIS-223).</summary>
+    public const string DuplicateSourceReferenceErrorCode = "JournalEntry.DuplicateSourceReference";
 }

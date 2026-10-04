@@ -537,7 +537,7 @@ public static class InventorySeeder
         var line = agreement.AddLine(
             holding.ItemId,
             unitPrice: 18.5m,
-            currencyCode: "JOD",
+            currencyCode: "ILS",
             targetQuantity: holding.QuantityOnHand + 10m,
             reorderPoint: Math.Max(1m, holding.QuantityOnHand - 2m));
 
@@ -1062,7 +1062,7 @@ public static class InventorySeeder
         var contractStart = today.AddMonths(-6);
 
         var active = SupplierContract.Create(
-            "SEED-CT-0001", supplier.Id, "JOD", contractStart, today.AddMonths(6),
+            "SEED-CT-0001", supplier.Id, "ILS", contractStart, today.AddMonths(6),
             paymentTerms: "Net 60 days from invoice date.",
             deliveryTerms: "DDP, delivered to the main store loading bay.",
             notes: "Annual pharmaceutical supply agreement.");
@@ -1084,7 +1084,7 @@ public static class InventorySeeder
         // An agreement whose window has passed. It stays readable and must never be priced against
         // (spec §27.3) -- the case worth having on a demo database because it is easy to get wrong.
         var lapsed = SupplierContract.Create(
-            "SEED-CT-0002", gulf.Id, "JOD", today.AddMonths(-24), today.AddMonths(-6),
+            "SEED-CT-0002", gulf.Id, "ILS", today.AddMonths(-24), today.AddMonths(-6),
             paymentTerms: "Net 30 days.",
             facilityWarehouseId: warehousesByCode["MAIN"],
             notes: "Prior-year consumables agreement; superseded and not renewed.");
@@ -1295,7 +1295,8 @@ public static class InventorySeeder
                 po.AddLine(itemsByCode[itemCode], qty, unitCost: unitCost);
 
             po.Submit();
-            po.Approve();
+            // Development-only demo data: there is no authenticated approver to record.
+            po.Approve(approvedByUserId: null, DateTimeOffset.UtcNow);
 
             // The seeder builds purchase orders directly rather than through the command handler, so
             // the contract price check has to be run here too -- otherwise the seeded orders would be
@@ -1373,7 +1374,7 @@ public static class InventorySeeder
                         var costState = costStatesByPair.TryGetValue((poLine.ItemId, mainWarehouseId), out var existing)
                             ? existing
                             : costStatesByPair[(poLine.ItemId, mainWarehouseId)] =
-                                ItemCostState.Create(poLine.ItemId, mainWarehouseId, po.Currency ?? "JOD");
+                                ItemCostState.Create(poLine.ItemId, mainWarehouseId, po.Currency ?? "ILS");
 
                         costState.ReceiveAt(batch.Quantity, seededUnitCost);
                         receiptTransaction.ApplyCost(seededUnitCost, CostMethod.ReceiptCost);

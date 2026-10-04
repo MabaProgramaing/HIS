@@ -24,6 +24,7 @@
           }
         ],
         "styles": [
+          "node_modules/@fontsource-variable/raleway/index.css",
           "node_modules/primeicons/primeicons.css",
           "his-emr/src/styles.scss"
         ]
@@ -33,13 +34,13 @@
           "budgets": [
             {
               "type": "initial",
-              "maximumWarning": "500kb",
+              "maximumWarning": "850kb",
               "maximumError": "1mb"
             },
             {
               "type": "anyComponentStyle",
-              "maximumWarning": "4kb",
-              "maximumError": "8kb"
+              "maximumWarning": "10kb",
+              "maximumError": "14kb"
             }
           ],
           "outputHashing": "all",

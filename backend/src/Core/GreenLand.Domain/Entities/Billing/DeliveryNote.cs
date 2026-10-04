@@ -38,6 +38,8 @@ public sealed class DeliveryNote : AuditableEntity
 
     public Guid? SalesInvoiceId { get; private set; }
 
+    public DateTimeOffset? VoidedAt { get; private set; }
+
     private readonly List<DeliveryNoteLine> _lines = [];
 
     public IReadOnlyCollection<DeliveryNoteLine> Lines => _lines.AsReadOnly();

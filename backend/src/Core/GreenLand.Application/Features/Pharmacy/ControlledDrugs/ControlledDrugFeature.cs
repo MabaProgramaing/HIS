@@ -655,9 +655,16 @@ public sealed class DiscrepancyCommandHandler(
                 "ControlledDiscrepancy.InvalidReason", "The selected resolution reason is not an active reference value."));
         }
 
+        // Who did the count that produced this variance. They may not close it (spec §47; HIS-099).
+        var countedByUserId = await dbContext.ControlledDrugReconciliations.AsNoTracking()
+            .Where(r => r.Id == discrepancy.ControlledDrugReconciliationId)
+            .Select(r => (Guid?)r.CountedByUserId)
+            .FirstOrDefaultAsync(cancellationToken);
+
         return await ApplyAsync(
             () => discrepancy.Resolve(
-                request.ResolutionReasonItemId, request.Findings, userId, clock.UtcNow, request.EvidenceReference),
+                request.ResolutionReasonItemId, request.Findings, userId, clock.UtcNow,
+                request.EvidenceReference, countedByUserId),
             cancellationToken);
     }
 

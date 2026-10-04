@@ -37,7 +37,8 @@ public sealed class UpdatePatientDemographicsCommandHandler(IUnitOfWork unitOfWo
             request.Email,
             request.AddressLine,
             request.City,
-            request.NationalId);
+            request.NationalId,
+            request.DateOfBirth);
 
         repository.Update(patient);
         await unitOfWork.SaveChangesAsync(cancellationToken);

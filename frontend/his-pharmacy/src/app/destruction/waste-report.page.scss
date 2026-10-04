@@ -1,0 +1,72 @@
+@use '../shared/pharmacy-page' as page;
+
+.waste {
+  @include page.shell;
+}
+
+.waste__header {
+  @include page.page-header;
+}
+
+.waste__subtitle {
+  @include page.page-subtitle;
+}
+
+.waste__header-actions {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--gl-space-3);
+}
+
+.waste__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+}
+
+.waste__totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-4);
+}
+
+.waste__total {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  min-width: 12rem;
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-md, 0.5rem);
+
+  strong {
+    font-size: var(--gl-font-size-lg);
+  }
+}
+
+/* The controlled figures belong beside the waste totals, never added into them. */
+.waste__total--aside {
+  border-style: dashed;
+}
+
+.waste__total-label {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs, 0.75rem);
+}
+
+.waste__num {
+  text-align: end;
+}
+
+.waste__meta {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs, 0.75rem);
+}
+
+.waste__empty {
+  padding: var(--gl-space-8);
+  text-align: center;
+  color: var(--gl-color-text-muted);
+}

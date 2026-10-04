@@ -22,7 +22,10 @@ public sealed record RecordAnatomicalFindingCommand(
     string? Code,
     string? CodeDisplay,
     DateOnly? OnsetDate,
-    Guid? FindingTypeItemId = null) : ICommand<Result<Guid>>, IRequirePermission
+    Guid? FindingTypeItemId = null,
+    int? PainScore = null,
+    bool? Swelling = null,
+    Guid? RangeOfMotionItemId = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "emr:anatomical-findings:write";
 }

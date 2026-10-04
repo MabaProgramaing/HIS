@@ -68,7 +68,7 @@ public sealed class ListAvailableBedsQueryHandler(IApplicationDbContext dbContex
             join ward in dbContext.Wards.AsNoTracking() on room.WardId equals ward.Id
             where bed.Status == BedStatus.Available && bed.IsActive && room.IsActive && ward.IsActive
                 && (request.WardId == null || ward.Id == request.WardId)
-            select new AvailableBedDto(bed.Id, bed.Code, room.Id, room.Code, ward.Id, ward.Code, ward.NameEn))
+            select new AvailableBedDto(bed.Id, bed.Code, room.Id, room.Code, ward.Id, ward.Code, ward.NameEn, ward.NameAr))
             .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<AvailableBedDto>>(

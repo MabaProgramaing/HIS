@@ -25,7 +25,7 @@ public sealed class ListOnboardingInstancesQueryHandler(IApplicationDbContext db
             from i in query
             join e in dbContext.Employees.AsNoTracking() on i.EmployeeId equals e.Id
             join t in dbContext.OnboardingTemplates.AsNoTracking() on i.TemplateId equals t.Id
-            orderby i.CreatedAt descending
+            orderby i.CreatedAt descending, i.Id
             select new { i, e, t };
 
         var totalCount = await joined.CountAsync(cancellationToken);

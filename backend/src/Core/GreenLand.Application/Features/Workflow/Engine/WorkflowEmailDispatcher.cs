@@ -67,6 +67,6 @@ public sealed class WorkflowEmailDispatcher(
         var body = $"<p>{WebUtility.HtmlEncode(notification.Body)}</p>";
         return notification.DeepLink is null
             ? body
-            : body + $"<p><a href=\"{WebUtility.HtmlEncode(notification.DeepLink)}\">Open in GreenLand HIS</a></p>";
+            : body + $"<p><a href=\"{WebUtility.HtmlEncode(notification.DeepLink)}\">Open in Al-Rahma HIS</a></p>";
     }
 }

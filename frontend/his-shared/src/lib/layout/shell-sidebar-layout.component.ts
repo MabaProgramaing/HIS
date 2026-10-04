@@ -1,10 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { AvatarModule } from 'primeng/avatar';
-import { ButtonModule } from 'primeng/button';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../auth/auth.service';
+import { LanguageService } from '../services/language/language.service';
+import { ThemeService } from '../services/theme/theme.service';
+import { NotificationBellComponent } from '../ui/notifications/notification-bell.component';
 import { LogoComponent } from '../ui/logo/logo.component';
 import { ModuleNavComponent, ModuleNavItem } from './module-nav.component';
+import { UserCardComponent } from './user-card.component';
+import { WelcomeBannerComponent } from './welcome-banner.component';
 
 /**
  * Persistent chrome for every page inside the shell app once a user is signed in (launcher,
@@ -16,72 +21,108 @@ import { ModuleNavComponent, ModuleNavItem } from './module-nav.component';
 @Component({
   selector: 'gl-shell-sidebar-layout',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, LogoComponent, AvatarModule, ButtonModule, ModuleNavComponent],
+  imports: [RouterLink, LogoComponent, ModuleNavComponent, WelcomeBannerComponent, UserCardComponent, NotificationBellComponent],
   template: `
     <div class="gl-shell-sidebar">
-      <aside class="gl-shell-sidebar__nav">
+      @if (menuOpen()) {
+        <div class="gl-shell-sidebar__backdrop" aria-hidden="true" (click)="menuOpen.set(false)"></div>
+      }
+
+      <aside id="gl-shell-sidebar-nav" class="gl-shell-sidebar__nav" [class.gl-shell-sidebar__nav--open]="menuOpen()">
         <a class="gl-shell-sidebar__brand" routerLink="/">
-          <gl-logo [size]="34" [showWordmark]="false" />
-          <span class="gl-shell-sidebar__brand-text">
-            <span class="gl-shell-sidebar__brand-primary">GreenLand</span>
-            <span class="gl-shell-sidebar__brand-secondary">HIS</span>
-          </span>
+          <gl-logo [size]="40" />
         </a>
+
+        <gl-welcome-banner />
 
         <div class="gl-shell-sidebar__links">
           <gl-module-nav [items]="navItems()" />
         </div>
 
         <div class="gl-shell-sidebar__user">
-          @if (authService.currentUser(); as user) {
-            <div class="gl-shell-sidebar__user-info">
-              <p-avatar [label]="initials(user.username)" shape="circle" class="gl-shell-sidebar__user-avatar" />
-              <span class="gl-shell-sidebar__user-name">{{ user.username }}</span>
-            </div>
-          }
-          <p-button
-            label="Log out"
-            icon="pi pi-sign-out"
-            severity="secondary"
-            [outlined]="true"
-            size="small"
-            class="gl-shell-sidebar__logout"
-            [fluid]="true"
-            (onClick)="logout()"
-          />
+          <gl-user-card [languageSwitch]="true" />
         </div>
       </aside>
 
-      <main class="gl-shell-sidebar__main">
-        <ng-content />
-      </main>
+      <div class="gl-shell-sidebar__column">
+        <header class="gl-shell-sidebar__header">
+          <button
+            type="button"
+            class="gl-shell-sidebar__menu-toggle"
+            aria-controls="gl-shell-sidebar-nav"
+            [attr.aria-expanded]="menuOpen()"
+            [attr.aria-label]="menuLabel()"
+            (click)="menuOpen.set(!menuOpen())"
+          >
+            <i class="pi" [class.pi-bars]="!menuOpen()" [class.pi-times]="menuOpen()" aria-hidden="true"></i>
+          </button>
+          <button
+            type="button"
+            class="gl-shell-sidebar__tool"
+            [attr.aria-label]="themeLabel()"
+            [title]="themeLabel()"
+            (click)="themeService.toggle()"
+          >
+            <i class="pi" [class.pi-moon]="!dark()" [class.pi-sun]="dark()" aria-hidden="true"></i>
+          </button>
+          @if (authService.currentUser()) {
+            <span class="gl-shell-sidebar__divider" aria-hidden="true"></span>
+            <gl-notification-bell settingsRoute="" />
+            <span class="gl-shell-sidebar__divider" aria-hidden="true"></span>
+            <gl-user-card variant="compact" [languageSwitch]="true" />
+          }
+        </header>
+
+        <main class="gl-shell-sidebar__main">
+          <ng-content />
+        </main>
+      </div>
     </div>
   `,
   styleUrl: './shell-sidebar-layout.component.scss',
 })
 export class ShellSidebarLayoutComponent {
   protected readonly authService = inject(AuthService);
+  protected readonly themeService = inject(ThemeService);
+  private readonly languageService = inject(LanguageService);
+
+  /** The off-canvas menu on small screens; ignored (always shown) on wide ones. */
+  protected readonly menuOpen = signal(false);
+  protected readonly menuLabel = computed(() => (this.languageService.language() === 'ar' ? 'القائمة' : 'Menu'));
+
+  constructor() {
+    inject(Router)
+      .events.pipe(
+        filter((e) => e instanceof NavigationEnd),
+        takeUntilDestroyed(inject(DestroyRef)),
+      )
+      .subscribe(() => this.menuOpen.set(false));
+  }
+
+  @HostListener('document:keydown.escape')
+  protected closeMenu(): void {
+    this.menuOpen.set(false);
+  }
+
+  protected readonly dark = computed(() => this.themeService.theme() === 'dark');
+  protected readonly themeLabel = computed(() => {
+    const ar = this.languageService.language() === 'ar';
+    return this.dark() ? (ar ? 'الوضع الفاتح' : 'Light mode') : ar ? 'الوضع الداكن' : 'Dark mode';
+  });
 
   protected readonly navItems = computed<ModuleNavItem[]>(() => {
+    const ar = this.languageService.language() === 'ar';
     const items: ModuleNavItem[] = [
-      { label: 'Launcher', icon: 'pi-home', routerLink: '/', exact: true },
-      { label: 'Security & sessions', icon: 'pi-lock', routerLink: '/security' },
+      { label: ar ? 'الأنظمة' : 'Launcher', icon: 'pi-home', routerLink: '/', exact: true },
+      { label: ar ? 'الأمان والجلسات' : 'Security & Sessions', icon: 'gl-pi-security', routerLink: '/security' },
     ];
 
     const isAdmin = (this.authService.currentUser()?.permissions ?? []).some((code) => code.startsWith('admin:'));
 
     if (isAdmin) {
-      items.push({ label: 'Admin', icon: 'pi-shield', routerLink: '/admin' });
+      items.push({ label: ar ? 'الإدارة' : 'Admin', icon: 'gl-pi-admin', routerLink: '/admin' });
     }
 
     return items;
   });
-
-  protected initials(username: string): string {
-    return username.slice(0, 2).toUpperCase();
-  }
-
-  protected logout(): void {
-    this.authService.logout().subscribe(() => this.authService.redirectToLogin());
-  }
 }

@@ -1,0 +1,1226 @@
+{
+  "@@locale": "ar",
+  "appTitle": "الموارد البشرية",
+  "@appTitle": {
+    "description": "The app name shown in the task switcher and the login header"
+  },
+  "signInTitle": "تسجيل الدخول",
+  "@signInTitle": {
+    "description": "Login screen heading"
+  },
+  "signInSubtitle": "نظام غرين لاند للمعلومات الصحية",
+  "@signInSubtitle": {
+    "description": "Login screen subheading naming the system"
+  },
+  "username": "اسم المستخدم",
+  "@username": {
+    "description": "Username field label"
+  },
+  "password": "كلمة المرور",
+  "@password": {
+    "description": "Password field label"
+  },
+  "signIn": "دخول",
+  "@signIn": {
+    "description": "Submit button on the login form"
+  },
+  "signOut": "تسجيل الخروج",
+  "@signOut": {
+    "description": "Sign out action"
+  },
+  "usernameRequired": "أدخل اسم المستخدم",
+  "@usernameRequired": {
+    "description": "Validation message for an empty username"
+  },
+  "passwordRequired": "أدخل كلمة المرور",
+  "@passwordRequired": {
+    "description": "Validation message for an empty password"
+  },
+  "signInFailed": "تعذّر تسجيل الدخول. تحقّق من اسم المستخدم وكلمة المرور.",
+  "@signInFailed": {
+    "description": "Shown when the credentials are rejected"
+  },
+  "networkFailed": "تعذّر الوصول إلى الخادم. تحقّق من اتصالك.",
+  "@networkFailed": {
+    "description": "Shown when the request never reached the API"
+  },
+  "mfaNotSupportedYet": "هذا الحساب يتطلّب رمز تحقّق ثنائي، وهو غير مدعوم في التطبيق بعد. استخدم موقع الويب.",
+  "@mfaNotSupportedYet": {
+    "description": "Shown when the API says the account needs an MFA step the app cannot complete yet"
+  },
+  "tooManyAttempts": "محاولات كثيرة. أعد المحاولة بعد {seconds} ثانية.",
+  "@tooManyAttempts": {
+    "description": "Shown when the API rate-limits the sign-in attempt",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "languageToggle": "EN",
+  "@languageToggle": {
+    "description": "Label of the button that switches to the other language"
+  },
+  "greetingMorning": "صباح الخير",
+  "@greetingMorning": {
+    "description": "Greeting above the employee's name before noon"
+  },
+  "greetingEvening": "مساء الخير",
+  "@greetingEvening": {
+    "description": "Greeting above the employee's name from noon onwards"
+  },
+  "nextShift": "مناوبتي القادمة",
+  "@nextShift": {
+    "description": "Heading of the next-shift card"
+  },
+  "noUpcomingShift": "لا توجد مناوبة قادمة على جدول منشور.",
+  "@noUpcomingShift": {
+    "description": "Shown when no published roster has a future shift for this employee"
+  },
+  "dayToday": "اليوم",
+  "@dayToday": {
+    "description": "Date label when the shift is today"
+  },
+  "dayTomorrow": "غدًا",
+  "@dayTomorrow": {
+    "description": "Date label when the shift is tomorrow"
+  },
+  "shiftLength": "{hours} ساعة",
+  "@shiftLength": {
+    "description": "How long the shift runs",
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "leaveBalance": "رصيد الإجازة",
+  "@leaveBalance": {
+    "description": "Label of the leave balance figure"
+  },
+  "daysUnit": "يومًا",
+  "@daysUnit": {
+    "description": "Unit under the leave balance figure"
+  },
+  "noLeaveBalance": "لا يوجد رصيد مسجَّل",
+  "@noLeaveBalance": {
+    "description": "Shown when no leave balance row exists for this employee"
+  },
+  "credentialExpiresIn": "{name} ينتهي بعد {days} يومًا",
+  "@credentialExpiresIn": {
+    "description": "Warning headline for a credential approaching its expiry",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "credentialExpiresToday": "{name} ينتهي اليوم",
+  "@credentialExpiresToday": {
+    "description": "Warning headline when the credential expires today",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "credentialExpiryConsequence": "بعد انتهائه تسقط مناوباتك من مجمّع التغطية.",
+  "@credentialExpiryConsequence": {
+    "description": "What actually happens when the credential lapses"
+  },
+  "credentialProfessionalLicense": "الترخيص المهني",
+  "@credentialProfessionalLicense": {
+    "description": "Name for a ProfessionalLicense credential"
+  },
+  "credentialGeneric": "الاعتماد",
+  "@credentialGeneric": {
+    "description": "Fallback name for a credential category with no translation yet"
+  },
+  "payslips": "قسيمة الراتب",
+  "@payslips": {
+    "description": "Payslip tile label"
+  },
+  "payslipsNone": "لا توجد قسائم بعد",
+  "@payslipsNone": {
+    "description": "Payslip tile subtitle when the employee has none"
+  },
+  "payslipsCount": "{count} قسيمة",
+  "@payslipsCount": {
+    "description": "Payslip tile subtitle with how many exist",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "loadFailed": "تعذّر تحميل بياناتك.",
+  "@loadFailed": {
+    "description": "Shown when the home screen's requests fail"
+  },
+  "retry": "إعادة المحاولة",
+  "@retry": {
+    "description": "Retry button on the error state"
+  },
+  "preferencesTitle": "تفضيلات الجدولة",
+  "@preferencesTitle": {
+    "description": "Title of the scheduling preferences screen"
+  },
+  "preferencesNotSubmitted": "لم تُرسل",
+  "@preferencesNotSubmitted": {
+    "description": "Badge shown when nothing is on file yet"
+  },
+  "preferencesOnFile": "مُرسَلة",
+  "@preferencesOnFile": {
+    "description": "Badge shown when preferences are on file"
+  },
+  "unavailableDaysTitle": "أيام لا أستطيع العمل فيها",
+  "@unavailableDaysTitle": {
+    "description": "Heading of the date grid"
+  },
+  "unavailableDaysHint": "اضغط اليوم لتحديده",
+  "@unavailableDaysHint": {
+    "description": "Hint under the date grid heading"
+  },
+  "unavailableLegend": "غير متاح",
+  "@unavailableLegend": {
+    "description": "Legend for a selected day"
+  },
+  "preferredDaysOffTitle": "أيام الراحة المفضَّلة",
+  "@preferredDaysOffTitle": {
+    "description": "Heading of the weekday chips"
+  },
+  "preferredDaysOffHint": "تتكرّر كل أسبوع، وليست تواريخ بعينها.",
+  "@preferredDaysOffHint": {
+    "description": "Explains that this answer is a recurring weekday, not a date"
+  },
+  "preferencesSummary": "{unavailable} يوم غير متاح · {daysOff} يوم راحة مفضَّل",
+  "@preferencesSummary": {
+    "description": "Running summary above the submit button",
+    "placeholders": {
+      "unavailable": {
+        "type": "int"
+      },
+      "daysOff": {
+        "type": "int"
+      }
+    }
+  },
+  "preferencesNotAnApproval": "التفضيل ليس موافقة: المخطِّط يراه وهو يوزّع المناوبات، والتغطية تبقى قرارها. الإجازة المعتمدة تُطلب من طلباتي لا من هنا.",
+  "@preferencesNotAnApproval": {
+    "description": "The line that stops a preference being mistaken for approved leave"
+  },
+  "submitPreferences": "إرسال التفضيلات",
+  "@submitPreferences": {
+    "description": "Submit button"
+  },
+  "preferencesSubmitted": "أُرسلت تفضيلاتك.",
+  "@preferencesSubmitted": {
+    "description": "Confirmation after a successful submission"
+  },
+  "preferencesSubmitFailed": "تعذّر إرسال التفضيلات.",
+  "@preferencesSubmitFailed": {
+    "description": "Shown when the submission is refused"
+  },
+  "openPreferences": "تفضيلات جدولتي",
+  "@openPreferences": {
+    "description": "Home screen tile that opens the preferences screen"
+  },
+  "weekdayMon": "الإثنين",
+  "weekdayTue": "الثلاثاء",
+  "weekdayWed": "الأربعاء",
+  "weekdayThu": "الخميس",
+  "weekdayFri": "الجمعة",
+  "weekdaySat": "السبت",
+  "weekdaySun": "الأحد",
+  "loadFailedOffline": "تعذّر الوصول إلى الخادم. تحقّق من اتصالك ثم أعد المحاولة.",
+  "@loadFailedOffline": {
+    "description": "Error state when the request never reached the API"
+  },
+  "loadFailedServer": "الخادم ردّ بخطأ ({status}). حاول مرة أخرى.",
+  "@loadFailedServer": {
+    "description": "Error state when the API answered with a failure",
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "teamPreferencesTitle": "تفضيلات فريقي",
+  "@teamPreferencesTitle": {
+    "description": "Title of the manager's view of team scheduling preferences"
+  },
+  "teamPreferencesEmpty": "لا يوجد فريق مرتبط بجدول منشور.",
+  "@teamPreferencesEmpty": {
+    "description": "Shown when the manager has no team roster to resolve a unit from"
+  },
+  "openTeamPreferences": "تفضيلات فريقي",
+  "@openTeamPreferences": {
+    "description": "Home screen tile that opens the team preferences screen"
+  },
+  "approvalsTitle": "موافقات فريقي",
+  "@approvalsTitle": {
+    "description": "Title of the manager approvals queue"
+  },
+  "approvalsAll": "الكل",
+  "@approvalsAll": {
+    "description": "Filter chip showing every pending request"
+  },
+  "approvalsLeave": "إجازات",
+  "@approvalsLeave": {
+    "description": "Filter chip for leave requests"
+  },
+  "approvalsAttendance": "حضور",
+  "@approvalsAttendance": {
+    "description": "Filter chip for attendance corrections"
+  },
+  "approvalsOvertime": "وقت إضافي",
+  "@approvalsOvertime": {
+    "description": "Filter chip for overtime requests"
+  },
+  "approvalsShiftSwap": "تبديل مناوبات",
+  "@approvalsShiftSwap": {
+    "description": "Filter chip for shift swap requests"
+  },
+  "swapTypeSwap": "تبديل مناوبة",
+  "@swapTypeSwap": {
+    "description": "Two people exchange shifts"
+  },
+  "swapTypeOffer": "إهداء مناوبة",
+  "@swapTypeOffer": {
+    "description": "The requester hands their shift over with nothing in return"
+  },
+  "swapTypePickup": "التقاط مناوبة",
+  "@swapTypePickup": {
+    "description": "An open shift is claimed"
+  },
+  "swapWith": "مع {name} — {shift}",
+  "@swapWith": {
+    "description": "The colleague on the other side of a swap, and the shift they give up",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "shift": {
+        "type": "String"
+      }
+    }
+  },
+  "swapTo": "إلى {name}",
+  "@swapTo": {
+    "description": "The colleague a shift is handed to, when they give up nothing in exchange",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalsWaiting": "{count} طلبًا في انتظارك",
+  "@approvalsWaiting": {
+    "description": "Count above the queue",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "approvalsNone": "لا شيء في انتظار قرارك.",
+  "@approvalsNone": {
+    "description": "Empty state of the approvals queue"
+  },
+  "approvalsTeamOnly": "هذه الشاشة تعرض طلبات فريقك فقط.",
+  "@approvalsTeamOnly": {
+    "description": "Says the queue is scoped to direct reports"
+  },
+  "approve": "موافقة",
+  "@approve": {
+    "description": "Approve button"
+  },
+  "reject": "رفض",
+  "@reject": {
+    "description": "Reject button"
+  },
+  "cancel": "إلغاء",
+  "@cancel": {
+    "description": "Dismisses a dialog without acting"
+  },
+  "rejectReasonTitle": "سبب الرفض",
+  "@rejectReasonTitle": {
+    "description": "Title of the dialog asking why a request is refused"
+  },
+  "rejectReasonHint": "اكتب سببًا يفهمه الموظف",
+  "@rejectReasonHint": {
+    "description": "Hint in the rejection reason field"
+  },
+  "approvalApproved": "تمت الموافقة على طلب {name}.",
+  "@approvalApproved": {
+    "description": "Confirmation after approving",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalRejected": "رُفض طلب {name}.",
+  "@approvalRejected": {
+    "description": "Confirmation after rejecting",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalFailed": "تعذّر تنفيذ القرار.",
+  "@approvalFailed": {
+    "description": "Shown when a decision could not be recorded"
+  },
+  "waitedToday": "اليوم",
+  "@waitedToday": {
+    "description": "How long a request has waited, when raised today"
+  },
+  "waitedDays": "منذ {days} يومًا",
+  "@waitedDays": {
+    "description": "How long a request has waited",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "openApprovals": "موافقات فريقي",
+  "@openApprovals": {
+    "description": "Home screen tile that opens the approvals queue"
+  },
+  "poolTitle": "مجمّع التغطية",
+  "@poolTitle": {
+    "description": "Title of the staffing pool eligibility screen"
+  },
+  "poolNone": "لا يوجد مجمّع تغطية نشط.",
+  "@poolNone": {
+    "description": "Shown when no active staffing pool exists"
+  },
+  "poolNoDepartments": "لم تُحدَّد أقسام مؤهَّلة لهذا المجمّع.",
+  "@poolNoDepartments": {
+    "description": "Shown when the pool has no eligible departments configured"
+  },
+  "poolMembers": "{count} عضوًا",
+  "@poolMembers": {
+    "description": "Member count in the pool header",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "poolDepartments": "{count} أقسام مؤهَّلة",
+  "@poolDepartments": {
+    "description": "Eligible department count",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "poolPassing": "يجتازون الفحص لـ{department}",
+  "@poolPassing": {
+    "description": "Caption under the pass count",
+    "placeholders": {
+      "department": {
+        "type": "String"
+      }
+    }
+  },
+  "poolAllPass": "كل الأعضاء المعروضين مؤهَّلون.",
+  "@poolAllPass": {
+    "description": "Shown when nobody is blocked"
+  },
+  "poolBlockedShown": "الباقون ظاهرون بسبب المنع، لا مخفيّون.",
+  "@poolBlockedShown": {
+    "description": "Says blocked members are listed with their reason rather than filtered out"
+  },
+  "poolEligible": "مؤهَّل",
+  "@poolEligible": {
+    "description": "Verdict chip for a member who can cover the department"
+  },
+  "poolBlocked": "غير مؤهَّل",
+  "@poolBlocked": {
+    "description": "Verdict chip for a member who cannot"
+  },
+  "poolWarned": "مؤهَّل بتحذير",
+  "poolGapCredential": "اعتماد مفقود أو منتهي الصلاحية: {requirement}",
+  "@poolGapCredential": {
+    "description": "A credential the member does not hold, or holds expired",
+    "placeholders": {
+      "requirement": {
+        "type": "String"
+      }
+    }
+  },
+  "poolGapCompetency": "كفاءة مفقودة أو منتهية الصلاحية: {requirement}",
+  "@poolGapCompetency": {
+    "description": "A competency the member does not hold, or holds expired",
+    "placeholders": {
+      "requirement": {
+        "type": "String"
+      }
+    }
+  },
+  "poolWarnedCount": "{count} منهم تسقط أهليتهم خلال شهر.",
+  "@poolWarnedCount": {
+    "description": "Caption noting how many of the passing members have a requirement lapsing soon",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@poolWarned": {
+    "description": "Verdict chip for a member who can cover today but has a requirement lapsing soon"
+  },
+  "poolWarningCredential": "تنتهي صلاحية {requirement} {days, plural, =0{اليوم} =1{غداً} =2{بعد يومين} few{بعد {days} أيام} many{بعد {days} يوماً} other{بعد {days} يوم}} — وبعدها تسقط الأهلية في كل قسم يطلبها.",
+  "@poolWarningCredential": {
+    "description": "A credential the member holds today that lapses inside the lookahead window",
+    "placeholders": {
+      "requirement": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "poolWarningCompetency": "تنتهي صلاحية {requirement} {days, plural, =0{اليوم} =1{غداً} =2{بعد يومين} few{بعد {days} أيام} many{بعد {days} يوماً} other{بعد {days} يوم}} — وبعدها تسقط الأهلية في هذا القسم.",
+  "@poolWarningCompetency": {
+    "description": "A competency the member holds today that lapses inside the lookahead window",
+    "placeholders": {
+      "requirement": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "leaveTitle": "إجازاتي",
+  "@leaveTitle": {
+    "description": "Title of the leave screen"
+  },
+  "leaveNew": "طلب إجازة",
+  "@leaveNew": {
+    "description": "Button that opens the request form"
+  },
+  "leaveNoRequests": "لا توجد طلبات بعد.",
+  "@leaveNoRequests": {
+    "description": "Shown when the employee has never asked for leave"
+  },
+  "leaveType": "نوع الإجازة",
+  "@leaveType": {
+    "description": "Label for the leave type picker"
+  },
+  "leaveDaysCount": "{days, plural, zero{لا أيام} one{يوم واحد} two{يومان} few{{days} أيام} many{{days} يومًا} other{{days} يوم}}",
+  "@leaveDaysCount": {
+    "description": "How many working days a request was charged",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "leaveDates": "المدة",
+  "@leaveDates": {
+    "description": "Label for the date range"
+  },
+  "leavePickDates": "اختر التواريخ",
+  "@leavePickDates": {
+    "description": "Placeholder before a range is picked"
+  },
+  "leaveHalfDay": "نصف يوم",
+  "@leaveHalfDay": {
+    "description": "Toggle for a half-day request"
+  },
+  "leaveReason": "السبب (اختياري)",
+  "@leaveReason": {
+    "description": "Label for the free-text reason"
+  },
+  "leaveSubmit": "إرسال الطلب",
+  "@leaveSubmit": {
+    "description": "Submits the request"
+  },
+  "leaveSubmitted": "أُرسل الطلب.",
+  "@leaveSubmitted": {
+    "description": "Confirmation after a successful submission"
+  },
+  "leaveSubmitFailed": "تعذّر إرسال الطلب.",
+  "@leaveSubmitFailed": {
+    "description": "Generic failure when the reason is unreadable"
+  },
+  "leaveCancelled": "أُلغي الطلب.",
+  "@leaveCancelled": {
+    "description": "Confirmation after cancelling"
+  },
+  "leaveCancelTitle": "إلغاء الطلب",
+  "@leaveCancelTitle": {
+    "description": "Title of the cancel dialog"
+  },
+  "leaveCancelReason": "سبب الإلغاء (اختياري)",
+  "@leaveCancelReason": {
+    "description": "Label in the cancel dialog"
+  },
+  "leaveStatusPending": "بانتظار القرار",
+  "@leaveStatusPending": {
+    "description": "Status chip"
+  },
+  "leaveStatusApproved": "موافَق عليه",
+  "@leaveStatusApproved": {
+    "description": "Status chip"
+  },
+  "leaveStatusRejected": "مرفوض",
+  "@leaveStatusRejected": {
+    "description": "Status chip"
+  },
+  "leaveStatusCancelled": "ملغى",
+  "@leaveStatusCancelled": {
+    "description": "Status chip"
+  },
+  "leaveNoWorkingDays": "المدة المختارة لا تتضمن أيام عمل.",
+  "@leaveNoWorkingDays": {
+    "description": "Server refusal: the range is all weekend or holidays"
+  },
+  "leaveInsufficientBalance": "رصيدك لا يكفي لهذا الطلب.",
+  "@leaveInsufficientBalance": {
+    "description": "Server refusal: not enough balance"
+  },
+  "leaveNoPolicy": "لا توجد سياسة إجازات مطبَّقة على هذا النوع لحالتك.",
+  "@leaveNoPolicy": {
+    "description": "Server refusal: no policy matches"
+  },
+  "leaveOnProbation": "هذا النوع غير متاح خلال فترة التجربة.",
+  "@leaveOnProbation": {
+    "description": "Server refusal: still on probation"
+  },
+  "leaveCannotCancel": "لم يعد بالإمكان إلغاء هذا الطلب.",
+  "@leaveCannotCancel": {
+    "description": "Server refusal: too late to cancel"
+  },
+  "leavePayrollLocked": "فترة الرواتب مقفلة، فلا يمكن تعديل هذا الطلب.",
+  "@leavePayrollLocked": {
+    "description": "Server refusal: payroll period locked"
+  },
+  "openShiftsTitle": "مناوبات مفتوحة",
+  "@openShiftsTitle": {
+    "description": "Title of the open shifts screen"
+  },
+  "openShiftsNone": "لا توجد مناوبات مفتوحة.",
+  "@openShiftsNone": {
+    "description": "Shown when nothing is unassigned"
+  },
+  "openShiftsTile": "مناوبات مفتوحة",
+  "@openShiftsTile": {
+    "description": "Home tile that opens the screen"
+  },
+  "openShiftsCount": "{count} بانتظار من يأخذها",
+  "@openShiftsCount": {
+    "description": "Subtitle on the home tile",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "claim": "تقدَّم لها",
+  "@claim": {
+    "description": "Button that claims an open shift"
+  },
+  "claimTitle": "التقدُّم للمناوبة",
+  "@claimTitle": {
+    "description": "Title of the claim sheet"
+  },
+  "claimReason": "ملاحظة للمسؤول (اختياري)",
+  "@claimReason": {
+    "description": "Optional note sent with a claim"
+  },
+  "claimSent": "انتقل الطلب إلى مسؤولك.",
+  "@claimSent": {
+    "description": "Confirmation after claiming"
+  },
+  "claimFailed": "تعذّر إرسال الطلب.",
+  "@claimFailed": {
+    "description": "Generic failure when the reason is unreadable"
+  },
+  "claimPending": "طلبك قيد الدراسة",
+  "@claimPending": {
+    "description": "Chip on a shift this employee already claimed"
+  },
+  "claimInsufficientRest": "لا تترك هذه المناوبة راحة كافية بينها وبين مناوباتك الأخرى.",
+  "@claimInsufficientRest": {
+    "description": "Refusal: the 11-hour rest rule"
+  },
+  "claimAlreadyBooked": "عندك مناوبة أخرى في نفس اليوم.",
+  "@claimAlreadyBooked": {
+    "description": "Refusal: already rostered that day"
+  },
+  "claimNoLongerOpen": "لم تعد هذه المناوبة مفتوحة.",
+  "@claimNoLongerOpen": {
+    "description": "Refusal: somebody else took it"
+  },
+  "myAttendanceTitle": "حضوري",
+  "@myAttendanceTitle": {
+    "description": "Title of the employee's own attendance screen"
+  },
+  "myAttendanceTile": "حضوري",
+  "@myAttendanceTile": {
+    "description": "Home tile that opens it"
+  },
+  "myAttendanceSubtitle": "آخر سبعة أيام، وطلب تصحيح",
+  "@myAttendanceSubtitle": {
+    "description": "Subtitle on the home tile"
+  },
+  "myAttendanceEmpty": "لا توجد أيام مسجَّلة في آخر أسبوع.",
+  "@myAttendanceEmpty": {
+    "description": "Shown when the week has no records"
+  },
+  "correctionAsk": "اطلب تصحيحًا",
+  "@correctionAsk": {
+    "description": "Opens the correction form for a day"
+  },
+  "correctionTitle": "طلب تصحيح",
+  "@correctionTitle": {
+    "description": "Title of the correction sheet"
+  },
+  "correctionKind": "ما الذي يحتاج تصحيحًا",
+  "@correctionKind": {
+    "description": "Label for the kind picker"
+  },
+  "correctionMissingPunch": "بصمة ناقصة",
+  "@correctionMissingPunch": {
+    "description": "A punch never registered"
+  },
+  "correctionTimeWrong": "وقت مسجَّل خطأ",
+  "@correctionTimeWrong": {
+    "description": "A recorded time is wrong"
+  },
+  "correctionWholeDay": "اليوم كله غير مسجَّل",
+  "@correctionWholeDay": {
+    "description": "Nothing was recorded at all"
+  },
+  "correctionCheckIn": "وقت الحضور",
+  "@correctionCheckIn": {
+    "description": "Requested check-in time"
+  },
+  "correctionCheckOut": "وقت الانصراف",
+  "@correctionCheckOut": {
+    "description": "Requested check-out time"
+  },
+  "correctionUnset": "بلا تغيير",
+  "@correctionUnset": {
+    "description": "Shown on a time button that has not been set"
+  },
+  "correctionReason": "ماذا حصل؟",
+  "@correctionReason": {
+    "description": "Required free-text explanation"
+  },
+  "correctionSend": "أرسل الطلب",
+  "@correctionSend": {
+    "description": "Submits the correction"
+  },
+  "correctionSent": "انتقل الطلب إلى مسؤولك.",
+  "@correctionSent": {
+    "description": "Confirmation"
+  },
+  "correctionFailed": "تعذّر إرسال الطلب.",
+  "@correctionFailed": {
+    "description": "Generic failure"
+  },
+  "correctionNeedsTime": "حدِّد وقت الحضور أو الانصراف.",
+  "@correctionNeedsTime": {
+    "description": "Neither time was set"
+  },
+  "correctionPending": "تصحيح قيد الدراسة",
+  "@correctionPending": {
+    "description": "Chip on a day with a pending correction"
+  },
+  "overtimeTitle": "الوقت الإضافي",
+  "@overtimeTitle": {
+    "description": "Title of the overtime screen"
+  },
+  "overtimeTile": "وقت إضافي",
+  "@overtimeTile": {
+    "description": "Home tile that opens it"
+  },
+  "overtimeSubtitle": "اطلب ساعات عن يوم عملته",
+  "@overtimeSubtitle": {
+    "description": "Subtitle on the home tile"
+  },
+  "overtimeNone": "لا توجد طلبات بعد.",
+  "@overtimeNone": {
+    "description": "Shown when nothing has been asked for"
+  },
+  "overtimeNew": "طلب وقت إضافي",
+  "@overtimeNew": {
+    "description": "Opens the form"
+  },
+  "overtimeKind": "نوع الوقت الإضافي",
+  "@overtimeKind": {
+    "description": "Label for the type picker"
+  },
+  "overtimeDate": "اليوم",
+  "@overtimeDate": {
+    "description": "Label for the date"
+  },
+  "overtimePickDate": "اختر اليوم",
+  "@overtimePickDate": {
+    "description": "Placeholder before a date is picked"
+  },
+  "overtimeHours": "عدد الساعات",
+  "@overtimeHours": {
+    "description": "Label for the hours field"
+  },
+  "overtimeReason": "السبب (اختياري)",
+  "@overtimeReason": {
+    "description": "Optional explanation"
+  },
+  "overtimeSend": "أرسل الطلب",
+  "@overtimeSend": {
+    "description": "Submits the request"
+  },
+  "overtimeSent": "انتقل الطلب إلى مسؤولك.",
+  "@overtimeSent": {
+    "description": "Confirmation"
+  },
+  "overtimeFailed": "تعذّر إرسال الطلب.",
+  "@overtimeFailed": {
+    "description": "Generic failure"
+  },
+  "overtimeDuplicate": "عندك طلب وقت إضافي عن هذا اليوم.",
+  "@overtimeDuplicate": {
+    "description": "Refusal: one request per day"
+  },
+  "overtimeKindPlanned": "مخطَّط له",
+  "@overtimeKindPlanned": {
+    "description": "Planned overtime"
+  },
+  "overtimeKindUnplanned": "غير مخطَّط له",
+  "@overtimeKindUnplanned": {
+    "description": "Unplanned overtime"
+  },
+  "overtimeKindEmergency": "طارئ",
+  "@overtimeKindEmergency": {
+    "description": "Emergency overtime"
+  },
+  "overtimeKindRoster": "من الجدول",
+  "@overtimeKindRoster": {
+    "description": "Roster-driven overtime"
+  },
+  "overtimeKindHoliday": "في عطلة",
+  "@overtimeKindHoliday": {
+    "description": "Overtime on a holiday"
+  },
+  "overtimeKindNight": "ليلي",
+  "@overtimeKindNight": {
+    "description": "Night overtime"
+  },
+  "overtimeStatusPending": "بانتظار القرار",
+  "@overtimeStatusPending": {
+    "description": "Status chip"
+  },
+  "overtimeStatusApproved": "موافَق عليه",
+  "@overtimeStatusApproved": {
+    "description": "Status chip"
+  },
+  "overtimeStatusRejected": "مرفوض",
+  "@overtimeStatusRejected": {
+    "description": "Status chip"
+  },
+  "overtimeStatusValidated": "مُعتمَد",
+  "@overtimeStatusValidated": {
+    "description": "Status chip: the hours were checked against the day"
+  },
+  "overtimeHoursCount": "{hours, plural, zero{لا ساعات} one{ساعة واحدة} two{ساعتان} few{{hoursText} ساعات} many{{hoursText} ساعة} other{{hoursText} ساعة}}",
+  "@overtimeHoursCount": {
+    "description": "How many hours an overtime request is for",
+    "placeholders": {
+      "hours": {
+        "type": "num"
+      },
+      "hoursText": {
+        "type": "String"
+      }
+    }
+  },
+  "overtimeValidated": "المحتسَب: {hours}",
+  "@overtimeValidated": {
+    "description": "How many hours were confirmed, when that differs from the request",
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "sectionMine": "طلباتي وسجلّي",
+  "@sectionMine": {
+    "description": "Heading over the employee's own requests and records"
+  },
+  "sectionTeam": "فريقي",
+  "@sectionTeam": {
+    "description": "Heading over the manager-only rows"
+  },
+  "openPool": "أهلية مجمّع التغطية",
+  "@openPool": {
+    "description": "Home screen tile that opens the staffing pool screen"
+  },
+  "breakTitle": "انقطاع الخدمة",
+  "@breakTitle": {
+    "description": "Title of the service break screen"
+  },
+  "breakNoTeam": "لا يوجد موظفون تحت إدارتك.",
+  "@breakNoTeam": {
+    "description": "Shown when the caller manages nobody"
+  },
+  "breakEmployee": "الموظف",
+  "@breakEmployee": {
+    "description": "Employee picker label"
+  },
+  "breakExisting": "انقطاعات مسجَّلة",
+  "@breakExisting": {
+    "description": "Heading above existing breaks"
+  },
+  "breakNone": "لا انقطاعات مسجَّلة لهذا الموظف.",
+  "@breakNone": {
+    "description": "Shown when the employee has no breaks on record"
+  },
+  "breakRecordHeading": "تسجيل انقطاع جديد",
+  "@breakRecordHeading": {
+    "description": "Heading of the record form"
+  },
+  "breakFrom": "من",
+  "@breakFrom": {
+    "description": "Break start date"
+  },
+  "breakTo": "إلى",
+  "@breakTo": {
+    "description": "Break end date"
+  },
+  "breakReason": "السبب",
+  "@breakReason": {
+    "description": "Free-text reason for the break"
+  },
+  "breakPresetRehire": "إعادة تعيين",
+  "@breakPresetRehire": {
+    "description": "Preset that interrupts all four calculations"
+  },
+  "breakPresetUnpaidLeave": "إجازة بدون راتب",
+  "@breakPresetUnpaidLeave": {
+    "description": "Preset for approved unpaid leave"
+  },
+  "breakPresetSecondment": "انتداب",
+  "@breakPresetSecondment": {
+    "description": "Preset for an external secondment"
+  },
+  "breakSeniority": "الأقدمية",
+  "@breakSeniority": {
+    "description": "Name of the seniority calculation"
+  },
+  "breakLeave": "رصيد الإجازات",
+  "@breakLeave": {
+    "description": "Name of the leave accrual calculation"
+  },
+  "breakBenefits": "المزايا",
+  "@breakBenefits": {
+    "description": "Name of the benefits calculation"
+  },
+  "breakEndOfService": "مكافأة نهاية الخدمة",
+  "@breakEndOfService": {
+    "description": "Name of the end-of-service gratuity calculation"
+  },
+  "breakEffectLive": "يُطبَّق فعليًا على حساب المكافأة اليوم.",
+  "@breakEffectLive": {
+    "description": "Marks the one flag a calculator actually reads"
+  },
+  "breakEffectRecorded": "يُسجَّل فقط — لا حساب يقرأه بعد.",
+  "@breakEffectRecorded": {
+    "description": "Marks the flags that are stored but not yet consumed"
+  },
+  "breakCuts": "يُستثنى {days} يومًا من: {list}",
+  "@breakCuts": {
+    "description": "Live summary of what the toggles exclude",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      },
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "breakCutsBody": "الحسابات الأخرى تبقى كما هي — تحقّق أن هذا ما تقوله السياسة.",
+  "@breakCutsBody": {
+    "description": "Warns the user to check the policy"
+  },
+  "breakCutsNothing": "لا يقطع شيئًا",
+  "@breakCutsNothing": {
+    "description": "Summary when no flag is set"
+  },
+  "breakCutsNothingBody": "الانقطاع يُسجَّل للأثر التاريخي فقط، ولا يُخرِج أي يوم من أي حساب.",
+  "@breakCutsNothingBody": {
+    "description": "Explains a break with no flags set"
+  },
+  "breakRecord": "تسجيل الانقطاع",
+  "@breakRecord": {
+    "description": "Submit button"
+  },
+  "breakConfirmTitle": "تأكيد التسجيل",
+  "@breakConfirmTitle": {
+    "description": "Title of the confirmation dialog"
+  },
+  "breakConfirmBody": "سيُسجَّل انقطاع {days} يومًا لـ{name}. لا يمكن حذفه بعد التسجيل، ويمكن إغلاقه فقط.",
+  "@breakConfirmBody": {
+    "description": "Says what confirming will do and that it cannot be undone",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "breakRecorded": "سُجِّل الانقطاع.",
+  "@breakRecorded": {
+    "description": "Confirmation after recording"
+  },
+  "breakFailed": "تعذّر تسجيل الانقطاع.",
+  "@breakFailed": {
+    "description": "Shown when recording fails"
+  },
+  "openBreaks": "انقطاع الخدمة",
+  "@openBreaks": {
+    "description": "Home screen tile that opens the service break screen"
+  },
+  "navHome": "الرئيسية",
+  "@navHome": {
+    "description": "Bottom navigation label for the home screen"
+  },
+  "navPreferences": "تفضيلاتي",
+  "@navPreferences": {
+    "description": "Bottom navigation label for my scheduling preferences"
+  },
+  "navApprovals": "الموافقات",
+  "@navApprovals": {
+    "description": "Bottom navigation label for the approvals queue"
+  },
+  "navTeam": "فريقي",
+  "@navTeam": {
+    "description": "Bottom navigation label for the team's preferences"
+  },
+  "navPool": "التغطية",
+  "@navPool": {
+    "description": "Bottom navigation label for staffing pool eligibility"
+  },
+  "attendanceTitle": "حضور فريقي",
+  "@attendanceTitle": {
+    "description": "Title of the team attendance screen"
+  },
+  "attendanceWindow": "آخر {days} أيام",
+  "@attendanceWindow": {
+    "description": "Says how far back the screen looks",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "attendanceExceptionsOnly": "الاستثناءات فقط (حسب تعريف النظام)",
+  "@attendanceExceptionsOnly": {
+    "description": "Toggle that asks the API for exception days only"
+  },
+  "attendanceNone": "لا سجلّات حضور في هذه الفترة.",
+  "@attendanceNone": {
+    "description": "Empty state of the attendance list"
+  },
+  "attendanceNoExceptions": "لا استثناءات في هذه الفترة.",
+  "@attendanceNoExceptions": {
+    "description": "Empty state when filtering to exceptions"
+  },
+  "attendanceNoPunches": "لا بصمات",
+  "@attendanceNoPunches": {
+    "description": "Shown when a day has neither punch"
+  },
+  "attendanceWorked": "عمل {hours} ساعة",
+  "@attendanceWorked": {
+    "description": "Hours actually worked",
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "attendanceRequired": "المطلوب {hours} ساعة",
+  "@attendanceRequired": {
+    "description": "Hours the shift required",
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "attendanceLate": "تأخّر {minutes} دقيقة",
+  "@attendanceLate": {
+    "description": "Minutes late past the grace period",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "attendanceEarly": "انصراف مبكر {minutes} دقيقة",
+  "@attendanceEarly": {
+    "description": "Minutes left early",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "attendanceOvertime": "إضافي {hours} ساعة",
+  "@attendanceOvertime": {
+    "description": "Overtime hours",
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "attendanceMissingPunch": "بصمة ناقصة",
+  "@attendanceMissingPunch": {
+    "description": "The day could not be closed"
+  },
+  "attendanceAbsent": "غياب",
+  "@attendanceAbsent": {
+    "description": "Recorded as absent"
+  },
+  "attendanceOnLeave": "إجازة معتمدة",
+  "@attendanceOnLeave": {
+    "description": "The day falls on approved leave"
+  },
+  "navAttendance": "الحضور",
+  "@navAttendance": {
+    "description": "Bottom navigation label for team attendance"
+  },
+  "employeeTitle": "ملف الموظف",
+  "@employeeTitle": {
+    "description": "Title of the employee file screen"
+  },
+  "employeeNoTeam": "لا يوجد موظفون تحت إدارتك.",
+  "@employeeNoTeam": {
+    "description": "Shown when the caller manages nobody"
+  },
+  "employeeStarts": "المباشرة {date}",
+  "@employeeStarts": {
+    "description": "Hire date in the header",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "employeeActive": "نشط",
+  "@employeeActive": {
+    "description": "Status chip for an active employee"
+  },
+  "employeeInactive": "غير نشط",
+  "@employeeInactive": {
+    "description": "Status chip for an employee not yet activated"
+  },
+  "employeeActivationBlocked": "التنشيط ممنوع",
+  "@employeeActivationBlocked": {
+    "description": "Headline when onboarding blocks activation"
+  },
+  "employeeActivationBlockedScope": "المنع يسري على التنشيط اليدوي وعلى المهمة المجدولة التي تُنشّط موظفي ما قبل التعيين عند تاريخ المباشرة.",
+  "@employeeActivationBlockedScope": {
+    "description": "Says the block also stops the scheduled activation job"
+  },
+  "employeeOnboarding": "التهيئة",
+  "@employeeOnboarding": {
+    "description": "Onboarding section heading"
+  },
+  "employeeSkippedCounts": "المهمة المُتخطّاة تُعدّ منجَزة عند بوابة التنشيط، ولا يُسجَّل من قرّر تخطّيها.",
+  "@employeeSkippedCounts": {
+    "description": "Says a skipped mandatory task satisfies the gate silently"
+  },
+  "taskDone": "منجَزة",
+  "@taskDone": {
+    "description": "Completed onboarding task"
+  },
+  "taskSkipped": "مُتخطّاة",
+  "@taskSkipped": {
+    "description": "Skipped onboarding task"
+  },
+  "taskMandatoryPending": "إلزامية · معلَّقة",
+  "@taskMandatoryPending": {
+    "description": "A mandatory task still open"
+  },
+  "taskPending": "معلَّقة",
+  "@taskPending": {
+    "description": "An optional task still open"
+  },
+  "employeeCredentials": "الاعتمادات",
+  "@employeeCredentials": {
+    "description": "Credentials section heading"
+  },
+  "employeeNoCredentials": "لا اعتمادات مسجَّلة.",
+  "@employeeNoCredentials": {
+    "description": "Empty credentials state"
+  },
+  "employeeNoExpiry": "بلا انتهاء",
+  "@employeeNoExpiry": {
+    "description": "A credential with no expiry date"
+  },
+  "employeeExpired": "منتهٍ",
+  "@employeeExpired": {
+    "description": "A credential past its expiry"
+  },
+  "employeeExpiresInDays": "بعد {days} يومًا",
+  "@employeeExpiresInDays": {
+    "description": "A credential expiring soon",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "employeeServiceBreaks": "انقطاعات الخدمة",
+  "@employeeServiceBreaks": {
+    "description": "Service breaks row"
+  },
+  "employeeBreakCount": "{count} انقطاع",
+  "@employeeBreakCount": {
+    "description": "How many breaks are on record",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "navEmployee": "الملفات",
+  "@navEmployee": {
+    "description": "Bottom navigation label for employee files"
+  },
+  "openEmployee": "ملف الموظف",
+  "@openEmployee": {
+    "description": "Home screen tile that opens an employee file"
+  },
+  "preferredShiftTitle": "المناوبة المفضَّلة",
+  "@preferredShiftTitle": {
+    "description": "Heading of the preferred shift picker"
+  },
+  "preferredDepartmentTitle": "القسم المفضَّل",
+  "@preferredDepartmentTitle": {
+    "description": "Heading of the preferred department picker"
+  },
+  "noPreference": "لا تفضيل",
+  "@noPreference": {
+    "description": "The option that clears a picker"
+  }
+}

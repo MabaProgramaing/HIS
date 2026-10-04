@@ -25,8 +25,15 @@ public sealed class CompoundingIngredientUse : AuditableEntity
 
     public DateOnly? ExpiryDate { get; private set; }
 
-    /// <summary>The quantity actually used, which may differ from what the recipe called for.</summary>
+    /// <summary>The quantity actually used, which may differ from what the recipe called for, counted in <see cref="QuantityUnitOfMeasureId"/>.</summary>
     public decimal Quantity { get; private set; }
+
+    /// <summary>
+    /// The unit <see cref="Quantity"/> and <see cref="PlannedQuantity"/> are counted in (spec §33;
+    /// HIS-110). Null on rows written before the unit was recorded, which the unmapped-quantity
+    /// report lists; every new row takes it from the product's own profile, which always has one.
+    /// </summary>
+    public Guid? QuantityUnitOfMeasureId { get; private set; }
 
     /// <summary>What the scaled recipe called for, kept so a deviation is visible rather than lost.</summary>
     public decimal? PlannedQuantity { get; private set; }
@@ -48,7 +55,8 @@ public sealed class CompoundingIngredientUse : AuditableEntity
         Guid inventoryItemId,
         decimal quantity,
         Guid? stockLotId = null,
-        decimal? plannedQuantity = null)
+        decimal? plannedQuantity = null,
+        Guid? quantityUnitOfMeasureId = null)
     {
         if (compoundedPreparationId == Guid.Empty)
             throw new ArgumentException("A preparation is required.", nameof(compoundedPreparationId));
@@ -71,6 +79,7 @@ public sealed class CompoundingIngredientUse : AuditableEntity
             StockLotId = stockLotId,
             Quantity = quantity,
             PlannedQuantity = plannedQuantity,
+            QuantityUnitOfMeasureId = quantityUnitOfMeasureId,
         };
 
         use.StockSourceKey = $"PHARM-CU-{use.Id:N}";

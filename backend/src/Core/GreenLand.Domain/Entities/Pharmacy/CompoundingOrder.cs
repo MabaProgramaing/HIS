@@ -47,6 +47,45 @@ public sealed class CompoundingOrder : AuditableEntity
     /// <summary>When the preparation is to be administered -- what the beyond-use date has to cover.</summary>
     public DateTimeOffset? AdministerAt { get; private set; }
 
+    /// <summary>
+    /// The approved regimen this preparation fulfils, when it is chemotherapy (spec §35). Pinned to the
+    /// version, like <see cref="CompoundingFormulaVersionId"/>: a protocol revised next month must not
+    /// change what this course was given under.
+    /// </summary>
+    public Guid? OncologyProtocolVersionId { get; private set; }
+
+    /// <summary>
+    /// Which repetition of the regimen this is — "cycle 3". 1-based.
+    ///
+    /// <para>
+    /// Not to be confused with <c>FrequencyDefinition</c>'s <c>CycleDaysOn</c>/<c>CycleDaysOff</c>, which
+    /// describe a dosing pattern inside one prescription. This is the oncology treatment cycle.
+    /// </para>
+    /// </summary>
+    public int? CycleNumber { get; private set; }
+
+    /// <summary>Which day of that cycle — "day 8". 1-based, inside the version's cycle length.</summary>
+    public int? ProtocolDayNumber { get; private set; }
+
+    /// <summary>
+    /// Which vein a parenteral nutrition bag is destined for (spec §36). Null for anything that is not
+    /// nutrition, and null on a nutrition order nobody has said yet — in which case an osmolarity
+    /// ceiling cannot be applied, and the preparation says so rather than passing.
+    /// </summary>
+    public NutritionAccessRoute? NutritionAccessRoute { get; private set; }
+
+    /// <summary>Records the access route. Separate from creation because it is a nutrition-only fact.</summary>
+    public void SetNutritionAccessRoute(NutritionAccessRoute? route)
+    {
+        if (Status is CompoundingOrderStatus.Completed or CompoundingOrderStatus.Cancelled)
+            throw new InvalidOperationException($"An order in status '{Status}' no longer accepts an access route.");
+
+        NutritionAccessRoute = route;
+    }
+
+    /// <summary>True once all three are set: a protocol placement is only meaningful whole.</summary>
+    public bool IsOnProtocol => OncologyProtocolVersionId is not null && CycleNumber is not null && ProtocolDayNumber is not null;
+
     public string? Notes { get; private set; }
 
     private CompoundingOrder()
@@ -118,6 +157,35 @@ public sealed class CompoundingOrder : AuditableEntity
             AdministerAt = administerAt,
             Status = CompoundingOrderStatus.Requested,
         };
+    }
+
+    /// <summary>
+    /// Places this order in a regimen (spec §35). Separate from creation because the version has to be
+    /// looked up and checked as published first, which the entity cannot do.
+    ///
+    /// <para>
+    /// Refused once the batch is being made or is finished: the dose was judged against the placement
+    /// that was there, and moving it afterwards would leave the band checks describing a day this
+    /// order is no longer on.
+    /// </para>
+    /// </summary>
+    public void PlaceInProtocol(Guid oncologyProtocolVersionId, int cycleNumber, int dayNumber)
+    {
+        if (Status is not CompoundingOrderStatus.Requested)
+            throw new InvalidOperationException($"An order in status '{Status}' can no longer be placed in a protocol.");
+
+        if (oncologyProtocolVersionId == Guid.Empty)
+            throw new ArgumentException("A protocol version is required.", nameof(oncologyProtocolVersionId));
+
+        if (cycleNumber < 1)
+            throw new ArgumentException("Cycles are numbered from 1.", nameof(cycleNumber));
+
+        if (dayNumber < 1)
+            throw new ArgumentException("Days are numbered from 1.", nameof(dayNumber));
+
+        OncologyProtocolVersionId = oncologyProtocolVersionId;
+        CycleNumber = cycleNumber;
+        ProtocolDayNumber = dayNumber;
     }
 
     public void MarkInPreparation()

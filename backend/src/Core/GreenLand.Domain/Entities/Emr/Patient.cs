@@ -157,11 +157,14 @@ public sealed class Patient : AuditableEntity
         string? email,
         string? addressLine,
         string? city,
-        string? nationalId)
+        string? nationalId,
+        DateOnly? dateOfBirth = null)
     {
         ArgumentNullException.ThrowIfNull(name);
 
         Name = name;
+        if (dateOfBirth.HasValue)
+            DateOfBirth = dateOfBirth.Value;
         BiologicalSex = biologicalSex;
         Gender = string.IsNullOrWhiteSpace(gender) ? null : gender.Trim();
         BloodType = bloodType;

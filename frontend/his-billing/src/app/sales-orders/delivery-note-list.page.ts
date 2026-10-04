@@ -189,29 +189,6 @@ export class DeliveryNoteListPage {
     this.returnQuantities.update((q) => ({ ...q, [lineId]: Number(quantity) || 0 }));
   }
 
-  /** Taken back before invoicing: goods return to stock and the order can deliver them again. */
-  protected async voidNote(note: DeliveryNote): Promise<void> {
-    const confirmed = await this.confirmDialogService.confirm({
-      title: 'Void delivery',
-      message: `Void ${note.number}? Its goods go back to stock and the order can deliver them again.`,
-      confirmLabel: 'Void Delivery',
-      variant: 'danger',
-    });
-
-    if (!confirmed) {
-      return;
-    }
-
-    this.service.voidDelivery(note.id).subscribe({
-      next: () => {
-        this.toastService.success(`${note.number} voided; its goods are back in stock.`);
-        this.load();
-      },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to void the delivery.'),
-    });
-  }
-
-  /** Goods back after invoicing: on the shelf again, and the returned lines credited off the invoice. */
   protected recordReturn(note: DeliveryNote): void {
     const fiscalPeriodId = this.fiscalPeriodId();
     const quantities = this.returnQuantities();
@@ -238,6 +215,27 @@ export class DeliveryNoteListPage {
         },
         error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to record the return.'),
       });
+  }
+
+  protected async voidNote(note: DeliveryNote): Promise<void> {
+    const confirmed = await this.confirmDialogService.confirm({
+      title: `Void ${note.number}?`,
+      message: 'The goods go back into stock at the cost they shipped at, and the order re-opens and re-reserves them. Only an uninvoiced delivery can be voided.',
+      confirmLabel: 'Void Delivery',
+      variant: 'danger',
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.service.voidDeliveryNote(note.id).subscribe({
+      next: () => {
+        this.toastService.success(`${note.number} voided.`);
+        this.load();
+      },
+      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to void the delivery.'),
+    });
   }
 
   private load(): void {

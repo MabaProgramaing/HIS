@@ -144,9 +144,14 @@ export interface UpdatePatientDemographicsRequest {
   addressLine: string | null;
   city: string | null;
   nationalId: string | null;
+  dateOfBirth: string;
 }
 
-export const BIOLOGICAL_SEX_OPTIONS: BiologicalSex[] = ['Unknown', 'Male', 'Female', 'Other'];
+/** The two values a new or edited patient may take; Unknown/Other survive only on legacy records. */
+export const BIOLOGICAL_SEX_OPTIONS: { value: BiologicalSex; labelKey: string }[] = [
+  { value: 'Male', labelKey: 'emr.s.sexMale' },
+  { value: 'Female', labelKey: 'emr.s.sexFemale' },
+];
 
 export const BLOOD_TYPE_OPTIONS: BloodType[] = [
   'Unknown',

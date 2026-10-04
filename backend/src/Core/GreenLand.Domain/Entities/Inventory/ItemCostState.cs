@@ -33,7 +33,7 @@ public sealed class ItemCostState : AuditableEntity
     /// </summary>
     public decimal TotalValue { get; private set; }
 
-    public string CurrencyCode { get; private set; } = "JOD";
+    public string CurrencyCode { get; private set; } = "ILS";
 
     /// <summary>When the average last moved, so a valuation can state how current it is.</summary>
     public DateTimeOffset LastCostedAt { get; private set; }
@@ -54,7 +54,7 @@ public sealed class ItemCostState : AuditableEntity
         {
             ItemId = itemId,
             WarehouseId = warehouseId,
-            CurrencyCode = string.IsNullOrWhiteSpace(currencyCode) ? "JOD" : currencyCode.Trim().ToUpperInvariant(),
+            CurrencyCode = string.IsNullOrWhiteSpace(currencyCode) ? "ILS" : currencyCode.Trim().ToUpperInvariant(),
             QuantityOnHand = 0m,
             AverageUnitCost = 0m,
             TotalValue = 0m,

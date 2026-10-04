@@ -89,6 +89,15 @@ public sealed class EssController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>Spec 162's preference form needs both catalogs, and it submits ids -- see
+    /// <see cref="EssListSchedulingOptionsQuery"/> for why they are scoped to the caller's own facility.</summary>
+    [HttpGet("lookups/scheduling-options")]
+    public async Task<IActionResult> ListSchedulingOptions(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new EssListSchedulingOptionsQuery(), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     [HttpGet("lookups/cost-centers")]
     public async Task<IActionResult> ListCostCenters(CancellationToken cancellationToken)
     {

@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
@@ -13,7 +12,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { FormularyStatus, MedicationConceptLookup } from '../medications/medication.models';
-import { MedicationService } from '../medications/medication.service';
+import { MedicationPickerComponent } from '../shared/medication-picker.component';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import { MedicationAlternative, MedicationAlternativeType } from './formulary.models';
 import { FormularyService } from './formulary.service';
@@ -32,8 +31,8 @@ const ALTERNATIVE_TYPES: MedicationAlternativeType[] = ['Generic', 'Brand', 'The
     AppShellLayoutComponent,
     FormsModule,
     ReactiveFormsModule,
+    MedicationPickerComponent,
     PharmacyNavComponent,
-    AutoCompleteModule,
     ButtonModule,
     CheckboxModule,
     DialogModule,
@@ -63,28 +62,12 @@ const ALTERNATIVE_TYPES: MedicationAlternativeType[] = ['Generic', 'Brand', 'The
         </header>
 
         <div class="alternatives__filters">
-          <label class="alternatives__field" for="alt-subject">
-            {{ 'alternatives.subjectMedication' | translate }}
-            <p-autocomplete
-              inputId="alt-subject"
-              [ngModel]="subject()"
-              (ngModelChange)="onSubjectChange($event)"
-              [suggestions]="subjectSuggestions()"
-              (completeMethod)="searchSubjects($event)"
-              [forceSelection]="true"
-              [delay]="250"
-              [showClear]="true"
-              fluid
-              optionLabel="genericNameEn"
-            >
-              <ng-template let-option #item>
-                <div class="alternatives__option">
-                  <span>{{ option.genericNameEn }} {{ option.strengthDisplay }}</span>
-                  <span class="alternatives__meta">{{ option.code }}</span>
-                </div>
-              </ng-template>
-            </p-autocomplete>
-          </label>
+          <his-pharmacy-medication-picker
+            class="alternatives__field"
+            [label]="'alternatives.subjectMedication' | translate"
+            [ngModel]="subject()"
+            (ngModelChange)="onSubjectChange($event)"
+          />
         </div>
 
         @if (!subject()) {
@@ -150,29 +133,13 @@ const ALTERNATIVE_TYPES: MedicationAlternativeType[] = ['Generic', 'Brand', 'The
           [header]="'alternatives.addButton' | translate"
         >
           <form [formGroup]="form" (ngSubmit)="save()" class="alternatives__form">
-            <label class="alternatives__field" for="alt-alternative">
-              {{ 'alternatives.alternative' | translate }} <span aria-hidden="true">*</span>
-              <p-autocomplete
-                inputId="alt-alternative"
-                [ngModel]="alternativeMedication()"
-                [ngModelOptions]="{ standalone: true }"
-                (ngModelChange)="onAlternativeChange($event)"
-                [suggestions]="alternativeSuggestions()"
-                (completeMethod)="searchAlternatives($event)"
-                [forceSelection]="true"
-                [delay]="250"
-                [showClear]="true"
-                fluid
-                optionLabel="genericNameEn"
-              >
-                <ng-template let-option #item>
-                  <div class="alternatives__option">
-                    <span>{{ option.genericNameEn }} {{ option.strengthDisplay }}</span>
-                    <span class="alternatives__meta">{{ option.code }}</span>
-                  </div>
-                </ng-template>
-              </p-autocomplete>
-            </label>
+            <his-pharmacy-medication-picker
+              [label]="'alternatives.alternative' | translate"
+              [required]="true"
+              [ngModel]="alternativeMedication()"
+              [ngModelOptions]="{ standalone: true }"
+              (ngModelChange)="onAlternativeChange($event)"
+            />
 
             <div class="alternatives__grid">
               <label class="alternatives__field" for="alt-type">
@@ -224,16 +191,13 @@ const ALTERNATIVE_TYPES: MedicationAlternativeType[] = ['Generic', 'Brand', 'The
 })
 export class AlternativesPage {
   private readonly formularyService = inject(FormularyService);
-  private readonly medicationService = inject(MedicationService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly permissionService = inject(PermissionService);
 
   protected readonly subject = signal<MedicationConceptLookup | null>(null);
-  protected readonly subjectSuggestions = signal<MedicationConceptLookup[]>([]);
   protected readonly alternativeMedication = signal<MedicationConceptLookup | null>(null);
-  protected readonly alternativeSuggestions = signal<MedicationConceptLookup[]>([]);
   protected readonly alternatives = signal<MedicationAlternative[]>([]);
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
@@ -254,22 +218,7 @@ export class AlternativesPage {
     return ALTERNATIVE_TYPES.map((value) => ({ value, label: this.translate.instant(`alternatives.types.${value}`) }));
   });
 
-  protected searchSubjects(event: AutoCompleteCompleteEvent): void {
-    this.medicationService.search(event.query, { limit: 20 }).subscribe({
-      next: (rows) => this.subjectSuggestions.set(rows),
-      error: () => this.subjectSuggestions.set([]),
-    });
-  }
-
-  protected searchAlternatives(event: AutoCompleteCompleteEvent): void {
-    this.medicationService.search(event.query, { limit: 20 }).subscribe({
-      next: (rows) => this.alternativeSuggestions.set(rows.filter((row) => row.id !== this.subject()?.id)),
-      error: () => this.alternativeSuggestions.set([]),
-    });
-  }
-
-  protected onSubjectChange(value: MedicationConceptLookup | string | null): void {
-    const medication = typeof value === 'string' ? null : value;
+  protected onSubjectChange(medication: MedicationConceptLookup | null): void {
     this.subject.set(medication);
     this.alternatives.set([]);
 
@@ -278,8 +227,9 @@ export class AlternativesPage {
     }
   }
 
-  protected onAlternativeChange(value: MedicationConceptLookup | string | null): void {
-    this.alternativeMedication.set(typeof value === 'string' ? null : value);
+  /** The subject cannot be its own alternative; picking it again is treated as no pick. */
+  protected onAlternativeChange(medication: MedicationConceptLookup | null): void {
+    this.alternativeMedication.set(medication && medication.id !== this.subject()?.id ? medication : null);
   }
 
   protected statusSeverity(status: FormularyStatus): 'success' | 'warn' | 'danger' | 'secondary' {

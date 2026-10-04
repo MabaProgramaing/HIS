@@ -31,7 +31,7 @@ public sealed record PatientAccessLogEntryDto(
     string? IpAddress,
     string? EntityType,
     Guid? EntityId,
-    /// <summary>True for break-glass and sensitive-record access -- the entries a privacy officer is actually looking for.</summary>
+    // True for break-glass and sensitive-record access -- the entries a privacy officer is actually looking for.
     bool IsSensitive,
     string? Metadata);
 

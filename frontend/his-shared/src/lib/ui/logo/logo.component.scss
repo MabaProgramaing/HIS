@@ -1,29 +1,46 @@
+// Proportions from the design lockup at a 50px mark: name 24px, "(Mercy)" 14px, a 180px rule,
+// tagline 12px -- everything multiplied by --gl-logo-scale so smaller placements stay in step.
 .gl-logo {
   display: inline-flex;
   align-items: center;
-  gap: var(--gl-space-3);
+  gap: calc(10px * var(--gl-logo-scale, 1));
 }
 
 .gl-logo__mark {
   flex-shrink: 0;
-  border-radius: var(--gl-radius-lg);
+  display: block;
 }
 
 .gl-logo__wordmark {
   display: flex;
   flex-direction: column;
-  line-height: 1.1;
+  align-items: flex-start;
+  font-family: Arial, var(--gl-font-family);
+  line-height: 1.15;
 }
 
-.gl-logo__wordmark-primary {
+// 24px bold is large text, so the design's #3B82B6 (4.15:1 on white) clears the 3:1 bar here.
+.gl-logo__name {
   font-weight: 700;
-  font-size: var(--gl-font-size-lg);
-  color: var(--gl-color-text);
+  font-size: calc(24px * var(--gl-logo-scale, 1));
+  color: var(--gl-color-accent-strong);
 }
 
-.gl-logo__wordmark-secondary {
-  font-size: var(--gl-font-size-sm);
-  font-weight: 600;
-  letter-spacing: 0.15em;
+// At 14px regular it would not, so "(Mercy)" takes the AA-safe primary of the same hue.
+.gl-logo__mercy {
+  font-size: calc(14px * var(--gl-logo-scale, 1));
   color: var(--gl-color-primary);
+}
+
+.gl-logo__rule {
+  display: block;
+  width: calc(180px * var(--gl-logo-scale, 1));
+  height: auto;
+  margin-block: calc(4px * var(--gl-logo-scale, 1)) calc(3px * var(--gl-logo-scale, 1));
+}
+
+.gl-logo__tagline {
+  font-size: calc(12px * var(--gl-logo-scale, 1));
+  color: var(--gl-color-text);
+  white-space: nowrap;
 }

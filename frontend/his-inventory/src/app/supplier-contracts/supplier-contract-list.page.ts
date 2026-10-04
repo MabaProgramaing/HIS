@@ -10,6 +10,7 @@ import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
+import { CURRENCY_OPTIONS, DEFAULT_CURRENCY } from '../shared/currencies';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
@@ -261,7 +262,7 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
 
         <div class="inventory-field">
           <label for="new-currency">{{ 'supplierContracts.currency' | translate }}</label>
-          <input id="new-currency" pInputText formControlName="currencyCode" maxlength="3" />
+          <p-select inputId="new-currency" formControlName="currencyCode" [options]="currencyOptions" optionLabel="label" optionValue="value" appendTo="body" />
           <p class="contracts__hint">{{ 'supplierContracts.currencyHint' | translate }}</p>
         </div>
 
@@ -286,6 +287,8 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
   styleUrl: './supplier-contract-list.page.scss',
 })
 export class SupplierContractListPage {
+  protected readonly currencyOptions = CURRENCY_OPTIONS;
+
   private readonly contractService = inject(SupplierContractService);
   private readonly supplierService = inject(SupplierService);
   private readonly toastService = inject(ToastService);
@@ -331,7 +334,7 @@ export class SupplierContractListPage {
   protected readonly form = this.formBuilder.nonNullable.group({
     contractNumber: ['', [Validators.required, Validators.maxLength(64)]],
     supplierId: ['', Validators.required],
-    currencyCode: ['JOD', [Validators.required, Validators.minLength(3), Validators.maxLength(3)]],
+    currencyCode: [DEFAULT_CURRENCY, [Validators.required, Validators.minLength(3), Validators.maxLength(3)]],
     effectiveFrom: [new Date(), Validators.required],
     effectiveTo: [null as Date | null],
     paymentTerms: [''],
@@ -386,7 +389,7 @@ export class SupplierContractListPage {
     this.form.reset({
       contractNumber: '',
       supplierId: '',
-      currencyCode: 'JOD',
+      currencyCode: DEFAULT_CURRENCY,
       effectiveFrom: new Date(),
       effectiveTo: null,
       paymentTerms: '',

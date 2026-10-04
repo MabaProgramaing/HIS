@@ -4,6 +4,7 @@ using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Billing.Numbering;
 using GreenLand.Domain.Entities.Billing;
+using GreenLand.Domain.Entities.Inventory;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 

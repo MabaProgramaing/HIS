@@ -25,6 +25,19 @@ public sealed class MedicationAlternative : AuditableEntity
     /// </summary>
     public bool RequiresPrescriberApproval { get; private set; }
 
+    /// <summary>
+    /// How many units of the alternative correspond to one unit of what was ordered, when the
+    /// equivalence is linear across the strength range (spec §40; HIS-118).
+    ///
+    /// <para>
+    /// The <b>fallback</b>: an explicit <c>InterchangeDoseMapping</c> pair beats it, the same way a
+    /// narrower substitution rule beats a broader one. Null means this relationship carries no dose
+    /// guidance at all, which is the honest answer for a generic swap and a visible gap for an
+    /// interchange.
+    /// </para>
+    /// </summary>
+    public decimal? DoseConversionFactor { get; private set; }
+
     public string? Notes { get; private set; }
 
     public bool IsActive { get; private set; }
@@ -63,6 +76,19 @@ public sealed class MedicationAlternative : AuditableEntity
             Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
             IsActive = true,
         };
+    }
+
+    /// <summary>
+    /// Sets the linear equivalence, or clears it. Separate from <see cref="Update"/> because the
+    /// dose mapping is the interchange protocol's business (HIS-118) and the rest of the row is the
+    /// catalogue's.
+    /// </summary>
+    public void SetDoseConversionFactor(decimal? factor)
+    {
+        if (factor is <= 0)
+            throw new ArgumentException("A dose conversion factor must be greater than zero.", nameof(factor));
+
+        DoseConversionFactor = factor;
     }
 
     public void Update(MedicationAlternativeType alternativeType, int rank, bool requiresPrescriberApproval, string? notes)

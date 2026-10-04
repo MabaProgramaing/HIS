@@ -13,11 +13,25 @@ namespace GreenLand.API.Controllers.Emr;
 
 /// <summary>
 /// Read-only FHIR R4 export mapping (spec §74/§75) -- routes are versioned under /fhir/r4/ so a
-/// later R5 adapter can live alongside this one without breaking it. Only 5 resources are mapped
-/// (Patient/Encounter/Condition/AllergyIntolerance/MedicationRequest); see
-/// PHASE_18_INTEROPERABILITY_BLUEPRINT.md for why the rest are a documented gap rather than
+/// later R5 adapter can live alongside this one without breaking it. See
+/// PHASE_18_INTEROPERABILITY_BLUEPRINT.md for which resources are a documented gap rather than
 /// built speculatively. Each endpoint is gated by the same permission as reading the underlying
 /// internal resource -- exporting it is the same trust level as viewing it internally.
+///
+/// <para>
+/// <b>The count that used to be here is gone on purpose (HIS-178).</b> It said "only 5 resources are
+/// mapped" while this controller mapped twelve, and HIS-152's scope was set from that sentence: five
+/// handlers were audited and nine were not. <b>A comment that counts things is a comment that goes
+/// stale silently</b>, and the honest replacement is not a corrected number but no number — the actions
+/// below are the list, and they cannot disagree with themselves.
+/// </para>
+///
+/// <para>
+/// One caveat a reader does need, because it is not visible from the action list: <c>Observation</c> and
+/// <c>DiagnosticReport</c> each serve <b>two</b> sources (vital signs or a lab result; a pathology report
+/// or an imaging study), so the number of query handlers behind these routes is larger than the number of
+/// routes. Every one of them audits.
+/// </para>
 /// </summary>
 [ApiController]
 [Authorize]

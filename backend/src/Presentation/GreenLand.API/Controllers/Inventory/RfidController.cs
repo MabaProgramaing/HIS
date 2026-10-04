@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Inventory.Rfid;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
@@ -64,6 +65,7 @@ public sealed class RfidController(ISender sender) : ControllerBase
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    [Idempotent]
     public async Task<IActionResult> RegisterTag(
         RegisterRfidTagCommand command, CancellationToken cancellationToken)
     {
@@ -93,6 +95,7 @@ public sealed class RfidController(ISender sender) : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    [Idempotent]
     public async Task<IActionResult> RetireTag(Guid id, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new RetireRfidTagCommand(id), cancellationToken);

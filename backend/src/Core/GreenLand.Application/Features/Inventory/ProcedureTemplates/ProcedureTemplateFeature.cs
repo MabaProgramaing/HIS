@@ -60,6 +60,8 @@ public sealed record ProcedureTemplateSummaryDto(
     int VersionCount);
 
 // ---- Template CRUD ------------------------------------------------------------------------------
+[CrossFacilityByDesign(
+    "FacilityId names the facility this record is written FOR, not a filter on a read. Scoping it would silently redirect the write to the caller's own site rather than narrow a result set, which is a different and worse failure than over-disclosure. Who may write for another facility is answered by the permission on this request.")]
 
 public sealed record CreateProcedureTemplateCommand(
     string ProcedureCode,
@@ -67,11 +69,13 @@ public sealed record CreateProcedureTemplateCommand(
     string? ArabicName = null,
     Guid? DepartmentWarehouseId = null,
     Guid? FacilityId = null,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:procedure-templates:write";
 
     public string EntityName => "ProcedureTemplate";
+
+    public IEnumerable<Guid?> WarehouseIds => [DepartmentWarehouseId];
 }
 
 public sealed class CreateProcedureTemplateCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -140,6 +144,10 @@ public sealed class AddProcedureTemplateVersionCommandHandler(IUnitOfWork unitOf
         {
             return Result.Failure<Guid>(Error.Conflict("ProcedureTemplate.CannotAddVersion", ex.Message));
         }
+
+        // The template is already tracked and the version carries an Id assigned in the entity, so
+        // EF infers Modified and the insert becomes an UPDATE of a row never written (HIS-104).
+        dbContext.ProcedureTemplateVersions.Add(version);
 
         unitOfWork.Repository<ProcedureTemplate>().Update(template);
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -210,6 +218,9 @@ public sealed class AddProcedureBomLineCommandHandler(IUnitOfWork unitOfWork, IA
             return Result.Failure<Guid>(Error.Conflict("ProcedureTemplate.InvalidLine", ex.Message));
         }
 
+        // Same trap one level down: the version is tracked, the line is new (HIS-104).
+        dbContext.ProcedureBomLines.Add(line);
+
         unitOfWork.Repository<ProcedureTemplate>().Update(template);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -223,6 +234,8 @@ public sealed record RemoveProcedureBomLineCommand(Guid TemplateId, int VersionN
     public string PermissionCode => "inventory:procedure-templates:write";
 
     public string EntityName => "ProcedureBomLine";
+
+    public string? EntityId => LineId.ToString();
 }
 
 public sealed class RemoveProcedureBomLineCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -264,6 +277,8 @@ public sealed record PublishProcedureTemplateVersionCommand(Guid TemplateId, int
     public string PermissionCode => "inventory:procedure-templates:publish";
 
     public string EntityName => "ProcedureTemplateVersion";
+
+    public string? EntityId => TemplateId.ToString();
 }
 
 /// <summary>

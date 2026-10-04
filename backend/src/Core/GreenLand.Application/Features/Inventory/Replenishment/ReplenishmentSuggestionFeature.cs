@@ -52,11 +52,13 @@ public sealed record ReplenishmentSuggestionDto(
 /// the same recommendation to compare.
 /// </summary>
 public sealed record GenerateReplenishmentSuggestionsCommand(Guid? WarehouseId)
-    : ICommand<Result<int>>, IRequirePermission, IAuditableAction
+    : ICommand<Result<int>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:replenishment:plan";
 
     public string EntityName => "ReplenishmentSuggestion";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
 }
 
 public sealed class GenerateReplenishmentSuggestionsCommandHandler(
@@ -101,11 +103,15 @@ public sealed class GenerateReplenishmentSuggestionsCommandHandler(
 /// </summary>
 public sealed record AcceptReplenishmentSuggestionCommand(
     Guid Id, Guid FacilityId, decimal? OverrideQuantity, string? OverrideReason)
-    : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:replenishment:plan";
 
     public string EntityName => "ReplenishmentSuggestion";
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ReplenishmentSuggestion;
 }
 
 /// <remarks>
@@ -183,11 +189,17 @@ public sealed class AcceptReplenishmentSuggestionCommandHandler(
 }
 
 public sealed record DismissReplenishmentSuggestionCommand(Guid Id, string Reason)
-    : ICommand<Result>, IRequirePermission, IAuditableAction
+    : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:replenishment:plan";
 
     public string EntityName => "ReplenishmentSuggestion";
+
+    public string? EntityId => Id.ToString();
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.ReplenishmentSuggestion;
 }
 
 public sealed class DismissReplenishmentSuggestionCommandHandler(

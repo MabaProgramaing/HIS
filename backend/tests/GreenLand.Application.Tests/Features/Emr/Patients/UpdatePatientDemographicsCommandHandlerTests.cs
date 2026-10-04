@@ -37,6 +37,37 @@ public class UpdatePatientDemographicsCommandHandlerTests : IDisposable
         var patient = await _fixture.DbContext.Patients.FindAsync(_patientId);
         Assert.Equal("Layla", patient!.Name.FirstName);
         Assert.Equal(originalMrn, patient.Mrn);
+        // No date of birth in the request leaves the stored one alone.
+        Assert.Equal(new DateOnly(1990, 1, 1), patient.DateOfBirth);
+    }
+
+    [Fact]
+    public async Task Handle_WithDateOfBirth_CorrectsIt()
+    {
+        var handler = new UpdatePatientDemographicsCommandHandler(_fixture.UnitOfWork, _fixture.DbContext);
+
+        var command = new UpdatePatientDemographicsCommand(
+            _patientId, "Amina", "Haddad", null, BiologicalSex.Female, null, BloodType.Unknown,
+            null, null, null, null, null, new DateOnly(1991, 6, 15));
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+        var patient = await _fixture.DbContext.Patients.FindAsync(_patientId);
+        Assert.Equal(new DateOnly(1991, 6, 15), patient!.DateOfBirth);
+    }
+
+    [Fact]
+    public void Validator_RejectsFutureDateOfBirth()
+    {
+        var command = new UpdatePatientDemographicsCommand(
+            _patientId, "Amina", "Haddad", null, BiologicalSex.Female, null, BloodType.Unknown,
+            null, null, null, null, null, DateOnly.FromDateTime(DateTime.UtcNow.Date.AddDays(1)));
+
+        var result = new UpdatePatientDemographicsCommandValidator().Validate(command);
+
+        Assert.Contains(result.Errors, e => e.PropertyName == nameof(UpdatePatientDemographicsCommand.DateOfBirth));
     }
 
     [Fact]

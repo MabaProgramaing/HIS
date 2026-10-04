@@ -11,7 +11,7 @@ public sealed class ListAppUsersQueryHandler(IApplicationDbContext dbContext)
 {
     public async Task<Result<PagedResult<AppUserDto>>> Handle(ListAppUsersQuery request, CancellationToken cancellationToken)
     {
-        var query = dbContext.AppUsers.AsNoTracking().OrderBy(u => u.Username);
+        var query = dbContext.AppUsers.AsNoTracking().OrderBy(u => u.Username).ThenBy(u => u.Id);
 
         var totalCount = await query.CountAsync(cancellationToken);
 

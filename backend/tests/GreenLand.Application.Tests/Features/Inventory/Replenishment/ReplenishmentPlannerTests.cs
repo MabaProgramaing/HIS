@@ -138,7 +138,7 @@ public class ReplenishmentPlannerTests : IAsyncLifetime
         var order = PurchaseOrder.Create(_ => "PO-1", _supplierId, _warehouseId);
         order.AddLine(_itemId, 50m);
         order.Submit();
-        order.Approve();
+        order.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
         _fixture.DbContext.PurchaseOrders.Add(order);
         await _fixture.DbContext.SaveChangesAsync(CancellationToken.None);
 
@@ -157,7 +157,7 @@ public class ReplenishmentPlannerTests : IAsyncLifetime
         var order = PurchaseOrder.Create(_ => "PO-1", _supplierId, _warehouseId);
         order.AddLine(_itemId, 200m);
         order.Submit();
-        order.Approve();
+        order.Approve(Guid.NewGuid(), DateTimeOffset.UtcNow);
         _fixture.DbContext.PurchaseOrders.Add(order);
         await _fixture.DbContext.SaveChangesAsync(CancellationToken.None);
 

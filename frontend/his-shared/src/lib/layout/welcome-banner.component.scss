@@ -1,0 +1,20 @@
+// Design: navy block the full width of the sidebar, 22px semibold greeting over a 16px date line.
+.gl-welcome-banner {
+  background: var(--gl-color-brand-navy);
+  color: #ffffff;
+  padding-block: var(--gl-space-3);
+  padding-inline: 28px var(--gl-space-4);
+}
+
+.gl-welcome-banner__greeting {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: var(--gl-font-weight-semibold);
+  line-height: 1.4;
+}
+
+.gl-welcome-banner__time {
+  margin: var(--gl-space-1) 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+}

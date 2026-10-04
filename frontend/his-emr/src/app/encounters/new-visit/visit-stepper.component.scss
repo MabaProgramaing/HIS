@@ -1,0 +1,75 @@
+// Figma "Add-visitor": a white 10px card, 32px numbered circles joined by 1px rules. The step being
+// worked on (and those done) sit in a pale sky-blue circle with the number in brand blue, its label
+// and the rule after it in brand blue; steps still ahead are grey outlines.
+:host {
+  display: block;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 22px 17px;
+  border-radius: 10px;
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  box-shadow: var(--gl-shadow-card);
+  list-style: none;
+}
+
+.stepper__step {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  color: var(--gl-color-text-muted);
+  font-size: 14px;
+  font-weight: var(--gl-font-weight-medium);
+  line-height: 22px;
+
+  // The connector runs from this step's label to the next step's number.
+  &:not(:last-child)::after {
+    content: '';
+    flex: 1;
+    height: 0;
+    margin-inline: 8px 12px;
+    border-top: 1px solid var(--gl-color-text-muted);
+  }
+
+  &:last-child {
+    flex: none;
+  }
+}
+
+.stepper__step-number {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--gl-color-text-muted);
+  border-radius: var(--gl-radius-full);
+  font-size: 14px;
+}
+
+.stepper__step--active,
+.stepper__step--done {
+  color: var(--gl-color-primary);
+
+  .stepper__step-number {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--gl-color-accent-lighter) 80%, transparent);
+    color: var(--gl-color-primary);
+  }
+
+  &::after {
+    border-top-color: var(--gl-color-primary) !important;
+  }
+}
+
+@media (max-width: 60rem) {
+  .stepper__step-label {
+    display: none;
+  }
+}

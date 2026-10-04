@@ -44,6 +44,23 @@ public sealed class AnatomicalFinding : AuditableEntity
 
     public string Description { get; private set; } = null!;
 
+    /// <summary>
+    /// Pain at the site on the 0-10 numeric rating scale, where the finding is an injury or anything
+    /// else a clinician scores pain for. A number rather than a word ("moderate") so it can be trended
+    /// visit to visit -- a rehabilitation hospital's whole question is whether it is going down.
+    /// </summary>
+    public int? PainScore { get; private set; }
+
+    /// <summary>Swelling at the site: yes, no, or not assessed (null).</summary>
+    public bool? Swelling { get; private set; }
+
+    /// <summary>
+    /// Range of motion at the site, as a catalog entry ("range-of-motion": full, mildly / moderately /
+    /// severely limited, none). Reference data rather than text for the same reason the finding type
+    /// is: it is compared across visits and counted across patients.
+    /// </summary>
+    public Guid? RangeOfMotionItemId { get; private set; }
+
     public string? ClinicianNotes { get; private set; }
 
     public FindingSeverity Severity { get; private set; }
@@ -85,7 +102,10 @@ public sealed class AnatomicalFinding : AuditableEntity
         ClinicalCode? code = null,
         DateOnly? onsetDate = null,
         Guid? author = null,
-        Guid? findingTypeItemId = null)
+        Guid? findingTypeItemId = null,
+        int? painScore = null,
+        bool? swelling = null,
+        Guid? rangeOfMotionItemId = null)
     {
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient is required.", nameof(patientId));
@@ -98,6 +118,12 @@ public sealed class AnatomicalFinding : AuditableEntity
 
         if (string.IsNullOrWhiteSpace(description))
             throw new ArgumentException("Description is required.", nameof(description));
+
+        if (painScore is < 0 or > 10)
+            throw new ArgumentOutOfRangeException(nameof(painScore), painScore, "Pain score is 0-10 on the numeric rating scale.");
+
+        if (rangeOfMotionItemId == Guid.Empty)
+            throw new ArgumentException("Range of motion must name a catalog entry or be left empty.", nameof(rangeOfMotionItemId));
 
         var finding = new AnatomicalFinding
         {
@@ -112,6 +138,9 @@ public sealed class AnatomicalFinding : AuditableEntity
             FindingType = findingType.Trim(),
             FindingTypeItemId = findingTypeItemId,
             Description = description.Trim(),
+            PainScore = painScore,
+            Swelling = swelling,
+            RangeOfMotionItemId = rangeOfMotionItemId,
             ClinicianNotes = string.IsNullOrWhiteSpace(clinicianNotes) ? null : clinicianNotes.Trim(),
             Severity = severity,
             ClinicalStatus = FindingClinicalStatus.Active,

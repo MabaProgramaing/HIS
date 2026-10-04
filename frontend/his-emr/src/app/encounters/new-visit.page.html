@@ -1,0 +1,463 @@
+<gl-app-shell-layout>
+  <div gl-sidebar-nav>
+    <his-emr-nav />
+  </div>
+
+  <div class="new-visit">
+    <a class="new-visit__back" routerLink="/patients">
+      <i class="pi pi-arrow-left" aria-hidden="true"></i>
+      <span>
+        <strong>{{ 'emr.s.addNewVisit' | translate }}</strong>
+        <small>{{ 'emr.s.addNewVisitSubtitle' | translate }}</small>
+      </span>
+    </a>
+
+    <his-emr-visit-stepper [steps]="steps" [current]="currentStep()" />
+
+    @if (view() === 'form') {
+      <!-- 1. Patient -->
+      <section class="new-visit__panel">
+        <div class="new-visit__panel-head">
+          <span class="new-visit__panel-title">
+            <i class="pi pi-user" aria-hidden="true"></i>
+            {{ 'emr.s.stepPatient' | translate }}
+          </span>
+        </div>
+
+        <div class="new-visit__modes" role="group" [attr.aria-label]="'emr.s.stepPatient' | translate">
+          <button
+            type="button"
+            class="new-visit__mode"
+            [class.new-visit__mode--active]="mode() === 'existing'"
+            [attr.aria-pressed]="mode() === 'existing'"
+            (click)="setMode('existing')"
+          >
+            <i class="pi pi-search" aria-hidden="true"></i>
+            {{ 'emr.s.existingPatient' | translate }}
+          </button>
+          <button
+            type="button"
+            class="new-visit__mode"
+            [class.new-visit__mode--active]="mode() === 'new'"
+            [attr.aria-pressed]="mode() === 'new'"
+            (click)="setMode('new')"
+          >
+            <i class="pi pi-user-plus" aria-hidden="true"></i>
+            {{ 'emr.s.newPatient' | translate }}
+          </button>
+        </div>
+
+        @if (mode() === 'existing') {
+          <div class="new-visit__patient-row">
+            <div class="new-visit__patient-search">
+              <h3>{{ 'emr.s.searchPreviousPatients' | translate }}</h3>
+              <label class="new-visit__search-box" for="new-visit-patient">
+                <i class="pi pi-search" aria-hidden="true"></i>
+                <p-autocomplete
+                  #patientSearch
+                  [ariaLabel]="'emr.s.searchPatient' | translate"
+                  inputId="new-visit-patient"
+                  [ngModel]="null"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="onPatientPicked($event)"
+                  [suggestions]="patientSuggestions()"
+                  (completeMethod)="searchPatients($event)"
+                  [forceSelection]="true"
+                  [delay]="250"
+                  [placeholder]="'emr.s.searchPatient' | translate"
+                  optionLabel="fullName"
+                  fluid
+                >
+                  <ng-template let-option #item>
+                    <div class="new-visit__option">
+                      <span>{{ option.fullName }}</span>
+                      <span class="new-visit__meta">
+                        MRN {{ option.mrn }} · {{ option.dateOfBirth }} · {{ option.biologicalSex }}
+                      </span>
+                    </div>
+                  </ng-template>
+                </p-autocomplete>
+              </label>
+              <button type="button" class="new-visit__search-button" (click)="runPatientSearch(patientSearch)">
+                {{ 'emr.s.search' | translate }}
+              </button>
+            </div>
+
+            @if (chosenPatient(); as patient) {
+              <his-emr-selected-patient-card [patient]="patient" (changePatient)="changePatient()" />
+            }
+          </div>
+        } @else {
+          @if (chosenPatient(); as patient) {
+            <div class="new-visit__patient-row">
+              <p class="new-visit__hint">{{ 'emr.s.patientRegisteredHint' | translate }}</p>
+              <his-emr-selected-patient-card [patient]="patient" (changePatient)="changePatient()" />
+            </div>
+          } @else {
+            <h3 class="new-visit__subheading">{{ 'emr.s.registerNewPatient' | translate }}</h3>
+            <form [formGroup]="patientForm" class="new-visit__grid" (ngSubmit)="savePatient()">
+              <gl-input [label]="'emr.s.firstName' | translate" formControlName="firstName" [required]="true" />
+              <gl-input [label]="'emr.s.lastName' | translate" formControlName="lastName" [required]="true" />
+              <gl-input
+                [label]="'emr.s.dateOfBirth' | translate"
+                formControlName="dateOfBirth"
+                type="date"
+                [required]="true"
+              />
+              <label class="new-visit__field" for="new-visit-sex">
+                <span class="new-visit__label">{{ 'emr.s.biologicalSex' | translate }} *</span>
+                <p-select
+                  inputId="new-visit-sex"
+                  formControlName="biologicalSex"
+                  [options]="sexOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  [placeholder]="'emr.s.select' | translate"
+                  appendTo="body"
+                  fluid
+                />
+              </label>
+              <gl-input [label]="'emr.s.nationalId' | translate" formControlName="nationalId" />
+              <his-emr-phone-input [label]="'emr.s.phoneNumber' | translate" formControlName="phoneNumber" />
+            </form>
+            <div class="new-visit__row-end">
+              <p class="new-visit__hint">{{ 'emr.s.registerMinimalHint' | translate }}</p>
+              <gl-button [loading]="savingPatient()" [disabled]="patientForm.invalid" (pressed)="savePatient()">
+                {{ 'emr.s.savePatient' | translate }}
+              </gl-button>
+            </div>
+          }
+        }
+      </section>
+
+      <!-- 2. Visit details -->
+      <section class="new-visit__panel" [class.new-visit__panel--muted]="!patientChosen()">
+        <div class="new-visit__panel-head">
+          <span class="pf-badge pf-badge--sm" aria-hidden="true"><i class="pi pi-user-plus"></i></span>
+          <div>
+            <h2>{{ 'emr.s.stepVisit' | translate }}</h2>
+            <p class="new-visit__subtitle">{{ 'emr.s.visitDetailsSubtitle' | translate }}</p>
+          </div>
+        </div>
+
+        <form [formGroup]="visitForm" class="new-visit__grid new-visit__grid--two">
+          <label class="new-visit__field" for="new-visit-type">
+            <span class="new-visit__label">{{ 'emr.s.visitType' | translate }} *</span>
+            <p-autocomplete
+              inputId="new-visit-type"
+              [ngModel]="encounterTypeOption()"
+              [ngModelOptions]="{ standalone: true }"
+              (ngModelChange)="selectEncounterType($event)"
+              [suggestions]="encounterTypeSuggestions()"
+              (completeMethod)="filterEncounterTypes($event)"
+              optionLabel="label"
+              [forceSelection]="true"
+              [dropdown]="true"
+              dropdownMode="blank"
+              [completeOnFocus]="true"
+              appendTo="body"
+              fluid
+            />
+          </label>
+
+          <his-emr-clinical-lookup
+            [source]="departmentSource"
+            [label]="'emr.s.department' | translate"
+            [placeholder]="'emr.s.selectDepartment' | translate"
+            [item]="department()"
+            (itemChange)="changeDepartment($event)"
+          />
+
+          <his-emr-clinical-lookup
+            [source]="facilitySource"
+            [label]="'emr.s.facility' | translate"
+            [placeholder]="'emr.s.selectFacility' | translate"
+            [required]="true"
+            [item]="facility()"
+            (itemChange)="facility.set($event)"
+          />
+
+          <his-emr-clinical-lookup
+            [source]="providerSource"
+            [label]="'emr.s.attendingPhysician' | translate"
+            [placeholder]="'emr.s.selectPhysician' | translate"
+            [required]="true"
+            [item]="provider()"
+            (itemChange)="provider.set($event)"
+          />
+
+          @if (reasonSource(); as source) {
+            <his-emr-clinical-lookup
+              [source]="source"
+              [label]="'emr.s.reasonForVisit' | translate"
+              [required]="true"
+              [item]="reason()"
+              (itemChange)="reason.set($event)"
+            />
+          } @else {
+            <p class="new-visit__hint new-visit__hint--blocking">
+              {{ 'emr.s.chooseDepartmentFirst' | translate }}
+            </p>
+          }
+
+          <label class="new-visit__field new-visit__field--wide" for="new-visit-complaint">
+            <span class="new-visit__label">{{ 'emr.s.chiefComplaint' | translate }} *</span>
+            <span class="new-visit__textarea">
+              <textarea
+                id="new-visit-complaint"
+                formControlName="chiefComplaint"
+                rows="3"
+                [attr.maxlength]="textMax"
+                [placeholder]="'emr.s.complaintPlaceholder' | translate"
+              ></textarea>
+              <span class="new-visit__counter">{{ visitForm.controls.chiefComplaint.value.length }}/{{ textMax }}</span>
+            </span>
+          </label>
+        </form>
+
+        <div class="new-visit__stay">
+          <div class="new-visit__field">
+            <span class="new-visit__label" id="new-visit-stay">{{ 'emr.s.stayInHospital' | translate }} *</span>
+            <div class="new-visit__toggle" role="group" aria-labelledby="new-visit-stay">
+              <button type="button" [class.new-visit__toggle--on]="!stay()" [attr.aria-pressed]="!stay()" (click)="setStay(false)">
+                {{ 'emr.s.no' | translate }}
+              </button>
+              <button
+                type="button"
+                [class.new-visit__toggle--on]="stay()"
+                [attr.aria-pressed]="stay()"
+                [disabled]="!canAdmit()"
+                (click)="setStay(true)"
+              >
+                {{ 'emr.s.yes' | translate }}
+              </button>
+            </div>
+            <p class="new-visit__meta">
+              {{ (canAdmit() ? 'emr.s.stayInHospitalHint' : 'emr.s.noAdtPermission') | translate }}
+            </p>
+          </div>
+
+          @if (stay()) {
+            <div class="new-visit__grid new-visit__grid--two">
+              <label class="new-visit__field" for="new-visit-admission-type">
+                <span class="new-visit__label">{{ 'emr.s.admissionType' | translate }} *</span>
+                <p-select
+                  inputId="new-visit-admission-type"
+                  [options]="admissionTypeOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  [ngModel]="admissionType()"
+                  (ngModelChange)="admissionType.set($event)"
+                  appendTo="body"
+                  fluid
+                />
+              </label>
+            </div>
+            <his-emr-bed-picker idPrefix="new-visit-bed" (bedChange)="bed.set($event)" />
+          }
+        </div>
+
+      </section>
+
+      <!-- 3. Injury details -->
+      <section class="new-visit__panel" [class.new-visit__panel--muted]="!patientChosen()">
+        <div class="new-visit__panel-head">
+          <span class="pf-badge pf-badge--sm" aria-hidden="true"><i class="pi pi-user-plus"></i></span>
+          <div>
+            <h2>{{ 'emr.s.injuryDetails' | translate }}</h2>
+            <p class="new-visit__subtitle">{{ 'emr.s.injuryDetailsSubtitle' | translate }}</p>
+          </div>
+        </div>
+
+        @if (injuries().length) {
+          <ul class="new-visit__injuries" role="list">
+            @for (injury of injuries(); track $index) {
+              <li class="new-visit__injury">
+                <span>
+                  <strong>{{ injury.region.labelKey | translate }}</strong>
+                  @if (injury.laterality !== 'NotApplicable') {
+                    ({{ lateralityKey(injury.laterality) | translate }})
+                  }
+                  · {{ injury.injuryType.nameEn }} · {{ 'emr.s.painLevel' | translate }} {{ injury.painScore }}/10
+                </span>
+                <button
+                  type="button"
+                  class="new-visit__icon-button"
+                  [attr.aria-label]="'emr.s.removeInjury' | translate"
+                  (click)="removeInjury($index)"
+                >
+                  <i class="pi pi-times" aria-hidden="true"></i>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+
+        <div class="new-visit__injury-layout">
+          <his-emr-injury-body-map
+            [selected]="region()"
+            [laterality]="laterality()"
+            [available]="availableStructures()"
+            (picked)="pickRegion($event)"
+          />
+
+          <div class="new-visit__injury-form">
+            <div class="new-visit__injury-head">
+              <div>
+                <h3 class="new-visit__subheading">{{ 'emr.s.injuryDetails' | translate }}</h3>
+                <p class="new-visit__subtitle">{{ 'emr.s.injuryFieldsFollowArea' | translate }}</p>
+              </div>
+              <span class="new-visit__area-chip" [class.new-visit__area-chip--empty]="!region()">
+                <i class="pi pi-map-marker" aria-hidden="true"></i>
+                {{ 'emr.s.selectedArea' | translate }}
+                @if (region(); as current) {
+                  <span class="new-visit__area-value">
+                    {{ current.labelKey | translate }}
+                    <button
+                      type="button"
+                      class="new-visit__icon-button"
+                      [attr.aria-label]="'emr.s.clearArea' | translate"
+                      (click)="clearInjuryDraft()"
+                    >
+                      <i class="pi pi-times" aria-hidden="true"></i>
+                    </button>
+                  </span>
+                }
+              </span>
+            </div>
+
+            @if (region(); as current) {
+              @if (current.lateral) {
+                <div class="new-visit__field">
+                  <span class="new-visit__label">{{ 'emr.s.side' | translate }} *</span>
+                  <div class="new-visit__toggle" role="group" [attr.aria-label]="'emr.s.side' | translate">
+                    @for (side of lateralities; track side) {
+                      <button
+                        type="button"
+                        [class.new-visit__toggle--on]="laterality() === side"
+                        [attr.aria-pressed]="laterality() === side"
+                        (click)="laterality.set(side)"
+                      >
+                        {{ lateralityKey(side) | translate }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+
+              <div class="new-visit__grid new-visit__grid--two">
+                <his-emr-clinical-lookup
+                  [source]="injuryTypeSource"
+                  [label]="'emr.s.injuryType' | translate"
+                  [placeholder]="'emr.s.selectInjuryType' | translate"
+                  [required]="true"
+                  [item]="injuryType()"
+                  (itemChange)="injuryType.set($event)"
+                />
+
+                <label class="new-visit__field" for="new-visit-pain">
+                  <span class="new-visit__label">{{ 'emr.s.painLevel' | translate }} *</span>
+                  <p-select
+                    inputId="new-visit-pain"
+                    [options]="painOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    [ngModel]="painScore()"
+                    (ngModelChange)="painScore.set($event)"
+                    [placeholder]="'emr.s.selectPainLevel' | translate"
+                    appendTo="body"
+                    fluid
+                  />
+                </label>
+
+                <div class="new-visit__field">
+                  <span class="new-visit__label" id="new-visit-swelling">{{ 'emr.s.swelling' | translate }} *</span>
+                  <div class="new-visit__toggle" role="group" aria-labelledby="new-visit-swelling">
+                    <button
+                      type="button"
+                      [class.new-visit__toggle--on]="swelling() === true"
+                      [attr.aria-pressed]="swelling() === true"
+                      (click)="swelling.set(true)"
+                    >
+                      {{ 'emr.s.yes' | translate }}
+                    </button>
+                    <button
+                      type="button"
+                      [class.new-visit__toggle--on]="swelling() === false"
+                      [attr.aria-pressed]="swelling() === false"
+                      (click)="swelling.set(false)"
+                    >
+                      {{ 'emr.s.no' | translate }}
+                    </button>
+                  </div>
+                </div>
+
+                <his-emr-clinical-lookup
+                  [source]="rangeOfMotionSource"
+                  [label]="'emr.s.rangeOfMotion' | translate"
+                  [placeholder]="'emr.s.select' | translate"
+                  [required]="true"
+                  [item]="rangeOfMotion()"
+                  (itemChange)="rangeOfMotion.set($event)"
+                />
+
+                <label class="new-visit__field new-visit__field--wide" for="new-visit-injury-description">
+                  <span class="new-visit__label">{{ 'emr.s.injuryDescription' | translate }} *</span>
+                  <span class="new-visit__textarea">
+                    <textarea
+                      id="new-visit-injury-description"
+                      rows="3"
+                      [attr.maxlength]="textMax"
+                      [ngModel]="injuryDescription()"
+                      (ngModelChange)="injuryDescription.set($event)"
+                      [placeholder]="'emr.s.complaintPlaceholder' | translate"
+                    ></textarea>
+                    <span class="new-visit__counter">{{ injuryDescription().length }}/{{ textMax }}</span>
+                  </span>
+                </label>
+              </div>
+
+              <div class="new-visit__row-end">
+                <gl-button variant="secondary" [disabled]="!injuryDraftComplete()" (pressed)="addInjury()">
+                  <i class="pi pi-plus" aria-hidden="true"></i>
+                  {{ 'emr.s.addInjury' | translate }}
+                </gl-button>
+              </div>
+            } @else {
+              <p class="new-visit__empty">{{ 'emr.s.pickAreaHint' | translate }}</p>
+            }
+          </div>
+        </div>
+
+        <div class="new-visit__footer">
+          <button type="button" class="pf-outline new-visit__cancel" (click)="cancel()">{{ 'emr.s.cancel' | translate }}</button>
+          <button type="button" class="new-visit__next" [disabled]="!canReview()" (click)="review()">{{ 'emr.s.next' | translate }}</button>
+        </div>
+      </section>
+    } @else {
+      <!-- 4. Summary -->
+      <section class="new-visit__panel">
+        <div class="new-visit__panel-head">
+          <span class="pf-badge pf-badge--sm" aria-hidden="true"><i class="pi pi-list-check"></i></span>
+          <div>
+            <h2>{{ 'emr.s.summary' | translate }}</h2>
+            <p class="new-visit__subtitle">{{ 'emr.s.summarySubtitle' | translate }}</p>
+          </div>
+        </div>
+
+        @if (chosenPatient(); as patient) {
+          <his-emr-selected-patient-card [patient]="patient" [readonly]="true" />
+        }
+
+        <his-emr-visit-summary [details]="summaryDetails()" [injuries]="injuries()" />
+      </section>
+
+      <div class="new-visit__footer">
+        <gl-button variant="secondary" [disabled]="saving()" (pressed)="view.set('form')">
+          {{ 'emr.s.back' | translate }}
+        </gl-button>
+        <gl-button [loading]="saving()" (pressed)="startVisit()">{{ 'emr.s.startVisit' | translate }}</gl-button>
+      </div>
+    }
+  </div>
+</gl-app-shell-layout>

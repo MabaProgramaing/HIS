@@ -16,7 +16,8 @@ public sealed record UpdateVitalSignsCommand(
     int? PainScore,
     decimal? BloodGlucose,
     string? ConsciousnessScore,
-    string? Notes) : ICommand<Result>, IRequirePermission
+    string? Notes,
+    bool? IsOnSupplementalOxygen = null) : ICommand<Result>, IRequirePermission
 {
     public string PermissionCode => "emr:vitals:write";
 }

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {LocalizedNamePipe, PermissionService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Subject, debounceTime } from 'rxjs';
@@ -323,6 +323,11 @@ export class PurchaseOrderListPage {
   }));
 
   constructor() {
+    // A dashboard tile (HIS-061) arrives with the filter it promised in the URL.
+    const status = inject(ActivatedRoute).snapshot.queryParamMap.get('status') as PurchaseOrderStatus | null;
+    if (status && status in PURCHASE_ORDER_STATUS_SEVERITY) {
+      this.status.set(status);
+    }
     this.load(true);
 
     this.searchChanged.pipe(debounceTime(300)).subscribe((search) => {

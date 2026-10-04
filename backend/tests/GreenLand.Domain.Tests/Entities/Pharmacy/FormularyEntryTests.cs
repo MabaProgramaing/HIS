@@ -195,13 +195,44 @@ public class MedicationProductTests
     }
 
     [Fact]
-    public void Create_NormalizesCodeAndSubstitutionGroup()
+    public void Create_NormalizesCode_AndKeepsTheSubstitutionGroupReference()
     {
+        var group = Guid.NewGuid();
         var product = MedicationProduct.Create(
-            Guid.NewGuid(), "amox-a", "Amoxil", Guid.NewGuid(), 20m, substitutionGroupCode: " amox-oral ");
+            Guid.NewGuid(), "amox-a", "Amoxil", Guid.NewGuid(), 20m, substitutionGroupId: group);
 
         Assert.Equal("AMOX-A", product.Code);
-        Assert.Equal("AMOX-ORAL", product.SubstitutionGroupCode);
+        Assert.Equal(group, product.SubstitutionGroupId);
+    }
+
+    [Fact]
+    public void SubstitutionGroup_IsReferenceData_NotACode()
+    {
+        // HIS-071: the group is a MedicationSubstitutionGroup row the product points at; the code
+        // lives on the group, normalised once there.
+        var group = MedicationSubstitutionGroup.Create(" amox-oral ", "Amoxicillin oral", "أموكسيسيلين فموي");
+
+        Assert.Equal("AMOX-ORAL", group.Code);
+        Assert.Equal("Amoxicillin oral", group.NameEn);
+        Assert.True(group.IsActive);
+        Assert.Throws<ArgumentException>(() => MedicationSubstitutionGroup.Create("X", " "));
+    }
+
+    [Fact]
+    public void AdministrationUnit_ConvertsDosesExactly_AndNeedsItsFactor()
+    {
+        var tablet = Guid.NewGuid();
+        var milligram = Guid.NewGuid();
+        var product = MedicationProduct.Create(
+            Guid.NewGuid(), "AMOX-A", "Amoxil", Guid.NewGuid(), 20m,
+            dispensingUnitOfMeasureId: tablet,
+            administrationUnitOfMeasureId: milligram, administrationUnitsPerDispensingUnit: 500m);
+
+        Assert.Equal(10_000m, product.AdministrationUnitsFor(20m));
+        Assert.Single(product.DeclaredConversions());
+        Assert.Throws<ArgumentException>(() => MedicationProduct.Create(
+            Guid.NewGuid(), "AMOX-B", "Amoxil", Guid.NewGuid(), 20m,
+            dispensingUnitOfMeasureId: tablet, administrationUnitOfMeasureId: milligram));
     }
 
     [Fact]

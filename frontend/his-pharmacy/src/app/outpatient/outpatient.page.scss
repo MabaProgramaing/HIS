@@ -1,0 +1,104 @@
+@use '../shared/pharmacy-page' as page;
+
+.outpatient {
+  @include page.shell;
+}
+
+.outpatient__header {
+  @include page.page-header;
+}
+
+.outpatient__subtitle {
+  @include page.page-subtitle;
+}
+
+.outpatient__header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+}
+
+.outpatient__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-3);
+}
+
+.outpatient__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  min-width: 16rem;
+  font-size: var(--gl-font-size-sm);
+}
+
+.outpatient__form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--gl-space-3);
+  padding-block: var(--gl-space-3);
+}
+
+.outpatient__option {
+  display: flex;
+  flex-direction: column;
+}
+
+.outpatient__meta {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-xs);
+}
+
+.outpatient__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+}
+
+// One prescription, with its supply facts and its refill history under it.
+.outpatient__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-3);
+  background: var(--gl-color-bg);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-lg);
+}
+
+.outpatient__card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+}
+
+.outpatient__tags {
+  display: flex;
+  gap: var(--gl-space-1);
+  flex-wrap: wrap;
+}
+
+.outpatient__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--gl-space-2);
+  margin: 0;
+
+  dt {
+    color: var(--gl-color-text-muted);
+    font-size: var(--gl-font-size-xs);
+  }
+
+  dd {
+    margin: 0;
+    font-size: var(--gl-font-size-sm);
+  }
+}
+
+.outpatient__card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-1);
+}

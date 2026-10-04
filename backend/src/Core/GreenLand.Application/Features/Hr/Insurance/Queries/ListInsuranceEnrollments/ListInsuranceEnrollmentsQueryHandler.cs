@@ -27,7 +27,7 @@ public sealed class ListInsuranceEnrollmentsQueryHandler(IApplicationDbContext d
             join e in dbContext.Employees.AsNoTracking() on en.EmployeeId equals e.Id
             join p in dbContext.InsurancePlans.AsNoTracking() on en.InsurancePlanId equals p.Id
             join pr in dbContext.InsuranceProviders.AsNoTracking() on p.InsuranceProviderId equals pr.Id
-            orderby en.CreatedAt descending
+            orderby en.CreatedAt descending, en.Id
             select new { en, e, p, pr };
 
         var totalCount = await joined.CountAsync(cancellationToken);

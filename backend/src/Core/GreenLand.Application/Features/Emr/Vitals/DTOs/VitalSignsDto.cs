@@ -21,4 +21,5 @@ public sealed record VitalSignsDto(
     Guid RecordedBy,
     IReadOnlyList<string> AbnormalFlags,
     Guid? ConsciousnessLevelItemId = null,
-    string? RecordedByName = null);
+    string? RecordedByName = null,
+    bool? IsOnSupplementalOxygen = null);

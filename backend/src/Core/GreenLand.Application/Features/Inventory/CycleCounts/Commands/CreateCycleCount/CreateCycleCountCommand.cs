@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 
 namespace GreenLand.Application.Features.Inventory.CycleCounts.Commands.CreateCycleCount;
 
@@ -14,9 +15,11 @@ public sealed record CreateCycleCountCommand(
     Guid WarehouseId,
     DateOnly ScheduledDate,
     string? Notes,
-    IReadOnlyList<Guid>? ItemIds) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    IReadOnlyList<Guid>? ItemIds) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:cycle-counts:write";
 
     public string EntityName => "CycleCount";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
 }

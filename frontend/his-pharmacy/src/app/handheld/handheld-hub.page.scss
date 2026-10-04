@@ -1,0 +1,44 @@
+// Three targets a thumb cannot miss: full width, one column, icon and title at a size read at
+// arm's length. The list is the whole page below the scan field.
+.hub {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+.hub__target {
+  display: grid;
+  grid-template-columns: 3rem 1fr;
+  grid-template-rows: auto auto;
+  column-gap: var(--gl-space-3);
+  align-items: center;
+  min-height: 4.5rem;
+  padding: var(--gl-space-3) var(--gl-space-4);
+  border-radius: var(--gl-radius-lg);
+  border: 1px solid var(--gl-color-border);
+  background: var(--gl-color-bg);
+  color: var(--gl-color-text);
+  text-decoration: none;
+  box-shadow: var(--gl-shadow-sm);
+
+  i {
+    grid-row: 1 / span 2;
+    font-size: 1.75rem;
+    color: var(--gl-color-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gl-color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.hub__target-title {
+  font-size: var(--gl-font-size-lg);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.hub__target-hint {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}

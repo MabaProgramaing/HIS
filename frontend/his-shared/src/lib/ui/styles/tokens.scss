@@ -1,15 +1,31 @@
-// GreenLand HIS design tokens -- imported once by each app's global styles.scss via
+// Al-Rahma HIS design tokens -- imported once by each app's global styles.scss via
 // `@use '@greenland/his-shared/tokens' as *;` (path wired per-app in angular.json stylePreprocessorOptions).
 
+// Field height and type size for every app's form controls; travels with the tokens it reads.
+@use 'fields';
+
 :root {
-  // Color -- GreenLand brand teal, matched to the PrimeNG preset's primary scale
+  // Color -- Al-Rahma (Mercy) brand blue, matched to the PrimeNG preset's primary scale
   // (see theme/greenland-preset.ts) so hand-rolled gl-* components and PrimeNG components
   // read as one family instead of two competing palettes.
-  --gl-color-primary: #0f766e;
-  --gl-color-primary-hover: #0b5c56;
-  --gl-color-primary-active: #094e49;
-  --gl-color-primary-light: #ccfbf1;
-  --gl-color-primary-lighter: #f0fdfa;
+  //
+  // The design's own blues are #76C0EC (sky) and #3B82B6 (mid). Neither carries text: white on
+  // #76C0EC measures 2.0:1 and #3B82B6 on white 4.15:1, both under the 4.5:1 tokens.spec.ts holds
+  // every text pair to. So primary -- which IS text, and sits under white button labels -- is the
+  // same hue one step deeper (5.39:1 both ways), and the sky blue lives on as --gl-color-accent,
+  // used only where nothing has to be read against it: rules, outlines, the logo, the body map,
+  // and pale chips that carry dark text.
+  --gl-color-primary: #2f6f9f;
+  --gl-color-primary-hover: #285f89;
+  --gl-color-primary-active: #214f72;
+  --gl-color-primary-light: #e4f2fb;
+  --gl-color-primary-lighter: #f2f9fd;
+  --gl-color-accent: #76c0ec;
+  --gl-color-accent-strong: #3b82b6;
+  --gl-color-accent-light: #e4f2fb;
+  --gl-color-accent-lighter: #e8f5fb;
+  // The welcome banner and the secondary card of the login hero: white text on it is 6.6:1.
+  --gl-color-brand-navy: #3b5b9a;
   --gl-color-danger: #b91c1c;
   --gl-color-danger-light: #fef2f2;
   --gl-color-warning: #b45309;
@@ -20,24 +36,27 @@
   --gl-color-info-light: #f0f9ff;
 
   --gl-color-bg: #ffffff;
-  --gl-color-canvas: #f6f8f8;
-  --gl-color-surface: #f8fafc;
-  --gl-color-surface-hover: #f1f5f4;
-  --gl-color-border: #e2e8e7;
-  --gl-color-border-strong: #cbd5d4;
-  --gl-color-text: #10201e;
-  --gl-color-text-muted: #5f6b6a;
-  --gl-color-text-subtle: #8a9594;
+  --gl-color-canvas: #eef2f7;
+  --gl-color-surface: #f7f9fc;
+  --gl-color-surface-hover: #eef3f9;
+  --gl-color-border: #e3e8ef;
+  --gl-color-border-strong: #cfd6df;
+  --gl-color-text: #1f2937;
+  --gl-color-text-muted: #5b6472;
+  // Subtle is still text (hints, placeholders, meta), so it is held to 4.5:1 like the rest -- see
+  // tokens.spec.ts, which fails the build if a pair drops below.
+  --gl-color-text-subtle: #636b78;
   --gl-color-text-on-primary: #ffffff;
 
-  // Dark, near-black surface used by the shell sidebar -- deliberately not theme-swapped, so the
-  // sidebar reads as a fixed "chrome" element the way most admin/SaaS shells do.
-  --gl-color-chrome-bg: #0d1b19;
-  --gl-color-chrome-text: #e8f3f1;
-  --gl-color-chrome-text-muted: #8fa39f;
-  --gl-color-chrome-border: #1a2e2b;
-  --gl-color-chrome-active: #14332f;
-  --gl-color-chrome-hover: #132420;
+  // The shell sidebar. The Al-Rahma design puts it on white with grey items and a pale-blue active
+  // row, so the "chrome" is light; the design's #757575 item grey is one notch darker here because
+  // it sits at 4.61:1 and the active row's tint would take it under.
+  --gl-color-chrome-bg: #ffffff;
+  --gl-color-chrome-text: #1f2937;
+  --gl-color-chrome-text-muted: #6b6b6b;
+  --gl-color-chrome-border: #eef1f5;
+  --gl-color-chrome-active: #f7f9fc;
+  --gl-color-chrome-hover: #f7f9fc;
 
   // Spacing scale (4px base)
   --gl-space-1: 0.25rem;
@@ -52,7 +71,10 @@
 
   // Typography -- Segoe UI Variable first (ships with Windows 11, renders best at clinical-UI
   // sizes); Segoe UI/Tahoma fallbacks render Arabic cleanly, -apple-system/Roboto cover the rest.
-  --gl-font-family: 'Segoe UI Variable Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Tahoma, sans-serif;
+  // Raleway is the Al-Rahma face (self-hosted through @fontsource, so an offline or on-premises
+  // deployment does not depend on a font CDN). It has no Arabic glyphs, so Arabic text falls
+  // through to Segoe UI / Tahoma, which render it cleanly.
+  --gl-font-family: 'Raleway Variable', 'Raleway', 'Segoe UI Variable Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Tahoma, sans-serif;
   // Identifiers -- lot numbers, serials, GTINs, EPCs, document codes -- are compared character by
   // character by eye; a proportional face makes 1 and l, 0 and O the same width and the wrong
   // batch plausible. Pages referenced this name before it existed and fell back to the browser face.
@@ -103,8 +125,8 @@
   --gl-shadow-card-hover: 0 2px 4px rgb(15 23 42 / 0.06), 0 8px 24px rgb(15 23 42 / 0.09);
 
   // Tinted canvas behind cards, and a soft primary wash for selected/hover fills.
-  --gl-color-canvas: #f4f6fa;
-  --gl-color-primary-soft: #f0fbfa;
+  --gl-color-canvas: #eef2f7;
+  --gl-color-primary-soft: #eef7fc;
 
   // ---- Status triads -------------------------------------------------------------------------
   //
@@ -113,8 +135,10 @@
   // "warning" ended up as #92400e on a badge and #b45309 on a KPI card -- two shades of the same
   // idea, differing only because they were typed on different days.
   //
-  // The -fg values are the existing --gl-color-* status colours, so nothing shifts tone here.
-  --gl-color-success-fg: #15803d;
+  // The -fg values are the existing --gl-color-* status colours, so nothing shifts tone here --
+  // except success, one step darker than --gl-color-success because #15803d on the chip tint
+  // measured 4.45:1, just under the 4.5:1 the contrast spec holds every pair to.
+  --gl-color-success-fg: #147036;
   --gl-color-success-bg: #def7ec;
   --gl-color-success-border: #a7e3c4;
 
@@ -145,11 +169,11 @@
   // ---- Focus ---------------------------------------------------------------------------------
   //
   // A single visible focus treatment. The inverse variant is for the dark chrome sidebar, where a
-  // teal ring on near-black fails contrast.
+  // brand-blue ring on the dark sidebar fails contrast.
   --gl-focus-ring-width: 2px;
   --gl-focus-ring-offset: 2px;
-  --gl-focus-ring-color: #0d9488;
-  --gl-focus-ring-color-inverse: #5eead4;
+  --gl-focus-ring-color: #2f6f9f;
+  --gl-focus-ring-color-inverse: #76c0ec;
 
   // ---- Table density -------------------------------------------------------------------------
   //
@@ -158,6 +182,41 @@
   // only way to change all of them without touching 60 files.
   --gl-table-cell-padding-y: 0.75rem;
   --gl-table-cell-padding-x: 0.75rem;
+  // The rest of what density means (HIS-070): card padding, control height, the gap between
+  // stacked blocks. PrimeNG reads the same three through the preset, so p-table / p-inputtext /
+  // p-button tighten with the gl-* components rather than staying comfortable beside them.
+  --gl-card-padding: var(--gl-space-6);
+  --gl-control-padding-y: 0.55rem;
+  --gl-stack-gap: var(--gl-space-6);
+
+  // ---- Form fields ---------------------------------------------------------------------------
+  //
+  // The Figma "Add-visitor" field, applied to every input, select, autocomplete, date picker and
+  // textarea in every app (PrimeNG through the preset's formField tokens, the rest in fields.scss):
+  // 40px tall, 5px corners, a 20% ink hairline on an 80% white fill, 12px Raleway, and a 14px
+  // medium label sitting 10px above. Two values deliberately differ from the frame: its placeholder
+  // ink (20% #1f2937, about 1.5:1) and its required-asterisk red (#eb4335, 3.6:1) both fail the
+  // 4.5:1 text contrast every other token here is held to, so they use text-subtle and danger.
+  --gl-field-height: 40px;
+  --gl-field-textarea-min-height: 95px;
+  --gl-field-radius: 5px;
+  --gl-field-padding-x: 0.75rem;
+  --gl-field-font-size: 0.75rem;
+  --gl-field-bg: rgb(255 255 255 / 0.8);
+  --gl-field-border: rgb(31 41 55 / 0.2);
+  --gl-field-border-hover: rgb(31 41 55 / 0.4);
+  --gl-field-placeholder: var(--gl-color-text-subtle);
+  --gl-field-label-size: 0.875rem;
+  --gl-field-label-weight: 500;
+  --gl-field-label-gap: 10px;
+
+  // ---- Print ---------------------------------------------------------------------------------
+  //
+  // Labels and receipts are ink on paper whatever the screen theme: these do not swap in dark
+  // mode, and they are the only place a print stylesheet may name black or white.
+  --gl-print-ink: #000000;
+  --gl-print-ink-muted: #333333;
+  --gl-print-paper: #ffffff;
 
   // ---- Layering ------------------------------------------------------------------------------
   //
@@ -174,20 +233,49 @@
 [data-density='compact'] {
   --gl-table-cell-padding-y: 0.375rem;
   --gl-table-cell-padding-x: 0.625rem;
+  --gl-card-padding: var(--gl-space-4);
+  --gl-control-padding-y: 0.375rem;
+  --gl-stack-gap: var(--gl-space-4);
+  --gl-field-height: 34px;
+  --gl-field-label-gap: 6px;
 }
 
 [data-theme='dark'] {
-  --gl-color-bg: #0f1e1c;
-  --gl-color-canvas: #0a1614;
-  --gl-color-surface: #142725;
-  --gl-color-surface-hover: #1a302d;
-  --gl-color-border: #234340;
-  --gl-color-border-strong: #2f524e;
-  --gl-color-text: #eef5f4;
-  --gl-color-text-muted: #9db3b0;
-  --gl-color-text-subtle: #728685;
-  --gl-color-primary-lighter: #12302c;
-  --gl-color-primary-soft: #10312e;
+  --gl-color-bg: #101a2b;
+  --gl-color-canvas: #0b1320;
+  --gl-color-surface: #16233a;
+  --gl-color-surface-hover: #1c2c47;
+  --gl-color-border: #243552;
+  --gl-color-border-strong: #2f4468;
+  --gl-color-text: #eef3fa;
+  --gl-color-text-muted: #a8b6cb;
+  --gl-color-text-subtle: #93a3bb;
+  // The brand blue is a button fill in light mode but doubles as link/label text; on a near-black
+  // surface #2f6f9f measures 3.2:1, so dark mode lifts primary to the sky accent (the 400 step of
+  // the same scale, which is what PrimeNG Aura does for its own dark primary) and inverts the text
+  // that sits on it.
+  --gl-color-primary: #76c0ec;
+  --gl-color-primary-hover: #9dd0f1;
+  --gl-color-primary-active: #c4e3f6;
+  --gl-color-text-on-primary: #0b1b2b;
+  --gl-color-primary-lighter: #12283d;
+  --gl-color-primary-soft: #12283d;
+  --gl-color-accent-light: #15314a;
+  --gl-color-accent-lighter: #12283d;
+
+  // The light field's white fill and ink hairline would glow on a dark card; dark mode keeps the
+  // same idea (a recessed fill, a faint edge) in the theme's own colours.
+  --gl-field-bg: var(--gl-color-bg);
+  --gl-field-border: rgb(238 243 250 / 0.18);
+  --gl-field-border-hover: rgb(238 243 250 / 0.34);
+
+  // The light sidebar would glare beside a dark canvas, so the chrome follows the theme here.
+  --gl-color-chrome-bg: #101a2b;
+  --gl-color-chrome-text: #eef3fa;
+  --gl-color-chrome-text-muted: #a8b6cb;
+  --gl-color-chrome-border: #1c2c47;
+  --gl-color-chrome-active: #16233a;
+  --gl-color-chrome-hover: #16233a;
 
   // Status triads invert: the light-theme tints are near-white and would glare. Foregrounds move to
   // the lighter end of each hue so text still passes contrast against the dark chip.
@@ -208,10 +296,10 @@
   --gl-color-info-border: #1e4485;
 
   // Neutral is the one triad that has to follow the theme rather than a hue: a slate chip on this
-  // green ground reads as a different application.
-  --gl-color-neutral-fg: #9db3b0;
-  --gl-color-neutral-bg: #142725;
-  --gl-color-neutral-border: #234340;
+  // blue-slate ground reads as a different application.
+  --gl-color-neutral-fg: #a8b6cb;
+  --gl-color-neutral-bg: #16233a;
+  --gl-color-neutral-border: #243552;
 
   // Shadows tuned for light backgrounds vanish on dark ones; deepen them so elevation still reads.
   --gl-shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 2px 8px rgb(0 0 0 / 0.32);
@@ -230,7 +318,7 @@
   // The "-light" tokens are pastel tints in light mode (badge/status-pill backgrounds paired
   // with their saturated "-color" text above). Left as-is they'd render as near-white boxes on a
   // dark surface, so dark mode gets its own darker, hue-matched tints for the same pairings.
-  --gl-color-primary-light: #123330;
+  --gl-color-primary-light: #15314a;
   --gl-color-danger-light: #3a1616;
   --gl-color-warning-light: #3a2a0e;
   --gl-color-success-light: #113321;

@@ -19,6 +19,11 @@ export interface AnatomicalFinding {
   findingTypeItemId: string | null;
   findingTypeName: string | null;
   description: string;
+  /** Pain at the site, 0-10 NRS; null when not scored. */
+  painScore: number | null;
+  swelling: boolean | null;
+  rangeOfMotionItemId: string | null;
+  rangeOfMotionName: string | null;
   clinicianNotes: string | null;
   severity: FindingSeverity;
   clinicalStatus: FindingClinicalStatus;
@@ -55,6 +60,11 @@ export interface RecordAnatomicalFindingRequest {
   code: string | null;
   codeDisplay: string | null;
   onsetDate: string | null;
+  /** 0-10 NRS. Optional: only injury-style findings are scored. */
+  painScore?: number | null;
+  swelling?: boolean | null;
+  /** A "range-of-motion" catalog entry. */
+  rangeOfMotionItemId?: string | null;
 }
 
 export const LATERALITY_OPTIONS: Laterality[] = ['NotApplicable', 'Left', 'Right', 'Bilateral'];

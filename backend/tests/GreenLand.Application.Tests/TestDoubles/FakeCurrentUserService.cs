@@ -14,6 +14,10 @@ public sealed class FakeCurrentUserService : ICurrentUserService
 
     public IReadOnlyCollection<string> Permissions => [];
 
+    /// <summary>Null by default, which is what a caller outside an HTTP request looks like (HIS-153);
+    /// a test exercising audit provenance sets it.</summary>
+    public string? IpAddress { get; set; }
+
     /// <summary>Tests that don't care about authorization leave this null, so <see cref="HasPermission"/>
     /// keeps its old "always succeeds" default; a test exercising a permission-gated code path (e.g. PII
     /// masking) sets this to scope the fake caller down to exactly the permissions it should hold.</summary>

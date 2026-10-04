@@ -116,10 +116,18 @@ public sealed class ApplyAttendanceAdjustmentWorkflowOutcomeHandler(
             return;
         }
 
-        var lastDecision = await dbContext.WorkflowApprovalDecisions.AsNoTracking()
+        // Ordered by DECIDED-AT, not by Id (HIS-188). Id is a UUIDv7 whose leading 48 bits are a
+        // millisecond timestamp, so ordering by it orders by creation time at millisecond resolution --
+        // and two decisions recorded in the same millisecond have no defined relative order at all.
+        // Harmless where the order renders a list; here it decides WHO the outcome is attributed to.
+        //
+        // Sorted in memory because SQLite cannot ORDER BY a DateTimeOffset (HIS-179 threw
+        // NotSupportedException on exactly that). The set is one instance's decisions, so the
+        // materialisation costs nothing -- the precedent is StockReservationFeature.cs:440.
+        var lastDecision = (await dbContext.WorkflowApprovalDecisions.AsNoTracking()
             .Where(d => d.WorkflowInstanceId == domainEvent.WorkflowInstanceId)
-            .OrderByDescending(d => d.Id)
-            .FirstOrDefaultAsync(cancellationToken);
+            .ToListAsync(cancellationToken))
+            .MaxBy(d => d.DecidedAt);
 
         var approverEmployeeId = lastDecision is null
             ? null

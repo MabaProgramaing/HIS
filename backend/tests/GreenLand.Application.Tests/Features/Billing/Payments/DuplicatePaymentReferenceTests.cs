@@ -1,3 +1,4 @@
+using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Billing.CustomerPayments.Commands.CancelCustomerPayment;
 using GreenLand.Application.Features.Billing.CustomerPayments.Commands.RecordCustomerAdvance;
 using GreenLand.Application.Features.Billing.CustomerPayments.Commands.RecordCustomerPayment;
@@ -265,6 +266,6 @@ public class DuplicatePaymentReferenceTests : IDisposable
             (await _fixture.DbContext.JournalEntries.AsNoTracking().FirstAsync()).Id, paymentReference: "wire 0042");
         _fixture.DbContext.CustomerPayments.Add(racer);
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => _fixture.DbContext.SaveChangesAsync());
+        await Assert.ThrowsAsync<UniqueConstraintViolationException>(() => _fixture.DbContext.SaveChangesAsync());
     }
 }

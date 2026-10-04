@@ -5,10 +5,10 @@
 @mixin field-label {
   display: flex;
   flex-direction: column;
-  gap: var(--gl-space-1);
+  gap: var(--gl-field-label-gap);
   font-family: var(--gl-font-family);
-  font-size: var(--gl-font-size-sm);
-  font-weight: 600;
+  font-size: var(--gl-field-label-size);
+  font-weight: var(--gl-field-label-weight);
   color: var(--gl-color-text);
 }
 
@@ -21,12 +21,14 @@
 }
 
 @mixin select-control {
-  font-size: var(--gl-font-size-base);
+  box-sizing: border-box;
+  min-height: var(--gl-field-height);
+  font-size: var(--gl-field-font-size);
   font-family: inherit;
-  padding: var(--gl-space-2) var(--gl-space-3);
-  border: 1px solid var(--gl-color-border);
-  border-radius: var(--gl-radius);
-  background: var(--gl-color-bg);
+  padding: var(--gl-control-padding-y) var(--gl-field-padding-x);
+  border: 1px solid var(--gl-field-border);
+  border-radius: var(--gl-field-radius);
+  background: var(--gl-field-bg);
   color: var(--gl-color-text);
   cursor: pointer;
   transition:
@@ -34,7 +36,7 @@
     box-shadow 0.15s ease;
 
   &:hover:not(:disabled) {
-    border-color: var(--gl-color-text-muted);
+    border-color: var(--gl-field-border-hover);
   }
 
   &:focus {

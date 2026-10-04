@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import {
   DeclareShortageRequest,
   MedicationShortage,
+  ProjectedShortage,
   ShortageBoardRow,
   UpdateShortageRequest,
 } from './shortage.models';
@@ -36,5 +37,20 @@ export class ShortageService {
 
   resolve(id: string, endDate: string): Observable<void> {
     return this.apiClient.put<void>(`/pharmacy/shortages/${id}/resolve`, { endDate });
+  }
+
+  /**
+   * `GET /pharmacy/shortages/projection` — what will bite and when: on-hand and what is still coming,
+   * against open demand and the measured rate of use, sorted by time-to-shortage.
+   *
+   * <b>`pharmacyLocationId` is required here, unlike the board.</b> A projection is a reading of one
+   * store's shelves against one store's demand; there is no meaningful "all locations" answer, and the
+   * endpoint's signature says so by taking a non-nullable id.
+   */
+  projection(pharmacyLocationId: string, horizonDays = 0): Observable<ProjectedShortage> {
+    return this.apiClient.get<ProjectedShortage>('/pharmacy/shortages/projection', {
+      pharmacyLocationId,
+      horizonDays,
+    });
   }
 }

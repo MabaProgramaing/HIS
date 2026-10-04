@@ -23,6 +23,7 @@ public sealed class ListDisciplinaryActionsQueryHandler(IApplicationDbContext db
                 a.SuspensionEndDate,
                 a.Status.ToString(),
                 a.HrApprovedBy,
+                a.HrApprovedByUserId,
                 a.HrApprovedAt,
                 a.HrRejectionReason,
                 a.IssuedAt,
@@ -32,6 +33,8 @@ public sealed class ListDisciplinaryActionsQueryHandler(IApplicationDbContext db
                 a.AppealNotes,
                 a.AppealResolvedAt,
                 a.AcknowledgedBy,
+                a.AcknowledgedByEmployeeId,
+                a.AcknowledgementRecordedByUserId,
                 a.AcknowledgedAt,
                 a.CreatedAt))
             .ToListAsync(cancellationToken);

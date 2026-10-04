@@ -21,6 +21,14 @@ public class DistributionFlowTests : IDisposable
     private readonly Guid _mainWarehouseId;
     private readonly Guid _wardWarehouseId;
 
+    // Relative to today rather than typed in. Every lot here only has to expire in a known order
+    // and still be usable; written as literals, the near one (2026-10-01) quietly became an expired
+    // lot on 2026-10-02 -- which the pick suggestion correctly skips -- and three tests started
+    // failing on a morning nobody had changed anything. FakeDateTimeProvider follows the real
+    // clock, so there is no frozen "now" for a literal to sit beside.
+    private static readonly DateOnly SoonExpiry = DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(1);
+    private static readonly DateOnly LaterExpiry = DateOnly.FromDateTime(DateTime.UtcNow).AddYears(1);
+
     private static readonly Guid PickerId = Guid.NewGuid();
     private static readonly Guid ReceiverId = Guid.NewGuid();
 
@@ -181,8 +189,8 @@ public class DistributionFlowTests : IDisposable
     [Fact]
     public async Task PickSuggestion_ProposesTheNearestExpiryLot()
     {
-        var soonLot = StockLot.Create(_itemId, "LOT-SOON", new DateOnly(2026, 10, 1));
-        var laterLot = StockLot.Create(_itemId, "LOT-LATER", new DateOnly(2027, 10, 1));
+        var soonLot = StockLot.Create(_itemId, "LOT-SOON", SoonExpiry);
+        var laterLot = StockLot.Create(_itemId, "LOT-LATER", LaterExpiry);
 
         _fixture.DbContext.StockLots.Add(soonLot);
         _fixture.DbContext.StockLots.Add(laterLot);
@@ -205,8 +213,8 @@ public class DistributionFlowTests : IDisposable
     [Fact]
     public async Task ConfirmPick_WithADifferentLotAndNoReason_IsRejected()
     {
-        var suggested = StockLot.Create(_itemId, "LOT-A", new DateOnly(2026, 10, 1));
-        var other = StockLot.Create(_itemId, "LOT-B", new DateOnly(2027, 10, 1));
+        var suggested = StockLot.Create(_itemId, "LOT-A", SoonExpiry);
+        var other = StockLot.Create(_itemId, "LOT-B", LaterExpiry);
 
         _fixture.DbContext.StockLots.Add(suggested);
         _fixture.DbContext.StockLots.Add(other);
@@ -232,8 +240,8 @@ public class DistributionFlowTests : IDisposable
     [Fact]
     public async Task Issue_PostsTheLotThePickerActuallyTook()
     {
-        var suggested = StockLot.Create(_itemId, "LOT-A", new DateOnly(2026, 10, 1));
-        var taken = StockLot.Create(_itemId, "LOT-B", new DateOnly(2027, 10, 1));
+        var suggested = StockLot.Create(_itemId, "LOT-A", SoonExpiry);
+        var taken = StockLot.Create(_itemId, "LOT-B", LaterExpiry);
 
         _fixture.DbContext.StockLots.Add(suggested);
         _fixture.DbContext.StockLots.Add(taken);
@@ -444,8 +452,8 @@ public class DistributionFlowTests : IDisposable
     [Fact]
     public async Task ConfirmPick_OverrideWithoutThePermission_IsRejected()
     {
-        var suggested = StockLot.Create(_itemId, "LOT-A", new DateOnly(2026, 10, 1));
-        var other = StockLot.Create(_itemId, "LOT-B", new DateOnly(2027, 10, 1));
+        var suggested = StockLot.Create(_itemId, "LOT-A", SoonExpiry);
+        var other = StockLot.Create(_itemId, "LOT-B", LaterExpiry);
 
         _fixture.DbContext.StockLots.Add(suggested);
         _fixture.DbContext.StockLots.Add(other);
@@ -481,7 +489,7 @@ public class DistributionFlowTests : IDisposable
     [Fact]
     public async Task ConfirmPick_OfAnExpiredLot_IsRejectedEvenWhenNamedDirectly()
     {
-        var good = StockLot.Create(_itemId, "LOT-GOOD", new DateOnly(2027, 10, 1));
+        var good = StockLot.Create(_itemId, "LOT-GOOD", LaterExpiry);
         var expired = StockLot.Create(_itemId, "LOT-EXPIRED", new DateOnly(2020, 1, 1));
 
         _fixture.DbContext.StockLots.Add(good);
@@ -512,8 +520,8 @@ public class DistributionFlowTests : IDisposable
     [Fact]
     public async Task ConfirmPick_OfARecalledLot_IsRejected()
     {
-        var good = StockLot.Create(_itemId, "LOT-GOOD", new DateOnly(2027, 10, 1));
-        var recalled = StockLot.Create(_itemId, "LOT-RECALLED", new DateOnly(2027, 10, 1));
+        var good = StockLot.Create(_itemId, "LOT-GOOD", LaterExpiry);
+        var recalled = StockLot.Create(_itemId, "LOT-RECALLED", LaterExpiry);
         recalled.BlockForRecall();
 
         _fixture.DbContext.StockLots.Add(good);

@@ -1,0 +1,186 @@
+<section class="pf-card">
+  <header class="pf-card__head">
+    <span class="pf-badge" aria-hidden="true"
+      ><i class="pi pi-user-plus"></i
+    ></span>
+    <h2 class="pf-card__title pf-card__title--lg">
+      {{ 'emr.s.currentInjuryBodyMap' | translate }}
+      @if (current(); as f) {
+        <small>
+          @if (sideKey(f); as side) {
+            {{ side | translate }}
+          }
+          {{ f.anatomicalStructureName }}
+          <span class="inj-dot" aria-hidden="true"></span>
+          {{ f.findingTypeName || f.findingType }}
+        </small>
+      }
+    </h2>
+    <span class="pf-card__end">
+      <button
+        type="button"
+        class="pf-link pf-link--lg"
+        (click)="openTab.emit('anatomicalMap')"
+      >
+        {{ 'emr.s.viewDetails' | translate }}
+        <i class="pi pi-arrow-right" aria-hidden="true"></i>
+      </button>
+    </span>
+  </header>
+
+  @if (findings().length > 1) {
+    <div
+      class="inj-picks"
+      role="group"
+      [attr.aria-label]="'emr.s.activeFindings' | translate"
+    >
+      @for (f of findings(); track f.id) {
+        <button
+          type="button"
+          class="inj-pick"
+          [class.inj-pick--active]="f.id === currentId()"
+          [attr.aria-pressed]="f.id === currentId()"
+          (click)="select(f.id)"
+        >
+          @if (sideKey(f); as side) {
+            {{ side | translate }}
+          }
+          {{ f.anatomicalStructureName }}
+        </button>
+      }
+    </div>
+  }
+
+  @if (loading()) {
+    <p class="pf-empty">…</p>
+  } @else if (current(); as f) {
+    <div class="inj">
+      <div class="inj-figure">
+        <div class="inj-figure__body">
+          <img
+            src="/brand/body-silhouette.png"
+            alt=""
+            width="143"
+            height="364"
+          />
+          @for (point of markers(); track $index) {
+            <span
+              class="inj-marker"
+              [style.left.%]="point.x"
+              [style.top.%]="point.y"
+              aria-hidden="true"
+            >
+              @if ($first) {
+                <span class="inj-marker__label"
+                  ><i class="pi pi-arrow-right" aria-hidden="true"></i
+                  >{{ 'emr.s.selectedArea' | translate }}</span
+                >
+              }
+            </span>
+          }
+        </div>
+        <div
+          class="inj-views"
+          role="group"
+          [attr.aria-label]="'emr.s.bodyMapView' | translate"
+        >
+          <button
+            type="button"
+            class="inj-view"
+            [class.inj-view--active]="view() === 'front'"
+            [attr.aria-pressed]="view() === 'front'"
+            (click)="setView('front')"
+          >
+            {{ 'emr.s.front' | translate }}
+          </button>
+          <button
+            type="button"
+            class="inj-view"
+            [class.inj-view--active]="view() === 'back'"
+            [attr.aria-pressed]="view() === 'back'"
+            (click)="setView('back')"
+          >
+            {{ 'emr.s.back' | translate }}
+          </button>
+        </div>
+      </div>
+
+      <div class="inj-details">
+        <p class="inj-site">
+          @if (sideLetter(); as letter) {
+            <span class="inj-site__badge" aria-hidden="true">{{ letter }}</span>
+          }
+          @if (sideKey(f); as side) {
+            {{ side | translate }}
+          }
+          {{ f.anatomicalStructureName }}
+        </p>
+
+        <dl class="inj-facts">
+          <div>
+            <dt>{{ 'emr.s.injuryType' | translate }}</dt>
+            <dd class="inj-facts__strong">
+              {{ f.findingTypeName || f.findingType }}
+            </dd>
+          </div>
+          <div>
+            <dt>{{ 'emr.s.painLevel' | translate }}</dt>
+            <dd class="inj-pain">
+              @if (f.painScore !== null) {
+                <span class="inj-facts__accent">{{ f.painScore }}/10</span>
+                <span
+                  class="inj-pain__bar"
+                  role="meter"
+                  aria-valuemin="0"
+                  aria-valuemax="10"
+                  [attr.aria-valuenow]="f.painScore"
+                >
+                  <span [style.width.%]="painPercent()"></span>
+                </span>
+              } @else {
+                —
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>{{ 'emr.s.swelling' | translate }}</dt>
+            <dd>
+              @if (f.swelling === true) {
+                <span class="pf-pill pf-pill--danger">{{
+                  'emr.s.yes' | translate
+                }}</span>
+              } @else if (f.swelling === false) {
+                <span class="pf-pill pf-pill--success">{{
+                  'emr.s.no' | translate
+                }}</span>
+              } @else {
+                —
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>{{ 'emr.s.rangeOfMotion' | translate }}</dt>
+            <dd>
+              @if (f.rangeOfMotionName) {
+                <span class="pf-pill pf-pill--warning">{{
+                  f.rangeOfMotionName
+                }}</span>
+              } @else {
+                —
+              }
+            </dd>
+          </div>
+        </dl>
+
+        @if (f.description) {
+          <h3 class="inj-desc__title">
+            {{ 'emr.s.injuryDescription' | translate }}
+          </h3>
+          <p class="inj-desc">{{ f.description }}</p>
+        }
+      </div>
+    </div>
+  } @else {
+    <p class="pf-empty">{{ 'emr.s.noActiveFindings' | translate }}</p>
+  }
+</section>

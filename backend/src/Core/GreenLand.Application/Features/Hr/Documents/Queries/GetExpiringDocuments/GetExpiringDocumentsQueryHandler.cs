@@ -20,7 +20,7 @@ public sealed class GetExpiringDocumentsQueryHandler(IApplicationDbContext dbCon
         var joined =
             from d in query
             join e in dbContext.Employees.AsNoTracking() on d.EmployeeId equals e.Id
-            orderby d.ExpiryDate
+            orderby d.ExpiryDate, d.Id
             select new { d, e };
 
         var totalCount = await joined.CountAsync(cancellationToken);

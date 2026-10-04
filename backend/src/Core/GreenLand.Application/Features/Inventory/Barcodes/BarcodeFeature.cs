@@ -309,6 +309,8 @@ public sealed record DeactivateItemBarcodeCommand(Guid Id) : ICommand<Result>, I
     public string PermissionCode => "inventory:barcodes:write";
 
     public string EntityName => "ItemBarcode";
+
+    public string? EntityId => Id.ToString();
 }
 
 /// <summary>
@@ -424,6 +426,8 @@ public sealed record SetDefaultLabelTemplateCommand(Guid Id) : ICommand<Result>,
     public string PermissionCode => "inventory:labels:write";
 
     public string EntityName => "LabelTemplate";
+
+    public string? EntityId => Id.ToString();
 }
 
 /// <summary>

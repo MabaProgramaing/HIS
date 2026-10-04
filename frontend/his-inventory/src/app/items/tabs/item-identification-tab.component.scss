@@ -1,0 +1,57 @@
+.item-identification-tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-5);
+}
+
+.item-identification-tab__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+}
+
+.item-identification-tab__control {
+  width: 100%;
+  max-width: 28rem;
+}
+
+.item-identification-tab__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+}
+
+.item-identification-tab__panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-3);
+  flex-wrap: wrap;
+}
+
+.item-identification-tab__panel-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+}
+
+.item-identification-tab__row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--gl-space-2);
+}
+
+.item-identification-tab__empty,
+.item-identification-tab__hint {
+  color: var(--gl-color-text-muted);
+  margin: 0;
+}
+
+// The drawer's fields stack; the scan field is first so the caret lands on it when it opens and a
+// wedge can fire straight away.
+.item-identification-tab__drawer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+}

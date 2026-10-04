@@ -29,6 +29,12 @@ public sealed class FollowUpsController(ISender sender) : ControllerBase
     public async Task<IActionResult> Cancel(Guid id, CancellationToken cancellationToken)
         => (await sender.Send(new CancelFollowUpCommand(id), cancellationToken)).ToActionResult(this);
 
+    /// <summary>Follow-ups due in a date window across patients (the EMR calendar); optionally one provider's.</summary>
+    [HttpGet("calendar")]
+    public async Task<IActionResult> Calendar(
+        [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] Guid? responsibleProviderId, CancellationToken cancellationToken)
+        => (await sender.Send(new ListFollowUpCalendarQuery(from, to, responsibleProviderId), cancellationToken)).ToActionResult(this);
+
     [HttpGet("patient/{patientId:guid}")]
     public async Task<IActionResult> ListForPatient(Guid patientId, CancellationToken cancellationToken)
         => (await sender.Send(new ListFollowUpsForPatientQuery(patientId), cancellationToken)).ToActionResult(this);

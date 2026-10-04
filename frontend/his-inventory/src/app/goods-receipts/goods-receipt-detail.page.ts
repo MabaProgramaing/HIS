@@ -23,6 +23,7 @@ import {
   ReceiptDiscrepancyResolution,
 } from '../purchase-orders/goods-receipt.models';
 import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
+import { PharmaceuticalAcceptanceService, ReceiptPharmaceuticalAcceptance } from './pharmaceutical-acceptance.service';
 
 type TagSeverity = 'success' | 'info' | 'warn' | 'danger' | 'secondary';
 
@@ -157,6 +158,12 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
                   <span class="inventory-tab-count">{{ receipt.discrepancies.length }}</span>
                 }
               </p-tab>
+              <p-tab value="pharmaceutical-acceptance">
+                {{ 'goodsReceipts.detail.pharmaceuticalAcceptance' | translate }}
+                @if (pendingAcceptanceCount() > 0) {
+                  <p-tag severity="warn" [value]="pendingAcceptanceCount().toString()" />
+                }
+              </p-tab>
               <p-tab value="condition">{{ 'goodsReceipts.detail.conditionHeader' | translate }}</p-tab>
             </p-tablist>
 
@@ -247,6 +254,54 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
                 }
               </p-tabpanel>
 
+              <p-tabpanel value="pharmaceutical-acceptance">
+                @if (acceptances().length === 0) {
+                  <div class="inventory-empty">
+                    <p class="inventory-empty__title">{{ 'goodsReceipts.detail.noPharmaceuticalAcceptance' | translate }}</p>
+                  </div>
+                } @else {
+                  <p-table [value]="acceptances()" dataKey="id" styleClass="inventory-table">
+                    <ng-template #header>
+                      <tr>
+                        <th>{{ 'common.item' | translate }}</th>
+                        <th>{{ 'goodsReceipts.form.lotNumber' | translate }}</th>
+                        <th class="inventory-numeric">{{ 'common.quantity' | translate }}</th>
+                        <th>{{ 'common.status' | translate }}</th>
+                        <th>{{ 'goodsReceipts.detail.decidedBy' | translate }}</th>
+                      </tr>
+                    </ng-template>
+                    <ng-template #body let-acceptance>
+                      <tr>
+                        <td>
+                          {{ acceptance.medicationGenericName }}
+                          <div class="goods-receipt-detail__resolution-note">{{ acceptance.itemCode }}</div>
+                        </td>
+                        <td>{{ acceptance.lotNumber || '&mdash;' }}</td>
+                        <td class="inventory-numeric">{{ acceptance.receivedQuantity | number: '1.0-4' }}</td>
+                        <td>
+                          <p-tag
+                            [severity]="acceptance.outcome === 'Accepted' ? 'success' : acceptance.outcome === 'Rejected' ? 'danger' : 'warn'"
+                            [value]="'goodsReceipts.pharmaceuticalAcceptance.' + acceptance.outcome | translate"
+                          />
+                          @if (acceptance.rejectionReasonName) {
+                            <div class="goods-receipt-detail__resolution-note">{{ acceptance.rejectionReasonName }}</div>
+                          }
+                        </td>
+                        <td>
+                          {{ acceptance.decidedByName || '&mdash;' }}
+                          @if (acceptance.decidedAt) {
+                            <div class="goods-receipt-detail__resolution-note">{{ acceptance.decidedAt | date: 'short' }}</div>
+                          }
+                        </td>
+                      </tr>
+                    </ng-template>
+                  </p-table>
+                  <p class="goods-receipt-detail__resolution-note">
+                    {{ 'goodsReceipts.detail.pharmaceuticalAcceptanceHint' | translate }}
+                  </p>
+                }
+              </p-tabpanel>
+
               <p-tabpanel value="condition">
                 <dl class="inventory-facts inventory-facts--stacked">
                   <div class="inventory-facts__item">
@@ -334,6 +389,7 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
 })
 export class GoodsReceiptDetailPage {
   private readonly goodsReceiptService = inject(GoodsReceiptService);
+  private readonly acceptanceService = inject(PharmaceuticalAcceptanceService);
   private readonly route = inject(ActivatedRoute);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
@@ -342,6 +398,11 @@ export class GoodsReceiptDetailPage {
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly receipt = signal<GoodsReceipt | null>(null);
+
+  /** What the pharmacy has yet to accept on this receipt (HIS-077); read-only here. */
+  protected readonly acceptances = signal<ReceiptPharmaceuticalAcceptance[]>([]);
+
+  protected readonly pendingAcceptanceCount = computed(() => this.acceptances().filter((a) => a.outcome === 'Pending').length);
   protected readonly loading = signal(true);
   protected readonly voiding = signal(false);
   protected readonly resolving = signal(false);
@@ -467,6 +528,12 @@ export class GoodsReceiptDetailPage {
       next: (receipt) => {
         this.receipt.set(receipt);
         this.loading.set(false);
+
+        // Advisory: a receipt still reads correctly if the pharmacy module cannot be reached.
+        this.acceptanceService.forReceipt(id).subscribe({
+          next: (rows) => this.acceptances.set(rows),
+          error: () => this.acceptances.set([]),
+        });
       },
       error: () => {
         this.toastService.error(this.translate.instant('goodsReceipts.detail.loadError'));

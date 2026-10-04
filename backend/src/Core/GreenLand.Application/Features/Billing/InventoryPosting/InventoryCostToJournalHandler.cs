@@ -35,12 +35,34 @@ namespace GreenLand.Application.Features.Billing.InventoryPosting;
 /// <b>When it deliberately does nothing.</b> If finance has not mapped the accounts, or the movement
 /// falls in no open fiscal period, this logs and returns rather than throwing. A stock movement must
 /// never fail because bookkeeping is unconfigured — the inventory ledger is the source of truth, and
-/// finance catching up afterwards is a reconciliation, not a lost transaction. (Catching up is
-/// manual for now: nothing re-delivers a skipped event once accounts are mapped or a period opens.)
+/// finance catching up afterwards is a reconciliation, not a lost transaction.
 ///
-/// <b>Posting.</b> Entries are booked through <see cref="PostSystemJournalEntryCommand"/>, which posts
-/// them and does not require billing rights of the caller. A hand-keyed Draft here would be absent from
-/// every report, and would be refused outright for the storekeeper whose receipt triggered it.
+/// <para>
+/// <b>That last sentence was true about the intent and false about the mechanism, until HIS-156.</b>
+/// Returning normally is a successful handle, so the dispatcher marks the outbox row
+/// <c>Published</c> — and it selects only <c>Pending</c> or <c>Failed</c>. <b>The movement never came
+/// back, so there was nothing for finance to catch up with.</b> The same was true of the rejected-posting
+/// branch below, whose comment promised it would "come back on the next dispatcher sweep"; it would not.
+/// </para>
+///
+/// <para>
+/// <b>And until HIS-182 it reached finance only for an administrator.</b> This handler sent the
+/// permission-gated <c>CreateJournalEntryCommand</c>, and the in-process publisher runs it inside the
+/// triggering request's scope — so the posting was authorized as the person who moved the stock. <b>No
+/// seeded role holds any <c>billing:</c> permission</b>, so every costed movement raised by a storekeeper,
+/// a receiving inspector or an inventory controller was refused at the ledger door and logged as a rejected
+/// posting. It now sends <see cref="PostSystemJournalEntryCommand"/>, which carries no permission because
+/// no person initiates it; the finance endpoint keeps its own. That command also <b>posts</b> the entry: a
+/// Draft here would be absent from every report, which counts Posted entries only.
+/// </para>
+///
+/// <para>
+/// <b>What fixes it is not a new record but a reference.</b> Each successful posting now stamps
+/// <c>SourceType</c>/<c>SourceId</c> — columns <c>JournalEntry</c> already had and nothing passed — so
+/// the set of un-journalled movements is <b>derived</b> by
+/// <c>ListUnpostedInventoryMovementsQuery</c> rather than recorded a second time. See that query for why
+/// the derived shape was chosen over a pending-posting row.
+/// </para>
 /// </summary>
 public sealed class InventoryCostToJournalHandler(
     IApplicationDbContext dbContext,
@@ -53,8 +75,6 @@ public sealed class InventoryCostToJournalHandler(
     public const string InboxSource = "inventory";
 
     private const string Source = InboxSource;
-
-    private const string SourceType = "InventoryCostEvent";
 
     public async Task Handle(IntegrationEventNotification notification, CancellationToken cancellationToken)
     {
@@ -122,7 +142,23 @@ public sealed class InventoryCostToJournalHandler(
         var currencyCode = movement.CurrencyCode ?? await dbContext.Currencies.AsNoTracking()
             .Where(c => c.IsBaseCurrency)
             .Select(c => c.Code)
-            .FirstOrDefaultAsync(cancellationToken) ?? "USD";
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (currencyCode is null)
+        {
+            // HIS-182: this line used to end "?? \"USD\"", which is exactly the hardcoded code the comment
+            // above rejects. It was dead as well as self-contradictory -- the fallback fires only when no
+            // base currency is configured, and JournalEntryBuilder refuses that state
+            // twice over (JournalEntry.InvalidCurrency if USD is not in the chart, JournalEntry.NoBaseCurrency
+            // for the condition itself). Refusing here instead, with the same named reason its six sibling
+            // handlers use, because "finance has not set up the chart of currencies yet" is a configuration
+            // gap to report, not a currency to invent.
+            logger.LogInformation(
+                "No base currency is configured yet; inventory event {EventId} was not journalled.",
+                message.EventId);
+
+            return;
+        }
 
         var description = $"Inventory {Describe(movement)}: item {movement.ItemId}";
 
@@ -137,7 +173,7 @@ public sealed class InventoryCostToJournalHandler(
                 period.Id,
                 entryDate,
                 description,
-                SourceType,
+                InventoryPostingSource.SourceType,
                 message.EventId,
                 [
                     new CreateJournalEntryLineInput(
@@ -147,15 +183,34 @@ public sealed class InventoryCostToJournalHandler(
                 ]),
             cancellationToken);
 
+        // Already posted, so this is a re-drive of an event whose entry committed and whose inbox row did
+        // not (HIS-223). The two saves are separate by necessity -- see MarkDoneAsync below -- so a crash,
+        // kill or cancellation between them is a state the system has to be able to leave, and the only way
+        // out is to recognise the posting that is already there and finish the marking.
+        //
+        // This MUST come before the failure path below. That path deliberately does not mark, so a genuine
+        // rejection stays re-drivable; a duplicate taking it would be re-driven forever, refused forever,
+        // and never marked.
+        if (result.IsFailure && result.FirstError.Code == JournalEntryBuilder.DuplicateSourceReferenceErrorCode)
+        {
+            logger.LogInformation(
+                "Inventory event {EventId} was already journalled; marking it processed rather than posting again.",
+                message.EventId);
+
+            await MarkDoneAsync(messageId, message.EventType, cancellationToken);
+            return;
+        }
+
         if (result.IsFailure)
         {
             logger.LogWarning(
                 "Journal entry for inventory event {EventId} was rejected: {Error}",
                 message.EventId, result.FirstError.Message);
 
-            // Deliberately left unmarked so a rejected posting can be replayed once its cause is fixed.
-            // Nothing replays it automatically today: OutboxDispatcher only re-sweeps Pending/Failed
-            // rows and this event's row is already Published, so it stays unposted until one is built.
+            // Deliberately not marked processed, so a re-drive can run it again. Note this does NOT
+            // come back by itself: the outbox row is already Published and the dispatcher selects only
+            // Pending or Failed (HIS-156). It is visible through ListUnpostedInventoryMovementsQuery and
+            // is re-driven explicitly.
             return;
         }
 

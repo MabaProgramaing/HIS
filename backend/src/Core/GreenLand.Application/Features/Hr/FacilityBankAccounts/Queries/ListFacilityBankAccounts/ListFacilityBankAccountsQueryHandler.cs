@@ -23,7 +23,7 @@ public sealed class ListFacilityBankAccountsQueryHandler(IApplicationDbContext d
         // ORDER BY that references a constructed record's property (see CostCenter's own precedent).
         var joined = query
             .Join(dbContext.Facilities.AsNoTracking(), a => a.FacilityId, f => f.Id, (a, f) => new { Account = a, FacilityName = f.Name })
-            .OrderBy(x => x.FacilityName).ThenBy(x => x.Account.BankName);
+            .OrderBy(x => x.FacilityName).ThenBy(x => x.Account.BankName).ThenBy(x => x.Account.Id);
 
         var totalCount = await joined.CountAsync(cancellationToken);
 

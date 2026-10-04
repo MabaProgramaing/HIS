@@ -25,6 +25,18 @@ public sealed class AuditEvent
 
     public string? IpAddress { get; private init; }
 
+    /// <summary>
+    /// The session the actor was working in — <c>RefreshToken.FamilyId</c>, carried as the JWT's
+    /// <c>sid</c> claim (HIS-153).
+    ///
+    /// <para>
+    /// Distinct from <see cref="ActorUserId"/> and worth its own column: an investigation asking
+    /// "was this one person working, or someone using their token from somewhere else" cannot be
+    /// answered by the user id, and revoking a session is the action that follows the answer.
+    /// </para>
+    /// </summary>
+    public Guid? SessionId { get; private init; }
+
     public string? Metadata { get; private init; }
 
     public Guid? PatientId { get; private init; }
@@ -50,7 +62,8 @@ public sealed class AuditEvent
         Guid? patientId = null,
         string? entityType = null,
         Guid? entityId = null,
-        string? facility = null)
+        string? facility = null,
+        Guid? sessionId = null)
     {
         if (string.IsNullOrWhiteSpace(eventType))
             throw new ArgumentException("Event type is required.", nameof(eventType));
@@ -72,6 +85,7 @@ public sealed class AuditEvent
             EntityType = entityType,
             EntityId = entityId,
             Facility = facility,
+            SessionId = sessionId,
         };
     }
 }

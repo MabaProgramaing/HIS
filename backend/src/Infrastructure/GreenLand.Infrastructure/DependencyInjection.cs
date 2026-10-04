@@ -45,6 +45,13 @@ public static class DependencyInjection
         services.AddScoped<IDocumentTextExtractor, DocumentTextExtractor>();
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
 
+        // The HTTP pharmacy device adapter (HIS-115). Registered against the same
+        // IPharmacyDeviceAdapter set the dispatcher resolves by transport.
+        services.AddHttpClient<HttpPharmacyDeviceAdapter>();
+        services.AddScoped<
+            GreenLand.Application.Features.Pharmacy.Devices.IPharmacyDeviceAdapter>(
+                sp => sp.GetRequiredService<HttpPharmacyDeviceAdapter>());
+
         services.AddHttpClient<IHrInsightsAiService, OpenAiHrInsightsService>(client =>
         {
             client.BaseAddress = new Uri("https://api.openai.com/v1/");

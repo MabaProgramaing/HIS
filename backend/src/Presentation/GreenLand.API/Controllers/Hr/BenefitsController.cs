@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.Benefits.Commands.CancelBenefitEnrollment;
 using GreenLand.Application.Features.Hr.Benefits.Commands.CreateBenefitPlan;
 using GreenLand.Application.Features.Hr.Benefits.Commands.EnrollBenefit;
@@ -37,6 +38,7 @@ public sealed class BenefitsController(ISender sender) : ControllerBase
     }
 
     [HttpPost("plans")]
+    [Idempotent]
     public async Task<IActionResult> CreatePlan(CreateBenefitPlanCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);
@@ -77,6 +79,7 @@ public sealed class BenefitsController(ISender sender) : ControllerBase
     }
 
     [HttpPost("enrollments")]
+    [Idempotent]
     public async Task<IActionResult> Enroll(EnrollBenefitCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

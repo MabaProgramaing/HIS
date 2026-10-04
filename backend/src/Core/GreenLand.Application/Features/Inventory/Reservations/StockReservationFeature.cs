@@ -95,11 +95,13 @@ public sealed record CreateStockReservationCommand(
     Guid? StockLotId = null,
     Guid? LocationId = null,
     DateTimeOffset? ExpiresAt = null,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction
+    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:reservations:write";
 
     public string EntityName => "StockReservation";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
 }
 
 /// <summary>
@@ -233,11 +235,17 @@ internal static class ReservationLedger
 
 // ---- Release -------------------------------------------------------------------------------------
 
-public sealed record ReleaseStockReservationCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction
+public sealed record ReleaseStockReservationCommand(Guid Id) : ICommand<Result>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:reservations:write";
 
     public string EntityName => "StockReservation";
+
+    public string? EntityId => Id.ToString();
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockReservation;
 }
 
 public sealed class ReleaseStockReservationCommandHandler(
@@ -283,11 +291,19 @@ public sealed record ConvertReservationToIssueCommand(
     Guid Id,
     decimal Quantity,
     Guid? DestinationWarehouseId = null,
-    string? ReferenceNumber = null) : ICommand<Result>, IRequirePermission, IAuditableAction
+    string? ReferenceNumber = null) : ICommand<Result>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:reservations:write";
 
     public string EntityName => "StockReservation";
+
+    public string? EntityId => Id.ToString();
+
+    public IEnumerable<Guid?> WarehouseIds => [DestinationWarehouseId];
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.StockReservation;
 }
 
 /// <summary>
@@ -432,15 +448,21 @@ public sealed class ExpireStaleReservationsCommandHandler(
             .Where(r => r.Status == ReservationStatus.Active && r.ExpiresAt != null)
             .ToListAsync(cancellationToken);
 
-        // Ordered by the lock key, which is what stops two concurrent sweeps deadlocking. Each
+        // Ordered by the lock key, which is what stops two concurrent sweeps deadlocking.
+        //
+        // HIS-183: this used to sort ItemId then WarehouseId. Self-consistent, so two sweeps were safe
+        // from each other -- but the OPPOSITE of the warehouse-then-item order every other multi-lock
+        // site uses, and a sweep spans many warehouses. A sweep and a receipt touching the same two
+        // pairs could therefore each hold the lock the other was waiting for. It now goes through the
+        // one ordering helper, so "the same order" is a property of the code rather than of two
+        // comments happening to agree. Each
         // advisory lock is transaction-scoped and so is held until the whole sweep commits; taking
         // them in an order that depends on how Postgres happened to return the rows means one sweep
         // can hold (A) wanting (B) while the other holds (B) wanting (A). A single global order
         // makes that impossible. Invisible on SQLite, where the lock is a no-op.
         var stale = expiringReservations
             .Where(r => r.IsExpired(now))
-            .OrderBy(r => r.ItemId)
-            .ThenBy(r => r.WarehouseId)
+            .InLockOrder(r => (r.ItemId, r.WarehouseId))
             .ToList();
 
         foreach (var reservation in stale)

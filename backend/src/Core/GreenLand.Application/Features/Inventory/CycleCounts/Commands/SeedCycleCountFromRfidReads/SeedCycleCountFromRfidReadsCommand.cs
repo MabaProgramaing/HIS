@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Inventory.Common;
 
 namespace GreenLand.Application.Features.Inventory.CycleCounts.Commands.SeedCycleCountFromRfidReads;
 
@@ -23,11 +24,17 @@ public sealed record SeedCycleCountFromRfidReadsCommand(
     Guid Id,
     Guid? LocationId,
     DateTimeOffset From,
-    DateTimeOffset To) : ICommand<Result<RfidSeedResultDto>>, IRequirePermission, IAuditableAction
+    DateTimeOffset To) : ICommand<Result<RfidSeedResultDto>>, IRequirePermission, IAuditableAction, IDocumentScopedCommand
 {
     public string PermissionCode => "inventory:cycle-counts:write";
 
     public string EntityName => "CycleCount";
+
+    public string? EntityId => Id.ToString();
+
+    public Guid DocumentId => Id;
+
+    public ScopedDocumentKind DocumentKind => ScopedDocumentKind.CycleCount;
 }
 
 /// <summary>A tag the portal saw that could not be turned into a count line, and why.</summary>

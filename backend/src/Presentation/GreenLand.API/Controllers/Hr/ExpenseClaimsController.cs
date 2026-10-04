@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Hr.ExpenseClaims.Commands.AddExpenseClaimLine;
 using GreenLand.Application.Features.Hr.ExpenseClaims.Commands.ApproveExpenseClaim;
 using GreenLand.Application.Features.Hr.ExpenseClaims.Commands.CancelExpenseClaim;
@@ -64,6 +65,7 @@ public sealed class ExpenseClaimsController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
+    [Idempotent]
     public async Task<IActionResult> Create(CreateExpenseClaimCommand command, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);

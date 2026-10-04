@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import {ToastService} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
@@ -135,6 +135,7 @@ export class AdjustmentFormPage {
   private readonly warehouseService = inject(WarehouseService);
   private readonly itemService = inject(ItemService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
@@ -158,6 +159,20 @@ export class AdjustmentFormPage {
   constructor() {
     this.warehouseService.list().subscribe((w) => this.warehouses.set(w));
     this.itemService.list(null, null).subscribe((page) => this.items.set([...page.items]));
+    this.applyPrefill();
+  }
+
+  /** Item 360's "Adjust" (HIS-064) arrives with the item and warehouse in the URL. */
+  private applyPrefill(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const itemId = params.get('itemId');
+    const warehouseId = params.get('warehouseId');
+    if (warehouseId) {
+      this.form.patchValue({ warehouseId });
+    }
+    if (itemId) {
+      this.lines.at(0).patchValue({ itemId });
+    }
   }
 
   private newLine() {

@@ -242,11 +242,13 @@ public sealed record ReserveProcedureMaterialsCommand(
     Guid? ProcedureReferenceId = null,
     DateTimeOffset? ExpiresAt = null,
     int Multiplier = 1,
-    bool MandatoryOnly = true) : ICommand<Result<int>>, IRequirePermission, IAuditableAction
+    bool MandatoryOnly = true) : ICommand<Result<int>>, IRequirePermission, IAuditableAction, IWarehouseScopedCommand
 {
     public string PermissionCode => "inventory:reservations:write";
 
     public string EntityName => "StockReservation";
+
+    public IEnumerable<Guid?> WarehouseIds => [WarehouseId];
 }
 
 /// <summary>
@@ -296,8 +298,12 @@ public sealed class ReserveProcedureMaterialsCommandHandler(
 
         // Verify every line can be held before holding any of them: a half-reserved case gives false
         // confidence that the theatre is stocked.
-        foreach (var required in demand)
+        foreach (var required in demand.InLockOrder(d => (d.ItemId, request.WarehouseId)))
         {
+            // Locks are taken in the one canonical order (HIS-183): one warehouse here, so the order is by item. Two concurrent callers
+            // walking the same lines in different sequences could otherwise each hold the lock the
+            // other needs. Transaction-scoped locks are never released mid-loop, so a fixed sequence
+            // is all that is required -- the acquisition stays where it was.
             await concurrencyLock.AcquireAsync(required.ItemId, request.WarehouseId, cancellationToken);
 
             var suggestion = await suggestionService.SuggestAsync(

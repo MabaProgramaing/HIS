@@ -79,3 +79,34 @@
   text-align: center;
   color: var(--gl-color-text-muted);
 }
+
+.product-list__section {
+  margin: 0;
+  font-size: var(--gl-font-size-md);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.product-list__preview {
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.product-list__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.product-list__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-1);
+  padding-inline-start: var(--gl-space-2);
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-full);
+  font-size: var(--gl-font-size-sm);
+}

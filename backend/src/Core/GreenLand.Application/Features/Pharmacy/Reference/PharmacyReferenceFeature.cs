@@ -62,8 +62,25 @@ public static class PharmacyLookupCatalogs
         "reason-controlled-discrepancy",
         "reason-preparation-rejection",
         "preparation-safety-check",
+        "oncology-dose-deviation",
         "reason-medication-shortage",
         "reason-medication-substitution",
+        "reason-lot-override",
+        "reason-acceptance-rejection",
+        "reason-label-reprint",
+        "reason-retrospective-dispense",
+        "reason-refill-override",
+        "reason-counseling-not-given",
+        "counseling-topic",
+        "antimicrobial-indication",
+        "controlled-destruction-method",
+        "reason-after-hours-access",
+        "reason-antimicrobial-stop",
+        "identification-type",
+        "patient-relationship",
+        "reason-non-formulary-request",
+        "reason-reconciliation-change",
+        "reason-high-alert-override",
         "bsa-formula",
         "nutrition-component-type",
     };
@@ -170,6 +187,55 @@ public sealed class SearchPharmacyStaffQueryHandler(IApplicationDbContext dbCont
 }
 
 public sealed record PharmacyUnitOfMeasureDto(Guid Id, string Code, string Name, string? NameAr);
+
+public sealed record PharmacyFacilityDto(Guid Id, string Code, string Name, string? NameAr);
+
+/// <summary>
+/// Active facilities for the product form's "preferred here" picker (spec §5.2, HIS-071). Served
+/// behind a pharmacy permission rather than the HR facility endpoint, for the same reason as the
+/// units of measure: the form needs a searchable reference list, not an HR grant.
+/// </summary>
+public sealed record SearchPharmacyFacilitiesQuery(string? Search, int Limit = 20)
+    : IQuery<Result<IReadOnlyList<PharmacyFacilityDto>>>, IRequirePermission
+{
+    public string PermissionCode => "pharmacy:products:read";
+}
+
+public sealed class SearchPharmacyFacilitiesQueryValidator : AbstractValidator<SearchPharmacyFacilitiesQuery>
+{
+    public SearchPharmacyFacilitiesQueryValidator()
+    {
+        RuleFor(x => x.Search).MaximumLength(200);
+        RuleFor(x => x.Limit).InclusiveBetween(1, 100);
+    }
+}
+
+public sealed class SearchPharmacyFacilitiesQueryHandler(IApplicationDbContext dbContext)
+    : IRequestHandler<SearchPharmacyFacilitiesQuery, Result<IReadOnlyList<PharmacyFacilityDto>>>
+{
+    public async Task<Result<IReadOnlyList<PharmacyFacilityDto>>> Handle(
+        SearchPharmacyFacilitiesQuery request, CancellationToken cancellationToken)
+    {
+        var query = dbContext.Facilities.AsNoTracking().Where(f => f.IsActive);
+
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var term = request.Search.Trim().ToLowerInvariant();
+            query = query.Where(f =>
+                f.Code.ToLower().Contains(term)
+                || f.Name.ToLower().Contains(term)
+                || (f.ArabicName != null && f.ArabicName.ToLower().Contains(term)));
+        }
+
+        var rows = await query
+            .OrderBy(f => f.Name)
+            .Take(request.Limit)
+            .Select(f => new PharmacyFacilityDto(f.Id, f.Code, f.Name, f.ArabicName))
+            .ToListAsync(cancellationToken);
+
+        return Result.Success<IReadOnlyList<PharmacyFacilityDto>>(rows);
+    }
+}
 
 /// <summary>
 /// Inventory units of measure, for the quantities a compounding formula is written in (spec §33).

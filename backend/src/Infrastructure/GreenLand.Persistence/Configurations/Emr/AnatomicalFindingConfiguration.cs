@@ -32,7 +32,7 @@ public sealed class AnatomicalFindingConfiguration : IEntityTypeConfiguration<An
 
         builder.OwnsOne(f => f.Code, code =>
         {
-            code.Property(c => c.System).HasColumnName("CodeSystem").HasMaxLength(64);
+            code.Property(c => c.System).HasColumnName("CodeSystem").HasMaxLength(200);
             code.Property(c => c.Code).HasColumnName("Code").HasMaxLength(64);
             code.Property(c => c.Display).HasColumnName("CodeDisplay").HasMaxLength(300);
             code.Property(c => c.SystemVersion).HasColumnName("CodeSystemVersion").HasMaxLength(32);
@@ -76,6 +76,16 @@ public sealed class AnatomicalFindingConfiguration : IEntityTypeConfiguration<An
 
         // "Every patient with a fracture" reads by finding type; without this it is a table scan.
         builder.HasIndex(f => f.FindingTypeItemId);
+
+        // Injury measures (Al-Rahma "Injury Details"): pain 0-10 is enforced by the domain and again
+        // here, so a row written around the entity cannot hold an 11.
+        builder.ToTable(t => t.HasCheckConstraint(
+            "CK_AnatomicalFindings_PainScore_Range", "\"PainScore\" IS NULL OR \"PainScore\" BETWEEN 0 AND 10"));
+
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(f => f.RangeOfMotionItemId).OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(f => f.RangeOfMotionItemId);
 
         builder.HasIndex(f => new { f.PatientId, f.AnatomicalStructureId });
         builder.HasIndex(f => f.IsDeleted).HasFilter("\"IsDeleted\" = false");

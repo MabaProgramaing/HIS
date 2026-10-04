@@ -8,7 +8,7 @@ namespace GreenLand.Application.Features.Billing.PriceLists.Queries.GetItemPrice
 
 /// <summary>Resolves the single applicable price for an item/quantity/date from among however many
 /// tiers a price list carries for that item (spec §17 Tier/Quantity Pricing, §18 Effective From/To).
-/// Materializes the item's own lines and filters/orders with <see cref="PriceListLine.AppliesTo"/>
+/// Materializes the item's own lines and filters/orders with <see cref="GreenLand.Domain.Entities.Billing.PriceListLine.AppliesTo"/>
 /// in memory rather than translating its conditions to SQL -- the same reasoning behind every other
 /// reporting handler's materialize-then-aggregate pattern this session. Among however many
 /// qualifying tiers match, the best-fit one is the highest <c>MinimumQuantity</c> the quantity still

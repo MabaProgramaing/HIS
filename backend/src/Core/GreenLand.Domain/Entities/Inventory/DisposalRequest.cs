@@ -209,10 +209,44 @@ public sealed class DisposalRequest : AuditableEntity
     }
 
     /// <summary>Authorizes destruction — inline by a privileged user, or on a positive workflow outcome.</summary>
+    /// <summary>
+    /// Whether this user is the one who asked for the stock to be destroyed (HIS-190).
+    ///
+    /// <para>
+    /// <b>The "is not null" half is the point, not a nicety.</b> A request with no recorded requester —
+    /// every row raised before that field existed, and the pharmacy path below, which creates and approves
+    /// in one call without one — must not be refused: <b>a missing requester is not evidence that this
+    /// approver was the requester.</b> Ported from <c>JournalEntry</c>'s maker-checker, which had the same
+    /// problem with its own historical rows.
+    /// </para>
+    /// </summary>
+    public bool IsRequestedBy(Guid? userId) =>
+        RequestedByUserId is not null && userId == RequestedByUserId;
+
+    /// <param name="approvedByUserId">Who authorised the destruction. May be null on paths where no human
+    /// approver exists — the workflow platform's outcome, and the pharmacy gateway where the authorisation
+    /// happened on the caller's side.</param>
     public void Approve(Guid? approvedByUserId, DateTimeOffset approvedAt)
     {
         if (Status is not (DisposalRequestStatus.Submitted or DisposalRequestStatus.PendingExternalApproval))
             throw new InvalidOperationException($"Cannot approve a disposal request in {Status} status.");
+
+        // TWO-PERSON CONTROL, ENFORCED RATHER THAN DESCRIBED (HIS-190). The approve handler's own doc
+        // comment has always said "the person who wants stock gone should not be the only person who agrees
+        // it should go" -- and that was carried by requiring a DIFFERENT PERMISSION, which one person can
+        // hold both of. Destruction is irreversible, so the comment was the specification and nothing
+        // implemented it: the same shape HIS-151 found on the controlled-drug destruction chain.
+        //
+        // It lives here rather than only in the handler because THREE call sites approve a disposal -- the
+        // command handler, the workflow outcome handler, and InventoryStockGateway's pharmacy path -- and a
+        // rule with no single home is a rule the second door does not have (HIS-177). The other two are
+        // unaffected by construction: the workflow passes a null approver, and the gateway creates its
+        // request without a requester, so IsRequestedBy is false for both.
+        if (IsRequestedBy(approvedByUserId))
+        {
+            throw new InvalidOperationException(
+                "The person who requested a disposal cannot approve it; destruction needs a second person.");
+        }
 
         Status = DisposalRequestStatus.Approved;
         ApprovedByUserId = approvedByUserId;

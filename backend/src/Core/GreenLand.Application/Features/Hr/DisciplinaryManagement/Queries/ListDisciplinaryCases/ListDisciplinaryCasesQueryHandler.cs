@@ -28,7 +28,7 @@ public sealed class ListDisciplinaryCasesQueryHandler(IApplicationDbContext dbCo
             join e in dbContext.Employees.AsNoTracking() on c.EmployeeId equals e.Id
             join i in dbContext.Employees.AsNoTracking() on c.InvestigatorId equals i.Id into investigatorJoin
             from i in investigatorJoin.DefaultIfEmpty()
-            orderby c.CreatedAt descending
+            orderby c.CreatedAt descending, c.Id
             select new { c, e, i };
 
         var totalCount = await joined.CountAsync(cancellationToken);

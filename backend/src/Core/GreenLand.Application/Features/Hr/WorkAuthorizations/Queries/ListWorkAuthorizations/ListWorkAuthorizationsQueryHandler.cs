@@ -25,7 +25,7 @@ public sealed class ListWorkAuthorizationsQueryHandler(IApplicationDbContext dbC
         var joined =
             from w in query
             join e in dbContext.Employees.AsNoTracking() on w.EmployeeId equals e.Id
-            orderby w.CreatedAt descending
+            orderby w.CreatedAt descending, w.Id
             select new { w, e };
 
         var totalCount = await joined.CountAsync(cancellationToken);

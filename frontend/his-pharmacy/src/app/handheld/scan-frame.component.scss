@@ -1,0 +1,171 @@
+@use '../shared/pharmacy-page' as page;
+
+// The pharmacy handheld frame (HIS-067), the inventory one's twin: everything is sized for a 4-inch
+// handheld held in one hand -- 3rem tap targets, one column, the scan field and the echo pinned
+// where a thumb and a glance can reach them -- and nothing below 400 px needs a second column.
+.scan-frame {
+  @include page.shell;
+  gap: var(--gl-space-4);
+  max-width: 40rem;
+  padding: var(--gl-space-4);
+}
+
+.scan-frame__header {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+}
+
+.scan-frame__back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  flex: none;
+  border-radius: var(--gl-radius);
+  color: var(--gl-color-text);
+  background: var(--gl-color-surface);
+  border: 1px solid var(--gl-color-border);
+  text-decoration: none;
+  font-size: var(--gl-font-size-lg);
+}
+
+.scan-frame__heading {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.scan-frame__kind {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.scan-frame__number {
+  margin: 0;
+  font-size: var(--gl-font-size-lg);
+  font-weight: var(--gl-font-weight-bold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scan-frame__progress {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--gl-font-weight-semibold);
+  padding: var(--gl-space-1) var(--gl-space-3);
+  border-radius: var(--gl-radius-full, 999px);
+  background: var(--gl-color-primary-soft);
+  color: var(--gl-color-primary);
+}
+
+.scan-frame__scan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+}
+
+.scan-frame__scan-label {
+  font-size: var(--gl-font-size-sm);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.scan-frame__scan-input {
+  width: 100%;
+  min-height: 3.25rem;
+  font-size: var(--gl-font-size-lg);
+  font-family: var(--gl-font-family-mono);
+}
+
+.scan-frame__echo {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-3);
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  border: 1px solid var(--gl-color-border);
+  font-size: var(--gl-font-size-lg);
+
+  i {
+    font-size: 1.75rem;
+  }
+}
+
+.scan-frame__echo--accepted {
+  background: var(--gl-color-success-bg);
+  border-color: var(--gl-color-success-border);
+  color: var(--gl-color-success-fg);
+}
+
+.scan-frame__echo--rejected {
+  background: var(--gl-color-danger-bg);
+  border-color: var(--gl-color-danger-border);
+  color: var(--gl-color-danger-fg);
+}
+
+.scan-frame__echo-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.scan-frame__echo-code {
+  font-family: var(--gl-font-family-mono);
+  font-size: var(--gl-font-size-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scan-frame__next {
+  display: flex;
+  flex-direction: column;
+  padding: var(--gl-space-3);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+  border: 1px dashed var(--gl-color-border-strong);
+}
+
+.scan-frame__next--done {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--gl-space-2);
+  border-style: solid;
+  color: var(--gl-color-success-fg);
+}
+
+.scan-frame__next-label {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}
+
+.scan-frame__next-item {
+  font-size: var(--gl-font-size-lg);
+  font-weight: var(--gl-font-weight-semibold);
+}
+
+.scan-frame__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+}
+
+.scan-frame__actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  padding-block: var(--gl-space-3);
+  background: var(--gl-color-bg);
+
+  // Big enough to hit with a thumb while holding the device.
+  ::ng-deep .p-button {
+    min-height: 3.25rem;
+    font-size: var(--gl-font-size-base);
+    justify-content: center;
+  }
+}
+

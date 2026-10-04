@@ -1,8 +1,12 @@
+using GreenLand.Domain.Events.Billing;
+
 namespace GreenLand.Domain.Entities.Billing;
 
 /// <summary>Spec §16, §112: a quotation's life. <see cref="Superseded"/> is a revision replaced by a newer
 /// one (spec §16 "Quote Versions"); <see cref="Converted"/> is an accepted quotation a Sales Order was
-/// raised from -- kept apart from Accepted so the same quotation can never become two orders.</summary>
+/// raised from -- kept apart from Accepted so the same quotation can never become two orders.
+/// <see cref="PendingApproval"/> is a quotation sent while a quotation approval workflow is published: it reaches
+/// the customer (becomes Sent) only once approved (spec §16 "Quotation Approval").</summary>
 public enum QuotationStatus
 {
     Draft = 1,
@@ -192,6 +196,8 @@ public sealed class Quotation : PricedSalesDocument
 
     public void Cancel(DateTimeOffset cancelledAt)
     {
+        if (Status is not (QuotationStatus.Draft or QuotationStatus.Sent or QuotationStatus.PendingApproval))
+            throw new InvalidOperationException($"Only a Draft, Sent or pending quotation can be cancelled (current: {Status}).");
         if (Status is not (QuotationStatus.Draft or QuotationStatus.Sent or QuotationStatus.PendingApproval))
             throw new InvalidOperationException($"Only a Draft, Sent or pending quotation can be cancelled (current: {Status}).");
 

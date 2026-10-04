@@ -46,6 +46,8 @@ public sealed class PreparationLabValueConfiguration : IEntityTypeConfiguration<
     {
         builder.ToTable("PreparationLabValues", "pharmacy");
 
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.TestName).HasMaxLength(200).IsRequired();
@@ -96,6 +98,8 @@ public sealed class PreparationVerificationCheckConfiguration : IEntityTypeConfi
     {
         builder.ToTable("PreparationVerificationChecks", "pharmacy");
 
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.Dimension).HasConversion<string>().HasMaxLength(24).IsRequired();
@@ -144,6 +148,8 @@ public sealed class NutritionOrderComponentConfiguration : IEntityTypeConfigurat
     public void Configure(EntityTypeBuilder<NutritionOrderComponent> builder)
     {
         builder.ToTable("NutritionOrderComponents", "pharmacy");
+
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
 
         builder.HasKey(x => x.Id);
 

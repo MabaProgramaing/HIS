@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
-import { AppShellLayoutComponent, FacilityContextComponent } from '@greenland/his-shared';
+import { AppShellLayoutComponent, DensityService, FacilityContextComponent, SCAN_TERMINATORS, isScanTerminator } from '@greenland/his-shared';
 import { InventoryNavComponent } from './inventory-nav.component';
-import { DensityService } from './density.service';
 import { FacilityContextReloadService } from './facility-context-reload.service';
 import { ScannerModeService } from '../scanner/scanner-mode.service';
 
@@ -61,6 +60,23 @@ import { ScannerModeService } from '../scanner/scanner-mode.service';
           <span>{{ 'scanner.modeToggle' | translate }}</span>
           <span class="inventory-scanner-toggle__state">{{ (scannerMode.enabled() ? 'scanner.modeOn' : 'scanner.modeOff') | translate }}</span>
         </button>
+        <!-- Under the toggle while it is on: how this device's wedge ends a code (HIS-050). A Zebra
+             or Honeywell default profile sends Tab; "either" takes Enter and Tab; "silence" is for a
+             wedge with no suffix at all. The device's setting, kept beside the flag. -->
+        @if (scannerMode.enabled()) {
+          <label class="inventory-scanner-terminator">
+            <span>{{ 'scanner.terminator.label' | translate }}</span>
+            <select
+              class="inventory-scanner-terminator__select"
+              [value]="scannerMode.terminator()"
+              (change)="onTerminatorChange($event)"
+            >
+              @for (option of terminators; track option) {
+                <option [value]="option" [selected]="option === scannerMode.terminator()">{{ 'scanner.terminator.' + option | translate }}</option>
+              }
+            </select>
+          </label>
+        }
         <his-inventory-nav />
       </div>
 
@@ -110,11 +126,19 @@ import { ScannerModeService } from '../scanner/scanner-mode.service';
   styleUrl: './inventory-page.component.scss',
 })
 export class InventoryPageComponent {
-  /** Exposed to the template so the header can offer the row-density toggle. */
+  /** Exposed to the template so the header can offer the row-density toggle -- the shared service (HIS-070), the same one the shell's control drives. */
   protected readonly density = inject(DensityService);
 
   /** Exposed so the sidebar can offer the handheld toggle. */
   protected readonly scannerMode = inject(ScannerModeService);
+  protected readonly terminators = SCAN_TERMINATORS;
+
+  protected onTerminatorChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    if (isScanTerminator(value)) {
+      this.scannerMode.setTerminator(value);
+    }
+  }
 
   // Injected for its side effect: a facility change re-enters the current route.
   private readonly facilityReload = inject(FacilityContextReloadService);
