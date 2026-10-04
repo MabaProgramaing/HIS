@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, AuthService, ButtonComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { WorkflowNavComponent } from '../shared/workflow-nav.component';
@@ -18,7 +19,7 @@ import { WorkflowTask, WorkflowTaskComment } from '../shared/workflow.models';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent, ButtonComponent, DatePipe, FormsModule,
-    RouterLink, TagModule, TextareaModule, WorkflowNavComponent,
+    RouterLink, SelectModule, TagModule, TextareaModule, WorkflowNavComponent,
   ],
   template: `
     <gl-app-shell-layout>
@@ -93,8 +94,44 @@ import { WorkflowTask, WorkflowTaskComment } from '../shared/workflow.models';
                 @if (task.status === 'Assigned') {
                   <gl-button variant="ghost" [loading]="acting()" (click)="claim()">Claim</gl-button>
                 }
+                @if (canReassign() && !reassignOpen()) {
+                  <gl-button variant="secondary" (click)="openReassign()">Reassign</gl-button>
+                }
               </div>
             </section>
+
+            @if (reassignOpen()) {
+              <section class="task-detail__actions" aria-label="Reassign this task">
+                <h2 class="task-detail__section-title">Reassign to a colleague</h2>
+                <label class="task-detail__meta-label" for="reassignTo">New assignee</label>
+                <p-select
+                  inputId="reassignTo"
+                  [options]="assigneeOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  [filter]="true"
+                  [ngModel]="newAssigneeId()"
+                  (ngModelChange)="newAssigneeId.set($event)"
+                  placeholder="Choose a colleague"
+                />
+                <textarea
+                  pTextarea
+                  class="task-detail__comment-input"
+                  rows="2"
+                  [ngModel]="reassignReason()"
+                  (ngModelChange)="reassignReason.set($event)"
+                  placeholder="Reason (required — it is recorded on the workflow's audit trail)"
+                ></textarea>
+                <div class="task-detail__buttons">
+                  <gl-button
+                    [loading]="acting()"
+                    [disabled]="!newAssigneeId() || !reassignReason().trim() || acting()"
+                    (click)="reassign()"
+                  >Reassign</gl-button>
+                  <gl-button variant="ghost" (click)="reassignOpen.set(false)">Cancel</gl-button>
+                </div>
+              </section>
+            }
           }
 
           <section class="task-detail__comments">
@@ -145,6 +182,14 @@ export class TaskDetailPage {
   protected readonly acting = signal(false);
   protected readonly decisionComment = signal('');
   protected readonly newComment = signal('');
+
+  private readonly permissionService = inject(PermissionService);
+  private readonly authService = inject(AuthService);
+  protected readonly canReassign = computed(() => this.permissionService.hasPermission('workflow:tasks:reassign'));
+  protected readonly reassignOpen = signal(false);
+  protected readonly assigneeOptions = signal<{ label: string; value: string }[]>([]);
+  protected readonly newAssigneeId = signal<string | null>(null);
+  protected readonly reassignReason = signal('');
 
   private readonly taskId: string = this.route.snapshot.paramMap.get('id')!;
 
@@ -208,6 +253,37 @@ export class TaskDetailPage {
       },
       error: () => {
         this.toastService.error('The action failed — the task may have changed. Reload and try again.');
+        this.acting.set(false);
+      },
+    });
+  }
+
+  protected openReassign(): void {
+    this.newAssigneeId.set(null);
+    this.reassignReason.set('');
+    this.reassignOpen.set(true);
+    const me = this.authService.currentUser()?.userId;
+    this.workflowApi.listAssignableUsers().subscribe({
+      // Handing a task to yourself is not a reassignment; the server refuses the requester.
+      next: (users) => this.assigneeOptions.set(users.filter((u) => u.id !== me).map((u) => ({ label: u.username, value: u.id }))),
+      error: () => this.toastService.error('Failed to load colleagues.'),
+    });
+  }
+
+  /** Leaves the inbox on success: the task is no longer this user's. */
+  protected reassign(): void {
+    const assigneeId = this.newAssigneeId();
+    const reason = this.reassignReason().trim();
+    if (!assigneeId || !reason || this.acting()) return;
+    const name = this.assigneeOptions().find((o) => o.value === assigneeId)?.label ?? 'the new assignee';
+    this.acting.set(true);
+    this.workflowApi.reassignTask(this.taskId, assigneeId, reason).subscribe({
+      next: () => {
+        this.toastService.success(`Task reassigned to ${name}.`);
+        this.router.navigate(['/inbox']);
+      },
+      error: (error: { message?: string }) => {
+        this.toastService.error(error?.message || 'The task could not be reassigned.');
         this.acting.set(false);
       },
     });
