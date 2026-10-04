@@ -30,8 +30,22 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | EMR · Vital signs / assessments edit | DECISION NEEDED | See *Decisions* |
 | AI assistant (general CRUD agent) | DECISION NEEDED | See *Decisions* |
 | Pharmacy · unwired mutations | NOT STARTED | See *Backlog* |
-| Workflow · reassign task / templates | NOT STARTED | See *Backlog* |
+| Workflow · reassign a task | VERIFIED | Task detail: pick a colleague + mandatory reason; audited (`TaskReassigned`) and the new assignee is notified |
+| Workflow · templates, start instance by hand | NOT STARTED | See *Backlog* |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
+
+## 2026-10-04 (fourth pass) — work completed
+
+- **Deploy of #100:** production deploy and CI green.
+- **Workflow — reassign a task.** `ReassignWorkflowTaskCommand` (permission `workflow:tasks:reassign`)
+  had no UI, so a task could only be handed on by delegation rules. The task detail page now offers
+  *Reassign* to holders of that permission: a filterable colleague list (yourself excluded) and a
+  mandatory reason. The server keeps its rules: active assignee only, never the requester (SoD).
+  Verified with a real `inventory-adjustment-approval` instance raised by a second user for admin:
+  reassigned from the UI → task assignee changed, `TaskReassigned` audit event with the reason,
+  one notification to the new assignee, task left admin's inbox.
+- **Found, not fixed:** the workflow app requests `/workflow/i18n/en.json`, which its `public/`
+  folder does not contain (404 on every page; pre-existing).
 
 ## 2026-10-04 (third pass) — work completed
 
@@ -146,7 +160,7 @@ collect→hold→destroy flow; CDS allergy clarification; clean-room work areas;
 and nutrition limits; alternative edit; devices (whole controller); kit templates; fulfilment
 policy; oral-equivalent link.
 
-Workflow: reassign a task; start an instance by hand; workflow templates (create / draft / publish)
+Workflow: start an instance by hand; workflow templates (create / draft / publish)
 have no UI at all.
 
 ## Local verification recipe
