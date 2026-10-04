@@ -83,7 +83,14 @@ public class WorkflowRunnerGuardTests
 
                 var value = match.Groups["value"].Value.Trim().Trim('\'', '"');
 
-                if (value != "self-hosted")
+                // Either the bare label or a label list that includes it -- `[self-hosted, greenland-vm]`
+                // pins the job to the production box's runner, which is still self-hosted. Any list
+                // without "self-hosted" (e.g. `[ubuntu-latest]`) is a hosted job and still fails.
+                var labels = value.StartsWith('[') && value.EndsWith(']')
+                    ? value[1..^1].Split(',').Select(label => label.Trim().Trim('\'', '"')).ToArray()
+                    : [value];
+
+                if (!labels.Contains("self-hosted", StringComparer.Ordinal))
                     offenders.Add($"{Path.GetFileName(file)}:{i + 1} runs-on: {value}");
             }
         }
