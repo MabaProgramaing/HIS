@@ -53,6 +53,18 @@ export const appRoutes: Route[] = [
         path: 'calendar',
         loadComponent: () => import('./calendar/follow-up-calendar.page').then((m) => m.FollowUpCalendarPage),
       },
+      {
+        path: 'appointments',
+        loadComponent: () => import('./appointments/appointments-board.page').then((m) => m.AppointmentsBoardPage),
+      },
+      {
+        path: 'appointments/book',
+        loadComponent: () => import('./appointments/book-appointment.page').then((m) => m.BookAppointmentPage),
+      },
+      {
+        path: 'clinic-schedules',
+        loadComponent: () => import('./appointments/clinic-schedules.page').then((m) => m.ClinicSchedulesPage),
+      },
       { path: 'patients', loadComponent: () => import('./patients/patient-list.page').then((m) => m.PatientListPage) },
       { path: 'patients/new', loadComponent: () => import('./patients/patient-form.page').then((m) => m.PatientFormPage) },
       {

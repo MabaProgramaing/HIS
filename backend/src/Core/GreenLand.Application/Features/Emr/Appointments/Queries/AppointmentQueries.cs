@@ -43,6 +43,11 @@ public sealed record ListAppointmentsForPatientQuery(Guid PatientId)
     public string PermissionCode => AppointmentPermissions.Read;
 }
 
+public sealed record GetAppointmentQuery(Guid Id) : IQuery<Result<AppointmentDto>>, IRequirePermission
+{
+    public string PermissionCode => AppointmentPermissions.Read;
+}
+
 public sealed class GetAvailableSlotsQueryValidator : AbstractValidator<GetAvailableSlotsQuery>
 {
     public GetAvailableSlotsQueryValidator()
@@ -172,6 +177,20 @@ public sealed class ListAppointmentsForPatientQueryHandler(IApplicationDbContext
 
         // Most recent first on a patient's own list; the day board reads earliest first.
         return Result.Success<IReadOnlyList<AppointmentDto>>([.. items.OrderByDescending(i => i.StartAt)]);
+    }
+}
+
+public sealed class GetAppointmentQueryHandler(IApplicationDbContext dbContext)
+    : IRequestHandler<GetAppointmentQuery, Result<AppointmentDto>>
+{
+    public async Task<Result<AppointmentDto>> Handle(GetAppointmentQuery request, CancellationToken cancellationToken)
+    {
+        var items = await AppointmentProjection.ToDtosAsync(
+            dbContext, dbContext.Appointments.AsNoTracking().Where(a => a.Id == request.Id), cancellationToken);
+
+        return items.Count == 0
+            ? Result.Failure<AppointmentDto>(Error.NotFound("Appointment.NotFound", $"Appointment '{request.Id}' was not found."))
+            : Result.Success(items[0]);
     }
 }
 

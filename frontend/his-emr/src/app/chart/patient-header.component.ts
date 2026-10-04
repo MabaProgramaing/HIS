@@ -223,6 +223,12 @@ import { formatDay, initialsOf } from './profile/profile-format';
             <i class="pi pi-pencil" aria-hidden="true"></i
             >{{ 'emr.s.editPatient' | translate }}
           </a>
+          @if (canBook()) {
+            <a class="pcard__print" routerLink="/appointments/book" [queryParams]="{ patientId: p.id }">
+              <i class="pi pi-calendar-plus" aria-hidden="true"></i>
+              {{ 'emr.s.bookAppointment' | translate }}
+            </a>
+          }
           @if (canAdmit()) {
             <button type="button" class="pcard__print" (click)="openTab.emit('admissions')">
               <i class="pi pi-building" aria-hidden="true"></i>
@@ -302,6 +308,7 @@ export class PatientHeaderComponent {
 
   /** Admitting and moving beds is an ADT right, not a demographics one. */
   protected readonly canAdmit = computed(() => this.permissionService.hasPermission('emr:adt:write'));
+  protected readonly canBook = computed(() => this.permissionService.hasPermission('emr:appointments:write'));
 
   protected readonly fullName = fullName;
   protected readonly calculateAge = calculateAge;

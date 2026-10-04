@@ -1,0 +1,467 @@
+// The front desk's day: a toolbar card (date stepper + two lookups), status chips that count and
+// filter, then one card of rows -- time, patient, clinic, state, actions. Same card language as the
+// patient list: white 10px cards on the canvas, sky-blue accents.
+:host {
+  display: block;
+}
+
+.appt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4);
+  font-family: var(--gl-font-family);
+  color: var(--gl-color-text);
+}
+
+.appt__header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-2);
+}
+
+.appt__toolbar {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--gl-space-3) var(--gl-space-4);
+  padding: 16px 20px;
+}
+
+.appt__date {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.appt__nav,
+.appt__today {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  border: 1px solid var(--gl-color-border);
+  border-radius: 10px;
+  background: var(--gl-color-bg);
+  color: var(--gl-color-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: var(--gl-color-accent);
+    color: var(--gl-color-primary);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: 2px;
+  }
+}
+
+.appt__nav {
+  width: 40px;
+
+  // Chevrons point the way time runs in the reading direction.
+  :host-context([dir='rtl']) & .pi {
+    transform: scaleX(-1);
+  }
+}
+
+.appt__today {
+  padding: 0 16px;
+}
+
+.appt__date-input {
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 600;
+}
+
+.appt__filter {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+// Status chips: the day at a glance, and a one-tap filter.
+.appt__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.appt__chip {
+  --chip-dot: var(--gl-color-text-muted);
+
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--gl-color-border);
+  border-radius: 50px;
+  background: var(--gl-color-surface);
+  color: var(--gl-color-text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &::before {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--chip-dot);
+    content: '';
+  }
+
+  strong {
+    color: var(--gl-color-text);
+  }
+
+  &:hover {
+    border-color: var(--gl-color-accent);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: 2px;
+  }
+}
+
+.appt__chip--Booked {
+  --chip-dot: var(--gl-color-info);
+}
+
+.appt__chip--CheckedIn {
+  --chip-dot: var(--gl-color-warning);
+}
+
+.appt__chip--Completed {
+  --chip-dot: var(--gl-color-success);
+}
+
+.appt__chip--Cancelled {
+  --chip-dot: var(--gl-color-neutral-fg);
+}
+
+.appt__chip--NoShow {
+  --chip-dot: var(--gl-color-danger);
+}
+
+.appt__chip--on {
+  border-color: var(--gl-color-primary);
+  background: var(--gl-color-accent-lighter);
+  color: var(--gl-color-primary);
+}
+
+.appt__cancel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+  padding: 16px 20px;
+  border-inline-start: 4px solid var(--gl-color-danger);
+}
+
+.appt__cancel-title {
+  margin: 0;
+  font-weight: 700;
+}
+
+.appt__cancel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--gl-space-2);
+}
+
+.appt__list {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.appt__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 48px 16px;
+  color: var(--gl-color-text-muted);
+  text-align: center;
+
+  > .pi {
+    color: var(--gl-color-accent);
+    font-size: 36px;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.appt__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// One appointment: a five-column row on a wide screen, a stacked card on a phone.
+.appt-row {
+  display: grid;
+  grid-template-columns: 72px minmax(160px, 1.3fr) minmax(160px, 1fr) auto auto;
+  align-items: center;
+  gap: var(--gl-space-3) var(--gl-space-4);
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--gl-color-border);
+  border-inline-start: 4px solid transparent;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  &:hover {
+    background: var(--gl-color-surface-hover);
+  }
+}
+
+.appt-row--CheckedIn {
+  border-inline-start-color: var(--gl-color-warning);
+}
+
+.appt-row--Cancelled,
+.appt-row--NoShow {
+  .appt-row__time,
+  .appt-row__who,
+  .appt-row__clinic {
+    opacity: 0.6;
+  }
+}
+
+.appt-row__time {
+  display: flex;
+  flex-direction: column;
+
+  strong {
+    font-size: 16px;
+  }
+
+  span {
+    color: var(--gl-color-text-muted);
+    font-size: 12px;
+  }
+}
+
+.appt-row__who,
+.appt-row__clinic {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.appt-row__name {
+  overflow: hidden;
+  color: var(--gl-color-text);
+  font-weight: 700;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &:hover {
+    color: var(--gl-color-primary);
+    text-decoration: underline;
+  }
+}
+
+.appt-row__doctor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+
+  .pi {
+    color: var(--gl-color-accent-strong);
+    font-size: 12px;
+  }
+}
+
+.appt-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--gl-color-text-muted);
+  font-size: 12px;
+}
+
+.appt-row__mrn {
+  font-family: var(--gl-font-family-mono, monospace);
+}
+
+.appt-row__state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.appt-row__queue {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--gl-color-primary);
+  color: var(--gl-color-text-on-primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.appt-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.appt-status {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--gl-color-neutral-border);
+  border-radius: 50px;
+  background: var(--gl-color-neutral-bg);
+  color: var(--gl-color-neutral-fg);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.appt-status--Booked {
+  border-color: var(--gl-color-info-border);
+  background: var(--gl-color-info-bg);
+  color: var(--gl-color-info-fg);
+}
+
+.appt-status--CheckedIn {
+  border-color: var(--gl-color-warning-border);
+  background: var(--gl-color-warning-bg);
+  color: var(--gl-color-warning-fg);
+}
+
+.appt-status--Completed {
+  border-color: var(--gl-color-success-border);
+  background: var(--gl-color-success-bg);
+  color: var(--gl-color-success-fg);
+}
+
+.appt-status--NoShow {
+  border-color: var(--gl-color-danger-border);
+  background: var(--gl-color-danger-bg);
+  color: var(--gl-color-danger-fg);
+}
+
+.appt-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--gl-color-border);
+  border-radius: 8px;
+  background: var(--gl-color-bg);
+  color: var(--gl-color-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+
+  .pi {
+    font-size: 12px;
+  }
+
+  &:hover:not(:disabled) {
+    border-color: var(--gl-color-accent);
+    color: var(--gl-color-primary);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: 2px;
+  }
+}
+
+.appt-btn--primary {
+  border-color: var(--gl-color-primary);
+  background: var(--gl-color-primary);
+  color: var(--gl-color-text-on-primary);
+
+  &:hover:not(:disabled) {
+    background: var(--gl-color-primary-hover);
+    color: var(--gl-color-text-on-primary);
+  }
+}
+
+.appt-btn--icon {
+  justify-content: center;
+  width: 34px;
+  padding: 0;
+
+  &:hover:not(:disabled) {
+    border-color: var(--gl-color-danger-border);
+    color: var(--gl-color-danger-fg);
+  }
+}
+
+@media (max-width: 900px) {
+  .appt-row {
+    grid-template-columns: 64px 1fr auto;
+  }
+
+  .appt-row__clinic {
+    grid-column: 2 / -1;
+  }
+
+  .appt-row__actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 560px) {
+  .appt__toolbar {
+    padding: 12px;
+  }
+
+  .appt__date {
+    flex-basis: 100%;
+  }
+
+  .appt__date-input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .appt-row {
+    padding: 12px;
+  }
+}

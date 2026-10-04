@@ -25,6 +25,10 @@ public sealed class AppointmentsController(ISender sender) : ControllerBase
         CancellationToken cancellationToken)
         => (await sender.Send(new ListAppointmentsQuery(from, to, providerId, departmentItemId, status), cancellationToken)).ToActionResult(this);
 
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> Get(Guid id, CancellationToken cancellationToken)
+        => (await sender.Send(new GetAppointmentQuery(id), cancellationToken)).ToActionResult(this);
+
     [HttpGet("patient/{patientId:guid}")]
     public async Task<IActionResult> ListForPatient(Guid patientId, CancellationToken cancellationToken)
         => (await sender.Send(new ListAppointmentsForPatientQuery(patientId), cancellationToken)).ToActionResult(this);
