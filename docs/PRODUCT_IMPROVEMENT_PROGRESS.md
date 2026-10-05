@@ -54,6 +54,35 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · start an instance by hand | DECISION | See *Decisions* #5 |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
 
+## 2026-10-05 (thirtieth pass) — work completed
+
+- **Opening a surgery case crashed the whole patient chart.** This was reproduced on any case in
+  theatre with no anaesthetic record yet.
+  - **Cause.** `GET emr/surgery/{id}/anaesthesia` answers "no record" with `Success(null)`, which
+    is an empty 200, but the client treated "none" as an HTTP error. `next` received `null` and
+    read `record.anaesthesiaType`. The error page replaced the chart.
+  - **Fix.** The service is typed `AnaesthesiaRecord | null` and the load handles null. The case
+    now opens to its intra-operative form.
+- **Surgery estimated blood loss is a number in mL** (structured-data policy). Before, it was a
+  free-text field.
+  - **Model.** `SurgeryCase.EstimatedBloodLossMl` is a nullable int, validated to 0–50,000. This
+    follows the delivery record's existing `EstimatedBloodLossMl`.
+  - **Snapshot.** `EstimatedBloodLoss` keeps a readable snapshot ("350 mL") and the text of
+    older records.
+  - **Migration** `SurgeryEstimatedBloodLossMl` adds one nullable column.
+  - **Form.** The field is now a numeric input in mL.
+  - **Tests.** Domain and validator tests are in `SurgeryCaseWorkflowTests`.
+  - **Found by the E2E, not the unit tests.** The controller maps its own
+    `RecordIntraOperativeRequest`, which dropped the new field. It is now forwarded.
+- **Surgical cases list:** the Scheduled column printed the raw UTC ISO string
+  (`2026-10-05T08:57`). It now uses the same `date: 'short'` local time as the other dates on the
+  tab.
+- **Verified end to end** in Chromium.
+  - The local test case was put in theatre in the dev database.
+  - The case opened without crashing.
+  - The PUT carried `estimatedBloodLossMl: 350`, and the stored row read `350 | 350 mL`.
+  - The case was restored to Booked afterwards.
+
 ## 2026-10-05 (twenty-ninth pass) — work completed
 
 - **EMR is now fully bilingual in its own UI text.**
@@ -717,7 +746,6 @@ EMR:
   needs a shared enum-label layer.
 - Structured-data gaps still open:
   - The anaesthesia record's drug `route`, `dose` and `fastingStatus` are free text.
-  - The surgery case's `estimatedBloodLoss` is a text field; it should be a number in mL.
   - The note template's `specialty` is free text; the `specialty` catalog exists.
 
 Pharmacy (service method or endpoint with no UI): authorization create / emergency override (raised from the order queue, not from this list);

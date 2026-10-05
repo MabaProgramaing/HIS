@@ -46,6 +46,8 @@ export interface SurgeryCase {
   implantsUsed: string | null;
   materialsUsed: string | null;
   estimatedBloodLoss: string | null;
+  /** Coded estimated blood loss; `estimatedBloodLoss` is its readable snapshot (and the text of older records). */
+  estimatedBloodLossMl: number | null;
   intraOperativeComplications: string | null;
   postOperativeDiagnosisId: string | null;
   postOperativeDiagnosisText: string | null;
@@ -148,6 +150,8 @@ export interface RecordIntraOperativeRequest {
   implantsUsed: string | null;
   materialsUsed: string | null;
   estimatedBloodLoss: string | null;
+  /** Coded estimated blood loss; `estimatedBloodLoss` is its readable snapshot (and the text of older records). */
+  estimatedBloodLossMl: number | null;
   intraOperativeComplications: string | null;
 }
 

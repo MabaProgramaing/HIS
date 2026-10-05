@@ -32,6 +32,7 @@ public sealed record SurgeryCaseDto(
     string? ImplantsUsed,
     string? MaterialsUsed,
     string? EstimatedBloodLoss,
+    int? EstimatedBloodLossMl,
     string? IntraOperativeComplications,
     Guid? PostOperativeDiagnosisId,
     string? PostOperativeDiagnosisText,

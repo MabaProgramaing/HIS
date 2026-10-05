@@ -51,7 +51,8 @@ public sealed record RecordIntraOperativeCommand(
     string? ImplantsUsed,
     string? MaterialsUsed,
     string? EstimatedBloodLoss,
-    string? IntraOperativeComplications) : ICommand<Result>, IRequirePermission
+    string? IntraOperativeComplications,
+    int? EstimatedBloodLossMl = null) : ICommand<Result>, IRequirePermission
 {
     public string PermissionCode => "emr:surgery:write";
 }

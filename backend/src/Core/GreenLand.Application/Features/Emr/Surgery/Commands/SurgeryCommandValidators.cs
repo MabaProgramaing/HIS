@@ -38,6 +38,7 @@ public sealed class RecordIntraOperativeCommandValidator : AbstractValidator<Rec
         RuleFor(x => x.ImplantsUsed).MaximumLength(2000);
         RuleFor(x => x.MaterialsUsed).MaximumLength(2000);
         RuleFor(x => x.EstimatedBloodLoss).MaximumLength(100);
+        RuleFor(x => x.EstimatedBloodLossMl).InclusiveBetween(0, 50_000).When(x => x.EstimatedBloodLossMl is not null);
         RuleFor(x => x.IntraOperativeComplications).MaximumLength(2000);
     }
 }

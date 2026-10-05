@@ -1,11 +1,12 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { DatePipe, SlicePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { CheckboxModule } from 'primeng/checkbox';
 import { TextareaModule } from 'primeng/textarea';
+import { InputNumberModule } from 'primeng/inputnumber';
 import {
   AuthService,
   ButtonComponent,
@@ -46,8 +47,8 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe, 
     ReactiveFormsModule,
+    InputNumberModule,
     DatePipe,
-    SlicePipe,
     ButtonComponent,
     InputComponent,
     SelectModule,
@@ -162,7 +163,7 @@ import {
                 [class.gl-row--inactive]="surgeryCase.status === 'Cancelled'"
                 [class.gl-row--warning]="surgeryCase.status === 'InTheatre' || surgeryCase.status === 'InRecovery'"
               >
-                <td>{{ surgeryCase.scheduledFor | slice: 0 : 16 }}</td>
+                <td>{{ surgeryCase.scheduledFor | date: 'short' }}</td>
                 <td class="surgery-tab__name">{{ surgeryCase.plannedProcedureName }}</td>
                 <td>{{ siteLabel(surgeryCase) }}</td>
                 <td>{{ surgeryCase.primarySurgeonName ?? '—' }}</td>
@@ -264,7 +265,10 @@ import {
 
               <gl-input [label]="'emr.s.implantsUsed' | translate" formControlName="implantsUsed" />
               <gl-input [label]="'emr.s.materialsUsed2' | translate" formControlName="materialsUsed" />
-              <gl-input [label]="'emr.s.estimatedBloodLoss' | translate" formControlName="estimatedBloodLoss" />
+              <label class="surgery-tab__field" for="surgery-tab-ebl">
+                {{ 'emr.s.estimatedBloodLossMl' | translate }}
+                <p-inputnumber inputId="surgery-tab-ebl" formControlName="estimatedBloodLossMl" [min]="0" [max]="50000" />
+              </label>
               <gl-input [label]="'emr.s.intraOperativeComplications' | translate" formControlName="intraOperativeComplications" />
 
               @if (canWrite()) {
@@ -445,7 +449,7 @@ export class SurgeryTabComponent implements OnInit {
     operativeFindings: [''],
     implantsUsed: [''],
     materialsUsed: [''],
-    estimatedBloodLoss: [''],
+    estimatedBloodLossMl: [null as number | null],
     intraOperativeComplications: [''],
   });
 
@@ -598,7 +602,7 @@ export class SurgeryTabComponent implements OnInit {
       operativeFindings: surgeryCase.operativeFindings ?? '',
       implantsUsed: surgeryCase.implantsUsed ?? '',
       materialsUsed: surgeryCase.materialsUsed ?? '',
-      estimatedBloodLoss: surgeryCase.estimatedBloodLoss ?? '',
+      estimatedBloodLossMl: surgeryCase.estimatedBloodLossMl ?? null,
       intraOperativeComplications: surgeryCase.intraOperativeComplications ?? '',
     });
 
@@ -678,7 +682,8 @@ export class SurgeryTabComponent implements OnInit {
         operativeFindings: value.operativeFindings || null,
         implantsUsed: value.implantsUsed || null,
         materialsUsed: value.materialsUsed || null,
-        estimatedBloodLoss: value.estimatedBloodLoss || null,
+        estimatedBloodLossMl: value.estimatedBloodLossMl,
+        estimatedBloodLoss: null,
         intraOperativeComplications: value.intraOperativeComplications || null,
       })
       .subscribe({

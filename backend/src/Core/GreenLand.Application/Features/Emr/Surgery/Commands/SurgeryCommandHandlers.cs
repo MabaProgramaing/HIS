@@ -163,11 +163,16 @@ public sealed class RecordIntraOperativeCommandHandler(IUnitOfWork unitOfWork, I
         {
             surgeryCase.RecordIntraOperative(
                 request.PerformedProcedureDefinitionId, procedureName, request.OperativeFindings,
-                request.ImplantsUsed, request.MaterialsUsed, request.EstimatedBloodLoss, request.IntraOperativeComplications);
+                request.ImplantsUsed, request.MaterialsUsed, request.EstimatedBloodLoss, request.IntraOperativeComplications,
+                request.EstimatedBloodLossMl);
         }
         catch (InvalidOperationException ex)
         {
             return Result.Failure(Error.Conflict("SurgeryCase.InvalidStatus", ex.Message));
+        }
+        catch (ArgumentException ex)
+        {
+            return Result.Failure(Error.Validation("SurgeryCase.InvalidRequest", ex.Message));
         }
 
         repository.Update(surgeryCase);

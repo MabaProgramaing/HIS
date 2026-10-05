@@ -61,8 +61,9 @@ export class SurgeryService {
     return this.apiClient.put<void>(`/emr/surgery/${id}/cancel`, { reason });
   }
 
-  getAnaesthesia(caseId: string): Observable<AnaesthesiaRecord> {
-    return this.apiClient.get<AnaesthesiaRecord>(`/emr/surgery/${caseId}/anaesthesia`);
+  /** Null when the case has no anaesthetic record yet -- the API answers 200 with no body, not 404. */
+  getAnaesthesia(caseId: string): Observable<AnaesthesiaRecord | null> {
+    return this.apiClient.get<AnaesthesiaRecord | null>(`/emr/surgery/${caseId}/anaesthesia`);
   }
 
   startAnaesthesiaAssessment(caseId: string, request: StartAnaesthesiaAssessmentRequest): Observable<{ id: string }> {
