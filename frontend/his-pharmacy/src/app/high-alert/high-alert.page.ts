@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ConfirmDialogService, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -166,6 +166,14 @@ import { HighAlertService } from './high-alert.service';
                       [label]="'highAlert.edit' | translate"
                       (onClick)="openEditor(group)"
                     />
+                    <p-button
+                      icon="pi pi-ban"
+                      [text]="true"
+                      size="small"
+                      severity="danger"
+                      [label]="'highAlert.retire' | translate"
+                      (onClick)="retire(group)"
+                    />
                   }
                 </div>
               </div>
@@ -325,6 +333,7 @@ export class HighAlertPage {
   private readonly permissions = inject(PermissionService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly confirmDialogService = inject(ConfirmDialogService);
 
   protected readonly policies = signal<HighAlertPolicy[]>([]);
   protected readonly groups = signal<LasaGroup[]>([]);
@@ -528,6 +537,27 @@ export class HighAlertPage {
           this.editorError.set(error?.message || this.translate.instant('highAlert.groupSaveError'));
         },
       });
+  }
+
+  protected async retire(group: LasaGroup): Promise<void> {
+    const confirmed = await this.confirmDialogService.confirm({
+      title: this.translate.instant('highAlert.retireConfirmTitle'),
+      message: this.translate.instant('highAlert.retireConfirmMessage', { name: group.nameEn }),
+      confirmLabel: this.translate.instant('highAlert.retire'),
+      variant: 'danger',
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.highAlertService.retireLasaGroup(group.id).subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant('highAlert.groupRetired'));
+        this.load();
+      },
+      error: (error: { message?: string }) => this.error.set(error?.message || this.translate.instant('highAlert.retireError')),
+    });
   }
 
   protected approve(group: LasaGroup): void {

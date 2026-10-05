@@ -2241,7 +2241,12 @@
     "notes": "Notes",
     "groupSaved": "The look-alike group was saved.",
     "groupRevised": "The group was revised and returned to draft for approval.",
-    "groupSaveError": "The look-alike group could not be saved."
+    "groupSaveError": "The look-alike group could not be saved.",
+    "retire": "Retire",
+    "retireConfirmTitle": "Retire this look-alike group?",
+    "retireConfirmMessage": "\"{{name}}\" stops warning from today: its tall-man spellings and look-alike advisories leave every screen. The record stays in the history and cannot be revised afterwards.",
+    "groupRetired": "The group was retired.",
+    "retireError": "The group could not be retired."
   },
   "cds": {
     "title": "Decision-support presentation",

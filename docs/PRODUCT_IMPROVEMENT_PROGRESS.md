@@ -37,6 +37,7 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Pharmacy · controlled-drug destruction chain | DONE (server-verified) | Collect → move to destruction store → destroy with a second witness, on Controlled Custody |
 | Pharmacy · authorization withdraw / return | VERIFIED | Requester withdraws own undecided request; a reviewer (not the requester) returns a submitted one for information; reason required |
 | Pharmacy · order handling (map medication, priority, location) | VERIFIED | Unmapped orders could never be verified; now mapped explicitly by a pharmacist |
+| Pharmacy · LASA group retire | VERIFIED | Confirmed retire ends advisories from today; record kept and frozen |
 | Pharmacy · formulary decision amend | VERIFIED | Review date, minute reference and rationale corrected in place; status/dates stay versioned |
 | Pharmacy · shortage edit | VERIFIED | Severity, reason, expected resolution, source and guidance editable on the board |
 | Pharmacy · LASA groups create/edit | VERIFIED | Create and edit from the governance screen; revising an approved group returns it to draft (was keeping the old signature) |
@@ -44,6 +45,20 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · reassign a task | VERIFIED | Task detail: pick a colleague + mandatory reason; audited (`TaskReassigned`) and the new assignee is notified |
 | Workflow · templates, start instance by hand | NOT STARTED | See *Backlog* |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
+
+## 2026-10-05 (fourteenth pass) — work completed
+
+- **LASA group retire.** `LasaGroup.Deactivate` existed but no command or endpoint reached it, so a
+  look-alike group that was no longer wanted could only be left in force. New
+  `RetireLasaGroupCommand` (`POST /pharmacy/high-alert/lasa-groups/{id}/retire`,
+  `pharmacy:high-alert:govern`, audited): ends the group today, its advisories and tall-man
+  spellings leave every screen, the record stays, and a retired group cannot be revised or retired
+  again. *Retire* on the governance screen behind a confirmation that says exactly that. Test
+  `RetiringAGroup_StopsItsAdvisories_KeepsTheRecord_AndFreezesIt` (LASA suite 12/12). Verified in
+  Chromium: confirmation shown, API reported inactive with today's end date, card shows *Retired*
+  and no edit/approve actions; no errors.
+- **Seen, not fixed:** the shared `ConfirmDialogService` dialog renders in the browser's default
+  serif font instead of the app font (visible on every pharmacy confirmation). Added to the backlog.
 
 ## 2026-10-05 (thirteenth pass) — work completed
 
@@ -319,12 +334,14 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 EMR: none of the audited API-only items remain (the New Visit `ngSubmit` note was assessed as no change needed).
 
 Pharmacy (service method or endpoint with no UI): authorization create / emergency override (raised from the order queue, not from this list); substitution acknowledgements and interchange; routing rule create/edit and
-reroute; break-glass; LASA group retire; case-supply open/issue; label print logging;
+reroute; break-glass; case-supply open/issue; label print logging;
 cold-chain
 handoffs; replenishment recalculate; controlled-drug owner assignment, authorization grant and the
 CDS allergy clarification; clean-room work areas; compounding destroy
 and nutrition limits; alternative edit; devices (whole controller); kit templates; fulfilment
 policy; oral-equivalent link.
+
+Shared UI: the `ConfirmDialogService` dialog uses the browser's default serif font, not the app font.
 
 Workflow: start an instance by hand; workflow templates (create / draft / publish)
 have no UI at all.

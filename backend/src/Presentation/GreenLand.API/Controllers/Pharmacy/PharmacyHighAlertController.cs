@@ -54,6 +54,14 @@ public sealed class PharmacyHighAlertController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>Retires a group: its advisories and tall-man spellings stop from today; the record stays.</summary>
+    [HttpPost("lasa-groups/{id:guid}/retire")]
+    public async Task<IActionResult> RetireLasaGroup(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new RetireLasaGroupCommand(id), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     /// <summary>The look-alike advisories for a page of search results: how to write each, and what it is confusable with.</summary>
     [HttpPost("lasa-advisories")]
     public async Task<IActionResult> LasaAdvisories(LasaAdvisoriesQuery query, CancellationToken cancellationToken)
