@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Emr.ClinicalReference;
 using GreenLand.Domain.Entities.Emr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -433,10 +434,32 @@ public sealed class LogAnaesthesiaEventCommandHandler(IUnitOfWork unitOfWork, IA
                     "AnaesthesiaEvent.InvalidMedication", "The selected medication is not an active catalog entry."));
         }
 
+        // Coded dose and route (structured-data policy §16); the text columns keep the snapshot.
+        var dose = request.Dose;
+        if (request.DoseValue is { } doseValue && request.DoseUnitItemId is { } doseUnitItemId)
+        {
+            var unit = await ClinicalReferenceResolver.ResolveCatalogItemNameAsync(
+                dbContext, doseUnitItemId, "dose-unit", cancellationToken);
+            if (unit.IsFailure)
+                return Result.Failure<Guid>(unit.FirstError);
+            dose = $"{doseValue.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)} {unit.Value}";
+        }
+
+        var route = request.Route;
+        if (request.RouteItemId is { } routeItemId)
+        {
+            var resolved = await ClinicalReferenceResolver.ResolveCatalogItemNameAsync(
+                dbContext, routeItemId, "route", cancellationToken);
+            if (resolved.IsFailure)
+                return Result.Failure<Guid>(resolved.FirstError);
+            route = resolved.Value;
+        }
+
         var anaesthesiaEvent = AnaesthesiaEvent.Create(
             request.AnaesthesiaRecordId, request.EventType, request.OccurredAt, request.Description,
-            request.MedicationDefinitionId, request.Dose, request.Route, request.HeartRate,
-            request.SystolicBloodPressure, request.DiastolicBloodPressure, request.OxygenSaturation);
+            request.MedicationDefinitionId, dose, route, request.HeartRate,
+            request.SystolicBloodPressure, request.DiastolicBloodPressure, request.OxygenSaturation,
+            request.DoseValue, request.DoseUnitItemId, request.RouteItemId);
 
         await unitOfWork.Repository<AnaesthesiaEvent>().AddAsync(anaesthesiaEvent, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

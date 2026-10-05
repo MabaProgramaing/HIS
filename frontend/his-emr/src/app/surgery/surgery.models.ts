@@ -67,6 +67,9 @@ export interface AnaesthesiaEvent {
   medicationDefinitionId: string | null;
   dose: string | null;
   route: string | null;
+  doseValue?: number | null;
+  doseUnitItemId?: string | null;
+  routeItemId?: string | null;
   heartRate: number | null;
   systolicBloodPressure: number | null;
   diastolicBloodPressure: number | null;
@@ -183,6 +186,9 @@ export interface LogAnaesthesiaEventRequest {
   medicationDefinitionId: string | null;
   dose: string | null;
   route: string | null;
+  doseValue?: number | null;
+  doseUnitItemId?: string | null;
+  routeItemId?: string | null;
   heartRate: number | null;
   systolicBloodPressure: number | null;
   diastolicBloodPressure: number | null;

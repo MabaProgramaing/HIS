@@ -54,6 +54,36 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · start an instance by hand | DECISION | See *Decisions* #5 |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
 
+## 2026-10-05 (thirty-second pass) — work completed
+
+- **Anaesthesia drug events are coded.** Medication, dose unit and route are policy §12/§16
+  master data.
+  - **Before.** The backend already accepted `MedicationDefinitionId`, but the form always sent
+    `null`. Dose and route were free text.
+  - **Model.** `AnaesthesiaEvent` gains `DoseValue` + `DoseUnitItemId` ("dose-unit" catalog) and
+    `RouteItemId` ("route" catalog). The text columns keep the snapshot ("150 mg",
+    "Intravenous").
+  - **Migration.** `AnaesthesiaEventCodedDoseAndRoute`, additive.
+  - **Handler.** It refuses an item from the wrong catalog.
+  - **Controller.** It maps its own `LogAnaesthesiaEventRequest`, so the new fields are forwarded
+    there too. This is the trap that hid the blood-loss bug in the thirtieth pass.
+  - **Form.**
+    - For "Medication given", a medication lookup that fills an empty description.
+    - A numeric dose with a unit lookup, and a route lookup.
+    - Free text only as the not-in-catalog fallback.
+    - Log is disabled while the dose has a value but no unit.
+  - **Tests.** `AnaesthesiaEventCodedFieldsTests`. The anaesthesia, surgery and case-supply
+    suites pass 61/61.
+  - **Verified end to end in Chromium.**
+    - Steps: started the assessment, began anaesthesia, logged a coded drug.
+    - The POST carried all three ids.
+    - The stored row read `Paracetamol 1 g IV | 1 mg | Intravenous` with ids.
+    - The test record was removed and the case restored.
+- **Not built: anaesthesia fasting status is free text.**
+  - Coding it properly means structured times, such as last solids and last clear fluids. Those
+    feed the decision "is this patient safe to anaesthetise", so the model is a product decision.
+  - Recorded under Decisions.
+
 ## 2026-10-05 (thirty-first pass) — work completed
 
 - **Note template specialty and department are coded** (structured-data policy §1 lists both).
@@ -748,6 +778,11 @@ Focus moved to the Workflow app (`/workflow`).
    records nobody picked, and nothing checks that the record exists. **Recommendation:** keep it
    module-driven. If a manual start is wanted, each module should offer it from its own record
    ("Send for approval"), so the source entity is real. Not built.
+6. **Anaesthesia fasting status.** `AnaesthesiaRecord.FastingStatus` is free text, for example "NPO since
+   22:00". The structured form would be the time of the last solids, the time of the last clear
+   fluids, and possibly breast or formula milk for children. The pre-operative check could then
+   compute fasting duration against the ASA guideline. Which intervals to capture, and whether
+   the system should block or warn, is a clinical-governance decision. Not built.
 
 ## Backlog (audited, not yet done)
 
@@ -757,8 +792,7 @@ EMR:
 - Enum values render raw in Arabic: encounter type, statuses through the shared status badge
   (`humanizeStatus` is English-only), severities, route, delivery and outcome option lists. This
   needs a shared enum-label layer.
-- Structured-data gaps still open:
-  - The anaesthesia record's drug `route`, `dose` and `fastingStatus` are free text.
+- Structured-data gaps: none left from the audit list (fasting status is Decision 6).
 
 Pharmacy (service method or endpoint with no UI): authorization create / emergency override (raised from the order queue, not from this list);
 cold-chain

@@ -103,6 +103,11 @@ public sealed class LogAnaesthesiaEventCommandValidator : AbstractValidator<LogA
         RuleFor(x => x.Description).NotEmpty().MaximumLength(1000);
         RuleFor(x => x.Dose).MaximumLength(100);
         RuleFor(x => x.Route).MaximumLength(100);
+        RuleFor(x => x.DoseValue).GreaterThan(0).When(x => x.DoseValue is not null);
+        RuleFor(x => x.DoseUnitItemId).NotNull().When(x => x.DoseValue is not null)
+            .WithMessage("A dose value needs a dose unit.");
+        RuleFor(x => x.DoseValue).NotNull().When(x => x.DoseUnitItemId is not null)
+            .WithMessage("A dose unit needs a dose value.");
         RuleFor(x => x.HeartRate).InclusiveBetween(0, 350).When(x => x.HeartRate.HasValue);
         RuleFor(x => x.SystolicBloodPressure).InclusiveBetween(0, 300).When(x => x.SystolicBloodPressure.HasValue);
         RuleFor(x => x.DiastolicBloodPressure).InclusiveBetween(0, 250).When(x => x.DiastolicBloodPressure.HasValue);

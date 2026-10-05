@@ -171,6 +171,7 @@ public sealed class AnaesthesiaEventConfiguration : IEntityTypeConfiguration<Ana
         builder.HasKey(x => x.Id);
         builder.Property(x => x.EventType).IsRequired().HasConversion<string>().HasMaxLength(24);
         builder.Property(x => x.Description).IsRequired().HasMaxLength(1000);
+        builder.Property(x => x.DoseValue).HasPrecision(18, 4);
         builder.Property(x => x.Dose).HasMaxLength(100);
         builder.Property(x => x.Route).HasMaxLength(100);
         builder.Property(x => x.OxygenSaturation).HasPrecision(5, 2);
@@ -178,6 +179,8 @@ public sealed class AnaesthesiaEventConfiguration : IEntityTypeConfiguration<Ana
         builder.Property(x => x.RowVersion).IsConcurrencyToken();
 
         builder.HasOne<MedicationDefinition>().WithMany().HasForeignKey(x => x.MedicationDefinitionId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.DoseUnitItemId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.RouteItemId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AnaesthesiaRecord>().WithMany().HasForeignKey(x => x.AnaesthesiaRecordId).OnDelete(DeleteBehavior.Cascade);
 
         builder.HasIndex(x => new { x.AnaesthesiaRecordId, x.OccurredAt });

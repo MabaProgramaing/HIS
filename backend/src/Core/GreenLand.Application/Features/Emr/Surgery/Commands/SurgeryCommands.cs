@@ -134,7 +134,10 @@ public sealed record LogAnaesthesiaEventCommand(
     int? HeartRate = null,
     int? SystolicBloodPressure = null,
     int? DiastolicBloodPressure = null,
-    decimal? OxygenSaturation = null) : ICommand<Result<Guid>>, IRequirePermission
+    decimal? OxygenSaturation = null,
+    decimal? DoseValue = null,
+    Guid? DoseUnitItemId = null,
+    Guid? RouteItemId = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "emr:anaesthesia:write";
 }

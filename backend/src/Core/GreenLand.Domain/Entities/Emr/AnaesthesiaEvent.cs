@@ -20,7 +20,16 @@ public sealed class AnaesthesiaEvent : AuditableEntity
     /// <summary>Set when the event is a drug administration (MedicationDefinition, policy §12).</summary>
     public Guid? MedicationDefinitionId { get; private set; }
 
+    /// <summary>Coded dose (structured-data policy §16): <see cref="DoseValue"/> in <see cref="DoseUnitItemId"/>
+    /// ("dose-unit" catalog). <see cref="Dose"/> keeps the text snapshot.</summary>
+    public decimal? DoseValue { get; private set; }
+
+    public Guid? DoseUnitItemId { get; private set; }
+
     public string? Dose { get; private set; }
+
+    /// <summary>Coded route ("route" catalog); <see cref="Route"/> keeps the text snapshot.</summary>
+    public Guid? RouteItemId { get; private set; }
 
     public string? Route { get; private set; }
 
@@ -47,10 +56,19 @@ public sealed class AnaesthesiaEvent : AuditableEntity
         int? heartRate = null,
         int? systolicBloodPressure = null,
         int? diastolicBloodPressure = null,
-        decimal? oxygenSaturation = null)
+        decimal? oxygenSaturation = null,
+        decimal? doseValue = null,
+        Guid? doseUnitItemId = null,
+        Guid? routeItemId = null)
     {
         if (string.IsNullOrWhiteSpace(description))
             throw new ArgumentException("An event description is required.", nameof(description));
+
+        if (doseValue is <= 0)
+            throw new ArgumentException("Dose must be positive.", nameof(doseValue));
+
+        if ((doseValue is null) != (doseUnitItemId is null))
+            throw new ArgumentException("A coded dose needs both a value and a unit.", nameof(doseUnitItemId));
 
         return new AnaesthesiaEvent
         {
@@ -59,7 +77,10 @@ public sealed class AnaesthesiaEvent : AuditableEntity
             OccurredAt = occurredAt,
             Description = description.Trim(),
             MedicationDefinitionId = medicationDefinitionId,
+            DoseValue = doseValue,
+            DoseUnitItemId = doseUnitItemId,
             Dose = string.IsNullOrWhiteSpace(dose) ? null : dose.Trim(),
+            RouteItemId = routeItemId,
             Route = string.IsNullOrWhiteSpace(route) ? null : route.Trim(),
             HeartRate = heartRate,
             SystolicBloodPressure = systolicBloodPressure,
