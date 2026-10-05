@@ -53,7 +53,10 @@ function row(id: string, coverDays: number | null, supplierLeadTimeDays: number 
 describe('ShortageBoardPage (cover columns, HIS-052)', () => {
   const rows = [row('a', 20, 10), row('b', null, null), row('c', 3, 7), row('d', 12, null)];
 
+  const update = jest.fn(() => of(undefined));
+
   beforeEach(async () => {
+    update.mockClear();
     await TestBed.configureTestingModule({
       imports: [ShortageBoardPage],
       providers: [
@@ -63,7 +66,7 @@ describe('ShortageBoardPage (cover columns, HIS-052)', () => {
           provide: ShortageService,
           // The projection is a second table on this page now (HIS-170) and needs a location before it
           // asks for anything; these tests are about the declared-shortage board above it.
-          useValue: { board: () => of(rows.map((r) => ({ ...r }))), projection: () => of(null) },
+          useValue: { board: () => of(rows.map((r) => ({ ...r }))), projection: () => of(null), update },
         },
         { provide: LocationService, useValue: { list: () => of([]) } },
         { provide: MedicationService, useValue: { search: () => of([]) } },
@@ -111,5 +114,37 @@ describe('ShortageBoardPage (cover columns, HIS-052)', () => {
     expect(coverTone('Short')).toBe('danger');
     expect(coverTone('Unknown')).toBe('secondary');
     expect(coverSortValue(null)).toBeGreaterThan(coverSortValue(9999));
+  });
+
+  it('edits a declared shortage in place: medicine and start date stay, the rest is sent', () => {
+    const fixture = TestBed.createComponent(ShortageBoardPage);
+    const component = fixture.componentInstance as unknown as {
+      openEdit: (row: ShortageBoardRow) => void;
+      severity: { set: (v: string) => void };
+      guidance: { set: (v: string) => void };
+      expectedResolution: { set: (v: Date | null) => void };
+      canDeclare: () => boolean;
+      save: () => void;
+      declareVisible: () => boolean;
+    };
+    const target = { ...row('a', 20, 10), shortage: { ...shortage('a', 'Medication a'), expectedResolutionDate: '2026-07-01', guidance: 'Use b' } };
+
+    component.openEdit(target);
+    expect(component.declareVisible()).toBe(true);
+    expect(component.canDeclare()).toBe(true);
+
+    component.severity.set('Unavailable');
+    component.guidance.set('  Use c instead  ');
+    component.expectedResolution.set(new Date(2026, 7, 15));
+    component.save();
+
+    expect(update).toHaveBeenCalledWith('a', {
+      severity: 'Unavailable',
+      reasonItemId: 'reason',
+      expectedResolutionDate: '2026-08-15',
+      source: null,
+      guidance: 'Use c instead',
+    });
+    expect(component.declareVisible()).toBe(false);
   });
 });
