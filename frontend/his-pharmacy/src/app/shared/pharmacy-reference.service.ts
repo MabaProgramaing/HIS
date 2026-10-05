@@ -29,6 +29,7 @@ export type PharmacyLookupCatalog =
   | 'reason-alert-override'
   | 'reason-cancellation'
   | 'reason-pharmacy-waste'
+  | 'controlled-destruction-method'
   | 'reason-pharmacy-return'
   | 'reason-controlled-discrepancy'
   | 'reason-preparation-rejection'

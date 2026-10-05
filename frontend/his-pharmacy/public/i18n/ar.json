@@ -2390,6 +2390,17 @@
     "kinds": {
       "RegisterExport": "تصدير السجل",
       "PatientHistoryView": "فتح سجل مريض"
+    },
+    "collectForDestruction": "جمع للإتلاف",
+    "collectionWitnessHint": "من شاهد خروجه من الرف.",
+    "destructionWitnessHint": "شخص غير الجامع وشاهد الجمع وأنت — يرفض النظام غير ذلك.",
+    "destructionStoreReference": "مرجع مخزن الإتلاف",
+    "notes": "ملاحظات",
+    "actionFailed": "تعذّر تسجيل الخطوة. لم يتغير شيء.",
+    "done": {
+      "collect": "تم الجمع للإتلاف وإخراجه من الرف.",
+      "hold": "تم النقل إلى مخزن الإتلاف.",
+      "destroy": "تم تسجيل الإتلاف."
     }
   },
   "routing": {

@@ -12,6 +12,10 @@ import {
   destructionTone,
 } from './controlled.models';
 import { ControlledDrugService } from './controlled.service';
+import { LocationService } from '../locations/location.service';
+import { ProductService } from '../products/product.service';
+import { QueueService } from '../queue/queue.service';
+import { PharmacyReferenceService } from '../shared/pharmacy-reference.service';
 
 function authorization(overrides: Partial<ControlledAuthorization> = {}): ControlledAuthorization {
   return {
@@ -62,10 +66,24 @@ function destruction(overrides: Partial<ControlledDestruction> = {}): Controlled
   };
 }
 
+interface Signal<T> {
+  (): T;
+  set(value: T): void;
+}
+
 interface PageInternals {
   authorizations(): ControlledAuthorization[];
   destructions(): ControlledDestruction[];
   withdraw(row: ControlledAuthorization): void;
+  openDialog(kind: 'collect' | 'hold' | 'destroy', row?: ControlledDestruction | null): void;
+  submit(): void;
+  canSubmit(): boolean;
+  dialog(): string | null;
+  locationId: Signal<string | null>;
+  product: Signal<{ id: string } | null>;
+  quantity: Signal<number | null>;
+  reasonId: Signal<string | null>;
+  witness: Signal<{ id: string; name: string; username: string } | null>;
 }
 
 describe('controlled custody helpers (HIS-090)', () => {
@@ -87,9 +105,13 @@ describe('controlled custody helpers (HIS-090)', () => {
 
 describe('ControlledCustodyPage (HIS-090)', () => {
   let withdrawAuthorization: jest.Mock;
+  let collectForDestruction: jest.Mock;
+  let destroy: jest.Mock;
 
   function configure(rows: ControlledAuthorization[], destructions: ControlledDestruction[]) {
     withdrawAuthorization = jest.fn().mockReturnValue(of({ id: 'auth-1' }));
+    collectForDestruction = jest.fn().mockReturnValue(of({ id: 'destruction-2' }));
+    destroy = jest.fn().mockReturnValue(of({ id: 'destruction-1' }));
 
     TestBed.configureTestingModule({
       imports: [ControlledCustodyPage],
@@ -103,8 +125,15 @@ describe('ControlledCustodyPage (HIS-090)', () => {
             destructions: () => of(destructions),
             accessLog: () => of([]),
             withdrawAuthorization,
+            collectForDestruction,
+            holdForDestruction: jest.fn().mockReturnValue(of({ id: 'destruction-1' })),
+            destroy,
           },
         },
+        { provide: LocationService, useValue: { list: () => of([]) } },
+        { provide: ProductService, useValue: { list: () => of([]) } },
+        { provide: QueueService, useValue: { searchStaff: () => of([]) } },
+        { provide: PharmacyReferenceService, useValue: { lookup: () => of([]) } },
         { provide: PermissionService, useValue: { hasPermission: () => true } },
         { provide: ToastService, useValue: { error: jest.fn(), success: jest.fn() } },
         {
@@ -132,5 +161,46 @@ describe('ControlledCustodyPage (HIS-090)', () => {
     page.withdraw(page.authorizations()[0]);
 
     expect(withdrawAuthorization).toHaveBeenCalledWith('auth-1');
+  });
+
+  it('collects for destruction only once every required, witnessed field is there', async () => {
+    configure([], []);
+    await TestBed.compileComponents();
+    const page = TestBed.createComponent(ControlledCustodyPage).componentInstance as unknown as PageInternals;
+
+    page.openDialog('collect');
+    page.locationId.set('loc-1');
+    page.product.set({ id: 'prod-1' });
+    page.quantity.set(2);
+    page.reasonId.set('reason-expired');
+    expect(page.canSubmit()).toBe(false); // no collection witness yet
+
+    page.witness.set({ id: 'user-2', name: 'Witness', username: 'w' });
+    expect(page.canSubmit()).toBe(true);
+
+    page.submit();
+
+    expect(collectForDestruction).toHaveBeenCalledWith({
+      pharmacyLocationId: 'loc-1',
+      medicationProductId: 'prod-1',
+      quantity: 2,
+      witnessUserId: 'user-2',
+      reasonItemId: 'reason-expired',
+      notes: null,
+    });
+    expect(page.dialog()).toBeNull();
+  });
+
+  it('records the destruction of a held quantity with its second witness', async () => {
+    configure([], [destruction({ status: 'HeldInDestructionStore' })]);
+    await TestBed.compileComponents();
+    const page = TestBed.createComponent(ControlledCustodyPage).componentInstance as unknown as PageInternals;
+
+    page.openDialog('destroy', page.destructions()[0]);
+    expect(page.canSubmit()).toBe(false);
+    page.witness.set({ id: 'user-3', name: 'Second', username: 's' });
+    page.submit();
+
+    expect(destroy).toHaveBeenCalledWith(page.destructions()[0].id, 'user-3', null, null);
   });
 });
