@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AppShellLayoutComponent, ButtonComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -9,6 +10,14 @@ import { TextareaModule } from 'primeng/textarea';
 import { WorkflowNavComponent } from '../shared/workflow-nav.component';
 import { WorkflowApiService } from '../shared/workflow-api.service';
 import { WorkflowInstanceDetail, WorkflowTimelineEntry } from '../shared/workflow.models';
+
+/** Audit event types (WorkflowAuditEventTypes on the server) that have a label under instanceDetail.events. */
+const LABELLED_EVENT_TYPES = new Set<string>([
+  'WorkflowStarted', 'StepActivated', 'ApproverResolved', 'TaskCreated', 'TaskCancelled', 'TaskClaimed',
+  'TaskReassigned', 'CommentAdded', 'DecisionRecorded', 'StepCompleted', 'NotificationCreated',
+  'TimerScheduled', 'TimerFired', 'SlaReminderSent', 'EscalationTriggered', 'DelegationApplied',
+  'WorkflowCompleted', 'WorkflowRejected', 'WorkflowCancelled', 'WorkflowFailed',
+]);
 
 /**
  * One workflow instance end to end: steps, tasks, the human-readable timeline projected from the
@@ -19,7 +28,7 @@ import { WorkflowInstanceDetail, WorkflowTimelineEntry } from '../shared/workflo
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent, ButtonComponent, DatePipe, FormsModule,
-    TableModule, TagModule, TextareaModule, WorkflowNavComponent,
+    TableModule, TagModule, TextareaModule, TranslatePipe, WorkflowNavComponent,
   ],
   template: `
     <gl-app-shell-layout>
@@ -35,33 +44,38 @@ import { WorkflowInstanceDetail, WorkflowTimelineEntry } from '../shared/workflo
               [severity]="instance.status === 'Completed' ? 'success'
                 : instance.status === 'Rejected' || instance.status === 'Failed' ? 'danger'
                 : instance.status === 'Cancelled' ? 'secondary' : 'info'"
-              [value]="instance.status"
+              [value]="'enums.instanceStatus.' + instance.status | translate"
             />
           </header>
 
           <section class="instance-detail__meta">
-            <div><span class="instance-detail__meta-label">Definition</span>
-              {{ instance.definitionCode }} (v{{ instance.definitionVersionNumber }})</div>
-            <div><span class="instance-detail__meta-label">Source</span>
-              {{ instance.sourceModule }}/{{ instance.sourceEntityType }}/{{ instance.sourceEntityId }}</div>
-            <div><span class="instance-detail__meta-label">Requester</span> {{ instance.initiatorUsername }}</div>
-            <div><span class="instance-detail__meta-label">Started</span>
+            <div><span class="instance-detail__meta-label">{{ 'instanceDetail.meta.definition' | translate }}</span>
+              {{ instance.definitionCode }} ({{ 'instanceDetail.meta.version' | translate: { version: instance.definitionVersionNumber } }})</div>
+            <div><span class="instance-detail__meta-label">{{ 'instanceDetail.meta.source' | translate }}</span>
+              {{ 'enums.module.' + instance.sourceModule | translate }}/{{ instance.sourceEntityType }}/{{ instance.sourceEntityId }}</div>
+            <div><span class="instance-detail__meta-label">{{ 'instanceDetail.meta.requester' | translate }}</span> {{ instance.initiatorUsername }}</div>
+            <div><span class="instance-detail__meta-label">{{ 'instanceDetail.meta.started' | translate }}</span>
               {{ instance.startedAt | date: 'MMM d, y HH:mm' }}</div>
             @if (instance.completedAt) {
-              <div><span class="instance-detail__meta-label">Finished</span>
+              <div><span class="instance-detail__meta-label">{{ 'instanceDetail.meta.finished' | translate }}</span>
                 {{ instance.completedAt | date: 'MMM d, y HH:mm' }}</div>
             }
             @if (instance.terminalReason) {
-              <div><span class="instance-detail__meta-label">Reason</span> {{ instance.terminalReason }}</div>
+              <div><span class="instance-detail__meta-label">{{ 'common.reason' | translate }}</span> {{ instance.terminalReason }}</div>
             }
           </section>
 
           <section class="instance-detail__section">
-            <h2 class="instance-detail__section-title">Tasks</h2>
+            <h2 class="instance-detail__section-title">{{ 'instanceDetail.tasks.title' | translate }}</h2>
             <p-table [value]="instance.tasks">
               <ng-template #header>
                 <tr>
-                  <th>Step</th><th>Task</th><th>Assignee</th><th>Status</th><th>Decision</th><th>Completed</th>
+                  <th>{{ 'instanceDetail.tasks.columns.step' | translate }}</th>
+                  <th>{{ 'instanceDetail.tasks.columns.task' | translate }}</th>
+                  <th>{{ 'instanceDetail.tasks.columns.assignee' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
+                  <th>{{ 'instanceDetail.tasks.columns.decision' | translate }}</th>
+                  <th>{{ 'instanceDetail.tasks.columns.completed' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-task>
@@ -69,25 +83,25 @@ import { WorkflowInstanceDetail, WorkflowTimelineEntry } from '../shared/workflo
                   <td>{{ task.stepKey }}</td>
                   <td>{{ task.title }}</td>
                   <td>{{ task.assigneeUsername }}</td>
-                  <td>{{ task.status }}</td>
-                  <td>{{ task.decision ?? '—' }}</td>
-                  <td>{{ task.completedAt ? (task.completedAt | date: 'MMM d, HH:mm') : '—' }}</td>
+                  <td>{{ 'enums.taskStatus.' + task.status | translate }}</td>
+                  <td>{{ task.decision ? ('enums.decision.' + task.decision | translate) : ('common.none' | translate) }}</td>
+                  <td>{{ task.completedAt ? (task.completedAt | date: 'MMM d, HH:mm') : ('common.none' | translate) }}</td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="6" class="instance-detail__empty">No tasks were created.</td></tr>
+                <tr><td colspan="6" class="instance-detail__empty">{{ 'instanceDetail.tasks.empty' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
 
           <section class="instance-detail__section">
-            <h2 class="instance-detail__section-title">Timeline</h2>
+            <h2 class="instance-detail__section-title">{{ 'instanceDetail.timeline.title' | translate }}</h2>
             <ol class="instance-detail__timeline">
               @for (entry of timeline(); track $index) {
                 <li class="instance-detail__timeline-entry">
                   <span class="instance-detail__timeline-time">{{ entry.occurredAt | date: 'MMM d, HH:mm:ss' }}</span>
                   <div>
-                    <strong>{{ describe(entry) }}</strong>
+                    <strong>{{ describe(entry) | translate: { step: entry.stepKey } }}</strong>
                     @if (entry.actorUsername) { <span> — {{ entry.actorUsername }}</span> }
                     @if (entry.details) { <p class="instance-detail__timeline-details">{{ entry.details }}</p> }
                   </div>
@@ -98,17 +112,17 @@ import { WorkflowInstanceDetail, WorkflowTimelineEntry } from '../shared/workflo
 
           @if ((instance.status === 'Running' || instance.status === 'Waiting') && canCancel) {
             <section class="instance-detail__section">
-              <h2 class="instance-detail__section-title">Administrative cancellation</h2>
+              <h2 class="instance-detail__section-title">{{ 'instanceDetail.cancellation.title' | translate }}</h2>
               <textarea
                 pTextarea
                 rows="2"
                 [ngModel]="cancelReason()"
                 (ngModelChange)="cancelReason.set($event)"
-                placeholder="Reason (mandatory)"
+                [placeholder]="'instanceDetail.cancellation.reasonPlaceholder' | translate"
               ></textarea>
               <div class="instance-detail__cancel-actions">
                 <gl-button variant="danger" [disabled]="!cancelReason().trim()" [loading]="cancelling()" (click)="cancel()">
-                  Cancel workflow
+                  {{ 'instanceDetail.cancellation.submit' | translate }}
                 </gl-button>
               </div>
             </section>
@@ -123,6 +137,7 @@ export class InstanceDetailPage {
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly permissionService = inject(PermissionService);
+  private readonly translate = inject(TranslateService);
 
   protected readonly instance = signal<WorkflowInstanceDetail | null>(null);
   protected readonly timeline = signal<WorkflowTimelineEntry[]>([]);
@@ -142,7 +157,7 @@ export class InstanceDetailPage {
   private load(): void {
     this.workflowApi.getInstance(this.instanceId).subscribe({
       next: (instance) => this.instance.set(instance),
-      error: () => this.toastService.error('Failed to load the workflow instance.'),
+      error: () => this.toastService.error(this.translate.instant('instanceDetail.loadFailed')),
     });
     this.workflowApi.getTimeline(this.instanceId).subscribe({
       next: (timeline) => this.timeline.set(timeline),
@@ -154,41 +169,25 @@ export class InstanceDetailPage {
     this.cancelling.set(true);
     this.workflowApi.cancelInstance(this.instanceId, this.cancelReason().trim()).subscribe({
       next: () => {
-        this.toastService.success('Workflow cancelled.');
+        this.toastService.success(this.translate.instant('instanceDetail.cancellation.success'));
         this.cancelling.set(false);
         this.cancelReason.set('');
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to cancel the workflow.');
+        this.toastService.error(this.translate.instant('instanceDetail.cancellation.failed'));
         this.cancelling.set(false);
       },
     });
   }
 
+  /**
+   * Translation key for a timeline event's human label (interpolated with the step key in the
+   * template); an event type without a label falls back to its raw value, which the pipe returns as-is.
+   */
   protected describe(entry: WorkflowTimelineEntry): string {
-    const labels: Record<string, string> = {
-      WorkflowStarted: 'Workflow started',
-      StepActivated: `Step "${entry.stepKey}" activated`,
-      ApproverResolved: 'Approvers resolved',
-      TaskCreated: 'Task created',
-      TaskCancelled: 'Task closed',
-      TaskClaimed: 'Task claimed',
-      TaskReassigned: 'Task reassigned',
-      CommentAdded: 'Comment added',
-      DecisionRecorded: 'Decision recorded',
-      StepCompleted: `Step "${entry.stepKey}" completed`,
-      NotificationCreated: 'Notification sent',
-      TimerScheduled: 'Timer scheduled',
-      TimerFired: 'Timer fired',
-      SlaReminderSent: 'SLA reminder sent',
-      EscalationTriggered: 'Escalated',
-      DelegationApplied: 'Delegation applied',
-      WorkflowCompleted: 'Workflow completed',
-      WorkflowRejected: 'Workflow rejected',
-      WorkflowCancelled: 'Workflow cancelled',
-      WorkflowFailed: 'Workflow failed',
-    };
-    return labels[entry.eventType] ?? entry.eventType;
+    return LABELLED_EVENT_TYPES.has(entry.eventType)
+      ? `instanceDetail.events.${entry.eventType}`
+      : entry.eventType;
   }
 }

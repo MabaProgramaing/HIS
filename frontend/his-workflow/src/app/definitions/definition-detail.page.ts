@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ViewChild, inject, signal } from '@
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   AppShellLayoutComponent, ButtonComponent, PermissionService, ToastService,
 } from '@greenland/his-shared';
@@ -22,7 +23,7 @@ import { StepsBuilderComponent } from './steps-builder.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent, ButtonComponent, DatePipe, FormsModule,
-    TableModule, TagModule, TextareaModule, WorkflowNavComponent, StepsBuilderComponent,
+    TableModule, TagModule, TextareaModule, WorkflowNavComponent, StepsBuilderComponent, TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -38,16 +39,16 @@ import { StepsBuilderComponent } from './steps-builder.component';
           </header>
 
           <p class="definition-detail__meta">
-            {{ definition.sourceModule }} / {{ definition.entityType }}
+            {{ moduleLabel(definition.sourceModule) }} / {{ definition.entityType }}
             @if (definition.description) { — {{ definition.description }} }
           </p>
 
           @if (canManage) {
             <section class="definition-detail__editor">
               <div class="definition-detail__editor-header">
-                <h2 class="definition-detail__section-title">Draft steps</h2>
+                <h2 class="definition-detail__section-title">{{ 'definitions.detail.draftSteps' | translate }}</h2>
                 <gl-button variant="ghost" (click)="toggleAdvanced()">
-                  {{ advancedMode() ? 'Back to the simple builder' : 'Advanced (JSON)' }}
+                  {{ (advancedMode() ? 'definitions.backToBuilder' : 'definitions.advancedJson') | translate }}
                 </gl-button>
               </div>
               @if (advancedMode()) {
@@ -66,15 +67,15 @@ import { StepsBuilderComponent } from './steps-builder.component';
                 />
               }
               <div class="definition-detail__editor-actions">
-                <gl-button variant="secondary" [loading]="working()" (click)="saveDraft()">Save draft</gl-button>
-                <gl-button variant="ghost" [loading]="working()" (click)="validate()">Validate</gl-button>
+                <gl-button variant="secondary" [loading]="working()" (click)="saveDraft()">{{ 'definitions.detail.saveDraft' | translate }}</gl-button>
+                <gl-button variant="ghost" [loading]="working()" (click)="validate()">{{ 'definitions.detail.validate' | translate }}</gl-button>
                 @if (canPublish) {
-                  <gl-button [loading]="working()" (click)="publish()">Publish</gl-button>
+                  <gl-button [loading]="working()" (click)="publish()">{{ 'definitions.detail.publish' | translate }}</gl-button>
                 }
               </div>
               @if (validationErrors(); as errors) {
                 @if (errors.length === 0) {
-                  <p class="definition-detail__valid">The draft graph is valid and publishable.</p>
+                  <p class="definition-detail__valid">{{ 'definitions.detail.valid' | translate }}</p>
                 } @else {
                   <ul class="definition-detail__errors">
                     @for (error of errors; track $index) {
@@ -87,24 +88,30 @@ import { StepsBuilderComponent } from './steps-builder.component';
           }
 
           <section class="definition-detail__versions">
-            <h2 class="definition-detail__section-title">Versions</h2>
+            <h2 class="definition-detail__section-title">{{ 'definitions.detail.versions' | translate }}</h2>
             <p-table [value]="definition.versions">
               <ng-template #header>
-                <tr><th>Version</th><th>Status</th><th>Change reason</th><th>Published</th><th>Created</th></tr>
+                <tr>
+                  <th>{{ 'definitions.detail.version' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
+                  <th>{{ 'definitions.detail.changeReason' | translate }}</th>
+                  <th>{{ 'definitions.detail.publishedAt' | translate }}</th>
+                  <th>{{ 'definitions.detail.createdAt' | translate }}</th>
+                </tr>
               </ng-template>
               <ng-template #body let-version>
                 <tr>
-                  <td>v{{ version.versionNumber }}</td>
+                  <td>{{ 'definitions.versionLabel' | translate: { version: version.versionNumber } }}</td>
                   <td>
                     <p-tag
                       [severity]="version.status === 'Published' ? 'success'
                         : version.status === 'Draft' ? 'info'
                         : version.status === 'Invalid' ? 'danger' : 'secondary'"
-                      [value]="version.status"
+                      [value]="versionStatusLabel(version.status)"
                     />
                   </td>
-                  <td>{{ version.changeReason ?? '—' }}</td>
-                  <td>{{ version.publishedAt ? (version.publishedAt | date: 'MMM d, y HH:mm') : '—' }}</td>
+                  <td>{{ version.changeReason ?? ('common.none' | translate) }}</td>
+                  <td>{{ version.publishedAt ? (version.publishedAt | date: 'MMM d, y HH:mm') : ('common.none' | translate) }}</td>
                   <td>{{ version.createdAt | date: 'MMM d, y HH:mm' }}</td>
                 </tr>
               </ng-template>
@@ -120,6 +127,7 @@ export class DefinitionDetailPage {
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly permissionService = inject(PermissionService);
+  private readonly translate = inject(TranslateService);
 
   @ViewChild(StepsBuilderComponent) private stepsBuilder?: StepsBuilderComponent;
 
@@ -137,7 +145,7 @@ export class DefinitionDetailPage {
       setTimeout(() => {
         if (this.stepsBuilder && !this.stepsBuilder.tryLoad(this.draftSteps())) {
           this.advancedMode.set(true);
-          this.toastService.warning('That graph uses advanced features — keep editing it as JSON.');
+          this.toastService.warning(this.translate.instant('definitions.advancedGraphWarning'));
         }
       });
     } else {
@@ -159,6 +167,20 @@ export class DefinitionDetailPage {
     this.load();
   }
 
+  /** Translated module name; falls back to the raw code for a module without a catalog entry. */
+  protected moduleLabel(module: string): string {
+    const key = `enums.module.${module}`;
+    const label = this.translate.instant(key);
+    return label === key ? module : label;
+  }
+
+  /** Translated version status; falls back to the raw value for an unknown status. */
+  protected versionStatusLabel(status: string): string {
+    const key = `definitions.enums.versionStatus.${status}`;
+    const label = this.translate.instant(key);
+    return label === key ? status : label;
+  }
+
   private load(): void {
     this.workflowApi.getDefinition(this.definitionId).subscribe({
       next: (definition) => {
@@ -169,7 +191,7 @@ export class DefinitionDetailPage {
         this.draftSteps.set(editable?.stepsJson ?? '');
         this.builderSeed.set(editable?.stepsJson ?? '');
       },
-      error: () => this.toastService.error('Failed to load the definition.'),
+      error: () => this.toastService.error(this.translate.instant('definitions.detail.loadFailed')),
     });
   }
 
@@ -177,13 +199,13 @@ export class DefinitionDetailPage {
     this.working.set(true);
     this.workflowApi.updateDraft(this.definitionId, this.draftSteps(), null).subscribe({
       next: () => {
-        this.toastService.success('Draft saved.');
+        this.toastService.success(this.translate.instant('definitions.detail.draftSaved'));
         this.working.set(false);
         this.validationErrors.set(null);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to save the draft.');
+        this.toastService.error(this.translate.instant('definitions.detail.saveFailed'));
         this.working.set(false);
       },
     });
@@ -197,7 +219,7 @@ export class DefinitionDetailPage {
         this.working.set(false);
       },
       error: () => {
-        this.toastService.error('Validation failed — save the draft first.');
+        this.toastService.error(this.translate.instant('definitions.detail.validateFailed'));
         this.working.set(false);
       },
     });
@@ -207,7 +229,7 @@ export class DefinitionDetailPage {
     this.working.set(true);
     this.workflowApi.publishDefinition(this.definitionId).subscribe({
       next: (versionNumber) => {
-        this.toastService.success(`Version ${versionNumber} published.`);
+        this.toastService.success(this.translate.instant('definitions.detail.published', { version: versionNumber }));
         this.working.set(false);
         this.validationErrors.set(null);
         this.load();
@@ -215,7 +237,7 @@ export class DefinitionDetailPage {
       error: (error) => {
         const detail: string | undefined = error?.error?.detail;
         this.validationErrors.set(detail ? [detail] : null);
-        this.toastService.error('Publishing failed — fix the validation errors.');
+        this.toastService.error(this.translate.instant('definitions.detail.publishFailed'));
         this.working.set(false);
       },
     });

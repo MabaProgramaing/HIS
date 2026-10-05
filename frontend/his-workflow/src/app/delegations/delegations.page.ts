@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, ConfirmDialogService, InputComponent, ToastService,
 } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { SelectModule } from 'primeng/select';
@@ -20,7 +21,7 @@ import { WorkflowDelegation } from '../shared/workflow.models';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent, ButtonComponent, InputComponent, DatePipe, FormsModule,
-    TableModule, TagModule, SelectModule, WorkflowNavComponent,
+    TableModule, TagModule, SelectModule, TranslatePipe, WorkflowNavComponent,
   ],
   template: `
     <gl-app-shell-layout>
@@ -30,9 +31,9 @@ import { WorkflowDelegation } from '../shared/workflow.models';
 
       <div class="delegations">
         <header class="delegations__header">
-          <h1>Delegations</h1>
+          <h1>{{ 'delegations.title' | translate }}</h1>
           <gl-button variant="secondary" (click)="creating.set(!creating())">
-            {{ creating() ? 'Close' : 'New delegation' }}
+            {{ (creating() ? 'delegations.close' : 'delegations.new') | translate }}
           </gl-button>
         </header>
 
@@ -40,7 +41,7 @@ import { WorkflowDelegation } from '../shared/workflow.models';
           <section class="delegations__create">
             <div class="delegations__create-grid">
               <label class="delegations__field" for="delegateSelect">
-                <span class="delegations__field-label">Delegate</span>
+                <span class="delegations__field-label">{{ 'delegations.form.delegate' | translate }}</span>
                 <p-select
                   inputId="delegateSelect"
                   [options]="userOptions()"
@@ -49,17 +50,17 @@ import { WorkflowDelegation } from '../shared/workflow.models';
                   [filter]="true"
                   [ngModel]="delegateId()"
                   (ngModelChange)="delegateId.set($event)"
-                  placeholder="Choose a colleague"
+                  [placeholder]="'delegations.form.delegatePlaceholder' | translate"
                 />
               </label>
-              <gl-input label="Starts (YYYY-MM-DD)" [(ngModel)]="startsAt" />
-              <gl-input label="Ends (YYYY-MM-DD)" [(ngModel)]="endsAt" />
-              <gl-input label="Module scope (optional, e.g. hr)" [(ngModel)]="sourceModule" />
-              <gl-input label="Reason (optional)" [(ngModel)]="reason" />
+              <gl-input [label]="'delegations.form.startsAt' | translate" [(ngModel)]="startsAt" />
+              <gl-input [label]="'delegations.form.endsAt' | translate" [(ngModel)]="endsAt" />
+              <gl-input [label]="'delegations.form.moduleScope' | translate" [(ngModel)]="sourceModule" />
+              <gl-input [label]="'delegations.form.reason' | translate" [(ngModel)]="reason" />
             </div>
             <div class="delegations__create-actions">
               <gl-button [loading]="saving()" [disabled]="!delegateId() || !startsAt || !endsAt" (click)="create()">
-                Create delegation
+                {{ 'delegations.form.submit' | translate }}
               </gl-button>
             </div>
           </section>
@@ -68,7 +69,13 @@ import { WorkflowDelegation } from '../shared/workflow.models';
         <p-table [value]="delegations()" [loading]="loading()">
           <ng-template #header>
             <tr>
-              <th>From</th><th>To</th><th>Window</th><th>Scope</th><th>Reason</th><th>Status</th><th></th>
+              <th>{{ 'delegations.columns.from' | translate }}</th>
+              <th>{{ 'delegations.columns.to' | translate }}</th>
+              <th>{{ 'delegations.columns.window' | translate }}</th>
+              <th>{{ 'delegations.columns.scope' | translate }}</th>
+              <th>{{ 'common.reason' | translate }}</th>
+              <th>{{ 'common.status' | translate }}</th>
+              <th></th>
             </tr>
           </ng-template>
           <ng-template #body let-delegation>
@@ -78,24 +85,24 @@ import { WorkflowDelegation } from '../shared/workflow.models';
               <td>
                 {{ delegation.startsAt | date: 'MMM d, y' }} → {{ delegation.endsAt | date: 'MMM d, y' }}
               </td>
-              <td>{{ delegation.sourceModule ?? 'All modules' }}</td>
-              <td>{{ delegation.reason ?? '—' }}</td>
+              <td>{{ (delegation.sourceModule ? 'enums.module.' + delegation.sourceModule : 'delegations.allModules') | translate }}</td>
+              <td>{{ delegation.reason ?? ('common.none' | translate) }}</td>
               <td>
                 <p-tag
                   [severity]="delegation.status === 'Active' ? 'success'
                     : delegation.status === 'Scheduled' ? 'info' : 'secondary'"
-                  [value]="delegation.status"
+                  [value]="'delegations.status.' + delegation.status | translate"
                 />
               </td>
               <td class="delegations__actions">
                 @if (delegation.status === 'Active' || delegation.status === 'Scheduled') {
-                  <gl-button variant="danger" (click)="revoke(delegation)">Revoke</gl-button>
+                  <gl-button variant="danger" (click)="revoke(delegation)">{{ 'delegations.revoke' | translate }}</gl-button>
                 }
               </td>
             </tr>
           </ng-template>
           <ng-template #emptymessage>
-            <tr><td colspan="7" class="delegations__empty">No delegations.</td></tr>
+            <tr><td colspan="7" class="delegations__empty">{{ 'delegations.empty' | translate }}</td></tr>
           </ng-template>
         </p-table>
       </div>
@@ -106,6 +113,7 @@ export class DelegationsPage {
   private readonly workflowApi = inject(WorkflowApiService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialog = inject(ConfirmDialogService);
+  private readonly translate = inject(TranslateService);
 
   protected readonly delegations = signal<WorkflowDelegation[]>([]);
   protected readonly loading = signal(true);
@@ -131,7 +139,7 @@ export class DelegationsPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load delegations.');
+        this.toastService.error(this.translate.instant('delegations.loadFailed'));
         this.loading.set(false);
       },
     });
@@ -148,7 +156,7 @@ export class DelegationsPage {
     const startsAt = new Date(this.startsAt);
     const endsAt = new Date(this.endsAt);
     if (Number.isNaN(startsAt.getTime()) || Number.isNaN(endsAt.getTime())) {
-      this.toastService.warning('Enter the window as YYYY-MM-DD dates.');
+      this.toastService.warning(this.translate.instant('delegations.invalidWindow'));
       return;
     }
 
@@ -163,13 +171,13 @@ export class DelegationsPage {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Delegation created.');
+          this.toastService.success(this.translate.instant('delegations.created'));
           this.creating.set(false);
           this.saving.set(false);
           this.reload();
         },
         error: () => {
-          this.toastService.error('Failed to create the delegation — check for overlaps.');
+          this.toastService.error(this.translate.instant('delegations.createFailed'));
           this.saving.set(false);
         },
       });
@@ -177,18 +185,18 @@ export class DelegationsPage {
 
   protected async revoke(delegation: WorkflowDelegation): Promise<void> {
     const confirmed = await this.confirmDialog.confirm({
-      title: 'Revoke delegation',
-      message: `Stop delegating to ${delegation.delegateUsername}? New tasks will assign to you again.`,
+      title: this.translate.instant('delegations.revokeConfirm.title'),
+      message: this.translate.instant('delegations.revokeConfirm.message', { delegate: delegation.delegateUsername }),
       variant: 'danger',
     });
     if (!confirmed) return;
 
     this.workflowApi.revokeDelegation(delegation.id).subscribe({
       next: () => {
-        this.toastService.success('Delegation revoked.');
+        this.toastService.success(this.translate.instant('delegations.revoked'));
         this.reload();
       },
-      error: () => this.toastService.error('Failed to revoke the delegation.'),
+      error: () => this.toastService.error(this.translate.instant('delegations.revokeFailed')),
     });
   }
 }

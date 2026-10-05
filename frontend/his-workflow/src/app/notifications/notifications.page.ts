@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
 import { CheckboxModule } from 'primeng/checkbox';
 import { TagModule } from 'primeng/tag';
@@ -15,7 +16,7 @@ import { WorkflowNotification } from '../shared/workflow.models';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent, ButtonComponent, DatePipe, FormsModule,
-    CheckboxModule, TagModule, WorkflowNavComponent,
+    CheckboxModule, TagModule, WorkflowNavComponent, TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -25,7 +26,7 @@ import { WorkflowNotification } from '../shared/workflow.models';
 
       <div class="notifications">
         <header class="notifications__header">
-          <h1>Notifications</h1>
+          <h1>{{ 'notifications.title' | translate }}</h1>
           <label class="notifications__filter" for="unreadOnly">
             <p-checkbox
               inputId="unreadOnly"
@@ -33,12 +34,12 @@ import { WorkflowNotification } from '../shared/workflow.models';
               [ngModel]="unreadOnly()"
               (ngModelChange)="unreadOnly.set($event); reload(1)"
             />
-            <span>Unread only</span>
+            <span>{{ 'notifications.unreadOnly' | translate }}</span>
           </label>
         </header>
 
         @if (notifications().length === 0 && !loading()) {
-          <p class="notifications__empty">Nothing here — you are all caught up.</p>
+          <p class="notifications__empty">{{ 'notifications.empty' | translate }}</p>
         }
 
         <ul class="notifications__list">
@@ -55,7 +56,7 @@ import { WorkflowNotification } from '../shared/workflow.models';
                 <p-tag
                   [severity]="notification.category === 'escalation' ? 'danger'
                     : notification.category === 'sla-reminder' ? 'warn' : 'info'"
-                  [value]="notification.category"
+                  [value]="'enums.notificationCategory.' + notification.category | translate"
                 />
               </div>
               <p class="notifications__body">{{ notification.body }}</p>
@@ -66,19 +67,18 @@ import { WorkflowNotification } from '../shared/workflow.models';
 
         <footer class="notifications__pager">
           <gl-button variant="ghost" [disabled]="pageNumber() <= 1" (click)="reload(pageNumber() - 1)">
-            Previous
+            {{ 'common.previous' | translate }}
           </gl-button>
-          <span>Page {{ pageNumber() }} of {{ totalPages() }}</span>
+          <span>{{ 'common.page' | translate: { page: pageNumber(), total: totalPages() } }}</span>
           <gl-button variant="ghost" [disabled]="pageNumber() >= totalPages()" (click)="reload(pageNumber() + 1)">
-            Next
+            {{ 'common.next' | translate }}
           </gl-button>
         </footer>
 
         <section class="notifications__preferences">
-          <h2 class="notifications__preferences-title">Email preferences</h2>
+          <h2 class="notifications__preferences-title">{{ 'notifications.emailPreferences' | translate }}</h2>
           <p class="notifications__preferences-hint">
-            In-app notifications always appear here; choose which categories are also emailed to you.
-            Escalations are always delivered.
+            {{ 'notifications.emailPreferencesHint' | translate }}
           </p>
           @for (preference of preferences(); track preference.category) {
             <label class="notifications__preference" [for]="'pref-' + preference.category">
@@ -89,7 +89,7 @@ import { WorkflowNotification } from '../shared/workflow.models';
                 [ngModel]="preference.emailEnabled"
                 (ngModelChange)="setPreference(preference.category, $event)"
               />
-              <span>{{ preference.category }}</span>
+              <span>{{ 'enums.notificationCategory.' + preference.category | translate }}</span>
             </label>
           }
         </section>
@@ -101,6 +101,7 @@ export class NotificationsPage {
   private readonly workflowApi = inject(WorkflowApiService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
 
   protected readonly notifications = signal<WorkflowNotification[]>([]);
   protected readonly loading = signal(true);
@@ -121,8 +122,8 @@ export class NotificationsPage {
     this.preferences.update((items) =>
       items.map((p) => (p.category === category ? { ...p, emailEnabled } : p)));
     this.workflowApi.setNotificationPreference(category, emailEnabled).subscribe({
-      next: () => this.toastService.success('Preference saved.'),
-      error: () => this.toastService.error('Failed to save the preference.'),
+      next: () => this.toastService.success(this.translate.instant('notifications.preferenceSaved')),
+      error: () => this.toastService.error(this.translate.instant('notifications.preferenceSaveFailed')),
     });
   }
 
@@ -136,7 +137,7 @@ export class NotificationsPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load notifications.');
+        this.toastService.error(this.translate.instant('notifications.loadFailed'));
         this.loading.set(false);
       },
     });

@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -20,7 +21,7 @@ import { WorkflowTask, WorkflowTaskStatus, WorkflowTaskType } from '../shared/wo
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent, ButtonComponent, DatePipe, FormsModule,
-    TableModule, TagModule, SelectModule, CheckboxModule, WorkflowNavComponent,
+    TableModule, TagModule, SelectModule, CheckboxModule, WorkflowNavComponent, TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -30,30 +31,34 @@ import { WorkflowTask, WorkflowTaskStatus, WorkflowTaskType } from '../shared/wo
 
       <div class="task-inbox">
         <header class="task-inbox__header">
-          <h1>My Inbox</h1>
+          <h1>{{ 'inbox.title' | translate }}</h1>
         </header>
 
         <div class="task-inbox__filters">
           <label class="task-inbox__filter" for="statusFilter">
-            <span class="task-inbox__filter-label">Status</span>
+            <span class="task-inbox__filter-label">{{ 'common.status' | translate }}</span>
             <p-select
               inputId="statusFilter"
-              [options]="statusOptions"
+              [options]="statusOptions()"
+              optionLabel="label"
+              optionValue="value"
               [ngModel]="status()"
               (ngModelChange)="status.set($event); reload(1)"
               [showClear]="true"
-              placeholder="All statuses"
+              [placeholder]="'common.allStatuses' | translate"
             />
           </label>
           <label class="task-inbox__filter" for="typeFilter">
-            <span class="task-inbox__filter-label">Type</span>
+            <span class="task-inbox__filter-label">{{ 'common.type' | translate }}</span>
             <p-select
               inputId="typeFilter"
-              [options]="typeOptions"
+              [options]="typeOptions()"
+              optionLabel="label"
+              optionValue="value"
               [ngModel]="taskType()"
               (ngModelChange)="taskType.set($event); reload(1)"
               [showClear]="true"
-              placeholder="All types"
+              [placeholder]="'common.allTypes' | translate"
             />
           </label>
           <label class="task-inbox__checkbox" for="overdueFilter">
@@ -63,54 +68,54 @@ import { WorkflowTask, WorkflowTaskStatus, WorkflowTaskType } from '../shared/wo
               [ngModel]="overdueOnly()"
               (ngModelChange)="overdueOnly.set($event); reload(1)"
             />
-            <span>Overdue only</span>
+            <span>{{ 'inbox.overdueOnly' | translate }}</span>
           </label>
         </div>
 
         <p-table [value]="tasks()" [loading]="loading()" [rowHover]="true">
           <ng-template #header>
             <tr>
-              <th>Task</th>
-              <th>Workflow</th>
-              <th>Module</th>
-              <th>Type</th>
-              <th>Priority</th>
-              <th>Status</th>
-              <th>Due</th>
+              <th>{{ 'inbox.columns.task' | translate }}</th>
+              <th>{{ 'inbox.columns.workflow' | translate }}</th>
+              <th>{{ 'inbox.columns.module' | translate }}</th>
+              <th>{{ 'common.type' | translate }}</th>
+              <th>{{ 'inbox.columns.priority' | translate }}</th>
+              <th>{{ 'common.status' | translate }}</th>
+              <th>{{ 'inbox.columns.due' | translate }}</th>
             </tr>
           </ng-template>
           <ng-template #body let-task>
             <tr (click)="openTask(task)" class="task-inbox__row">
               <td>{{ task.title }}</td>
               <td>{{ task.definitionName }}</td>
-              <td class="task-inbox__module">{{ task.sourceModule }}</td>
-              <td>{{ task.taskType === 'Approval' ? 'Approval' : 'Task' }}</td>
+              <td class="task-inbox__module">{{ 'enums.module.' + task.sourceModule | translate }}</td>
+              <td>{{ 'enums.taskType.' + task.taskType | translate }}</td>
               <td>
                 <p-tag
                   [severity]="task.priority === 'Critical' ? 'danger' : task.priority === 'High' ? 'warn' : 'info'"
-                  [value]="task.priority"
+                  [value]="'enums.priority.' + task.priority | translate"
                 />
               </td>
               <td>
-                <p-tag [severity]="statusSeverity(task)" [value]="task.status" />
+                <p-tag [severity]="statusSeverity(task)" [value]="'enums.taskStatus.' + task.status | translate" />
               </td>
               <td [class.task-inbox__overdue]="isOverdue(task)">
-                {{ task.dueAt ? (task.dueAt | date: 'MMM d, HH:mm') : '—' }}
+                {{ task.dueAt ? (task.dueAt | date: 'MMM d, HH:mm') : ('common.none' | translate) }}
               </td>
             </tr>
           </ng-template>
           <ng-template #emptymessage>
-            <tr><td colspan="7" class="task-inbox__empty">Your inbox is clear.</td></tr>
+            <tr><td colspan="7" class="task-inbox__empty">{{ 'inbox.empty' | translate }}</td></tr>
           </ng-template>
         </p-table>
 
         <footer class="task-inbox__pager">
           <gl-button variant="ghost" [disabled]="pageNumber() <= 1" (click)="reload(pageNumber() - 1)">
-            Previous
+            {{ 'common.previous' | translate }}
           </gl-button>
-          <span>Page {{ pageNumber() }} of {{ totalPages() }}</span>
+          <span>{{ 'common.page' | translate: { page: pageNumber(), total: totalPages() } }}</span>
           <gl-button variant="ghost" [disabled]="pageNumber() >= totalPages()" (click)="reload(pageNumber() + 1)">
-            Next
+            {{ 'common.next' | translate }}
           </gl-button>
         </footer>
       </div>
@@ -121,6 +126,7 @@ export class TaskInboxPage {
   private readonly workflowApi = inject(WorkflowApiService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
 
   protected readonly tasks = signal<WorkflowTask[]>([]);
   protected readonly loading = signal(true);
@@ -131,8 +137,18 @@ export class TaskInboxPage {
   protected readonly taskType = signal<WorkflowTaskType | null>(null);
   protected readonly overdueOnly = signal(false);
 
-  protected readonly statusOptions: WorkflowTaskStatus[] = ['Assigned', 'Claimed', 'Completed', 'Cancelled'];
-  protected readonly typeOptions: WorkflowTaskType[] = ['Approval', 'HumanTask'];
+  private readonly statusValues: WorkflowTaskStatus[] = ['Assigned', 'Claimed', 'Completed', 'Cancelled'];
+  private readonly typeValues: WorkflowTaskType[] = ['Approval', 'HumanTask'];
+
+  // Reading currentLang() makes the option labels re-translate when the language switches.
+  protected readonly statusOptions = computed(() => {
+    this.translate.currentLang();
+    return this.statusValues.map((value) => ({ label: this.translate.instant('enums.taskStatus.' + value), value }));
+  });
+  protected readonly typeOptions = computed(() => {
+    this.translate.currentLang();
+    return this.typeValues.map((value) => ({ label: this.translate.instant('enums.taskType.' + value), value }));
+  });
 
   constructor() {
     this.reload(1);
@@ -155,7 +171,7 @@ export class TaskInboxPage {
           this.loading.set(false);
         },
         error: () => {
-          this.toastService.error('Failed to load your inbox.');
+          this.toastService.error(this.translate.instant('inbox.loadFailed'));
           this.loading.set(false);
         },
       });
