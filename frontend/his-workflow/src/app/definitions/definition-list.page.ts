@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   AppShellLayoutComponent, ButtonComponent, InputComponent, PermissionService, ToastService,
 } from '@greenland/his-shared';
@@ -32,6 +33,7 @@ interface EntityTypeOption {
   imports: [
     AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule,
     TableModule, TagModule, SelectModule, TextareaModule, WorkflowNavComponent, StepsBuilderComponent,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -41,10 +43,10 @@ interface EntityTypeOption {
 
       <div class="definition-list">
         <header class="definition-list__header">
-          <h1>Workflow Definitions</h1>
+          <h1>{{ 'definitions.list.title' | translate }}</h1>
           @if (canManage) {
             <gl-button variant="secondary" (click)="creating.set(!creating())">
-              {{ creating() ? 'Close' : 'New definition' }}
+              {{ (creating() ? 'definitions.list.close' : 'definitions.list.newDefinition') | translate }}
             </gl-button>
           }
         </header>
@@ -52,22 +54,24 @@ interface EntityTypeOption {
         @if (creating()) {
           <section class="definition-list__create">
             <div class="definition-list__create-grid">
-              <gl-input label="Code (e.g. hr-leave-approval)" [(ngModel)]="code" />
-              <gl-input label="Name" [(ngModel)]="name" />
+              <gl-input [label]="'definitions.list.codeLabel' | translate" [(ngModel)]="code" />
+              <gl-input [label]="'definitions.list.name' | translate" [(ngModel)]="name" />
               <label class="definition-list__field" for="newModule">
-                <span class="definition-list__field-label">Module</span>
+                <span class="definition-list__field-label">{{ 'definitions.list.module' | translate }}</span>
                 <p-select
                   inputId="newModule"
                   [options]="moduleOptions()"
+                  optionLabel="label"
+                  optionValue="value"
                   [filter]="true"
-                  placeholder="Choose a module"
+                  [placeholder]="'definitions.list.chooseModule' | translate"
                   [ngModel]="sourceModule()"
                   (ngModelChange)="sourceModule.set($event); entityType.set(null)"
                   fluid
                 />
               </label>
               <label class="definition-list__field" for="newEntityType">
-                <span class="definition-list__field-label">Entity type</span>
+                <span class="definition-list__field-label">{{ 'definitions.list.entityType' | translate }}</span>
                 <p-select
                   inputId="newEntityType"
                   [options]="entityOptions()"
@@ -75,7 +79,7 @@ interface EntityTypeOption {
                   optionValue="value"
                   [filter]="true"
                   [disabled]="!sourceModule()"
-                  placeholder="Choose what this workflow approves"
+                  [placeholder]="'definitions.list.chooseEntityType' | translate"
                   [ngModel]="entityType()"
                   (ngModelChange)="entityType.set($event)"
                   fluid
@@ -85,9 +89,9 @@ interface EntityTypeOption {
 
             <div class="definition-list__steps-editor">
               <div class="definition-list__steps-header">
-                <span class="definition-list__field-label">Steps</span>
+                <span class="definition-list__field-label">{{ 'definitions.list.steps' | translate }}</span>
                 <gl-button variant="ghost" (click)="toggleAdvanced()">
-                  {{ advancedMode() ? 'Back to the simple builder' : 'Advanced (JSON)' }}
+                  {{ (advancedMode() ? 'definitions.backToBuilder' : 'definitions.advancedJson') | translate }}
                 </gl-button>
               </div>
               @if (advancedMode()) {
@@ -110,38 +114,39 @@ interface EntityTypeOption {
 
             <div class="definition-list__create-actions">
               <gl-button [loading]="saving()" [disabled]="!code || !name || !sourceModule() || !entityType()" (click)="create()">
-                Create draft
+                {{ 'definitions.list.createDraft' | translate }}
               </gl-button>
             </div>
           </section>
 
           @if (canManage) {
             <section class="definition-list__entity-admin">
-              <h2 class="definition-list__section-title">Entity type catalog</h2>
+              <h2 class="definition-list__section-title">{{ 'definitions.list.entityCatalogTitle' | translate }}</h2>
               <p class="definition-list__hint">
-                The list the "Entity type" picker offers. Add one when a module gains a new request
-                type that needs approvals.
+                {{ 'definitions.list.entityCatalogHint' | translate }}
               </p>
               <div class="definition-list__entity-row">
                 <label class="definition-list__field" for="etModule">
-                  <span class="definition-list__field-label">Module</span>
+                  <span class="definition-list__field-label">{{ 'definitions.list.module' | translate }}</span>
                   <p-select
                     inputId="etModule"
-                    [options]="knownModules"
+                    [options]="knownModuleOptions()"
+                    optionLabel="label"
+                    optionValue="value"
                     [ngModel]="newEntityModule()"
                     (ngModelChange)="newEntityModule.set($event)"
-                    placeholder="Module"
+                    [placeholder]="'definitions.list.module' | translate"
                     fluid
                   />
                 </label>
-                <gl-input label="Technical code (e.g. ExpenseClaim)" [(ngModel)]="newEntityCode" />
-                <gl-input label="Display name" [(ngModel)]="newEntityName" />
+                <gl-input [label]="'definitions.list.technicalCodeLabel' | translate" [(ngModel)]="newEntityCode" />
+                <gl-input [label]="'definitions.list.displayName' | translate" [(ngModel)]="newEntityName" />
                 <gl-button
                   variant="secondary"
                   [disabled]="!newEntityModule() || !newEntityCode || !newEntityName"
                   (click)="addEntityType()"
                 >
-                  Add entity type
+                  {{ 'definitions.list.addEntityType' | translate }}
                 </gl-button>
               </div>
             </section>
@@ -151,32 +156,32 @@ interface EntityTypeOption {
         <p-table [value]="definitions()" [loading]="loading()" [rowHover]="true">
           <ng-template #header>
             <tr>
-              <th>Code</th>
-              <th>Name</th>
-              <th>Module</th>
-              <th>Entity</th>
-              <th>Published</th>
-              <th>Latest</th>
+              <th>{{ 'definitions.list.code' | translate }}</th>
+              <th>{{ 'definitions.list.name' | translate }}</th>
+              <th>{{ 'definitions.list.module' | translate }}</th>
+              <th>{{ 'definitions.list.entity' | translate }}</th>
+              <th>{{ 'definitions.list.published' | translate }}</th>
+              <th>{{ 'definitions.list.latest' | translate }}</th>
             </tr>
           </ng-template>
           <ng-template #body let-definition>
             <tr (click)="openDefinition(definition)" class="definition-list__row">
               <td class="definition-list__code">{{ definition.code }}</td>
               <td>{{ definition.name }}</td>
-              <td>{{ definition.sourceModule }}</td>
+              <td>{{ moduleLabel(definition.sourceModule) }}</td>
               <td>{{ entityDisplayName(definition) }}</td>
               <td>
                 @if (definition.publishedVersionNumber !== null) {
-                  <p-tag severity="success" [value]="'v' + definition.publishedVersionNumber" />
+                  <p-tag severity="success" [value]="'definitions.versionLabel' | translate: { version: definition.publishedVersionNumber }" />
                 } @else {
-                  <p-tag severity="secondary" value="none" />
+                  <p-tag severity="secondary" [value]="'definitions.list.notPublished' | translate" />
                 }
               </td>
-              <td>v{{ definition.latestVersionNumber }} — {{ definition.latestVersionStatus }}</td>
+              <td>{{ 'definitions.versionLabel' | translate: { version: definition.latestVersionNumber } }} — {{ versionStatusLabel(definition.latestVersionStatus) }}</td>
             </tr>
           </ng-template>
           <ng-template #emptymessage>
-            <tr><td colspan="6" class="definition-list__empty">No workflow definitions yet.</td></tr>
+            <tr><td colspan="6" class="definition-list__empty">{{ 'definitions.list.empty' | translate }}</td></tr>
           </ng-template>
         </p-table>
       </div>
@@ -188,6 +193,7 @@ export class DefinitionListPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly permissionService = inject(PermissionService);
+  private readonly translate = inject(TranslateService);
 
   @ViewChild(StepsBuilderComponent) private stepsBuilder?: StepsBuilderComponent;
 
@@ -210,8 +216,18 @@ export class DefinitionListPage {
   protected newEntityCode = '';
   protected newEntityName = '';
 
-  protected readonly moduleOptions = computed(() =>
-    [...new Set(this.entityTypes().map((t) => t.sourceModule))].sort());
+  protected readonly moduleOptions = computed(() => {
+    // Reading currentLang() makes the labels re-render on a language switch.
+    this.translate.currentLang();
+    return [...new Set(this.entityTypes().map((t) => t.sourceModule))]
+      .sort()
+      .map((module) => ({ label: this.moduleLabel(module), value: module }));
+  });
+
+  protected readonly knownModuleOptions = computed(() => {
+    this.translate.currentLang();
+    return this.knownModules.map((module) => ({ label: this.moduleLabel(module), value: module }));
+  });
 
   protected readonly entityOptions = computed(() =>
     this.entityTypes()
@@ -234,7 +250,7 @@ export class DefinitionListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load workflow definitions.');
+        this.toastService.error(this.translate.instant('definitions.list.loadFailed'));
         this.loading.set(false);
       },
     });
@@ -243,7 +259,7 @@ export class DefinitionListPage {
   private reloadEntityTypes(): void {
     this.workflowApi.listEntityTypes().subscribe({
       next: (entityTypes) => this.entityTypes.set(entityTypes),
-      error: () => this.toastService.error('Failed to load the entity type catalog.'),
+      error: () => this.toastService.error(this.translate.instant('definitions.list.entityTypesLoadFailed')),
     });
   }
 
@@ -254,7 +270,7 @@ export class DefinitionListPage {
       setTimeout(() => {
         if (this.stepsBuilder && !this.stepsBuilder.tryLoad(this.stepsJson())) {
           this.advancedMode.set(true);
-          this.toastService.warning('That graph uses advanced features — keep editing it as JSON.');
+          this.toastService.warning(this.translate.instant('definitions.advancedGraphWarning'));
         }
       });
     } else {
@@ -275,11 +291,11 @@ export class DefinitionListPage {
       })
       .subscribe({
         next: (created) => {
-          this.toastService.success('Draft definition created.');
+          this.toastService.success(this.translate.instant('definitions.list.created'));
           this.router.navigate(['/definitions', created.id]);
         },
         error: () => {
-          this.toastService.error('Failed to create the definition — check the code is unique.');
+          this.toastService.error(this.translate.instant('definitions.list.createFailed'));
           this.saving.set(false);
         },
       });
@@ -290,12 +306,12 @@ export class DefinitionListPage {
       .createEntityType(this.newEntityModule()!, this.newEntityCode.trim(), this.newEntityName.trim())
       .subscribe({
         next: () => {
-          this.toastService.success('Entity type added.');
+          this.toastService.success(this.translate.instant('definitions.list.entityTypeAdded'));
           this.newEntityCode = '';
           this.newEntityName = '';
           this.reloadEntityTypes();
         },
-        error: () => this.toastService.error('Failed to add the entity type — it may already exist.'),
+        error: () => this.toastService.error(this.translate.instant('definitions.list.entityTypeAddFailed')),
       });
   }
 
@@ -303,6 +319,20 @@ export class DefinitionListPage {
     return this.entityTypes()
       .find((t) => t.sourceModule === definition.sourceModule && t.code === definition.entityType)
       ?.displayName ?? definition.entityType;
+  }
+
+  /** Translated module name; falls back to the raw code for a module without a catalog entry. */
+  protected moduleLabel(module: string): string {
+    const key = `enums.module.${module}`;
+    const label = this.translate.instant(key);
+    return label === key ? module : label;
+  }
+
+  /** Translated version status; falls back to the raw value for an unknown status. */
+  protected versionStatusLabel(status: string): string {
+    const key = `definitions.enums.versionStatus.${status}`;
+    const label = this.translate.instant(key);
+    return label === key ? status : label;
   }
 
   protected openDefinition(definition: WorkflowDefinitionSummary): void {

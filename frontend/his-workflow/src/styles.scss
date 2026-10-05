@@ -191,11 +191,19 @@ p-table {
 .task-detail__meta,
 .instance-detail__meta {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  // min() keeps a single column from exceeding a 390px phone viewport.
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
   gap: 0.75rem;
   border: 1px solid var(--gl-color-border, #e2e8f0);
   border-radius: 0.5rem;
   padding: 1rem;
+  // Source paths and entity ids are long unbroken strings.
+  overflow-wrap: anywhere;
+}
+
+// Wide tables scroll inside their section instead of widening the page on phones.
+.instance-detail__table-scroll {
+  overflow-x: auto;
 }
 
 .task-detail__meta-item {

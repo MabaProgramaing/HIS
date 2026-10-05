@@ -1,0 +1,354 @@
+{
+  "nav": {
+    "myInbox": "صندوق مهامي",
+    "notifications": "الإشعارات",
+    "delegations": "التفويضات",
+    "instances": "مسارات العمل الجارية",
+    "definitions": "تعريفات مسارات العمل",
+    "groupMyWork": "عملي",
+    "groupAdministration": "الإدارة"
+  },
+  "common": {
+    "previous": "السابق",
+    "next": "التالي",
+    "page": "الصفحة {{page}} من {{total}}",
+    "cancel": "إلغاء",
+    "save": "حفظ",
+    "loading": "جارٍ التحميل…",
+    "none": "—",
+    "allStatuses": "كل الحالات",
+    "allTypes": "كل الأنواع",
+    "status": "الحالة",
+    "type": "النوع",
+    "yes": "نعم",
+    "no": "لا",
+    "reason": "السبب",
+    "comment": "تعليق"
+  },
+  "enums": {
+    "taskStatus": {
+      "Assigned": "مُسندة",
+      "Claimed": "مُستلمة",
+      "Completed": "مكتملة",
+      "Cancelled": "ملغاة",
+      "Expired": "منتهية"
+    },
+    "taskType": {
+      "Approval": "موافقة",
+      "HumanTask": "مهمة"
+    },
+    "priority": {
+      "Low": "منخفضة",
+      "Normal": "عادية",
+      "High": "عالية",
+      "Critical": "حرجة"
+    },
+    "instanceStatus": {
+      "Running": "قيد التشغيل",
+      "Waiting": "بانتظار إجراء",
+      "Completed": "مكتمل",
+      "Rejected": "مرفوض",
+      "Cancelled": "ملغى",
+      "Failed": "فشل"
+    },
+    "decision": {
+      "Approved": "تمت الموافقة",
+      "Rejected": "مرفوض",
+      "Returned": "مُعاد"
+    },
+    "stepType": {
+      "Approval": "موافقة",
+      "HumanTask": "مهمة",
+      "Condition": "شرط",
+      "Notification": "إشعار",
+      "Timer": "مؤقّت",
+      "Terminal": "نهاية"
+    },
+    "notificationCategory": {
+      "task-assigned": "إسناد مهمة",
+      "workflow-outcome": "نتيجة مسار العمل",
+      "workflow-step": "خطوة في مسار العمل",
+      "sla-reminder": "تذكير بموعد الاستحقاق",
+      "escalation": "تصعيد"
+    },
+    "module": {
+      "hr": "الموارد البشرية",
+      "inventory": "المخزون",
+      "pharmacy": "الصيدلية",
+      "billing": "الفوترة",
+      "emr": "السجل الطبي",
+      "lab": "المختبر",
+      "workflow": "مسارات العمل"
+    }
+  },
+  "definitions": {
+    "backToBuilder": "العودة إلى المُنشئ المبسّط",
+    "advancedJson": "وضع متقدم (JSON)",
+    "advancedGraphWarning": "يستخدم هذا المخطط ميزات متقدمة — تابع تحريره بصيغة JSON.",
+    "versionLabel": "الإصدار {{version}}",
+    "list": {
+      "title": "تعريفات مسارات العمل",
+      "close": "إغلاق",
+      "newDefinition": "تعريف جديد",
+      "codeLabel": "الرمز (مثال: hr-leave-approval)",
+      "name": "الاسم",
+      "module": "الوحدة",
+      "chooseModule": "اختر وحدة",
+      "entityType": "نوع الكيان",
+      "chooseEntityType": "اختر ما يعتمده مسار العمل هذا",
+      "steps": "الخطوات",
+      "createDraft": "إنشاء مسودة",
+      "entityCatalogTitle": "دليل أنواع الكيانات",
+      "entityCatalogHint": "القائمة التي يعرضها حقل اختيار «نوع الكيان». أضف نوعًا جديدًا عندما تستحدث إحدى الوحدات نوع طلب يحتاج إلى موافقات.",
+      "technicalCodeLabel": "الرمز التقني (مثال: ExpenseClaim)",
+      "displayName": "الاسم المعروض",
+      "addEntityType": "إضافة نوع كيان",
+      "code": "الرمز",
+      "entity": "الكيان",
+      "published": "المنشور",
+      "latest": "الأحدث",
+      "notPublished": "غير منشور",
+      "empty": "لا توجد تعريفات لمسارات العمل بعد.",
+      "loadFailed": "تعذّر تحميل تعريفات مسارات العمل.",
+      "entityTypesLoadFailed": "تعذّر تحميل دليل أنواع الكيانات.",
+      "created": "تم إنشاء مسودة التعريف.",
+      "createFailed": "تعذّر إنشاء التعريف — تأكد من أن الرمز غير مستخدم.",
+      "entityTypeAdded": "تمت إضافة نوع الكيان.",
+      "entityTypeAddFailed": "تعذّرت إضافة نوع الكيان — ربما يكون موجودًا مسبقًا."
+    },
+    "detail": {
+      "draftSteps": "خطوات المسودة",
+      "saveDraft": "حفظ المسودة",
+      "validate": "تحقّق",
+      "publish": "نشر",
+      "valid": "مخطط المسودة صالح وجاهز للنشر.",
+      "versions": "الإصدارات",
+      "version": "الإصدار",
+      "changeReason": "سبب التغيير",
+      "publishedAt": "تاريخ النشر",
+      "createdAt": "تاريخ الإنشاء",
+      "loadFailed": "تعذّر تحميل التعريف.",
+      "draftSaved": "تم حفظ المسودة.",
+      "saveFailed": "تعذّر حفظ المسودة.",
+      "validateFailed": "فشل التحقق — احفظ المسودة أولًا.",
+      "published": "تم نشر الإصدار {{version}}.",
+      "publishFailed": "فشل النشر — صحّح أخطاء التحقق."
+    },
+    "builder": {
+      "empty": "لا توجد خطوات بعد — أضف أول موافقة أدناه.",
+      "remove": "إزالة",
+      "notificationTitle": "عنوان الإشعار",
+      "taskTitle": "عنوان المهمة الذي يظهر للمكلَّف",
+      "recipient": "مَن يستلمه",
+      "assignee": "مَن يُكلَّف بها",
+      "user": "المستخدم",
+      "chooseUser": "اختر مستخدمًا",
+      "roleName": "اسم الدور",
+      "contextKey": "حقل بيانات الطلب الذي يحدد المستخدم",
+      "approvalRule": "قاعدة الموافقة",
+      "quorumCount": "عدد الموافقات المطلوبة",
+      "disallowSelfApproval": "لا يجوز لمقدّم الطلب الموافقة على طلبه بنفسه",
+      "slaHours": "مدة الإنجاز (بالساعات، اختياري)",
+      "message": "الرسالة",
+      "delayMinutes": "مدة الانتظار (بالدقائق)",
+      "addStep": "إضافة خطوة:",
+      "wait": "انتظار",
+      "hint": "تُنفَّذ الخطوات بالترتيب. عند انتهاء الخطوة الأخيرة يُعتمد الطلب، وأي رفض يُنهيه بحالة مرفوض. يمكن أن تتضمن العناوين والرسائل عناصر نائبة من بيانات الطلب، مثل:"
+    },
+    "enums": {
+      "resolver": {
+        "DirectManager": "المدير المباشر لمقدّم الطلب",
+        "SpecificUser": "مستخدم محدد",
+        "Role": "أي شخص يشغل دورًا معينًا",
+        "Initiator": "مقدّم الطلب",
+        "ContextUser": "مستخدم مذكور في بيانات الطلب"
+      },
+      "approvalPolicy": {
+        "Any": "يكفي قرار أحد المكلَّفين",
+        "All": "يجب موافقة جميع المكلَّفين",
+        "Quorum": "يجب موافقة النصاب المحدد"
+      },
+      "versionStatus": {
+        "Draft": "مسودة",
+        "Invalid": "غير صالح",
+        "Published": "منشور",
+        "Deprecated": "متقادم",
+        "Retired": "متوقف"
+      }
+    }
+  },
+  "instances": {
+    "title": "مثيلات سير العمل",
+    "columns": {
+      "workflow": "سير العمل",
+      "source": "المصدر",
+      "requester": "مقدّم الطلب",
+      "currentStep": "الخطوة الحالية",
+      "started": "تاريخ البدء",
+      "finished": "تاريخ الانتهاء"
+    },
+    "empty": "لا توجد مثيلات لسير العمل حتى الآن.",
+    "loadFailed": "تعذّر تحميل مثيلات سير العمل."
+  },
+  "instanceDetail": {
+    "meta": {
+      "definition": "التعريف",
+      "version": "الإصدار {{version}}",
+      "source": "المصدر",
+      "requester": "مقدّم الطلب",
+      "started": "تاريخ البدء",
+      "finished": "تاريخ الانتهاء"
+    },
+    "tasks": {
+      "title": "المهام",
+      "columns": {
+        "step": "الخطوة",
+        "task": "المهمة",
+        "assignee": "المكلَّف",
+        "decision": "القرار",
+        "completed": "تاريخ الإنجاز"
+      },
+      "empty": "لم تُنشأ أي مهام."
+    },
+    "timeline": {
+      "title": "السجل الزمني"
+    },
+    "events": {
+      "WorkflowStarted": "بدأ سير العمل",
+      "StepActivated": "تم تفعيل الخطوة \"{{step}}\"",
+      "ApproverResolved": "تم تحديد المعتمِدين",
+      "TaskCreated": "تم إنشاء مهمة",
+      "TaskCancelled": "تم إغلاق المهمة",
+      "TaskClaimed": "تم استلام المهمة",
+      "TaskReassigned": "تمت إعادة إسناد المهمة",
+      "CommentAdded": "تمت إضافة تعليق",
+      "DecisionRecorded": "تم تسجيل القرار",
+      "StepCompleted": "اكتملت الخطوة \"{{step}}\"",
+      "NotificationCreated": "تم إرسال إشعار",
+      "TimerScheduled": "تمت جدولة المؤقّت",
+      "TimerFired": "انقضى المؤقّت",
+      "SlaReminderSent": "تم إرسال تذكير بموعد الاستحقاق",
+      "EscalationTriggered": "تم التصعيد",
+      "DelegationApplied": "تم تطبيق التفويض",
+      "WorkflowCompleted": "اكتمل سير العمل",
+      "WorkflowRejected": "رُفض سير العمل",
+      "WorkflowCancelled": "أُلغي سير العمل",
+      "WorkflowFailed": "فشل سير العمل"
+    },
+    "cancellation": {
+      "title": "الإلغاء الإداري",
+      "reasonPlaceholder": "السبب (إلزامي)",
+      "submit": "إلغاء سير العمل",
+      "success": "تم إلغاء سير العمل.",
+      "failed": "تعذّر إلغاء سير العمل."
+    },
+    "loadFailed": "تعذّر تحميل مثيل سير العمل."
+  },
+  "delegations": {
+    "title": "التفويضات",
+    "new": "تفويض جديد",
+    "close": "إغلاق",
+    "form": {
+      "delegate": "المفوَّض إليه",
+      "delegatePlaceholder": "اختر زميلًا",
+      "startsAt": "تاريخ البدء (YYYY-MM-DD)",
+      "endsAt": "تاريخ الانتهاء (YYYY-MM-DD)",
+      "moduleScope": "نطاق الوحدة (اختياري، مثل hr)",
+      "reason": "السبب (اختياري)",
+      "submit": "إنشاء التفويض"
+    },
+    "columns": {
+      "from": "من",
+      "to": "إلى",
+      "window": "الفترة",
+      "scope": "النطاق"
+    },
+    "allModules": "جميع الوحدات",
+    "status": {
+      "Scheduled": "مجدول",
+      "Active": "نشط",
+      "Expired": "منتهي الصلاحية",
+      "Revoked": "مُلغى"
+    },
+    "revoke": "إلغاء التفويض",
+    "empty": "لا توجد تفويضات.",
+    "loadFailed": "تعذّر تحميل التفويضات.",
+    "invalidWindow": "أدخل الفترة بتواريخ بصيغة YYYY-MM-DD.",
+    "created": "تم إنشاء التفويض.",
+    "createFailed": "تعذّر إنشاء التفويض — تحقّق من عدم وجود تداخل مع تفويض آخر.",
+    "revokeConfirm": {
+      "title": "إلغاء التفويض",
+      "message": "هل تريد إيقاف التفويض إلى {{delegate}}؟ ستُسند المهام الجديدة إليك مجددًا.",
+      "confirm": "إلغاء التفويض"
+    },
+    "revoked": "تم إلغاء التفويض.",
+    "revokeFailed": "تعذّر إلغاء التفويض."
+  },
+  "inbox": {
+    "title": "صندوق المهام",
+    "overdueOnly": "المتأخرة فقط",
+    "columns": {
+      "task": "المهمة",
+      "workflow": "سير العمل",
+      "module": "الوحدة",
+      "priority": "الأولوية",
+      "due": "تاريخ الاستحقاق"
+    },
+    "empty": "لا توجد مهام في صندوقك.",
+    "loadFailed": "تعذّر تحميل صندوق المهام."
+  },
+  "task": {
+    "meta": {
+      "workflow": "سير العمل",
+      "source": "المصدر",
+      "step": "الخطوة",
+      "priority": "الأولوية",
+      "created": "تاريخ الإنشاء",
+      "due": "تاريخ الاستحقاق",
+      "instance": "مثيل سير العمل",
+      "decision": "القرار"
+    },
+    "viewTimeline": "عرض المخطط الزمني لسير العمل",
+    "noComment": "دون تعليق",
+    "yourDecision": "قرارك",
+    "completeThisTask": "إنجاز هذه المهمة",
+    "decisionCommentPlaceholder": "تعليق (إلزامي عند الرفض)",
+    "approve": "موافقة",
+    "reject": "رفض",
+    "markComplete": "تعليم كمنجزة",
+    "claim": "استلام",
+    "reassign": "إعادة إسناد",
+    "reassignAriaLabel": "إعادة إسناد هذه المهمة",
+    "reassignTitle": "إعادة الإسناد إلى زميل",
+    "newAssignee": "المكلَّف الجديد",
+    "chooseColleague": "اختر زميلًا",
+    "reassignReasonPlaceholder": "السبب (إلزامي — يُسجَّل في سجل تدقيق سير العمل)",
+    "comments": "التعليقات",
+    "noComments": "لا توجد تعليقات بعد.",
+    "addCommentPlaceholder": "أضف تعليقًا",
+    "addComment": "إضافة تعليق",
+    "notInInbox": "هذه المهمة غير موجودة في صندوق مهامك.",
+    "loadFailed": "تعذّر تحميل المهمة.",
+    "approvedToast": "تمت الموافقة.",
+    "rejectCommentRequired": "التعليق إلزامي عند الرفض.",
+    "rejectedToast": "تم الرفض.",
+    "completedToast": "تم إنجاز المهمة.",
+    "claimFailed": "تعذّر استلام المهمة.",
+    "actionFailed": "تعذّر تنفيذ الإجراء — ربما تغيّرت المهمة. أعد التحميل وحاول مرة أخرى.",
+    "colleaguesLoadFailed": "تعذّر تحميل قائمة الزملاء.",
+    "theNewAssignee": "المكلَّف الجديد",
+    "reassignedToast": "أُعيد إسناد المهمة إلى {{name}}.",
+    "reassignFailed": "تعذّرت إعادة إسناد المهمة.",
+    "addCommentFailed": "تعذّرت إضافة التعليق."
+  },
+  "notifications": {
+    "title": "الإشعارات",
+    "unreadOnly": "غير المقروءة فقط",
+    "empty": "لا يوجد شيء هنا — لقد اطّلعت على كل جديد.",
+    "emailPreferences": "تفضيلات البريد الإلكتروني",
+    "emailPreferencesHint": "تظهر الإشعارات داخل التطبيق هنا دائمًا؛ اختر الفئات التي تُرسَل إليك أيضًا عبر البريد الإلكتروني. تُرسَل إشعارات التصعيد دائمًا.",
+    "preferenceSaved": "تم حفظ التفضيل.",
+    "preferenceSaveFailed": "تعذّر حفظ التفضيل.",
+    "loadFailed": "تعذّر تحميل الإشعارات."
+  }
+}

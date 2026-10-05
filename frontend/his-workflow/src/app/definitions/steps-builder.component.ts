@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonComponent, InputComponent } from '@greenland/his-shared';
 import { SelectModule } from 'primeng/select';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -33,29 +34,29 @@ interface BuilderStep {
 @Component({
   selector: 'his-workflow-steps-builder',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonComponent, InputComponent, FormsModule, SelectModule, CheckboxModule, TextareaModule],
+  imports: [ButtonComponent, InputComponent, FormsModule, SelectModule, CheckboxModule, TextareaModule, TranslatePipe],
   template: `
     <div class="steps-builder">
       @if (steps().length === 0) {
-        <p class="steps-builder__empty">No steps yet — add the first approval below.</p>
+        <p class="steps-builder__empty">{{ 'definitions.builder.empty' | translate }}</p>
       }
 
       @for (step of steps(); track $index; let index = $index; let last = $last) {
         <div class="steps-builder__step">
           <div class="steps-builder__step-header">
             <span class="steps-builder__step-number">{{ index + 1 }}</span>
-            <strong>{{ typeLabel(step.type) }}</strong>
+            <strong>{{ typeLabelKey(step.type) | translate }}</strong>
             <span class="steps-builder__step-actions">
               <gl-button variant="ghost" [disabled]="index === 0" (click)="move(index, -1)">↑</gl-button>
               <gl-button variant="ghost" [disabled]="last" (click)="move(index, 1)">↓</gl-button>
-              <gl-button variant="danger" (click)="remove(index)">Remove</gl-button>
+              <gl-button variant="danger" (click)="remove(index)">{{ 'definitions.builder.remove' | translate }}</gl-button>
             </span>
           </div>
 
           <div class="steps-builder__step-grid">
             @if (step.type !== 'Timer') {
               <gl-input
-                [label]="step.type === 'Notification' ? 'Notification title' : 'Task title shown to the assignee'"
+                [label]="(step.type === 'Notification' ? 'definitions.builder.notificationTitle' : 'definitions.builder.taskTitle') | translate"
                 [ngModel]="step.title"
                 (ngModelChange)="patch(index, { title: $event })"
               />
@@ -64,11 +65,11 @@ interface BuilderStep {
             @if (step.type === 'Approval' || step.type === 'HumanTask' || step.type === 'Notification') {
               <label class="steps-builder__field" [for]="'resolver-' + index">
                 <span class="steps-builder__field-label">
-                  {{ step.type === 'Notification' ? 'Who receives it' : 'Who is assigned' }}
+                  {{ (step.type === 'Notification' ? 'definitions.builder.recipient' : 'definitions.builder.assignee') | translate }}
                 </span>
                 <p-select
                   [inputId]="'resolver-' + index"
-                  [options]="resolverOptions"
+                  [options]="resolverOptions()"
                   optionLabel="label"
                   optionValue="value"
                   [ngModel]="step.resolver"
@@ -79,14 +80,14 @@ interface BuilderStep {
 
               @if (step.resolver === 'SpecificUser') {
                 <label class="steps-builder__field" [for]="'user-' + index">
-                  <span class="steps-builder__field-label">User</span>
+                  <span class="steps-builder__field-label">{{ 'definitions.builder.user' | translate }}</span>
                   <p-select
                     [inputId]="'user-' + index"
                     [options]="userOptions()"
                     optionLabel="label"
                     optionValue="value"
                     [filter]="true"
-                    placeholder="Choose a user"
+                    [placeholder]="'definitions.builder.chooseUser' | translate"
                     [ngModel]="step.userId"
                     (ngModelChange)="patch(index, { userId: $event })"
                     fluid
@@ -95,14 +96,14 @@ interface BuilderStep {
               }
               @if (step.resolver === 'Role') {
                 <gl-input
-                  label="Role name"
+                  [label]="'definitions.builder.roleName' | translate"
                   [ngModel]="step.roleName"
                   (ngModelChange)="patch(index, { roleName: $event })"
                 />
               }
               @if (step.resolver === 'ContextUser') {
                 <gl-input
-                  label="Request data field holding the user"
+                  [label]="'definitions.builder.contextKey' | translate"
                   [ngModel]="step.contextKey"
                   (ngModelChange)="patch(index, { contextKey: $event })"
                 />
@@ -111,10 +112,10 @@ interface BuilderStep {
 
             @if (step.type === 'Approval') {
               <label class="steps-builder__field" [for]="'policy-' + index">
-                <span class="steps-builder__field-label">Approval rule</span>
+                <span class="steps-builder__field-label">{{ 'definitions.builder.approvalRule' | translate }}</span>
                 <p-select
                   [inputId]="'policy-' + index"
-                  [options]="policyOptions"
+                  [options]="policyOptions()"
                   optionLabel="label"
                   optionValue="value"
                   [ngModel]="step.policy"
@@ -124,7 +125,7 @@ interface BuilderStep {
               </label>
               @if (step.policy === 'Quorum') {
                 <gl-input
-                  label="Approvals needed"
+                  [label]="'definitions.builder.quorumCount' | translate"
                   type="number"
                   [ngModel]="step.quorumCount"
                   (ngModelChange)="patch(index, { quorumCount: toNumber($event) })"
@@ -137,13 +138,13 @@ interface BuilderStep {
                   [ngModel]="step.disallowSelfApproval"
                   (ngModelChange)="patch(index, { disallowSelfApproval: $event })"
                 />
-                <span>The requester may not approve their own request</span>
+                <span>{{ 'definitions.builder.disallowSelfApproval' | translate }}</span>
               </label>
             }
 
             @if (step.type === 'Approval' || step.type === 'HumanTask') {
               <gl-input
-                label="Due within (hours, optional)"
+                [label]="'definitions.builder.slaHours' | translate"
                 type="number"
                 [ngModel]="step.slaHours"
                 (ngModelChange)="patch(index, { slaHours: toNumber($event) })"
@@ -152,7 +153,7 @@ interface BuilderStep {
 
             @if (step.type === 'Notification') {
               <label class="steps-builder__field steps-builder__field--wide" [for]="'body-' + index">
-                <span class="steps-builder__field-label">Message</span>
+                <span class="steps-builder__field-label">{{ 'definitions.builder.message' | translate }}</span>
                 <textarea
                   pTextarea
                   [id]="'body-' + index"
@@ -165,7 +166,7 @@ interface BuilderStep {
 
             @if (step.type === 'Timer') {
               <gl-input
-                label="Wait for (minutes)"
+                [label]="'definitions.builder.delayMinutes' | translate"
                 type="number"
                 [ngModel]="step.delayMinutes"
                 (ngModelChange)="patch(index, { delayMinutes: toNumber($event) })"
@@ -176,16 +177,15 @@ interface BuilderStep {
       }
 
       <div class="steps-builder__add">
-        <span class="steps-builder__add-label">Add step:</span>
-        <gl-button variant="secondary" (click)="add('Approval')">Approval</gl-button>
-        <gl-button variant="secondary" (click)="add('HumanTask')">Task</gl-button>
-        <gl-button variant="secondary" (click)="add('Notification')">Notification</gl-button>
-        <gl-button variant="secondary" (click)="add('Timer')">Wait</gl-button>
+        <span class="steps-builder__add-label">{{ 'definitions.builder.addStep' | translate }}</span>
+        <gl-button variant="secondary" (click)="add('Approval')">{{ typeLabelKey('Approval') | translate }}</gl-button>
+        <gl-button variant="secondary" (click)="add('HumanTask')">{{ typeLabelKey('HumanTask') | translate }}</gl-button>
+        <gl-button variant="secondary" (click)="add('Notification')">{{ typeLabelKey('Notification') | translate }}</gl-button>
+        <gl-button variant="secondary" (click)="add('Timer')">{{ typeLabelKey('Timer') | translate }}</gl-button>
       </div>
 
       <p class="steps-builder__hint">
-        Steps run in order. When the last step finishes the request is approved; any rejection ends
-        it as rejected. Titles and messages may use placeholders from the request data, e.g.
+        {{ 'definitions.builder.hint' | translate }}
         <code>{{ '{' }}{{ '{' }}employeeName{{ '}' }}{{ '}' }}</code>.
       </p>
     </div>
@@ -193,6 +193,7 @@ interface BuilderStep {
 })
 export class StepsBuilderComponent {
   private readonly workflowApi = inject(WorkflowApiService);
+  private readonly translate = inject(TranslateService);
 
   protected readonly steps = signal<BuilderStep[]>([]);
   protected readonly userOptions = signal<{ label: string; value: string }[]>([]);
@@ -202,19 +203,26 @@ export class StepsBuilderComponent {
   /** Emitted when an existing graph cannot be represented as a simple chain — the parent should fall back to the JSON editor. */
   @Output() readonly loadFailed = new EventEmitter<void>();
 
-  protected readonly resolverOptions = [
-    { label: "The requester's direct manager", value: 'DirectManager' },
-    { label: 'A specific user', value: 'SpecificUser' },
-    { label: 'Anyone holding a role', value: 'Role' },
-    { label: 'The requester', value: 'Initiator' },
-    { label: 'A user named in the request data', value: 'ContextUser' },
-  ];
+  private readonly resolverValues: BuilderResolver[] = ['DirectManager', 'SpecificUser', 'Role', 'Initiator', 'ContextUser'];
+  private readonly policyValues: BuilderStep['policy'][] = ['Any', 'All', 'Quorum'];
 
-  protected readonly policyOptions = [
-    { label: 'Any one assignee decides', value: 'Any' },
-    { label: 'All assignees must approve', value: 'All' },
-    { label: 'A quorum must approve', value: 'Quorum' },
-  ];
+  // Labels are translated; the values written into the steps JSON stay the raw enum strings.
+  protected readonly resolverOptions = computed(() => {
+    // Reading currentLang() makes the labels re-render on a language switch.
+    this.translate.currentLang();
+    return this.resolverValues.map((value) => ({
+      label: this.translate.instant(`definitions.enums.resolver.${value}`),
+      value,
+    }));
+  });
+
+  protected readonly policyOptions = computed(() => {
+    this.translate.currentLang();
+    return this.policyValues.map((value) => ({
+      label: this.translate.instant(`definitions.enums.approvalPolicy.${value}`),
+      value,
+    }));
+  });
 
   constructor() {
     this.workflowApi.listAssignableUsers().subscribe({
@@ -341,12 +349,13 @@ export class StepsBuilderComponent {
     return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
   }
 
-  protected typeLabel(type: BuilderStepType): string {
+  /** Translation key for a step type's label; the builder calls a Timer step "Wait". */
+  protected typeLabelKey(type: BuilderStepType): string {
     switch (type) {
-      case 'Approval': return 'Approval';
-      case 'HumanTask': return 'Task';
-      case 'Notification': return 'Notification';
-      case 'Timer': return 'Wait';
+      case 'Approval': return 'enums.stepType.Approval';
+      case 'HumanTask': return 'enums.stepType.HumanTask';
+      case 'Notification': return 'enums.stepType.Notification';
+      case 'Timer': return 'definitions.builder.wait';
     }
   }
 
