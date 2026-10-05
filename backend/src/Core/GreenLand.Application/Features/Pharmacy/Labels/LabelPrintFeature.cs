@@ -50,6 +50,9 @@ public sealed class RecordLabelPrintCommandHandler(
     IDateTimeProvider clock)
     : IRequestHandler<RecordLabelPrintCommand, Result<Guid>>
 {
+    /// <summary>The coded reasons a reprint may give.</summary>
+    public const string ReprintReasonCatalog = "reason-label-reprint";
+
     public async Task<Result<Guid>> Handle(RecordLabelPrintCommand request, CancellationToken cancellationToken)
     {
         if (currentUserService.UserId is not { } userId)
@@ -89,6 +92,26 @@ public sealed class RecordLabelPrintCommandHandler(
                 $"That template prints {template.LabelClass} labels; this dispense needs {context.LabelClass}."));
         }
 
+        // A reprint is a fact about the history, not something the caller declares: a second print
+        // of the same label is a reprint whether or not the button said so, which is what keeps a
+        // controlled or high-alert reprint from skipping its reason by calling itself a first print.
+        var alreadyPrinted = await dbContext.LabelPrintRecords.AsNoTracking()
+            .AnyAsync(r => r.DispenseId == dispense.Id && r.DispenseLineId == request.DispenseLineId, cancellationToken);
+        var isReprint = request.IsReprint || alreadyPrinted;
+
+        if (isReprint && request.ReprintReasonItemId is { } reasonItemId)
+        {
+            var reasonValid = await dbContext.ClinicalCatalogItems.AsNoTracking()
+                .AnyAsync(
+                    i => i.Id == reasonItemId
+                         && i.IsActive
+                         && dbContext.ClinicalCatalogs.Any(c => c.Id == i.CatalogId && c.Code == ReprintReasonCatalog),
+                    cancellationToken);
+
+            if (!reasonValid)
+                return Result.Failure<Guid>(Error.Validation("Label.InvalidReprintReason", "The selected reason is not a label reprint reason."));
+        }
+
         LabelPrintRecord record;
 
         try
@@ -100,7 +123,7 @@ public sealed class RecordLabelPrintCommandHandler(
                 request.DispenseLineId,
                 dispense.PharmacyLocationId,
                 request.Copies,
-                request.IsReprint,
+                isReprint,
                 PharmacyLabelTemplate.ReprintNeedsReason(context.LabelClass, context.IsHighAlert),
                 request.ReprintReasonItemId,
                 request.ReprintComment,

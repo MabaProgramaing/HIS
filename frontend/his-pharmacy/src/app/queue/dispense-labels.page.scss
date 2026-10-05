@@ -210,3 +210,13 @@
 .label__block {
   margin-bottom: 0.15rem;
 }
+
+.labels__reprint {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-3);
+
+  p {
+    margin: 0;
+  }
+}

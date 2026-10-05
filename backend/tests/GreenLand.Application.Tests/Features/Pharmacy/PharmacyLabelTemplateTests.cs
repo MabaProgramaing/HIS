@@ -159,6 +159,13 @@ public class PharmacyLabelTemplateTests : IDisposable
         Assert.True(unjustified.IsFailure);
         Assert.Equal("Label.ReprintReasonRequired", unjustified.FirstError.Code);
 
+        // Calling the second print a first print does not get it past the reason: the history decides.
+        var disguised = await Print().Handle(
+            new RecordLabelPrintCommand(world.DispenseId, world.DispenseLineId), CancellationToken.None);
+
+        Assert.True(disguised.IsFailure);
+        Assert.Equal("Label.ReprintReasonRequired", disguised.FirstError.Code);
+
         var justified = await Print().Handle(
             new RecordLabelPrintCommand(
                 world.DispenseId, world.DispenseLineId, IsReprint: true,
