@@ -38,7 +38,7 @@ on:
   workflow_dispatch:
     inputs:
       full_tests:
-        description: 'Also run the whole Application suite (every module, ~40 min)'
+        description: 'Also run the whole Application suite (every module, ~50 min; the backend job then gets 120 min)'
         type: boolean
         default: true
 
@@ -104,7 +104,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: [self-hosted, greenland-vm]
-    timeout-minutes: 60
+    # 60 for every ordinary run. A manual whole-suite run gets 120: that step starts ~29 minutes in,
+    # after the build and the scoped suites, and the whole Application suite alone takes ~48, so at 60
+    # it was always cancelled by the job limit and never reported a result (run 369, 2026-10-05).
+    timeout-minutes: ${{ (github.event_name == 'workflow_dispatch' && inputs.full_tests) && 120 || 60 }}
     services:
       postgres:
         # The same major the stack runs (docker-compose.yml: postgres:18); the fixture applies all
