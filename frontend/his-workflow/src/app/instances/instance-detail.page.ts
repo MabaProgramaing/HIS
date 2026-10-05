@@ -8,6 +8,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { WorkflowNavComponent } from '../shared/workflow-nav.component';
+import { WorkflowSourceComponent } from '../shared/workflow-source.component';
 import { WorkflowApiService } from '../shared/workflow-api.service';
 import { WorkflowInstanceDetail, WorkflowTimelineEntry } from '../shared/workflow.models';
 
@@ -28,7 +29,7 @@ const LABELLED_EVENT_TYPES = new Set<string>([
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent, ButtonComponent, DatePipe, FormsModule,
-    TableModule, TagModule, TextareaModule, TranslatePipe, WorkflowNavComponent,
+    TableModule, TagModule, TextareaModule, TranslatePipe, WorkflowNavComponent, WorkflowSourceComponent,
   ],
   template: `
     <gl-app-shell-layout>
@@ -52,7 +53,7 @@ const LABELLED_EVENT_TYPES = new Set<string>([
             <div><span class="instance-detail__meta-label">{{ 'instanceDetail.meta.definition' | translate }}</span>
               {{ instance.definitionCode }} ({{ 'instanceDetail.meta.version' | translate: { version: instance.definitionVersionNumber } }})</div>
             <div><span class="instance-detail__meta-label">{{ 'instanceDetail.meta.source' | translate }}</span>
-              {{ 'enums.module.' + instance.sourceModule | translate }}/{{ instance.sourceEntityType }}/{{ instance.sourceEntityId }}</div>
+              <his-workflow-source [module]="instance.sourceModule" [entityType]="instance.sourceEntityType" [entityId]="instance.sourceEntityId" /></div>
             <div><span class="instance-detail__meta-label">{{ 'instanceDetail.meta.requester' | translate }}</span> {{ instance.initiatorUsername }}</div>
             <div><span class="instance-detail__meta-label">{{ 'instanceDetail.meta.started' | translate }}</span>
               {{ instance.startedAt | date: 'MMM d, y HH:mm' }}</div>

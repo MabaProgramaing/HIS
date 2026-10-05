@@ -8,6 +8,7 @@ import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { WorkflowNavComponent } from '../shared/workflow-nav.component';
+import { WorkflowSourceComponent } from '../shared/workflow-source.component';
 import { WorkflowApiService } from '../shared/workflow-api.service';
 import { WorkflowTask, WorkflowTaskComment } from '../shared/workflow.models';
 
@@ -20,7 +21,7 @@ import { WorkflowTask, WorkflowTaskComment } from '../shared/workflow.models';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent, ButtonComponent, DatePipe, FormsModule,
-    RouterLink, SelectModule, TagModule, TextareaModule, WorkflowNavComponent, TranslatePipe,
+    RouterLink, SelectModule, TagModule, TextareaModule, WorkflowNavComponent, WorkflowSourceComponent, TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -42,7 +43,7 @@ import { WorkflowTask, WorkflowTaskComment } from '../shared/workflow.models';
             </div>
             <div class="task-detail__meta-item">
               <span class="task-detail__meta-label">{{ 'task.meta.source' | translate }}</span>
-              <span>{{ 'enums.module.' + task.sourceModule | translate }} / {{ task.sourceEntityType }} / {{ task.sourceEntityId }}</span>
+              <his-workflow-source [module]="task.sourceModule" [entityType]="task.sourceEntityType" [entityId]="task.sourceEntityId" />
             </div>
             <div class="task-detail__meta-item">
               <span class="task-detail__meta-label">{{ 'task.meta.step' | translate }}</span>

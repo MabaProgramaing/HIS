@@ -592,3 +592,21 @@ p-table {
 .template-detail__table-scroll {
   overflow-x: auto;
 }
+
+// A workflow's source record (shared component).
+.workflow-source {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.workflow-source__id {
+  @include layout.code-cell;
+  color: var(--gl-color-text-muted, #64748b);
+}
+
+.workflow-source__link {
+  color: var(--gl-color-primary, #2563eb);
+  font-weight: 600;
+}

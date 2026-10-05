@@ -413,5 +413,30 @@
       "published": "نُشر الإصدار {{version}}.",
       "publishFailed": "تعذّر النشر."
     }
+  },
+  "sourceTypes": {
+    "LeaveRequest": "طلب إجازة",
+    "AttendanceAdjustmentRequest": "تعديل حضور",
+    "CompensationChangeRequest": "تغيير التعويضات",
+    "ExpenseClaim": "مطالبة مصروفات",
+    "PayrollRun": "دورة رواتب",
+    "PrivilegeRequest": "طلب صلاحيات",
+    "RecruitmentRequisition": "طلب توظيف",
+    "InventoryAdjustment": "تسوية مخزون",
+    "DisposalRequest": "طلب إتلاف",
+    "PurchaseOrder": "أمر شراء",
+    "PurchaseRequisition": "طلب شراء",
+    "DepartmentRequisition": "طلب قسم",
+    "StockTransfer": "تحويل مخزون",
+    "QuarantineRelease": "إفراج من الحجر",
+    "Quotation": "عرض سعر",
+    "SalesOrder": "أمر بيع",
+    "SalesControlApproval": "موافقة رقابة المبيعات",
+    "CreditLimitApproval": "موافقة حد الائتمان",
+    "PharmacyAuthorizationRequest": "طلب تفويض صيدلاني"
+  },
+  "source": {
+    "openRecord": "فتح السجل",
+    "openList": "فتح القائمة"
   }
 }
