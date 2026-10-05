@@ -13,7 +13,13 @@ public sealed class ClinicalNoteTemplate : AuditableEntity
 
     public ClinicalNoteType NoteType { get; private set; }
 
+    /// <summary>Coded specialty ("specialty" catalog, structured-data policy §1); <see cref="Specialty"/> keeps the text snapshot.</summary>
+    public Guid? SpecialtyItemId { get; private set; }
+
     public string? Specialty { get; private set; }
+
+    /// <summary>Coded department ("department" catalog); <see cref="Department"/> keeps the text snapshot.</summary>
+    public Guid? DepartmentItemId { get; private set; }
 
     public string? Department { get; private set; }
 
@@ -26,7 +32,8 @@ public sealed class ClinicalNoteTemplate : AuditableEntity
     }
 
     public static ClinicalNoteTemplate Create(
-        string name, ClinicalNoteType noteType, bool requiresCosignature, string? specialty = null, string? department = null)
+        string name, ClinicalNoteType noteType, bool requiresCosignature, string? specialty = null, string? department = null,
+        Guid? specialtyItemId = null, Guid? departmentItemId = null)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Template name is required.", nameof(name));
@@ -35,7 +42,9 @@ public sealed class ClinicalNoteTemplate : AuditableEntity
         {
             Name = name.Trim(),
             NoteType = noteType,
+            SpecialtyItemId = specialtyItemId,
             Specialty = string.IsNullOrWhiteSpace(specialty) ? null : specialty.Trim(),
+            DepartmentItemId = departmentItemId,
             Department = string.IsNullOrWhiteSpace(department) ? null : department.Trim(),
             RequiresCosignature = requiresCosignature,
             IsActive = true,

@@ -22,6 +22,9 @@ public sealed class ClinicalNoteTemplateConfiguration : IEntityTypeConfiguration
         builder.Property(t => t.CreatedAt).IsRequired();
         builder.Property(t => t.RowVersion).IsConcurrencyToken();
 
+        builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(t => t.SpecialtyItemId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(t => t.DepartmentItemId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(t => t.NoteType);
         builder.HasIndex(t => t.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }
