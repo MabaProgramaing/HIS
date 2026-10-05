@@ -418,7 +418,7 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
             {
                 await notifier.NotifyAsync(
                     userId, title, body, WorkflowNotificationCategories.WorkflowStep, instance.Id,
-                    cancellationToken: cancellationToken);
+                    deepLink: WorkflowSourceLinks.For(instance), cancellationToken: cancellationToken);
             }
 
             Audit(instance, WorkflowAuditEventTypes.NotificationCreated, stepKey: step.Key,
@@ -449,7 +449,7 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
 
             await notifier.NotifyAsync(
                 userId, subject, body, WorkflowNotificationCategories.WorkflowStep, instance.Id,
-                cancellationToken: cancellationToken);
+                deepLink: WorkflowSourceLinks.For(instance), cancellationToken: cancellationToken);
         }
 
         Audit(instance, WorkflowAuditEventTypes.NotificationCreated, stepKey: step.Key,
@@ -585,6 +585,8 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
             $"Your request '{definitionName}' was {outcome}.",
             WorkflowNotificationCategories.WorkflowOutcome,
             instance.Id,
+            // The initiator's own request -- the record the outcome is about.
+            deepLink: WorkflowSourceLinks.For(instance),
             cancellationToken: cancellationToken);
     }
 

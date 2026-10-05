@@ -184,6 +184,38 @@ public class HrLeaveWorkflowIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task Notifications_OpenTheTaskForTheApprover_AndTheLeaveRequestForTheInitiator()
+    {
+        // The shell's notification bell navigates only by deepLink; a null link is a notification that
+        // cannot be opened.
+        var leaveRequest = SeedPendingLeaveRequest();
+        await StartHandler(_employeeUser.Id).Handle(
+            new DomainEventNotification<LeaveRequestSubmittedDomainEvent>(
+                new LeaveRequestSubmittedDomainEvent(leaveRequest.Id, _employee.Id)),
+            CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var instance = _fixture.DbContext.PlatformWorkflowInstances
+            .Single(i => i.SourceEntityId == leaveRequest.Id.ToString());
+        var task = _fixture.DbContext.WorkflowTasks.Single(t => t.WorkflowInstanceId == instance.Id);
+
+        var assigned = _fixture.DbContext.WorkflowNotifications.Single(n => n.TaskId == task.Id);
+        Assert.Equal(_managerUser.Id, assigned.RecipientId);
+        Assert.Equal($"/workflow/tasks/{task.Id}", assigned.DeepLink);
+
+        var decide = new DecideWorkflowTaskCommandHandler(
+            _fixture.UnitOfWork, _fixture.DbContext, new FakeCurrentUserService { UserId = _managerUser.Id },
+            new WorkflowEngine(_fixture.DbContext, _clock));
+        Assert.True((await decide.Handle(
+            new DecideWorkflowTaskCommand(task.Id, WorkflowDecision.Approved, null), CancellationToken.None)).IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var outcome = _fixture.DbContext.WorkflowNotifications
+            .Single(n => n.RecipientId == _employeeUser.Id && n.Category == WorkflowNotificationCategories.WorkflowOutcome);
+        Assert.Equal($"/hr/leave-requests/{leaveRequest.Id}", outcome.DeepLink);
+    }
+
+    [Fact]
     public async Task ManagerRejection_OutcomeRejectsTheLeave()
     {
         var leaveRequest = SeedPendingLeaveRequest();

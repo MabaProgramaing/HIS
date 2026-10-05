@@ -54,6 +54,27 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · start an instance by hand | DECISION | See *Decisions* #5 |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
 
+## 2026-10-05 (twenty-seventh pass) — work completed
+
+- **Workflow notifications can be opened from the notification bell.** The shell bell, shared by
+  every module, navigates only by `deepLink`. No workflow notification ever carried one, so
+  "Approval required", "Task overdue" and "Workflow approved" showed in the bell but did nothing
+  when clicked.
+  - **Task notifications** (assigned, SLA reminder, escalation) now default to
+    `/workflow/tasks/{id}`, where the recipient acts. This is set once, in `WorkflowNotifier`.
+  - **Instance notifications** link to the source record through the new `WorkflowSourceLinks`.
+    This covers the outcome sent to the initiator and notification steps, for example
+    `/hr/leave-requests/{id}`. `WorkflowSourceLinks` mirrors the frontend `source-link.ts`.
+  - A type with no page gets no link; nothing is guessed.
+  - Explicit links are kept.
+- **Tests:**
+  - HR leave integration test, end to end through the real engine: the manager's assignment
+    notification opens the task, and the employee's outcome notification opens their leave request.
+  - Notifier: an explicit link is kept, and a non-task notice with no link stays unlinked.
+  - Mapping theory test.
+  - Workflow, notification and alert suites: 244 tests, all green.
+  - Architecture and coverage tests pass.
+
 ## 2026-10-05 (twenty-sixth pass) — work completed
 
 - **Workflow source is readable and links to the record.** The instance and task detail pages
@@ -646,7 +667,6 @@ and nutrition limits; alternative edit; devices (whole controller); kit template
 policy; oral-equivalent link.
 
 Workflow:
-- Task and notification `deepLink` is never set by the 19 integration handlers (see twenty-sixth pass).
 
 Platform: the date pipe has no Arabic locale in any app (`registerLocaleData` is never called), so
 month names stay English in Arabic mode. Fixing this means registering `ar` and binding
