@@ -53,6 +53,35 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · templates, start instance by hand | NOT STARTED | See *Backlog* |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
 
+## 2026-10-05 (twenty-second pass) — work completed
+
+Focus moved to the Workflow app (`/workflow`).
+
+- **Workflow app is now bilingual.** Every page was English-only; the Arabic toggle flipped the
+  layout to RTL and left every string in English, and `/workflow/i18n/en.json` was a 404.
+  - The nav, inbox, task detail, notifications, instances list and detail, delegations,
+    definitions list and detail, and the steps builder now all use translation keys. There are
+    about 240 keys, under `public/i18n/{en,ar}.json`.
+  - Enumerations render through `enums.*` in place of the raw codes: task, instance and decision
+    statuses, priority, step type, notification category, and source module. Dropdown options are
+    `computed()` from `currentLang()`, so they relabel on a language switch while the filters keep
+    the raw values.
+  - The instance timeline labels its 20 event types from the server's `WorkflowAuditEventTypes`.
+  - The revoke-delegation confirm dialog passes its own button labels; the shared dialog falls back
+    to English "Confirm"/"Cancel".
+  - Server data stays as sent: names, titles, reasons and comments.
+- **Guards added**, copied from Pharmacy: `i18n-catalog-parity.spec.ts`, which requires every key
+  in both languages with no English left in `ar.json`, and `i18n-template-keys.spec.ts`, which
+  requires every literal key used by a template to exist.
+- **Instance detail overflowed horizontally at 390px.** Two causes: the long source path and the
+  tasks table. The metadata grid now uses `minmax(min(16rem, 100%), 1fr)` with
+  `overflow-wrap: anywhere`, and the tasks table scrolls inside its section.
+- **Verified** in headless Chromium:
+  - Every route plus instance and definition detail, in en and ar at 1366px and 390px.
+  - No raw keys, `dir` flips, no horizontal overflow, and no HTTP errors except the brand logo.
+- **Already in place:** the failure reason on a failed instance is shown under "Reason"; no
+  change was needed.
+
 ## 2026-10-05 (twenty-first pass) — work completed
 
 - **CI:** dispatch run 376 on main @ 8cf58ae6 -- **the first whole Application suite ever to
@@ -499,6 +528,11 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 3. **Follow-up "appointment reference" is free text.** `FollowUp.AppointmentReference` predates the
    appointments module; the structured-data policy says it should be a link to an `Appointment`.
    Changing it is a schema + workflow decision (book from the follow-up, auto-link, migrate old text).
+4. **No retry for a failed workflow instance.** A failed instance stays failed. For example, step
+   resolution can fail with "No active user holds the role 'Pharmacy Manager'". After the role is
+   staffed, the only way forward is to raise the source request again. A retry or resume endpoint
+   would re-run the failed step's resolver. Whether that is safe for every step type, and who may
+   trigger it, is a product decision.
 
 ## Backlog (audited, not yet done)
 
@@ -511,8 +545,16 @@ CDS allergy clarification; clean-room work areas; compounding destroy
 and nutrition limits; alternative edit; devices (whole controller); kit templates; fulfilment
 policy; oral-equivalent link.
 
-Workflow: start an instance by hand; workflow templates (create / draft / publish)
-have no UI at all.
+Workflow:
+- Start an instance by hand.
+- Workflow templates (create / draft / publish) have no UI at all.
+- The delegation "module scope" is a free-text input. Under the structured-data policy it should
+  be a select over the module list.
+- Instance source is shown as raw `module/EntityType/guid`, with no link to the source record.
+
+Platform: the date pipe has no Arabic locale in any app (`registerLocaleData` is never called), so
+month names stay English in Arabic mode. Fixing this means registering `ar` and binding
+`LOCALE_ID`/`DATE_PIPE_DEFAULT_OPTIONS` to the current language in the shared shell.
 
 ## Local verification recipe
 

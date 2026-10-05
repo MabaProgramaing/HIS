@@ -67,6 +67,7 @@ const LABELLED_EVENT_TYPES = new Set<string>([
 
           <section class="instance-detail__section">
             <h2 class="instance-detail__section-title">{{ 'instanceDetail.tasks.title' | translate }}</h2>
+            <div class="instance-detail__table-scroll">
             <p-table [value]="instance.tasks">
               <ng-template #header>
                 <tr>
@@ -92,6 +93,7 @@ const LABELLED_EVENT_TYPES = new Set<string>([
                 <tr><td colspan="6" class="instance-detail__empty">{{ 'instanceDetail.tasks.empty' | translate }}</td></tr>
               </ng-template>
             </p-table>
+            </div>
           </section>
 
           <section class="instance-detail__section">

@@ -1,0 +1,354 @@
+{
+  "nav": {
+    "myInbox": "My Inbox",
+    "notifications": "Notifications",
+    "delegations": "Delegations",
+    "instances": "Instances",
+    "definitions": "Definitions",
+    "groupMyWork": "My Work",
+    "groupAdministration": "Administration"
+  },
+  "common": {
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {{page}} of {{total}}",
+    "cancel": "Cancel",
+    "save": "Save",
+    "loading": "Loading…",
+    "none": "—",
+    "allStatuses": "All statuses",
+    "allTypes": "All types",
+    "status": "Status",
+    "type": "Type",
+    "yes": "Yes",
+    "no": "No",
+    "reason": "Reason",
+    "comment": "Comment"
+  },
+  "enums": {
+    "taskStatus": {
+      "Assigned": "Assigned",
+      "Claimed": "Claimed",
+      "Completed": "Completed",
+      "Cancelled": "Cancelled",
+      "Expired": "Expired"
+    },
+    "taskType": {
+      "Approval": "Approval",
+      "HumanTask": "Task"
+    },
+    "priority": {
+      "Low": "Low",
+      "Normal": "Normal",
+      "High": "High",
+      "Critical": "Critical"
+    },
+    "instanceStatus": {
+      "Running": "Running",
+      "Waiting": "Waiting",
+      "Completed": "Completed",
+      "Rejected": "Rejected",
+      "Cancelled": "Cancelled",
+      "Failed": "Failed"
+    },
+    "decision": {
+      "Approved": "Approved",
+      "Rejected": "Rejected",
+      "Returned": "Returned"
+    },
+    "stepType": {
+      "Approval": "Approval",
+      "HumanTask": "Task",
+      "Condition": "Condition",
+      "Notification": "Notification",
+      "Timer": "Timer",
+      "Terminal": "End"
+    },
+    "notificationCategory": {
+      "task-assigned": "Task assigned",
+      "workflow-outcome": "Workflow outcome",
+      "workflow-step": "Workflow step",
+      "sla-reminder": "Due-date reminder",
+      "escalation": "Escalation"
+    },
+    "module": {
+      "hr": "HR",
+      "inventory": "Inventory",
+      "pharmacy": "Pharmacy",
+      "billing": "Billing",
+      "emr": "EMR",
+      "lab": "Laboratory",
+      "workflow": "Workflow"
+    }
+  },
+  "definitions": {
+    "backToBuilder": "Back to the simple builder",
+    "advancedJson": "Advanced (JSON)",
+    "advancedGraphWarning": "That graph uses advanced features — keep editing it as JSON.",
+    "versionLabel": "v{{version}}",
+    "list": {
+      "title": "Workflow Definitions",
+      "close": "Close",
+      "newDefinition": "New definition",
+      "codeLabel": "Code (e.g. hr-leave-approval)",
+      "name": "Name",
+      "module": "Module",
+      "chooseModule": "Choose a module",
+      "entityType": "Entity type",
+      "chooseEntityType": "Choose what this workflow approves",
+      "steps": "Steps",
+      "createDraft": "Create draft",
+      "entityCatalogTitle": "Entity type catalog",
+      "entityCatalogHint": "The list the \"Entity type\" picker offers. Add one when a module gains a new request type that needs approvals.",
+      "technicalCodeLabel": "Technical code (e.g. ExpenseClaim)",
+      "displayName": "Display name",
+      "addEntityType": "Add entity type",
+      "code": "Code",
+      "entity": "Entity",
+      "published": "Published",
+      "latest": "Latest",
+      "notPublished": "none",
+      "empty": "No workflow definitions yet.",
+      "loadFailed": "Failed to load workflow definitions.",
+      "entityTypesLoadFailed": "Failed to load the entity type catalog.",
+      "created": "Draft definition created.",
+      "createFailed": "Failed to create the definition — check the code is unique.",
+      "entityTypeAdded": "Entity type added.",
+      "entityTypeAddFailed": "Failed to add the entity type — it may already exist."
+    },
+    "detail": {
+      "draftSteps": "Draft steps",
+      "saveDraft": "Save draft",
+      "validate": "Validate",
+      "publish": "Publish",
+      "valid": "The draft graph is valid and publishable.",
+      "versions": "Versions",
+      "version": "Version",
+      "changeReason": "Change reason",
+      "publishedAt": "Published",
+      "createdAt": "Created",
+      "loadFailed": "Failed to load the definition.",
+      "draftSaved": "Draft saved.",
+      "saveFailed": "Failed to save the draft.",
+      "validateFailed": "Validation failed — save the draft first.",
+      "published": "Version {{version}} published.",
+      "publishFailed": "Publishing failed — fix the validation errors."
+    },
+    "builder": {
+      "empty": "No steps yet — add the first approval below.",
+      "remove": "Remove",
+      "notificationTitle": "Notification title",
+      "taskTitle": "Task title shown to the assignee",
+      "recipient": "Who receives it",
+      "assignee": "Who is assigned",
+      "user": "User",
+      "chooseUser": "Choose a user",
+      "roleName": "Role name",
+      "contextKey": "Request data field holding the user",
+      "approvalRule": "Approval rule",
+      "quorumCount": "Approvals needed",
+      "disallowSelfApproval": "The requester may not approve their own request",
+      "slaHours": "Due within (hours, optional)",
+      "message": "Message",
+      "delayMinutes": "Wait for (minutes)",
+      "addStep": "Add step:",
+      "wait": "Wait",
+      "hint": "Steps run in order. When the last step finishes the request is approved; any rejection ends it as rejected. Titles and messages may use placeholders from the request data, e.g."
+    },
+    "enums": {
+      "resolver": {
+        "DirectManager": "The requester's direct manager",
+        "SpecificUser": "A specific user",
+        "Role": "Anyone holding a role",
+        "Initiator": "The requester",
+        "ContextUser": "A user named in the request data"
+      },
+      "approvalPolicy": {
+        "Any": "Any one assignee decides",
+        "All": "All assignees must approve",
+        "Quorum": "A quorum must approve"
+      },
+      "versionStatus": {
+        "Draft": "Draft",
+        "Invalid": "Invalid",
+        "Published": "Published",
+        "Deprecated": "Deprecated",
+        "Retired": "Retired"
+      }
+    }
+  },
+  "instances": {
+    "title": "Workflow Instances",
+    "columns": {
+      "workflow": "Workflow",
+      "source": "Source",
+      "requester": "Requester",
+      "currentStep": "Current Step",
+      "started": "Started",
+      "finished": "Finished"
+    },
+    "empty": "No workflow instances yet.",
+    "loadFailed": "Failed to load workflow instances."
+  },
+  "instanceDetail": {
+    "meta": {
+      "definition": "Definition",
+      "version": "v{{version}}",
+      "source": "Source",
+      "requester": "Requester",
+      "started": "Started",
+      "finished": "Finished"
+    },
+    "tasks": {
+      "title": "Tasks",
+      "columns": {
+        "step": "Step",
+        "task": "Task",
+        "assignee": "Assignee",
+        "decision": "Decision",
+        "completed": "Completed"
+      },
+      "empty": "No tasks were created."
+    },
+    "timeline": {
+      "title": "Timeline"
+    },
+    "events": {
+      "WorkflowStarted": "Workflow started",
+      "StepActivated": "Step \"{{step}}\" activated",
+      "ApproverResolved": "Approvers resolved",
+      "TaskCreated": "Task created",
+      "TaskCancelled": "Task closed",
+      "TaskClaimed": "Task claimed",
+      "TaskReassigned": "Task reassigned",
+      "CommentAdded": "Comment added",
+      "DecisionRecorded": "Decision recorded",
+      "StepCompleted": "Step \"{{step}}\" completed",
+      "NotificationCreated": "Notification sent",
+      "TimerScheduled": "Timer scheduled",
+      "TimerFired": "Timer fired",
+      "SlaReminderSent": "SLA reminder sent",
+      "EscalationTriggered": "Escalated",
+      "DelegationApplied": "Delegation applied",
+      "WorkflowCompleted": "Workflow completed",
+      "WorkflowRejected": "Workflow rejected",
+      "WorkflowCancelled": "Workflow cancelled",
+      "WorkflowFailed": "Workflow failed"
+    },
+    "cancellation": {
+      "title": "Administrative cancellation",
+      "reasonPlaceholder": "Reason (mandatory)",
+      "submit": "Cancel workflow",
+      "success": "Workflow cancelled.",
+      "failed": "Failed to cancel the workflow."
+    },
+    "loadFailed": "Failed to load the workflow instance."
+  },
+  "delegations": {
+    "title": "Delegations",
+    "new": "New delegation",
+    "close": "Close",
+    "form": {
+      "delegate": "Delegate",
+      "delegatePlaceholder": "Choose a colleague",
+      "startsAt": "Starts (YYYY-MM-DD)",
+      "endsAt": "Ends (YYYY-MM-DD)",
+      "moduleScope": "Module scope (optional, e.g. hr)",
+      "reason": "Reason (optional)",
+      "submit": "Create delegation"
+    },
+    "columns": {
+      "from": "From",
+      "to": "To",
+      "window": "Window",
+      "scope": "Scope"
+    },
+    "allModules": "All modules",
+    "status": {
+      "Scheduled": "Scheduled",
+      "Active": "Active",
+      "Expired": "Expired",
+      "Revoked": "Revoked"
+    },
+    "revoke": "Revoke",
+    "empty": "No delegations.",
+    "loadFailed": "Failed to load delegations.",
+    "invalidWindow": "Enter the window as YYYY-MM-DD dates.",
+    "created": "Delegation created.",
+    "createFailed": "Failed to create the delegation — check for overlaps.",
+    "revokeConfirm": {
+      "title": "Revoke delegation",
+      "message": "Stop delegating to {{delegate}}? New tasks will assign to you again.",
+      "confirm": "Revoke"
+    },
+    "revoked": "Delegation revoked.",
+    "revokeFailed": "Failed to revoke the delegation."
+  },
+  "inbox": {
+    "title": "My Inbox",
+    "overdueOnly": "Overdue only",
+    "columns": {
+      "task": "Task",
+      "workflow": "Workflow",
+      "module": "Module",
+      "priority": "Priority",
+      "due": "Due"
+    },
+    "empty": "Your inbox is clear.",
+    "loadFailed": "Failed to load your inbox."
+  },
+  "task": {
+    "meta": {
+      "workflow": "Workflow",
+      "source": "Source",
+      "step": "Step",
+      "priority": "Priority",
+      "created": "Created",
+      "due": "Due",
+      "instance": "Instance",
+      "decision": "Decision"
+    },
+    "viewTimeline": "View workflow timeline",
+    "noComment": "no comment",
+    "yourDecision": "Your decision",
+    "completeThisTask": "Complete this task",
+    "decisionCommentPlaceholder": "Comment (mandatory when rejecting)",
+    "approve": "Approve",
+    "reject": "Reject",
+    "markComplete": "Mark complete",
+    "claim": "Claim",
+    "reassign": "Reassign",
+    "reassignAriaLabel": "Reassign this task",
+    "reassignTitle": "Reassign to a colleague",
+    "newAssignee": "New assignee",
+    "chooseColleague": "Choose a colleague",
+    "reassignReasonPlaceholder": "Reason (required — it is recorded on the workflow's audit trail)",
+    "comments": "Comments",
+    "noComments": "No comments yet.",
+    "addCommentPlaceholder": "Add a comment",
+    "addComment": "Add comment",
+    "notInInbox": "This task is not in your inbox.",
+    "loadFailed": "Failed to load the task.",
+    "approvedToast": "Approved.",
+    "rejectCommentRequired": "A comment is mandatory when rejecting.",
+    "rejectedToast": "Rejected.",
+    "completedToast": "Task completed.",
+    "claimFailed": "Failed to claim the task.",
+    "actionFailed": "The action failed — the task may have changed. Reload and try again.",
+    "colleaguesLoadFailed": "Failed to load colleagues.",
+    "theNewAssignee": "the new assignee",
+    "reassignedToast": "Task reassigned to {{name}}.",
+    "reassignFailed": "The task could not be reassigned.",
+    "addCommentFailed": "Failed to add the comment."
+  },
+  "notifications": {
+    "title": "Notifications",
+    "unreadOnly": "Unread only",
+    "empty": "Nothing here — you are all caught up.",
+    "emailPreferences": "Email preferences",
+    "emailPreferencesHint": "In-app notifications always appear here; choose which categories are also emailed to you. Escalations are always delivered.",
+    "preferenceSaved": "Preference saved.",
+    "preferenceSaveFailed": "Failed to save the preference.",
+    "loadFailed": "Failed to load notifications."
+  }
+}
