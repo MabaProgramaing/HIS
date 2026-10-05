@@ -13,13 +13,16 @@ public sealed class LaboratoryResultRecordedDomainEventHandler(IApplicationDbCon
     public async Task Handle(DomainEventNotification<LaboratoryResultRecordedDomainEvent> notification, CancellationToken cancellationToken)
     {
         var domainEvent = notification.DomainEvent;
-        var criticalSuffix = domainEvent.CriticalFlag ? " (CRITICAL)" : string.Empty;
+        var testNameText = new Dictionary<string, string?> { ["testName"] = domainEvent.TestName };
+        var summary = domainEvent.CriticalFlag
+            ? new TimelineSummary("criticalLaboratoryResultRecorded", $"Laboratory result recorded: {domainEvent.TestName} (CRITICAL)", Text: testNameText)
+            : new TimelineSummary("laboratoryResultRecorded", $"Laboratory result recorded: {domainEvent.TestName}", Text: testNameText);
 
         var timelineEvent = ClinicalTimelineEvent.Create(
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.LaboratoryResultRecorded,
             dateTimeProvider.UtcNow,
-            $"Laboratory result recorded: {domainEvent.TestName}{criticalSuffix}",
+            summary,
             nameof(LaboratoryResult),
             domainEvent.LaboratoryResultId);
 

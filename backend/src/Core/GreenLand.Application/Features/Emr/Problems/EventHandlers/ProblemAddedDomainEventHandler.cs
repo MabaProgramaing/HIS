@@ -18,7 +18,7 @@ public sealed class ProblemAddedDomainEventHandler(IApplicationDbContext dbConte
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.ProblemIdentified,
             dateTimeProvider.UtcNow,
-            $"Problem identified: {domainEvent.Description}",
+            new TimelineSummary("problemIdentified", $"Problem identified: {domainEvent.Description}", Text: new Dictionary<string, string?> { ["problem"] = domainEvent.Description }),
             nameof(Problem),
             domainEvent.ProblemId);
 

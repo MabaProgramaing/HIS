@@ -31,7 +31,8 @@ public sealed class ListMyWorkflowNotificationsQueryHandler(
             .Skip((request.PageNumber - 1) * request.PageSize)
             .Take(request.PageSize)
             .Select(n => new WorkflowNotificationDto(
-                n.Id, n.Title, n.Body, n.Category, n.WorkflowInstanceId, n.TaskId, n.DeepLink, n.CreatedAt, n.ReadAt))
+                n.Id, n.Title, n.Body, n.Category, n.WorkflowInstanceId, n.TaskId, n.DeepLink, n.CreatedAt, n.ReadAt,
+                n.TitleKey, n.BodyKey, n.MessageParams))
             .ToListAsync(cancellationToken);
 
         return Result.Success(new PagedResult<WorkflowNotificationDto>(

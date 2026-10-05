@@ -18,7 +18,7 @@ public sealed class ProblemStatusChangedDomainEventHandler(IApplicationDbContext
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.ProblemStatusChanged,
             dateTimeProvider.UtcNow,
-            $"Problem status changed: {domainEvent.PreviousStatus} → {domainEvent.NewStatus}",
+            new TimelineSummary("problemStatusChanged", $"Problem status changed: {domainEvent.PreviousStatus} → {domainEvent.NewStatus}", Enums: new Dictionary<string, string?> { ["previous"] = domainEvent.PreviousStatus.ToString(), ["next"] = domainEvent.NewStatus.ToString() }),
             nameof(Problem),
             domainEvent.ProblemId);
 

@@ -18,7 +18,7 @@ public sealed class PatientConfidentialityChangedDomainEventHandler(IApplication
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.PatientConfidentialityChanged,
             dateTimeProvider.UtcNow,
-            $"Patient confidentiality classification changed to {domainEvent.NewLevel}",
+            new TimelineSummary("patientConfidentialityChanged", $"Patient confidentiality classification changed to {domainEvent.NewLevel}", Enums: new Dictionary<string, string?> { ["level"] = domainEvent.NewLevel.ToString() }),
             nameof(Patient),
             domainEvent.PatientId);
 

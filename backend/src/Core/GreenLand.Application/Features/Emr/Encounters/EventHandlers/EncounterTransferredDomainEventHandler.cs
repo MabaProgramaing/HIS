@@ -27,7 +27,7 @@ public sealed class EncounterTransferredDomainEventHandler(IApplicationDbContext
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.EncounterTransferred,
             domainEvent.TransferredAt,
-            $"Transferred: {from} → {to}",
+            new TimelineSummary("transferred", $"Transferred: {from} → {to}", Text: new Dictionary<string, string?> { ["from"] = from, ["to"] = to }),
             nameof(Encounter),
             domainEvent.EncounterId,
             domainEvent.EncounterId,

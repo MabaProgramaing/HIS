@@ -156,6 +156,9 @@ export interface WorkflowNotification {
   deepLink: string | null;
   createdAt: string;
   readAt: string | null;
+  titleKey?: string | null;
+  bodyKey?: string | null;
+  messageParams?: string | null;
 }
 
 export type WorkflowTemplateChannel = 'InApp' | 'Email';

@@ -18,7 +18,7 @@ public sealed class ClinicalDocumentVerifiedDomainEventHandler(IApplicationDbCon
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.DocumentVerified,
             dateTimeProvider.UtcNow,
-            "Document verified",
+            new TimelineSummary("documentVerified", "Document verified"),
             nameof(ClinicalDocument),
             domainEvent.DocumentId);
 

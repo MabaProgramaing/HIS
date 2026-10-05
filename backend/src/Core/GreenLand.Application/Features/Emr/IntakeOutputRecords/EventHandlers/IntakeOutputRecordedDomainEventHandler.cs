@@ -18,7 +18,7 @@ public sealed class IntakeOutputRecordedDomainEventHandler(IApplicationDbContext
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.IntakeOutputRecorded,
             dateTimeProvider.UtcNow,
-            $"{domainEvent.Type} recorded: {domainEvent.AmountMl} mL",
+            new TimelineSummary("intakeOutputRecorded", $"{domainEvent.Type} recorded: {domainEvent.AmountMl} mL", Text: new Dictionary<string, string?> { ["amountMl"] = domainEvent.AmountMl.ToString() }, Enums: new Dictionary<string, string?> { ["type"] = domainEvent.Type.ToString() }),
             nameof(IntakeOutputRecord),
             domainEvent.IntakeOutputRecordId);
 

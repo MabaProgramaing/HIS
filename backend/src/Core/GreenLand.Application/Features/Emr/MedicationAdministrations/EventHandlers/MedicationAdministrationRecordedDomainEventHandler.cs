@@ -18,7 +18,7 @@ public sealed class MedicationAdministrationRecordedDomainEventHandler(IApplicat
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.MedicationAdministrationRecorded,
             dateTimeProvider.UtcNow,
-            $"{domainEvent.MedicationName}: {domainEvent.Status}",
+            new TimelineSummary("medicationAdministrationRecorded", $"{domainEvent.MedicationName}: {domainEvent.Status}", Text: new Dictionary<string, string?> { ["medication"] = domainEvent.MedicationName }, Enums: new Dictionary<string, string?> { ["status"] = domainEvent.Status.ToString() }),
             nameof(MedicationAdministration),
             domainEvent.AdministrationId);
 

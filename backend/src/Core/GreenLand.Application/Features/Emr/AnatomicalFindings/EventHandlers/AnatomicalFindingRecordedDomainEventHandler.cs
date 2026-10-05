@@ -24,7 +24,7 @@ public sealed class AnatomicalFindingRecordedDomainEventHandler(IApplicationDbCo
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.AnatomicalFindingRecorded,
             dateTimeProvider.UtcNow,
-            $"Anatomical finding recorded: {domainEvent.FindingType}",
+            new TimelineSummary("anatomicalFindingRecorded", $"Anatomical finding recorded: {domainEvent.FindingType}", Text: new Dictionary<string, string?> { ["findingType"] = domainEvent.FindingType }),
             nameof(AnatomicalFinding),
             domainEvent.FindingId,
             encounterId);

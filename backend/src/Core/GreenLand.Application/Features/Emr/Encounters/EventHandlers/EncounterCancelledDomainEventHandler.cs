@@ -18,7 +18,7 @@ public sealed class EncounterCancelledDomainEventHandler(IApplicationDbContext d
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.EncounterCancelled,
             dateTimeProvider.UtcNow,
-            $"Encounter cancelled: {domainEvent.Reason}",
+            new TimelineSummary("encounterCancelled", $"Encounter cancelled: {domainEvent.Reason}", Text: new Dictionary<string, string?> { ["reason"] = domainEvent.Reason }),
             nameof(Encounter),
             domainEvent.EncounterId,
             domainEvent.EncounterId);

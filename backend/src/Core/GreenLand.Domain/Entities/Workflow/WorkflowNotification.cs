@@ -15,6 +15,15 @@ public sealed class WorkflowNotification : AuditableEntity
 
     public string Body { get; private set; } = null!;
 
+    /// <summary>Message key for the title (see <see cref="NotificationKeys"/>); null when the title has no template.</summary>
+    public string? TitleKey { get; private set; }
+
+    /// <summary>Message key for the body; null when the body is authored text, such as a task title.</summary>
+    public string? BodyKey { get; private set; }
+
+    /// <summary>The keys' parameters as <c>{"text":{...},"values":{...}}</c> JSON.</summary>
+    public string? MessageParams { get; private set; }
+
     /// <summary>Coarse grouping for filtering and future digest policy (e.g. "task-assigned", "workflow-outcome").</summary>
     public string Category { get; private set; } = null!;
 
@@ -61,6 +70,17 @@ public sealed class WorkflowNotification : AuditableEntity
             TaskId = taskId,
             DeepLink = string.IsNullOrWhiteSpace(deepLink) ? null : deepLink.Trim(),
         };
+    }
+
+    /// <summary>Attaches the message keys a client renders in the reader's language; the English stays as the fallback.</summary>
+    public void Localize(NotificationKeys? keys)
+    {
+        if (keys is null)
+            return;
+
+        TitleKey = string.IsNullOrWhiteSpace(keys.TitleKey) ? null : keys.TitleKey.Trim();
+        BodyKey = string.IsNullOrWhiteSpace(keys.BodyKey) ? null : keys.BodyKey.Trim();
+        MessageParams = keys.ParamsJson();
     }
 
     public void MarkRead(DateTimeOffset readAt)

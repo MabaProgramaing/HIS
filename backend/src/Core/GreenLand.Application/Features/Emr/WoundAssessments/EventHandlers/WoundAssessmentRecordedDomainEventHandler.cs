@@ -18,7 +18,7 @@ public sealed class WoundAssessmentRecordedDomainEventHandler(IApplicationDbCont
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.WoundAssessmentRecorded,
             dateTimeProvider.UtcNow,
-            $"Wound assessment recorded: {domainEvent.Location}",
+            new TimelineSummary("woundAssessmentRecorded", $"Wound assessment recorded: {domainEvent.Location}", Text: new Dictionary<string, string?> { ["location"] = domainEvent.Location }),
             nameof(WoundAssessment),
             domainEvent.WoundAssessmentId);
 

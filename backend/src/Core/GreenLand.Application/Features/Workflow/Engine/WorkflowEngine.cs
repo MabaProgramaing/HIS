@@ -345,7 +345,9 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
                 instance.Id,
                 task.Id,
                 deepLink,
-                cancellationToken);
+                cancellationToken,
+                // The body is the definition-authored task title, shown as written.
+                new NotificationKeys(taskType == WorkflowTaskType.Approval ? "approvalRequired" : "newTaskAssigned"));
 
             if (step.SlaHours is { } sla && dueAt is { } due)
             {
@@ -587,7 +589,11 @@ public sealed class WorkflowEngine(IApplicationDbContext dbContext, IDateTimePro
             instance.Id,
             // The initiator's own request -- the record the outcome is about.
             deepLink: WorkflowSourceLinks.For(instance),
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken,
+            keys: new NotificationKeys(
+                "workflowOutcomeTitle", "workflowOutcomeBody",
+                Text: new Dictionary<string, string?> { ["definition"] = definitionName },
+                Values: new Dictionary<string, string?> { ["outcome"] = outcome }));
     }
 
     private async Task<Result<List<Guid>>> ResolveUsersAsync(

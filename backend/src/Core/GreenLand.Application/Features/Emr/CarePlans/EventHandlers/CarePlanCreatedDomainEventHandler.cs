@@ -18,7 +18,7 @@ public sealed class CarePlanCreatedDomainEventHandler(IApplicationDbContext dbCo
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.CarePlanCreated,
             dateTimeProvider.UtcNow,
-            $"Care plan created: {domainEvent.ProblemDescription}",
+            new TimelineSummary("carePlanCreated", $"Care plan created: {domainEvent.ProblemDescription}", Text: new Dictionary<string, string?> { ["problem"] = domainEvent.ProblemDescription }),
             nameof(CarePlan),
             domainEvent.CarePlanId);
 

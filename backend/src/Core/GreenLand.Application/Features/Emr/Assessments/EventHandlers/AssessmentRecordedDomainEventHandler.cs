@@ -18,7 +18,7 @@ public sealed class AssessmentRecordedDomainEventHandler(IApplicationDbContext d
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.AssessmentRecorded,
             dateTimeProvider.UtcNow,
-            $"Assessment recorded: {domainEvent.AssessmentType}",
+            new TimelineSummary("assessmentRecorded", $"Assessment recorded: {domainEvent.AssessmentType}", Text: new Dictionary<string, string?> { ["assessmentType"] = domainEvent.AssessmentType }),
             nameof(Assessment),
             domainEvent.AssessmentId);
 

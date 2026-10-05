@@ -18,7 +18,7 @@ public sealed class ImagingStudyReportedDomainEventHandler(IApplicationDbContext
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.ImagingStudyReported,
             dateTimeProvider.UtcNow,
-            $"Imaging report available: {domainEvent.BodyPart}",
+            new TimelineSummary("imagingReportAvailable", $"Imaging report available: {domainEvent.BodyPart}", Text: new Dictionary<string, string?> { ["bodyPart"] = domainEvent.BodyPart }),
             nameof(ImagingStudy),
             domainEvent.ImagingStudyId);
 

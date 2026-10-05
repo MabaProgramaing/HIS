@@ -18,7 +18,7 @@ public sealed class DiagnosisAddedDomainEventHandler(IApplicationDbContext dbCon
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.DiagnosisRecorded,
             dateTimeProvider.UtcNow,
-            $"{domainEvent.DiagnosisType} diagnosis: {domainEvent.Display}",
+            new TimelineSummary("diagnosisAdded", $"{domainEvent.DiagnosisType} diagnosis: {domainEvent.Display}", Text: new Dictionary<string, string?> { ["diagnosis"] = domainEvent.Display }, Enums: new Dictionary<string, string?> { ["diagnosisType"] = domainEvent.DiagnosisType.ToString() }),
             nameof(Diagnosis),
             domainEvent.DiagnosisId,
             domainEvent.EncounterId);

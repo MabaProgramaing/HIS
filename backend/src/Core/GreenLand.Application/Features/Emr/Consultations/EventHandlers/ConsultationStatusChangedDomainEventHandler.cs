@@ -14,10 +14,10 @@ public sealed class ConsultationStatusChangedDomainEventHandler(IApplicationDbCo
     {
         var domainEvent = notification.DomainEvent;
 
-        var summary = $"Consultation status changed: {domainEvent.PreviousStatus} → {domainEvent.NewStatus}";
-
-        if (domainEvent.NewStatus == ConsultationStatus.Completed && !string.IsNullOrWhiteSpace(domainEvent.Response))
-            summary += $" — {domainEvent.Response}";
+        var statusEnums = new Dictionary<string, string?> { ["previous"] = domainEvent.PreviousStatus.ToString(), ["next"] = domainEvent.NewStatus.ToString() };
+        var summary = domainEvent.NewStatus == ConsultationStatus.Completed && !string.IsNullOrWhiteSpace(domainEvent.Response)
+            ? new TimelineSummary("consultationStatusChangedWithResponse", $"Consultation status changed: {domainEvent.PreviousStatus} → {domainEvent.NewStatus} — {domainEvent.Response}", Text: new Dictionary<string, string?> { ["response"] = domainEvent.Response }, Enums: statusEnums)
+            : new TimelineSummary("consultationStatusChanged", $"Consultation status changed: {domainEvent.PreviousStatus} → {domainEvent.NewStatus}", Enums: statusEnums);
 
         var timelineEvent = ClinicalTimelineEvent.Create(
             domainEvent.PatientId,

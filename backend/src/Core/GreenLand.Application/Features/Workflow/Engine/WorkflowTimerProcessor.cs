@@ -88,7 +88,7 @@ public sealed class WorkflowTimerProcessor(
                 {
                     await notifier.NotifyAsync(
                         task.AssigneeId, "Task approaching its due time", task.Title,
-                        WorkflowNotificationCategories.SlaReminder, instance.Id, task.Id, task.DeepLink, cancellationToken);
+                        WorkflowNotificationCategories.SlaReminder, instance.Id, task.Id, task.DeepLink, cancellationToken, new NotificationKeys("slaReminder"));
                     Audit(instance, WorkflowAuditEventTypes.SlaReminderSent, task.StepKey, task.Id);
                 }
 
@@ -109,12 +109,12 @@ public sealed class WorkflowTimerProcessor(
                     {
                         await notifier.NotifyAsync(
                             targetId, "Task overdue — escalated to you", task.Title,
-                            WorkflowNotificationCategories.Escalation, instance.Id, task.Id, task.DeepLink, cancellationToken);
+                            WorkflowNotificationCategories.Escalation, instance.Id, task.Id, task.DeepLink, cancellationToken, new NotificationKeys("escalatedToYou"));
                     }
 
                     await notifier.NotifyAsync(
                         task.AssigneeId, "Task overdue", task.Title,
-                        WorkflowNotificationCategories.Escalation, instance.Id, task.Id, task.DeepLink, cancellationToken);
+                        WorkflowNotificationCategories.Escalation, instance.Id, task.Id, task.DeepLink, cancellationToken, new NotificationKeys("taskOverdue"));
 
                     Audit(instance, WorkflowAuditEventTypes.EscalationTriggered, task.StepKey, task.Id,
                         $"targets=[{string.Join(", ", targets)}]");

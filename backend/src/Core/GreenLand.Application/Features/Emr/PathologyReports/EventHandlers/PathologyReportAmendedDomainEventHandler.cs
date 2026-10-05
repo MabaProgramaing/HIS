@@ -18,7 +18,7 @@ public sealed class PathologyReportAmendedDomainEventHandler(IApplicationDbConte
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.PathologyReportAmended,
             dateTimeProvider.UtcNow,
-            "Pathology report amended",
+            new TimelineSummary("pathologyReportAmended", "Pathology report amended"),
             nameof(PathologyReport),
             domainEvent.PathologyReportId);
 

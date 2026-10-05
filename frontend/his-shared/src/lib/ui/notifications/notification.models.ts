@@ -7,6 +7,10 @@ export interface AppNotification {
   deepLink: string | null;
   createdAt: string;
   readAt: string | null;
+  /** Message keys and parameters for rendering in the reader's language; absent on older notifications. */
+  titleKey?: string | null;
+  bodyKey?: string | null;
+  messageParams?: string | null;
 }
 
 export interface NotificationPage {

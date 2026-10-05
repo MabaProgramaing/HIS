@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, i
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
+import { notificationText } from './notification-text';
 import { interval } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import {
@@ -99,8 +100,8 @@ export function groupNotifications(items: AppNotification[]): NotificationGroup[
                     @for (item of group.items; track item.id) {
                       <li class="gl-bell__item" [class.gl-bell__item--unread]="!item.readAt">
                         <button type="button" class="gl-bell__item-button" (click)="openItem(item)">
-                          <span class="gl-bell__item-title">{{ item.title }}</span>
-                          <span class="gl-bell__item-body">{{ item.body }}</span>
+                          <span class="gl-bell__item-title">{{ titleOf(item) }}</span>
+                          <span class="gl-bell__item-body">{{ bodyOf(item) }}</span>
                           <span class="gl-bell__item-time">
                             {{ item.createdAt | date: 'short' }}
                             @if (item.deepLink && toAppRoute(item.deepLink) === null) {
@@ -155,6 +156,16 @@ export class NotificationBellComponent {
           this.poll();
         }
       });
+  }
+
+  protected titleOf(item: AppNotification): string {
+    this.translate.currentLang();
+    return notificationText(this.translate, item.titleKey, item.messageParams, item.title);
+  }
+
+  protected bodyOf(item: AppNotification): string {
+    this.translate.currentLang();
+    return notificationText(this.translate, item.bodyKey, item.messageParams, item.body);
   }
 
   protected t(key: string, fallback: string): string {

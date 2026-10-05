@@ -18,7 +18,7 @@ public sealed class FamilyHistoryEntryAddedDomainEventHandler(IApplicationDbCont
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.FamilyHistoryAdded,
             dateTimeProvider.UtcNow,
-            $"Family history added: {domainEvent.Condition}",
+            new TimelineSummary("familyHistoryAdded", $"Family history added: {domainEvent.Condition}", Text: new Dictionary<string, string?> { ["condition"] = domainEvent.Condition }),
             nameof(FamilyHistoryEntry),
             domainEvent.EntryId);
 

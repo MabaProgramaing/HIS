@@ -18,7 +18,7 @@ public sealed class PatientTransferredDomainEventHandler(IApplicationDbContext d
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.PatientTransferred,
             dateTimeProvider.UtcNow,
-            $"Patient transferred ({domainEvent.TransferType})",
+            new TimelineSummary("patientTransferred", $"Patient transferred ({domainEvent.TransferType})", Enums: new Dictionary<string, string?> { ["transferType"] = domainEvent.TransferType.ToString() }),
             nameof(Admission),
             domainEvent.AdmissionId);
 

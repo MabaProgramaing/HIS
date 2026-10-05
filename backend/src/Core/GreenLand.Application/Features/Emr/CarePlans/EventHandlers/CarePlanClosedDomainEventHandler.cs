@@ -18,7 +18,7 @@ public sealed class CarePlanClosedDomainEventHandler(IApplicationDbContext dbCon
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.CarePlanClosed,
             dateTimeProvider.UtcNow,
-            $"Care plan closed: {domainEvent.Status}",
+            new TimelineSummary("carePlanClosed", $"Care plan closed: {domainEvent.Status}", Enums: new Dictionary<string, string?> { ["status"] = domainEvent.Status.ToString() }),
             nameof(CarePlan),
             domainEvent.CarePlanId);
 

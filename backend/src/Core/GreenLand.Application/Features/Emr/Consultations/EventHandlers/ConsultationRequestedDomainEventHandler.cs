@@ -18,7 +18,7 @@ public sealed class ConsultationRequestedDomainEventHandler(IApplicationDbContex
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.ConsultationRequested,
             dateTimeProvider.UtcNow,
-            $"Consultation requested: {domainEvent.RequestedSpecialty} — {domainEvent.ClinicalQuestion}",
+            new TimelineSummary("consultationRequested", $"Consultation requested: {domainEvent.RequestedSpecialty} — {domainEvent.ClinicalQuestion}", Text: new Dictionary<string, string?> { ["specialty"] = domainEvent.RequestedSpecialty, ["question"] = domainEvent.ClinicalQuestion }),
             nameof(Consultation),
             domainEvent.ConsultationId);
 
