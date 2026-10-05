@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
@@ -63,15 +63,15 @@ interface DesignerField {
             <h2 class="note-templates__card-title">{{ 'emr.s.newTemplate' | translate }}</h2>
 
             <form [formGroup]="createForm" (ngSubmit)="create()" class="note-templates__form">
-              <gl-input [label]="'emr.s.name' | translate" formControlName="name" [required]="true" placeholder="e.g. ED Triage SOAP" />
+              <gl-input [label]="'emr.s.name' | translate" formControlName="name" [required]="true" [placeholder]="'emr.s.templateNamePlaceholder' | translate" />
 
               <label class="note-templates__field" for="note-template-type">
                 {{ 'emr.s.noteType' | translate }}
                 <p-select inputId="note-template-type" formControlName="noteType" [options]="noteTypes" fluid />
               </label>
 
-              <gl-input [label]="'emr.s.specialty' | translate" formControlName="specialty" placeholder="optional" />
-              <gl-input [label]="'emr.s.department' | translate" formControlName="department" placeholder="optional" />
+              <gl-input [label]="'emr.s.specialty' | translate" formControlName="specialty" [placeholder]="'emr.s.optionalPlaceholder' | translate" />
+              <gl-input [label]="'emr.s.department' | translate" formControlName="department" [placeholder]="'emr.s.optionalPlaceholder' | translate" />
 
               <label class="note-templates__field note-templates__field--inline" for="note-template-cosign">
                 <p-checkbox inputId="note-template-cosign" [binary]="true" formControlName="requiresCosignature" />
@@ -103,11 +103,11 @@ interface DesignerField {
                   <td>{{ template.noteType }}</td>
                   <td>{{ template.specialty ?? '—' }}</td>
                   <td>{{ template.requiresCosignature ? ('emr.s.yes' | translate) : ('emr.s.no' | translate) }}</td>
-                  <td><p-tag [severity]="template.isActive ? 'success' : 'secondary'" [value]="template.isActive ? 'Active' : 'Inactive'" /></td>
+                  <td><p-tag [severity]="template.isActive ? 'success' : 'secondary'" [value]="template.isActive ? ('emr.s.active' | translate) : ('emr.s.inactive' | translate)" /></td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="5" class="note-templates__empty">No note templates yet.</td></tr>
+                <tr><td colspan="5" class="note-templates__empty">{{ 'emr.s.noNoteTemplatesYet' | translate }}</td></tr>
               </ng-template>
             </p-table>
           </section>
@@ -115,13 +115,13 @@ interface DesignerField {
 
         @if (selectedTemplate(); as template) {
           <section class="note-templates__card">
-            <h2 class="note-templates__card-title">{{ template.name }} — Versions</h2>
+            <h2 class="note-templates__card-title">{{ 'emr.s.templateVersionsHeading' | translate: { name: template.name } }}</h2>
 
             @if (loadingVersion()) {
               <p class="note-templates__empty">{{ 'emr.s.loadingActiveVersion' | translate }}</p>
             } @else if (activeVersion(); as version) {
               <p class="note-templates__hint">
-                Active version {{ version.versionNumber }}, published {{ version.publishedAt.substring(0, 10) }}.
+                {{ 'emr.s.activeVersionPublished' | translate: { version: version.versionNumber, date: version.publishedAt.substring(0, 10) } }}
               </p>
               <pre class="note-templates__json">{{ formatJson(version.fieldDefinitionsJson) }}</pre>
             } @else {
@@ -153,7 +153,7 @@ interface DesignerField {
                       pInputText
                       [value]="field.label"
                       (input)="patchField(index, { label: $any($event.target).value })"
-                      placeholder="e.g. Chief Complaint"
+                      [placeholder]="'emr.s.fieldLabelPlaceholder' | translate"
                     />
                   </label>
 
@@ -175,7 +175,7 @@ interface DesignerField {
                         pInputText
                         [value]="field.optionsText"
                         (input)="patchField(index, { optionsText: $any($event.target).value })"
-                        placeholder="e.g. Mild, Moderate, Severe"
+                        [placeholder]="'emr.s.choicesPlaceholder' | translate"
                       />
                     </label>
                   }
@@ -205,7 +205,7 @@ interface DesignerField {
 
               <div class="note-templates__form-actions">
                 <gl-button [loading]="publishing()" [disabled]="designerFields().length === 0" (pressed)="publish(template.id)">
-                  Publish version {{ (activeVersion()?.versionNumber ?? 0) + 1 }}
+                  {{ 'emr.s.publishVersionNumber' | translate: { version: (activeVersion()?.versionNumber ?? 0) + 1 } }}
                 </gl-button>
               </div>
             </div>
@@ -219,6 +219,7 @@ export class NoteTemplatesPage {
   private readonly templateService = inject(ClinicalNoteTemplateService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly noteTypes = CLINICAL_NOTE_TYPE_OPTIONS;
   protected readonly fieldTypes = SUPPORTED_FIELD_TYPES;
@@ -290,7 +291,7 @@ export class NoteTemplatesPage {
       );
       this.designerError.set(null);
     } catch {
-      this.toastService.error('The active version could not be parsed.');
+      this.toastService.error(this.translate.instant('emr.s.theActiveVersionCouldNotBeParsed'));
     }
   }
 
@@ -339,13 +340,13 @@ export class NoteTemplatesPage {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Template created. Publish a version to make it usable.');
+          this.toastService.success(this.translate.instant('emr.s.templateCreatedPublishAVersion'));
           this.creating.set(false);
           this.createForm.reset({ noteType: 'ProgressNote', requiresCosignature: false });
           this.load();
         },
         error: () => {
-          this.toastService.error('Failed to create template.');
+          this.toastService.error(this.translate.instant('emr.s.failedToCreateTemplate'));
           this.creating.set(false);
         },
       });
@@ -362,7 +363,7 @@ export class NoteTemplatesPage {
 
     this.templateService.publishVersion(templateId, JSON.stringify(schema)).subscribe({
       next: () => {
-        this.toastService.success('Version published — new notes from this template use it immediately.');
+        this.toastService.success(this.translate.instant('emr.s.versionPublishedUsedImmediately'));
         this.publishing.set(false);
         const template = this.selectedTemplate();
 
@@ -371,7 +372,7 @@ export class NoteTemplatesPage {
         }
       },
       error: () => {
-        this.toastService.error('Failed to publish the version.');
+        this.toastService.error(this.translate.instant('emr.s.failedToPublishTheVersion'));
         this.publishing.set(false);
       },
     });
@@ -387,7 +388,7 @@ export class NoteTemplatesPage {
       const label = field.label.trim();
 
       if (!label) {
-        this.designerError.set(`Field ${index + 1} needs a label.`);
+        this.designerError.set(this.translate.instant('emr.s.fieldNeedsALabel', { number: index + 1 }));
         return null;
       }
 
@@ -405,7 +406,7 @@ export class NoteTemplatesPage {
         .filter(Boolean);
 
       if (this.needsOptions(field.type) && options.length < 2) {
-        this.designerError.set(`'${label}' (${field.type}) needs at least two comma-separated choices.`);
+        this.designerError.set(this.translate.instant('emr.s.fieldNeedsAtLeastTwoChoices', { label, type: field.type }));
         return null;
       }
 
@@ -444,7 +445,7 @@ export class NoteTemplatesPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load note templates.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadNoteTemplates'));
         this.loading.set(false);
       },
     });

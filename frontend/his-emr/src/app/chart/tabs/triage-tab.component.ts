@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -16,11 +16,11 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 
 const ACUITY_LABELS: Record<number, string> = {
-  1: 'Resuscitation',
-  2: 'Emergent',
-  3: 'Urgent',
-  4: 'Less urgent',
-  5: 'Non-urgent',
+  1: 'emr.s.acuityResuscitation',
+  2: 'emr.s.acuityEmergent',
+  3: 'emr.s.acuityUrgent',
+  4: 'emr.s.acuityLessUrgent',
+  5: 'emr.s.acuityNonUrgent',
 };
 
 /**
@@ -65,14 +65,14 @@ const ACUITY_LABELS: Record<number, string> = {
               <span class="triage-tab__acuity-label">{{ acuityLabel(triage.acuityLevel) }}</span>
             </div>
             <dl class="triage-tab__detail">
-              <div><dt>Presenting complaint</dt><dd>{{ triage.presentingComplaint }}</dd></div>
-              <div><dt>Triaged</dt><dd>{{ triage.triagedAt | slice: 0 : 16 }}</dd></div>
-              <div><dt>Pain</dt><dd>{{ triage.painScore !== null ? triage.painScore + '/10' : '—' }}</dd></div>
-              <div><dt>Consciousness</dt><dd>{{ triage.consciousnessLevel || '—' }}</dd></div>
-              <div><dt>Immediate risks</dt><dd>{{ triage.immediateRisks || 'None recorded' }}</dd></div>
+              <div><dt>{{ 'emr.s.presentingComplaint' | translate }}</dt><dd>{{ triage.presentingComplaint }}</dd></div>
+              <div><dt>{{ 'emr.s.triaged' | translate }}</dt><dd>{{ triage.triagedAt | slice: 0 : 16 }}</dd></div>
+              <div><dt>{{ 'emr.s.pain' | translate }}</dt><dd>{{ triage.painScore !== null ? triage.painScore + '/10' : '—' }}</dd></div>
+              <div><dt>{{ 'emr.s.consciousness' | translate }}</dt><dd>{{ triage.consciousnessLevel || '—' }}</dd></div>
+              <div><dt>{{ 'emr.s.immediateRisks' | translate }}</dt><dd>{{ triage.immediateRisks || ('emr.s.noneRecorded' | translate) }}</dd></div>
               <div>
-                <dt>Isolation</dt>
-                <dd>{{ triage.isolationRequired ? triage.isolationReason || 'Required' : 'Not required' }}</dd>
+                <dt>{{ 'emr.s.isolation' | translate }}</dt>
+                <dd>{{ triage.isolationRequired ? triage.isolationReason || ('emr.s.required' | translate) : ('emr.s.notRequired' | translate) }}</dd>
               </div>
             </dl>
           </div>
@@ -105,7 +105,7 @@ const ACUITY_LABELS: Record<number, string> = {
               </label>
 
               <fieldset class="triage-tab__acuity-picker">
-                <legend>Acuity</legend>
+                <legend>{{ 'emr.s.acuity' | translate }}</legend>
                 @for (level of acuityOptions; track level) {
                   <button
                     type="button"
@@ -181,7 +181,7 @@ const ACUITY_LABELS: Record<number, string> = {
                 <td>{{ triage.presentingComplaint }}</td>
                 <td class="gl-numeric">{{ triage.painScore ?? '—' }}</td>
                 <td>{{ triage.consciousnessLevel ?? '—' }}</td>
-                <td>{{ triage.isolationRequired ? (triage.isolationReason ?? 'Required') : 'No' }}</td>
+                <td>{{ triage.isolationRequired ? (triage.isolationReason ?? ('emr.s.required' | translate)) : ('emr.s.no' | translate) }}</td>
               </tr>
             </ng-template>
           </p-table>
@@ -198,6 +198,7 @@ export class TriageTabComponent implements OnInit {
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly assessments = signal<TriageAssessment[]>([]);
   protected readonly encounters = signal<Encounter[]>([]);
@@ -222,7 +223,10 @@ export class TriageTabComponent implements OnInit {
 
   protected readonly encounterOptions = computed(() =>
     this.encounters().map((encounter) => ({
-      label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}${encounter.status === 'InProgress' ? ' (open)' : ''}`,
+      label:
+        encounter.status === 'InProgress'
+          ? this.translate.instant('emr.s.openEncounterOption', { date: encounter.startedAt.slice(0, 10), reason: encounter.reason })
+          : `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`,
       value: encounter.id,
     })),
   );
@@ -253,7 +257,7 @@ export class TriageTabComponent implements OnInit {
   }
 
   protected acuityLabel(level: number): string {
-    return ACUITY_LABELS[level] ?? 'Unknown';
+    return this.translate.instant(ACUITY_LABELS[level] ?? 'emr.s.sexUnknown');
   }
 
   protected canRecord(): boolean {
@@ -291,7 +295,7 @@ export class TriageTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Triage recorded.');
+          this.toastService.success(this.translate.instant('emr.s.triageRecorded'));
           this.complaintItem.set(null);
           this.consciousnessItem.set(null);
           this.form.reset({
@@ -308,7 +312,7 @@ export class TriageTabComponent implements OnInit {
           this.load();
         },
         error: () => {
-          this.toastService.error('Failed to record triage. Nothing was saved — re-enter and try again.');
+          this.toastService.error(this.translate.instant('emr.s.failedToRecordTriage'));
           this.recording.set(false);
         },
       });
@@ -323,7 +327,7 @@ export class TriageTabComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load triage assessments.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadTriageAssessments'));
         this.loading.set(false);
       },
     });

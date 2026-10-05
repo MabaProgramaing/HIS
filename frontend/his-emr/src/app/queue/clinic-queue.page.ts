@@ -81,7 +81,7 @@ const ROOM_STORAGE_KEY = 'emr.queue.room';
                 @if (walkInPatient(); as p) {
                   <div class="q__chosen">
                     <strong>{{ p.fullName }}</strong>
-                    <span class="q__muted">MRN {{ p.mrn }}</span>
+                    <span class="q__muted">{{ 'emr.s.mrnValue' | translate: { mrn: p.mrn } }}</span>
                     <button type="button" class="q__link" (click)="walkInPatient.set(null)">{{ 'emr.s.change' | translate }}</button>
                   </div>
                 } @else {
@@ -102,7 +102,7 @@ const ROOM_STORAGE_KEY = 'emr.queue.room';
                     <ng-template let-option #item>
                       <div class="q__option">
                         <span>{{ option.fullName }}</span>
-                        <span class="q__muted">MRN {{ option.mrn }} · {{ option.dateOfBirth }}</span>
+                        <span class="q__muted">{{ 'emr.s.mrnValue' | translate: { mrn: option.mrn } }} · {{ option.dateOfBirth }}</span>
                       </div>
                     </ng-template>
                   </p-autocomplete>

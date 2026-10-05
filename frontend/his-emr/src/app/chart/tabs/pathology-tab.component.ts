@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -55,7 +55,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
               <tr [class.gl-row--warning]="report.status === 'Preliminary'">
                 <td>{{ report.createdAt | slice: 0 : 10 }}</td>
                 <td class="pathology-tab__name">{{ report.specimenDescription }}</td>
-                <td>{{ report.diagnosis ?? 'Not yet reported' }}</td>
+                <td>{{ report.diagnosis ?? ('emr.s.notYetReported' | translate) }}</td>
                 <td><his-emr-status-badge [value]="report.status" /></td>
                 <td class="pathology-tab__actions-col">
                   <gl-button variant="secondary" (pressed)="viewReport(report.id)">{{ 'emr.s.openReport' | translate }}</gl-button>
@@ -71,16 +71,16 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           <gl-button section-actions variant="secondary" (pressed)="selectedReport.set(null)">{{ 'emr.s.close' | translate }}</gl-button>
 
           @if (report.grossDescription) {
-            <p><strong>Gross:</strong> {{ report.grossDescription }}</p>
+            <p><strong>{{ 'emr.s.gross' | translate }}:</strong> {{ report.grossDescription }}</p>
           }
           @if (report.microscopicDescription) {
-            <p><strong>Microscopic:</strong> {{ report.microscopicDescription }}</p>
+            <p><strong>{{ 'emr.s.microscopic' | translate }}:</strong> {{ report.microscopicDescription }}</p>
           }
           @if (report.diagnosis) {
-            <p><strong>Diagnosis:</strong> {{ report.diagnosis }}</p>
+            <p><strong>{{ 'emr.s.diagnosis' | translate }}:</strong> {{ report.diagnosis }}</p>
           }
           @if (report.finalInterpretation) {
-            <p><strong>Interpretation:</strong> {{ report.finalInterpretation }}</p>
+            <p><strong>{{ 'emr.s.interpretation' | translate }}:</strong> {{ report.finalInterpretation }}</p>
           }
 
           @if (report.amendments.length > 0) {
@@ -128,6 +128,7 @@ export class PathologyTabComponent implements OnInit {
 
   private readonly reportService = inject(PathologyReportService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
@@ -180,13 +181,13 @@ export class PathologyTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Pathology report recorded.');
+          this.toastService.success(this.translate.instant('emr.s.pathologyReportRecorded'));
           this.form.reset({ specimenDescription: '', grossDescription: '', microscopicDescription: '' });
           this.recording.set(false);
           this.load();
         },
         error: () => {
-          this.toastService.error('Failed to record pathology report.');
+          this.toastService.error(this.translate.instant('emr.s.failedToRecordPathologyReport'));
           this.recording.set(false);
         },
       });
@@ -198,7 +199,7 @@ export class PathologyTabComponent implements OnInit {
 
     this.reportService.getById(id).subscribe({
       next: (report) => this.selectedReport.set(report),
-      error: () => this.toastService.error('Failed to load pathology report.'),
+      error: () => this.toastService.error(this.translate.instant('emr.s.failedToLoadPathologyReport')),
     });
   }
 
@@ -218,14 +219,14 @@ export class PathologyTabComponent implements OnInit {
 
     this.reportService.finalize(id, value.diagnosis, value.finalInterpretation || null).subscribe({
       next: () => {
-        this.toastService.success('Report finalized.');
+        this.toastService.success(this.translate.instant('emr.s.reportFinalized'));
         this.transitioning.set(false);
         this.finalizing.set(false);
         this.viewReport(id);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to finalize report.');
+        this.toastService.error(this.translate.instant('emr.s.failedToFinalizeReport'));
         this.transitioning.set(false);
       },
     });
@@ -247,14 +248,14 @@ export class PathologyTabComponent implements OnInit {
 
     this.reportService.amend(id, value.amendedText, value.reason).subscribe({
       next: () => {
-        this.toastService.success('Amendment recorded.');
+        this.toastService.success(this.translate.instant('emr.s.amendmentRecorded'));
         this.transitioning.set(false);
         this.amending.set(false);
         this.viewReport(id);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to record amendment.');
+        this.toastService.error(this.translate.instant('emr.s.failedToRecordAmendment'));
         this.transitioning.set(false);
       },
     });
@@ -269,7 +270,7 @@ export class PathologyTabComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load pathology reports.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadPathologyReports'));
         this.loading.set(false);
       },
     });

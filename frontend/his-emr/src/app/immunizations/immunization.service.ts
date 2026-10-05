@@ -9,6 +9,9 @@ export interface Immunization {
   vaccineName: string;
   doseNumber: number | null;
   dose: string | null;
+  doseValue: number | null;
+  doseUnitItemId: string | null;
+  siteItemId: string | null;
   routeItemId: string | null;
   route: string | null;
   site: string | null;
@@ -31,6 +34,9 @@ export class ImmunizationService {
     vaccineItemId?: string | null;
     doseNumber?: number | null;
     dose?: string | null;
+    doseValue?: number | null;
+    doseUnitItemId?: string | null;
+    siteItemId?: string | null;
     routeItemId?: string | null;
     route?: string | null;
     site?: string | null;

@@ -11678,6 +11678,13 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<int?>("DoseNumber")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("DoseUnitItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("DoseValue")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
@@ -11714,6 +11721,9 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<Guid?>("SiteItemId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -11730,6 +11740,8 @@ namespace GreenLand.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DoseUnitItemId");
+
                     b.HasIndex("IsDeleted")
                         .HasFilter("\"IsDeleted\" = false");
 
@@ -11738,6 +11750,8 @@ namespace GreenLand.Persistence.Migrations
                     b.HasIndex("ProviderId");
 
                     b.HasIndex("RouteItemId");
+
+                    b.HasIndex("SiteItemId");
 
                     b.HasIndex("VaccineItemId");
 
@@ -50630,6 +50644,11 @@ namespace GreenLand.Persistence.Migrations
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Emr.Immunization", b =>
                 {
+                    b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("DoseUnitItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GreenLand.Domain.Entities.Emr.Patient", null)
                         .WithMany()
                         .HasForeignKey("PatientId")
@@ -50645,6 +50664,11 @@ namespace GreenLand.Persistence.Migrations
                     b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
                         .WithMany()
                         .HasForeignKey("RouteItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("SiteItemId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)

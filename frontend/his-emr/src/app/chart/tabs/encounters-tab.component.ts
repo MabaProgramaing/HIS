@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -52,7 +52,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           <form class="encounters-tab__inline-form" [formGroup]="form" (ngSubmit)="openEncounter()">
             <label class="encounters-tab__field" for="encounters-tab-type">
               {{ 'emr.s.type' | translate }}
-              <p-select inputId="encounters-tab-type" formControlName="encounterType" [options]="encounterTypeOptions" />
+              <p-select inputId="encounters-tab-type" formControlName="encounterType" [options]="encounterTypeOptions()" optionLabel="label" optionValue="value" />
             </label>
             <his-emr-clinical-lookup
               [source]="departmentSource"
@@ -88,7 +88,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         } @else if (openEncounters().length === 0) {
           <his-emr-empty
             [message]="'emr.s.noOpenEncounter' | translate"
-            hint="Clinical documentation, orders and prescriptions all attach to an encounter — open one before documenting."
+            [hint]="'emr.s.encounterEmptyHint' | translate"
             [actionLabel]="canWrite() && !formOpen() ? ('emr.s.openEncounter2' | translate) : null"
             (action)="formOpen.set(true)"
           />
@@ -96,16 +96,16 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           @for (encounter of openEncounters(); track encounter.id) {
             <div class="encounters-tab__current">
               <div class="encounters-tab__current-head">
-                <span class="encounters-tab__name">{{ encounter.encounterType }} — {{ encounter.reason }}</span>
+                <span class="encounters-tab__name">{{ 'emr.s.encounterType' + encounter.encounterType | translate }} — {{ encounter.reason }}</span>
                 <his-emr-status-badge [value]="encounter.status" />
               </div>
               <dl class="encounters-tab__detail">
-                <div><dt>Started</dt><dd>{{ encounter.startedAt | slice: 0 : 16 }}</dd></div>
-                <div><dt>Facility</dt><dd>{{ encounter.facility }}</dd></div>
-                <div><dt>Department</dt><dd>{{ encounter.department || '—' }}</dd></div>
-                <div><dt>Provider</dt><dd>{{ encounter.providerName || '—' }}</dd></div>
-                <div><dt>Location</dt><dd>{{ encounter.location || '—' }}</dd></div>
-                <div><dt>Chief complaint</dt><dd>{{ encounter.chiefComplaint || '—' }}</dd></div>
+                <div><dt>{{ 'emr.s.started' | translate }}</dt><dd>{{ encounter.startedAt | slice: 0 : 16 }}</dd></div>
+                <div><dt>{{ 'emr.s.facility' | translate }}</dt><dd>{{ encounter.facility }}</dd></div>
+                <div><dt>{{ 'emr.s.department' | translate }}</dt><dd>{{ encounter.department || '—' }}</dd></div>
+                <div><dt>{{ 'emr.s.provider' | translate }}</dt><dd>{{ encounter.providerName || '—' }}</dd></div>
+                <div><dt>{{ 'emr.s.location' | translate }}</dt><dd>{{ encounter.location || '—' }}</dd></div>
+                <div><dt>{{ 'emr.s.chiefComplaint2' | translate }}</dt><dd>{{ encounter.chiefComplaint || '—' }}</dd></div>
               </dl>
               @if (canWrite()) {
                 <div class="encounters-tab__actions">
@@ -141,12 +141,12 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             <ng-template #body let-encounter>
               <tr class="gl-row--inactive">
                 <td>{{ encounter.startedAt | slice: 0 : 10 }}</td>
-                <td>{{ encounter.encounterType }}</td>
+                <td>{{ 'emr.s.encounterType' + encounter.encounterType | translate }}</td>
                 <td>{{ encounter.department || '—' }}</td>
                 <td>{{ encounter.providerName || '—' }}</td>
                 <td>{{ encounter.reason }}</td>
                 <td>{{ encounter.chiefComplaint || '—' }}</td>
-                <td>{{ encounter.disposition || '—' }}</td>
+                <td>{{ encounter.disposition ? dispositionLabel(encounter.disposition) : '—' }}</td>
                 <td><his-emr-status-badge [value]="encounter.status" /></td>
               </tr>
             </ng-template>
@@ -158,7 +158,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       </his-emr-section>
 
       @if (cancellingEncounter(); as encounter) {
-        <his-emr-section [heading]="'Cancel encounter — ' + encounter.reason">
+        <his-emr-section [heading]="'emr.s.cancelEncounterHeading' | translate: { reason: encounter.reason }">
           <form class="encounters-tab__inline-form" [formGroup]="cancelForm" (ngSubmit)="submitCancel(encounter.id)">
             <his-emr-clinical-lookup
               [source]="cancelReasonSource"
@@ -178,8 +178,8 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 
       @if (transferringEncounter(); as encounter) {
         <his-emr-section
-          [heading]="'Transfer encounter'"
-          [subtitle]="(encounter.department || 'Unassigned') + ' / ' + (encounter.location || 'Unassigned')"
+          [heading]="'emr.s.transferEncounter' | translate"
+          [subtitle]="(encounter.department || ('emr.s.unassigned' | translate)) + ' / ' + (encounter.location || ('emr.s.unassigned' | translate))"
         >
           <form class="encounters-tab__inline-form" [formGroup]="transferForm" (ngSubmit)="submitTransfer(encounter.id)">
             <gl-input [label]="'emr.s.newDepartment' | translate" formControlName="department" />
@@ -192,11 +192,11 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       }
 
       @if (completingEncounter(); as encounter) {
-        <his-emr-section [heading]="'Complete encounter — ' + encounter.reason">
+        <his-emr-section [heading]="'emr.s.completeEncounterHeading' | translate: { reason: encounter.reason }">
           <form class="encounters-tab__inline-form" [formGroup]="completeForm" (ngSubmit)="submitComplete(encounter.id)">
             <label class="encounters-tab__field" for="encounters-tab-disposition">
               {{ 'emr.s.disposition' | translate }}
-              <p-select inputId="encounters-tab-disposition" formControlName="disposition" [options]="dispositionOptions" />
+              <p-select inputId="encounters-tab-disposition" formControlName="disposition" [options]="dispositionOptions()" optionLabel="label" optionValue="value" />
             </label>
             <gl-input [label]="'emr.s.dispositionNotes' | translate" formControlName="dispositionNotes" />
             <gl-button [loading]="completing()" (pressed)="submitComplete(encounter.id)">{{ 'emr.s.completeEncounter' | translate }}</gl-button>
@@ -212,6 +212,7 @@ export class EncountersTabComponent implements OnInit {
 
   private readonly encounterService = inject(EncounterService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
@@ -239,8 +240,14 @@ export class EncountersTabComponent implements OnInit {
     this.encounters().filter((encounter) => encounter.status !== 'InProgress' && encounter.status !== 'Planned'),
   );
 
-  protected readonly encounterTypeOptions = ENCOUNTER_TYPE_OPTIONS;
-  protected readonly dispositionOptions = ENCOUNTER_DISPOSITION_OPTIONS;
+  protected readonly encounterTypeOptions = computed(() => {
+    this.translate.currentLang();
+    return ENCOUNTER_TYPE_OPTIONS.map((value) => ({ value, label: this.translate.instant(`emr.s.encounterType${value}`) }));
+  });
+  protected readonly dispositionOptions = computed(() => {
+    this.translate.currentLang();
+    return ENCOUNTER_DISPOSITION_OPTIONS.map((value) => ({ value, label: this.dispositionLabel(value) }));
+  });
 
   private nextCursor: string | null = null;
 
@@ -323,7 +330,7 @@ export class EncountersTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Encounter opened.');
+          this.toastService.success(this.translate.instant('emr.s.encounterOpened'));
           // Facility and department are kept: the next encounter opened from this chart is almost
           // always in the same place. The reason is not -- it is what changes per visit.
           this.form.reset({ encounterType: 'Outpatient', chiefComplaint: '' });
@@ -333,10 +340,16 @@ export class EncountersTabComponent implements OnInit {
           this.load(true);
         },
         error: () => {
-          this.toastService.error('Failed to open the encounter. Nothing was saved.');
+          this.toastService.error(this.translate.instant('emr.s.failedToOpenEncounter'));
           this.opening.set(false);
         },
       });
+  }
+
+  protected dispositionLabel(value: string): string {
+    // Two dispositions share keys the catalogue already had; the rest follow the discharge naming.
+    const shared: Record<string, string> = { Other: 'emr.s.admissionTypeOther', LeftWithoutBeingSeen: 'emr.s.leftWithoutBeingSeen' };
+    return this.translate.instant(shared[value] ?? `emr.s.dischargeDisposition${value}`);
   }
 
   protected complete(encounter: Encounter): void {
@@ -348,10 +361,10 @@ export class EncountersTabComponent implements OnInit {
 
     this.encounterService.complete(encounter.id).subscribe({
       next: () => {
-        this.toastService.success('Encounter completed.');
+        this.toastService.success(this.translate.instant('emr.s.encounterCompleted'));
         this.load(true);
       },
-      error: () => this.toastService.error('Failed to complete the encounter. No change was saved.'),
+      error: () => this.toastService.error(this.translate.instant('emr.s.failedToCompleteEncounter')),
     });
   }
 
@@ -361,13 +374,13 @@ export class EncountersTabComponent implements OnInit {
 
     this.encounterService.complete(id, value.disposition || null, value.dispositionNotes || null).subscribe({
       next: () => {
-        this.toastService.success('Encounter completed.');
+        this.toastService.success(this.translate.instant('emr.s.encounterCompleted'));
         this.completing.set(false);
         this.completingEncounter.set(null);
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to complete the encounter. No change was saved.');
+        this.toastService.error(this.translate.instant('emr.s.failedToCompleteEncounter'));
         this.completing.set(false);
       },
     });
@@ -395,13 +408,13 @@ export class EncountersTabComponent implements OnInit {
 
     this.encounterService.cancel(id, reason).subscribe({
       next: () => {
-        this.toastService.success('Encounter cancelled.');
+        this.toastService.success(this.translate.instant('emr.s.encounterCancelled'));
         this.cancelling.set(false);
         this.cancellingEncounter.set(null);
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to cancel the encounter. No change was saved.');
+        this.toastService.error(this.translate.instant('emr.s.failedToCancelEncounter'));
         this.cancelling.set(false);
       },
     });
@@ -423,13 +436,13 @@ export class EncountersTabComponent implements OnInit {
 
     this.encounterService.transfer(id, value.department || null, value.location || null, value.reason).subscribe({
       next: () => {
-        this.toastService.success('Encounter transferred.');
+        this.toastService.success(this.translate.instant('emr.s.encounterTransferred'));
         this.transferring.set(false);
         this.transferringEncounter.set(null);
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to transfer the encounter. No change was saved.');
+        this.toastService.error(this.translate.instant('emr.s.failedToTransferEncounter'));
         this.transferring.set(false);
       },
     });
@@ -451,7 +464,7 @@ export class EncountersTabComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load encounters.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadEncounters'));
         this.loading.set(false);
       },
     });

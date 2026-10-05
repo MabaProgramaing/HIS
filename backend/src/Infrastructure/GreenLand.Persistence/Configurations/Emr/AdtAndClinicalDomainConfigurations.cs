@@ -169,6 +169,7 @@ public sealed class ImmunizationConfiguration : IEntityTypeConfiguration<Immuniz
         builder.ToTable("Immunizations", "emr");
         builder.HasKey(x => x.Id);
         builder.Property(x => x.VaccineName).IsRequired().HasMaxLength(300);
+        builder.Property(x => x.DoseValue).HasPrecision(18, 4);
         builder.Property(x => x.Dose).HasMaxLength(100);
         builder.Property(x => x.Route).HasMaxLength(100);
         builder.Property(x => x.Site).HasMaxLength(200);
@@ -181,6 +182,8 @@ public sealed class ImmunizationConfiguration : IEntityTypeConfiguration<Immuniz
         builder.HasOne<Patient>().WithMany().HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.VaccineItemId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.RouteItemId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.DoseUnitItemId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.SiteItemId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ProviderId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(x => x.PatientId);

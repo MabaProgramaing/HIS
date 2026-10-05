@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ToastService } from '@greenland/his-shared';
@@ -14,8 +14,8 @@ import { ConsultationService } from './consultation.service';
   template: `
     <his-emr-worklist
       [heading]="'emr.s.pendingConsultations' | translate"
-      hint="Clinical questions raised but not yet answered, longest-waiting first. Opening a row goes to that patient's Consultations tab."
-      emptyMessage="No consultation is waiting for an answer."
+      [hint]="'emr.s.pendingConsultationsHint' | translate"
+      [emptyMessage]="'emr.s.noConsultationIsWaitingForAnAnswer' | translate"
       [rows]="items()"
       [columns]="columns"
       [loading]="loading()"
@@ -27,20 +27,21 @@ import { ConsultationService } from './consultation.service';
 export class PendingConsultationsPage {
   private readonly consultationService = inject(ConsultationService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly router = inject(Router);
 
   protected readonly items = signal<PendingConsultationWorklistItem[]>([]);
   protected readonly loading = signal(true);
 
   protected readonly columns: WorklistColumn<PendingConsultationWorklistItem>[] = [
-    { header: 'Patient', value: (row) => `${row.patientFirstName} ${row.patientLastName}`, kind: 'strong' },
-    { header: 'MRN', value: (row) => row.mrn, kind: 'code' },
-    { header: 'Specialty', value: (row) => row.requestedSpecialty },
-    { header: 'Clinical question', value: (row) => row.clinicalQuestion },
-    { header: 'Requested by', value: (row) => row.requestingProviderName ?? '—' },
-    { header: 'Requested', value: (row) => row.requestedAt.slice(0, 16).replace('T', ' ') },
-    { header: 'Urgency', value: (row) => row.priority, kind: 'severity' },
-    { header: 'Status', value: (row) => row.status, kind: 'status' },
+    { header: this.translate.instant('emr.s.patient'), value: (row) => `${row.patientFirstName} ${row.patientLastName}`, kind: 'strong' },
+    { header: this.translate.instant('emr.s.mrn'), value: (row) => row.mrn, kind: 'code' },
+    { header: this.translate.instant('emr.s.specialty'), value: (row) => row.requestedSpecialty },
+    { header: this.translate.instant('emr.s.clinicalQuestion2'), value: (row) => row.clinicalQuestion },
+    { header: this.translate.instant('emr.s.requestedBy'), value: (row) => row.requestingProviderName ?? '—' },
+    { header: this.translate.instant('emr.s.requested'), value: (row) => row.requestedAt.slice(0, 16).replace('T', ' ') },
+    { header: this.translate.instant('emr.s.urgency'), value: (row) => row.priority, kind: 'severity' },
+    { header: this.translate.instant('emr.s.status'), value: (row) => row.status, kind: 'status' },
   ];
 
   protected readonly rowTone = (row: PendingConsultationWorklistItem): 'critical' | 'warning' | null => {
@@ -58,7 +59,7 @@ export class PendingConsultationsPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load the pending consultations worklist.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadPendingConsultationsWorklist'));
         this.loading.set(false);
       },
     });

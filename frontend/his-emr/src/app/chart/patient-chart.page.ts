@@ -176,7 +176,7 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
             </div>
           }
 
-          <nav class="ptabs" aria-label="Chart areas">
+          <nav class="ptabs" [attr.aria-label]="'emr.s.chartAreas' | translate">
             <div class="ptabs__groups" role="tablist">
               @for (group of groups(); track group.key) {
                 <button
@@ -197,7 +197,7 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
           @if (visibleTabs().length > 1 || clinicalArea()) {
             <div class="ptabs__sub">
               @if (visibleTabs().length > 1) {
-                <nav class="ptabs__tabs" aria-label="Chart sections">
+                <nav class="ptabs__tabs" [attr.aria-label]="'emr.s.chartSections' | translate">
                   @for (tab of visibleTabs(); track tab.key) {
                     <button
                       type="button"
@@ -243,25 +243,28 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
         @if (patient(); as p) {
           <div class="print-only">
             <gl-printable-document
-              title="Patient Summary"
+              [title]="'emr.s.patientSummary' | translate"
               [subtitle]="fullName(p) + ' — MRN ' + p.mrn"
             >
               <dl class="patient-chart__print-meta">
-                <dt>Date of Birth</dt>
+                <dt>{{ 'emr.s.dateOfBirth' | translate }}</dt>
                 <dd>
-                  {{ p.dateOfBirth }} ({{ calculateAge(p.dateOfBirth) }}y)
+                  {{ p.dateOfBirth }} ({{
+                    'emr.s.ageYearsShort'
+                      | translate: { age: calculateAge(p.dateOfBirth) }
+                  }})
                 </dd>
-                <dt>Sex</dt>
+                <dt>{{ 'emr.s.sex' | translate }}</dt>
                 <dd>{{ p.biologicalSex }}</dd>
-                <dt>Blood Type</dt>
+                <dt>{{ 'emr.s.bloodType' | translate }}</dt>
                 <dd>{{ p.bloodType }}</dd>
-                <dt>Phone</dt>
+                <dt>{{ 'emr.s.phone' | translate }}</dt>
                 <dd>{{ p.phoneNumber || '—' }}</dd>
               </dl>
 
               <h2>{{ 'emr.s.allergies' | translate }}</h2>
               @if (summaryAllergies().length === 0) {
-                <p>No known allergies recorded.</p>
+                <p>{{ 'emr.s.noKnownAllergiesRecorded' | translate }}</p>
               } @else {
                 <ul>
                   @for (allergy of summaryAllergies(); track allergy.id) {
@@ -275,7 +278,7 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
 
               <h2>{{ 'emr.s.activeProblems' | translate }}</h2>
               @if (summaryProblems().length === 0) {
-                <p>No active problems recorded.</p>
+                <p>{{ 'emr.s.noActiveProblemsRecorded' | translate }}</p>
               } @else {
                 <ul>
                   @for (problem of summaryProblems(); track problem.id) {
@@ -288,7 +291,7 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
 
               <h2>{{ 'emr.s.activeMedications' | translate }}</h2>
               @if (summaryMedications().length === 0) {
-                <p>No active medications.</p>
+                <p>{{ 'emr.s.noActiveMedications' | translate }}</p>
               } @else {
                 <ul>
                   @for (
@@ -308,28 +311,57 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
                 <ul>
                   @if (vitals.systolicBloodPressure !== null) {
                     <li>
-                      Blood Pressure: {{ vitals.systolicBloodPressure }}/{{
-                        vitals.diastolicBloodPressure
+                      {{
+                        'emr.s.bloodPressureReading'
+                          | translate
+                            : {
+                                systolic: vitals.systolicBloodPressure,
+                                diastolic: vitals.diastolicBloodPressure,
+                              }
                       }}
-                      mmHg
                     </li>
                   }
                   @if (vitals.heartRate !== null) {
-                    <li>Heart Rate: {{ vitals.heartRate }} bpm</li>
+                    <li>
+                      {{
+                        'emr.s.heartRateReading'
+                          | translate: { value: vitals.heartRate }
+                      }}
+                    </li>
                   }
                   @if (vitals.temperatureCelsius !== null) {
-                    <li>Temperature: {{ vitals.temperatureCelsius }} °C</li>
+                    <li>
+                      {{
+                        'emr.s.temperatureReading'
+                          | translate: { value: vitals.temperatureCelsius }
+                      }}
+                    </li>
                   }
                   @if (vitals.respiratoryRate !== null) {
-                    <li>Respiratory Rate: {{ vitals.respiratoryRate }} /min</li>
+                    <li>
+                      {{
+                        'emr.s.respiratoryRateReading'
+                          | translate: { value: vitals.respiratoryRate }
+                      }}
+                    </li>
                   }
                   @if (vitals.oxygenSaturation !== null) {
-                    <li>SpO2: {{ vitals.oxygenSaturation }}%</li>
+                    <li>
+                      {{
+                        'emr.s.spo2Reading'
+                          | translate: { value: vitals.oxygenSaturation }
+                      }}
+                    </li>
                   }
-                  <li>Recorded: {{ vitals.recordedAt | slice: 0 : 16 }}</li>
+                  <li>
+                    {{
+                      'emr.s.recordedAtTime'
+                        | translate: { time: (vitals.recordedAt | slice: 0 : 16) }
+                    }}
+                  </li>
                 </ul>
               } @else {
-                <p>No vital signs recorded.</p>
+                <p>{{ 'emr.s.noVitalSignsRecorded' | translate }}</p>
               }
             </gl-printable-document>
           </div>
@@ -611,7 +643,7 @@ export class PatientChartPage {
     const patient = this.patient();
     return patient
       ? `${fullName(patient)} (MRN ${patient.mrn})`
-      : 'this patient';
+      : this.translate.instant('emr.s.thisPatient');
   });
 
   protected readonly visibleTabs = computed(
@@ -749,7 +781,9 @@ export class PatientChartPage {
         setTimeout(() => window.print(), 100);
       },
       error: () => {
-        this.toastService.error('Failed to prepare the patient summary.');
+        this.toastService.error(
+          this.translate.instant('emr.s.failedToPrepareThePatientSummary'),
+        );
         this.preparingSummary.set(false);
       },
     });

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { AnatomicalAnnotation } from '../../anatomical-annotations/anatomical-annotation.models';
 import {
   ANTERIOR_DETAIL_PATHS,
@@ -18,9 +19,10 @@ import {
  */
 @Component({
   selector: 'his-emr-body-map',
+  imports: [TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <svg [attr.viewBox]="viewBox" class="body-map" role="img" aria-label="Interactive body map">
+    <svg [attr.viewBox]="viewBox" class="body-map" role="img" [attr.aria-label]="'emr.s.interactiveBodyMap' | translate">
       @if (view === 'PosteriorBody') {
         <path [attr.d]="backSilhouette" class="body-map__silhouette" />
       }

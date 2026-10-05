@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
@@ -93,7 +93,9 @@ import { HandoverBoardItem, NURSING_SHIFT_OPTIONS, NursingShift, currentShift } 
               {{ 'emr.s.shift' | translate }}
               <p-select
                 inputId="handover-shift"
-                [options]="shiftOptions"
+                [options]="shiftOptions()"
+                optionLabel="label"
+                optionValue="value"
                 [ngModel]="shift()"
                 [ngModelOptions]="{ standalone: true }"
                 (ngModelChange)="setShift($event)"
@@ -131,43 +133,56 @@ import { HandoverBoardItem, NURSING_SHIFT_OPTIONS, NursingShift, currentShift } 
                     <div class="handover__state">
                       @if (item.handover?.acknowledgedAt) {
                         <span class="handover__pill handover__pill--done">
-                          Acknowledged by {{ item.handover.acknowledgedByName ?? 'the incoming nurse' }}
+                          {{ 'emr.s.acknowledgedBy' | translate: { name: item.handover.acknowledgedByName ?? ('emr.s.theIncomingNurse' | translate) } }}
                         </span>
                       } @else if (item.handover) {
-                        <span class="handover__pill handover__pill--given">Given, not yet acknowledged</span>
+                        <span class="handover__pill handover__pill--given">{{ 'emr.s.givenNotYetAcknowledged' | translate }}</span>
                       } @else {
-                        <span class="handover__pill handover__pill--missing">No handover</span>
+                        <span class="handover__pill handover__pill--missing">{{ 'emr.s.noHandover' | translate }}</span>
                       }
                     </div>
                   </div>
 
                   <p class="handover__counts">
-                    {{ item.admittingDiagnosis ?? 'No admitting diagnosis' }} ·
-                    {{ item.unacknowledgedCriticalResultCount }} critical result(s) ·
-                    {{ item.activeAlertCount }} alert(s) ·
-                    {{ item.activeAllergyCount }} allergy(ies) ·
-                    {{ item.openOrderCount }} open order(s) ·
-                    {{ item.dueMedicationCount }} active medication(s)
+                    {{ item.admittingDiagnosis ?? ('emr.s.noAdmittingDiagnosis' | translate) }} ·
+                    {{
+                      'emr.s.handoverSafetyCounts'
+                        | translate
+                          : {
+                              critical: item.unacknowledgedCriticalResultCount,
+                              alerts: item.activeAlertCount,
+                              allergies: item.activeAllergyCount,
+                              orders: item.openOrderCount,
+                              medications: item.dueMedicationCount
+                            }
+                    }}
                   </p>
 
                   @if (item.handover; as handover) {
                     <dl class="handover__sbar">
-                      <div><dt>Situation</dt><dd>{{ handover.situation }}</dd></div>
+                      <div><dt>{{ 'emr.s.situation' | translate }}</dt><dd>{{ handover.situation }}</dd></div>
                       @if (handover.background) {
-                        <div><dt>Background</dt><dd>{{ handover.background }}</dd></div>
+                        <div><dt>{{ 'emr.s.background' | translate }}</dt><dd>{{ handover.background }}</dd></div>
                       }
                       @if (handover.assessment) {
-                        <div><dt>Assessment</dt><dd>{{ handover.assessment }}</dd></div>
+                        <div><dt>{{ 'emr.s.assessment' | translate }}</dt><dd>{{ handover.assessment }}</dd></div>
                       }
                       @if (handover.recommendation) {
-                        <div><dt>Recommendation</dt><dd>{{ handover.recommendation }}</dd></div>
+                        <div><dt>{{ 'emr.s.recommendation' | translate }}</dt><dd>{{ handover.recommendation }}</dd></div>
                       }
                       @if (handover.watchItems) {
-                        <div class="handover__watch"><dt>Watch</dt><dd>{{ handover.watchItems }}</dd></div>
+                        <div class="handover__watch"><dt>{{ 'emr.s.watch' | translate }}</dt><dd>{{ handover.watchItems }}</dd></div>
                       }
                     </dl>
                     <p class="handover__byline">
-                      Given by {{ handover.outgoingNurseName ?? 'unknown' }} at {{ handover.recordedAt | date: 'short' }}
+                      {{
+                        'emr.s.givenByAt'
+                          | translate
+                            : {
+                                name: handover.outgoingNurseName ?? ('emr.s.unknownLower' | translate),
+                                time: (handover.recordedAt | date: 'short')
+                              }
+                      }}
                     </p>
 
                     @if (canWrite() && !handover.acknowledgedAt) {
@@ -224,6 +239,7 @@ export class HandoverBoardPage {
   private readonly permissionService = inject(PermissionService);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly items = signal<HandoverBoardItem[]>([]);
   protected readonly wards = signal<Ward[]>([]);
@@ -235,7 +251,10 @@ export class HandoverBoardPage {
   protected readonly shiftDate = signal(today());
   protected readonly shift = signal<NursingShift>(currentShift(new Date()));
 
-  protected readonly shiftOptions = NURSING_SHIFT_OPTIONS;
+  protected readonly shiftOptions = computed(() => {
+    this.translate.currentLang();
+    return NURSING_SHIFT_OPTIONS.map((value) => ({ label: this.translate.instant(`emr.s.shift${value}`), value }));
+  });
 
   protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:handover:write'));
 
@@ -254,7 +273,12 @@ export class HandoverBoardPage {
     const acknowledged = this.items().filter((item) => item.handover?.acknowledgedAt).length;
     const given = this.items().filter((item) => item.handover).length;
 
-    return `${acknowledged} of ${total} acknowledged, ${given - acknowledged} awaiting acknowledgement, ${total - given} not yet given`;
+    return this.translate.instant('emr.s.handoverProgress', {
+      acknowledged,
+      total,
+      awaiting: given - acknowledged,
+      notGiven: total - given,
+    });
   });
 
   protected readonly form = this.formBuilder.nonNullable.group({
@@ -337,13 +361,13 @@ export class HandoverBoardPage {
 
     request$.subscribe({
       next: () => {
-        this.toastService.success('Handover saved.');
+        this.toastService.success(this.translate.instant('emr.s.handoverSaved'));
         this.acting.set(false);
         this.editing.set(null);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to save the handover. Nothing was recorded.');
+        this.toastService.error(this.translate.instant('emr.s.failedToSaveHandoverNothingRecorded'));
         this.acting.set(false);
       },
     });
@@ -354,12 +378,12 @@ export class HandoverBoardPage {
 
     this.handoverService.acknowledge(id).subscribe({
       next: () => {
-        this.toastService.success('Handover acknowledged.');
+        this.toastService.success(this.translate.instant('emr.s.handoverAcknowledged'));
         this.acting.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to acknowledge the handover. No change was saved.');
+        this.toastService.error(this.translate.instant('emr.s.failedToAcknowledgeHandoverNoChange'));
         this.acting.set(false);
       },
     });
@@ -374,7 +398,7 @@ export class HandoverBoardPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load the handover board.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadHandoverBoard'));
         this.loading.set(false);
       },
     });

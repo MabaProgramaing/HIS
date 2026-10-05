@@ -76,7 +76,7 @@ interface PatientMergeRequest {
           } @else if (items().length === 0) {
             <his-emr-empty
               [message]="'emr.s.noMergeRequests' | translate"
-              hint="Duplicate detection flags likely matches on the patient form; a merge starts there."
+              [hint]="'emr.s.duplicateDetectionMergeHint' | translate"
             />
           } @else {
             <ul class="patient-merges__list">
@@ -94,15 +94,22 @@ interface PatientMergeRequest {
                   </div>
 
                   <p class="patient-merges__meta">
-                    {{ item.reason }} — requested by {{ item.requestedByName ?? 'unknown' }} on
-                    {{ item.requestedAt | date: 'short' }}
+                    {{
+                      'emr.s.mergeRequestedByOn'
+                        | translate
+                          : {
+                              reason: item.reason,
+                              name: item.requestedByName ?? ('emr.s.unknownLower' | translate),
+                              date: (item.requestedAt | date: 'short'),
+                            }
+                    }}
                     @if (item.reviewedAt) {
-                      · reviewed by {{ item.reviewedByName ?? 'unknown' }}{{ item.reviewNotes ? ': ' + item.reviewNotes : '' }}
+                      {{ 'emr.s.mergeReviewedBy' | translate: { name: item.reviewedByName ?? ('emr.s.unknownLower' | translate) } }}{{ item.reviewNotes ? ': ' + item.reviewNotes : '' }}
                     }
                   </p>
 
                   @if (item.status === 'Executed' && item.executionSummary) {
-                    <p class="patient-merges__receipt">Moved: {{ formatSummary(item.executionSummary) }}</p>
+                    <p class="patient-merges__receipt">{{ 'emr.s.movedRecords' | translate: { summary: formatSummary(item.executionSummary) } }}</p>
                   }
 
                   <div class="patient-merges__actions">
@@ -176,7 +183,7 @@ export class PatientMergesPage {
       const entries = Object.entries(parsed);
 
       if (entries.length === 0) {
-        return 'no clinical records (both charts were empty)';
+        return this.translate.instant('emr.s.noClinicalRecordsBothChartsEmpty');
       }
 
       return entries.map(([type, count]) => `${count} ${type}`).join(', ');
@@ -196,13 +203,13 @@ export class PatientMergesPage {
 
     this.apiClient.put<void>(`/emr/patient-merges/${item.id}/review`, { approve, notes: notes || null }).subscribe({
       next: () => {
-        this.toastService.success(approve ? 'Merge approved — it can now be executed.' : 'Merge rejected.');
+        this.toastService.success(approve ? this.translate.instant('emr.s.mergeApprovedCanBeExecuted') : this.translate.instant('emr.s.mergeRejected'));
         this.acting.set(false);
         this.deciding.set(null);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to record the decision. No change was saved.');
+        this.toastService.error(this.translate.instant('emr.s.failedToRecordTheDecision'));
         this.acting.set(false);
       },
     });
@@ -239,9 +246,14 @@ export class PatientMergesPage {
   protected execute(item: PatientMergeRequest): void {
     this.confirmDialogService
       .confirm({
-        title: 'Execute this merge?',
-        message: `Every clinical record of ${item.sourceName ?? 'the duplicate chart'} (${item.sourceMrn}) moves to ${item.targetName ?? 'the surviving chart'} (${item.targetMrn}). The duplicate chart is deactivated. This is not casually reversible.`,
-        confirmLabel: 'Execute merge',
+        title: this.translate.instant('emr.s.executeThisMerge'),
+        message: this.translate.instant('emr.s.executeMergeConfirmMessage', {
+          source: item.sourceName ?? this.translate.instant('emr.s.theDuplicateChart'),
+          sourceMrn: item.sourceMrn,
+          target: item.targetName ?? this.translate.instant('emr.s.theSurvivingChart'),
+          targetMrn: item.targetMrn,
+        }),
+        confirmLabel: this.translate.instant('emr.s.executeMerge'),
       })
       .then((confirmed) => {
         if (!confirmed) {
@@ -252,12 +264,12 @@ export class PatientMergesPage {
 
         this.apiClient.post<string>(`/emr/patient-merges/${item.id}/execute`, {}).subscribe({
           next: () => {
-            this.toastService.success('Merge executed. The duplicate chart now points at the surviving one.');
+            this.toastService.success(this.translate.instant('emr.s.mergeExecutedDuplicatePointsAtSurviving'));
             this.acting.set(false);
             this.load();
           },
           error: () => {
-            this.toastService.error('The merge failed and was rolled back — both charts are unchanged.');
+            this.toastService.error(this.translate.instant('emr.s.mergeFailedRolledBack'));
             this.acting.set(false);
           },
         });
@@ -273,7 +285,7 @@ export class PatientMergesPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load merge requests.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadMergeRequests'));
         this.loading.set(false);
       },
     });

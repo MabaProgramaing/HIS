@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
@@ -32,12 +32,12 @@ export interface DefinitionFieldConfig {
     <div class="definition-admin">
       <div class="definition-admin__toolbar">
         <gl-input
-          [label]="'Search ' + title.toLowerCase()"
+          [label]="'emr.s.searchTitle' | translate: { title: title.toLowerCase() }"
           [ngModel]="search()"
           (ngModelChange)="search.set($event); reload(1)"
         />
         <gl-button variant="secondary" (click)="startAdd()">
-          {{ editing() ? 'New entry' : formOpen() ? 'Close' : 'Add ' + singular }}
+          {{ editing() ? ('emr.s.newEntry' | translate) : formOpen() ? ('emr.s.close' | translate) : ('emr.s.addSingular' | translate: { item: singular }) }}
         </gl-button>
       </div>
 
@@ -103,7 +103,7 @@ export interface DefinitionFieldConfig {
               <td>{{ formatCell(row[field.key]) }}</td>
             }
             <td>
-              <p-tag [severity]="row.isActive ? 'success' : 'secondary'" [value]="row.isActive ? 'Active' : 'Inactive'" />
+              <p-tag [severity]="row.isActive ? 'success' : 'secondary'" [value]="row.isActive ? ('emr.s.active' | translate) : ('emr.s.inactive' | translate)" />
             </td>
             <td class="definition-admin__actions">
               <gl-button variant="ghost" (click)="toggleActive(row); $event.stopPropagation()">
@@ -113,14 +113,14 @@ export interface DefinitionFieldConfig {
           </tr>
         </ng-template>
         <ng-template #emptymessage>
-          <tr><td [attr.colspan]="tableFields.length + 5" class="definition-admin__empty">No entries.</td></tr>
+          <tr><td [attr.colspan]="tableFields.length + 5" class="definition-admin__empty">{{ 'emr.s.noEntries' | translate }}</td></tr>
         </ng-template>
       </p-table>
 
       <footer class="definition-admin__pager">
         <gl-button variant="ghost" [disabled]="pageNumber() <= 1" (click)="reload(pageNumber() - 1)">{{ 'emr.s.previous' | translate }}</gl-button>
-        <span>Page {{ pageNumber() }} of {{ totalPages() }}</span>
-        <gl-button variant="ghost" [disabled]="pageNumber() >= totalPages()" (click)="reload(pageNumber() + 1)">Next</gl-button>
+        <span>{{ 'emr.s.pageOfTotal' | translate: { page: pageNumber(), total: totalPages() } }}</span>
+        <gl-button variant="ghost" [disabled]="pageNumber() >= totalPages()" (click)="reload(pageNumber() + 1)">{{ 'emr.s.next' | translate }}</gl-button>
       </footer>
     </div>
   `,
@@ -128,6 +128,7 @@ export interface DefinitionFieldConfig {
 export class DefinitionAdminComponent implements OnInit {
   private readonly referenceService = inject(ClinicalReferenceService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
 
   /** REST path segment, e.g. "medications". */
   @Input({ required: true }) kindPath = '';
@@ -154,10 +155,10 @@ export class DefinitionAdminComponent implements OnInit {
 
   ngOnInit(): void {
     this.fields = [
-      { key: 'nameEn', label: 'Name (English)', type: 'text', required: true },
-      { key: 'nameAr', label: 'Name (Arabic)', type: 'text' },
+      { key: 'nameEn', label: this.translate.instant('emr.s.nameEnglish'), type: 'text', required: true },
+      { key: 'nameAr', label: this.translate.instant('emr.s.nameArabic'), type: 'text' },
       ...this.extraFields,
-      { key: 'synonymsCsv', label: 'Synonyms (comma-separated)', type: 'text' },
+      { key: 'synonymsCsv', label: this.translate.instant('emr.s.synonymsCommaSeparated'), type: 'text' },
     ];
     this.tableFields = this.extraFields.filter((f) => f.showInTable);
     this.reload(1);
@@ -175,7 +176,7 @@ export class DefinitionAdminComponent implements OnInit {
           this.loading.set(false);
         },
         error: () => {
-          this.toastService.error(`Failed to load ${this.title.toLowerCase()}.`);
+          this.toastService.error(this.translate.instant('emr.s.failedToLoadTitle', { title: this.title.toLowerCase() }));
           this.loading.set(false);
         },
       });
@@ -226,14 +227,14 @@ export class DefinitionAdminComponent implements OnInit {
 
     request.subscribe({
       next: () => {
-        this.toastService.success(editing ? 'Saved.' : 'Created.');
+        this.toastService.success(editing ? this.translate.instant('emr.s.savedToast') : this.translate.instant('emr.s.createdToast'));
         this.saving.set(false);
         this.formOpen.set(false);
         this.editing.set(null);
         this.reload(this.pageNumber());
       },
       error: () => {
-        this.toastService.error('Save failed — check the code is unique and required fields are filled.');
+        this.toastService.error(this.translate.instant('emr.s.saveFailedCheckCodeUniqueAndRequired'));
         this.saving.set(false);
       },
     });
@@ -242,13 +243,13 @@ export class DefinitionAdminComponent implements OnInit {
   protected toggleActive(row: DefinitionRow): void {
     this.referenceService.setDefinitionActive(this.kind, row.id, !row.isActive).subscribe({
       next: () => this.reload(this.pageNumber()),
-      error: () => this.toastService.error('Failed to change the status.'),
+      error: () => this.toastService.error(this.translate.instant('emr.s.failedToChangeTheStatus')),
     });
   }
 
   protected formatCell(value: unknown): string {
     if (value === null || value === undefined || value === '') return '—';
-    if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+    if (typeof value === 'boolean') return value ? this.translate.instant('emr.s.yes') : this.translate.instant('emr.s.no');
     return `${value}`;
   }
 

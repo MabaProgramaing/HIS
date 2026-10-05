@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { Router } from '@angular/router';
@@ -55,7 +55,7 @@ import { ReferralService } from './referral.service';
             </tr>
           </ng-template>
           <ng-template #emptymessage>
-            <tr><td colspan="7" class="pending-referrals__empty">No pending referrals. All clear.</td></tr>
+            <tr><td colspan="7" class="pending-referrals__empty">{{ 'emr.s.noPendingReferralsAllClear' | translate }}</td></tr>
           </ng-template>
         </p-table>
       </div>
@@ -65,6 +65,7 @@ import { ReferralService } from './referral.service';
 export class PendingReferralsPage {
   private readonly referralService = inject(ReferralService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly router = inject(Router);
 
   protected readonly items = signal<PendingReferralWorklistItem[]>([]);
@@ -77,7 +78,7 @@ export class PendingReferralsPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load the pending referrals worklist.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadPendingReferralsWorklist'));
         this.loading.set(false);
       },
     });

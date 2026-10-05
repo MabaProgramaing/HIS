@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { TableModule } from 'primeng/table';
@@ -26,15 +26,11 @@ import { SectionCardComponent } from '../../shared/section-card.component';
     <div class="fhir-export-tab">
       <his-emr-section [heading]="'emr.s.patientRecord' | translate">
         <p class="fhir-export-tab__hint">
-          Export this chart's data as FHIR R4 resources. Mapped: Patient, Encounter, Condition, AllergyIntolerance,
-          MedicationRequest, Observation (vitals &amp; laboratory), Immunization, Procedure, DiagnosticReport
-          (pathology &amp; imaging), MedicationAdministration and DocumentReference. The summary bundle assembles the
-          chart into one FHIR Bundle: patient, recent encounters, diagnoses, allergies, medication orders,
-          immunizations, procedures, latest vitals and recent laboratory results.
+          {{ 'emr.s.fhirExportHint' | translate }}
         </p>
         <div class="fhir-export-tab__actions">
           <gl-button (pressed)="exportSummaryBundle()">{{ 'emr.s.exportSummaryBundle' | translate }}</gl-button>
-          <gl-button variant="secondary" (pressed)="exportResource('Patient', patientId, 'Patient record')">{{ 'emr.s.exportPatientResource' | translate }}</gl-button>
+          <gl-button variant="secondary" (pressed)="exportResource('Patient', patientId, translate.instant('emr.s.patientRecord'))">{{ 'emr.s.exportPatientResource' | translate }}</gl-button>
         </div>
       </his-emr-section>
 
@@ -54,7 +50,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
             </tr>
           </ng-template>
           <ng-template #emptymessage>
-            <tr><td colspan="4" class="fhir-export-tab__empty">No encounters recorded.</td></tr>
+            <tr><td colspan="4" class="fhir-export-tab__empty">{{ 'emr.s.noEncountersRecorded' | translate }}</td></tr>
           </ng-template>
         </p-table>
       </his-emr-section>
@@ -75,7 +71,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
             </tr>
           </ng-template>
           <ng-template #emptymessage>
-            <tr><td colspan="4" class="fhir-export-tab__empty">No diagnoses recorded.</td></tr>
+            <tr><td colspan="4" class="fhir-export-tab__empty">{{ 'emr.s.noDiagnosesRecorded' | translate }}</td></tr>
           </ng-template>
         </p-table>
       </his-emr-section>
@@ -96,7 +92,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
             </tr>
           </ng-template>
           <ng-template #emptymessage>
-            <tr><td colspan="4" class="fhir-export-tab__empty">No allergies recorded.</td></tr>
+            <tr><td colspan="4" class="fhir-export-tab__empty">{{ 'emr.s.noAllergiesRecorded' | translate }}</td></tr>
           </ng-template>
         </p-table>
       </his-emr-section>
@@ -117,7 +113,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
             </tr>
           </ng-template>
           <ng-template #emptymessage>
-            <tr><td colspan="4" class="fhir-export-tab__empty">No medication orders recorded.</td></tr>
+            <tr><td colspan="4" class="fhir-export-tab__empty">{{ 'emr.s.noMedicationOrdersRecorded' | translate }}</td></tr>
           </ng-template>
         </p-table>
       </his-emr-section>
@@ -143,6 +139,7 @@ export class FhirExportTabComponent implements OnInit {
   private readonly medicationOrderService = inject(MedicationOrderService);
   private readonly fhirExportService = inject(FhirExportService);
   private readonly toastService = inject(ToastService);
+  protected readonly translate = inject(TranslateService);
 
   protected readonly encounters = signal<Encounter[]>([]);
   protected readonly diagnoses = signal<Diagnosis[]>([]);
@@ -164,11 +161,11 @@ export class FhirExportTabComponent implements OnInit {
     this.fhirExportService.summaryBundle(this.patientId).subscribe({
       next: (bundle) => {
         this.exportedJson.set(JSON.stringify(bundle, null, 2));
-        this.exportedTitle.set('FHIR Bundle — patient summary');
+        this.exportedTitle.set(this.translate.instant('emr.s.fhirBundlePatientSummary'));
         this.exportedFileName = `fhir-bundle-${this.patientId}.json`;
       },
       error: () =>
-        this.toastService.error('Failed to export the summary bundle. It needs read permission on every included resource type.'),
+        this.toastService.error(this.translate.instant('emr.s.failedToExportTheSummaryBundle')),
     });
   }
 
@@ -179,7 +176,7 @@ export class FhirExportTabComponent implements OnInit {
         this.exportedTitle.set(`FHIR ${resourceType} — ${label}`);
         this.exportedFileName = `fhir-${resourceType.toLowerCase()}-${id}.json`;
       },
-      error: () => this.toastService.error(`Failed to export the ${resourceType} resource.`),
+      error: () => this.toastService.error(this.translate.instant('emr.s.failedToExportTheResource', { resourceType })),
     });
   }
 
@@ -191,8 +188,8 @@ export class FhirExportTabComponent implements OnInit {
     }
 
     navigator.clipboard.writeText(json).then(
-      () => this.toastService.success('Copied to clipboard.'),
-      () => this.toastService.error('Failed to copy to clipboard.'),
+      () => this.toastService.success(this.translate.instant('emr.s.copiedToClipboard')),
+      () => this.toastService.error(this.translate.instant('emr.s.failedToCopyToClipboard')),
     );
   }
 

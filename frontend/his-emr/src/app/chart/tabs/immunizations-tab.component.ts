@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
@@ -61,12 +61,26 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             <p-inputnumber inputId="immunizations-tab-dose-number" formControlName="doseNumber" [min]="1" />
           </label>
 
-          <gl-input [label]="'emr.s.dose' | translate" formControlName="dose" />
+          <!-- Coded dose and site (structured-data policy §1/§16); free text only when the catalog has no fit. -->
+          <label class="immunizations-tab__field" for="immunizations-tab-dose-value">
+            {{ 'emr.s.doseValue' | translate }}
+            <p-inputnumber inputId="immunizations-tab-dose-value" formControlName="doseValue" [min]="0"
+              [minFractionDigits]="0" [maxFractionDigits]="4" />
+          </label>
+          <his-emr-clinical-lookup [source]="doseUnitSource" [label]="'emr.s.doseUnit' | translate"
+            [item]="doseUnitItem()" (itemChange)="doseUnitItem.set($event)" />
+          @if (!doseUnitItem()) {
+            <gl-input [label]="'emr.s.doseOtherFreeText' | translate" formControlName="dose" />
+          }
 
           <his-emr-clinical-lookup [source]="routeSource" [label]="'emr.s.route' | translate"
             [item]="routeItem()" (itemChange)="routeItem.set($event)" />
 
-          <gl-input [label]="'emr.s.site' | translate" formControlName="site" />
+          <his-emr-clinical-lookup [source]="siteSource" [label]="'emr.s.site' | translate"
+            [item]="siteItem()" (itemChange)="siteItem.set($event)" />
+          @if (!siteItem()) {
+            <gl-input [label]="'emr.s.siteOtherNotInCatalog' | translate" formControlName="site" />
+          }
           <gl-input [label]="'emr.s.manufacturer' | translate" formControlName="manufacturer" />
           <gl-input [label]="'emr.s.batchNumber' | translate" formControlName="batchNumber" />
 
@@ -86,7 +100,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         } @else if (immunizations().length === 0) {
           <his-emr-empty
             [message]="'emr.s.noImmunizationsRecorded' | translate"
-            hint="An empty record is not evidence the patient is unvaccinated — ask and record what they have had."
+            [hint]="'emr.s.immunizationsEmptyHint' | translate"
             [actionLabel]="canWrite() && !formOpen() ? ('emr.s.recordImmunization2' | translate) : null"
             (action)="formOpen.set(true)"
           />
@@ -131,6 +145,7 @@ export class ImmunizationsTabComponent implements OnInit {
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly immunizations = signal<Immunization[]>([]);
   protected readonly loading = signal(false);
@@ -150,10 +165,15 @@ export class ImmunizationsTabComponent implements OnInit {
   protected readonly routeSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'route' };
   protected readonly vaccineItem = signal<ClinicalLookupItem | null>(null);
   protected readonly routeItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly doseUnitSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'dose-unit' };
+  protected readonly siteSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'anatomical-site' };
+  protected readonly doseUnitItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly siteItem = signal<ClinicalLookupItem | null>(null);
 
   protected readonly form = this.formBuilder.nonNullable.group({
     vaccineName: [''],
     doseNumber: [null as number | null],
+    doseValue: [null as number | null],
     dose: [''],
     site: [''],
     manufacturer: [''],
@@ -167,7 +187,11 @@ export class ImmunizationsTabComponent implements OnInit {
   }
 
   protected canRecord(): boolean {
-    return this.vaccineItem() !== null || this.form.getRawValue().vaccineName.trim().length > 0;
+    const value = this.form.getRawValue();
+    const hasVaccine = this.vaccineItem() !== null || value.vaccineName.trim().length > 0;
+    // A coded dose needs both halves; the backend refuses a value without a unit and vice versa.
+    const doseComplete = (value.doseValue === null) === (this.doseUnitItem() === null);
+    return hasVaccine && doseComplete;
   }
 
   protected record(): void {
@@ -185,9 +209,12 @@ export class ImmunizationsTabComponent implements OnInit {
         administeredAt: new Date().toISOString(),
         vaccineItemId: this.vaccineItem()?.id ?? null,
         doseNumber: value.doseNumber,
-        dose: value.dose || null,
+        doseValue: this.doseUnitItem() ? value.doseValue : null,
+        doseUnitItemId: this.doseUnitItem()?.id ?? null,
+        dose: this.doseUnitItem() ? null : value.dose || null,
         routeItemId: this.routeItem()?.id ?? null,
-        site: value.site || null,
+        siteItemId: this.siteItem()?.id ?? null,
+        site: this.siteItem() ? null : value.site || null,
         manufacturer: value.manufacturer || null,
         batchNumber: value.batchNumber || null,
         nextDoseDueOn: value.nextDoseDueOn || null,
@@ -195,18 +222,20 @@ export class ImmunizationsTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Immunization recorded.');
+          this.toastService.success(this.translate.instant('emr.s.immunizationRecorded'));
           this.vaccineItem.set(null);
           this.routeItem.set(null);
+          this.doseUnitItem.set(null);
+          this.siteItem.set(null);
           this.form.reset({
-            vaccineName: '', doseNumber: null, dose: '', site: '', manufacturer: '', batchNumber: '',
+            vaccineName: '', doseNumber: null, doseValue: null, dose: '', site: '', manufacturer: '', batchNumber: '',
             nextDoseDueOn: '', notes: '',
           });
           this.recording.set(false);
           this.load();
         },
         error: () => {
-          this.toastService.error('Failed to record immunization.');
+          this.toastService.error(this.translate.instant('emr.s.failedToRecordImmunization'));
           this.recording.set(false);
         },
       });

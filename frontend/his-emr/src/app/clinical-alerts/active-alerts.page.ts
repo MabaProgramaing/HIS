@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { Router } from '@angular/router';
@@ -59,7 +59,7 @@ import { ClinicalAlertService } from './clinical-alert.service';
             </tr>
           </ng-template>
           <ng-template #emptymessage>
-            <tr><td colspan="6" class="active-alerts__empty">No active alerts. All clear.</td></tr>
+            <tr><td colspan="6" class="active-alerts__empty">{{ 'emr.s.noActiveAlertsAllClear' | translate }}</td></tr>
           </ng-template>
         </p-table>
       </div>
@@ -69,6 +69,7 @@ import { ClinicalAlertService } from './clinical-alert.service';
 export class ActiveAlertsPage {
   private readonly alertService = inject(ClinicalAlertService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly router = inject(Router);
 
   protected readonly items = signal<ActiveAlertWorklistItem[]>([]);
@@ -81,7 +82,7 @@ export class ActiveAlertsPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load the active alerts worklist.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadActiveAlertsWorklist'));
         this.loading.set(false);
       },
     });

@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, output, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -44,8 +44,8 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             optionValue="value"
             [placeholder]="'emr.s.allEvents' | translate"
           />
-          <input pInputText type="date" [ngModel]="fromDate()" (ngModelChange)="onFromChange($event)" aria-label="From date" />
-          <input pInputText type="date" [ngModel]="toDate()" (ngModelChange)="onToChange($event)" aria-label="To date" />
+          <input pInputText type="date" [ngModel]="fromDate()" (ngModelChange)="onFromChange($event)" [attr.aria-label]="'emr.s.fromDate' | translate" />
+          <input pInputText type="date" [ngModel]="toDate()" (ngModelChange)="onToChange($event)" [attr.aria-label]="'emr.s.toDate' | translate" />
           @if (category() || fromDate() || toDate()) {
             <gl-button variant="secondary" (pressed)="clearFilters()">{{ 'emr.s.clear' | translate }}</gl-button>
           }
@@ -55,7 +55,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           <p class="timeline-tab__meta">{{ 'emr.s.loadingTheClinicalTimeline' | translate }}</p>
         } @else if (events().length === 0) {
           <his-emr-empty
-            [message]="hasFilters() ? 'No events match these filters.' : 'No clinical history recorded yet.'"
+            [message]="(hasFilters() ? 'emr.s.noEventsMatchTheseFilters' : 'emr.s.noClinicalHistoryRecordedYet') | translate"
             [hint]="'emr.s.theTimelineIsWrittenAutomaticallyAsClinicalW' | translate"
           />
         } @else {
@@ -70,17 +70,17 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 @if (expanded() === event.id) {
                   <div class="timeline-tab__detail">
                     <dl class="timeline-tab__detail-list">
-                      <div><dt>Event</dt><dd>{{ event.eventType }}</dd></div>
-                      <div><dt>Recorded against</dt><dd>{{ event.sourceEntityType }}</dd></div>
+                      <div><dt>{{ 'emr.s.event' | translate }}</dt><dd>{{ event.eventType }}</dd></div>
+                      <div><dt>{{ 'emr.s.recordedAgainst' | translate }}</dt><dd>{{ event.sourceEntityType }}</dd></div>
                       @if (event.facility) {
-                        <div><dt>Facility</dt><dd>{{ event.facility }}</dd></div>
+                        <div><dt>{{ 'emr.s.facility' | translate }}</dt><dd>{{ event.facility }}</dd></div>
                       }
                       @if (event.department) {
-                        <div><dt>Department</dt><dd>{{ event.department }}</dd></div>
+                        <div><dt>{{ 'emr.s.department' | translate }}</dt><dd>{{ event.department }}</dd></div>
                       }
                     </dl>
                     @if (tabFor(event); as tab) {
-                      <gl-button variant="secondary" (pressed)="openTab.emit(tab)">Open {{ categoryLabel(event) }}</gl-button>
+                      <gl-button variant="secondary" (pressed)="openTab.emit(tab)">{{ 'emr.s.openCategory' | translate: { category: categoryLabel(event) } }}</gl-button>
                     }
                   </div>
                 }
@@ -102,6 +102,7 @@ export class TimelineTabComponent implements OnInit {
 
   private readonly timelineService = inject(TimelineService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
 
   protected readonly events = signal<ClinicalTimelineEvent[]>([]);
   protected readonly loading = signal(false);
@@ -113,7 +114,7 @@ export class TimelineTabComponent implements OnInit {
   protected readonly toDate = signal('');
 
   protected readonly categoryOptions = [
-    { label: 'All events', value: null },
+    { label: this.translate.instant('emr.s.allEvents'), value: null },
     ...TIMELINE_CATEGORIES.map((entry) => ({ label: entry.label, value: entry.prefix })),
   ];
 
@@ -126,7 +127,7 @@ export class TimelineTabComponent implements OnInit {
   }
 
   protected categoryLabel(event: ClinicalTimelineEvent): string {
-    return timelineCategoryFor(event.eventType)?.label ?? 'Clinical event';
+    return timelineCategoryFor(event.eventType)?.label ?? this.translate.instant('emr.s.clinicalEvent');
   }
 
   protected tabFor(event: ClinicalTimelineEvent): string | null {
@@ -186,7 +187,7 @@ export class TimelineTabComponent implements OnInit {
           this.loading.set(false);
         },
         error: () => {
-          this.toastService.error('Failed to load the clinical timeline.');
+          this.toastService.error(this.translate.instant('emr.s.failedToLoadClinicalTimeline'));
           this.loading.set(false);
         },
       });

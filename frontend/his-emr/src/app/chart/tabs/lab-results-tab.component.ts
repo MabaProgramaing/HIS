@@ -170,7 +170,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           <p class="lab-results-tab__meta">{{ 'emr.s.loadingResults' | translate }}</p>
         } @else if (filteredResults().length === 0) {
           <his-emr-empty
-            [message]="testFilter() ? 'No results for the selected test.' : 'No laboratory results recorded.'"
+            [message]="(testFilter() ? 'emr.s.labNoResultsForTest' : 'emr.s.noLaboratoryResultsRecorded') | translate"
             [hint]="'emr.s.resultsAppearHereOnceTheLaboratoryReportsAga' | translate"
           />
         } @else {
@@ -244,13 +244,13 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           />
         } @else {
           <div class="lab-results-tab__chart">
-            <gl-simple-chart type="line" [data]="trendData()" [label]="trendTest() ?? ''" ariaLabel="Laboratory result trend chart" />
+            <gl-simple-chart type="line" [data]="trendData()" [label]="trendTest() ?? ''" [ariaLabel]="'emr.s.labTrendChartAria' | translate" />
           </div>
         }
       </his-emr-section>
 
       @if (correctingResult(); as result) {
-        <his-emr-section [heading]="'Correct result — ' + result.testName">
+        <his-emr-section [heading]="'emr.s.correctResultHeading' | translate: { test: result.testName }">
           <form class="lab-results-tab__inline-form" [formGroup]="correctForm" (ngSubmit)="submitCorrect(result.id)">
             <label class="lab-results-tab__field" for="lab-results-tab-correct-numeric">
               {{ 'emr.s.numericResult' | translate }}

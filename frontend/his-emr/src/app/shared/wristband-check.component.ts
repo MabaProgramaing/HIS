@@ -19,6 +19,7 @@ import { FormsModule } from '@angular/forms';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe, FormsModule],
   template: `
+    @let patient = patientLabel() || ('emr.s.thisPatient' | translate);
     <div class="wristband" [class.wristband--verified]="verified()">
       <label class="wristband__field" [for]="inputId">
         {{ 'emr.s.scanOrTypeTheWristbandId' | translate }}
@@ -27,25 +28,25 @@ import { FormsModule } from '@angular/forms';
           type="text"
           class="wristband__input"
           autocomplete="off"
-          [placeholder]="'MRN ' + expectedMrn()"
+          [placeholder]="'emr.s.mrnValue' | translate: { mrn: expectedMrn() }"
           [ngModel]="entered()"
           (ngModelChange)="onInput($event)"
         />
       </label>
 
       @if (verified()) {
-        <p class="wristband__result wristband__result--ok">✔ Identity confirmed against the wristband.</p>
+        <p class="wristband__result wristband__result--ok">✔ {{ 'emr.s.identityConfirmedAgainstWristband' | translate }}</p>
       } @else if (mismatch()) {
         <p class="wristband__result wristband__result--bad">
-          ✖ This is not {{ patientLabel() }}. Stop — check which patient you are standing in front of.
+          ✖ {{ 'emr.s.wristbandMismatchStop' | translate: { patient: patient } }}
         </p>
       } @else {
-        <p class="wristband__result">Confirming {{ patientLabel() }}.</p>
+        <p class="wristband__result">{{ 'emr.s.confirmingPatient' | translate: { patient: patient } }}</p>
       }
 
       @if (!verified()) {
         <button type="button" class="wristband__override" (click)="override()">
-          No readable wristband — confirm identity another way
+          {{ 'emr.s.noReadableWristbandConfirmAnotherWay' | translate }}
         </button>
       }
     </div>
@@ -53,7 +54,7 @@ import { FormsModule } from '@angular/forms';
 })
 export class WristbandCheckComponent {
   readonly expectedMrn = input.required<string>();
-  readonly patientLabel = input<string>('this patient');
+  readonly patientLabel = input<string>('');
 
   /** Emits true once identity is established, either by a matching scan or by an explicit override. */
   readonly verifiedChange = output<boolean>();

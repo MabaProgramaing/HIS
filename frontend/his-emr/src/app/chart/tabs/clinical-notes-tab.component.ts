@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -130,7 +130,7 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
           <p class="clinical-notes-tab__meta">{{ 'emr.s.loadingClinicalNotes' | translate }}</p>
         } @else if (filteredNotes().length === 0) {
           <his-emr-empty
-            [message]="notes().length === 0 ? 'No clinical notes documented.' : 'No notes match the selected filters.'"
+            [message]="notes().length === 0 ? ('emr.s.noClinicalNotesDocumented' | translate) : ('emr.s.noNotesMatchTheSelectedFilters' | translate)"
             [actionLabel]="notes().length === 0 && !editorOpen() ? ('emr.s.writeANote' | translate) : null"
             (action)="toggleEditor()"
           />
@@ -219,7 +219,7 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
 
               @if (supportedFields().length > 0 || unsupportedFields().length > 0) {
                 <fieldset class="clinical-notes-tab__structured">
-                  <legend>Structured Fields</legend>
+                  <legend>{{ 'emr.s.structuredFields' | translate }}</legend>
                   @for (field of supportedFields(); track field.id) {
                     @switch (field.type) {
                       @case ('Checkbox') {
@@ -310,8 +310,7 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
                   }
                   @if (unsupportedFields().length > 0) {
                     <p class="clinical-notes-tab__gap-notice">
-                      This template also defines field(s) not supported by this form yet:
-                      {{ unsupportedFieldLabels() }}. Capture them in the Note Text above.
+                      {{ 'emr.s.unsupportedTemplateFieldsNotice' | translate: { fields: unsupportedFieldLabels() } }}
                     </p>
                   }
                 </fieldset>
@@ -326,7 +325,7 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
       @if (selectedNote(); as note) {
         <his-emr-section
           [heading]="note.title"
-          [subtitle]="note.noteType + ' · authored ' + note.authoredAt.slice(0, 16).replace('T', ' ')"
+          [subtitle]="'emr.s.noteTypeAuthoredAt' | translate: { type: note.noteType, time: note.authoredAt.slice(0, 16).replace('T', ' ') }"
         >
           <div section-actions class="clinical-notes-tab__detail-actions">
             <his-emr-status-badge [value]="note.status" />
@@ -348,7 +347,7 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
           }
 
           @if (note.enteredInErrorReason) {
-            <p class="clinical-notes-tab__error-notice">Entered in error: {{ note.enteredInErrorReason }}</p>
+            <p class="clinical-notes-tab__error-notice">{{ 'emr.s.enteredInErrorWithReason' | translate: { reason: note.enteredInErrorReason } }}</p>
           }
 
           @if (note.amendments.length > 0) {
@@ -428,6 +427,7 @@ export class ClinicalNotesTabComponent implements OnInit {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly notes = signal<ClinicalNoteSummary[]>([]);
   protected readonly encounters = signal<Encounter[]>([]);
@@ -461,12 +461,12 @@ export class ClinicalNotesTabComponent implements OnInit {
   });
 
   protected readonly typeFilterOptions = [
-    { label: 'All types', value: null },
+    { label: this.translate.instant('emr.s.allTypes'), value: null },
     ...CLINICAL_NOTE_TYPE_OPTIONS.map((type) => ({ label: type, value: type })),
   ];
 
   protected readonly statusFilterOptions = [
-    { label: 'All statuses', value: null },
+    { label: this.translate.instant('emr.s.allStatuses'), value: null },
     ...(['Draft', 'Completed', 'Signed', 'Cosigned', 'Amended', 'Corrected', 'EnteredInError'] as ClinicalNoteStatus[]).map(
       (status) => ({ label: status, value: status }),
     ),
@@ -490,7 +490,10 @@ export class ClinicalNotesTabComponent implements OnInit {
 
   protected readonly encounterOptions = computed(() =>
     this.encounters().map((encounter) => ({
-      label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}${encounter.status === 'InProgress' ? ' (open)' : ''}`,
+      label:
+        encounter.status === 'InProgress'
+          ? this.translate.instant('emr.s.openEncounterOption', { date: encounter.startedAt.slice(0, 10), reason: encounter.reason })
+          : `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`,
       value: encounter.id,
     })),
   );
@@ -559,10 +562,10 @@ export class ClinicalNotesTabComponent implements OnInit {
 
     this.confirmDialogService
       .confirm({
-        title: 'Discard this note?',
-        message: 'The note has not been saved as a draft. Closing the editor discards what you have written.',
-        confirmLabel: 'Discard',
-        cancelLabel: 'Keep writing',
+        title: this.translate.instant('emr.s.discardThisNote'),
+        message: this.translate.instant('emr.s.noteNotSavedDiscardWarning'),
+        confirmLabel: this.translate.instant('emr.s.discard'),
+        cancelLabel: this.translate.instant('emr.s.keepWriting'),
         variant: 'danger',
       })
       .then((confirmed) => {
@@ -604,7 +607,7 @@ export class ClinicalNotesTabComponent implements OnInit {
         }
       },
       error: () => {
-        this.toastService.error('This template has no published version.');
+        this.toastService.error(this.translate.instant('emr.s.thisTemplateHasNoPublishedVersion'));
         this.fieldDefinitions.set([]);
       },
     });
@@ -650,14 +653,14 @@ export class ClinicalNotesTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Draft note saved.');
+          this.toastService.success(this.translate.instant('emr.s.draftNoteSaved'));
           this.resetDraftForm();
           this.creating.set(false);
           this.editorOpen.set(false);
           this.load(true);
         },
         error: () => {
-          this.toastService.error('Failed to save the draft. Your text is still on screen — copy it before navigating away.');
+          this.toastService.error(this.translate.instant('emr.s.failedToSaveTheDraftTextStillOnScreen'));
           this.creating.set(false);
         },
       });
@@ -670,7 +673,7 @@ export class ClinicalNotesTabComponent implements OnInit {
 
     this.clinicalNoteService.getById(id).subscribe({
       next: (note) => this.selectedNote.set(note),
-      error: () => this.toastService.error('Failed to load the clinical note.'),
+      error: () => this.toastService.error(this.translate.instant('emr.s.failedToLoadTheClinicalNote')),
     });
   }
 
@@ -690,10 +693,10 @@ export class ClinicalNotesTabComponent implements OnInit {
 
     this.confirmDialogService
       .confirm({
-        title: 'Discard changes?',
-        message: 'Your edits to this draft have not been saved.',
-        confirmLabel: 'Discard',
-        cancelLabel: 'Keep editing',
+        title: this.translate.instant('emr.s.discardChangesQuestion'),
+        message: this.translate.instant('emr.s.yourEditsToThisDraftHaveNotBeenSaved'),
+        confirmLabel: this.translate.instant('emr.s.discard'),
+        cancelLabel: this.translate.instant('emr.s.keepEditing'),
         variant: 'danger',
       })
       .then((confirmed) => {
@@ -720,14 +723,14 @@ export class ClinicalNotesTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Draft updated.');
+          this.toastService.success(this.translate.instant('emr.s.draftUpdated'));
           this.savingEdit.set(false);
           this.editingDraft.set(false);
           this.viewNote(id);
           this.load(true);
         },
         error: () => {
-          this.toastService.error('Failed to update the draft. Your edits are still on screen.');
+          this.toastService.error(this.translate.instant('emr.s.failedToUpdateTheDraftEditsStillOnScreen'));
           this.savingEdit.set(false);
         },
       });
@@ -738,13 +741,13 @@ export class ClinicalNotesTabComponent implements OnInit {
 
     this.clinicalNoteService.complete(id).subscribe({
       next: () => {
-        this.toastService.success('Note completed and ready to sign.');
+        this.toastService.success(this.translate.instant('emr.s.noteCompletedAndReadyToSign'));
         this.transitioning.set(false);
         this.viewNote(id);
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to complete the note. No change was saved.');
+        this.toastService.error(this.translate.instant('emr.s.failedToCompleteTheNote'));
         this.transitioning.set(false);
       },
     });
@@ -753,9 +756,9 @@ export class ClinicalNotesTabComponent implements OnInit {
   protected sign(note: ClinicalNote): void {
     this.confirmDialogService
       .confirm({
-        title: 'Sign this note?',
-        message: `“${note.title}” becomes part of the permanent record under your name. After signing it can only be changed by addendum or correction.`,
-        confirmLabel: 'Sign note',
+        title: this.translate.instant('emr.s.signThisNote'),
+        message: this.translate.instant('emr.s.signNoteConfirmMessage', { title: note.title }),
+        confirmLabel: this.translate.instant('emr.s.signNote'),
       })
       .then((confirmed) => {
         if (!confirmed) {
@@ -766,13 +769,13 @@ export class ClinicalNotesTabComponent implements OnInit {
 
         this.clinicalNoteService.sign(note.id).subscribe({
           next: () => {
-            this.toastService.success('Note signed.');
+            this.toastService.success(this.translate.instant('emr.s.noteSigned'));
             this.transitioning.set(false);
             this.viewNote(note.id);
             this.load(true);
           },
           error: () => {
-            this.toastService.error('Failed to sign the note. It remains unsigned.');
+            this.toastService.error(this.translate.instant('emr.s.failedToSignTheNote'));
             this.transitioning.set(false);
           },
         });
@@ -784,13 +787,13 @@ export class ClinicalNotesTabComponent implements OnInit {
 
     this.clinicalNoteService.cosign(id).subscribe({
       next: () => {
-        this.toastService.success('Note cosigned.');
+        this.toastService.success(this.translate.instant('emr.s.noteCosigned'));
         this.transitioning.set(false);
         this.viewNote(id);
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to cosign the note. No change was saved.');
+        this.toastService.error(this.translate.instant('emr.s.failedToCosignTheNote'));
         this.transitioning.set(false);
       },
     });
@@ -812,14 +815,14 @@ export class ClinicalNotesTabComponent implements OnInit {
 
     this.clinicalNoteService.amend(id, value).subscribe({
       next: () => {
-        this.toastService.success('Amendment recorded. The original text is unchanged.');
+        this.toastService.success(this.translate.instant('emr.s.amendmentRecordedOriginalUnchanged'));
         this.transitioning.set(false);
         this.amendingNote.set(false);
         this.viewNote(id);
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to record the amendment. Nothing was saved.');
+        this.toastService.error(this.translate.instant('emr.s.failedToRecordTheAmendment'));
         this.transitioning.set(false);
       },
     });
@@ -841,14 +844,14 @@ export class ClinicalNotesTabComponent implements OnInit {
 
     this.clinicalNoteService.markEnteredInError(id, reason).subscribe({
       next: () => {
-        this.toastService.success('Note marked entered in error. It stays on the record, flagged.');
+        this.toastService.success(this.translate.instant('emr.s.noteMarkedEnteredInError'));
         this.transitioning.set(false);
         this.markingEnteredInError.set(false);
         this.viewNote(id);
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to mark the note entered in error. No change was saved.');
+        this.toastService.error(this.translate.instant('emr.s.failedToMarkTheNoteEnteredInError'));
         this.transitioning.set(false);
       },
     });
@@ -891,7 +894,7 @@ export class ClinicalNotesTabComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load clinical notes.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadClinicalNotes'));
         this.loading.set(false);
       },
     });

@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ToastService } from '@greenland/his-shared';
@@ -18,9 +18,9 @@ import { TheatreListItem } from './surgery.models';
   template: `
     <his-emr-worklist
       [heading]="'emr.s.theatreList' | translate"
-      hint="Cases booked, in theatre or in recovery, earliest first. A case cannot be started until both consent and the safety checklist are recorded."
-      emptyMessage="No cases are booked."
-      emptyHint="Book a case from the patient's chart, under Procedures → Surgery."
+      [hint]="'emr.s.theatreListHint' | translate"
+      [emptyMessage]="'emr.s.noCasesAreBooked' | translate"
+      [emptyHint]="'emr.s.theatreListEmptyHint' | translate"
       [rows]="items()"
       [columns]="columns"
       [loading]="loading()"
@@ -33,20 +33,21 @@ export class TheatreListPage {
   private readonly surgeryService = inject(SurgeryService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
 
   protected readonly items = signal<TheatreListItem[]>([]);
   protected readonly loading = signal(true);
 
   protected readonly columns: WorklistColumn<TheatreListItem>[] = [
-    { header: 'Scheduled', value: (row) => row.scheduledFor.slice(0, 16).replace('T', ' ') },
-    { header: 'Patient', value: (row) => `${row.patientFirstName} ${row.patientLastName}`, kind: 'strong' },
-    { header: 'MRN', value: (row) => row.mrn, kind: 'code' },
-    { header: 'Procedure', value: (row) => row.plannedProcedureName },
-    { header: 'Site', value: (row) => siteLabel(row) },
-    { header: 'Theatre', value: (row) => row.theatreLocation ?? '—' },
-    { header: 'Surgeon', value: (row) => row.primarySurgeonName ?? '—' },
-    { header: 'Ready', value: (row) => readinessLabel(row), kind: 'muted' },
-    { header: 'Status', value: (row) => row.status, kind: 'status' },
+    { header: this.translate.instant('emr.s.scheduled'), value: (row) => row.scheduledFor.slice(0, 16).replace('T', ' ') },
+    { header: this.translate.instant('emr.s.patient'), value: (row) => `${row.patientFirstName} ${row.patientLastName}`, kind: 'strong' },
+    { header: this.translate.instant('emr.s.mrn'), value: (row) => row.mrn, kind: 'code' },
+    { header: this.translate.instant('emr.s.procedure'), value: (row) => row.plannedProcedureName },
+    { header: this.translate.instant('emr.s.site'), value: (row) => siteLabel(row) },
+    { header: this.translate.instant('emr.s.theatre'), value: (row) => row.theatreLocation ?? '—' },
+    { header: this.translate.instant('emr.s.surgeon'), value: (row) => row.primarySurgeonName ?? '—' },
+    { header: this.translate.instant('emr.s.ready'), value: (row) => readinessLabel(row, this.translate), kind: 'muted' },
+    { header: this.translate.instant('emr.s.status'), value: (row) => row.status, kind: 'status' },
   ];
 
   /** A case still missing consent or the checklist cannot be started, so it is flagged before the day begins. */
@@ -65,7 +66,7 @@ export class TheatreListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load the theatre list.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadTheatreList'));
         this.loading.set(false);
       },
     });
@@ -81,16 +82,18 @@ function siteLabel(row: TheatreListItem): string {
   return [laterality, row.anatomicalSite].filter(Boolean).join(' ') || '—';
 }
 
-function readinessLabel(row: TheatreListItem): string {
-  const missing: string[] = [];
+function readinessLabel(row: TheatreListItem, translate: TranslateService): string {
+  if (!row.consentRecorded && !row.safetyChecklistCompleted) {
+    return translate.instant('emr.s.missingConsentAndChecklist');
+  }
 
   if (!row.consentRecorded) {
-    missing.push('consent');
+    return translate.instant('emr.s.missingConsent');
   }
 
   if (!row.safetyChecklistCompleted) {
-    missing.push('checklist');
+    return translate.instant('emr.s.missingChecklist');
   }
 
-  return missing.length === 0 ? 'Ready' : `Missing ${missing.join(' + ')}`;
+  return translate.instant('emr.s.ready');
 }

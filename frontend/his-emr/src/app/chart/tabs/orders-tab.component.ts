@@ -81,7 +81,7 @@ interface BasketEntry {
         } @else if (activeOrders().length === 0) {
           <his-emr-empty
             [message]="'emr.s.noOrdersAreCurrentlyInFlight' | translate"
-            hint="Placed, accepted, scheduled and in-progress orders appear here until they are completed or cancelled."
+            [hint]="'emr.s.activeOrdersHint' | translate"
             [actionLabel]="canWrite() && !formOpen() ? ('emr.s.newOrder' | translate) : null"
             (action)="formOpen.set(true)"
           />
@@ -179,7 +179,7 @@ interface BasketEntry {
           @if (orderSets().length === 0 && favourites().length === 0) {
             <his-emr-empty
               [message]="'emr.s.noPublishedOrderSetsAndNothingSavedAsAFavour' | translate"
-              hint="Order sets are published under Order Sets in the module menu; a favourite is saved from the order entry form above."
+              [hint]="'emr.s.orderSetsEmptyHint' | translate"
             />
           }
 
@@ -233,13 +233,13 @@ interface BasketEntry {
             </p-table>
             <div class="orders-tab__actions">
               <gl-button [disabled]="selectedItemCount() === 0" (pressed)="addSetToBasket(set)">
-                Add {{ selectedItemCount() }} of {{ set.items.length }} to basket
+                {{ 'emr.s.addSelectedToBasket' | translate: { selected: selectedItemCount(), total: set.items.length } }}
               </gl-button>
             </div>
           }
 
           @if (favourites().length > 0) {
-            <h4 class="orders-tab__heading">My favourites</h4>
+            <h4 class="orders-tab__heading">{{ 'emr.s.myFavourites' | translate }}</h4>
             <p-table [value]="favourites()" styleClass="gl-dense">
               <ng-template #header>
                 <tr>
@@ -292,7 +292,7 @@ interface BasketEntry {
           </p-table>
           <div class="orders-tab__actions">
             <gl-button [loading]="placing()" (pressed)="submitBasket()">
-              Submit {{ basket().length }} order{{ basket().length === 1 ? '' : 's' }}
+              {{ (basket().length === 1 ? 'emr.s.submitOrderSingular' : 'emr.s.submitOrdersPlural') | translate: { count: basket().length } }}
             </gl-button>
           </div>
         </his-emr-section>
@@ -340,7 +340,7 @@ interface BasketEntry {
       </his-emr-section>
 
       @if (advancingOrder(); as order) {
-        <his-emr-section [heading]="'Advance — ' + (order.orderableName || order.clinicalIndication)">
+        <his-emr-section [heading]="'emr.s.advanceOrderHeading' | translate: { order: order.orderableName || order.clinicalIndication }">
           <form class="orders-tab__inline-form" [formGroup]="advanceForm" (ngSubmit)="submitAdvance(order.id)">
             <label class="orders-tab__field" for="orders-tab-target-status">
               {{ 'emr.s.targetStatus' | translate }}
@@ -432,12 +432,16 @@ export class OrdersTabComponent implements OnInit {
   protected readonly priorityOptions = ORDER_PRIORITY_OPTIONS;
   protected readonly forwardStatusOptions = ORDER_FORWARD_STATUS_OPTIONS;
 
-  protected readonly encounterOptions = computed(() =>
-    this.encounters().map((encounter) => ({
-      label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}${encounter.status === 'InProgress' ? ' (open)' : ''}`,
+  protected readonly encounterOptions = computed(() => {
+    this.translate.currentLang();
+    return this.encounters().map((encounter) => ({
+      label:
+        encounter.status === 'InProgress'
+          ? this.translate.instant('emr.s.encounterOptionOpen', { date: encounter.startedAt.slice(0, 10), reason: encounter.reason })
+          : `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`,
       value: encounter.id,
-    })),
-  );
+    }));
+  });
 
   protected readonly orderSetOptions = computed(() =>
     this.orderSets().map((set) => ({
@@ -448,9 +452,10 @@ export class OrdersTabComponent implements OnInit {
 
   protected readonly selectedSet = computed(() => this.orderSets().find((set) => set.id === this.selectedSetId()) ?? null);
   protected readonly selectedItemCount = computed(() => this.selectedItemIds().size);
-  protected readonly protocolSubtitle = computed(() =>
-    `${this.orderSets().length} published set${this.orderSets().length === 1 ? '' : 's'}, ${this.favourites().length} favourite${this.favourites().length === 1 ? '' : 's'}`,
-  );
+  protected readonly protocolSubtitle = computed(() => {
+    this.translate.currentLang();
+    return this.translate.instant('emr.s.orderSetsFavouritesCount', { sets: this.orderSets().length, favourites: this.favourites().length });
+  });
 
   private nextCursor: string | null = null;
   private basketSequence = 0;
@@ -534,7 +539,9 @@ export class OrdersTabComponent implements OnInit {
       ...chosen.map((item) => this.entryFromItem(item, set, encounterId, indication)),
     ]);
 
-    this.toastService.success(`${chosen.length} order${chosen.length === 1 ? '' : 's'} added from ${set.name}.`);
+    this.toastService.success(
+      this.translate.instant(chosen.length === 1 ? 'emr.s.orderAddedFromSet' : 'emr.s.ordersAddedFromSet', { count: chosen.length, set: set.name }),
+    );
   }
 
   protected addFavouriteToBasket(favourite: ClinicianOrderFavourite): void {
@@ -593,17 +600,17 @@ export class OrdersTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success(`${orderable.nameEn} saved to your favourites.`);
+          this.toastService.success(this.translate.instant('emr.s.savedToYourFavourites', { name: orderable.nameEn }));
           this.loadProtocols();
         },
-        error: () => this.toastService.error('Failed to save the favourite.'),
+        error: () => this.toastService.error(this.translate.instant('emr.s.failedToSaveFavourite')),
       });
   }
 
   protected removeFavourite(favourite: ClinicianOrderFavourite): void {
     this.orderSetService.removeFavourite(favourite.id).subscribe({
       next: () => this.favourites.update((current) => current.filter((entry) => entry.id !== favourite.id)),
-      error: () => this.toastService.error('Failed to remove the favourite.'),
+      error: () => this.toastService.error(this.translate.instant('emr.s.failedToRemoveFavourite')),
     });
   }
 
@@ -635,7 +642,7 @@ export class OrdersTabComponent implements OnInit {
     const encounterId = this.form.getRawValue().encounterId;
 
     if (!encounterId) {
-      this.toastService.error('Select an encounter in order entry first.');
+      this.toastService.error(this.translate.instant('emr.s.selectEncounterInOrderEntryFirst'));
       this.formOpen.set(true);
       return null;
     }
@@ -727,16 +734,16 @@ export class OrdersTabComponent implements OnInit {
 
     forkJoin(entries.map((entry) => this.orderService.place(entry.request))).subscribe({
       next: () => {
-        this.toastService.success(`${entries.length} order${entries.length === 1 ? '' : 's'} placed.`);
+        this.toastService.success(
+          this.translate.instant(entries.length === 1 ? 'emr.s.orderPlaced' : 'emr.s.ordersPlaced', { count: entries.length }),
+        );
         this.basket.set([]);
         this.placing.set(false);
         this.formOpen.set(false);
         this.load(true);
       },
       error: () => {
-        this.toastService.error(
-          'Failed to place the orders. Some may have been placed — check the active order list before retrying.',
-        );
+        this.toastService.error(this.translate.instant('emr.s.failedToPlaceOrdersCheckList'));
         this.placing.set(false);
         this.load(true);
       },
@@ -748,7 +755,7 @@ export class OrdersTabComponent implements OnInit {
     const encounterId = this.form.getRawValue().encounterId;
 
     if (!encounterId) {
-      this.toastService.error('Select an encounter in order entry before repeating an order.');
+      this.toastService.error(this.translate.instant('emr.s.selectEncounterBeforeRepeatingOrder'));
       this.formOpen.set(true);
       return;
     }
@@ -794,13 +801,13 @@ export class OrdersTabComponent implements OnInit {
 
     this.orderService.advanceStatus(id, this.advanceForm.getRawValue().targetStatus).subscribe({
       next: () => {
-        this.toastService.success('Order status updated.');
+        this.toastService.success(this.translate.instant('emr.s.orderStatusUpdated'));
         this.transitioning.set(false);
         this.advancingOrder.set(null);
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to update the order status. No change was saved.');
+        this.toastService.error(this.translate.instant('emr.s.failedToUpdateOrderStatusNoChange'));
         this.transitioning.set(false);
       },
     });
@@ -859,7 +866,7 @@ export class OrdersTabComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load orders.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadOrders'));
         this.loading.set(false);
       },
     });

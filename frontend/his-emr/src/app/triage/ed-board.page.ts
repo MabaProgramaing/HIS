@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ApiClient, ToastService } from '@greenland/his-shared';
@@ -41,9 +41,9 @@ export interface EdBoardItem {
   template: `
     <his-emr-worklist
       [heading]="'emr.s.emergencyDepartment' | translate"
-      hint="Everyone currently in the department, sickest first then longest waiting. An untriaged patient sits mid-board until they are seen."
-      emptyMessage="The department is empty."
-      emptyHint="Patients appear here as soon as an emergency encounter is opened, triaged or not."
+      [hint]="'emr.s.edBoardHint' | translate"
+      [emptyMessage]="'emr.s.theDepartmentIsEmpty' | translate"
+      [emptyHint]="'emr.s.edBoardEmptyHint' | translate"
       [rows]="items()"
       [columns]="columns"
       [loading]="loading()"
@@ -56,19 +56,28 @@ export class EdBoardPage {
   private readonly apiClient = inject(ApiClient);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
 
   protected readonly items = signal<EdBoardItem[]>([]);
   protected readonly loading = signal(true);
 
   protected readonly columns: WorklistColumn<EdBoardItem>[] = [
-    { header: 'Acuity', value: (row) => (row.acuityLevel === null ? 'Not triaged' : `${row.acuityLevel}`), kind: 'strong' },
-    { header: 'Waiting', value: (row) => formatWait(row.waitingMinutes), kind: 'strong' },
-    { header: 'Patient', value: (row) => `${row.patientFirstName} ${row.patientLastName}`, kind: 'strong' },
-    { header: 'MRN', value: (row) => row.mrn, kind: 'code' },
-    { header: 'Complaint', value: (row) => row.presentingComplaint ?? '—' },
-    { header: 'Location', value: (row) => row.location ?? 'Not assigned' },
-    { header: 'Flags', value: (row) => flags(row), kind: 'muted' },
-    { header: 'Disposition', value: (row) => row.disposition ?? 'Undecided', kind: 'muted' },
+    {
+      header: this.translate.instant('emr.s.acuity'),
+      value: (row) => (row.acuityLevel === null ? this.translate.instant('emr.s.notTriaged') : `${row.acuityLevel}`),
+      kind: 'strong',
+    },
+    { header: this.translate.instant('emr.s.waitingTime'), value: (row) => formatWait(this.translate, row.waitingMinutes), kind: 'strong' },
+    { header: this.translate.instant('emr.s.patient'), value: (row) => `${row.patientFirstName} ${row.patientLastName}`, kind: 'strong' },
+    { header: this.translate.instant('emr.s.mrn'), value: (row) => row.mrn, kind: 'code' },
+    { header: this.translate.instant('emr.s.complaint'), value: (row) => row.presentingComplaint ?? '—' },
+    { header: this.translate.instant('emr.s.location'), value: (row) => row.location ?? this.translate.instant('emr.s.notAssigned') },
+    { header: this.translate.instant('emr.s.flags'), value: (row) => flags(this.translate, row), kind: 'muted' },
+    {
+      header: this.translate.instant('emr.s.disposition'),
+      value: (row) => row.disposition ?? this.translate.instant('emr.s.undecided'),
+      kind: 'muted',
+    },
   ];
 
   /**
@@ -95,7 +104,7 @@ export class EdBoardPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load the emergency department board.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadTheEmergencyDepartmentBoard'));
         this.loading.set(false);
       },
     });
@@ -106,35 +115,42 @@ export class EdBoardPage {
   }
 }
 
-function formatWait(minutes: number): string {
+function formatWait(translate: TranslateService, minutes: number): string {
   if (minutes < 60) {
-    return `${minutes} min`;
+    return translate.instant('emr.s.waitMinutes', { minutes });
   }
 
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  return translate.instant('emr.s.waitHoursMinutes', { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
 }
 
-function flags(row: EdBoardItem): string {
+function flags(translate: TranslateService, row: EdBoardItem): string {
   const parts: string[] = [];
 
   if (row.isolationRequired) {
-    parts.push(row.isolationReason ? `Isolation: ${row.isolationReason}` : 'Isolation');
+    parts.push(
+      row.isolationReason
+        ? translate.instant('emr.s.isolationWithReason', { reason: row.isolationReason })
+        : translate.instant('emr.s.isolation'),
+    );
   }
 
   if (row.unacknowledgedCriticalResultCount > 0) {
-    parts.push(`${row.unacknowledgedCriticalResultCount} critical result${row.unacknowledgedCriticalResultCount === 1 ? '' : 's'}`);
+    const count = row.unacknowledgedCriticalResultCount;
+    parts.push(translate.instant(count === 1 ? 'emr.s.criticalResultCountOne' : 'emr.s.criticalResultCountMany', { count }));
   }
 
   if (row.activeAlertCount > 0) {
-    parts.push(`${row.activeAlertCount} alert${row.activeAlertCount === 1 ? '' : 's'}`);
+    const count = row.activeAlertCount;
+    parts.push(translate.instant(count === 1 ? 'emr.s.alertCountOne' : 'emr.s.alertCountMany', { count }));
   }
 
   if (row.activeAllergyCount > 0) {
-    parts.push(`${row.activeAllergyCount} allergy`);
+    parts.push(translate.instant('emr.s.allergyCount', { count: row.activeAllergyCount }));
   }
 
   if (row.openOrderCount > 0) {
-    parts.push(`${row.openOrderCount} open order${row.openOrderCount === 1 ? '' : 's'}`);
+    const count = row.openOrderCount;
+    parts.push(translate.instant(count === 1 ? 'emr.s.openOrderCountOne' : 'emr.s.openOrderCountMany', { count }));
   }
 
   return parts.length === 0 ? '—' : parts.join(' · ');

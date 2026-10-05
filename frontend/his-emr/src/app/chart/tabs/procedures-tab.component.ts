@@ -67,7 +67,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         } @else if (procedures().length === 0) {
           <his-emr-empty
             [message]="'emr.s.noProceduresRecorded' | translate"
-            hint="Bedside and diagnostic procedures belong here; operative procedures are documented with their surgery."
+            [hint]="'emr.s.proceduresHint' | translate"
             [actionLabel]="canWrite() && !formOpen() ? ('emr.s.recordProcedure2' | translate) : null"
             (action)="formOpen.set(true)"
           />

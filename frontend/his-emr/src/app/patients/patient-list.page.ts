@@ -237,7 +237,7 @@ import { PatientService } from './patient.service';
                         </span>
                       }
                       @if (patient.isVip) {
-                        <span class="plist__chip plist__chip--warning"><i class="pi pi-star-fill" aria-hidden="true"></i>VIP</span>
+                        <span class="plist__chip plist__chip--warning"><i class="pi pi-star-fill" aria-hidden="true"></i>{{ 'emr.s.vip' | translate }}</span>
                       }
                     </div>
                   </td>

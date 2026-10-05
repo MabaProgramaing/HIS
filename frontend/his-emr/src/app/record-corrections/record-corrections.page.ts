@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
@@ -68,15 +68,22 @@ import { RecordCorrectionRequest, RecordCorrectionService } from './record-corre
                   </div>
 
                   <dl class="record-corrections__detail">
-                    <div><dt>What is wrong</dt><dd>{{ item.whatIsWrong }}</dd></div>
-                    <div><dt>Proposed correction</dt><dd>{{ item.proposedCorrection }}</dd></div>
+                    <div><dt>{{ 'emr.s.whatIsWrong' | translate }}</dt><dd>{{ item.whatIsWrong }}</dd></div>
+                    <div><dt>{{ 'emr.s.proposedCorrection' | translate }}</dt><dd>{{ item.proposedCorrection }}</dd></div>
                     @if (item.reason) {
-                      <div><dt>Reason</dt><dd>{{ item.reason }}</dd></div>
+                      <div><dt>{{ 'emr.s.reason' | translate }}</dt><dd>{{ item.reason }}</dd></div>
                     }
                   </dl>
 
                   <p class="record-corrections__byline">
-                    Raised by {{ item.requestedByName ?? 'unknown' }} on {{ item.requestedAt | date: 'short' }}
+                    {{
+                      'emr.s.raisedByOn'
+                        | translate
+                          : {
+                              name: item.requestedByName ?? ('emr.s.unknownLower' | translate),
+                              date: (item.requestedAt | date: 'short'),
+                            }
+                    }}
                   </p>
 
                   @if (canReview()) {
@@ -110,6 +117,7 @@ export class RecordCorrectionsPage {
   private readonly permissionService = inject(PermissionService);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly items = signal<RecordCorrectionRequest[]>([]);
   protected readonly loading = signal(true);
@@ -150,13 +158,13 @@ export class RecordCorrectionsPage {
 
     this.correctionService.review(item.id, approve, notes || null).subscribe({
       next: () => {
-        this.toastService.success(approve ? 'Correction approved.' : 'Correction rejected.');
+        this.toastService.success(approve ? this.translate.instant('emr.s.correctionApproved') : this.translate.instant('emr.s.correctionRejected'));
         this.acting.set(false);
         this.deciding.set(null);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to record the decision. No change was saved.');
+        this.toastService.error(this.translate.instant('emr.s.failedToRecordTheDecision'));
         this.acting.set(false);
       },
     });
@@ -171,7 +179,7 @@ export class RecordCorrectionsPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load correction requests.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadCorrectionRequests'));
         this.loading.set(false);
       },
     });

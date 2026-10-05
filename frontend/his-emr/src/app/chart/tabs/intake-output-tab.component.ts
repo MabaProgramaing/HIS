@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { forkJoin } from 'rxjs';
@@ -32,9 +32,9 @@ interface ShiftTotals {
 
 /** Standard three-shift hospital day; records are bucketed by the hour they were recorded. */
 const SHIFTS: { label: string; startHour: number; endHour: number }[] = [
-  { label: 'Night (23:00–07:00)', startHour: 23, endHour: 7 },
-  { label: 'Day (07:00–15:00)', startHour: 7, endHour: 15 },
-  { label: 'Evening (15:00–23:00)', startHour: 15, endHour: 23 },
+  { label: 'emr.s.shiftNightRange', startHour: 23, endHour: 7 },
+  { label: 'emr.s.shiftDayRange', startHour: 7, endHour: 15 },
+  { label: 'emr.s.shiftEveningRange', startHour: 15, endHour: 23 },
 ];
 
 /**
@@ -173,7 +173,7 @@ function localDate(value: string): string {
           </ng-template>
           <ng-template #body let-shift>
             <tr>
-              <td>{{ shift.label }}</td>
+              <td>{{ shift.label | translate }}</td>
               <td class="gl-numeric">{{ shift.intakeMl }}</td>
               <td class="gl-numeric">{{ shift.outputMl }}</td>
               <td class="gl-numeric">{{ shift.netMl > 0 ? '+' : '' }}{{ shift.netMl }}</td>
@@ -226,6 +226,7 @@ export class IntakeOutputTabComponent implements OnInit {
   private readonly recordService = inject(IntakeOutputRecordService);
   private readonly encounterService = inject(EncounterService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
@@ -244,7 +245,8 @@ export class IntakeOutputTabComponent implements OnInit {
 
   protected readonly selectedDateLabel = computed(() => {
     const today = localDate(new Date().toISOString());
-    return this.selectedDate() === today ? `${this.selectedDate()} (today)` : this.selectedDate();
+    this.translate.currentLang();
+    return this.selectedDate() === today ? this.translate.instant('emr.s.dateToday', { date: this.selectedDate() }) : this.selectedDate();
   });
 
   protected readonly dayRecords = computed(() =>
@@ -284,12 +286,16 @@ export class IntakeOutputTabComponent implements OnInit {
     ),
   );
 
-  protected readonly encounterOptions = computed(() =>
-    this.encounters().map((encounter) => ({
-      label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}${encounter.status === 'InProgress' ? ' (open)' : ''}`,
+  protected readonly encounterOptions = computed(() => {
+    this.translate.currentLang();
+    return this.encounters().map((encounter) => ({
+      label:
+        encounter.status === 'InProgress'
+          ? this.translate.instant('emr.s.encounterOptionOpen', { date: encounter.startedAt.slice(0, 10), reason: encounter.reason })
+          : `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`,
       value: encounter.id,
-    })),
-  );
+    }));
+  });
 
   protected readonly categoryOptions = signal<string[]>(INTAKE_CATEGORY_OPTIONS);
   protected readonly categorySource: ClinicalLookupSource = { kind: 'catalog', catalog: 'io-category' };
@@ -371,7 +377,7 @@ export class IntakeOutputTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Intake/output recorded.');
+          this.toastService.success(this.translate.instant('emr.s.intakeOutputRecorded'));
           this.categoryItem.set(null);
           this.form.reset({ encounterId: value.encounterId, type: value.type, category: value.category, amountMl: 0, notes: '' });
           this.recording.set(false);
@@ -379,7 +385,7 @@ export class IntakeOutputTabComponent implements OnInit {
           this.loadTotals();
         },
         error: () => {
-          this.toastService.error('Failed to record intake/output. Nothing was saved.');
+          this.toastService.error(this.translate.instant('emr.s.failedToRecordIntakeOutputNothingSaved'));
           this.recording.set(false);
         },
       });
@@ -437,7 +443,7 @@ export class IntakeOutputTabComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load intake/output records.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadIntakeOutputRecords'));
         this.loading.set(false);
       },
     });

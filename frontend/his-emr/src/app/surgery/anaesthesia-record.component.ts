@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -44,7 +44,7 @@ import {
     EmptyStateComponent,
   ],
   template: `
-    <his-emr-section [heading]="'emr.s.anaesthesia' | translate" [subtitle]="record() ? null : 'no anaesthetic record for this case'">
+    <his-emr-section [heading]="'emr.s.anaesthesia' | translate" [subtitle]="record() ? null : ('emr.s.noAnaestheticRecordForThisCase' | translate)">
       @if (record(); as anaesthesia) {
         <div section-actions class="anaesthesia__actions">
           <his-emr-status-badge [value]="anaesthesia.status" />
@@ -105,18 +105,18 @@ import {
       @if (record(); as anaesthesia) {
         @if (anaesthesia.status !== 'Assessment') {
           <dl class="anaesthesia__summary">
-            <div><dt>Anaesthetist</dt><dd>{{ anaesthesia.anaesthetistName ?? '—' }}</dd></div>
-            <div><dt>ASA</dt><dd>{{ anaesthesia.asaClassification ?? '—' }}</dd></div>
-            <div><dt>Airway</dt><dd>{{ anaesthesia.airwayAssessment ?? '—' }}</dd></div>
-            <div><dt>Started</dt><dd>{{ anaesthesia.startedAt ? (anaesthesia.startedAt | date: 'short') : '—' }}</dd></div>
-            <div><dt>Ended</dt><dd>{{ anaesthesia.endedAt ? (anaesthesia.endedAt | date: 'short') : '—' }}</dd></div>
-            <div><dt>Monitoring</dt><dd>{{ anaesthesia.monitoringUsed ?? '—' }}</dd></div>
+            <div><dt>{{ 'emr.s.anaesthetist' | translate }}</dt><dd>{{ anaesthesia.anaesthetistName ?? '—' }}</dd></div>
+            <div><dt>{{ 'emr.s.asaShort' | translate }}</dt><dd>{{ anaesthesia.asaClassification ?? '—' }}</dd></div>
+            <div><dt>{{ 'emr.s.airway' | translate }}</dt><dd>{{ anaesthesia.airwayAssessment ?? '—' }}</dd></div>
+            <div><dt>{{ 'emr.s.started' | translate }}</dt><dd>{{ anaesthesia.startedAt ? (anaesthesia.startedAt | date: 'short') : '—' }}</dd></div>
+            <div><dt>{{ 'emr.s.ended' | translate }}</dt><dd>{{ anaesthesia.endedAt ? (anaesthesia.endedAt | date: 'short') : '—' }}</dd></div>
+            <div><dt>{{ 'emr.s.monitoring' | translate }}</dt><dd>{{ anaesthesia.monitoringUsed ?? '—' }}</dd></div>
             @if (anaesthesia.aldreteScore !== null) {
-              <div><dt>Aldrete</dt><dd>{{ anaesthesia.aldreteScore }} / 10</dd></div>
+              <div><dt>{{ 'emr.s.aldrete' | translate }}</dt><dd>{{ anaesthesia.aldreteScore }} / 10</dd></div>
             }
           </dl>
 
-          <h4 class="anaesthesia__heading">Intra-operative chart</h4>
+          <h4 class="anaesthesia__heading">{{ 'emr.s.intraOperativeChart' | translate }}</h4>
 
           @if (anaesthesia.events.length === 0) {
             <his-emr-empty [message]="'emr.s.nothingLoggedYet' | translate" [hint]="'emr.s.inductionAirwayDrugsFluidsAndObservationsAre' | translate" />
@@ -164,7 +164,7 @@ import {
                 <p-inputnumber inputId="anaesthesia-dbp" formControlName="diastolicBloodPressure" [min]="0" [max]="200" />
               </label>
               <label class="anaesthesia__field" for="anaesthesia-spo2">
-                SpO₂ %
+                {{ 'emr.s.spo2PercentShort' | translate }}
                 <p-inputnumber inputId="anaesthesia-spo2" formControlName="oxygenSaturation" [min]="0" [max]="100" />
               </label>
 
@@ -174,7 +174,7 @@ import {
             </form>
 
             <form [formGroup]="completeForm" (ngSubmit)="complete()">
-              <h4 class="anaesthesia__heading">Handover to recovery</h4>
+              <h4 class="anaesthesia__heading">{{ 'emr.s.handoverToRecovery' | translate }}</h4>
               <label class="anaesthesia__field" for="anaesthesia-aldrete">
                 {{ 'emr.s.aldreteScore010' | translate }}
                 <p-inputnumber inputId="anaesthesia-aldrete" formControlName="aldreteScore" [min]="0" [max]="10" />
@@ -194,9 +194,9 @@ import {
           }
 
           @if (anaesthesia.status === 'Completed') {
-            <h4 class="anaesthesia__heading">Recovery</h4>
-            <p class="anaesthesia__text">{{ anaesthesia.recoveryNotes || 'No recovery notes recorded.' }}</p>
-            <p class="anaesthesia__text">{{ anaesthesia.postAnaestheticInstructions || 'No post-anaesthetic instructions recorded.' }}</p>
+            <h4 class="anaesthesia__heading">{{ 'emr.s.recovery' | translate }}</h4>
+            <p class="anaesthesia__text">{{ anaesthesia.recoveryNotes || ('emr.s.noRecoveryNotesRecorded' | translate) }}</p>
+            <p class="anaesthesia__text">{{ anaesthesia.postAnaestheticInstructions || ('emr.s.noPostAnaestheticInstructionsRecorded' | translate) }}</p>
           }
         }
       }
@@ -211,6 +211,7 @@ export class AnaesthesiaRecordComponent {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly record = signal<AnaesthesiaRecord | null>(null);
   protected readonly loading = signal(false);
@@ -260,11 +261,16 @@ export class AnaesthesiaRecordComponent {
     const parts: string[] = [];
 
     if (event.heartRate !== null) {
-      parts.push(`HR ${event.heartRate}`);
+      parts.push(this.translate.instant('emr.s.hrValue', { value: event.heartRate }));
     }
 
     if (event.systolicBloodPressure !== null && event.diastolicBloodPressure !== null) {
-      parts.push(`BP ${event.systolicBloodPressure}/${event.diastolicBloodPressure}`);
+      parts.push(
+        this.translate.instant('emr.s.bpValue', {
+          systolic: event.systolicBloodPressure,
+          diastolic: event.diastolicBloodPressure,
+        }),
+      );
     }
 
     if (event.oxygenSaturation !== null) {
@@ -301,13 +307,13 @@ export class AnaesthesiaRecordComponent {
 
     request$.subscribe({
       next: () => {
-        this.toastService.success('Anaesthetic assessment saved.');
+        this.toastService.success(this.translate.instant('emr.s.anaestheticAssessmentSaved'));
         this.acting.set(false);
         this.assessmentOpen.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to save the anaesthetic assessment. No change was saved.');
+        this.toastService.error(this.translate.instant('emr.s.failedToSaveTheAnaestheticAssessment'));
         this.acting.set(false);
       },
     });
@@ -324,12 +330,12 @@ export class AnaesthesiaRecordComponent {
 
     this.surgeryService.beginAnaesthesia(existing.id, null).subscribe({
       next: () => {
-        this.toastService.success('Anaesthesia started.');
+        this.toastService.success(this.translate.instant('emr.s.anaesthesiaStarted'));
         this.acting.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to start anaesthesia. No change was saved.');
+        this.toastService.error(this.translate.instant('emr.s.failedToStartAnaesthesia'));
         this.acting.set(false);
       },
     });
@@ -374,7 +380,7 @@ export class AnaesthesiaRecordComponent {
           this.load();
         },
         error: () => {
-          this.toastService.error('Failed to log the event. Nothing was recorded.');
+          this.toastService.error(this.translate.instant('emr.s.failedToLogTheEvent'));
           this.acting.set(false);
         },
       });
@@ -391,9 +397,9 @@ export class AnaesthesiaRecordComponent {
 
     this.confirmDialogService
       .confirm({
-        title: 'Complete the anaesthetic record?',
-        message: 'No further intra-operative events can be logged once the record is completed.',
-        confirmLabel: 'Complete',
+        title: this.translate.instant('emr.s.completeTheAnaestheticRecord'),
+        message: this.translate.instant('emr.s.noFurtherIntraOperativeEvents'),
+        confirmLabel: this.translate.instant('emr.s.complete'),
       })
       .then((confirmed) => {
         if (!confirmed) {
@@ -411,12 +417,12 @@ export class AnaesthesiaRecordComponent {
           )
           .subscribe({
             next: () => {
-              this.toastService.success('Anaesthetic record completed.');
+              this.toastService.success(this.translate.instant('emr.s.anaestheticRecordCompleted'));
               this.acting.set(false);
               this.load();
             },
             error: () => {
-              this.toastService.error('Failed to complete the anaesthetic record. No change was saved.');
+              this.toastService.error(this.translate.instant('emr.s.failedToCompleteTheAnaestheticRecord'));
               this.acting.set(false);
             },
           });

@@ -121,7 +121,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       }
 
       @if (concludingRecord(); as record) {
-        <his-emr-section [heading]="'Conclude pregnancy — EDD ' + record.estimatedDueDate">
+        <his-emr-section [heading]="'emr.s.concludePregnancyHeading' | translate: { edd: record.estimatedDueDate }">
           <form class="pregnancy-tab__inline-form" [formGroup]="concludeForm" (ngSubmit)="submitConclude(record.id)">
             <label class="pregnancy-tab__field" for="pregnancy-tab-conclude-status">
               {{ 'emr.s.status' | translate }}

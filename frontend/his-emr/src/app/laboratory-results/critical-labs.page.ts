@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { Router } from '@angular/router';
@@ -51,7 +51,7 @@ import { LaboratoryResultService } from './laboratory-result.service';
             </tr>
           </ng-template>
           <ng-template #emptymessage>
-            <tr><td colspan="5" class="critical-labs__empty">No unacknowledged critical results. All clear.</td></tr>
+            <tr><td colspan="5" class="critical-labs__empty">{{ 'emr.s.noUnacknowledgedCriticalResultsAllClear' | translate }}</td></tr>
           </ng-template>
         </p-table>
       </div>
@@ -62,6 +62,7 @@ export class CriticalLabsPage {
   private readonly labService = inject(LaboratoryResultService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
 
   protected readonly items = signal<CriticalLabWorklistItem[]>([]);
   protected readonly loading = signal(true);
@@ -73,7 +74,7 @@ export class CriticalLabsPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load the critical labs worklist.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadTheCriticalLabsWorklist'));
         this.loading.set(false);
       },
     });

@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -94,7 +94,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         } @else if (assessments().length === 0) {
           <his-emr-empty
             [message]="'emr.s.noWoundAssessmentsRecorded' | translate"
-            hint="Serial measurements are what show whether a wound is healing — record site, type, stage and size each time."
+            [hint]="'emr.s.woundHealingHint' | translate"
             [actionLabel]="canWrite() && !formOpen() ? ('emr.s.recordAssessment2' | translate) : null"
             (action)="formOpen.set(true)"
           />
@@ -106,7 +106,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <th>{{ 'emr.s.site' | translate }}</th>
                 <th>{{ 'emr.s.type' | translate }}</th>
                 <th>{{ 'emr.s.stage' | translate }}</th>
-                <th>Size L×W×D (cm)</th>
+                <th>{{ 'emr.s.sizeLwdCm' | translate }}</th>
                 <th>{{ 'emr.s.appearance' | translate }}</th>
                 <th>{{ 'emr.s.exudate' | translate }}</th>
                 <th>{{ 'emr.s.surroundingSkin2' | translate }}</th>
@@ -148,6 +148,7 @@ export class WoundAssessmentsTabComponent implements OnInit {
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly assessments = signal<WoundAssessment[]>([]);
   protected readonly loading = signal(false);
@@ -229,7 +230,7 @@ export class WoundAssessmentsTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Wound assessment recorded.');
+          this.toastService.success(this.translate.instant('emr.s.woundAssessmentRecorded'));
           this.woundTypeItem.set(null);
           this.stageItem.set(null);
           this.form.reset({
@@ -253,7 +254,7 @@ export class WoundAssessmentsTabComponent implements OnInit {
           this.load(true);
         },
         error: () => {
-          this.toastService.error('Failed to record wound assessment.');
+          this.toastService.error(this.translate.instant('emr.s.failedToRecordWoundAssessment'));
           this.recording.set(false);
         },
       });
@@ -275,7 +276,7 @@ export class WoundAssessmentsTabComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load wound assessments.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadWoundAssessments'));
         this.loading.set(false);
       },
     });

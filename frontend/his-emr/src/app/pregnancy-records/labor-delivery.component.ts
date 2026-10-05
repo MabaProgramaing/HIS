@@ -71,7 +71,7 @@ const HEIGHT = 356;
   ],
   template: `
     @if (active(); as episode) {
-      <his-emr-section [heading]="'emr.s.labourInProgress' | translate" [subtitle]="'started ' + (episode.startedAt | date: 'short')">
+      <his-emr-section [heading]="'emr.s.labourInProgress' | translate" [subtitle]="'emr.s.startedTime' | translate: { time: (episode.startedAt | date: 'short') }">
         <div section-actions class="labor__head-actions">
           @if (canWrite()) {
             @if (!episode.membranesRupturedAt) {
@@ -83,12 +83,12 @@ const HEIGHT = 356;
         </div>
 
         @if (episode.membranesRupturedAt) {
-          <p class="labor__meta">Membranes ruptured {{ episode.membranesRupturedAt | date: 'short' }}.</p>
+          <p class="labor__meta">{{ 'emr.s.membranesRupturedAt' | translate: { time: (episode.membranesRupturedAt | date: 'short') } }}</p>
         }
 
         @if (episode.observations.length > 0) {
-          <svg class="labor__chart" [attr.viewBox]="'0 0 ' + width + ' ' + height" role="img" aria-label="Partograph">
-            <text [attr.x]="pad" y="8" class="labor__panel-label">FHR (bpm)</text>
+          <svg class="labor__chart" [attr.viewBox]="'0 0 ' + width + ' ' + height" role="img" [attr.aria-label]="'emr.s.partograph' | translate">
+            <text [attr.x]="pad" y="8" class="labor__panel-label">{{ 'emr.s.fhrBpm' | translate }}</text>
             @for (tick of fhrTicks(); track tick.value) {
               <text [attr.x]="pad - 6" [attr.y]="tick.y + 3" class="labor__tick" text-anchor="end">{{ tick.value }}</text>
               <line [attr.x1]="pad" [attr.y1]="tick.y" [attr.x2]="width - 8" [attr.y2]="tick.y" class="labor__grid" />
@@ -98,11 +98,11 @@ const HEIGHT = 356;
             }
             @for (point of fhrPoints(); track point.id) {
               <circle [attr.cx]="point.x" [attr.cy]="point.y" r="3" class="labor__fhr-point">
-                <title>{{ point.value }} bpm at {{ point.at | date: 'HH:mm' }}</title>
+                <title>{{ 'emr.s.fhrPointTitle' | translate: { value: point.value, time: (point.at | date: 'HH:mm') } }}</title>
               </circle>
             }
 
-            <text [attr.x]="pad" [attr.y]="dilTop - 8" class="labor__panel-label">Cervical dilation (cm)</text>
+            <text [attr.x]="pad" [attr.y]="dilTop - 8" class="labor__panel-label">{{ 'emr.s.cervicalDilationCm' | translate }}</text>
             @for (tick of dilTicks(); track tick.value) {
               <text [attr.x]="pad - 6" [attr.y]="tick.y + 3" class="labor__tick" text-anchor="end">{{ tick.value }}</text>
               <line [attr.x1]="pad" [attr.y1]="tick.y" [attr.x2]="width - 8" [attr.y2]="tick.y" class="labor__grid" />
@@ -113,20 +113,20 @@ const HEIGHT = 356;
 
             @if (romX(); as x) {
               <line [attr.x1]="x" [attr.y1]="dilTop" [attr.x2]="x" [attr.y2]="dilBottom" class="labor__rom" />
-              <text [attr.x]="x + 3" [attr.y]="dilTop + 12" class="labor__rom-label">ROM</text>
+              <text [attr.x]="x + 3" [attr.y]="dilTop + 12" class="labor__rom-label">{{ 'emr.s.romShort' | translate }}</text>
             }
             @if (alertPath(); as path) {
               <path [attr.d]="path.alert" class="labor__alert-line" />
-              <text [attr.x]="path.labelX" [attr.y]="path.alertLabelY" class="labor__alert-label">Alert (WHO 1 cm/h)</text>
+              <text [attr.x]="path.labelX" [attr.y]="path.alertLabelY" class="labor__alert-label">{{ 'emr.s.alertLineLabel' | translate }}</text>
               <path [attr.d]="path.action" class="labor__action-line" />
-              <text [attr.x]="path.labelX" [attr.y]="path.actionLabelY" class="labor__action-label">Action (+4 h)</text>
+              <text [attr.x]="path.labelX" [attr.y]="path.actionLabelY" class="labor__action-label">{{ 'emr.s.actionLineLabel' | translate }}</text>
             }
             @if (dilationPath(); as path) {
               <path [attr.d]="path" class="labor__dil-line" />
             }
             @for (point of dilationPoints(); track point.id) {
               <circle [attr.cx]="point.x" [attr.cy]="point.y" r="4" class="labor__dil-point">
-                <title>{{ point.value }} cm at {{ point.at | date: 'HH:mm' }}</title>
+                <title>{{ 'emr.s.dilationPointTitle' | translate: { value: point.value, time: (point.at | date: 'HH:mm') } }}</title>
               </circle>
             }
           </svg>
@@ -146,7 +146,7 @@ const HEIGHT = 356;
             <h3>{{ 'emr.s.delivery' | translate }}</h3>
             <div class="labor__form-grid">
               <label class="labor__field">
-                Delivered at (blank = now)
+                {{ 'emr.s.deliveredAtBlankNow' | translate }}
                 <input pInputText type="datetime-local" formControlName="deliveredAt" />
               </label>
               <label class="labor__field" for="labor-delivery-mode">
@@ -159,7 +159,7 @@ const HEIGHT = 356;
               </label>
               <label class="labor__field" for="labor-delivery-placenta">
                 {{ 'emr.s.placentaComplete' | translate }}
-                <p-select inputId="labor-delivery-placenta" [options]="placentaOptions" optionLabel="label" optionValue="value" formControlName="placenta" />
+                <p-select inputId="labor-delivery-placenta" [options]="placentaOptions()" optionLabel="label" optionValue="value" formControlName="placenta" />
               </label>
               <label class="labor__field" for="labor-delivery-ebl">
                 {{ 'emr.s.estimatedBloodLossMl' | translate }}
@@ -213,7 +213,7 @@ const HEIGHT = 356;
             <h3>{{ 'emr.s.newExamination' | translate }}</h3>
             <div class="labor__form-grid">
               <label class="labor__field">
-                Observed at (blank = now)
+                {{ 'emr.s.observedAtBlankNow' | translate }}
                 <input pInputText type="datetime-local" formControlName="observedAt" />
               </label>
               <label class="labor__field" for="labor-obs-dilation">
@@ -257,7 +257,7 @@ const HEIGHT = 356;
                 <p-inputnumber inputId="labor-obs-dbp" formControlName="maternalDiastolicBp" [min]="20" [max]="200" />
               </label>
               <label class="labor__field" for="labor-obs-temp">
-                Temp (°C)
+                {{ 'emr.s.tempCelsius' | translate }}
                 <p-inputnumber inputId="labor-obs-temp" formControlName="maternalTemperatureCelsius" [min]="30" [max]="45" [minFractionDigits]="0" [maxFractionDigits]="1" />
               </label>
             </div>
@@ -300,7 +300,7 @@ const HEIGHT = 356;
         }
       </his-emr-section>
     } @else if (activePregnancyId && canWrite()) {
-      <his-emr-section heading="Labour &amp; delivery">
+      <his-emr-section [heading]="'emr.s.labourAndDelivery' | translate">
         <p class="labor__meta">
           {{ 'emr.s.noLabourRecordForTheCurrentPregnancyStarting' | translate }}
         </p>
@@ -309,25 +309,25 @@ const HEIGHT = 356;
     }
 
     @for (episode of pastEpisodes(); track episode.id) {
-      <his-emr-section [heading]="'Labour — ' + (episode.startedAt | date: 'mediumDate')">
+      <his-emr-section [heading]="'emr.s.labourOn' | translate: { date: (episode.startedAt | date: 'mediumDate') }">
         <div section-actions>
           <his-emr-status-badge [value]="episode.status" />
         </div>
 
         @if (episode.status === 'Cancelled') {
-          <p class="labor__meta">Cancelled: {{ episode.cancelledReason }}</p>
+          <p class="labor__meta">{{ 'emr.s.cancelledWithReason' | translate: { reason: episode.cancelledReason } }}</p>
         }
 
         @if (episode.delivery; as delivery) {
           <p class="labor__meta">
-            {{ delivery.mode }} at {{ delivery.deliveredAt | date: 'short' }} · perineum {{ delivery.perineum }}
+            {{ 'emr.s.deliverySummary' | translate: { mode: delivery.mode, time: (delivery.deliveredAt | date: 'short'), perineum: delivery.perineum } }}
             @if (delivery.estimatedBloodLossMl !== null) {
-              · EBL {{ delivery.estimatedBloodLossMl }} mL
+              · {{ 'emr.s.estimatedBloodLossShort' | translate: { ml: delivery.estimatedBloodLossMl } }}
             }
             @if (delivery.placentaComplete !== null) {
-              · placenta {{ delivery.placentaComplete ? 'complete' : 'incomplete' }}
+              · {{ (delivery.placentaComplete ? 'emr.s.placentaCompleteState' : 'emr.s.placentaIncompleteState') | translate }}
             }
-            · attended by {{ delivery.attendedByName ?? '—' }}
+            · {{ 'emr.s.attendedBy' | translate: { name: delivery.attendedByName ?? '—' } }}
           </p>
 
           <p-table [value]="delivery.newborns" styleClass="gl-dense">
@@ -390,7 +390,7 @@ const HEIGHT = 356;
           </p-table>
         }
 
-        <p class="labor__meta">{{ episode.observations.length }} partograph entr{{ episode.observations.length === 1 ? 'y' : 'ies' }} recorded.</p>
+        <p class="labor__meta">{{ (episode.observations.length === 1 ? 'emr.s.partographEntryRecorded' : 'emr.s.partographEntriesRecorded') | translate: { count: episode.observations.length } }}</p>
       </his-emr-section>
     }
   `,
@@ -417,11 +417,14 @@ export class LaborDeliveryComponent implements OnInit {
   protected readonly liquorOptions = LIQUOR_OPTIONS;
   protected readonly sexOptions = NEWBORN_SEX_OPTIONS;
   protected readonly outcomeOptions = BIRTH_OUTCOME_OPTIONS;
-  protected readonly placentaOptions = [
-    { label: 'Not assessed', value: '' },
-    { label: 'Complete', value: 'yes' },
-    { label: 'Incomplete', value: 'no' },
-  ];
+  protected readonly placentaOptions = computed(() => {
+    this.translate.currentLang();
+    return [
+      { label: this.translate.instant('emr.s.notAssessed'), value: '' },
+      { label: this.translate.instant('emr.s.placentaOptionComplete'), value: 'yes' },
+      { label: this.translate.instant('emr.s.placentaOptionIncomplete'), value: 'no' },
+    ];
+  });
 
   protected readonly episodes = signal<LaborEpisode[]>([]);
   protected readonly acting = signal(false);
@@ -634,12 +637,12 @@ export class LaborDeliveryComponent implements OnInit {
 
     this.pregnancyService.startLabor(this.activePregnancyId, null, null).subscribe({
       next: () => {
-        this.toastService.success('Labour record opened.');
+        this.toastService.success(this.translate.instant('emr.s.labourRecordOpened'));
         this.acting.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to start the labour record.');
+        this.toastService.error(this.translate.instant('emr.s.failedToStartLabourRecord'));
         this.acting.set(false);
       },
     });
@@ -650,12 +653,12 @@ export class LaborDeliveryComponent implements OnInit {
 
     this.pregnancyService.recordMembraneRupture(episode.id, null).subscribe({
       next: () => {
-        this.toastService.success('Membrane rupture recorded.');
+        this.toastService.success(this.translate.instant('emr.s.membraneRuptureRecorded'));
         this.acting.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to record the membrane rupture.');
+        this.toastService.error(this.translate.instant('emr.s.failedToRecordMembraneRupture'));
         this.acting.set(false);
       },
     });
@@ -683,13 +686,13 @@ export class LaborDeliveryComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Examination recorded.');
+          this.toastService.success(this.translate.instant('emr.s.examinationRecorded'));
           this.obsForm.reset({ observedAt: '', notes: '' });
           this.acting.set(false);
           this.load();
         },
         error: (error) => {
-          this.toastService.error(error?.error?.detail ?? 'Failed to record the examination.');
+          this.toastService.error(error?.error?.detail ?? this.translate.instant('emr.s.failedToRecordExamination'));
           this.acting.set(false);
         },
       });
@@ -704,14 +707,14 @@ export class LaborDeliveryComponent implements OnInit {
 
     this.pregnancyService.cancelLabor(episode.id, this.cancelForm.getRawValue().reason).subscribe({
       next: () => {
-        this.toastService.success('Labour record cancelled.');
+        this.toastService.success(this.translate.instant('emr.s.labourRecordCancelled'));
         this.acting.set(false);
         this.showCancelForm.set(false);
         this.load();
         this.changed.emit();
       },
       error: () => {
-        this.toastService.error('Failed to cancel the labour record.');
+        this.toastService.error(this.translate.instant('emr.s.failedToCancelLabourRecord'));
         this.acting.set(false);
       },
     });
@@ -746,14 +749,14 @@ export class LaborDeliveryComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Delivery recorded — the pregnancy record is concluded.');
+          this.toastService.success(this.translate.instant('emr.s.deliveryRecordedConcluded'));
           this.acting.set(false);
           this.showDeliveryForm.set(false);
           this.load();
           this.changed.emit();
         },
         error: (error) => {
-          this.toastService.error(error?.error?.detail ?? 'Failed to record the delivery.');
+          this.toastService.error(error?.error?.detail ?? this.translate.instant('emr.s.failedToRecordDelivery'));
           this.acting.set(false);
         },
       });
@@ -841,7 +844,7 @@ export class LaborDeliveryComponent implements OnInit {
   private load(): void {
     this.pregnancyService.laborWorkspace(this.patientId).subscribe({
       next: (episodes) => this.episodes.set(episodes),
-      error: () => this.toastService.error('Failed to load the labour workspace.'),
+      error: () => this.toastService.error(this.translate.instant('emr.s.failedToLoadLabourWorkspace')),
     });
   }
 }
