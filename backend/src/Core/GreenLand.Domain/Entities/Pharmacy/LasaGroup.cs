@@ -99,6 +99,7 @@ public sealed class LasaGroup : AuditableEntity
         if (existing is not null)
         {
             existing.SetTallManName(tallManName);
+            existing.SetDisplayOrder(displayOrder);
             return existing;
         }
 
@@ -106,6 +107,33 @@ public sealed class LasaGroup : AuditableEntity
         _members.Add(member);
 
         return member;
+    }
+
+    /// <summary>
+    /// Rewrites the group's name, validity and notes, and withdraws any approval it had. The committee
+    /// signed the group as it stood -- its members, their spellings and when it is in force -- so a
+    /// revised group is a new decision: its tall-man spellings leave the screens until somebody signs
+    /// again, rather than riding on a signature given to something else. The code and the facility are
+    /// the group's identity and do not change; a different scope is a different group.
+    /// </summary>
+    public void Revise(string nameEn, DateOnly effectiveFrom, string? nameAr, DateOnly? effectiveTo, string? notes)
+    {
+        if (!IsActive)
+            throw new InvalidOperationException("A retired group cannot be revised.");
+
+        if (string.IsNullOrWhiteSpace(nameEn))
+            throw new ArgumentException("An English name is required.", nameof(nameEn));
+
+        if (effectiveTo is { } to && to < effectiveFrom)
+            throw new ArgumentException("A group cannot end before it starts.", nameof(effectiveTo));
+
+        NameEn = nameEn.Trim();
+        NameAr = Trimmed(nameAr);
+        EffectiveFrom = effectiveFrom;
+        EffectiveTo = effectiveTo;
+        Notes = Trimmed(notes);
+        ApprovedByUserId = null;
+        ApprovedOn = null;
     }
 
     /// <summary>
@@ -172,4 +200,6 @@ public sealed class LasaGroupMember : AuditableEntity
 
     public void SetTallManName(string? tallManName) =>
         TallManName = string.IsNullOrWhiteSpace(tallManName) ? null : tallManName.Trim();
+
+    public void SetDisplayOrder(int displayOrder) => DisplayOrder = displayOrder;
 }

@@ -37,10 +37,31 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Pharmacy · controlled-drug destruction chain | DONE (server-verified) | Collect → move to destruction store → destroy with a second witness, on Controlled Custody |
 | Pharmacy · authorization withdraw / return | VERIFIED | Requester withdraws own undecided request; a reviewer (not the requester) returns a submitted one for information; reason required |
 | Pharmacy · order handling (map medication, priority, location) | VERIFIED | Unmapped orders could never be verified; now mapped explicitly by a pharmacist |
-| Pharmacy · other unwired mutations | NOT STARTED | See *Backlog* |
+| Pharmacy · LASA groups create/edit | VERIFIED | Create and edit from the governance screen; revising an approved group returns it to draft (was keeping the old signature) |
+| Pharmacy · other unwired mutations | IN PROGRESS | See *Backlog* |
 | Workflow · reassign a task | VERIFIED | Task detail: pick a colleague + mandatory reason; audited (`TaskReassigned`) and the new assignee is notified |
 | Workflow · templates, start instance by hand | NOT STARTED | See *Backlog* |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
+
+## 2026-10-05 (twelfth pass) — work completed
+
+- **Deploys:** #108 deployed green (deploy run 249; CI run 354 on its merge commit green).
+- **Revising an approved look-alike group kept its signature (patient-safety bug).** `SaveLasaGroupCommand`
+  with an id rewrote the members and their tall-man spellings but left `ApprovedByUserId` in place, so
+  a spelling nobody had approved went straight to every picker and label under the old approval --
+  the exact failure the approval gate exists to prevent. It also silently dropped any change to the
+  name, validity dates or notes, and never updated a member's display order. Fix in the domain:
+  `LasaGroup.Revise` rewrites the header and withdraws the approval (a revised group is a new
+  decision); the code and facility are the group's identity and a changed code is refused
+  (`LasaGroup.CodeIsFixed`). Regression test
+  `RevisingAnApprovedGroup_ReturnsItToDraft_SoANewSpellingNeverRidesAnOldSignature` (LASA suite 11/11).
+- **LASA group create/edit UI.** The governance screen could only approve groups; nothing created or
+  edited one. Holders of `pharmacy:high-alert:govern` now get *New look-alike group* and *Edit*:
+  code, bilingual name, validity, notes, and the confusable medicines picked through the shared
+  medication picker (ids, never text), each with its tall-man spelling and order. Editing an approved
+  group warns up front that saving returns it to draft. Verified in Chromium at 1366 and 390 px:
+  created a group from the UI, approved it, edited it (reorder + notes) -> API showed draft, new
+  order, notes, and plain names on screen until re-approval; no console or HTTP errors.
 
 ## 2026-10-05 (eleventh pass) — work completed
 
@@ -275,7 +296,7 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 EMR: none of the audited API-only items remain (the New Visit `ngSubmit` note was assessed as no change needed).
 
 Pharmacy (service method or endpoint with no UI): authorization create / emergency override (raised from the order queue, not from this list); substitution acknowledgements and interchange; routing rule create/edit and
-reroute; break-glass; shortage edit; LASA group edit; case-supply open/issue; label print logging;
+reroute; break-glass; shortage edit; LASA group retire; case-supply open/issue; label print logging;
 formulary decision amend; cold-chain
 handoffs; replenishment recalculate; controlled-drug owner assignment, authorization grant and the
 CDS allergy clarification; clean-room work areas; compounding destroy
