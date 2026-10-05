@@ -319,7 +319,15 @@ public class ShortageAndRecallPipelineTests : IDisposable
         Assert.True(requested.IsSuccess, requested.IsFailure ? requested.FirstError.Message : null);
         _fixture.DbContext.ChangeTracker.Clear();
 
-        // The prescriber answers, not the pharmacist.
+        // The prescriber answers, not the pharmacist: the one who asked cannot answer.
+        var selfAnswered = await new DecideSubstitutionAcknowledgementCommandHandler(
+                _fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock)
+            .Handle(new DecideSubstitutionAcknowledgementCommand(requested.Value, true), CancellationToken.None);
+
+        Assert.True(selfAnswered.IsFailure);
+        Assert.Equal("Substitution.SelfAcknowledgement", selfAnswered.FirstError.Code);
+        _fixture.DbContext.ChangeTracker.Clear();
+
         var pharmacistId = _currentUser.UserId;
         _currentUser.UserId = world.PrescriberId;
 

@@ -16,6 +16,8 @@ import { QueueService } from './queue.service';
 import { MedicationService } from '../medications/medication.service';
 import { FormularyService } from '../formulary/formulary.service';
 import { LocationService } from '../locations/location.service';
+import { PharmacyRoutingService } from '../routing/routing.service';
+import { SubstitutionService } from '../substitution/substitution.service';
 import { ProductService } from '../products/product.service';
 
 function dispense(overrides: Partial<Dispense> = {}): Dispense {
@@ -120,6 +122,10 @@ describe('OrderReviewPage reverse as a correction (HIS-056)', () => {
   const reverseDispense = jest.fn();
   const dispenses = jest.fn();
   const success = jest.fn();
+  const reroute = jest.fn();
+  const requestAck = jest.fn();
+  const evaluateInterchange = jest.fn();
+  const applyInterchange = jest.fn();
 
   function configure(isControlled: boolean, outcome: 'ok' | 'refused' = 'ok'): void {
     reverseDispense.mockReset().mockReturnValue(
@@ -160,6 +166,8 @@ describe('OrderReviewPage reverse as a correction (HIS-056)', () => {
         { provide: MedicationService, useValue: { search: () => of([]) } },
         { provide: FormularyService, useValue: { listAlternatives: () => of([]) } },
         { provide: LocationService, useValue: { list: () => of([]) } },
+        { provide: PharmacyRoutingService, useValue: { reroute } },
+        { provide: SubstitutionService, useValue: { acknowledgements: () => of([]), request: requestAck, orderInterchanges: () => of([]), evaluateInterchange, applyInterchange } },
         { provide: ProductService, useValue: { list: () => of([]) } },
         { provide: PermissionService, useValue: { hasPermission: () => true } },
         { provide: ToastService, useValue: { error: jest.fn(), success } },
@@ -241,5 +249,63 @@ describe('OrderReviewPage reverse as a correction (HIS-056)', () => {
     expect(page.reversalError()).toBe('window expired');
     expect(page.reversalVisible()).toBe(true);
     expect(page.reversing()).toBe(false);
+  });
+
+  it('re-routes an order by the rules and shows the engine reason', async () => {
+    configure(false);
+    reroute.mockReset().mockReturnValue(
+      of({ pharmacyLocationId: 'loc-2', pharmacyLocationName: 'Satellite', routingRuleId: 'r1', routingRuleName: 'All to satellite', reason: 'Rule 10: All to satellite', wasAfterHoursFallback: false }),
+    );
+    await TestBed.compileComponents();
+    const page = TestBed.createComponent(OrderReviewPage).componentInstance as unknown as {
+      reroute(): void;
+      rerouteOutcome(): { reason: string } | null;
+      isClosed(status: string): boolean;
+    };
+
+    page.reroute();
+
+    expect(reroute).toHaveBeenCalledWith('order-1');
+    expect(page.rerouteOutcome()?.reason).toBe('Rule 10: All to satellite');
+    expect(success).toHaveBeenCalledWith('review.reroutedToast');
+    expect(page.isClosed('Dispensed')).toBe(true);
+    expect(page.isClosed('Received')).toBe(false);
+  });
+
+  it('asks the prescriber for a substitution instead of taking a typed approver, and reads the answer', async () => {
+    configure(false);
+    requestAck.mockReset().mockReturnValue(of({ id: 'ack-1' }));
+    await TestBed.compileComponents();
+    const page = TestBed.createComponent(OrderReviewPage).componentInstance as unknown as {
+      requestAcknowledgement(conceptId: string): void;
+      acknowledgements: { set(v: unknown[]): void };
+      acknowledgementFor(conceptId: string): { status: string } | null;
+    };
+
+    page.requestAcknowledgement('alt-concept');
+    expect(requestAck).toHaveBeenCalledWith('order-1', 'alt-concept', null);
+    expect(success).toHaveBeenCalledWith('review.askedPrescriberToast');
+
+    page.acknowledgements.set([
+      { id: 'a2', proposedConceptId: 'alt-concept', status: 'Acknowledged', requestedAt: '2026-10-05T05:00:00Z' },
+    ]);
+    expect(page.acknowledgementFor('alt-concept')?.status).toBe('Acknowledged');
+    expect(page.acknowledgementFor('other')).toBeNull();
+  });
+
+  it('records an interchange outside protocol only with a reason, and reloads what was recorded', async () => {
+    configure(false);
+    applyInterchange.mockReset().mockReturnValue(of({ id: 'ia-1' }));
+    await TestBed.compileComponents();
+    const page = TestBed.createComponent(OrderReviewPage).componentInstance as unknown as {
+      outsideProtocolReason: { set(v: string): void };
+      applyInterchange(conceptId: string): void;
+    };
+
+    page.outsideProtocolReason.set('  Patient is 17 and the consultant agreed on the ward round  ');
+    page.applyInterchange('swap');
+
+    expect(applyInterchange).toHaveBeenCalledWith('order-1', 'swap', null, 'Patient is 17 and the consultant agreed on the ward round');
+    expect(success).toHaveBeenCalledWith('interchange.recordedToast');
   });
 });

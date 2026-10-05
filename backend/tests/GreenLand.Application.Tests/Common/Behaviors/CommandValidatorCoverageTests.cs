@@ -117,7 +117,6 @@ public class CommandValidatorCoverageTests(ITestOutputHelper output)
         "AddKitComponentCommand",
         "AddProcedureBomLineCommand",
         "AddProcedureTemplateVersionCommand",
-        "AmendFormularyEntryCommand",
         "AmendRfqCommand",
         "ApproveExpenseClaimCommand",
         "ApproveInsuranceEnrollmentCommand",

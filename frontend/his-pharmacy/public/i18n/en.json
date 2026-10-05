@@ -33,7 +33,8 @@
     "remove": "Remove",
     "changedBySomeoneElse": "This record was changed by someone else while you had it open. Reload before saving, so their change is not lost.",
     "edit": "Edit",
-    "confirm": "Confirm"
+    "confirm": "Confirm",
+    "loading": "Loading…"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -534,10 +535,8 @@
     "substitute": "Dispense an approved alternative instead",
     "alternativeMedication": "Alternative medication",
     "substitutionReason": "Substitution reason",
-    "substitutionApprover": "Prescriber who agreed",
-    "substitutionApprovalHint": "This alternative crosses to a different medication, so the prescriber has to agree before it can be dispensed.",
     "substitutionReasonRequired": "A substitution requires a coded reason.",
-    "substitutionApprovalRequired": "This substitution requires the prescriber's agreement.",
+    "substitutionApprovalRequired": "This substitution needs the prescriber's agreement. Ask them and dispense once they have agreed.",
     "manufacturer": "Manufacturer",
     "suggested": "Suggested",
     "chooseInstead": "Choose instead",
@@ -589,7 +588,16 @@
     "mappedToast": "Order mapped to the catalog medication.",
     "priorityChangedToast": "Priority changed.",
     "locationChangedToast": "Order routed to the location.",
-    "handlingFailed": "The order could not be updated. Nothing was changed."
+    "handlingFailed": "The order could not be updated. Nothing was changed.",
+    "rerouteByRules": "Re-route by the rules",
+    "reroutedToast": "The order was re-routed by the rules.",
+    "ackAgreed": "The prescriber agreed to this substitution.",
+    "ackWaiting": "Waiting for the prescriber to answer. Dispense once they have.",
+    "ackDeclined": "The prescriber declined this substitution",
+    "ackRequired": "This substitution needs the prescriber's agreement before it can be dispensed.",
+    "ackMayBeRequired": "The hospital's substitution rules may require the prescriber's agreement; the dispense will say so.",
+    "askPrescriber": "Ask the prescriber",
+    "askedPrescriberToast": "The prescriber was asked; the question is on their task list."
   },
   "fulfilment": {
     "title": "Fulfilment",
@@ -2761,7 +2769,14 @@
       "Pending": "Waiting",
       "Acknowledged": "Agreed",
       "Declined": "Declined"
-    }
+    },
+    "prescriberAnswer": "Prescriber's answer",
+    "acknowledge": "Agree",
+    "decline": "Decline",
+    "declineReason": "Why not (required)",
+    "ownRequest": "You asked — the prescriber answers",
+    "acknowledged": "The substitution was agreed.",
+    "declined": "The substitution was declined."
   },
   "credentials": {
     "title": "Who may dispense",
@@ -3397,5 +3412,43 @@
       "Covered": "Covered",
       "Unknown": "Unknown"
     }
+  },
+  "interchange": {
+    "protocol": "Protocol",
+    "protocolTitle": "Interchange protocol",
+    "factor": "Dose conversion factor",
+    "factorHint": "Used when no exact pair below matches the ordered dose: alternative dose = ordered dose × factor, same unit.",
+    "mappings": "Dose pairs",
+    "mappingsHint": "The dose each ordered strength becomes, as the committee wrote it. An exact pair beats the factor.",
+    "orderedDose": "Ordered dose",
+    "alternativeDose": "Give",
+    "unit": "Unit",
+    "addMapping": "Add a dose pair",
+    "conditions": "Conditions",
+    "conditionsHint": "When the interchange may be applied without a written reason.",
+    "conditionType": "Condition",
+    "years": "Years",
+    "addCondition": "Add a condition",
+    "remove": "Remove",
+    "noDoseWarning": "No factor and no dose pairs: the order review will show no dose for this interchange rather than assume one-for-one.",
+    "saved": "The interchange protocol was saved.",
+    "saveFailed": "The interchange protocol could not be saved.",
+    "loadFailed": "The interchange protocol could not be loaded.",
+    "conditionTypes": {
+      "MinimumAgeYears": "Patient at least (years)",
+      "MaximumAgeYears": "Patient at most (years)",
+      "SameRouteOnly": "Same route as ordered"
+    },
+    "doseBecomes": "The dose becomes",
+    "fromPair": "from the protocol's dose pair",
+    "fromFactor": "from the conversion factor",
+    "noMappedDose": "The protocol does not say what dose this becomes. Work it out with the prescriber; it is not a one-for-one swap.",
+    "forbidden": "This hospital does not permit therapeutic interchange for this medication.",
+    "outsideProtocol": "Outside the protocol:",
+    "outsideReason": "Why apply it anyway",
+    "record": "Record the interchange",
+    "recordedToast": "The interchange was recorded on the order.",
+    "recorded": "Interchanges recorded on this order",
+    "outsideTag": "Outside protocol"
   }
 }

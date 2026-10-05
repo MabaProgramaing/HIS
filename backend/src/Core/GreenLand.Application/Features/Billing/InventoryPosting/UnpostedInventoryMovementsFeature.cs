@@ -128,6 +128,8 @@ public sealed record UnpostedInventoryMovementDto(
 /// unremarkable, and it is a finance review screen rather than a hot path.
 /// </para>
 /// </summary>
+[CrossFacilityByDesign(
+    "NOT SETTLED (HIS-150). This reads across facilities today and nobody has decided that it should. It is an ordinary read over people, money or analytics, so the likely correct answer is IFacilityScopedReportQuery -- but making that change alters behaviour and is the follow-on, not this classification pass. Counted by FacilityScopeCoverageTests so it cannot be quietly forgotten.")]
 public sealed record ListUnpostedInventoryMovementsQuery(Guid? FacilityId = null, int Take = 200)
     : IQuery<Result<IReadOnlyList<UnpostedInventoryMovementDto>>>, IRequirePermission
 {
@@ -135,6 +137,8 @@ public sealed record ListUnpostedInventoryMovementsQuery(Guid? FacilityId = null
 }
 
 /// <summary>The same set as a single number, for a dashboard tile or a health signal.</summary>
+[CrossFacilityByDesign(
+    "NOT SETTLED (HIS-150). This reads across facilities today and nobody has decided that it should. It is an ordinary read over people, money or analytics, so the likely correct answer is IFacilityScopedReportQuery -- but making that change alters behaviour and is the follow-on, not this classification pass. Counted by FacilityScopeCoverageTests so it cannot be quietly forgotten.")]
 public sealed record CountUnpostedInventoryMovementsQuery(Guid? FacilityId = null)
     : IQuery<Result<int>>, IRequirePermission
 {

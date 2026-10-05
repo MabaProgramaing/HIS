@@ -64,6 +64,10 @@ public class TherapeuticInterchangeTests : IDisposable
         Assert.Equal(20m, evaluation.MappedDose);
         Assert.True(evaluation.MappedFromExplicitPair);
         Assert.NotNull(evaluation.InterchangeDoseMappingId);
+
+        // Read with its unit, so a screen can say "40 mg → 20 mg" rather than "40 → 20".
+        Assert.NotNull(evaluation.OrderedDoseUnitName);
+        Assert.Equal(evaluation.OrderedDoseUnitName, evaluation.MappedDoseUnitName);
     }
 
     /// <summary>An explicit pair beats the linear factor, the same way a narrower rule beats a broader one.</summary>

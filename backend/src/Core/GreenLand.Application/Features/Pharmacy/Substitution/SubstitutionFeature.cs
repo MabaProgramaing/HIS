@@ -314,7 +314,8 @@ public sealed record SubstitutionAcknowledgementDto(
     Guid? PrescriberClarificationId,
     DateTimeOffset RequestedAt,
     DateTimeOffset? DecidedAt,
-    string? DecisionNote);
+    string? DecisionNote,
+    Guid RequestedByUserId);
 
 public sealed record ListSubstitutionAcknowledgementsQuery(Guid? PharmacyOrderId = null, bool PendingOnly = true)
     : IQuery<Result<IReadOnlyList<SubstitutionAcknowledgementDto>>>, IRequirePermission
@@ -374,7 +375,8 @@ public sealed class ListSubstitutionAcknowledgementsQueryHandler(IApplicationDbC
                 r.Ack.PrescriberClarificationId,
                 r.Ack.RequestedAt,
                 r.Ack.DecidedAt,
-                r.Ack.DecisionNote))
+                r.Ack.DecisionNote,
+                r.Ack.RequestedByUserId))
             .ToList();
 
         return Result.Success<IReadOnlyList<SubstitutionAcknowledgementDto>>(items);
@@ -526,6 +528,16 @@ public sealed class DecideSubstitutionAcknowledgementCommandHandler(
 
         if (acknowledgement is null)
             return Result.Failure(Error.NotFound("Substitution.NotFound", "The request does not exist."));
+
+        // The answer is the prescriber's. The pharmacist who asked cannot answer their own question
+        // -- an account holding both permissions would otherwise turn "the prescriber agreed" into
+        // "the pharmacist agreed with themselves", and the dispense gate trusts this row.
+        if (acknowledgement.RequestedByUserId == userId)
+        {
+            return Result.Failure(Error.Forbidden(
+                "Substitution.SelfAcknowledgement",
+                "You asked for this substitution, so the answer has to come from someone else -- the prescriber."));
+        }
 
         try
         {

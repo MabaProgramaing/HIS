@@ -261,6 +261,12 @@ public sealed class RerouteOrderCommandHandler(
         if (order is null)
             return Result.Failure<RoutingOutcome>(Error.NotFound("PharmacyOrder.NotFound", "The order does not exist."));
 
+        // Where a dispensed, cancelled or superseded order was handled is history; moving it now would
+        // rewrite that record and put a finished order back on another location's work list.
+        if (order.IsClosed)
+            return Result.Failure<RoutingOutcome>(Error.Conflict(
+                "PharmacyOrder.Closed", "This order is closed; where it was handled can no longer change."));
+
         var outcome = await routing.RouteOrderAsync(order, clock.UtcNow, cancellationToken);
 
         if (outcome.PharmacyLocationId is { } locationId)

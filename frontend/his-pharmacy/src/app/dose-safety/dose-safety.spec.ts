@@ -9,6 +9,8 @@ import { CdsService } from '../cds/cds.service';
 import { PharmacyAuthorizationService } from '../authorizations/authorization.service';
 import { FormularyService } from '../formulary/formulary.service';
 import { LocationService } from '../locations/location.service';
+import { PharmacyRoutingService } from '../routing/routing.service';
+import { SubstitutionService } from '../substitution/substitution.service';
 import { MedicationService } from '../medications/medication.service';
 import { ProductService } from '../products/product.service';
 import { OrderReviewPage } from '../queue/order-review.page';
@@ -197,6 +199,8 @@ describe('OrderReviewPage dose calculation card (HIS-088)', () => {
         { provide: MedicationService, useValue: { search: () => of([]) } },
         { provide: FormularyService, useValue: { listAlternatives: () => of([]) } },
         { provide: LocationService, useValue: { list: () => of([]) } },
+        { provide: PharmacyRoutingService, useValue: { reroute: () => of(null) } },
+        { provide: SubstitutionService, useValue: { acknowledgements: () => of([]), request: () => of({ id: 'a1' }), orderInterchanges: () => of([]), evaluateInterchange: () => of(null) } },
         { provide: ProductService, useValue: { list: () => of([]) } },
         { provide: PermissionService, useValue: { hasPermission: () => true } },
         { provide: ToastService, useValue: { error: jest.fn(), success: jest.fn() } },

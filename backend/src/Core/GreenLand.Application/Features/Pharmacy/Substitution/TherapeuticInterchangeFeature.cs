@@ -64,6 +64,12 @@ public sealed record InterchangeEvaluationDto(
     bool MappedFromExplicitPair,
     string? Message)
 {
+    /// <summary>The ordered dose's unit as a person reads it; filled in by the query, not the gate.</summary>
+    public string? OrderedDoseUnitName { get; init; }
+
+    /// <summary>The mapped dose's unit as a person reads it; filled in by the query, not the gate.</summary>
+    public string? MappedDoseUnitName { get; init; }
+
     /// <summary>True when the swap may be made now, without a prescriber's answer and inside protocol.</summary>
     public bool CanApplyWithoutCeremony =>
         IsApprovedInterchange
@@ -661,13 +667,32 @@ public sealed class EvaluateInterchangeQueryHandler(IApplicationDbContext dbCont
             .Join(dbContext.Warehouses.AsNoTracking(), w => w, w => w.Id, (_, w) => w.FacilityId)
             .FirstOrDefaultAsync(cancellationToken);
 
-        return Result.Success(await InterchangeProtocolGate.EvaluateAsync(
+        var evaluation = await InterchangeProtocolGate.EvaluateAsync(
             dbContext,
             request.PharmacyOrderId,
             request.AlternativeConceptId,
             facilityId,
             DateOnly.FromDateTime(clock.UtcNow.UtcDateTime),
-            cancellationToken));
+            cancellationToken);
+
+        // A dose is read with its unit: "10 → 20" is a number a pharmacist cannot act on.
+        var unitIds = new[] { evaluation.OrderedDoseUnitItemId, evaluation.MappedDoseUnitItemId }
+            .Where(id => id is not null)
+            .Select(id => id!.Value)
+            .Distinct()
+            .ToList();
+
+        var units = unitIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await dbContext.ClinicalCatalogItems.AsNoTracking()
+                .Where(i => unitIds.Contains(i.Id))
+                .ToDictionaryAsync(i => i.Id, i => i.NameEn, cancellationToken);
+
+        return Result.Success(evaluation with
+        {
+            OrderedDoseUnitName = evaluation.OrderedDoseUnitItemId is { } ordered ? units.GetValueOrDefault(ordered) : null,
+            MappedDoseUnitName = evaluation.MappedDoseUnitItemId is { } mapped ? units.GetValueOrDefault(mapped) : null,
+        });
     }
 }
 

@@ -159,6 +159,28 @@ public class PharmacyRoutingTests : IDisposable
     }
 
     [Fact]
+    public async Task ReroutingSendsALiveOrderThroughTheRules_ButNeverMovesAClosedOne()
+    {
+        var world = await BuildAsync();
+        await AddRuleAsync(10, "Everything to the satellite", world.SatelliteId);
+        var live = await AddOrderAsync(world, OrderPriority.Routine, PharmacyOrderStatus.Received);
+        var cancelled = await AddOrderAsync(world, OrderPriority.Routine, PharmacyOrderStatus.Cancelled);
+        var handler = new RerouteOrderCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, Routing(), _clock);
+
+        var moved = await handler.Handle(new RerouteOrderCommand(live), CancellationToken.None);
+        Assert.True(moved.IsSuccess, moved.IsFailure ? moved.FirstError.Message : null);
+        Assert.Equal(world.SatelliteId, moved.Value.PharmacyLocationId);
+
+        var refused = await handler.Handle(new RerouteOrderCommand(cancelled), CancellationToken.None);
+        Assert.Equal("PharmacyOrder.Closed", refused.FirstError.Code);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var orders = await _fixture.DbContext.PharmacyOrders.AsNoTracking().ToDictionaryAsync(o => o.Id);
+        Assert.Equal(world.SatelliteId, orders[live].PharmacyLocationId);
+        Assert.Equal(world.MainId, orders[cancelled].PharmacyLocationId);
+    }
+
+    [Fact]
     public async Task WhenTheTargetIsClosed_ItsFallbackTakesTheOrder_AndTheReasonSaysSo()
     {
         var world = await BuildAsync();
@@ -310,7 +332,7 @@ public class PharmacyRoutingTests : IDisposable
         _fixture.DbContext.ChangeTracker.Clear();
     }
 
-    private async Task AddOrderAsync(World world, OrderPriority priority, PharmacyOrderStatus status)
+    private async Task<Guid> AddOrderAsync(World world, OrderPriority priority, PharmacyOrderStatus status)
     {
         var db = _fixture.DbContext;
 
@@ -329,9 +351,14 @@ public class PharmacyRoutingTests : IDisposable
         if (status is PharmacyOrderStatus.ReadyForPreparation)
             order.MarkReadyForPreparation(_clock.UtcNow);
 
+        if (status is PharmacyOrderStatus.Cancelled)
+            order.Cancel(_clock.UtcNow);
+
         db.PharmacyOrders.Add(order);
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
+
+        return order.Id;
     }
 
     private async Task<World> BuildAsync()
