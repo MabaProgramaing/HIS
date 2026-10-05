@@ -22,6 +22,8 @@ interface BuilderStep {
   disallowSelfApproval: boolean;
   slaHours: number | null;
   notificationBody: string;
+  /** Notification steps only: render a published template instead of the inline title/message. */
+  templateCode: string | null;
   delayMinutes: number | null;
 }
 
@@ -54,7 +56,22 @@ interface BuilderStep {
           </div>
 
           <div class="steps-builder__step-grid">
-            @if (step.type !== 'Timer') {
+            @if (step.type === 'Notification') {
+              <label class="steps-builder__field" [for]="'content-' + index">
+                <span class="steps-builder__field-label">{{ 'definitions.builder.content' | translate }}</span>
+                <p-select
+                  [inputId]="'content-' + index"
+                  [options]="contentOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  [ngModel]="step.templateCode"
+                  (ngModelChange)="patch(index, { templateCode: $event })"
+                  fluid
+                />
+              </label>
+            }
+
+            @if (step.type !== 'Timer' && !step.templateCode) {
               <gl-input
                 [label]="(step.type === 'Notification' ? 'definitions.builder.notificationTitle' : 'definitions.builder.taskTitle') | translate"
                 [ngModel]="step.title"
@@ -151,7 +168,7 @@ interface BuilderStep {
               />
             }
 
-            @if (step.type === 'Notification') {
+            @if (step.type === 'Notification' && !step.templateCode) {
               <label class="steps-builder__field steps-builder__field--wide" [for]="'body-' + index">
                 <span class="steps-builder__field-label">{{ 'definitions.builder.message' | translate }}</span>
                 <textarea
@@ -197,6 +214,25 @@ export class StepsBuilderComponent {
 
   protected readonly steps = signal<BuilderStep[]>([]);
   protected readonly userOptions = signal<{ label: string; value: string }[]>([]);
+  /** Codes with a published in-app English version -- English is the engine's fallback, so these always render. */
+  private readonly publishedTemplateCodes = signal<string[]>([]);
+
+  // null = inline title and message. A code already in the graph stays selectable even if this user
+  // cannot list templates (workflow:templates:manage), so loading a definition never drops it.
+  protected readonly contentOptions = computed(() => {
+    this.translate.currentLang();
+    const codes = new Set([
+      ...this.publishedTemplateCodes(),
+      ...this.steps().map((s) => s.templateCode).filter((c): c is string => !!c),
+    ]);
+    return [
+      { label: this.translate.instant('definitions.builder.inlineMessage'), value: null as string | null },
+      ...[...codes].sort().map((code) => ({
+        label: this.translate.instant('definitions.builder.templateOption', { code }),
+        value: code as string | null,
+      })),
+    ];
+  });
 
   @Output() readonly jsonChange = new EventEmitter<string>();
 
@@ -227,6 +263,14 @@ export class StepsBuilderComponent {
   constructor() {
     this.workflowApi.listAssignableUsers().subscribe({
       next: (users) => this.userOptions.set(users.map((u) => ({ label: u.username, value: u.id }))),
+      error: () => undefined,
+    });
+    this.workflowApi.listTemplates().subscribe({
+      next: (templates) => this.publishedTemplateCodes.set(
+        templates
+          .filter((t) => t.channel === 'InApp' && t.locale === 'en' && t.publishedVersionNumber !== null)
+          .map((t) => t.code)),
+      // Without workflow:templates:manage the list is refused; inline messages still work.
       error: () => undefined,
     });
   }
@@ -267,8 +311,9 @@ export class StepsBuilderComponent {
           if (step.outcome !== 'Completed' || byKey.size !== visited.size) return this.markLoadFailed();
           break;
         }
-        if (step.condition || step.whenTrue || step.whenFalse || step.onReject || step.templateCode)
+        if (step.condition || step.whenTrue || step.whenFalse || step.onReject)
           return this.markLoadFailed();
+        if (step.templateCode && step.type !== 'Notification') return this.markLoadFailed();
         if (step.type !== 'Approval' && step.type !== 'HumanTask' && step.type !== 'Notification' && step.type !== 'Timer')
           return this.markLoadFailed();
 
@@ -285,6 +330,7 @@ export class StepsBuilderComponent {
           disallowSelfApproval: step.disallowSelfApproval ?? false,
           slaHours: step.slaHours ?? null,
           notificationBody: step.notificationBody ?? '',
+          templateCode: step.templateCode ?? null,
           delayMinutes: step.delayMinutes ?? null,
         });
         currentKey = step.next;
@@ -318,6 +364,7 @@ export class StepsBuilderComponent {
         disallowSelfApproval: true,
         slaHours: null,
         notificationBody: '',
+        templateCode: null,
         delayMinutes: 60,
       },
     ]);
@@ -389,10 +436,13 @@ export class StepsBuilderComponent {
             ...(step.slaHours ? { slaHours: step.slaHours } : {}),
           };
         case 'Notification':
-          return {
-            key, type: 'Notification', recipient: spec, next,
-            notificationTitle: step.title, notificationBody: step.notificationBody || step.title,
-          };
+          // templateCode and inline text are mutually exclusive (WorkflowGraphValidator).
+          return step.templateCode
+            ? { key, type: 'Notification', recipient: spec, next, templateCode: step.templateCode }
+            : {
+              key, type: 'Notification', recipient: spec, next,
+              notificationTitle: step.title, notificationBody: step.notificationBody || step.title,
+            };
         case 'Timer':
           return { key, type: 'Timer', delayMinutes: step.delayMinutes ?? 60, next };
       }

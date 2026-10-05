@@ -154,7 +154,10 @@
       "delayMinutes": "Wait for (minutes)",
       "addStep": "Add step:",
       "wait": "Wait",
-      "hint": "Steps run in order. When the last step finishes the request is approved; any rejection ends it as rejected. Titles and messages may use placeholders from the request data, e.g."
+      "hint": "Steps run in order. When the last step finishes the request is approved; any rejection ends it as rejected. Titles and messages may use placeholders from the request data, e.g.",
+      "content": "Content",
+      "inlineMessage": "Write the message here",
+      "templateOption": "Template: {{code}}"
     },
     "enums": {
       "resolver": {
