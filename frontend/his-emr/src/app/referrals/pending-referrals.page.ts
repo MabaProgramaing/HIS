@@ -7,6 +7,7 @@ import { TableModule } from 'primeng/table';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import { PendingReferralWorklistItem } from './referral.models';
 import { ReferralService } from './referral.service';
+import { EmrEnumPipe } from '../shared/enum-label';
 
 /**
  * Cross-patient worklist of referrals awaiting a decision, oldest first. A row opens that
@@ -15,7 +16,7 @@ import { ReferralService } from './referral.service';
 @Component({
   selector: 'his-emr-pending-referrals-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, AppShellLayoutComponent, SlicePipe, TableModule, EmrNavComponent],
+  imports: [EmrEnumPipe, TranslatePipe, AppShellLayoutComponent, SlicePipe, TableModule, EmrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -49,8 +50,8 @@ import { ReferralService } from './referral.service';
               <td class="pending-referrals__mrn">{{ item.mrn }}</td>
               <td>{{ item.specialty }}</td>
               <td>{{ item.reason }}</td>
-              <td>{{ item.urgency }}</td>
-              <td>{{ item.direction }}</td>
+              <td>{{ item.urgency | emrEnum }}</td>
+              <td>{{ item.direction | emrEnum }}</td>
               <td>{{ item.referredAt | slice: 0 : 16 }}</td>
             </tr>
           </ng-template>

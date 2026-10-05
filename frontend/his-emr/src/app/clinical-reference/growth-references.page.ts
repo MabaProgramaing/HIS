@@ -14,6 +14,7 @@ import { EmrNavComponent } from '../shared/emr-nav.component';
 import { SectionCardComponent } from '../shared/section-card.component';
 import { EmptyStateComponent } from '../shared/empty-state.component';
 import { parseCsv } from '../decision-support/knowledge-base-file.util';
+import { EmrEnumPipe } from '../shared/enum-label';
 
 interface GrowthReferenceStatus {
   sex: string;
@@ -39,7 +40,7 @@ const CSV_COLUMNS = ['sex', 'measure', 'ageMonths', 'p3', 'p15', 'p50', 'p85', '
 @Component({
   selector: 'his-emr-growth-references-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrEnumPipe, TranslatePipe, 
     ReactiveFormsModule,
     AppShellLayoutComponent,
     ButtonComponent,
@@ -82,7 +83,7 @@ const CSV_COLUMNS = ['sex', 'measure', 'ageMonths', 'p3', 'p15', 'p50', 'p85', '
               <ng-template #body let-row>
                 <tr>
                   <td class="growth-refs__name">{{ row.measure }}</td>
-                  <td>{{ row.sex }}</td>
+                  <td>{{ row.sex | emrEnum }}</td>
                   <td>{{ row.rowCount }}</td>
                   <td>{{ row.source }}</td>
                 </tr>

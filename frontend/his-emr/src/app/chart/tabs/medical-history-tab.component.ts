@@ -10,11 +10,12 @@ import { ClinicalLookupComponent } from '../../clinical-reference/clinical-looku
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 @Component({
   selector: 'his-emr-medical-history-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
+  imports: [EmrEnumPipe, TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
   template: `
     <div class="medical-history-tab">
       <his-emr-section [heading]="'emr.s.pastMedicalHistory' | translate" [count]="history()?.pastMedicalHistory?.length ?? null">
@@ -24,7 +25,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           } @else {
             <ul class="medical-history-tab__list">
               @for (entry of h.pastMedicalHistory; track entry.id) {
-                <li>{{ entry.condition }} <span class="medical-history-tab__meta">({{ entry.status }})</span></li>
+                <li>{{ entry.condition }} <span class="medical-history-tab__meta">({{ entry.status | emrEnum }})</span></li>
               }
             </ul>
           }
@@ -77,7 +78,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           } @else {
             <ul class="medical-history-tab__list">
               @for (entry of h.socialHistory; track entry.id) {
-                <li>{{ entry.category }}: {{ entry.detail }}</li>
+                <li>{{ entry.category | emrEnum }}: {{ entry.detail }}</li>
               }
             </ul>
           }
@@ -85,7 +86,10 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         <form [formGroup]="socialForm" (ngSubmit)="addSocial()" class="medical-history-tab__form">
           <label class="medical-history-tab__field" for="medical-history-tab-category">
             {{ 'emr.s.category' | translate }}
-            <p-select inputId="medical-history-tab-category" formControlName="category" [options]="socialCategoryOptions" />
+            <p-select inputId="medical-history-tab-category" formControlName="category" [options]="socialCategoryOptions">
+              <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+              <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+            </p-select>
           </label>
           <gl-input [label]="'emr.s.detail' | translate" formControlName="detail" />
           <gl-button [loading]="addingSocial()" [disabled]="socialForm.invalid" (pressed)="addSocial()">{{ 'emr.s.add' | translate }}</gl-button>

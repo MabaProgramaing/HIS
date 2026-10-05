@@ -27,6 +27,7 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { ClinicianOrderFavourite, OrderSet, OrderSetItem } from '../../order-sets/order-set.models';
 import { OrderSetService } from '../../order-sets/order-set.service';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 interface BasketEntry {
   key: string;
@@ -53,7 +54,7 @@ interface BasketEntry {
 @Component({
   selector: 'his-emr-orders-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrEnumPipe, TranslatePipe, 
     ReactiveFormsModule,
     FormsModule,
     ButtonComponent,
@@ -101,7 +102,7 @@ interface BasketEntry {
             <ng-template #body let-order>
               <tr [class.gl-row--critical]="order.priority === 'Stat'" [class.gl-row--warning]="order.priority === 'Urgent'">
                 <td class="orders-tab__name">{{ order.orderableName || order.clinicalIndication }}</td>
-                <td>{{ order.orderType }}</td>
+                <td>{{ order.orderType | emrEnum }}</td>
                 <td><his-emr-status-badge [value]="order.priority" kind="severity" /></td>
                 <td>{{ order.clinicalIndication }}</td>
                 <td>{{ order.orderedAt | slice: 0 : 16 }}</td>
@@ -144,7 +145,10 @@ interface BasketEntry {
 
               <label class="orders-tab__field" for="orders-tab-type">
                 {{ 'emr.s.orderType' | translate }}
-                <p-select inputId="orders-tab-type" formControlName="orderType" [options]="orderTypeOptions" />
+                <p-select inputId="orders-tab-type" formControlName="orderType" [options]="orderTypeOptions">
+                  <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                  <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+                </p-select>
               </label>
 
               @if (orderableSource(); as source) {
@@ -159,7 +163,10 @@ interface BasketEntry {
 
               <label class="orders-tab__field" for="orders-tab-priority">
                 {{ 'emr.s.priority' | translate }}
-                <p-select inputId="orders-tab-priority" formControlName="priority" [options]="priorityOptions" />
+                <p-select inputId="orders-tab-priority" formControlName="priority" [options]="priorityOptions">
+                  <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                  <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+                </p-select>
               </label>
 
               <gl-input [label]="'emr.s.clinicalIndication' | translate" formControlName="clinicalIndication" />
@@ -225,7 +232,7 @@ interface BasketEntry {
                     />
                   </td>
                   <td class="orders-tab__name">{{ item.orderableName }}</td>
-                  <td>{{ item.orderType }}</td>
+                  <td>{{ item.orderType | emrEnum }}</td>
                   <td><his-emr-status-badge [value]="item.defaultPriority" kind="severity" /></td>
                   <td>{{ item.defaultInstructions ?? '—' }}</td>
                 </tr>
@@ -252,7 +259,7 @@ interface BasketEntry {
               <ng-template #body let-favourite>
                 <tr>
                   <td class="orders-tab__name">{{ favourite.orderableName }}</td>
-                  <td>{{ favourite.orderType }}</td>
+                  <td>{{ favourite.orderType | emrEnum }}</td>
                   <td><his-emr-status-badge [value]="favourite.defaultPriority" kind="severity" /></td>
                   <td class="orders-tab__actions-col">
                     <gl-button variant="secondary" (pressed)="addFavouriteToBasket(favourite)">{{ 'emr.s.addToBasket' | translate }}</gl-button>
@@ -281,7 +288,7 @@ interface BasketEntry {
             <ng-template #body let-entry>
               <tr>
                 <td class="orders-tab__name">{{ entry.orderableName }}</td>
-                <td>{{ entry.orderType }}</td>
+                <td>{{ entry.orderType | emrEnum }}</td>
                 <td><his-emr-status-badge [value]="entry.priority" kind="severity" /></td>
                 <td>{{ entry.clinicalIndication }}</td>
                 <td class="orders-tab__actions-col">
@@ -320,7 +327,7 @@ interface BasketEntry {
               <ng-template #body let-order>
                 <tr class="gl-row--inactive">
                   <td>{{ order.orderableName || order.clinicalIndication }}</td>
-                  <td>{{ order.orderType }}</td>
+                  <td>{{ order.orderType | emrEnum }}</td>
                   <td>{{ order.orderedAt | slice: 0 : 10 }}</td>
                   <td><his-emr-status-badge [value]="order.status" /></td>
                   <td>{{ order.cancellationReason || '—' }}</td>
@@ -344,7 +351,10 @@ interface BasketEntry {
           <form class="orders-tab__inline-form" [formGroup]="advanceForm" (ngSubmit)="submitAdvance(order.id)">
             <label class="orders-tab__field" for="orders-tab-target-status">
               {{ 'emr.s.targetStatus' | translate }}
-              <p-select inputId="orders-tab-target-status" formControlName="targetStatus" [options]="forwardStatusOptions" />
+              <p-select inputId="orders-tab-target-status" formControlName="targetStatus" [options]="forwardStatusOptions">
+                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+              </p-select>
             </label>
             <gl-button [loading]="transitioning()" (pressed)="submitAdvance(order.id)">{{ 'emr.s.submit' | translate }}</gl-button>
             <gl-button variant="secondary" (pressed)="advancingOrder.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>

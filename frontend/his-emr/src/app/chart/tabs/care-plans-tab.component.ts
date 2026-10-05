@@ -13,11 +13,12 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 @Component({
   selector: 'his-emr-care-plans-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ClinicalLookupComponent, TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [EmrEnumPipe, ClinicalLookupComponent, TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="care-plans-tab">
       <his-emr-section [heading]="'emr.s.activeCarePlans' | translate" [count]="loading() ? null : activePlans().length">
@@ -134,7 +135,10 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           <form class="care-plans-tab__inline-form" [formGroup]="closeForm" (ngSubmit)="submitClose(carePlan.id)">
             <label class="care-plans-tab__field" for="care-plans-tab-close-status">
               {{ 'emr.s.status' | translate }}
-              <p-select inputId="care-plans-tab-close-status" formControlName="status" [options]="closeStatusOptions" />
+              <p-select inputId="care-plans-tab-close-status" formControlName="status" [options]="closeStatusOptions">
+                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+              </p-select>
             </label>
             <gl-input [label]="'emr.s.outcome' | translate" formControlName="outcome" />
             <gl-button [loading]="transitioning()" (pressed)="submitClose(carePlan.id)">{{ 'emr.s.submit' | translate }}</gl-button>

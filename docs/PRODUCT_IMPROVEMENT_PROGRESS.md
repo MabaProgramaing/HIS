@@ -54,6 +54,39 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · start an instance by hand | DECISION | See *Decisions* #5 |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
 
+## 2026-10-05 (thirty-third pass) — work completed
+
+- **EMR enum values render in Arabic.** Statuses, types, severities, routes and outcomes had been
+  showing raw English in Arabic mode, for example "Inpatient", "Draft", "Booked", "Late", "Mild",
+  "Withdrawn" and "NotGiven".
+  - **One vocabulary, `emr.enum.<Value>`, with 386 values.**
+    - It is built from the backend's EMR/shared enums and the EMR's own option constants.
+    - It is keyed by the raw API value, so the same word reads the same in every enum.
+    - Labels are bilingual, short and badge-sized, in clinical MSA.
+  - **One lookup, `enumLabel()`.** The status badge uses it, which covers 77 usages. Where nothing
+    matches, the badge keeps today's humanised English and the `emrEnum` pipe returns the raw
+    value, so free text such as a reference citation is never re-spaced.
+  - **Raw interpolations:** 71 in 32 components now go through `emrEnum`. Decision-support and
+    growth-reference "source" are excluded because they are free-text citations.
+  - **Dropdowns:** 54 dropdowns whose options are enum strings now render their items and the
+    selected value through the pipe, while the values sent to the API are unchanged. The
+    admin-authored `field.options` dropdown is excluded.
+  - **Clinical-safety wording.**
+    - One flat key per value only has to be right in the EMR's contexts.
+    - "Expired" is used by clinical-alert status, so it reads منتهي الصلاحية and never "deceased".
+      Encounter dispositions have their own `dischargeDisposition*` keys.
+    - "Retired" is for order sets and formularies, so it reads متوقف العمل به, not "retired
+      employee".
+    - "Left" is laterality. The clinic queue's "Left" status has its own `queueStatus` keys.
+  - **Guards: `enum-label.spec.ts`.** It covers the fallbacks, and requires every value of every
+    exported `*_OPTIONS` list to have a label, so a new enum member cannot quietly show English.
+  - **Verified** by an Arabic crawl of all 35 routes and 42 chart tabs: no raw keys, no errors, no
+    overflow.
+    - The enum words that were reported earlier are gone.
+    - What remains in English is data: patient, drug and ward names, reference titles,
+      server-generated timeline and audit text, and the CSV format hint's literal `Male`/`Female`.
+      FHIR resource names also remain, by design.
+
 ## 2026-10-05 (thirty-second pass) — work completed
 
 - **Anaesthesia drug events are coded.** Medication, dose unit and route are policy §12/§16
@@ -789,9 +822,9 @@ Focus moved to the Workflow app (`/workflow`).
 EMR: none of the audited API-only items remain (the New Visit `ngSubmit` note was assessed as no change needed).
 
 EMR:
-- Enum values render raw in Arabic: encounter type, statuses through the shared status badge
-  (`humanizeStatus` is English-only), severities, route, delivery and outcome option lists. This
-  needs a shared enum-label layer.
+- Server-generated text stays English in Arabic mode: timeline event titles, access-log actions, and
+  the workflow notification titles. These are written by the backend in English, so they need
+  backend message keys, not frontend labels.
 - Structured-data gaps: none left from the audit list (fasting status is Decision 6).
 
 Pharmacy (service method or endpoint with no UI): authorization create / emergency override (raised from the order queue, not from this list);

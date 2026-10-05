@@ -27,6 +27,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { lengthOfStayDays } from '../patient-chart-context.models';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 interface ReadinessItem {
   label: string;
@@ -46,7 +47,7 @@ interface ReadinessItem {
 @Component({
   selector: 'his-emr-admissions-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrEnumPipe, TranslatePipe, 
     InputTextModule,
     ReactiveFormsModule,
     ButtonComponent,
@@ -245,7 +246,7 @@ interface ReadinessItem {
             <ng-template #body let-admission>
               <tr class="gl-row--inactive">
                 <td>{{ admission.admittedAt | slice: 0 : 10 }}</td>
-                <td>{{ admission.admissionType }}</td>
+                <td>{{ admission.admissionType | emrEnum }}</td>
                 <td>{{ admission.wardNameEn }} / {{ admission.roomCode }} / {{ admission.bedCode }}</td>
                 <td>{{ admission.dischargedAt ? (admission.dischargedAt | slice: 0 : 10) : '—' }}</td>
                 <td>{{ admission.dischargeDisposition ? dispositionLabel(admission.dischargeDisposition) : '—' }}</td>

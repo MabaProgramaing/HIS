@@ -48,6 +48,7 @@ import {
   RailListCardComponent,
   RailTone,
 } from '../profile/rail-list-card.component';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 /**
  * Screen 04 -- the patient profile overview (Figma "Patient-Profile"). It answers, without
@@ -61,7 +62,7 @@ import {
 @Component({
   selector: 'his-emr-overview-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [EmrEnumPipe, 
     TranslatePipe,
     SlicePipe,
     EncounterCardComponent,
@@ -113,7 +114,7 @@ import {
               </div>
               <div>
                 <dt>{{ 'emr.s.type' | translate }}</dt>
-                <dd>{{ admission.admissionType }}</dd>
+                <dd>{{ admission.admissionType | emrEnum }}</dd>
               </div>
               <div>
                 <dt>{{ 'emr.s.attendingPhysician' | translate }}</dt>

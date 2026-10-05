@@ -15,11 +15,12 @@ import { LanguageService } from '@greenland/his-shared';
 import { ClinicalLookupComponent } from '../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../clinical-reference/clinical-reference.service';
 import { DuplicateCandidate } from './patient.models';
+import { EmrEnumPipe } from '../shared/enum-label';
 
 @Component({
   selector: 'his-emr-patient-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, InputTextModule, AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, EmrNavComponent, SelectModule, ClinicalLookupComponent, PhoneInputComponent],
+  imports: [EmrEnumPipe, TranslatePipe, InputTextModule, AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, EmrNavComponent, SelectModule, ClinicalLookupComponent, PhoneInputComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -53,7 +54,10 @@ import { DuplicateCandidate } from './patient.models';
 
           <label class="patient-form__field" for="patient-form-blood-type">
             {{ 'emr.s.bloodType' | translate }}
-            <p-select inputId="patient-form-blood-type" formControlName="bloodType" [options]="bloodTypeOptions" />
+            <p-select inputId="patient-form-blood-type" formControlName="bloodType" [options]="bloodTypeOptions">
+              <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+              <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+            </p-select>
           </label>
 
           @if (isEditMode()) {
@@ -64,8 +68,10 @@ import { DuplicateCandidate } from './patient.models';
                 [ngModel]="confidentialityLevel()"
                 (ngModelChange)="confidentialityLevel.set($event)"
                 [ngModelOptions]="{ standalone: true }"
-                [options]="confidentialityOptions"
-              />
+                [options]="confidentialityOptions">
+                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+              </p-select>
             </label>
           }
 

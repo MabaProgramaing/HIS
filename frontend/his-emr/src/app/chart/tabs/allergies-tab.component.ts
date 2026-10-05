@@ -25,6 +25,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { severityTone } from '../../shared/clinical-status';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 /**
  * Screen 09 -- allergies. Active reactions are the safety-critical half of this screen, so they
@@ -36,7 +37,7 @@ import { severityTone } from '../../shared/clinical-status';
 @Component({
   selector: 'his-emr-allergies-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrEnumPipe, TranslatePipe, 
     InputTextModule,
     ReactiveFormsModule,
     SlicePipe,
@@ -60,7 +61,10 @@ import { severityTone } from '../../shared/clinical-status';
           <form class="allergies-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
             <label class="allergies-tab__field" for="allergies-tab-category">
               {{ 'emr.s.category' | translate }}
-              <p-select inputId="allergies-tab-category" formControlName="category" [options]="categoryOptions" />
+              <p-select inputId="allergies-tab-category" formControlName="category" [options]="categoryOptions">
+                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+              </p-select>
             </label>
 
             <his-emr-clinical-lookup
@@ -86,17 +90,26 @@ import { severityTone } from '../../shared/clinical-status';
 
             <label class="allergies-tab__field" for="allergies-tab-severity">
               {{ 'emr.s.severity' | translate }}
-              <p-select inputId="allergies-tab-severity" formControlName="severity" [options]="severityOptions" />
+              <p-select inputId="allergies-tab-severity" formControlName="severity" [options]="severityOptions">
+                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+              </p-select>
             </label>
 
             <label class="allergies-tab__field" for="allergies-tab-criticality">
               {{ 'emr.s.criticality' | translate }}
-              <p-select inputId="allergies-tab-criticality" formControlName="criticality" [options]="criticalityOptions" />
+              <p-select inputId="allergies-tab-criticality" formControlName="criticality" [options]="criticalityOptions">
+                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+              </p-select>
             </label>
 
             <label class="allergies-tab__field" for="allergies-tab-verification">
               {{ 'emr.s.verification' | translate }}
-              <p-select inputId="allergies-tab-verification" formControlName="verificationStatus" [options]="verificationOptions" />
+              <p-select inputId="allergies-tab-verification" formControlName="verificationStatus" [options]="verificationOptions">
+                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+              </p-select>
             </label>
 
             <label class="allergies-tab__field">
@@ -135,7 +148,7 @@ import { severityTone } from '../../shared/clinical-status';
             <ng-template #body let-allergy>
               <tr [class.gl-row--critical]="isSevere(allergy)">
                 <td class="allergies-tab__allergen">{{ allergy.allergen }}</td>
-                <td>{{ allergy.category }}</td>
+                <td>{{ allergy.category | emrEnum }}</td>
                 <td>{{ allergy.reactionDescription }}</td>
                 <td><his-emr-status-badge [value]="allergy.severity" kind="severity" /></td>
                 <td><his-emr-status-badge [value]="allergy.criticality" kind="severity" /></td>

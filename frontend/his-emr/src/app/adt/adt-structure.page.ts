@@ -7,6 +7,7 @@ import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService 
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import { BedInfo, Room, Ward } from './adt.models';
 import { AdtService } from './adt.service';
+import { EmrEnumPipe } from '../shared/enum-label';
 
 /**
  * Ward/room/bed structure admin (spec §8). Occupancy is read-only here — it changes only through
@@ -15,7 +16,7 @@ import { AdtService } from './adt.service';
 @Component({
   selector: 'his-emr-adt-structure-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, AppShellLayoutComponent, EmrNavComponent],
+  imports: [EmrEnumPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, AppShellLayoutComponent, EmrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -91,7 +92,7 @@ import { AdtService } from './adt.service';
                 <ng-template #body let-bed>
                   <tr>
                     <td>{{ bed.code }}</td>
-                    <td>{{ bed.status }}</td>
+                    <td>{{ bed.status | emrEnum }}</td>
                     <td>
                       @if (bed.status === 'Available') {
                         <gl-button variant="ghost" (pressed)="setBedService(bed, false)">{{ 'emr.s.outOfService' | translate }}</gl-button>

@@ -9,6 +9,7 @@ import { ClinicalLookupComponent } from '../clinical-reference/clinical-lookup.c
 import { ClinicalLookupItem, ClinicalLookupSource } from '../clinical-reference/clinical-reference.service';
 import { OpenEncounterBoardItem } from './encounter.models';
 import { EncounterService } from './encounter.service';
+import { EmrEnumPipe } from '../shared/enum-label';
 
 /**
  * Cross-patient board of encounters currently in progress — who is in the house right now,
@@ -17,7 +18,7 @@ import { EncounterService } from './encounter.service';
 @Component({
   selector: 'his-emr-encounter-board-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, AppShellLayoutComponent, SlicePipe, TableModule, EmrNavComponent, ClinicalLookupComponent],
+  imports: [EmrEnumPipe, TranslatePipe, AppShellLayoutComponent, SlicePipe, TableModule, EmrNavComponent, ClinicalLookupComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -73,7 +74,7 @@ import { EncounterService } from './encounter.service';
                   <tr (click)="openChart(item)" class="encounter-board__row">
                     <td>{{ item.patientFirstName }} {{ item.patientLastName }}</td>
                     <td class="encounter-board__mrn">{{ item.mrn }}</td>
-                    <td>{{ item.encounterType }}</td>
+                    <td>{{ item.encounterType | emrEnum }}</td>
                     <td>{{ item.reason }}</td>
                     <td>{{ item.startedAt | slice: 0 : 16 }}</td>
                   </tr>
@@ -99,7 +100,7 @@ import { EncounterService } from './encounter.service';
             <tr (click)="openChart(item)" class="encounter-board__row">
               <td>{{ item.patientFirstName }} {{ item.patientLastName }}</td>
               <td class="encounter-board__mrn">{{ item.mrn }}</td>
-              <td>{{ item.encounterType }}</td>
+              <td>{{ item.encounterType | emrEnum }}</td>
               <td>{{ item.reason }}</td>
               <td>{{ item.departmentName || '—' }}</td>
               <td>{{ item.startedAt | slice: 0 : 16 }}</td>

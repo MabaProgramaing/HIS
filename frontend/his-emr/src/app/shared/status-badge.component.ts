@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { clinicalGlyph, clinicalTone, humanizeStatus, severityTone } from './clinical-status';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { TranslateService } from '@ngx-translate/core';
+import { clinicalGlyph, clinicalTone, severityTone } from './clinical-status';
+import { enumLabel } from './enum-label';
 
 /**
  * The one way a clinical status or severity is rendered anywhere in the EMR (spec §71/§72).
@@ -17,6 +19,8 @@ import { clinicalGlyph, clinicalTone, humanizeStatus, severityTone } from './cli
   `,
 })
 export class StatusBadgeComponent {
+  private readonly translate = inject(TranslateService);
+
   readonly value = input<string | null | undefined>(null);
   readonly kind = input<'status' | 'severity'>('status');
 
@@ -25,5 +29,9 @@ export class StatusBadgeComponent {
   );
 
   protected readonly glyph = computed(() => clinicalGlyph(this.tone()));
-  protected readonly label = computed(() => humanizeStatus(this.value()));
+  // Tone and glyph read the raw value; only the visible word is translated (emr.enum.*).
+  protected readonly label = computed(() => {
+    this.translate.currentLang();
+    return enumLabel(this.translate, this.value());
+  });
 }

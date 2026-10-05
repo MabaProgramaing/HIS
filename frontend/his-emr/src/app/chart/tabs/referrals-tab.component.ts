@@ -21,11 +21,12 @@ import { EncounterService } from '../../encounters/encounter.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 @Component({
   selector: 'his-emr-referrals-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [EmrEnumPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="referrals-tab">
       <his-emr-section [heading]="'emr.s.openReferrals' | translate" [count]="loading() ? null : openReferrals().length">
@@ -67,17 +68,26 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 
             <label class="referrals-tab__field" for="referrals-tab-urgency">
               {{ 'emr.s.urgency' | translate }}
-              <p-select inputId="referrals-tab-urgency" formControlName="urgency" [options]="urgencyOptions" />
+              <p-select inputId="referrals-tab-urgency" formControlName="urgency" [options]="urgencyOptions">
+                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+              </p-select>
             </label>
 
             <label class="referrals-tab__field" for="referrals-tab-type">
               {{ 'emr.s.type' | translate }}
-              <p-select inputId="referrals-tab-type" formControlName="referralType" [options]="typeOptions" />
+              <p-select inputId="referrals-tab-type" formControlName="referralType" [options]="typeOptions">
+                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+              </p-select>
             </label>
 
             <label class="referrals-tab__field" for="referrals-tab-direction">
               {{ 'emr.s.direction' | translate }}
-              <p-select inputId="referrals-tab-direction" formControlName="direction" [options]="directionOptions" />
+              <p-select inputId="referrals-tab-direction" formControlName="direction" [options]="directionOptions">
+                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+              </p-select>
             </label>
 
             <gl-input [label]="'emr.s.supportingNotes' | translate" formControlName="supportingNotes" />
@@ -113,8 +123,8 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
               <tr [class.gl-row--critical]="referral.urgency === 'Stat'" [class.gl-row--warning]="referral.urgency === 'Urgent'">
                 <td class="referrals-tab__name">{{ referral.specialty }}</td>
                 <td>{{ referral.reason }}</td>
-                <td>{{ referral.referralType }}</td>
-                <td>{{ referral.direction }}</td>
+                <td>{{ referral.referralType | emrEnum }}</td>
+                <td>{{ referral.direction | emrEnum }}</td>
                 <td><his-emr-status-badge [value]="referral.urgency" kind="severity" /></td>
                 <td><his-emr-status-badge [value]="referral.status" /></td>
                 <td class="referrals-tab__actions-col">

@@ -18,6 +18,7 @@ import {
 import { ClinicalNoteTemplateService } from './clinical-note-template.service';
 import { ClinicalLookupComponent } from '../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../clinical-reference/clinical-reference.service';
+import { EmrEnumPipe } from '../shared/enum-label';
 
 interface DesignerField {
   id: string;
@@ -36,7 +37,7 @@ interface DesignerField {
 @Component({
   selector: 'his-emr-note-templates-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrEnumPipe, TranslatePipe, 
     ClinicalLookupComponent,
     AppShellLayoutComponent,
     ButtonComponent,
@@ -70,7 +71,10 @@ interface DesignerField {
 
               <label class="note-templates__field" for="note-template-type">
                 {{ 'emr.s.noteType' | translate }}
-                <p-select inputId="note-template-type" formControlName="noteType" [options]="noteTypes" fluid />
+                <p-select inputId="note-template-type" formControlName="noteType" [options]="noteTypes" fluid>
+                  <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                  <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+                </p-select>
               </label>
 
               <!-- Specialty and department come from their catalogs (structured-data policy §1). -->
@@ -106,7 +110,7 @@ interface DesignerField {
               <ng-template #body let-template>
                 <tr (click)="select(template)" class="note-templates__row">
                   <td>{{ template.name }}</td>
-                  <td>{{ template.noteType }}</td>
+                  <td>{{ template.noteType | emrEnum }}</td>
                   <td>{{ template.specialty ?? '—' }}</td>
                   <td>{{ template.requiresCosignature ? ('emr.s.yes' | translate) : ('emr.s.no' | translate) }}</td>
                   <td><p-tag [severity]="template.isActive ? 'success' : 'secondary'" [value]="template.isActive ? ('emr.s.active' | translate) : ('emr.s.inactive' | translate)" /></td>
@@ -170,8 +174,10 @@ interface DesignerField {
                       [options]="fieldTypes"
                       [ngModel]="field.type"
                       [ngModelOptions]="{ standalone: true }"
-                      (ngModelChange)="patchField(index, { type: $event })"
-                    />
+                      (ngModelChange)="patchField(index, { type: $event })">
+                      <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                      <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+                    </p-select>
                   </label>
 
                   @if (needsOptions(field.type)) {

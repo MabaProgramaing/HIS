@@ -19,6 +19,7 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 /**
  * Screen 07 -- the problem list. Split into what is being treated now and what has been closed,
@@ -29,7 +30,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-problems-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrEnumPipe, TranslatePipe, 
     InputTextModule,
     ReactiveFormsModule,
     ButtonComponent,
@@ -65,12 +66,18 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 
             <label class="problems-tab__field" for="problems-tab-chronicity">
               {{ 'emr.s.chronicity' | translate }}
-              <p-select inputId="problems-tab-chronicity" formControlName="chronicity" [options]="chronicityOptions" />
+              <p-select inputId="problems-tab-chronicity" formControlName="chronicity" [options]="chronicityOptions">
+                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+              </p-select>
             </label>
 
             <label class="problems-tab__field" for="problems-tab-certainty">
               {{ 'emr.s.certainty' | translate }}
-              <p-select inputId="problems-tab-certainty" formControlName="certainty" [options]="certaintyOptions" />
+              <p-select inputId="problems-tab-certainty" formControlName="certainty" [options]="certaintyOptions">
+                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+              </p-select>
             </label>
 
             <label class="problems-tab__field">
@@ -109,8 +116,8 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
               <tr>
                 <td class="problems-tab__description">{{ problem.description }}</td>
                 <td class="problems-tab__code">{{ problem.code || '—' }}</td>
-                <td>{{ problem.chronicity }}</td>
-                <td>{{ problem.certainty }}</td>
+                <td>{{ problem.chronicity | emrEnum }}</td>
+                <td>{{ problem.certainty | emrEnum }}</td>
                 <td><his-emr-status-badge [value]="problem.status" /></td>
                 <td>{{ problem.onsetDate || '—' }}</td>
                 <td class="problems-tab__actions-col">

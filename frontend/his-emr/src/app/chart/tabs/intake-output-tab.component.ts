@@ -22,6 +22,7 @@ import { ClinicalLookupComponent } from '../../clinical-reference/clinical-looku
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 interface ShiftTotals {
   label: string;
@@ -64,7 +65,7 @@ function localDate(value: string): string {
 @Component({
   selector: 'his-emr-intake-output-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrEnumPipe, TranslatePipe, 
     InputTextModule,
     ReactiveFormsModule,
     FormsModule,
@@ -113,7 +114,10 @@ function localDate(value: string): string {
 
               <label class="intake-output-tab__field" for="io-tab-type">
                 {{ 'emr.s.type' | translate }}
-                <p-select inputId="io-tab-type" formControlName="type" [options]="typeOptions" (onChange)="onTypeChange()" />
+                <p-select inputId="io-tab-type" formControlName="type" [options]="typeOptions" (onChange)="onTypeChange()">
+                  <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                  <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+                </p-select>
               </label>
 
               <his-emr-clinical-lookup
@@ -125,7 +129,10 @@ function localDate(value: string): string {
               @if (!categoryItem()) {
                 <label class="intake-output-tab__field" for="io-tab-category">
                   {{ 'emr.s.categoryOther' | translate }}
-                  <p-select inputId="io-tab-category" formControlName="category" [options]="categoryOptions()" />
+                  <p-select inputId="io-tab-category" formControlName="category" [options]="categoryOptions()">
+                    <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                    <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+                  </p-select>
                 </label>
               }
 
@@ -205,8 +212,8 @@ function localDate(value: string): string {
             <ng-template #body let-record>
               <tr>
                 <td>{{ record.recordedAt | slice: 11 : 16 }}</td>
-                <td>{{ record.type }}</td>
-                <td>{{ record.category }}</td>
+                <td>{{ record.type | emrEnum }}</td>
+                <td>{{ record.category | emrEnum }}</td>
                 <td class="gl-numeric">{{ record.amountMl }}</td>
                 <td>{{ record.notes ?? '—' }}</td>
               </tr>

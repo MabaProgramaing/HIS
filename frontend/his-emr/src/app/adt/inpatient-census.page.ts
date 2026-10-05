@@ -14,6 +14,7 @@ import { lengthOfStayDays } from '../chart/patient-chart-context.models';
 import { calculateAge } from '../patients/patient.models';
 import { InpatientCensusItem, Ward } from './adt.models';
 import { AdtService } from './adt.service';
+import { EmrEnumPipe } from '../shared/enum-label';
 
 /**
  * Screen 39 -- the inpatient census / ward board. One compact row per occupied bed answering the
@@ -24,7 +25,7 @@ import { AdtService } from './adt.service';
 @Component({
   selector: 'his-emr-inpatient-census-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrEnumPipe, TranslatePipe, 
     AppShellLayoutComponent,
     EmrNavComponent,
     FormsModule,
@@ -96,7 +97,7 @@ import { AdtService } from './adt.service';
                   <td class="worklist__code">{{ item.wardName }} · {{ item.roomCode }} · {{ item.bedCode }}</td>
                   <td class="worklist__strong">{{ item.patientFirstName }} {{ item.patientLastName }}</td>
                   <td class="worklist__code">{{ item.mrn }}</td>
-                  <td class="gl-numeric">{{ calculateAge(item.dateOfBirth) }} / {{ item.biologicalSex }}</td>
+                  <td class="gl-numeric">{{ calculateAge(item.dateOfBirth) }} / {{ item.biologicalSex | emrEnum }}</td>
                   <td>{{ item.admittingDiagnosis || '—' }}</td>
                   <td>{{ item.responsibleProviderName || '—' }}</td>
                   <td>{{ item.admittedAt | slice: 0 : 10 }}</td>

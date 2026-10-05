@@ -20,6 +20,7 @@ import {
   AnaesthesiaRecord,
   AnaesthesiaType,
 } from './surgery.models';
+import { EmrEnumPipe } from '../shared/enum-label';
 
 /**
  * The anaesthetic record (spec §30). It is written in three stages -- the pre-operative assessment,
@@ -30,7 +31,7 @@ import {
 @Component({
   selector: 'his-emr-anaesthesia-record',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrEnumPipe, TranslatePipe, 
     ReactiveFormsModule,
     DatePipe,
     ButtonComponent,
@@ -48,7 +49,7 @@ import {
       @if (record(); as anaesthesia) {
         <div section-actions class="anaesthesia__actions">
           <his-emr-status-badge [value]="anaesthesia.status" />
-          <span class="anaesthesia__type">{{ anaesthesia.anaesthesiaType }}</span>
+          <span class="anaesthesia__type">{{ anaesthesia.anaesthesiaType | emrEnum }}</span>
         </div>
       }
 
@@ -67,7 +68,10 @@ import {
         <form [formGroup]="assessmentForm" (ngSubmit)="saveAssessment()">
           <label class="anaesthesia__field" for="anaesthesia-type">
             {{ 'emr.s.anaesthesiaType' | translate }}
-            <p-select inputId="anaesthesia-type" formControlName="anaesthesiaType" [options]="anaesthesiaTypeOptions" />
+            <p-select inputId="anaesthesia-type" formControlName="anaesthesiaType" [options]="anaesthesiaTypeOptions">
+              <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+              <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+            </p-select>
           </label>
 
           <his-emr-clinical-lookup
@@ -125,7 +129,7 @@ import {
               @for (event of anaesthesia.events; track event.id) {
                 <li class="anaesthesia__event" [class.anaesthesia__event--incident]="event.eventType === 'Incident'">
                   <span class="anaesthesia__event-time">{{ event.occurredAt | date: 'HH:mm' }}</span>
-                  <span class="anaesthesia__event-type">{{ event.eventType }}</span>
+                  <span class="anaesthesia__event-type">{{ event.eventType | emrEnum }}</span>
                   <span class="anaesthesia__event-body">
                     {{ event.description }}
                     @if (event.dose) {
@@ -144,7 +148,10 @@ import {
             <form [formGroup]="eventForm" (ngSubmit)="logEvent()">
               <label class="anaesthesia__field" for="anaesthesia-event-type">
                 {{ 'emr.s.event' | translate }}
-                <p-select inputId="anaesthesia-event-type" formControlName="eventType" [options]="eventTypeOptions" />
+                <p-select inputId="anaesthesia-event-type" formControlName="eventType" [options]="eventTypeOptions">
+                  <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                  <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+                </p-select>
               </label>
 
               <gl-input [label]="'emr.s.description' | translate" formControlName="description" />

@@ -23,6 +23,7 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 /**
  * Screens 18 and 19 -- laboratory results and their trend. Critical results that nobody has
@@ -34,7 +35,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-lab-results-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrEnumPipe, TranslatePipe, 
     ReactiveFormsModule,
     FormsModule,
     ButtonComponent,
@@ -119,7 +120,10 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 
               <label class="lab-results-tab__field" for="lab-results-tab-domain">
                 {{ 'emr.s.domain' | translate }}
-                <p-select inputId="lab-results-tab-domain" formControlName="domain" [options]="domainOptions" />
+                <p-select inputId="lab-results-tab-domain" formControlName="domain" [options]="domainOptions">
+                  <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                  <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+                </p-select>
               </label>
 
               <his-emr-clinical-lookup
