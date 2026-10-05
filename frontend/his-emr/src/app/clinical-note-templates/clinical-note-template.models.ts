@@ -41,6 +41,8 @@ export interface CreateClinicalNoteTemplateRequest {
   requiresCosignature: boolean;
   specialty: string | null;
   department: string | null;
+  specialtyItemId?: string | null;
+  departmentItemId?: string | null;
 }
 
 export const SUPPORTED_FIELD_TYPES: SupportedFieldType[] = ['Text', 'Numeric', 'Date', 'Time', 'Dropdown', 'Checkbox', 'Radio'];

@@ -16,6 +16,8 @@ import {
   SUPPORTED_FIELD_TYPES,
 } from './clinical-note-template.models';
 import { ClinicalNoteTemplateService } from './clinical-note-template.service';
+import { ClinicalLookupComponent } from '../clinical-reference/clinical-lookup.component';
+import { ClinicalLookupItem, ClinicalLookupSource } from '../clinical-reference/clinical-reference.service';
 
 interface DesignerField {
   id: string;
@@ -35,6 +37,7 @@ interface DesignerField {
   selector: 'his-emr-note-templates-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe, 
+    ClinicalLookupComponent,
     AppShellLayoutComponent,
     ButtonComponent,
     InputComponent,
@@ -70,8 +73,11 @@ interface DesignerField {
                 <p-select inputId="note-template-type" formControlName="noteType" [options]="noteTypes" fluid />
               </label>
 
-              <gl-input [label]="'emr.s.specialty' | translate" formControlName="specialty" [placeholder]="'emr.s.optionalPlaceholder' | translate" />
-              <gl-input [label]="'emr.s.department' | translate" formControlName="department" [placeholder]="'emr.s.optionalPlaceholder' | translate" />
+              <!-- Specialty and department come from their catalogs (structured-data policy §1). -->
+              <his-emr-clinical-lookup [source]="specialtySource" [label]="'emr.s.specialty' | translate"
+                [item]="specialtyItem()" (itemChange)="specialtyItem.set($event)" />
+              <his-emr-clinical-lookup [source]="departmentSource" [label]="'emr.s.department' | translate"
+                [item]="departmentItem()" (itemChange)="departmentItem.set($event)" />
 
               <label class="note-templates__field note-templates__field--inline" for="note-template-cosign">
                 <p-checkbox inputId="note-template-cosign" [binary]="true" formControlName="requiresCosignature" />
@@ -224,6 +230,10 @@ export class NoteTemplatesPage {
   protected readonly noteTypes = CLINICAL_NOTE_TYPE_OPTIONS;
   protected readonly fieldTypes = SUPPORTED_FIELD_TYPES;
   protected readonly templates = signal<ClinicalNoteTemplate[]>([]);
+  protected readonly specialtySource: ClinicalLookupSource = { kind: 'catalog', catalog: 'specialty' };
+  protected readonly departmentSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'department' };
+  protected readonly specialtyItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly departmentItem = signal<ClinicalLookupItem | null>(null);
   protected readonly designerFields = signal<DesignerField[]>([]);
   protected readonly designerError = signal<string | null>(null);
   protected readonly selectedTemplate = signal<ClinicalNoteTemplate | null>(null);
@@ -236,8 +246,6 @@ export class NoteTemplatesPage {
   protected readonly createForm = this.formBuilder.nonNullable.group({
     name: ['', Validators.required],
     noteType: ['ProgressNote' as ClinicalNoteType, Validators.required],
-    specialty: [''],
-    department: [''],
     requiresCosignature: [false],
   });
 
@@ -335,14 +343,18 @@ export class NoteTemplatesPage {
         name: value.name,
         noteType: value.noteType,
         requiresCosignature: value.requiresCosignature,
-        specialty: value.specialty || null,
-        department: value.department || null,
+        specialty: null,
+        department: null,
+        specialtyItemId: this.specialtyItem()?.id ?? null,
+        departmentItemId: this.departmentItem()?.id ?? null,
       })
       .subscribe({
         next: () => {
           this.toastService.success(this.translate.instant('emr.s.templateCreatedPublishAVersion'));
           this.creating.set(false);
           this.createForm.reset({ noteType: 'ProgressNote', requiresCosignature: false });
+          this.specialtyItem.set(null);
+          this.departmentItem.set(null);
           this.load();
         },
         error: () => {

@@ -54,6 +54,19 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · start an instance by hand | DECISION | See *Decisions* #5 |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
 
+## 2026-10-05 (thirty-first pass) — work completed
+
+- **Note template specialty and department are coded** (structured-data policy §1 lists both).
+  Before, both were free text.
+  - **Model.** `ClinicalNoteTemplate` gains `SpecialtyItemId` (the "specialty" catalog) and
+    `DepartmentItemId` (the "department" catalog). The text columns keep the readable snapshot.
+  - **Migration.** `NoteTemplateCodedSpecialtyDepartment` adds two nullable foreign keys.
+  - **Handler.** It refuses an item from the wrong catalog.
+  - **Form.** Both fields are catalog lookups.
+  - **Tests.** `CreateClinicalNoteTemplateCodedFieldsTests`.
+  - **Verified end to end in Chromium.** The POST carried both ids. The stored row held both ids
+    with "Cardiology" and "Emergency". The list showed the template. The test template was removed.
+
 ## 2026-10-05 (thirtieth pass) — work completed
 
 - **Opening a surgery case crashed the whole patient chart.** This was reproduced on any case in
@@ -746,7 +759,6 @@ EMR:
   needs a shared enum-label layer.
 - Structured-data gaps still open:
   - The anaesthesia record's drug `route`, `dose` and `fastingStatus` are free text.
-  - The note template's `specialty` is free text; the `specialty` catalog exists.
 
 Pharmacy (service method or endpoint with no UI): authorization create / emergency override (raised from the order queue, not from this list);
 cold-chain
