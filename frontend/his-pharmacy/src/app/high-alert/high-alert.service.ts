@@ -40,6 +40,10 @@ export class HighAlertService {
     return this.apiClient.put<{ id: string }>('/pharmacy/high-alert/lasa-groups', request);
   }
 
+  retireLasaGroup(id: string): Observable<void> {
+    return this.apiClient.post<void>(`/pharmacy/high-alert/lasa-groups/${id}/retire`, {});
+  }
+
   approveLasaGroup(id: string): Observable<void> {
     return this.apiClient.post<void>(`/pharmacy/high-alert/lasa-groups/${id}/approve`, {});
   }

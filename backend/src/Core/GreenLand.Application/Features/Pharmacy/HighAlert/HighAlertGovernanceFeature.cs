@@ -486,6 +486,44 @@ public sealed class ApproveLasaGroupCommandHandler(
     }
 }
 
+/// <summary>
+/// Retires a look-alike group: its advisories and tall-man spellings leave every screen from today.
+/// The group and its history stay -- a retired group is a decision somebody withdrew, not one that
+/// never happened -- and it cannot be revised afterwards; a new group is a new decision.
+/// </summary>
+public sealed record RetireLasaGroupCommand(Guid LasaGroupId)
+    : ICommand<Result>, IRequirePermission, IAuditableAction
+{
+    public string PermissionCode => "pharmacy:high-alert:govern";
+
+    public string EntityName => "LasaGroup";
+
+    public string? EntityId => LasaGroupId.ToString();
+
+    public string? Summary => "Look-alike group retired";
+}
+
+public sealed class RetireLasaGroupCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider clock)
+    : IRequestHandler<RetireLasaGroupCommand, Result>
+{
+    public async Task<Result> Handle(RetireLasaGroupCommand request, CancellationToken cancellationToken)
+    {
+        var group = await dbContext.LasaGroups.FirstOrDefaultAsync(g => g.Id == request.LasaGroupId, cancellationToken);
+
+        if (group is null)
+            return Result.Failure(Error.NotFound("LasaGroup.NotFound", "The requested group does not exist."));
+
+        if (!group.IsActive)
+            return Result.Failure(Error.Conflict("LasaGroup.AlreadyRetired", "The group is already retired."));
+
+        group.Deactivate(DateOnly.FromDateTime(clock.UtcNow.UtcDateTime));
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+}
+
 // ---- Override report -----------------------------------------------------------------------------
 
 /// <summary>

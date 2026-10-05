@@ -423,6 +423,16 @@ public sealed record AmendFormularyEntryCommand(
     public string? EntityId => Id.ToString();
 }
 
+public sealed class AmendFormularyEntryCommandValidator : AbstractValidator<AmendFormularyEntryCommand>
+{
+    public AmendFormularyEntryCommandValidator()
+    {
+        RuleFor(x => x.Id).NotEmpty();
+        RuleFor(x => x.DecisionReference).MaximumLength(200);
+        RuleFor(x => x.RationaleNotes).MaximumLength(4000);
+    }
+}
+
 public sealed class AmendFormularyEntryCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
     : IRequestHandler<AmendFormularyEntryCommand, Result>
 {

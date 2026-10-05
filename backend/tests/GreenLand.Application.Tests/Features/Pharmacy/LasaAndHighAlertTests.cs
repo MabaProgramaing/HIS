@@ -196,6 +196,37 @@ public class LasaAndHighAlertTests : IDisposable
     }
 
     [Fact]
+    public async Task RetiringAGroup_StopsItsAdvisories_KeepsTheRecord_AndFreezesIt()
+    {
+        var world = await BuildWorldAsync();
+        await ApprovedGroupAsync(world);
+        var group = Assert.Single((await GroupsHandler().Handle(new LasaGroupsQuery(), CancellationToken.None)).Value);
+
+        var retired = await new RetireLasaGroupCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _clock)
+            .Handle(new RetireLasaGroupCommand(group.Id), CancellationToken.None);
+        Assert.True(retired.IsSuccess, retired.IsFailure ? retired.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        Assert.Empty((await AdvisoriesHandler().Handle(new LasaAdvisoriesQuery([world.ConceptId]), CancellationToken.None)).Value);
+
+        var kept = Assert.Single((await GroupsHandler().Handle(new LasaGroupsQuery(), CancellationToken.None)).Value);
+        Assert.False(kept.IsActive);
+        Assert.Equal(new DateOnly(2026, 6, 1), kept.EffectiveTo);
+
+        var again = await new RetireLasaGroupCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _clock)
+            .Handle(new RetireLasaGroupCommand(group.Id), CancellationToken.None);
+        Assert.Equal("LasaGroup.AlreadyRetired", again.FirstError.Code);
+
+        var revised = await SaveGroupHandler().Handle(
+            new SaveLasaGroupCommand(
+                kept.Code, kept.NameEn, kept.EffectiveFrom,
+                [new LasaGroupMemberInput(world.ConceptId, null), new LasaGroupMemberInput(world.LookAlikeConceptId, null)],
+                Id: kept.Id),
+            CancellationToken.None);
+        Assert.Equal("LasaGroup.Retired", revised.FirstError.Code);
+    }
+
+    [Fact]
     public async Task ASearchResult_LearnsWhatItIsConfusableWith()
     {
         var world = await BuildWorldAsync();

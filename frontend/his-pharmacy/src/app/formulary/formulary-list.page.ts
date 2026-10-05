@@ -208,6 +208,61 @@ const FORMULARY_STATUSES: FormularyStatus[] = [
           </p-table>
         </p-dialog>
 
+        <p-dialog
+          [visible]="amendTarget() !== null"
+          (visibleChange)="$event || amendTarget.set(null)"
+          [modal]="true"
+          [style]="{ width: '34rem' }"
+          [breakpoints]="{ '640px': '96vw' }"
+          [header]="'formulary.amendTitle' | translate"
+        >
+          @if (amendTarget(); as target) {
+            <div class="formulary__amend">
+              <p class="formulary__meta">
+                <strong>{{ target.medicationGenericName }} {{ target.medicationStrength }}</strong> ·
+                v{{ target.version }} · {{ 'formulary.statuses.' + target.status | translate }}
+              </p>
+              <p-message severity="info" [closable]="false">{{ 'formulary.amendHint' | translate }}</p-message>
+
+              <label class="formulary__amend-field" for="amend-review-date">
+                {{ 'formulary.reviewDate' | translate }}
+                <p-datepicker
+                  inputId="amend-review-date"
+                  dateFormat="yy-mm-dd"
+                  appendTo="body"
+                  [showClear]="true"
+                  [ngModel]="amendReviewDate()"
+                  (ngModelChange)="amendReviewDate.set($event)"
+                />
+              </label>
+              <label class="formulary__amend-field" for="amend-reference">
+                {{ 'formulary.decisionReference' | translate }}
+                <input id="amend-reference" pInputText maxlength="200" [ngModel]="amendReference()" (ngModelChange)="amendReference.set($event)" />
+              </label>
+              <label class="formulary__amend-field" for="amend-rationale">
+                {{ 'formulary.rationale' | translate }}
+                <textarea
+                  id="amend-rationale"
+                  pTextarea
+                  rows="4"
+                  maxlength="4000"
+                  [ngModel]="amendRationale()"
+                  (ngModelChange)="amendRationale.set($event)"
+                ></textarea>
+              </label>
+
+              @if (amendError(); as message) {
+                <p-message severity="error" [closable]="false">{{ message }}</p-message>
+              }
+
+              <div class="formulary__amend-actions">
+                <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="amendTarget.set(null)" />
+                <p-button [label]="'common.save' | translate" [loading]="saving()" [disabled]="saving()" (onClick)="saveAmend()" />
+              </div>
+            </div>
+          }
+        </p-dialog>
+
         <p-table [value]="entries()" dataKey="id" [rowHover]="true" [loading]="loading()" styleClass="pharmacy-table">
           <ng-template #header>
             <tr>
@@ -251,6 +306,9 @@ const FORMULARY_STATUSES: FormularyStatus[] = [
               <td>{{ entry.reviewDate || '—' }}</td>
               <td>
                 <p-button icon="pi pi-history" [text]="true" [ariaLabel]="'formulary.historyTitle' | translate" (onClick)="showHistory(entry)" />
+                @if (canGovern()) {
+                  <p-button icon="pi pi-pencil" [text]="true" [ariaLabel]="'formulary.amendTitle' | translate" (onClick)="openAmend(entry)" />
+                }
               </td>
             </tr>
           </ng-template>
@@ -284,6 +342,13 @@ export class FormularyListPage {
   protected readonly errorMessage = signal<string | null>(null);
 
   protected readonly selectedMedication = signal<MedicationConceptLookup | null>(null);
+
+  /** The decision whose descriptive fields are being corrected; status and dates are a new decision. */
+  protected readonly amendTarget = signal<FormularyEntry | null>(null);
+  protected readonly amendReviewDate = signal<Date | null>(null);
+  protected readonly amendReference = signal('');
+  protected readonly amendRationale = signal('');
+  protected readonly amendError = signal<string | null>(null);
 
   protected readonly canGovern = computed(() => this.permissionService.hasPermission('pharmacy:formulary:govern'));
 
@@ -368,6 +433,44 @@ export class FormularyListPage {
     });
   }
 
+  protected openAmend(entry: FormularyEntry): void {
+    this.amendReviewDate.set(entry.reviewDate ? fromIsoDate(entry.reviewDate) : null);
+    this.amendReference.set(entry.decisionReference ?? '');
+    this.amendRationale.set(entry.rationaleNotes ?? '');
+    this.amendError.set(null);
+    this.amendTarget.set(entry);
+  }
+
+  protected saveAmend(): void {
+    const target = this.amendTarget();
+
+    if (!target) {
+      return;
+    }
+
+    this.saving.set(true);
+    this.amendError.set(null);
+
+    this.formularyService
+      .amend(target.id, {
+        reviewDate: toIsoDate(this.amendReviewDate()),
+        decisionReference: this.amendReference().trim() || null,
+        rationaleNotes: this.amendRationale().trim() || null,
+      })
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.amendTarget.set(null);
+          this.toastService.success(this.translate.instant('formulary.amendedToast'));
+          this.load();
+        },
+        error: (error: { message?: string }) => {
+          this.saving.set(false);
+          this.amendError.set(error?.message || this.translate.instant('formulary.saveError'));
+        },
+      });
+  }
+
   protected saveDecision(): void {
     const medication = this.selectedMedication();
     const value = this.decisionForm.getRawValue();
@@ -439,4 +542,10 @@ function toIsoDate(value: Date | null): string | null {
   const day = `${value.getDate()}`.padStart(2, '0');
 
   return `${value.getFullYear()}-${month}-${day}`;
+}
+
+/** A plain calendar date from the API as a local Date for the picker -- never through UTC. */
+function fromIsoDate(value: string): Date {
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day);
 }
