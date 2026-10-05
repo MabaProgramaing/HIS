@@ -1037,7 +1037,10 @@
       "none": "No alternative listed",
       "allShort": "Every alternative is short too",
       "forbidden": "The rules forbid what is left"
-    }
+    },
+    "edit": "Edit",
+    "editTitle": "Edit shortage",
+    "updatedToast": "The shortage was updated."
   },
   "recalls": {
     "title": "Recalls",

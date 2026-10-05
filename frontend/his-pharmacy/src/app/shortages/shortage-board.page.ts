@@ -20,6 +20,7 @@ import { PharmacyLookupItem } from '../shared/pharmacy-reference.service';
 import { MedicationPickerComponent } from '../shared/medication-picker.component';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import {
+  MedicationShortage,
   ProjectedShortage,
   SHORTAGE_SEVERITIES,
   ShortageBoardRow,
@@ -201,6 +202,7 @@ import { ShortageService } from './shortage.service';
               </td>
               <td>
                 @if (canManage()) {
+                  <p-button [text]="true" [label]="'shortages.edit' | translate" (onClick)="openEdit(row)" />
                   <p-button [text]="true" [label]="'shortages.resolve' | translate" (onClick)="openResolve(row)" />
                 }
               </td>
@@ -304,15 +306,23 @@ import { ShortageService } from './shortage.service';
           [(visible)]="declareVisible"
           [modal]="true"
           [style]="{ width: '38rem' }"
-          [header]="'shortages.declare' | translate"
+          [header]="(editTarget() ? 'shortages.editTitle' : 'shortages.declare') | translate"
         >
           <div class="shortages__form">
-            <his-pharmacy-medication-picker
-              [label]="'products.medication' | translate"
-              [required]="true"
-              [ngModel]="medication()"
-              (ngModelChange)="medication.set($event)"
-            />
+            @if (editTarget(); as target) {
+              <!-- What the shortage is about and when it began are its identity; a different medicine is a different shortage. -->
+              <p class="shortages__meta">
+                <strong>{{ target.medicationName }}</strong> · {{ target.medicationCode }} ·
+                {{ 'shortages.startDate' | translate }} <span dir="ltr">{{ target.startDate }}</span>
+              </p>
+            } @else {
+              <his-pharmacy-medication-picker
+                [label]="'products.medication' | translate"
+                [required]="true"
+                [ngModel]="medication()"
+                (ngModelChange)="medication.set($event)"
+              />
+            }
 
             <div class="shortages__grid">
               <label class="shortages__field" for="shortage-severity">
@@ -326,10 +336,12 @@ import { ShortageService } from './shortage.service';
                   appendTo="body"
                 />
               </label>
-              <label class="shortages__field" for="shortage-start">
-                {{ 'shortages.startDate' | translate }} <span aria-hidden="true">*</span>
-                <p-datepicker inputId="shortage-start" [(ngModel)]="startDate" dateFormat="yy-mm-dd" appendTo="body" />
-              </label>
+              @if (!editTarget()) {
+                <label class="shortages__field" for="shortage-start">
+                  {{ 'shortages.startDate' | translate }} <span aria-hidden="true">*</span>
+                  <p-datepicker inputId="shortage-start" [(ngModel)]="startDate" dateFormat="yy-mm-dd" appendTo="body" />
+                </label>
+              }
               <label class="shortages__field" for="shortage-expected">
                 {{ 'shortages.expectedResolution' | translate }}
                 <p-datepicker
@@ -365,7 +377,7 @@ import { ShortageService } from './shortage.service';
 
             <div class="shortages__actions">
               <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="declareVisible.set(false)" />
-              <p-button [disabled]="!canDeclare()" [label]="'common.save' | translate" (onClick)="declare()" />
+              <p-button [disabled]="!canDeclare() || saving()" [loading]="saving()" [label]="'common.save' | translate" (onClick)="save()" />
             </div>
           </div>
         </p-dialog>
@@ -419,6 +431,9 @@ export class ShortageBoardPage {
   protected readonly errorMessage = signal<string | null>(null);
 
   protected readonly declareVisible = signal(false);
+  /** The shortage being edited, or null while declaring a new one. */
+  protected readonly editTarget = signal<MedicationShortage | null>(null);
+  protected readonly saving = signal(false);
   protected readonly medication = signal<MedicationConceptLookup | null>(null);
   protected readonly severity = signal<ShortageSeverity>('Critical');
   protected readonly startDate = signal<Date | null>(null);
@@ -514,6 +529,7 @@ export class ShortageBoardPage {
   }
 
   protected openDeclare(): void {
+    this.editTarget.set(null);
     this.errorMessage.set(null);
     this.medication.set(null);
     this.severity.set('Critical');
@@ -525,11 +541,67 @@ export class ShortageBoardPage {
     this.declareVisible.set(true);
   }
 
+  protected openEdit(row: ShortageBoardRow): void {
+    const shortage = row.shortage;
+    this.editTarget.set(shortage);
+    this.errorMessage.set(null);
+    this.severity.set(shortage.severity);
+    this.expectedResolution.set(shortage.expectedResolutionDate ? fromIsoDate(shortage.expectedResolutionDate) : null);
+    this.reason.set({ id: shortage.reasonItemId, code: '', nameEn: shortage.reasonName ?? '', nameAr: null });
+    this.source.set(shortage.source ?? '');
+    this.guidance.set(shortage.guidance ?? '');
+    this.declareVisible.set(true);
+  }
+
   protected canDeclare(): boolean {
+    if (this.editTarget()) {
+      return this.reason() !== null;
+    }
+
     return this.medication() !== null && this.reason() !== null && this.startDate() !== null;
   }
 
-  protected declare(): void {
+  protected save(): void {
+    const target = this.editTarget();
+
+    if (target) {
+      this.update(target);
+    } else {
+      this.declare();
+    }
+  }
+
+  private update(target: MedicationShortage): void {
+    const reason = this.reason();
+
+    if (!reason) {
+      return;
+    }
+
+    this.saving.set(true);
+    this.shortageService
+      .update(target.id, {
+        severity: this.severity(),
+        reasonItemId: reason.id,
+        expectedResolutionDate: toIsoDate(this.expectedResolution()),
+        source: this.source().trim() || null,
+        guidance: this.guidance().trim() || null,
+      })
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.toastService.success(this.translate.instant('shortages.updatedToast'));
+          this.declareVisible.set(false);
+          this.load();
+        },
+        error: (error: { message?: string }) => {
+          this.saving.set(false);
+          this.errorMessage.set(error?.message || this.translate.instant('shortages.saveError'));
+        },
+      });
+  }
+
+  private declare(): void {
     const medication = this.medication();
     const reason = this.reason();
     const startDate = toIsoDate(this.startDate());
@@ -616,4 +688,10 @@ function toIsoDate(value: Date | null): string | null {
   const day = `${value.getDate()}`.padStart(2, '0');
 
   return `${value.getFullYear()}-${month}-${day}`;
+}
+
+/** A plain calendar date from the API as a local Date for the picker -- never through UTC. */
+function fromIsoDate(value: string): Date {
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day);
 }
