@@ -1,14 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { ToastService } from '@greenland/his-shared';
+import { AuthService, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
-import { PharmacyStaffMember } from '../queue/queue.models';
+import { SelectModule } from 'primeng/select';
+import { PharmacyLocation } from '../locations/location.models';
+import { LocationService } from '../locations/location.service';
+import { MedicationProduct } from '../products/product.models';
+import { ProductService } from '../products/product.service';
+import { DispensableLot, PharmacyStaffMember } from '../queue/queue.models';
 import { QueueService } from '../queue/queue.service';
 import { writeErrorMessage } from '../shared/write-conflict';
 import { CaseSupply, CaseSupplyLine } from './case-supply.models';
@@ -42,6 +47,7 @@ import { PharmacyScanFrameComponent } from './scan-frame.component';
     MessageModule,
     PharmacyScanFrameComponent,
     RouterLink,
+    SelectModule,
     TranslatePipe,
   ],
   styleUrls: ['./scan-line.scss', './case-supply.page.scss'],
@@ -57,6 +63,33 @@ import { PharmacyScanFrameComponent } from './scan-frame.component';
     >
       @if (error(); as message) {
         <p-message severity="error" [closable]="false">{{ message }}</p-message>
+      }
+
+      @if (notOpened() && canWrite()) {
+        <!-- No record yet: pharmacy opens one before the case, against the store that supplies it. -->
+        <section class="case-supply__form" [attr.aria-label]="'handheld.caseSupply.openTitle' | translate">
+          <h2 class="case-supply__product">{{ 'handheld.caseSupply.openTitle' | translate }}</h2>
+          <label class="case-supply__field" for="case-open-location">
+            {{ 'handheld.caseSupply.location' | translate }} <span aria-hidden="true">*</span>
+            <p-select
+              inputId="case-open-location"
+              [options]="locations()"
+              optionLabel="nameEn"
+              optionValue="id"
+              appendTo="body"
+              fluid
+              [ngModel]="openLocationId()"
+              (ngModelChange)="openLocationId.set($event)"
+            />
+          </label>
+          <label class="case-supply__field" for="case-open-notes">
+            {{ 'common.notes' | translate }}
+            <input pInputText id="case-open-notes" maxlength="1000" [ngModel]="openNotes()" (ngModelChange)="openNotes.set($event)" />
+          </label>
+          <div class="case-supply__actions">
+            <p-button [label]="'handheld.caseSupply.open' | translate" [disabled]="!openLocationId() || busy()" (onClick)="openSupply()" />
+          </div>
+        </section>
       }
 
       @if (supply(); as supply) {
@@ -122,6 +155,54 @@ import { PharmacyScanFrameComponent } from './scan-frame.component';
             </div>
           </section>
         } @else {
+          @if (supply.status === 'Open' && canWrite()) {
+            <!-- Issue to the case: a second trip for the same product and lot adds to its line. -->
+            <section class="case-supply__form" [attr.aria-label]="'handheld.caseSupply.issueTitle' | translate">
+              <h2 class="case-supply__product">{{ 'handheld.caseSupply.issueTitle' | translate }}</h2>
+              <label class="case-supply__field" for="case-issue-product">
+                {{ 'products.title' | translate }} <span aria-hidden="true">*</span>
+                <p-autocomplete
+                  inputId="case-issue-product"
+                  [ngModel]="issueProduct()"
+                  (ngModelChange)="onIssueProduct($event)"
+                  [suggestions]="productSuggestions()"
+                  (completeMethod)="searchProducts($event)"
+                  [forceSelection]="true"
+                  [delay]="250"
+                  optionLabel="brandNameEn"
+                  fluid
+                >
+                  <ng-template let-product #item>
+                    {{ product.brandNameEn }}
+                    <span class="scan-line__meta">{{ product.medicationGenericName }} {{ product.medicationStrength }}</span>
+                  </ng-template>
+                </p-autocomplete>
+              </label>
+              <label class="case-supply__field" for="case-issue-quantity">
+                {{ 'handheld.caseSupply.issueQuantity' | translate }} <span aria-hidden="true">*</span>
+                <p-inputnumber inputId="case-issue-quantity" [ngModel]="issueQuantity()" (ngModelChange)="issueQuantity.set($event)" [min]="0" [maxFractionDigits]="4" inputmode="decimal" fluid />
+              </label>
+              @if (issueLots().length) {
+                <label class="case-supply__field" for="case-issue-lot">
+                  {{ 'handheld.caseSupply.lot' | translate }}
+                  <p-select
+                    inputId="case-issue-lot"
+                    [options]="issueLots()"
+                    optionLabel="lotNumber"
+                    optionValue="stockLotId"
+                    [showClear]="true"
+                    appendTo="body"
+                    fluid
+                    [ngModel]="issueLotId()"
+                    (ngModelChange)="issueLotId.set($event)"
+                  />
+                </label>
+              }
+              <div class="case-supply__actions">
+                <p-button [label]="'handheld.caseSupply.issue' | translate" [disabled]="!canIssue() || busy()" (onClick)="issue()" />
+              </div>
+            </section>
+          }
           <ul class="case-supply__lines">
             @for (line of supply.lines; track line.id) {
               <li>
@@ -192,6 +273,27 @@ export class CaseSupplyPage {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly route = inject(ActivatedRoute);
+  private readonly auth = inject(AuthService);
+  private readonly locationService = inject(LocationService);
+  private readonly productService = inject(ProductService);
+  private readonly permissions = inject(PermissionService);
+
+  private readonly currentUserId = computed(() => this.auth.currentUser()?.userId ?? null);
+  protected readonly canWrite = computed(() => this.permissions.hasPermission('pharmacy:case-supply:write'));
+
+  /** The scanned case has no supply record yet; pharmacy may open one. */
+  protected readonly notOpened = signal(false);
+  private readonly caseId = signal<string | null>(null);
+  protected readonly locations = signal<PharmacyLocation[]>([]);
+  protected readonly openLocationId = signal<string | null>(null);
+  protected readonly openNotes = signal('');
+
+  protected readonly productSuggestions = signal<MedicationProduct[]>([]);
+  protected readonly issueProduct = signal<MedicationProduct | null>(null);
+  protected readonly issueQuantity = signal<number | null>(null);
+  protected readonly issueLots = signal<DispensableLot[]>([]);
+  protected readonly issueLotId = signal<string | null>(null);
+  protected readonly canIssue = computed(() => !!this.issueProduct() && (this.issueQuantity() ?? 0) > 0);
 
   protected readonly supply = signal<CaseSupply | null>(null);
   protected readonly selected = signal<CaseSupplyLine | null>(null);
@@ -232,16 +334,112 @@ export class CaseSupplyPage {
   protected load(surgeryCaseId: string): void {
     this.busy.set(true);
     this.error.set(null);
+    this.notOpened.set(false);
+    this.caseId.set(surgeryCaseId);
 
     this.caseSupplyService.forCase(surgeryCaseId).subscribe({
       next: (supply) => {
         this.supply.set(supply);
         this.busy.set(false);
       },
-      error: (error: { message?: string }) => {
+      error: (error: { message?: string; title?: string }) => {
         this.supply.set(null);
-        this.error.set(error?.message || this.translate.instant('handheld.caseSupply.notFound'));
         this.busy.set(false);
+
+        // A case nobody has supplied yet is not an error to read; it is the next thing to do.
+        if (error?.title === 'CaseSupply.NotFound' && this.canWrite()) {
+          this.notOpened.set(true);
+          this.loadLocations();
+          return;
+        }
+
+        this.error.set(error?.message || this.translate.instant('handheld.caseSupply.notFound'));
+      },
+    });
+  }
+
+  private loadLocations(): void {
+    if (this.locations().length) {
+      return;
+    }
+
+    this.locationService.list({ isActive: true }).subscribe({
+      next: (rows) => this.locations.set(rows),
+      error: () => this.locations.set([]),
+    });
+  }
+
+  protected openSupply(): void {
+    const caseId = this.caseId();
+    const locationId = this.openLocationId();
+
+    if (!caseId || !locationId) {
+      return;
+    }
+
+    this.busy.set(true);
+    this.caseSupplyService.open(caseId, locationId, this.openNotes().trim() || null).subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant('handheld.caseSupply.openedToast'));
+        this.load(caseId);
+      },
+      error: (error: unknown) => {
+        this.busy.set(false);
+        this.error.set(writeErrorMessage(this.translate, error, null));
+      },
+    });
+  }
+
+  protected searchProducts(event: AutoCompleteCompleteEvent): void {
+    this.productService.list({ search: event.query.trim() || null, isActive: true, limit: 20 }).subscribe({
+      next: (rows) => this.productSuggestions.set(rows),
+      error: () => this.productSuggestions.set([]),
+    });
+  }
+
+  /** The lots this store holds of the product, FEFO first, so the issue can name which batch went. */
+  protected onIssueProduct(value: MedicationProduct | string | null): void {
+    const product = typeof value === 'string' ? null : value;
+    this.issueProduct.set(product);
+    this.issueLotId.set(null);
+    this.issueLots.set([]);
+    const supply = this.supply();
+
+    if (!product || !supply) {
+      return;
+    }
+
+    this.queueService.dispensableLots(product.id, supply.pharmacyLocationId).subscribe({
+      next: (lots) => {
+        this.issueLots.set(lots);
+        this.issueLotId.set(lots.find((l) => l.isFefoSuggestion)?.stockLotId ?? null);
+      },
+      error: () => this.issueLots.set([]),
+    });
+  }
+
+  protected issue(): void {
+    const supply = this.supply();
+    const product = this.issueProduct();
+    const quantity = this.issueQuantity();
+
+    if (!supply || !product || !quantity) {
+      return;
+    }
+
+    this.busy.set(true);
+    this.caseSupplyService.issue(supply.id, product.id, quantity, this.issueLotId()).subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant('handheld.caseSupply.issuedToast'));
+        this.issueProduct.set(null);
+        this.issueQuantity.set(null);
+        this.issueLots.set([]);
+        this.issueLotId.set(null);
+        this.load(supply.surgeryCaseId);
+      },
+      error: (error: unknown) => {
+        this.busy.set(false);
+        this.error.set(writeErrorMessage(this.translate, error, null));
       },
     });
   }
@@ -286,7 +484,8 @@ export class CaseSupplyPage {
 
   protected searchStaff(event: AutoCompleteCompleteEvent): void {
     this.queueService.searchStaff(event.query).subscribe({
-      next: (rows: PharmacyStaffMember[]) => this.staff.set(rows),
+      // The witness is someone other than the person counting, so the counter is never offered.
+      next: (rows: PharmacyStaffMember[]) => this.staff.set(rows.filter((r) => r.id !== this.currentUserId())),
       error: () => this.staff.set([]),
     });
   }
@@ -298,8 +497,9 @@ export class CaseSupplyPage {
       return false;
     }
 
-    // Mirrors the server rule rather than guessing at it: a controlled line needs a witness.
-    return !supply.hasControlledLine || this.witness() !== null;
+    // Mirrors the server rule rather than guessing at it: a controlled line needs a witness who is
+    // not the person counting.
+    return !supply.hasControlledLine || (this.witness() !== null && this.witness()?.id !== this.currentUserId());
   }
 
   protected reconcile(): void {
@@ -310,7 +510,9 @@ export class CaseSupplyPage {
     }
 
     this.caseSupplyService
-      .reconcile(supply.id, supply.hasControlledLine ? supply.openedByUserId : null, this.witness()?.id ?? null)
+      // The person counting is the one signed in -- not whoever opened the record. The register
+      // names this person as having performed the count.
+      .reconcile(supply.id, supply.hasControlledLine ? this.currentUserId() : null, this.witness()?.id ?? null)
       .subscribe({
         next: () => {
           this.toastService.success(this.translate.instant('handheld.caseSupply.reconciledToast'));

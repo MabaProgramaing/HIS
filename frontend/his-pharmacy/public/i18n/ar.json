@@ -1668,7 +1668,16 @@
       "givenNotIssued": "{{count}} دواء في سجل التخدير لم يُسلّم لهذه العملية. تحقق من مصدره.",
       "notFound": "لا يوجد سجل تجهيز لهذه العملية.",
       "reconciledToast": "تم الجرد.",
-      "closedToast": "تم إغلاق العملية."
+      "closedToast": "تم إغلاق العملية.",
+      "openTitle": "فتح سجل تزويد للعملية",
+      "location": "المخزن المزوِّد",
+      "open": "فتح",
+      "openedToast": "تم فتح سجل التزويد.",
+      "issueTitle": "صرف لهذه العملية",
+      "issueQuantity": "الكمية",
+      "lot": "التشغيلة",
+      "issue": "صرف",
+      "issuedToast": "تم الصرف للعملية."
     }
   },
   "medicationPicker": {

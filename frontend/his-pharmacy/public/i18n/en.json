@@ -1668,7 +1668,16 @@
       "givenNotIssued": "{{count}} medicine(s) on the anaesthetic chart were never issued to this case. Check where they came from.",
       "notFound": "This case has no supply record.",
       "reconciledToast": "Counted back.",
-      "closedToast": "Case closed."
+      "closedToast": "Case closed.",
+      "openTitle": "Open a case supply record",
+      "location": "Supplying store",
+      "open": "Open",
+      "openedToast": "The case supply record was opened.",
+      "issueTitle": "Issue to this case",
+      "issueQuantity": "Quantity",
+      "lot": "Lot",
+      "issue": "Issue",
+      "issuedToast": "Issued to the case."
     }
   },
   "medicationPicker": {
