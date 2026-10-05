@@ -8093,6 +8093,13 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<Guid?>("DoseUnitItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("DoseValue")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
                     b.Property<string>("EventType")
                         .IsRequired()
                         .HasMaxLength(24)
@@ -8118,6 +8125,9 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<Guid?>("RouteItemId")
+                        .HasColumnType("uuid");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -8134,10 +8144,14 @@ namespace GreenLand.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DoseUnitItemId");
+
                     b.HasIndex("IsDeleted")
                         .HasFilter("\"IsDeleted\" = false");
 
                     b.HasIndex("MedicationDefinitionId");
+
+                    b.HasIndex("RouteItemId");
 
                     b.HasIndex("AnaesthesiaRecordId", "OccurredAt");
 
@@ -49801,9 +49815,19 @@ namespace GreenLand.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("DoseUnitItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GreenLand.Domain.Entities.Emr.MedicationDefinition", null)
                         .WithMany()
                         .HasForeignKey("MedicationDefinitionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("RouteItemId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 

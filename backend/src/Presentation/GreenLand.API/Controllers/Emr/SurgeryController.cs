@@ -163,7 +163,8 @@ public sealed class SurgeryController(ISender sender) : ControllerBase
             new LogAnaesthesiaEventCommand(
                 recordId, request.EventType, request.OccurredAt, request.Description, request.MedicationDefinitionId,
                 request.Dose, request.Route, request.HeartRate, request.SystolicBloodPressure,
-                request.DiastolicBloodPressure, request.OxygenSaturation),
+                request.DiastolicBloodPressure, request.OxygenSaturation,
+                request.DoseValue, request.DoseUnitItemId, request.RouteItemId),
             cancellationToken);
 
         return result.ToActionResult(this);
@@ -232,6 +233,9 @@ public sealed record LogAnaesthesiaEventRequest(
     int? HeartRate,
     int? SystolicBloodPressure,
     int? DiastolicBloodPressure,
-    decimal? OxygenSaturation);
+    decimal? OxygenSaturation,
+    decimal? DoseValue = null,
+    Guid? DoseUnitItemId = null,
+    Guid? RouteItemId = null);
 
 public sealed record CompleteAnaesthesiaRequest(string? RecoveryNotes, int? AldreteScore, string? PostAnaestheticInstructions);

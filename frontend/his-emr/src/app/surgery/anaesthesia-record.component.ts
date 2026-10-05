@@ -148,8 +148,27 @@ import {
               </label>
 
               <gl-input [label]="'emr.s.description' | translate" formControlName="description" />
-              <gl-input [label]="'emr.s.dose' | translate" formControlName="dose" />
-              <gl-input [label]="'emr.s.route' | translate" formControlName="route" />
+              <!-- A drug is coded: the medication, a dose value in a catalog unit, and a catalog route
+                   (structured-data policy §12/§16). Free text only when the catalog has no fit. -->
+              @if (eventForm.controls.eventType.value === 'MedicationGiven') {
+                <his-emr-clinical-lookup [source]="medicationSource" [label]="'emr.s.medication' | translate"
+                  [item]="medicationItem()" (itemChange)="onMedicationPicked($event)" />
+              }
+              <label class="anaesthesia__field" for="anaesthesia-dose-value">
+                {{ 'emr.s.doseValue' | translate }}
+                <p-inputnumber inputId="anaesthesia-dose-value" formControlName="doseValue" [min]="0"
+                  [minFractionDigits]="0" [maxFractionDigits]="4" />
+              </label>
+              <his-emr-clinical-lookup [source]="doseUnitSource" [label]="'emr.s.doseUnit' | translate"
+                [item]="doseUnitItem()" (itemChange)="doseUnitItem.set($event)" />
+              @if (!doseUnitItem()) {
+                <gl-input [label]="'emr.s.doseOtherFreeText' | translate" formControlName="dose" />
+              }
+              <his-emr-clinical-lookup [source]="routeSource" [label]="'emr.s.route' | translate"
+                [item]="routeItem()" (itemChange)="routeItem.set($event)" />
+              @if (!routeItem()) {
+                <gl-input [label]="'emr.s.routeOtherNotInCatalog' | translate" formControlName="route" />
+              }
 
               <label class="anaesthesia__field" for="anaesthesia-hr">
                 {{ 'emr.s.heartRate' | translate }}
@@ -169,7 +188,7 @@ import {
               </label>
 
               <div class="anaesthesia__form-actions">
-                <gl-button [loading]="acting()" [disabled]="eventForm.invalid" (pressed)="logEvent()">{{ 'emr.s.logEvent' | translate }}</gl-button>
+                <gl-button [loading]="acting()" [disabled]="eventForm.invalid || !doseComplete()" (pressed)="logEvent()">{{ 'emr.s.logEvent' | translate }}</gl-button>
               </div>
             </form>
 
@@ -227,6 +246,12 @@ export class AnaesthesiaRecordComponent {
   protected readonly airwaySource: ClinicalLookupSource = { kind: 'catalog', catalog: 'airway-assessment' };
   protected readonly asaItem = signal<ClinicalLookupItem | null>(null);
   protected readonly airwayItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly medicationSource: ClinicalLookupSource = { kind: 'medications' };
+  protected readonly doseUnitSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'dose-unit' };
+  protected readonly routeSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'route' };
+  protected readonly medicationItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly doseUnitItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly routeItem = signal<ClinicalLookupItem | null>(null);
 
   protected readonly assessmentForm = this.formBuilder.nonNullable.group({
     anaesthesiaType: ['General' as AnaesthesiaType, Validators.required],
@@ -239,6 +264,7 @@ export class AnaesthesiaRecordComponent {
   protected readonly eventForm = this.formBuilder.nonNullable.group({
     eventType: ['Observation' as AnaesthesiaEventType, Validators.required],
     description: ['', Validators.required],
+    doseValue: [null as number | null],
     dose: [''],
     route: [''],
     heartRate: [null as number | null],
@@ -341,14 +367,28 @@ export class AnaesthesiaRecordComponent {
     });
   }
 
+  /** A coded dose needs both halves; the backend refuses a value without a unit and vice versa. */
+  protected doseComplete(): boolean {
+    return (this.eventForm.controls.doseValue.value === null) === (this.doseUnitItem() === null);
+  }
+
+  protected onMedicationPicked(item: ClinicalLookupItem | null): void {
+    this.medicationItem.set(item);
+    // The timeline reads by description; a picked drug names itself unless the user already wrote one.
+    if (item && !this.eventForm.controls.description.value.trim()) {
+      this.eventForm.controls.description.setValue(item.nameEn);
+    }
+  }
+
   protected logEvent(): void {
     const existing = this.record();
 
-    if (!existing || this.eventForm.invalid) {
+    if (!existing || this.eventForm.invalid || !this.doseComplete()) {
       return;
     }
 
     const value = this.eventForm.getRawValue();
+    const isDrug = value.eventType === 'MedicationGiven';
     this.acting.set(true);
 
     this.surgeryService
@@ -356,9 +396,12 @@ export class AnaesthesiaRecordComponent {
         eventType: value.eventType,
         occurredAt: new Date().toISOString(),
         description: value.description,
-        medicationDefinitionId: null,
-        dose: value.dose || null,
-        route: value.route || null,
+        medicationDefinitionId: isDrug ? (this.medicationItem()?.id ?? null) : null,
+        doseValue: this.doseUnitItem() ? value.doseValue : null,
+        doseUnitItemId: this.doseUnitItem()?.id ?? null,
+        dose: this.doseUnitItem() ? null : value.dose || null,
+        routeItemId: this.routeItem()?.id ?? null,
+        route: this.routeItem() ? null : value.route || null,
         heartRate: value.heartRate,
         systolicBloodPressure: value.systolicBloodPressure,
         diastolicBloodPressure: value.diastolicBloodPressure,
@@ -370,6 +413,7 @@ export class AnaesthesiaRecordComponent {
           this.eventForm.reset({
             eventType: value.eventType,
             description: '',
+            doseValue: null,
             dose: '',
             route: '',
             heartRate: null,
@@ -377,6 +421,9 @@ export class AnaesthesiaRecordComponent {
             diastolicBloodPressure: null,
             oxygenSaturation: null,
           });
+          this.medicationItem.set(null);
+          this.doseUnitItem.set(null);
+          this.routeItem.set(null);
           this.load();
         },
         error: () => {

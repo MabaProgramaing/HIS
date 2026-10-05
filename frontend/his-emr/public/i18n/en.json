@@ -2331,7 +2331,8 @@
       "referralsHint": "A referral hands this patient's care to another specialty or facility — it stays open until it is answered.",
       "declineReferralHeading": "Decline referral — {{specialty}}",
       "cancelReferralHeading": "Cancel referral — {{specialty}}",
-      "completeReferralHeading": "Complete referral — {{specialty}}"
+      "completeReferralHeading": "Complete referral — {{specialty}}",
+      "routeOtherNotInCatalog": "Route (other — not in catalog)"
     },
     "tab": {
       "accessLog": "Access Log",

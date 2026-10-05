@@ -2331,7 +2331,8 @@
       "referralsHint": "الإحالة تنقل رعاية هذا المريض إلى تخصص أو منشأة أخرى — وتبقى مفتوحة حتى يُرَدّ عليها.",
       "declineReferralHeading": "رفض الإحالة — {{specialty}}",
       "cancelReferralHeading": "إلغاء الإحالة — {{specialty}}",
-      "completeReferralHeading": "إكمال الإحالة — {{specialty}}"
+      "completeReferralHeading": "إكمال الإحالة — {{specialty}}",
+      "routeOtherNotInCatalog": "الطريق (آخر — غير موجود في الدليل)"
     },
     "tab": {
       "accessLog": "سجل الوصول",
