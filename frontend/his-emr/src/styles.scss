@@ -328,8 +328,15 @@ form[class*='-tab__inline-form'],
   align-items: start;
 
   @media (max-width: 900px) {
-    grid-template-columns: 1fr;
+    // minmax(0, ...) -- a plain 1fr track grows to its min-content, which the structure picker's
+    // longest option label pushes to ~700px, scrolling the whole page sideways on a phone.
+    grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.anatomical-map-tab__field .p-select {
+  width: 100%;
+  min-width: 0;
 }
 
 .anatomical-map-tab__view-toggle {
@@ -1330,6 +1337,7 @@ form[class*='-tab__inline-form'],
 
 .gl-section__header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--gl-space-3);
@@ -1378,9 +1386,14 @@ form[class*='-tab__inline-form'],
 
 .gl-section__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--gl-space-2);
   flex-shrink: 0;
+  // When the header wraps on a narrow screen the actions take their own line; cap them there so their
+  // own filters and day controls wrap instead of widening the page.
+  max-width: 100%;
+  min-width: 0;
 }
 
 .gl-section__body {

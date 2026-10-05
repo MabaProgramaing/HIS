@@ -54,6 +54,26 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · start an instance by hand | DECISION | See *Decisions* #5 |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
 
+## 2026-10-05 (twenty-eighth pass) — work completed
+
+Focus moved to EMR (`/emr`).
+
+- **Workflow #118–#123:** all deployed, and post-deploy CI is green on main. The last run was
+  run 395 on `3577346d`.
+- **EMR audit.** Headless Chromium crawled all 35 EMR routes and all 42 patient-chart tabs. EN and
+  AR were each checked at 1366px and 390px.
+  - No HTTP errors, no runtime errors, no raw translation keys.
+  - The only failure was layout.
+- **Five chart tabs scrolled sideways on a phone:** timeline, anatomical map, clinical notes,
+  intake/output and MAR.
+  - **Section actions.** `gl-section__actions` never shrank, so the filter and day-control rows
+    in the section header pushed the page to 411–585px wide. The header now wraps, and the actions
+    are capped at the section width so their own rows wrap.
+  - **Anatomical map.** The single-column phone grid used `1fr`, whose minimum is the
+    structure picker's longest option label, about 705px. It is now `minmax(0, 1fr)` with a fluid
+    select.
+  - Re-crawled: all five fit at 390px, and 1366px is unchanged.
+
 ## 2026-10-05 (twenty-seventh pass) — work completed
 
 - **Workflow notifications can be opened from the notification bell.** The shell bell, shared by
