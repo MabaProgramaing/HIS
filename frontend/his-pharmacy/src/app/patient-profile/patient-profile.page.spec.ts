@@ -108,6 +108,8 @@ type PageInternals = {
   clearFilters: () => void;
   loadMore: () => void;
   loadError: () => boolean;
+  breakGlassRequired: () => boolean;
+  load: () => void;
   completeness: () => MedicationProfileCompleteness | null;
   changes: () => MedicationChangesSinceAdmission | null;
   provenanceLabel: (p: Provenance) => string;
@@ -247,5 +249,19 @@ describe('PatientProfilePage', () => {
     service.profile.mockReturnValue(throwError(() => new Error('down')));
     const page = create();
     expect(page.loadError()).toBe(true);
+  });
+
+  it('asks for a break-glass reason instead of a retry when the server requires one, then reads again', () => {
+    service.profile.mockReturnValue(
+      throwError(() => ({ status: 403, title: 'Pharmacy.BreakGlassRequired', detail: 'This patient has no pharmacy order.' })),
+    );
+    const page = create();
+    expect(page.breakGlassRequired()).toBe(true);
+    expect(page.loadError()).toBe(false);
+
+    service.profile.mockReturnValue(of(profile([event('e1', 'order', '2026-06-10T07:00:00Z')])));
+    page.load();
+    expect(page.breakGlassRequired()).toBe(false);
+    expect(page.entries().map((e) => e.id)).toEqual(['e1']);
   });
 });

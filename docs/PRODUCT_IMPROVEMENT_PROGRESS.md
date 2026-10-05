@@ -37,6 +37,7 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Pharmacy · controlled-drug destruction chain | DONE (server-verified) | Collect → move to destruction store → destroy with a second witness, on Controlled Custody |
 | Pharmacy · authorization withdraw / return | VERIFIED | Requester withdraws own undecided request; a reviewer (not the requester) returns a submitted one for information; reason required |
 | Pharmacy · order handling (map medication, priority, location) | VERIFIED | Unmapped orders could never be verified; now mapped explicitly by a pharmacist |
+| Pharmacy · break-glass on the medication profile | VERIFIED | Patients with no pharmacy order were unopenable; now a coded + narrative reason opens a time-boxed, reviewed access |
 | Pharmacy · LASA group retire | VERIFIED | Confirmed retire ends advisories from today; record kept and frozen |
 | Pharmacy · formulary decision amend | VERIFIED | Review date, minute reference and rationale corrected in place; status/dates stay versioned |
 | Pharmacy · shortage edit | VERIFIED | Severity, reason, expected resolution, source and guidance editable on the board |
@@ -45,6 +46,24 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · reassign a task | VERIFIED | Task detail: pick a colleague + mandatory reason; audited (`TaskReassigned`) and the new assignee is notified |
 | Workflow · templates, start instance by hand | NOT STARTED | See *Backlog* |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
+
+## 2026-10-05 (fifteenth pass) — work completed
+
+- **Deploys/CI:** #111 merged (9e4a9d52). The whole-suite dispatch on b5848bb1 (run 359) had passed
+  build, Domain, API, Inventory, standing guards and migration drift, and was still in the
+  whole-suite step after 26 minutes when #111 landed and cancelled it; a fresh whole-suite dispatch
+  is run on main after the post-deploy CI.
+- **A patient with no pharmacy order could not be opened at all (broken flow).** The medication
+  profile is gated by break-glass (spec §47): the server answers `403 Pharmacy.BreakGlassRequired`
+  until the pharmacist records why. Nothing in the UI opened a break-glass access
+  (`openBreakGlass` had no caller), so the page showed its generic "could not load" with a Retry
+  that could never succeed. The profile now recognises that answer and shows a break-glass form:
+  coded reason from the existing `reason-break-glass` master list (added to the pharmacy lookup
+  allow-list) plus the pharmacist's own words (domain-required narrative, min 10 chars); on success
+  the profile loads. Server: a coded reason must now belong to the break-glass catalog
+  (`BreakGlass.InvalidReason`), test `ACodedReason_HasToBeABreakGlassReason`. Unit tests for the
+  page branch and the form. Verified in Chromium on a new patient: form instead of the error, button
+  disabled until a reason, profile opened, access on the review list with words and coded reason.
 
 ## 2026-10-05 (fourteenth pass) — work completed
 
@@ -339,7 +358,7 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 EMR: none of the audited API-only items remain (the New Visit `ngSubmit` note was assessed as no change needed).
 
 Pharmacy (service method or endpoint with no UI): authorization create / emergency override (raised from the order queue, not from this list); substitution acknowledgements and interchange; routing rule create/edit and
-reroute; break-glass; case-supply open/issue; label print logging;
+reroute; case-supply open/issue; label print logging;
 cold-chain
 handoffs; replenishment recalculate; controlled-drug owner assignment, authorization grant and the
 CDS allergy clarification; clean-room work areas; compounding destroy

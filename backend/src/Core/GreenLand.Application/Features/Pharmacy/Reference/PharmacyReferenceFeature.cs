@@ -75,6 +75,7 @@ public static class PharmacyLookupCatalogs
         "antimicrobial-indication",
         "controlled-destruction-method",
         "reason-after-hours-access",
+        "reason-break-glass",
         "reason-antimicrobial-stop",
         "identification-type",
         "patient-relationship",

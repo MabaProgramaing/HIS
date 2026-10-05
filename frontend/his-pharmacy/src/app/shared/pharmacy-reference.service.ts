@@ -47,7 +47,8 @@ export type PharmacyLookupCatalog =
   | 'reason-antimicrobial-stop'
   | 'reason-reconciliation-change'
   | 'identification-type'
-  | 'patient-relationship';
+  | 'patient-relationship'
+  | 'reason-break-glass';
 
 /** An Inventory unit of measure, for the quantities a compounding formula is written in. */
 export interface PharmacyUnitOfMeasure {

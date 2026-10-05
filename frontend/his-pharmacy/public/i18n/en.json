@@ -1536,6 +1536,15 @@
       "ageDays": "{{days}} day(s) old",
       "noTimestamp": "no date recorded",
       "doseCount": "{{doses}} dose(s) given, from {{rows}} chart row(s)"
+    },
+    "breakGlass": {
+      "title": "This patient has no pharmacy order",
+      "explanation": "Opening their medication profile is break-glass access: it is recorded with your reason, open for a limited time, and reviewed afterwards. Say why you need it.",
+      "reasonCode": "Reason category",
+      "reason": "Why you need this profile",
+      "reasonHint": "In your own words, at least {{min}} characters — this is what the reviewer reads.",
+      "open": "Open with break-glass",
+      "error": "Break-glass access could not be recorded."
     }
   },
   "reports": {
