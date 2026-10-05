@@ -231,6 +231,8 @@ internal static class AppointmentProjection
                     latest.Kind.ToString(), latest.Channel.ToString(), latest.Status.ToString(), latest.AttemptedAt, latest.Detail);
             });
 
+        var billing = await BillingStatusesAsync(dbContext, ids, cancellationToken);
+
         // Ordered in memory: DateTimeOffset ORDER BY does not translate on every provider.
         return
         [
@@ -242,7 +244,39 @@ internal static class AppointmentProjection
                 r.Appointment.ReasonItemId, r.Appointment.Reason, r.Appointment.Notes,
                 r.Appointment.Status.ToString(), r.Appointment.QueueNumber, r.Appointment.CheckedInAt,
                 r.Appointment.EncounterId, r.Appointment.CancellationReason,
-                lastReminder.GetValueOrDefault(r.Appointment.Id))),
+                lastReminder.GetValueOrDefault(r.Appointment.Id),
+                billing.GetValueOrDefault(r.Appointment.Id))),
         ];
+    }
+
+    /// <summary>
+    /// Where each appointment's charges stand: <c>Unbilled</c> while any is pending, <c>Due</c> once all are
+    /// invoiced but something is unpaid, <c>Paid</c> when every invoice is settled. No charges, no status.
+    /// </summary>
+    private static async Task<Dictionary<Guid, string>> BillingStatusesAsync(
+        IApplicationDbContext dbContext, List<Guid> appointmentIds, CancellationToken cancellationToken)
+    {
+        if (appointmentIds.Count == 0)
+            return [];
+
+        var charges = await dbContext.PatientCharges.AsNoTracking()
+            .Where(c => c.AppointmentId != null && appointmentIds.Contains(c.AppointmentId.Value)
+                && c.Status != Domain.Entities.Billing.PatientChargeStatus.Voided)
+            .GroupJoin(dbContext.SalesInvoices.AsNoTracking(), c => c.SalesInvoiceId, i => i.Id, (c, i) => new { c, i })
+            .SelectMany(x => x.i.DefaultIfEmpty(), (x, i) => new
+            {
+                AppointmentId = x.c.AppointmentId!.Value,
+                x.c.Status,
+                Amount = i == null ? 0m : i.Amount,
+                Paid = i == null ? 0m : i.AmountPaid + i.AmountCredited,
+            })
+            .ToListAsync(cancellationToken);
+
+        return charges
+            .GroupBy(c => c.AppointmentId)
+            .ToDictionary(g => g.Key, g =>
+                g.Any(c => c.Status == Domain.Entities.Billing.PatientChargeStatus.Pending) ? "Unbilled"
+                : g.Any(c => c.Paid < c.Amount) ? "Due"
+                : "Paid");
     }
 }

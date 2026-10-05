@@ -45,6 +45,7 @@ export type ChartTab =
   | 'corrections'
   | 'followUps'
   | 'appointments'
+  | 'billing'
   | 'handovers'
   | 'discharge'
   | 'triage'
@@ -121,6 +122,11 @@ export const CHART_GROUPS: ChartGroup[] = [
         key: 'appointments',
         label: 'Appointments',
         permission: 'emr:appointments:read',
+      },
+      {
+        key: 'billing',
+        label: 'Billing',
+        permission: 'billing:patient-charges:read',
       },
     ],
   },

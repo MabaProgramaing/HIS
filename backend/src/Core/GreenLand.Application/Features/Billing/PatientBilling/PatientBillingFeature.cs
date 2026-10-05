@@ -260,6 +260,13 @@ public static class VisitCharges
         "There is no open fiscal period for today. Open one in Billing → Fiscal years before invoicing.");
 }
 
+public static class PatientInvoices
+{
+    /// <summary>Posted and not yet settled: what a payment can be taken against and what counts as owed.</summary>
+    public static bool IsPayable(SalesInvoiceStatus status) =>
+        status is SalesInvoiceStatus.Posted or SalesInvoiceStatus.PartiallyPaid;
+}
+
 // --- handlers: price list -------------------------------------------------------------------------
 
 public sealed class ListBillableServicesQueryHandler(IApplicationDbContext dbContext)
@@ -460,7 +467,7 @@ public sealed class GetPatientBillingQueryHandler(IApplicationDbContext dbContex
             .Select(i => new PatientInvoiceDto(i.Id, i.Number, i.InvoiceDate, i.Status.ToString(), i.Amount, i.AmountPaid, i.Balance, i.CurrencyCode))
             .ToList();
 
-        var live = invoices.Where(i => i.Status == SalesInvoiceStatus.Posted).ToList();
+        var live = invoices.Where(i => PatientInvoices.IsPayable(i.Status)).ToList();
 
         return Result.Success(new PatientBillingDto(
             request.PatientId,
@@ -647,7 +654,7 @@ public sealed class RecordPatientPaymentCommandHandler(IApplicationDbContext dbC
         if (invoice is null || invoice.PatientId != request.PatientId)
             return Result.Failure<Guid>(Error.NotFound("PatientBilling.InvoiceNotFound", "That invoice is not one of this patient's."));
 
-        if (invoice.Invoice.Status != SalesInvoiceStatus.Posted)
+        if (!PatientInvoices.IsPayable(invoice.Invoice.Status))
             return Result.Failure<Guid>(Error.Conflict("PatientBilling.InvoiceNotPosted", "Only a posted invoice can be paid. Post the draft first."));
 
         if (request.Amount > invoice.Invoice.Balance)

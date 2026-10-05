@@ -61,6 +61,10 @@ export const appRoutes: Route[] = [
         path: 'appointments/book',
         loadComponent: () => import('./appointments/book-appointment.page').then((m) => m.BookAppointmentPage),
       },
+      {
+        path: 'service-prices',
+        loadComponent: () => import('./patient-billing/service-prices.page').then((m) => m.ServicePricesPage),
+      },
       { path: 'queue', loadComponent: () => import('./queue/clinic-queue.page').then((m) => m.ClinicQueuePage) },
       { path: 'queue-display', loadComponent: () => import('./queue/queue-display.page').then((m) => m.QueueDisplayPage) },
       {

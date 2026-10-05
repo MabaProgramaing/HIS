@@ -160,7 +160,24 @@ public class PatientBillingTests : IDisposable
             .Handle(new CompleteAppointmentCommand(appointment.Id, visitId), CancellationToken.None);
         Assert.True(completed.IsSuccess, completed.IsFailure ? completed.FirstError.Message : null);
 
-        Assert.Equal(appointment.Id, Assert.Single((await Billing()).Charges).AppointmentId);
+        var charge = Assert.Single((await Billing()).Charges);
+        Assert.Equal(appointment.Id, charge.AppointmentId);
+
+        // The day board shows where the appointment's money stands.
+        var day = new DateOnly(2026, 10, 5);
+        async Task<string?> BoardStatus() =>
+            Assert.Single((await new GreenLand.Application.Features.Emr.Appointments.Queries.ListAppointmentsQueryHandler(_fixture.DbContext)
+                .Handle(new GreenLand.Application.Features.Emr.Appointments.Queries.ListAppointmentsQuery(day, day), CancellationToken.None)).Value)
+                .BillingStatus;
+
+        Assert.Equal("Unbilled", await BoardStatus());
+        var invoiced = await Invoice([charge.Id]);
+        Assert.Equal("Due", await BoardStatus());
+
+        await new RecordPatientPaymentCommandHandler(_fixture.DbContext, _clock, _sender)
+            .Handle(new RecordPatientPaymentCommand(_patientId, invoiced.Value.InvoiceId, 100m, _cashAccountId), CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+        Assert.Equal("Paid", await BoardStatus());
     }
 
     [Fact]
@@ -196,6 +213,23 @@ public class PatientBillingTests : IDisposable
         Assert.True(paid.IsSuccess, paid.IsFailure ? paid.FirstError.Message : null);
         _fixture.DbContext.ChangeTracker.Clear();
 
+        Assert.Equal(0m, (await Billing()).OutstandingBalance);
+    }
+
+    [Fact]
+    public async Task APartlyPaidInvoice_StaysOwed_AndTakesTheRestLater()
+    {
+        await OpenVisit(_orthoId);
+        var invoiced = await Invoice([(await Billing()).Charges.Single().Id]);
+        var pay = new RecordPatientPaymentCommandHandler(_fixture.DbContext, _clock, _sender);
+
+        Assert.True((await pay.Handle(new RecordPatientPaymentCommand(_patientId, invoiced.Value.InvoiceId, 40m, _cashAccountId), CancellationToken.None)).IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+        Assert.Equal(60m, (await Billing()).OutstandingBalance);
+
+        var rest = await pay.Handle(new RecordPatientPaymentCommand(_patientId, invoiced.Value.InvoiceId, 60m, _cashAccountId), CancellationToken.None);
+        Assert.True(rest.IsSuccess, rest.IsFailure ? rest.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
         Assert.Equal(0m, (await Billing()).OutstandingBalance);
     }
 
