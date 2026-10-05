@@ -27,6 +27,10 @@ public sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         builder.HasOne<CustomerGroup>().WithMany().HasForeignKey(c => c.CustomerGroupId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(c => c.Code).IsUnique();
+
+        // One billing account per patient.
+        builder.HasIndex(c => c.PatientId).IsUnique().HasFilter("\"PatientId\" IS NOT NULL");
+        builder.HasOne<GreenLand.Domain.Entities.Emr.Patient>().WithMany().HasForeignKey(c => c.PatientId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(c => c.CustomerGroupId);
     }
 }

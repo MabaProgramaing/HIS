@@ -915,6 +915,10 @@ public interface IApplicationDbContext
 
     DbSet<ClinicQueueEntry> ClinicQueueEntries { get; }
 
+    DbSet<BillableService> BillableServices { get; }
+
+    DbSet<PatientCharge> PatientCharges { get; }
+
     DbSet<DischargeSummary> DischargeSummaries { get; }
 
     DbSet<TriageAssessment> TriageAssessments { get; }

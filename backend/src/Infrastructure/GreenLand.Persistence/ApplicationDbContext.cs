@@ -911,6 +911,10 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<ClinicQueueEntry> ClinicQueueEntries => Set<ClinicQueueEntry>();
 
+    public DbSet<BillableService> BillableServices => Set<BillableService>();
+
+    public DbSet<PatientCharge> PatientCharges => Set<PatientCharge>();
+
     public DbSet<DischargeSummary> DischargeSummaries => Set<DischargeSummary>();
 
     public DbSet<TriageAssessment> TriageAssessments => Set<TriageAssessment>();
