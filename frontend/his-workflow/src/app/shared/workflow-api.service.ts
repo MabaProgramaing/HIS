@@ -13,6 +13,9 @@ import {
   WorkflowTaskStatus,
   WorkflowTaskType,
   WorkflowTimelineEntry,
+  CreateWorkflowTemplateRequest,
+  WorkflowTemplateDetail,
+  WorkflowTemplateSummary,
 } from './workflow.models';
 
 /** One thin gateway per platform area, all under /workflow on the shared API client. */
@@ -189,5 +192,26 @@ export class WorkflowApiService {
 
   setNotificationPreference(category: string, emailEnabled: boolean): Observable<void> {
     return this.api.put<void>('/workflow/notifications/preferences', { category, emailEnabled });
+  }
+
+  // Notification templates: versioned subject/body per code, channel and locale.
+  listTemplates(): Observable<WorkflowTemplateSummary[]> {
+    return this.api.get<WorkflowTemplateSummary[]>('/workflow/templates');
+  }
+
+  getTemplate(id: string): Observable<WorkflowTemplateDetail> {
+    return this.api.get<WorkflowTemplateDetail>(`/workflow/templates/${id}`);
+  }
+
+  createTemplate(request: CreateWorkflowTemplateRequest): Observable<{ id: string }> {
+    return this.api.post<{ id: string }>('/workflow/templates', request);
+  }
+
+  updateTemplateDraft(id: string, subject: string, body: string, allowedVariablesCsv: string): Observable<string> {
+    return this.api.put<string>(`/workflow/templates/${id}/draft`, { subject, body, allowedVariablesCsv });
+  }
+
+  publishTemplate(id: string): Observable<number> {
+    return this.api.post<number>(`/workflow/templates/${id}/publish`, {});
   }
 }

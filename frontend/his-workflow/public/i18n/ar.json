@@ -6,7 +6,8 @@
     "instances": "مسارات العمل الجارية",
     "definitions": "تعريفات مسارات العمل",
     "groupMyWork": "عملي",
-    "groupAdministration": "الإدارة"
+    "groupAdministration": "الإدارة",
+    "templates": "قوالب الإشعارات"
   },
   "common": {
     "previous": "السابق",
@@ -350,5 +351,64 @@
     "preferenceSaved": "تم حفظ التفضيل.",
     "preferenceSaveFailed": "تعذّر حفظ التفضيل.",
     "loadFailed": "تعذّر تحميل الإشعارات."
+  },
+  "templates": {
+    "list": {
+      "title": "قوالب الإشعارات",
+      "hint": "خطوة الإشعار التي تحدد رمز قالب تعرض النسخة المنشورة داخل التطبيق بلغة المستلم، وتعود إلى الإنجليزية عند عدم توفرها. أنشئ قالبًا لكل رمز ولغة.",
+      "newTemplate": "قالب جديد",
+      "close": "إغلاق",
+      "createDraft": "إنشاء مسودة",
+      "published": "المنشور",
+      "latest": "الأحدث",
+      "notPublished": "غير منشور",
+      "empty": "لا توجد قوالب بعد.",
+      "loadFailed": "تعذّر تحميل القوالب.",
+      "created": "أُنشئ القالب كمسودة.",
+      "createFailed": "تعذّر إنشاء القالب."
+    },
+    "fields": {
+      "code": "الرمز",
+      "channel": "القناة",
+      "locale": "اللغة",
+      "description": "الوصف (اختياري)",
+      "subject": "العنوان",
+      "body": "النص",
+      "variables": "المتغيرات المسموح بها",
+      "variablesHint": "مفاتيح السياق مفصولة بفواصل. تُستبدل المتغيرات المعلنة فقط، وأي عنصر نائب آخر يُرسل كما هو. استخدمها في النص بالشكل"
+    },
+    "channel": {
+      "InApp": "داخل التطبيق",
+      "Email": "البريد الإلكتروني"
+    },
+    "locale": {
+      "en": "الإنجليزية",
+      "ar": "العربية"
+    },
+    "status": {
+      "Draft": "مسودة",
+      "Published": "منشور",
+      "Deprecated": "متقادم"
+    },
+    "versionLabel": "الإصدار {{version}}",
+    "detail": {
+      "back": "→ كل القوالب",
+      "editDraft": "تعديل المسودة، الإصدار {{version}}",
+      "newVersion": "إصدار جديد، الإصدار {{version}}",
+      "saveDraft": "حفظ المسودة",
+      "publish": "نشر",
+      "saveBeforePublish": "احفظ المسودة قبل النشر.",
+      "undeclared": "غير معلنة، وستُرسل كما هي: {{names}}",
+      "versions": "الإصدارات",
+      "version": "الإصدار",
+      "publishedAt": "تاريخ النشر",
+      "createdAt": "تاريخ الإنشاء",
+      "loadIntoEditor": "تحميل في المحرر",
+      "loadFailed": "تعذّر تحميل القالب.",
+      "draftSaved": "حُفظت المسودة.",
+      "saveFailed": "تعذّر حفظ المسودة.",
+      "published": "نُشر الإصدار {{version}}.",
+      "publishFailed": "تعذّر النشر."
+    }
   }
 }

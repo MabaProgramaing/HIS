@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { ModuleNavComponent, ModuleNavItem } from '@greenland/his-shared';
+import { ModuleNavComponent, ModuleNavItem, PermissionService } from '@greenland/his-shared';
 import { TranslateService } from '@ngx-translate/core';
 
 interface NavEntry {
@@ -7,6 +7,8 @@ interface NavEntry {
   icon: string;
   routerLink: string;
   groupKey?: string;
+  /** Hidden unless the user holds this permission (the page's API would refuse them anyway). */
+  permission?: string;
 }
 
 @Component({
@@ -16,6 +18,7 @@ interface NavEntry {
 })
 export class WorkflowNavComponent {
   private readonly translate = inject(TranslateService);
+  private readonly permissionService = inject(PermissionService);
 
   private readonly entries: NavEntry[] = [
     { key: 'nav.myInbox', icon: 'pi-inbox', routerLink: '/inbox', groupKey: 'nav.groupMyWork' },
@@ -24,13 +27,16 @@ export class WorkflowNavComponent {
 
     { key: 'nav.instances', icon: 'pi-sitemap', routerLink: '/instances', groupKey: 'nav.groupAdministration' },
     { key: 'nav.definitions', icon: 'pi-file-edit', routerLink: '/definitions' },
+    { key: 'nav.templates', icon: 'pi-envelope', routerLink: '/templates', permission: 'workflow:templates:manage' },
   ];
 
   protected readonly items = computed<ModuleNavItem[]>(() => {
     // Read inside the computed so switching language re-resolves every label.
     this.translate.currentLang();
 
-    return this.entries.map((entry) => ({
+    return this.entries
+      .filter((entry) => !entry.permission || this.permissionService.hasPermission(entry.permission))
+      .map((entry) => ({
       label: this.translate.instant(entry.key),
       icon: entry.icon,
       routerLink: entry.routerLink,

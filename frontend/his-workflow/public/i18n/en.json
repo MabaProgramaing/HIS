@@ -6,7 +6,8 @@
     "instances": "Instances",
     "definitions": "Definitions",
     "groupMyWork": "My Work",
-    "groupAdministration": "Administration"
+    "groupAdministration": "Administration",
+    "templates": "Notification templates"
   },
   "common": {
     "previous": "Previous",
@@ -350,5 +351,64 @@
     "preferenceSaved": "Preference saved.",
     "preferenceSaveFailed": "Failed to save the preference.",
     "loadFailed": "Failed to load notifications."
+  },
+  "templates": {
+    "list": {
+      "title": "Notification Templates",
+      "hint": "A notification step that names a template code renders the published in-app version in the recipient’s language, falling back to English. Create one template per code and language.",
+      "newTemplate": "New template",
+      "close": "Close",
+      "createDraft": "Create draft",
+      "published": "Published",
+      "latest": "Latest",
+      "notPublished": "Not published",
+      "empty": "No templates yet.",
+      "loadFailed": "Could not load templates.",
+      "created": "Template created as a draft.",
+      "createFailed": "Could not create the template."
+    },
+    "fields": {
+      "code": "Code",
+      "channel": "Channel",
+      "locale": "Language",
+      "description": "Description (optional)",
+      "subject": "Subject",
+      "body": "Body",
+      "variables": "Allowed variables",
+      "variablesHint": "Comma-separated context keys. Only declared variables are substituted; any other placeholder is sent literally. Use in the text as"
+    },
+    "channel": {
+      "InApp": "In-app",
+      "Email": "Email"
+    },
+    "locale": {
+      "en": "English",
+      "ar": "Arabic"
+    },
+    "status": {
+      "Draft": "Draft",
+      "Published": "Published",
+      "Deprecated": "Deprecated"
+    },
+    "versionLabel": "v{{version}}",
+    "detail": {
+      "back": "← All templates",
+      "editDraft": "Edit draft v{{version}}",
+      "newVersion": "New version v{{version}}",
+      "saveDraft": "Save draft",
+      "publish": "Publish",
+      "saveBeforePublish": "Save the draft before publishing.",
+      "undeclared": "Not declared, will be sent literally: {{names}}",
+      "versions": "Versions",
+      "version": "Version",
+      "publishedAt": "Published",
+      "createdAt": "Created",
+      "loadIntoEditor": "Load into editor",
+      "loadFailed": "Could not load the template.",
+      "draftSaved": "Draft saved.",
+      "saveFailed": "Could not save the draft.",
+      "published": "Version {{version}} published.",
+      "publishFailed": "Could not publish."
+    }
   }
 }
