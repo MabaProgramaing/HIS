@@ -258,7 +258,7 @@ import { HighAlertService } from './high-alert.service';
             </label>
             <label class="high-alert__field" for="lasa-name-ar">
               <span>{{ 'highAlert.nameAr' | translate }}</span>
-              <input id="lasa-name-ar" pInputText dir="rtl" maxlength="200" [ngModel]="nameAr()" (ngModelChange)="nameAr.set($event)" />
+              <input id="lasa-name-ar" pInputText class="gl-rtl-field" maxlength="200" [ngModel]="nameAr()" (ngModelChange)="nameAr.set($event)" />
             </label>
             <label class="high-alert__field" for="lasa-from">
               <span>{{ 'highAlert.effectiveFrom' | translate }} <span aria-hidden="true">*</span></span>

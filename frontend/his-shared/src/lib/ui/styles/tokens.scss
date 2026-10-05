@@ -337,3 +337,10 @@
   direction: rtl;
   text-align: right;
 }
+
+// The app font on <body>, not only inside the shell layout. Overlays PrimeNG appends to <body> --
+// confirmation dialogs, toasts, body-appended dropdowns -- inherit from here and otherwise fell
+// back to the browser's serif default in every app that did not set it itself.
+body {
+  font-family: var(--gl-font-family);
+}

@@ -57,8 +57,13 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
   `RetiringAGroup_StopsItsAdvisories_KeepsTheRecord_AndFreezesIt` (LASA suite 12/12). Verified in
   Chromium: confirmation shown, API reported inactive with today's end date, card shows *Retired*
   and no edit/approve actions; no errors.
-- **Seen, not fixed:** the shared `ConfirmDialogService` dialog renders in the browser's default
-  serif font instead of the app font (visible on every pharmacy confirmation). Added to the backlog.
+- **Overlays rendered in Times New Roman (all apps but inventory).** The app font was applied only
+  inside the shell layout and per-component; `<body>` itself had the browser default, so everything
+  PrimeNG appends to `<body>` -- every `ConfirmDialogService` confirmation, toasts, body-appended
+  dropdowns -- fell back to serif in EMR, pharmacy, workflow, billing, HR and lab. One rule in the
+  shared `tokens.scss` (`body { font-family: var(--gl-font-family) }`) fixes it everywhere; verified
+  in Chromium (body and dialog now resolve to Raleway), all 9 apps build. Also switched the LASA
+  Arabic-name input from a hard-coded `dir="rtl"` to the shared `.gl-rtl-field` class.
 
 ## 2026-10-05 (thirteenth pass) — work completed
 
@@ -340,8 +345,6 @@ handoffs; replenishment recalculate; controlled-drug owner assignment, authoriza
 CDS allergy clarification; clean-room work areas; compounding destroy
 and nutrition limits; alternative edit; devices (whole controller); kit templates; fulfilment
 policy; oral-equivalent link.
-
-Shared UI: the `ConfirmDialogService` dialog uses the browser's default serif font, not the app font.
 
 Workflow: start an instance by hand; workflow templates (create / draft / publish)
 have no UI at all.
