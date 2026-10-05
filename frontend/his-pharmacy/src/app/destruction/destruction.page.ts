@@ -160,7 +160,7 @@ import { DestructionService } from './destruction.service';
       >
         <div class="destruction__dialog">
           <label class="destruction__field" for="destruction-location">
-            {{ 'destruction.location' | translate }} <span aria-hidden="true">*</span>
+            <span>{{ 'destruction.location' | translate }} <span aria-hidden="true">*</span></span>
             <p-select
               inputId="destruction-location"
               [ngModel]="newLocationId()"
@@ -175,7 +175,7 @@ import { DestructionService } from './destruction.service';
           </label>
 
           <label class="destruction__field" for="destruction-method">
-            {{ 'destruction.method' | translate }} <span aria-hidden="true">*</span>
+            <span>{{ 'destruction.method' | translate }} <span aria-hidden="true">*</span></span>
             <p-select
               inputId="destruction-method"
               [ngModel]="newMethod()"
@@ -281,7 +281,7 @@ import { DestructionService } from './destruction.service';
                 <h2>{{ 'destruction.addLine' | translate }}</h2>
                 <div class="destruction__add-grid">
                   <label class="destruction__field" for="destruction-product">
-                    {{ 'products.medication' | translate }} <span aria-hidden="true">*</span>
+                    <span>{{ 'products.medication' | translate }} <span aria-hidden="true">*</span></span>
                     <p-autocomplete
                       inputId="destruction-product"
                       [ngModel]="lineProduct()"
@@ -297,7 +297,7 @@ import { DestructionService } from './destruction.service';
                   </label>
 
                   <label class="destruction__field" for="destruction-quantity">
-                    {{ 'destruction.quantity' | translate }} <span aria-hidden="true">*</span>
+                    <span>{{ 'destruction.quantity' | translate }} <span aria-hidden="true">*</span></span>
                     <p-inputnumber
                       inputId="destruction-quantity"
                       [ngModel]="lineQuantity()"
@@ -309,7 +309,7 @@ import { DestructionService } from './destruction.service';
                   </label>
 
                   <label class="destruction__field" for="destruction-reason">
-                    {{ 'destruction.reason' | translate }} <span aria-hidden="true">*</span>
+                    <span>{{ 'destruction.reason' | translate }} <span aria-hidden="true">*</span></span>
                     <p-select
                       inputId="destruction-reason"
                       [ngModel]="lineReason()"

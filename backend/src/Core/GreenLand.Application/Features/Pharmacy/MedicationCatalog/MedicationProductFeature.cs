@@ -208,10 +208,16 @@ public sealed class ListMedicationProductsQueryHandler(IApplicationDbContext dbC
                 || dbContext.MedicationConcepts.Any(c => c.Id == p.MedicationConceptId && c.GenericNameEn.ToLower().Contains(term)));
         }
 
-        var rows = await MedicationProductProjection.Project(dbContext, products)
+        // Ordered and limited on the entity, before the projection: EF cannot translate an OrderBy over the
+        // positional DTO (see Project), and doing it there made every product list and search a 500.
+        var page = products
             .OrderByDescending(p => p.IsPreferred).ThenBy(p => p.BrandNameEn)
-            .Take(Math.Clamp(request.Limit, 1, 500))
-            .ToListAsync(cancellationToken);
+            .Take(Math.Clamp(request.Limit, 1, 500));
+
+        // The joins in Project do not promise to keep the page's order, so it is restored in memory.
+        var rows = (await MedicationProductProjection.Project(dbContext, page).ToListAsync(cancellationToken))
+            .OrderByDescending(p => p.IsPreferred).ThenBy(p => p.BrandNameEn, StringComparer.Ordinal)
+            .ToList();
 
         rows = await MedicationProductProjection.WithFacilityPreferencesAsync(dbContext, rows, cancellationToken);
 

@@ -2390,6 +2390,17 @@
     "kinds": {
       "RegisterExport": "Register export",
       "PatientHistoryView": "Patient history opened"
+    },
+    "collectForDestruction": "Collect for destruction",
+    "collectionWitnessHint": "Who watched it leave the shelf.",
+    "destructionWitnessHint": "Someone other than the collector, the collection witness and yourself — the server refuses anyone else.",
+    "destructionStoreReference": "Destruction store reference",
+    "notes": "Notes",
+    "actionFailed": "The step could not be recorded. Nothing was changed.",
+    "done": {
+      "collect": "Collected for destruction and taken off the shelf.",
+      "hold": "Moved to the destruction store.",
+      "destroy": "Destruction recorded."
     }
   },
   "routing": {

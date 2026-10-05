@@ -33,10 +33,37 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | EMR · Newborn → baby's chart link | VERIFIED | Each newborn on a recorded delivery links to (or opens) the baby's own chart |
 | EMR · Vital signs / assessments edit | DECISION NEEDED | See *Decisions* |
 | AI assistant (general CRUD agent) | DECISION NEEDED | See *Decisions* |
-| Pharmacy · unwired mutations | NOT STARTED | See *Backlog* |
+| Pharmacy · product list / search 500 | FIXED | Every product picker failed (EF could not translate an OrderBy over the DTO) |
+| Pharmacy · controlled-drug destruction chain | DONE (server-verified) | Collect → move to destruction store → destroy with a second witness, on Controlled Custody |
+| Pharmacy · other unwired mutations | NOT STARTED | See *Backlog* |
 | Workflow · reassign a task | VERIFIED | Task detail: pick a colleague + mandatory reason; audited (`TaskReassigned`) and the new assignee is notified |
 | Workflow · templates, start instance by hand | NOT STARTED | See *Backlog* |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
+
+## 2026-10-05 (ninth pass) — work completed
+
+- **Deploy of #105:** production deploy and CI green.
+- **Pharmacy product list was a 500 (bug).** `ListMedicationProductsQueryHandler` ordered by a
+  property of the projected `MedicationProductDto` -- the file's own comment warns that EF cannot see
+  through that positional record -- so `GET pharmacy/products` threw on every call, with or without a
+  search. Every product autocomplete in pharmacy (destruction lines, substitution, formulary...)
+  therefore found nothing. Ordered and limited on the entity before the projection now, order
+  restored in memory. Regression test `MedicationProductListTests` fails on the old code with the
+  same `InvalidOperationException` and passes now.
+- **Controlled-drug destruction had no UI.** Destruction batches are for *non*-controlled stock;
+  controlled drugs use the HIS-090 custody chain, whose collect / hold / destroy commands had no
+  caller, so a controlled drug could not be destroyed through the application at all. The
+  Controlled Custody page's Destructions tab now has *Collect for destruction* (location, product,
+  quantity, coded reason from `reason-pharmacy-waste`, collection witness, notes) and per-row
+  *Move to the store* / *Destroy with a second witness* (independent witness, coded method,
+  certificate reference), all behind `pharmacy:controlled:destroy`; the server keeps the
+  authorization matrix and witness-independence rules. Unit tests cover the required-field gating
+  and the destroy call. **Verified up to the server:** in the browser the dialog loads real
+  locations, reasons and staff, product search works, and the collect request passed authorization
+  and validation, refused only because the local database holds no stock to quarantine (message
+  shown in the dialog). The full happy path needs seeded controlled stock and is covered by the
+  existing server tests (`ControlledCustodyTests`) rather than an end-to-end run.
+- Required-field asterisks on the destruction and custody dialogs no longer wrap onto their own line.
 
 ## 2026-10-05 (eighth pass) — work completed
 
@@ -215,7 +242,7 @@ return / cancel; substitution acknowledgements and interchange; routing rule cre
 reroute; break-glass; shortage edit; LASA group edit; case-supply open/issue; label print logging;
 queue resolve medication / assign location / set priority; formulary decision amend; cold-chain
 handoffs; replenishment recalculate; controlled-drug owner assignment, authorization grant and the
-collect→hold→destroy flow; CDS allergy clarification; clean-room work areas; compounding destroy
+CDS allergy clarification; clean-room work areas; compounding destroy
 and nutrition limits; alternative edit; devices (whole controller); kit templates; fulfilment
 policy; oral-equivalent link.
 
