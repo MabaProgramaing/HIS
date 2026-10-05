@@ -13,6 +13,7 @@ import { MedicationOrder } from '../../medication-orders/medication-order.models
 import { MedicationOrderService } from '../../medication-orders/medication-order.service';
 import { FhirExportService, FhirResourceType } from '../../interoperability/fhir-export.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 /**
  * Surfaces the read-only FHIR R4 export endpoints (spec §74/§75). Only the five mapped
@@ -21,7 +22,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 @Component({
   selector: 'his-emr-fhir-export-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, ButtonComponent, SlicePipe, TableModule, SectionCardComponent],
+  imports: [EmrEnumPipe, TranslatePipe, ButtonComponent, SlicePipe, TableModule, SectionCardComponent],
   template: `
     <div class="fhir-export-tab">
       <his-emr-section [heading]="'emr.s.patientRecord' | translate">
@@ -42,7 +43,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
           <ng-template #body let-encounter>
             <tr>
               <td>{{ encounter.startedAt | slice: 0 : 10 }}</td>
-              <td>{{ encounter.encounterType }}</td>
+              <td>{{ encounter.encounterType | emrEnum }}</td>
               <td>{{ encounter.reason }}</td>
               <td>
                 <gl-button variant="ghost" (pressed)="exportResource('Encounter', encounter.id, encounter.reason)">{{ 'emr.s.exportFhir' | translate }}</gl-button>
@@ -84,8 +85,8 @@ import { SectionCardComponent } from '../../shared/section-card.component';
           <ng-template #body let-allergy>
             <tr>
               <td>{{ allergy.allergen }}</td>
-              <td>{{ allergy.severity }}</td>
-              <td>{{ allergy.status }}</td>
+              <td>{{ allergy.severity | emrEnum }}</td>
+              <td>{{ allergy.status | emrEnum }}</td>
               <td>
                 <gl-button variant="ghost" (pressed)="exportResource('AllergyIntolerance', allergy.id, allergy.allergen)">{{ 'emr.s.exportFhir' | translate }}</gl-button>
               </td>
@@ -106,7 +107,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
             <tr>
               <td>{{ medication.medicationName }}</td>
               <td>{{ medication.dose }}, {{ medication.frequency }}</td>
-              <td>{{ medication.status }}</td>
+              <td>{{ medication.status | emrEnum }}</td>
               <td>
                 <gl-button variant="ghost" (pressed)="exportResource('MedicationRequest', medication.id, medication.medicationName)">{{ 'emr.s.exportFhir' | translate }}</gl-button>
               </td>

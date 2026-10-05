@@ -10,6 +10,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FollowUp } from '../../follow-ups/follow-up.service';
 import { PatientChartEncounter } from '../patient-chart-context.models';
 import { formatDay } from './profile-format';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 /**
  * Profile card: the encounter the patient is in now -- visit type, department, facility and the
@@ -18,7 +19,7 @@ import { formatDay } from './profile-format';
 @Component({
   selector: 'his-emr-encounter-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe],
+  imports: [EmrEnumPipe, TranslatePipe],
   template: `
     <section class="pf-card">
       <header class="pf-card__head">
@@ -39,7 +40,7 @@ import { formatDay } from './profile-format';
               <i class="pi pi-sync" aria-hidden="true"></i
               >{{ 'emr.s.ongoing' | translate }}
             } @else {
-              {{ e.status }}
+              {{ e.status | emrEnum }}
             }
           </span>
         }
@@ -61,7 +62,7 @@ import { formatDay } from './profile-format';
         <dl class="enc-facts">
           <div>
             <dt>{{ 'emr.s.visitType' | translate }}</dt>
-            <dd>{{ e.encounterType }}</dd>
+            <dd>{{ e.encounterType | emrEnum }}</dd>
           </div>
           <div>
             <dt>{{ 'emr.s.department' | translate }}</dt>

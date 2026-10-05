@@ -31,6 +31,7 @@ import { EncounterService } from '../../encounters/encounter.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 /**
  * v1 dynamic form renderer only understands the simple scalar field types (spec §24's control
@@ -55,7 +56,7 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
 @Component({
   selector: 'his-emr-clinical-notes-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrEnumPipe, TranslatePipe, 
     ReactiveFormsModule,
     FormsModule,
     ButtonComponent,
@@ -90,7 +91,7 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
             <ng-template #body let-note>
               <tr class="gl-row--warning">
                 <td class="clinical-notes-tab__name">{{ note.title }}</td>
-                <td>{{ note.noteType }}</td>
+                <td>{{ note.noteType | emrEnum }}</td>
                 <td>{{ note.author }}</td>
                 <td>{{ note.authoredAt | slice: 0 : 16 }}</td>
                 <td><his-emr-status-badge [value]="note.status" /></td>
@@ -150,7 +151,7 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
             <ng-template #body let-note>
               <tr [class.gl-row--inactive]="note.status === 'EnteredInError'">
                 <td>{{ note.authoredAt | slice: 0 : 16 }}</td>
-                <td>{{ note.noteType }}</td>
+                <td>{{ note.noteType | emrEnum }}</td>
                 <td class="clinical-notes-tab__name">{{ note.title }}</td>
                 <td>{{ note.author }}</td>
                 <td class="clinical-notes-tab__meta">{{ encounterLabel(note.encounterId) }}</td>
@@ -193,8 +194,10 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
                   inputId="clinical-notes-tab-note-type"
                   formControlName="noteType"
                   [options]="noteTypeOptions"
-                  (onChange)="onNoteTypeChange($event.value)"
-                />
+                  (onChange)="onNoteTypeChange($event.value)">
+                  <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                  <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+                </p-select>
               </label>
 
               <label class="clinical-notes-tab__field" for="clinical-notes-tab-template">
@@ -355,7 +358,7 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
             <ul class="clinical-notes-tab__amendments">
               @for (amendment of note.amendments; track amendment.id) {
                 <li>
-                  <strong>{{ amendment.amendmentType }}</strong> ({{ amendment.amendedAt | slice: 0 : 16 }}): {{ amendment.amendedText }}
+                  <strong>{{ amendment.amendmentType | emrEnum }}</strong> ({{ amendment.amendedAt | slice: 0 : 16 }}): {{ amendment.amendedText }}
                   <em>— {{ amendment.reason }}</em>
                 </li>
               }
@@ -391,7 +394,10 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
             <form class="clinical-notes-tab__inline-form" [formGroup]="amendForm" (ngSubmit)="submitAmend(note.id)">
               <label class="clinical-notes-tab__field" for="clinical-notes-tab-amendment-type">
                 {{ 'emr.s.amendmentType' | translate }}
-                <p-select inputId="clinical-notes-tab-amendment-type" formControlName="amendmentType" [options]="amendmentTypeOptions" />
+                <p-select inputId="clinical-notes-tab-amendment-type" formControlName="amendmentType" [options]="amendmentTypeOptions">
+                  <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                  <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+                </p-select>
               </label>
               <gl-input [label]="'emr.s.amendedText' | translate" formControlName="amendedText" />
               <gl-input [label]="'emr.s.reason' | translate" formControlName="reason" />

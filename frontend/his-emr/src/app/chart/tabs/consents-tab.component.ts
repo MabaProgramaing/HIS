@@ -11,11 +11,12 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 @Component({
   selector: 'his-emr-consents-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [EmrEnumPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="consents-tab">
       <his-emr-section [heading]="'emr.s.consentsInForce' | translate" [count]="loading() ? null : activeConsents().length">
@@ -35,7 +36,10 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 
           <label class="consents-tab__field" for="consents-tab-given-by">
             {{ 'emr.s.givenBy2' | translate }}
-            <p-select inputId="consents-tab-given-by" formControlName="givenBy" [options]="givenByOptions" />
+            <p-select inputId="consents-tab-given-by" formControlName="givenBy" [options]="givenByOptions">
+              <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+              <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+            </p-select>
           </label>
 
           @if (form.value.givenBy === 'Guardian') {
@@ -76,7 +80,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
               <tr>
                 <td class="consents-tab__name">{{ consent.consentTypeName }}</td>
                 <td class="consents-tab__code">v{{ consent.version }}</td>
-                <td>{{ consent.givenBy }}{{ consent.guardianName ? ' — ' + consent.guardianName : '' }}</td>
+                <td>{{ consent.givenBy | emrEnum }}{{ consent.guardianName ? ' — ' + consent.guardianName : '' }}</td>
                 <td>{{ consent.witnessName ?? '—' }}</td>
                 <td>{{ consent.consentedAt | slice: 0 : 16 }}</td>
                 <td><his-emr-status-badge [value]="consent.status" /></td>
@@ -107,7 +111,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
               <tr class="gl-row--inactive">
                 <td>{{ consent.consentTypeName }}</td>
                 <td class="consents-tab__code">v{{ consent.version }}</td>
-                <td>{{ consent.givenBy }}</td>
+                <td>{{ consent.givenBy | emrEnum }}</td>
                 <td>{{ consent.consentedAt | slice: 0 : 16 }}</td>
                 <td><his-emr-status-badge [value]="consent.status" /></td>
               </tr>

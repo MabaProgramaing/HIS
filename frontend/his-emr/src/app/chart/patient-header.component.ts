@@ -24,6 +24,7 @@ import {
   PatientChartContext,
 } from './patient-chart-context.models';
 import { formatDay, initialsOf } from './profile/profile-format';
+import { EmrEnumPipe } from '../shared/enum-label';
 
 /**
  * The patient card (Figma "Patient-Profile"): pinned to the top of every chart screen so the
@@ -37,7 +38,7 @@ import { formatDay, initialsOf } from './profile/profile-format';
 @Component({
   selector: 'his-emr-patient-header',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [EmrEnumPipe, 
     TranslatePipe,
     RouterLink,
     FormsModule,
@@ -100,7 +101,7 @@ import { formatDay, initialsOf } from './profile/profile-format';
             @if (p.confidentialityLevel !== 'Normal') {
               <span class="pcard__pill pcard__pill--danger"
                 ><i class="pi pi-lock" aria-hidden="true"></i
-                >{{ p.confidentialityLevel }}</span
+                >{{ p.confidentialityLevel | emrEnum }}</span
               >
             }
           </div>
@@ -264,7 +265,7 @@ import { formatDay, initialsOf } from './profile/profile-format';
         <div class="pcard-break-glass">
           <p class="pcard-break-glass__warning">
             This chart is classified
-            <strong>{{ p.confidentialityLevel }}</strong
+            <strong>{{ p.confidentialityLevel | emrEnum }}</strong
             >. Emergency access is recorded against your user account and
             reviewed.
           </p>

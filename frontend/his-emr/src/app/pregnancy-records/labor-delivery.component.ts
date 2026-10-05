@@ -35,6 +35,7 @@ import {
   PERINEUM_OPTIONS,
 } from './pregnancy-record.models';
 import { PregnancyRecordService } from './pregnancy-record.service';
+import { EmrEnumPipe } from '../shared/enum-label';
 
 const WIDTH = 760;
 const PAD = 46;
@@ -53,7 +54,7 @@ const HEIGHT = 356;
 @Component({
   selector: 'his-emr-labor-delivery',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrEnumPipe, TranslatePipe, 
     DatePipe,
     FormsModule,
     RouterLink,
@@ -346,7 +347,7 @@ const HEIGHT = 356;
               <tr>
                 <td>{{ newborn.birthOrder }}</td>
                 <td>{{ newborn.sex }}</td>
-                <td>{{ newborn.outcome }}</td>
+                <td>{{ newborn.outcome | emrEnum }}</td>
                 <td>{{ newborn.birthWeightGrams !== null ? newborn.birthWeightGrams + ' g' : '—' }}</td>
                 <td>{{ newborn.apgarAt1Minute ?? '—' }} / {{ newborn.apgarAt5Minutes ?? '—' }} / {{ newborn.apgarAt10Minutes ?? '—' }}</td>
                 <td>{{ newborn.resuscitationRequired ? ('emr.s.yes' | translate) : ('emr.s.no' | translate) }}</td>

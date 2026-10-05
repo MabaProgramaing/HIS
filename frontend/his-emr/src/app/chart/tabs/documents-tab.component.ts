@@ -19,11 +19,12 @@ import { EncounterService } from '../../encounters/encounter.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 @Component({
   selector: 'his-emr-documents-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, FileUploadModule, FormsModule, SlicePipe, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [EmrEnumPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, FileUploadModule, FormsModule, SlicePipe, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="documents-tab">
       <his-emr-section [heading]="'emr.s.patientDocuments' | translate" [count]="loading() ? null : filteredDocuments().length">
@@ -62,12 +63,18 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 
           <label class="documents-tab__field" for="documents-tab-type">
             {{ 'emr.s.documentType' | translate }}
-            <p-select inputId="documents-tab-type" formControlName="documentType" [options]="documentTypeOptions" />
+            <p-select inputId="documents-tab-type" formControlName="documentType" [options]="documentTypeOptions">
+              <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+              <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+            </p-select>
           </label>
 
           <label class="documents-tab__field" for="documents-tab-confidentiality">
             {{ 'emr.s.confidentiality' | translate }}
-            <p-select inputId="documents-tab-confidentiality" formControlName="confidentialityLevel" [options]="confidentialityOptions" />
+            <p-select inputId="documents-tab-confidentiality" formControlName="confidentialityLevel" [options]="confidentialityOptions">
+              <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+              <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+            </p-select>
           </label>
 
           @if (encounters().length > 0) {
@@ -116,12 +123,12 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             </ng-template>
             <ng-template #body let-document>
               <tr>
-                <td class="documents-tab__name">{{ document.documentType }}</td>
+                <td class="documents-tab__name">{{ document.documentType | emrEnum }}</td>
                 <td>{{ document.fileName }}</td>
                 <td>{{ document.description ?? '—' }}</td>
                 <td>{{ document.sourceFacility ?? ('emr.s.inHouse' | translate) }}</td>
                 <td>{{ document.uploadedAt | slice: 0 : 10 }}</td>
-                <td>{{ document.confidentialityLevel }}</td>
+                <td>{{ document.confidentialityLevel | emrEnum }}</td>
                 <td><his-emr-status-badge [value]="document.verificationStatus" /></td>
                 <td class="documents-tab__actions-col">
                   <gl-button variant="secondary" (pressed)="download(document)">{{ 'emr.s.download' | translate }}</gl-button>

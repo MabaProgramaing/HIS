@@ -11,6 +11,7 @@ import { RecordCorrectionRequest, RecordCorrectionService } from '../../record-c
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 /** The kinds of record a correction can be raised against — the ones that get signed. */
 const TARGET_TYPES = [
@@ -36,7 +37,7 @@ const TARGET_TYPES = [
 @Component({
   selector: 'his-emr-corrections-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrEnumPipe, TranslatePipe, 
     ReactiveFormsModule,
     DatePipe,
     ButtonComponent,
@@ -61,7 +62,10 @@ const TARGET_TYPES = [
           <form class="corrections-tab__inline-form" [formGroup]="form" (ngSubmit)="submit()">
             <label class="corrections-tab__field" for="corrections-tab-type">
               {{ 'emr.s.kindOfRecord' | translate }}
-              <p-select inputId="corrections-tab-type" formControlName="targetEntityType" [options]="targetTypes" />
+              <p-select inputId="corrections-tab-type" formControlName="targetEntityType" [options]="targetTypes">
+                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+              </p-select>
             </label>
 
             <gl-input [label]="'emr.s.whichRecordId' | translate" formControlName="targetEntityId" />

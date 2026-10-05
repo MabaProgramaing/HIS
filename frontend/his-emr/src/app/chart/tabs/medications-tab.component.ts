@@ -24,6 +24,7 @@ import { EncounterService } from '../../encounters/encounter.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 /**
  * Screens 10 and 11 -- the medication list and prescribing. What the patient is on right now is
@@ -39,7 +40,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-medications-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrEnumPipe, TranslatePipe, 
     InputTextModule,
     ReactiveFormsModule,
     ButtonComponent,
@@ -175,7 +176,10 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 
               <label class="medications-tab__field" for="medications-tab-route">
                 {{ 'emr.s.route' | translate }}
-                <p-select inputId="medications-tab-route" formControlName="route" [options]="routeOptions" />
+                <p-select inputId="medications-tab-route" formControlName="route" [options]="routeOptions">
+                  <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                  <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+                </p-select>
               </label>
 
               <his-emr-clinical-lookup
@@ -201,7 +205,10 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 
               <label class="medications-tab__field" for="medications-tab-source">
                 {{ 'emr.s.setting' | translate }}
-                <p-select inputId="medications-tab-source" formControlName="source" [options]="sourceOptions" />
+                <p-select inputId="medications-tab-source" formControlName="source" [options]="sourceOptions">
+                  <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                  <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+                </p-select>
               </label>
 
               <his-emr-clinical-lookup
@@ -249,9 +256,9 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <td class="medications-tab__name">{{ medication.medicationName }}</td>
                 <td>{{ medication.strength || '—' }}</td>
                 <td>{{ medication.dose }}</td>
-                <td>{{ medication.route }}</td>
+                <td>{{ medication.route | emrEnum }}</td>
                 <td>{{ medication.frequency }}</td>
-                <td>{{ medication.source }}</td>
+                <td>{{ medication.source | emrEnum }}</td>
                 <td>{{ medication.startDate | slice: 0 : 10 }}</td>
                 <td>{{ medication.endDate ? (medication.endDate | slice: 0 : 10) : '—' }}</td>
                 <td>{{ medication.prescriberName || '—' }}</td>
@@ -306,7 +313,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
               <tr class="gl-row--warning">
                 <td class="medications-tab__name">{{ medication.medicationName }}</td>
                 <td>{{ medication.dose }}</td>
-                <td>{{ medication.route }}</td>
+                <td>{{ medication.route | emrEnum }}</td>
                 <td>{{ medication.frequency }}</td>
                 <td><his-emr-status-badge [value]="medication.status" /></td>
                 <td class="medications-tab__actions-col">
@@ -348,7 +355,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <tr class="gl-row--inactive">
                   <td>{{ medication.medicationName }}</td>
                   <td>{{ medication.dose }}</td>
-                  <td>{{ medication.route }}</td>
+                  <td>{{ medication.route | emrEnum }}</td>
                   <td>{{ medication.frequency }}</td>
                   <td>{{ medication.startDate | slice: 0 : 10 }}</td>
                   <td>{{ medication.endDate ? (medication.endDate | slice: 0 : 10) : '—' }}</td>
@@ -369,7 +376,10 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           <form class="medications-tab__inline-form" [formGroup]="advanceForm" (ngSubmit)="submitAdvance(medication.id)">
             <label class="medications-tab__field" for="medications-tab-target-status">
               {{ 'emr.s.targetStatus' | translate }}
-              <p-select inputId="medications-tab-target-status" formControlName="targetStatus" [options]="forwardStatusOptions" />
+              <p-select inputId="medications-tab-target-status" formControlName="targetStatus" [options]="forwardStatusOptions">
+                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+              </p-select>
             </label>
             <gl-button [loading]="transitioning()" (pressed)="submitAdvance(medication.id)">{{ 'emr.s.submit' | translate }}</gl-button>
             <gl-button variant="secondary" (pressed)="advancingOrder.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>

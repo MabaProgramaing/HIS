@@ -15,11 +15,12 @@ import { ClinicalLookupComponent } from '../../clinical-reference/clinical-looku
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 @Component({
   selector: 'his-emr-wound-assessments-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, InputNumberModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
+  imports: [EmrEnumPipe, TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, InputNumberModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
   template: `
     <div class="wound-assessments-tab">
       <his-emr-section [heading]="'emr.s.woundAssessments' | translate" [count]="loading() ? null : assessments().length">
@@ -37,7 +38,10 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 
           <label class="wound-assessments-tab__field" for="wound-tab-laterality">
             {{ 'emr.s.laterality' | translate }}
-            <p-select inputId="wound-tab-laterality" formControlName="laterality" [options]="lateralityOptions" />
+            <p-select inputId="wound-tab-laterality" formControlName="laterality" [options]="lateralityOptions">
+              <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+              <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+            </p-select>
           </label>
 
           <his-emr-clinical-lookup [source]="woundTypeSource" [label]="'emr.s.woundType' | translate" [required]="true"
@@ -118,7 +122,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             <ng-template #body let-assessment>
               <tr>
                 <td>{{ assessment.assessedAt | slice: 0 : 10 }}</td>
-                <td class="wound-assessments-tab__name">{{ assessment.location }} ({{ assessment.laterality }})</td>
+                <td class="wound-assessments-tab__name">{{ assessment.location }} ({{ assessment.laterality | emrEnum }})</td>
                 <td>{{ assessment.woundType }}</td>
                 <td>{{ assessment.stage ?? '—' }}</td>
                 <td class="gl-numeric">

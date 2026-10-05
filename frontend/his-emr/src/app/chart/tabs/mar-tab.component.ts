@@ -19,6 +19,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 import { WristbandCheckComponent } from '../../shared/wristband-check.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 interface MarRow {
   key: string;
@@ -51,7 +52,7 @@ function localTime(value: string): string {
 @Component({
   selector: 'his-emr-mar-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrEnumPipe, TranslatePipe, 
     InputTextModule,
     ReactiveFormsModule,
     FormsModule,
@@ -256,7 +257,10 @@ function localTime(value: string): string {
             <form class="mar-tab__inline-form" [formGroup]="notGivenForm" (ngSubmit)="submitNotGiven(administration.id)">
               <label class="mar-tab__field" for="mar-tab-not-given-status">
                 {{ 'emr.s.outcome' | translate }}
-                <p-select inputId="mar-tab-not-given-status" formControlName="status" [options]="notGivenStatusOptions" />
+                <p-select inputId="mar-tab-not-given-status" formControlName="status" [options]="notGivenStatusOptions">
+                  <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                  <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+                </p-select>
               </label>
               <his-emr-clinical-lookup
                 [source]="reasonSource"

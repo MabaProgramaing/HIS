@@ -11,6 +11,7 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 /**
  * Screen 51 -- this patient's clinical alerts. Critical alerts are separated from informational
@@ -21,7 +22,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-alerts-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrEnumPipe, TranslatePipe, 
     ButtonComponent,
     TableModule,
     SlicePipe,
@@ -53,7 +54,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                     <span class="alerts-tab__meta">{{ alert.recommendation }}</span>
                   }
                 </td>
-                <td>{{ alert.alertType }}</td>
+                <td>{{ alert.alertType | emrEnum }}</td>
                 <td>{{ alert.createdAt | slice: 0 : 16 }}</td>
                 <td class="alerts-tab__actions-col">
                   @if (canWrite()) {
@@ -96,7 +97,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                     <span class="alerts-tab__meta">{{ alert.recommendation }}</span>
                   }
                 </td>
-                <td>{{ alert.alertType }}</td>
+                <td>{{ alert.alertType | emrEnum }}</td>
                 <td>{{ alert.createdAt | slice: 0 : 16 }}</td>
                 <td class="alerts-tab__actions-col">
                   @if (canWrite()) {

@@ -12,11 +12,12 @@ import { LaborDeliveryComponent } from '../../pregnancy-records/labor-delivery.c
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 @Component({
   selector: 'his-emr-pregnancy-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, InputNumberModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent, LaborDeliveryComponent],
+  imports: [EmrEnumPipe, TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, InputNumberModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent, LaborDeliveryComponent],
   template: `
     <div class="pregnancy-tab">
       <his-emr-section [heading]="'emr.s.currentPregnancy' | translate" [count]="loading() ? null : activeRecords().length">
@@ -125,7 +126,10 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           <form class="pregnancy-tab__inline-form" [formGroup]="concludeForm" (ngSubmit)="submitConclude(record.id)">
             <label class="pregnancy-tab__field" for="pregnancy-tab-conclude-status">
               {{ 'emr.s.status' | translate }}
-              <p-select inputId="pregnancy-tab-conclude-status" formControlName="status" [options]="concludeStatusOptions" />
+              <p-select inputId="pregnancy-tab-conclude-status" formControlName="status" [options]="concludeStatusOptions">
+                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+              </p-select>
             </label>
 
             <label class="pregnancy-tab__field">

@@ -22,6 +22,7 @@ import { StatusBadgeComponent } from '../shared/status-badge.component';
 import { EmptyStateComponent } from '../shared/empty-state.component';
 import { OrderSetService } from './order-set.service';
 import { OrderSet } from './order-set.models';
+import { EmrEnumPipe } from '../shared/enum-label';
 
 /**
  * Order-set administration (spec §23). A published set is immutable: clinicians have ordered from
@@ -31,7 +32,7 @@ import { OrderSet } from './order-set.models';
 @Component({
   selector: 'his-emr-order-sets-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrEnumPipe, TranslatePipe, 
     ReactiveFormsModule,
     AppShellLayoutComponent,
     ButtonComponent,
@@ -174,7 +175,7 @@ import { OrderSet } from './order-set.models';
                 <ng-template #body let-item>
                   <tr>
                     <td class="order-sets__name">{{ item.orderableName }}</td>
-                    <td>{{ item.orderType }}</td>
+                    <td>{{ item.orderType | emrEnum }}</td>
                     <td><his-emr-status-badge [value]="item.defaultPriority" kind="severity" /></td>
                     <td>{{ item.defaultInstructions ?? '—' }}</td>
                     <td>{{ item.selectedByDefault ? ('emr.s.yes' | translate) : ('emr.s.no' | translate) }}</td>
@@ -192,7 +193,10 @@ import { OrderSet } from './order-set.models';
               <form [formGroup]="itemForm" (ngSubmit)="addItem(set)">
                 <label class="order-sets__field" for="order-sets-type">
                   {{ 'emr.s.orderType2' | translate }}
-                  <p-select inputId="order-sets-type" formControlName="orderType" [options]="orderTypeOptions" />
+                  <p-select inputId="order-sets-type" formControlName="orderType" [options]="orderTypeOptions">
+                    <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                    <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+                  </p-select>
                 </label>
 
                 @if (orderableSource(); as source) {
@@ -209,7 +213,10 @@ import { OrderSet } from './order-set.models';
 
                 <label class="order-sets__field" for="order-sets-priority">
                   {{ 'emr.s.priority' | translate }}
-                  <p-select inputId="order-sets-priority" formControlName="defaultPriority" [options]="priorityOptions" />
+                  <p-select inputId="order-sets-priority" formControlName="defaultPriority" [options]="priorityOptions">
+                    <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                    <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+                  </p-select>
                 </label>
 
                 <gl-input [label]="'emr.s.defaultInstructions' | translate" formControlName="defaultInstructions" />

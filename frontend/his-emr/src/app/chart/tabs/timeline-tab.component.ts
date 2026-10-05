@@ -10,6 +10,7 @@ import { TIMELINE_CATEGORIES, timelineCategoryFor } from '../../timeline/timelin
 import { TimelineService } from '../../timeline/timeline.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 /**
  * Screen 05 -- one chronological record of everything that has happened to this patient. The raw
@@ -23,7 +24,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-timeline-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrEnumPipe, TranslatePipe, 
     ButtonComponent,
     DatePipe,
     FormsModule,
@@ -70,7 +71,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 @if (expanded() === event.id) {
                   <div class="timeline-tab__detail">
                     <dl class="timeline-tab__detail-list">
-                      <div><dt>{{ 'emr.s.event' | translate }}</dt><dd>{{ event.eventType }}</dd></div>
+                      <div><dt>{{ 'emr.s.event' | translate }}</dt><dd>{{ event.eventType | emrEnum }}</dd></div>
                       <div><dt>{{ 'emr.s.recordedAgainst' | translate }}</dt><dd>{{ event.sourceEntityType }}</dd></div>
                       @if (event.facility) {
                         <div><dt>{{ 'emr.s.facility' | translate }}</dt><dd>{{ event.facility }}</dd></div>

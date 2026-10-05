@@ -27,6 +27,7 @@ import {
   ImportResult,
 } from './decision-support.service';
 import { CsvSection, csvToPayloadSection, downloadFile, exportToCsv } from './knowledge-base-file.util';
+import { EmrEnumPipe } from '../shared/enum-label';
 
 const SEVERITIES: AlertSeverity[] = ['Info', 'Warning', 'Critical'];
 const CSV_SECTION_LABEL_KEYS: Record<CsvSection, string> = {
@@ -47,7 +48,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
 @Component({
   selector: 'his-emr-decision-support-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrEnumPipe, TranslatePipe, 
     ReactiveFormsModule,
     AppShellLayoutComponent,
     ButtonComponent,
@@ -228,7 +229,10 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
 
               <label class="decision-support__field" for="ds-interaction-severity">
                 {{ 'emr.s.severity' | translate }}
-                <p-select inputId="ds-interaction-severity" formControlName="severity" [options]="severities" />
+                <p-select inputId="ds-interaction-severity" formControlName="severity" [options]="severities">
+                  <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                  <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+                </p-select>
               </label>
 
               <gl-input [label]="'emr.s.clinicalEffect' | translate" formControlName="effect" />
@@ -311,7 +315,10 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
 
               <label class="decision-support__field" for="ds-cross-severity">
                 {{ 'emr.s.severity' | translate }}
-                <p-select inputId="ds-cross-severity" formControlName="severity" [options]="severities" />
+                <p-select inputId="ds-cross-severity" formControlName="severity" [options]="severities">
+                  <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                  <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+                </p-select>
               </label>
 
               <gl-input [label]="'emr.s.noteForThePrescriber' | translate" formControlName="note" />
@@ -390,8 +397,10 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
                   formControlName="route"
                   [options]="routes"
                   [placeholder]="'emr.s.allRoutes' | translate"
-                  [showClear]="true"
-                />
+                  [showClear]="true">
+                  <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                  <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+                </p-select>
               </label>
 
               <label class="decision-support__field" for="ds-dose-min-age">
