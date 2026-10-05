@@ -66,7 +66,8 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
     scoping as NOT SETTLED (HIS-150) -- deciding scoped vs cross-facility for finance is a product
     call, recorded under *Decisions*.
   - `PharmacyPlanCoverageTests`: the pharmacy plan's phase table accounts for HIS-232.
-  The CI time budget is the next change (separate PR).
+  The CI time budget is fixed in the next change: a manual whole-suite run gives the backend job
+  120 minutes instead of 60 (ordinary runs keep 60).
 - **Therapeutic interchange had no frontend at all.** Protocols, evaluation, apply and the
   per-order record were all API-only. Alternatives now offer a *Protocol* editor on interchange
   rows (`pharmacy:substitution:govern`): conversion factor, dose pairs with coded units, age/route
