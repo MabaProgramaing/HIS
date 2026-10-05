@@ -33,7 +33,8 @@
     "remove": "Remove",
     "changedBySomeoneElse": "This record was changed by someone else while you had it open. Reload before saving, so their change is not lost.",
     "edit": "Edit",
-    "confirm": "Confirm"
+    "confirm": "Confirm",
+    "loading": "Loading…"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -3411,5 +3412,43 @@
       "Covered": "Covered",
       "Unknown": "Unknown"
     }
+  },
+  "interchange": {
+    "protocol": "Protocol",
+    "protocolTitle": "Interchange protocol",
+    "factor": "Dose conversion factor",
+    "factorHint": "Used when no exact pair below matches the ordered dose: alternative dose = ordered dose × factor, same unit.",
+    "mappings": "Dose pairs",
+    "mappingsHint": "The dose each ordered strength becomes, as the committee wrote it. An exact pair beats the factor.",
+    "orderedDose": "Ordered dose",
+    "alternativeDose": "Give",
+    "unit": "Unit",
+    "addMapping": "Add a dose pair",
+    "conditions": "Conditions",
+    "conditionsHint": "When the interchange may be applied without a written reason.",
+    "conditionType": "Condition",
+    "years": "Years",
+    "addCondition": "Add a condition",
+    "remove": "Remove",
+    "noDoseWarning": "No factor and no dose pairs: the order review will show no dose for this interchange rather than assume one-for-one.",
+    "saved": "The interchange protocol was saved.",
+    "saveFailed": "The interchange protocol could not be saved.",
+    "loadFailed": "The interchange protocol could not be loaded.",
+    "conditionTypes": {
+      "MinimumAgeYears": "Patient at least (years)",
+      "MaximumAgeYears": "Patient at most (years)",
+      "SameRouteOnly": "Same route as ordered"
+    },
+    "doseBecomes": "The dose becomes",
+    "fromPair": "from the protocol's dose pair",
+    "fromFactor": "from the conversion factor",
+    "noMappedDose": "The protocol does not say what dose this becomes. Work it out with the prescriber; it is not a one-for-one swap.",
+    "forbidden": "This hospital does not permit therapeutic interchange for this medication.",
+    "outsideProtocol": "Outside the protocol:",
+    "outsideReason": "Why apply it anyway",
+    "record": "Record the interchange",
+    "recordedToast": "The interchange was recorded on the order.",
+    "recorded": "Interchanges recorded on this order",
+    "outsideTag": "Outside protocol"
   }
 }

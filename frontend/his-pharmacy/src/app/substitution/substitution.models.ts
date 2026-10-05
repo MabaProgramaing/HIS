@@ -93,3 +93,93 @@ export function decisionTone(decision: SubstitutionDecision): 'success' | 'warn'
       return 'danger';
   }
 }
+
+// ---- Therapeutic interchange protocols (spec §40) -------------------------------------------------
+
+export type InterchangeConditionType = 'MinimumAgeYears' | 'MaximumAgeYears' | 'SameRouteOnly';
+
+export const INTERCHANGE_CONDITION_TYPES: InterchangeConditionType[] = ['MinimumAgeYears', 'MaximumAgeYears', 'SameRouteOnly'];
+
+/** The age conditions carry a number of years; "same route only" carries nothing. */
+export function conditionNeedsValue(type: InterchangeConditionType): boolean {
+  return type !== 'SameRouteOnly';
+}
+
+export interface InterchangeCondition {
+  id: string;
+  conditionType: InterchangeConditionType;
+  numericValue: number | null;
+  description: string;
+  notes: string | null;
+}
+
+export interface InterchangeDoseMapping {
+  id: string;
+  orderedDose: number;
+  orderedDoseUnitItemId: string;
+  orderedDoseUnitName: string | null;
+  alternativeDose: number;
+  alternativeDoseUnitItemId: string;
+  alternativeDoseUnitName: string | null;
+  notes: string | null;
+}
+
+export interface InterchangeProtocol {
+  medicationAlternativeId: string;
+  orderedConceptId: string;
+  orderedConceptName: string;
+  alternativeConceptId: string;
+  alternativeConceptName: string;
+  rank: number;
+  requiresPrescriberApproval: boolean;
+  doseConversionFactor: number | null;
+  notes: string | null;
+  conditions: InterchangeCondition[];
+  doseMappings: InterchangeDoseMapping[];
+}
+
+export interface SaveInterchangeProtocolRequest {
+  medicationAlternativeId: string;
+  doseConversionFactor: number | null;
+  conditions: { conditionType: InterchangeConditionType; numericValue: number | null; notes: string | null }[];
+  doseMappings: {
+    orderedDose: number;
+    orderedDoseUnitItemId: string;
+    alternativeDose: number;
+    alternativeDoseUnitItemId: string;
+    notes: string | null;
+  }[];
+}
+
+/** What the protocol makes of swapping this order for that medicine: the rule, the conditions, the dose. */
+export interface InterchangeEvaluation {
+  isApprovedInterchange: boolean;
+  medicationAlternativeId: string | null;
+  decision: SubstitutionDecision;
+  isAcknowledged: boolean;
+  unmetConditions: string[];
+  orderedDose: number | null;
+  orderedDoseUnitItemId: string | null;
+  orderedDoseUnitName: string | null;
+  mappedDose: number | null;
+  mappedDoseUnitItemId: string | null;
+  mappedDoseUnitName: string | null;
+  interchangeDoseMappingId: string | null;
+  mappedFromExplicitPair: boolean;
+  message: string | null;
+  canApplyWithoutCeremony: boolean;
+}
+
+export interface InterchangeApplication {
+  id: string;
+  pharmacyOrderId: string;
+  orderedConceptName: string;
+  dispensedConceptName: string;
+  orderedDose: number | null;
+  mappedDose: number | null;
+  wasOutsideProtocol: boolean;
+  outsideProtocolReason: string | null;
+  reasonName: string | null;
+  appliedByName: string | null;
+  appliedAt: string;
+}

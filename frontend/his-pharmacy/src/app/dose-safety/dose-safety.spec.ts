@@ -200,7 +200,7 @@ describe('OrderReviewPage dose calculation card (HIS-088)', () => {
         { provide: FormularyService, useValue: { listAlternatives: () => of([]) } },
         { provide: LocationService, useValue: { list: () => of([]) } },
         { provide: PharmacyRoutingService, useValue: { reroute: () => of(null) } },
-        { provide: SubstitutionService, useValue: { acknowledgements: () => of([]), request: () => of({ id: 'a1' }) } },
+        { provide: SubstitutionService, useValue: { acknowledgements: () => of([]), request: () => of({ id: 'a1' }), orderInterchanges: () => of([]), evaluateInterchange: () => of(null) } },
         { provide: ProductService, useValue: { list: () => of([]) } },
         { provide: PermissionService, useValue: { hasPermission: () => true } },
         { provide: ToastService, useValue: { error: jest.fn(), success: jest.fn() } },

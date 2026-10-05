@@ -61,7 +61,10 @@ public static class PharmacyDeviceEndpoint
             return false;
         }
 
-        if (!Uri.TryCreate(endpoint.Trim(), UriKind.Absolute, out var parsed))
+        // "://" first: on Linux "/commands" parses as an absolute file:// URI, which would be refused for
+        // its scheme and tell whoever typed a bare path the wrong thing (and differently per OS).
+        if (!endpoint.Contains("://", StringComparison.Ordinal)
+            || !Uri.TryCreate(endpoint.Trim(), UriKind.Absolute, out var parsed))
         {
             error = "A device endpoint must be a full absolute URL, for example https://cabinet-3.hospital.local/commands.";
             return false;

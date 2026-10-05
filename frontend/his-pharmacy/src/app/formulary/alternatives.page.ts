@@ -16,6 +16,7 @@ import { MedicationPickerComponent } from '../shared/medication-picker.component
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import { MedicationAlternative, MedicationAlternativeType } from './formulary.models';
 import { FormularyService } from './formulary.service';
+import { InterchangeProtocolDialogComponent } from './interchange-protocol-dialog.component';
 
 const ALTERNATIVE_TYPES: MedicationAlternativeType[] = ['Generic', 'Brand', 'TherapeuticInterchange', 'ShortageSubstitute'];
 
@@ -30,6 +31,7 @@ const ALTERNATIVE_TYPES: MedicationAlternativeType[] = ['Generic', 'Brand', 'The
   imports: [
     AppShellLayoutComponent,
     FormsModule,
+    InterchangeProtocolDialogComponent,
     ReactiveFormsModule,
     MedicationPickerComponent,
     PharmacyNavComponent,
@@ -107,6 +109,9 @@ const ALTERNATIVE_TYPES: MedicationAlternativeType[] = ['Generic', 'Brand', 'The
                   }
                 </td>
                 <td>
+                  @if (alternative.alternativeType === 'TherapeuticInterchange' && canGovernInterchange() && alternative.isActive) {
+                    <p-button icon="pi pi-sliders-h" [text]="true" [label]="'interchange.protocol' | translate" (onClick)="openProtocol(alternative)" />
+                  }
                   @if (canWrite()) {
                     <p-button
                       [text]="true"
@@ -124,6 +129,12 @@ const ALTERNATIVE_TYPES: MedicationAlternativeType[] = ['Generic', 'Brand', 'The
             </ng-template>
           </p-table>
         }
+
+        <his-pharmacy-interchange-protocol-dialog
+          [(visible)]="protocolVisible"
+          [alternative]="protocolAlternative()"
+          (saved)="onProtocolSaved()"
+        />
 
         <p-dialog
           [(visible)]="dialogVisible"
@@ -205,6 +216,10 @@ export class AlternativesPage {
   protected readonly errorMessage = signal<string | null>(null);
 
   protected readonly canWrite = computed(() => this.permissionService.hasPermission('pharmacy:alternatives:write'));
+  /** The interchange protocol is a therapeutics-committee decision, behind the substitution governance grant. */
+  protected readonly canGovernInterchange = computed(() => this.permissionService.hasPermission('pharmacy:substitution:govern'));
+  protected readonly protocolVisible = signal(false);
+  protected readonly protocolAlternative = signal<MedicationAlternative | null>(null);
 
   protected readonly form = this.formBuilder.nonNullable.group({
     alternativeType: ['Generic' as MedicationAlternativeType, Validators.required],
@@ -294,6 +309,15 @@ export class AlternativesPage {
           this.saving.set(false);
         },
       });
+  }
+
+  protected openProtocol(alternative: MedicationAlternative): void {
+    this.protocolAlternative.set(alternative);
+    this.protocolVisible.set(true);
+  }
+
+  protected onProtocolSaved(): void {
+    this.toastService.success(this.translate.instant('interchange.saved'));
   }
 
   protected toggleActive(alternative: MedicationAlternative): void {

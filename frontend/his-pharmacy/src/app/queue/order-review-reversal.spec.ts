@@ -124,6 +124,8 @@ describe('OrderReviewPage reverse as a correction (HIS-056)', () => {
   const success = jest.fn();
   const reroute = jest.fn();
   const requestAck = jest.fn();
+  const evaluateInterchange = jest.fn();
+  const applyInterchange = jest.fn();
 
   function configure(isControlled: boolean, outcome: 'ok' | 'refused' = 'ok'): void {
     reverseDispense.mockReset().mockReturnValue(
@@ -165,7 +167,7 @@ describe('OrderReviewPage reverse as a correction (HIS-056)', () => {
         { provide: FormularyService, useValue: { listAlternatives: () => of([]) } },
         { provide: LocationService, useValue: { list: () => of([]) } },
         { provide: PharmacyRoutingService, useValue: { reroute } },
-        { provide: SubstitutionService, useValue: { acknowledgements: () => of([]), request: requestAck } },
+        { provide: SubstitutionService, useValue: { acknowledgements: () => of([]), request: requestAck, orderInterchanges: () => of([]), evaluateInterchange, applyInterchange } },
         { provide: ProductService, useValue: { list: () => of([]) } },
         { provide: PermissionService, useValue: { hasPermission: () => true } },
         { provide: ToastService, useValue: { error: jest.fn(), success } },
@@ -289,5 +291,21 @@ describe('OrderReviewPage reverse as a correction (HIS-056)', () => {
     ]);
     expect(page.acknowledgementFor('alt-concept')?.status).toBe('Acknowledged');
     expect(page.acknowledgementFor('other')).toBeNull();
+  });
+
+  it('records an interchange outside protocol only with a reason, and reloads what was recorded', async () => {
+    configure(false);
+    applyInterchange.mockReset().mockReturnValue(of({ id: 'ia-1' }));
+    await TestBed.compileComponents();
+    const page = TestBed.createComponent(OrderReviewPage).componentInstance as unknown as {
+      outsideProtocolReason: { set(v: string): void };
+      applyInterchange(conceptId: string): void;
+    };
+
+    page.outsideProtocolReason.set('  Patient is 17 and the consultant agreed on the ward round  ');
+    page.applyInterchange('swap');
+
+    expect(applyInterchange).toHaveBeenCalledWith('order-1', 'swap', null, 'Patient is 17 and the consultant agreed on the ward round');
+    expect(success).toHaveBeenCalledWith('interchange.recordedToast');
   });
 });

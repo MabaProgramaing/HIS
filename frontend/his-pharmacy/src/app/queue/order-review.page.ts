@@ -64,7 +64,7 @@ import { QueueService } from './queue.service';
 import { MedicationConceptLookup } from '../medications/medication.models';
 import { MedicationService } from '../medications/medication.service';
 import { RoutingOutcome } from '../routing/routing.models';
-import { SubstitutionAcknowledgement } from '../substitution/substitution.models';
+import { InterchangeApplication, InterchangeEvaluation, SubstitutionAcknowledgement } from '../substitution/substitution.models';
 import { SubstitutionService } from '../substitution/substitution.service';
 import { PharmacyRoutingService } from '../routing/routing.service';
 import { ageInDays, freshnessTone } from './patient-parameters';
@@ -895,6 +895,83 @@ interface IssueRow {
                           }
                         }
                       }
+
+                      @if (alternative.alternativeType === 'TherapeuticInterchange') {
+                        <!-- The protocol's view of this swap (spec §40): the dose it becomes and the
+                             conditions it is allowed under, before anyone records it. -->
+                        <div class="review__interchange">
+                          @if (interchange(); as ev) {
+                            @if (ev.mappedDose !== null) {
+                              <p class="review__interchange-dose">
+                                {{ 'interchange.doseBecomes' | translate }}
+                                <strong dir="ltr">{{ ev.orderedDose }} {{ ev.orderedDoseUnitName }}</strong> →
+                                <strong dir="ltr">{{ ev.mappedDose }} {{ ev.mappedDoseUnitName }}</strong>
+                                <span class="review__hint">
+                                  ({{ (ev.mappedFromExplicitPair ? 'interchange.fromPair' : 'interchange.fromFactor') | translate }})
+                                </span>
+                              </p>
+                            } @else {
+                              <p-message severity="warn" [closable]="false">{{ 'interchange.noMappedDose' | translate }}</p-message>
+                            }
+                            @if (ev.decision === 'Forbidden') {
+                              <p-message severity="error" [closable]="false">{{ 'interchange.forbidden' | translate }}</p-message>
+                            }
+                            @if (ev.unmetConditions.length) {
+                              <p-message severity="warn" [closable]="false">
+                                {{ 'interchange.outsideProtocol' | translate }}
+                                <ul class="review__interchange-unmet">
+                                  @for (condition of ev.unmetConditions; track condition) {
+                                    <li>{{ condition }}</li>
+                                  }
+                                </ul>
+                              </p-message>
+                              <label class="review__field" for="interchange-outside-reason">
+                                {{ 'interchange.outsideReason' | translate }} <span aria-hidden="true">*</span>
+                                <textarea
+                                  id="interchange-outside-reason"
+                                  pTextarea
+                                  rows="2"
+                                  maxlength="1000"
+                                  [ngModel]="outsideProtocolReason()"
+                                  [ngModelOptions]="{ standalone: true }"
+                                  (ngModelChange)="outsideProtocolReason.set($event)"
+                                ></textarea>
+                              </label>
+                            }
+                            @if (canRequestAcknowledgement() && ev.decision !== 'Forbidden') {
+                              <p-button
+                                icon="pi pi-check-square"
+                                severity="secondary"
+                                [label]="'interchange.record' | translate"
+                                [loading]="applyingInterchange()"
+                                [disabled]="applyingInterchange() || (ev.unmetConditions.length > 0 && !outsideProtocolReason().trim())"
+                                (onClick)="applyInterchange(alternative.alternativeConceptId)"
+                              />
+                            }
+                          } @else {
+                            <p class="review__hint">{{ 'common.loading' | translate }}</p>
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+                  @if (interchangeHistory().length) {
+                    <div class="review__interchange-history">
+                      <strong>{{ 'interchange.recorded' | translate }}</strong>
+                      <ul>
+                        @for (record of interchangeHistory(); track record.id) {
+                          <li>
+                            {{ record.orderedConceptName }} → {{ record.dispensedConceptName }}
+                            @if (record.mappedDose !== null) {
+                              (<span dir="ltr">{{ record.orderedDose }} → {{ record.mappedDose }}</span>)
+                            }
+                            · {{ record.appliedByName }} · {{ record.appliedAt | date: 'short' }}
+                            @if (record.wasOutsideProtocol) {
+                              <p-tag severity="warn" [value]="'interchange.outsideTag' | translate" />
+                            }
+                          </li>
+                        }
+                      </ul>
                     </div>
                   }
                 }
@@ -1581,6 +1658,11 @@ export class OrderReviewPage {
   /** This order's substitution questions to the prescriber, newest first (spec §40; HIS-097). */
   protected readonly acknowledgements = signal<SubstitutionAcknowledgement[]>([]);
   protected readonly requestingAcknowledgement = signal(false);
+  /** The protocol's evaluation of the chosen interchange, and what was already recorded on this order. */
+  protected readonly interchange = signal<InterchangeEvaluation | null>(null);
+  protected readonly interchangeHistory = signal<InterchangeApplication[]>([]);
+  protected readonly outsideProtocolReason = signal('');
+  protected readonly applyingInterchange = signal(false);
   private readonly substitutionService = inject(SubstitutionService);
   protected readonly canRequestAcknowledgement = computed(() => this.permissionService.hasPermission('pharmacy:substitution:request'));
 
@@ -2321,6 +2403,7 @@ export class OrderReviewPage {
     this.selectedProductId.set(null);
     this.selectedLotId.set(null);
     this.loadProductsFor(conceptId);
+    this.evaluateInterchange(conceptId);
   }
 
   /** The newest question about swapping to this medicine on this order, if one was asked. */
@@ -2340,6 +2423,47 @@ export class OrderReviewPage {
         this.requestingAcknowledgement.set(false);
         this.toastService.error((error as { message?: string })?.message || this.translate.instant('review.handlingFailed'));
       },
+    });
+  }
+
+  private evaluateInterchange(conceptId: string | null): void {
+    this.interchange.set(null);
+    this.outsideProtocolReason.set('');
+    const alternative = this.alternatives().find((a) => a.alternativeConceptId === conceptId);
+
+    if (!conceptId || alternative?.alternativeType !== 'TherapeuticInterchange') {
+      return;
+    }
+
+    this.substitutionService.evaluateInterchange(this.orderId, conceptId).subscribe({
+      next: (evaluation) => this.interchange.set(evaluation),
+      error: () => this.interchange.set(null),
+    });
+  }
+
+  protected applyInterchange(conceptId: string): void {
+    this.applyingInterchange.set(true);
+    this.substitutionService
+      .applyInterchange(this.orderId, conceptId, this.substitutionReason()?.id ?? null, this.outsideProtocolReason().trim() || null)
+      .subscribe({
+        next: () => {
+          this.applyingInterchange.set(false);
+          this.toastService.success(this.translate.instant('interchange.recordedToast'));
+          this.loadInterchangeHistory();
+        },
+        error: (error: unknown) => {
+          this.applyingInterchange.set(false);
+          // "Awaiting the prescriber" raised the request on the way: show the answer panel's new state.
+          this.loadAcknowledgements();
+          this.toastService.error((error as { message?: string })?.message || this.translate.instant('review.handlingFailed'));
+        },
+      });
+  }
+
+  private loadInterchangeHistory(): void {
+    this.substitutionService.orderInterchanges(this.orderId).subscribe({
+      next: (rows) => this.interchangeHistory.set(rows),
+      error: () => this.interchangeHistory.set([]),
     });
   }
 
@@ -2468,6 +2592,7 @@ export class OrderReviewPage {
 
         if (order.medicationConceptId) {
           this.loadAcknowledgements();
+          this.loadInterchangeHistory();
           this.formularyService.listAlternatives(order.medicationConceptId).subscribe({
             next: (rows) => this.alternatives.set(rows.filter((a) => a.isActive)),
             error: () => this.alternatives.set([]),

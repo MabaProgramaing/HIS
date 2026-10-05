@@ -2,6 +2,10 @@ import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
 import {
+  InterchangeApplication,
+  InterchangeEvaluation,
+  InterchangeProtocol,
+  SaveInterchangeProtocolRequest,
   SaveSubstitutionRuleRequest,
   SubstitutionAcknowledgement,
   SubstitutionRule,
@@ -56,5 +60,38 @@ export class SubstitutionService {
       acknowledged,
       note,
     });
+  }
+
+  // ---- Therapeutic interchange (spec §40) ----
+
+  interchangeProtocols(medicationConceptId: string): Observable<InterchangeProtocol[]> {
+    return this.apiClient.get<InterchangeProtocol[]>(`/pharmacy/substitution/interchange/protocols/${medicationConceptId}`);
+  }
+
+  saveInterchangeProtocol(request: SaveInterchangeProtocolRequest): Observable<void> {
+    return this.apiClient.put<void>('/pharmacy/substitution/interchange/protocols', request);
+  }
+
+  evaluateInterchange(pharmacyOrderId: string, alternativeConceptId: string): Observable<InterchangeEvaluation> {
+    return this.apiClient.get<InterchangeEvaluation>(`/pharmacy/substitution/interchange/orders/${pharmacyOrderId}/evaluate`, {
+      alternativeConceptId,
+    });
+  }
+
+  applyInterchange(
+    pharmacyOrderId: string,
+    alternativeConceptId: string,
+    reasonItemId: string | null,
+    outsideProtocolReason: string | null,
+  ): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>(`/pharmacy/substitution/interchange/orders/${pharmacyOrderId}/apply`, {
+      alternativeConceptId,
+      reasonItemId,
+      outsideProtocolReason,
+    });
+  }
+
+  orderInterchanges(pharmacyOrderId: string): Observable<InterchangeApplication[]> {
+    return this.apiClient.get<InterchangeApplication[]>(`/pharmacy/substitution/interchange/orders/${pharmacyOrderId}`);
   }
 }
