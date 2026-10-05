@@ -41,6 +41,31 @@ public class NotificationPlatformTests : IDisposable
     }
 
     [Fact]
+    public async Task Notify_KeepsAnExplicitLink_AndLeavesNonTaskNoticesUnlinked()
+    {
+        // The task fallback (/workflow/tasks/{id}) is covered end to end by
+        // HrLeaveWorkflowIntegrationTests, which has a real task row to point at.
+        await Notifier().NotifyAsync(_recipient.Id, "Done", "Approved.", "workflow-outcome",
+            deepLink: "/hr/leave-requests/1");
+        await Notifier().NotifyAsync(_recipient.Id, "FYI", "Something happened.", "workflow-step");
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var links = _fixture.DbContext.WorkflowNotifications.Select(n => n.DeepLink).ToList();
+        Assert.Contains("/hr/leave-requests/1", links);
+        Assert.Contains(null, links);
+    }
+
+    [Theory]
+    [InlineData("hr", "LeaveRequest", "a1", "/hr/leave-requests/a1")]
+    [InlineData("inventory", "PurchaseRequisition", "b2", "/inventory/requisitions/b2")]
+    [InlineData("pharmacy", "PharmacyAuthorizationRequest", "c3", "/pharmacy/authorizations")]
+    [InlineData("billing", "CreditLimitApproval", "d4", null)]
+    [InlineData("lab", "Unknown", "e5", null)]
+    public void SourceLinks_MapKnownTypes_AndNeverGuess(string module, string type, string id, string? expected) =>
+        Assert.Equal(expected, WorkflowSourceLinks.For(module, type, id));
+
+    [Fact]
     public async Task Notify_RespectsDisabledCategoryPreference()
     {
         _fixture.DbContext.WorkflowNotificationPreferences.Add(

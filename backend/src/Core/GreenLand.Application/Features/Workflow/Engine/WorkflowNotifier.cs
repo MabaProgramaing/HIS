@@ -25,6 +25,11 @@ public sealed class WorkflowNotifier(IApplicationDbContext dbContext)
         string? deepLink = null,
         CancellationToken cancellationToken = default)
     {
+        // A notification about a task opens that task, where the recipient acts on it. Without a link the
+        // shell's notification bell -- which navigates only by deepLink -- shows it but cannot open it.
+        if (string.IsNullOrWhiteSpace(deepLink) && taskId is { } id)
+            deepLink = WorkflowSourceLinks.ForTask(id);
+
         var notification = WorkflowNotification.Create(
             recipientId, title, body, category, workflowInstanceId, taskId, deepLink);
         dbContext.WorkflowNotifications.Add(notification);

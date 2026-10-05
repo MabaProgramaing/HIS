@@ -5,6 +5,7 @@
  * `record` routes open the one record by its id (the instance's SourceEntityId). Types whose module has
  * no per-record page link to the list they appear in, and say so, rather than pretending to deep-link.
  * Keyed by `${SourceModule}/${SourceEntityType}` exactly as the integration handlers write them.
+ * Mirrors backend `WorkflowSourceLinks`, which puts the same link on notifications -- change both together.
  */
 const SOURCE_ROUTES: Record<string, { record?: (id: string) => string; list?: string }> = {
   'hr/LeaveRequest': { record: (id) => `/hr/leave-requests/${id}` },
