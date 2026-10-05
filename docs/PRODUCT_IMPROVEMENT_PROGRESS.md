@@ -37,6 +37,7 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Pharmacy · controlled-drug destruction chain | DONE (server-verified) | Collect → move to destruction store → destroy with a second witness, on Controlled Custody |
 | Pharmacy · authorization withdraw / return | VERIFIED | Requester withdraws own undecided request; a reviewer (not the requester) returns a submitted one for information; reason required |
 | Pharmacy · order handling (map medication, priority, location) | VERIFIED | Unmapped orders could never be verified; now mapped explicitly by a pharmacist |
+| Pharmacy · case supply open/issue | VERIFIED | Open, issue (lot-checked) and the counter is the signed-in user on the register |
 | Pharmacy · therapeutic interchange | VERIFIED | Protocol editor and order-side evaluate/record |
 | Pharmacy · substitution acknowledgement | VERIFIED | Ask / agree / decline wired; the asker can never answer; dispense gate now reachable |
 | Pharmacy · order re-route | VERIFIED | From the order review; closed orders are never moved |
@@ -50,6 +51,29 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · reassign a task | VERIFIED | Task detail: pick a colleague + mandatory reason; audited (`TaskReassigned`) and the new assignee is notified |
 | Workflow · templates, start instance by hand | NOT STARTED | See *Backlog* |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
+
+## 2026-10-05 (twentieth pass) — work completed
+
+- **Deploys/CI:** #114 (deploy 255) and #115 (deploy 256) green; post-deploy CI 375 green. The
+  first whole-suite dispatch with the 120-minute budget was started on main at ~07:48Z.
+- **The controlled-drug register named the wrong person as having counted a case (data
+  integrity).** The theatre count-back sent the user who *opened* the case supply as "counted by",
+  and the register entry written at close takes `PerformedByUserId` from it -- so the legal record
+  named whoever opened the record, not who counted. It also let a counter who had not opened it
+  pick themselves as witness, because the "witness is not the counter" check compared against the
+  opener. The page now sends the signed-in user as the counter, never offers them as witness, and
+  will not reconcile with them as one.
+- **Case supply could not be started or issued to (incomplete flow).** `open` and `issue` had no
+  callers, so a case could only be counted back if something else had created its record. A case
+  with no record now offers *Open* (supplying store, notes); an open record offers *Issue to this
+  case* (product search, quantity, the store's lots with the FEFO one preselected).
+- **A lot of another product could be issued to a case line.** `IssueToCaseCommand` read the lot's
+  number but never checked the lot was of the product's stock item, so a count -- and for a
+  controlled line the register entry -- could land on the wrong batch. Refused now
+  (`CaseSupply.LotNotOfProduct`), test `ALotOfAnotherProduct_IsRefused_AndOneOfThisProductIsCarried`.
+- Verified in Chromium: booked a case → *Open* → issued 2 of a product → line on the record and in
+  the UI; unit tests for open, issue (FEFO lot) and the counter/witness rule. Backend case-supply
+  tests 8/8.
 
 ## 2026-10-05 (nineteenth pass) — work completed
 
@@ -457,7 +481,7 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 
 EMR: none of the audited API-only items remain (the New Visit `ngSubmit` note was assessed as no change needed).
 
-Pharmacy (service method or endpoint with no UI): authorization create / emergency override (raised from the order queue, not from this list); case-supply open/issue; label print logging;
+Pharmacy (service method or endpoint with no UI): authorization create / emergency override (raised from the order queue, not from this list); label print logging;
 cold-chain
 handoffs; replenishment recalculate; controlled-drug owner assignment, authorization grant and the
 CDS allergy clarification; clean-room work areas; compounding destroy

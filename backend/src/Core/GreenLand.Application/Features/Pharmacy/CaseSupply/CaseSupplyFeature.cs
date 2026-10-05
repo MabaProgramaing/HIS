@@ -203,12 +203,26 @@ public sealed class IssueToCaseCommandHandler(IApplicationDbContext dbContext, I
         var isControlled = await dbContext.MedicationConcepts.AsNoTracking()
             .AnyAsync(c => c.Id == product.MedicationConceptId && c.IsControlled, cancellationToken);
 
-        var lot = request.StockLotId is { } lotId
-            ? await dbContext.StockLots.AsNoTracking()
+        string? lot = null;
+
+        if (request.StockLotId is { } lotId)
+        {
+            var named = await dbContext.StockLots.AsNoTracking()
                 .Where(l => l.Id == lotId)
-                .Select(l => l.LotNumber)
-                .FirstOrDefaultAsync(cancellationToken)
-            : null;
+                .Select(l => new { l.LotNumber, l.ItemId })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            // The lot is what a controlled line is counted and registered against, so it has to be a
+            // lot of this product's stock item: a lot of something else would put the count, and the
+            // register entry, on the wrong batch.
+            if (named is null || named.ItemId != product.InventoryItemId)
+            {
+                return Result.Failure<Guid>(Error.Validation(
+                    "CaseSupply.LotNotOfProduct", "That lot is not a lot of the product being issued."));
+            }
+
+            lot = named.LotNumber;
+        }
 
         var existingIds = supply.Lines.Select(l => l.Id).ToHashSet();
 

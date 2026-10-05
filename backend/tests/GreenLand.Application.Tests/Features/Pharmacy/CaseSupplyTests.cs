@@ -221,6 +221,38 @@ public class CaseSupplyTests : IDisposable
     }
 
     [Fact]
+    public async Task ALotOfAnotherProduct_IsRefused_AndOneOfThisProductIsCarried()
+    {
+        var world = await BuildAsync();
+        var db = _fixture.DbContext;
+        var ownItemId = await db.MedicationProducts.AsNoTracking()
+            .Where(p => p.Id == world.ProductId)
+            .Select(p => p.InventoryItemId)
+            .SingleAsync();
+        var otherItem = await PharmacyTestData.SeedDrugItemAsync(_fixture, "DRUG-OTHER");
+        var ownLot = StockLot.Create(ownItemId, "OWN-1", new DateOnly(2027, 1, 31));
+        var otherLot = StockLot.Create(otherItem.Id, "OTHER-1", new DateOnly(2027, 1, 31));
+        db.StockLots.AddRange(ownLot, otherLot);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var supplyId = await OpenAsync(world);
+
+        var wrong = await Issue().Handle(
+            new IssueToCaseCommand(supplyId, world.ProductId, 2m, otherLot.Id), CancellationToken.None);
+        Assert.Equal("CaseSupply.LotNotOfProduct", wrong.FirstError.Code);
+        db.ChangeTracker.Clear();
+
+        var right = await Issue().Handle(
+            new IssueToCaseCommand(supplyId, world.ProductId, 2m, ownLot.Id), CancellationToken.None);
+        Assert.True(right.IsSuccess, right.IsFailure ? right.FirstError.Message : null);
+        db.ChangeTracker.Clear();
+
+        var line = await db.CaseSupplyLines.AsNoTracking().SingleAsync();
+        Assert.Equal("OWN-1", line.LotNumber);
+    }
+
+    [Fact]
     public async Task AnUncontrolledCase_WritesNothingToTheRegister()
     {
         var world = await BuildAsync();
