@@ -37,6 +37,7 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Pharmacy · controlled-drug destruction chain | DONE (server-verified) | Collect → move to destruction store → destroy with a second witness, on Controlled Custody |
 | Pharmacy · authorization withdraw / return | VERIFIED | Requester withdraws own undecided request; a reviewer (not the requester) returns a submitted one for information; reason required |
 | Pharmacy · order handling (map medication, priority, location) | VERIFIED | Unmapped orders could never be verified; now mapped explicitly by a pharmacist |
+| Pharmacy · therapeutic interchange | VERIFIED | Protocol editor and order-side evaluate/record |
 | Pharmacy · substitution acknowledgement | VERIFIED | Ask / agree / decline wired; the asker can never answer; dispense gate now reachable |
 | Pharmacy · order re-route | VERIFIED | From the order review; closed orders are never moved |
 | Pharmacy · routing rule create/edit | VERIFIED | Rules writable from the UI; a rule whose target cannot hold its class is refused |
@@ -49,6 +50,36 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · reassign a task | VERIFIED | Task detail: pick a colleague + mandatory reason; audited (`TaskReassigned`) and the new assignee is notified |
 | Workflow · templates, start instance by hand | NOT STARTED | See *Backlog* |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
+
+## 2026-10-05 (nineteenth pass) — work completed
+
+- **The whole Application suite has never completed in CI.** The manual whole-suite step starts
+  ~29 minutes into the backend job, which has `timeout-minutes: 60`; the suite alone takes ~48
+  minutes, so dispatch run 369 was cancelled at the job limit (not by a failure). Run locally on
+  this branch instead: **4,346 of 4,351 passed**; the five failures were pre-existing guards nobody
+  could see, all fixed here and re-run green (99 targeted tests, plus API 116 and Domain 2,060):
+  - `PharmacyDeviceEndpointTests`: on Linux `/commands` parsed as an absolute `file://` URI and
+    was refused with the wrong reason; a URL now needs `://` before it is parsed.
+  - `CommandValidatorCoverageTests` (2): `AmendFormularyEntryCommand` left the known-gap list
+    (its validator came in #111); `SetCompanyReportingCurrencyCommand` got its missing validator.
+  - `FacilityScopeCoverageTests`: the two billing unposted-inventory queries now declare their
+    scoping as NOT SETTLED (HIS-150) -- deciding scoped vs cross-facility for finance is a product
+    call, recorded under *Decisions*.
+  - `PharmacyPlanCoverageTests`: the pharmacy plan's phase table accounts for HIS-232.
+  The CI time budget is the next change (separate PR).
+- **Therapeutic interchange had no frontend at all.** Protocols, evaluation, apply and the
+  per-order record were all API-only. Alternatives now offer a *Protocol* editor on interchange
+  rows (`pharmacy:substitution:govern`): conversion factor, dose pairs with coded units, age/route
+  conditions, saved wholesale, warning when neither factor nor pairs exist. The order review,
+  on choosing an interchange, shows the dose it becomes (with units -- the evaluation now carries
+  unit names), a forbidding rule, unmet conditions, and records it, requiring a written reason
+  outside protocol; recorded interchanges are listed on the order. Verified in Chromium: protocol
+  saved (factor 2, minimum age), order showed "no mapped dose" honestly (the order has no
+  structured dose), the unmet condition, *Record* disabled until a reason, then recorded and listed
+  as "Outside protocol"; no errors.
+- Noted, not changed: applying an interchange that needs agreement raises the acknowledgement
+  without the prescriber clarification that *Ask the prescriber* creates, so it reaches the
+  substitution page but not the prescriber's task list.
 
 ## 2026-10-05 (eighteenth pass) — work completed
 
@@ -395,6 +426,12 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 
 ## Decisions (need a product owner — not built)
 
+- **Billing unposted-inventory queries: facility scope.** `ListUnpostedInventoryMovementsQuery` and
+  `CountUnpostedInventoryMovementsQuery` read across facilities today. Marked NOT SETTLED (HIS-150)
+  so the guard counts them. Recommendation: `IFacilityScopedReportQuery` with a billing
+  cross-facility permission, so a site's finance clerk sees only their site's unposted movements.
+
+
 1. **In-place edit of vital signs and assessments.** `PUT emr/vital-signs/{id}` and
    `PUT emr/assessments/{id}` overwrite a recorded observation with no trace. The record's own
    governance (`RecordCorrectionRequest`: *"Signed clinical records are never quietly edited"*) and
@@ -419,7 +456,7 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 
 EMR: none of the audited API-only items remain (the New Visit `ngSubmit` note was assessed as no change needed).
 
-Pharmacy (service method or endpoint with no UI): authorization create / emergency override (raised from the order queue, not from this list); therapeutic interchange; case-supply open/issue; label print logging;
+Pharmacy (service method or endpoint with no UI): authorization create / emergency override (raised from the order queue, not from this list); case-supply open/issue; label print logging;
 cold-chain
 handoffs; replenishment recalculate; controlled-drug owner assignment, authorization grant and the
 CDS allergy clarification; clean-room work areas; compounding destroy
