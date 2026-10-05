@@ -45,3 +45,10 @@
   color: var(--gl-color-primary);
   font-size: var(--gl-font-size-sm);
 }
+
+.authorizations__reason {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-weight: 600;
+}

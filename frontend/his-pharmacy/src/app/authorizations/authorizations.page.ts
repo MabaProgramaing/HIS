@@ -1,10 +1,12 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, AuthService, PermissionService, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
+import { TextareaModule } from 'primeng/textarea';
 import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -27,6 +29,8 @@ import { PharmacyAuthorizationService } from './authorization.service';
     AppShellLayoutComponent,
     ButtonModule,
     CheckboxModule,
+    DialogModule,
+    TextareaModule,
     DatePipe,
     FormsModule,
     MessageModule,
@@ -120,6 +124,25 @@ import { PharmacyAuthorizationService } from './authorization.service';
                     (onClick)="openOrder(row)"
                   />
                 }
+                @if (canReturn(row)) {
+                  <p-button
+                    icon="pi pi-replay"
+                    [text]="true"
+                    size="small"
+                    [label]="'authorizations.returnForInformation' | translate"
+                    (onClick)="openReason('return', row)"
+                  />
+                }
+                @if (canWithdraw(row)) {
+                  <p-button
+                    icon="pi pi-times"
+                    [text]="true"
+                    size="small"
+                    severity="danger"
+                    [label]="'authorizations.withdraw' | translate"
+                    (onClick)="openReason('cancel', row)"
+                  />
+                }
                 @if (row.status === 'Returned' && canRequest()) {
                   <p-button
                     icon="pi pi-send"
@@ -139,6 +162,29 @@ import { PharmacyAuthorizationService } from './authorization.service';
           </ng-template>
         </p-table>
       </div>
+
+      <p-dialog
+        [visible]="reasonFor() !== null"
+        (visibleChange)="$event ? null : reasonFor.set(null)"
+        [modal]="true"
+        [header]="(reasonAction() === 'return' ? 'authorizations.returnForInformation' : 'authorizations.withdraw') | translate"
+        [style]="{ width: 'min(32rem, 95vw)' }"
+      >
+        <label class="authorizations__reason" for="authorization-reason">
+          <span>{{ (reasonAction() === 'return' ? 'authorizations.returnReason' : 'authorizations.withdrawReason') | translate }} <span aria-hidden="true">*</span></span>
+          <textarea pTextarea id="authorization-reason" rows="3" [ngModel]="reason()" (ngModelChange)="reason.set($event)"></textarea>
+        </label>
+        <ng-template #footer>
+          <p-button [text]="true" [label]="'common.cancel' | translate" (onClick)="reasonFor.set(null)" />
+          <p-button
+            [severity]="reasonAction() === 'cancel' ? 'danger' : 'primary'"
+            [label]="(reasonAction() === 'return' ? 'authorizations.returnForInformation' : 'authorizations.withdraw') | translate"
+            [loading]="acting()"
+            [disabled]="!reason().trim() || acting()"
+            (onClick)="confirmReason()"
+          />
+        </ng-template>
+      </p-dialog>
     </gl-app-shell-layout>
   `,
   styleUrl: './authorizations.page.scss',
@@ -156,6 +202,61 @@ export class AuthorizationsPage {
   protected readonly openOnly = signal(false);
 
   protected readonly canRequest = computed(() => this.permissions.hasPermission('pharmacy:authorizations:request'));
+
+  private readonly authService = inject(AuthService);
+  private readonly hasReturnPermission = computed(() => this.permissions.hasPermission('pharmacy:authorizations:return'));
+  private readonly currentUserId = computed(() => this.authService.currentUser()?.userId ?? null);
+
+  protected readonly reasonFor = signal<PharmacyAuthorizationRequest | null>(null);
+  protected readonly reasonAction = signal<'return' | 'cancel'>('cancel');
+  protected readonly reason = signal('');
+  protected readonly acting = signal(false);
+
+  /** Only the requester withdraws, and only while undecided (Approved, Rejected and Cancelled are final). */
+  protected canWithdraw(row: PharmacyAuthorizationRequest): boolean {
+    return this.canRequest()
+      && row.requestedByUserId === this.currentUserId()
+      && !(['Approved', 'Rejected', 'Cancelled'] as PharmacyAuthorizationStatus[]).includes(row.status);
+  }
+
+  /** A reviewer -- never the requester (spec §47) -- returns a request that is out for a decision. */
+  protected canReturn(row: PharmacyAuthorizationRequest): boolean {
+    return this.hasReturnPermission()
+      && row.requestedByUserId !== this.currentUserId()
+      && (row.status === 'Submitted' || row.status === 'PendingExternalApproval');
+  }
+
+  protected openReason(action: 'return' | 'cancel', row: PharmacyAuthorizationRequest): void {
+    this.reasonAction.set(action);
+    this.reason.set('');
+    this.reasonFor.set(row);
+  }
+
+  protected confirmReason(): void {
+    const row = this.reasonFor();
+    const reason = this.reason().trim();
+    if (!row || !reason || this.acting()) {
+      return;
+    }
+    const action = this.reasonAction();
+    this.acting.set(true);
+    const request = action === 'return'
+      ? this.authorizationService.returnForInformation(row.id, reason)
+      : this.authorizationService.cancel(row.id, reason);
+    request.subscribe({
+      next: () => {
+        this.acting.set(false);
+        this.reasonFor.set(null);
+        this.toastService.success(this.translate.instant(action === 'return' ? 'authorizations.returnedToast' : 'authorizations.withdrawnToast'));
+        this.load();
+      },
+      error: (error: { message?: string }) => {
+        this.acting.set(false);
+        this.reasonFor.set(null);
+        this.error.set(error?.message || this.translate.instant('authorizations.actionError'));
+      },
+    });
+  }
 
   constructor() {
     this.load();

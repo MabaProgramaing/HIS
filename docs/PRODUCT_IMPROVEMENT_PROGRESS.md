@@ -35,10 +35,29 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | AI assistant (general CRUD agent) | DECISION NEEDED | See *Decisions* |
 | Pharmacy · product list / search 500 | FIXED | Every product picker failed (EF could not translate an OrderBy over the DTO) |
 | Pharmacy · controlled-drug destruction chain | DONE (server-verified) | Collect → move to destruction store → destroy with a second witness, on Controlled Custody |
+| Pharmacy · authorization withdraw / return | VERIFIED | Requester withdraws own undecided request; a reviewer (not the requester) returns a submitted one for information; reason required |
 | Pharmacy · other unwired mutations | NOT STARTED | See *Backlog* |
 | Workflow · reassign a task | VERIFIED | Task detail: pick a colleague + mandatory reason; audited (`TaskReassigned`) and the new assignee is notified |
 | Workflow · templates, start instance by hand | NOT STARTED | See *Backlog* |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
+
+## 2026-10-05 (tenth pass) — work completed
+
+- **Deploy of #106:** production deploy green; CI frontend/build/domain/API green (inventory suite
+  still running at the time of writing -- checked at the next pass).
+- **Sweep for the product-list bug class (EF ordering/filtering after a projection into a
+  positional record).** Every `Select(new XDto(...))` followed by `OrderBy`/`Where`, and every
+  `IQueryable<XDto>` projection helper (17) and its call sites, were checked: all other callers
+  filter, order and page on the entity before projecting, or sort in memory after materializing.
+  The product list was the only instance.
+- **Pharmacy authorizations — withdraw and return.** `CancelPharmacyAuthorizationRequestCommand`
+  (HIS-209) and `ReturnPharmacyAuthorizationRequestCommand` had no UI: a request could not be taken
+  back, and a reviewer could not ask for more information. The authorizations list now offers
+  *Withdraw* to the requester on their own undecided request and *Return for information* to holders
+  of `pharmacy:authorizations:return` on a submitted / pending request they did not raise (spec §47),
+  both with a mandatory reason. Verified with two requests (one raised by admin, one by a second
+  user): each showed only its allowed action; the server stored `Cancelled` / `Returned` with the
+  reasons.
 
 ## 2026-10-05 (ninth pass) — work completed
 
@@ -237,8 +256,7 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 
 EMR: none of the audited API-only items remain (the New Visit `ngSubmit` note was assessed as no change needed).
 
-Pharmacy (service method or endpoint with no UI): authorization create / emergency override /
-return / cancel; substitution acknowledgements and interchange; routing rule create/edit and
+Pharmacy (service method or endpoint with no UI): authorization create / emergency override (raised from the order queue, not from this list); substitution acknowledgements and interchange; routing rule create/edit and
 reroute; break-glass; shortage edit; LASA group edit; case-supply open/issue; label print logging;
 queue resolve medication / assign location / set priority; formulary decision amend; cold-chain
 handoffs; replenishment recalculate; controlled-drug owner assignment, authorization grant and the

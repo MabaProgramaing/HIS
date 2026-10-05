@@ -34,6 +34,16 @@ export class PharmacyAuthorizationService {
     return this.apiClient.post<void>(`/pharmacy/authorizations/${id}/submit`, {});
   }
 
+  /** Sends a submitted request back to its requester for more information (reviewer only, not the requester). */
+  returnForInformation(id: string, reason: string): Observable<void> {
+    return this.apiClient.post<void>(`/pharmacy/authorizations/${id}/return`, { reason });
+  }
+
+  /** Withdraws the caller's own undecided request, with the reason it is being withdrawn. */
+  cancel(id: string, reason: string): Observable<void> {
+    return this.apiClient.post<void>(`/pharmacy/authorizations/${id}/cancel`, { reason });
+  }
+
   emergencyOverride(request: RecordEmergencyOverrideRequest): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/pharmacy/authorizations/emergency-override', request);
   }
