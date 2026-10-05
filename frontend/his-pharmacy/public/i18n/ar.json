@@ -575,7 +575,18 @@
       "dispensed": "المصروف (عدد عمليات الصرف)"
     },
     "stockHeld": "المخزون المحجوز: {{quantity}} لهذا الطلب.",
-    "stockNotHeld": "لم يُحجز مخزون — {{reason}} الطلب مدقّق، ويستمر الصرف كما كان."
+    "stockNotHeld": "لم يُحجز مخزون — {{reason}} الطلب مدقّق، ويستمر الصرف كما كان.",
+    "mapHint": "طُلب باسم \"{{ordered}}\". اختر الدواء المقابل من الفهرس — هذا قرارك وهو مُدقَّق.",
+    "catalogMedication": "الدواء في الفهرس",
+    "mapToCatalog": "ربط بهذا الدواء",
+    "orderHandling": "إدارة الطلب",
+    "priority": "الأولوية",
+    "dispensingLocation": "موقع الصرف",
+    "unassigned": "غير محدد",
+    "mappedToast": "تم ربط الطلب بدواء الفهرس.",
+    "priorityChangedToast": "تم تغيير الأولوية.",
+    "locationChangedToast": "تم توجيه الطلب إلى الموقع.",
+    "handlingFailed": "تعذّر تحديث الطلب. لم يتغير شيء."
   },
   "fulfilment": {
     "title": "الإنجاز",

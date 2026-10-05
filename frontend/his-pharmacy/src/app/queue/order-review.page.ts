@@ -50,6 +50,7 @@ import {
   VerificationReservation,
   VerificationOutcome,
   PatientParameter,
+  OrderPriority,
 } from './queue.models';
 import { AllergyClarification } from '../cds/cds.models';
 import { DoseCalculation, outcomeTone } from '../dose-safety/dose-safety.models';
@@ -60,6 +61,8 @@ import { CdsService } from '../cds/cds.service';
 import { PharmacyAuthorizationRequest } from '../authorizations/authorization.models';
 import { PharmacyAuthorizationService } from '../authorizations/authorization.service';
 import { QueueService } from './queue.service';
+import { MedicationConceptLookup } from '../medications/medication.models';
+import { MedicationService } from '../medications/medication.service';
 import { ageInDays, freshnessTone } from './patient-parameters';
 import { isReversalReasonValid } from './dispense-reversal';
 
@@ -465,7 +468,67 @@ interface IssueRow {
             <section class="review__section">
               <h2>{{ 'review.mapMedication' | translate }}</h2>
               <p-message severity="warn" [closable]="false">{{ 'review.unmappedNotice' | translate }}</p-message>
-              <p class="review__meta">{{ 'review.unmappedHint' | translate }}</p>
+              @if (canManageOrder()) {
+                <p class="review__meta">{{ 'review.mapHint' | translate: { ordered: order()?.medicationDisplay ?? '' } }}</p>
+                <div class="review__handling">
+                  <label class="review__handling-field" for="review-map-concept">
+                    <span>{{ 'review.catalogMedication' | translate }}</span>
+                    <p-autocomplete
+                      inputId="review-map-concept"
+                      [ngModel]="mapConcept()"
+                      (ngModelChange)="mapConcept.set($event)"
+                      [suggestions]="conceptSuggestions()"
+                      (completeMethod)="searchConcepts($event)"
+                      [forceSelection]="true"
+                      [delay]="250"
+                      [showClear]="true"
+                      optionLabel="label"
+                      appendTo="body"
+                    />
+                  </label>
+                  <p-button
+                    [label]="'review.mapToCatalog' | translate"
+                    [loading]="handling()"
+                    [disabled]="!mapConcept() || handling()"
+                    (onClick)="mapMedication()"
+                  />
+                </div>
+              } @else {
+                <p class="review__meta">{{ 'review.unmappedHint' | translate }}</p>
+              }
+            </section>
+          }
+
+          @if (canManageOrder() && order(); as current) {
+            <section class="review__section">
+              <h2>{{ 'review.orderHandling' | translate }}</h2>
+              <div class="review__handling">
+                <label class="review__handling-field" for="review-priority">
+                  <span>{{ 'review.priority' | translate }}</span>
+                  <p-select
+                    inputId="review-priority"
+                    [options]="priorityOptions"
+                    [ngModel]="current.priority"
+                    (ngModelChange)="changePriority($event)"
+                    [disabled]="handling()"
+                    appendTo="body"
+                  />
+                </label>
+                <label class="review__handling-field" for="review-location">
+                  <span>{{ 'review.dispensingLocation' | translate }}</span>
+                  <p-select
+                    inputId="review-location"
+                    [options]="locations()"
+                    optionLabel="nameEn"
+                    optionValue="id"
+                    [ngModel]="current.pharmacyLocationId"
+                    (ngModelChange)="changeLocation($event)"
+                    [placeholder]="'review.unassigned' | translate"
+                    [disabled]="handling()"
+                    appendTo="body"
+                  />
+                </label>
+              </div>
             </section>
           }
 
@@ -1483,6 +1546,64 @@ export class OrderReviewPage {
     this.alternatives().find((a) => a.alternativeConceptId === this.selectedAlternativeConceptId()) ?? null,
   );
   protected readonly locations = signal<PharmacyLocation[]>([]);
+
+  // ---- Order handling (spec §15): map an unresolved medication, set priority, route to a location ----
+  private readonly medicationService = inject(MedicationService);
+  protected readonly canManageOrder = computed(() => this.permissionService.hasPermission('pharmacy:orders:manage'));
+  protected readonly priorityOptions: OrderPriority[] = ['Routine', 'Urgent', 'Stat'];
+  protected readonly handling = signal(false);
+  protected readonly mapConcept = signal<{ id: string; label: string } | null>(null);
+  protected readonly conceptSuggestions = signal<{ id: string; label: string }[]>([]);
+
+  protected searchConcepts(event: AutoCompleteCompleteEvent): void {
+    this.medicationService.search(event.query.trim() || null, { limit: 20 }).subscribe({
+      next: (rows: MedicationConceptLookup[]) =>
+        this.conceptSuggestions.set(
+          rows.map((c) => ({ id: c.id, label: `${c.genericNameEn}${c.strengthDisplay ? ' ' + c.strengthDisplay : ''} · ${c.doseForm} · ${c.code}` })),
+        ),
+      error: () => this.conceptSuggestions.set([]),
+    });
+  }
+
+  /** An explicit pharmacist decision: pharmacy never guesses a medication from its ordered name. */
+  protected mapMedication(): void {
+    const concept = this.mapConcept();
+    if (!concept) {
+      return;
+    }
+    this.handle(this.queueService.resolveMedication(this.orderId, concept.id), 'review.mappedToast');
+  }
+
+  protected changePriority(priority: OrderPriority): void {
+    if (priority && priority !== this.order()?.priority) {
+      this.handle(this.queueService.setPriority(this.orderId, priority), 'review.priorityChangedToast');
+    }
+  }
+
+  /** The server refuses a location not authorized for a hazardous medicine; its reason is shown. */
+  protected changeLocation(locationId: string | null): void {
+    if (locationId && locationId !== this.order()?.pharmacyLocationId) {
+      this.handle(this.queueService.assignLocation(this.orderId, locationId), 'review.locationChangedToast');
+    }
+  }
+
+  private handle(request: ReturnType<QueueService['setPriority']>, successKey: string): void {
+    this.handling.set(true);
+    request.subscribe({
+      next: () => {
+        this.handling.set(false);
+        this.mapConcept.set(null);
+        this.toastService.success(this.translate.instant(successKey));
+        this.load();
+      },
+      error: (error: unknown) => {
+        this.handling.set(false);
+        this.toastService.error((error as { message?: string })?.message || this.translate.instant('review.handlingFailed'));
+        // Put the controls back to what the server holds.
+        this.load();
+      },
+    });
+  }
   protected readonly lots = signal<DispensableLot[]>([]);
   /** The policy-applied candidate lots (spec §10; HIS-073). */
   protected readonly suggestions = signal<LotSuggestions | null>(null);

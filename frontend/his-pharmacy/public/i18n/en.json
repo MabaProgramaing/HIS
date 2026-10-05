@@ -575,7 +575,18 @@
       "dispensed": "Dispensed (fills)"
     },
     "stockHeld": "Stock held: {{quantity}} for this order.",
-    "stockNotHeld": "No stock was held — {{reason}} The order is verified; the dispense goes on as before."
+    "stockNotHeld": "No stock was held — {{reason}} The order is verified; the dispense goes on as before.",
+    "mapHint": "Ordered as \"{{ordered}}\". Choose the catalog medication it means — this is your decision, and it is audited.",
+    "catalogMedication": "Catalog medication",
+    "mapToCatalog": "Map to this medication",
+    "orderHandling": "Order handling",
+    "priority": "Priority",
+    "dispensingLocation": "Dispensing location",
+    "unassigned": "Not assigned",
+    "mappedToast": "Order mapped to the catalog medication.",
+    "priorityChangedToast": "Priority changed.",
+    "locationChangedToast": "Order routed to the location.",
+    "handlingFailed": "The order could not be updated. Nothing was changed."
   },
   "fulfilment": {
     "title": "Fulfilment",

@@ -192,3 +192,18 @@
     font-size: var(--gl-font-size-sm);
   }
 }
+
+.review__handling {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--gl-space-3);
+}
+
+.review__handling-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  min-width: 14rem;
+  font-weight: 600;
+}

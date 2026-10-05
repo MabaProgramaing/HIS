@@ -36,10 +36,28 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Pharmacy · product list / search 500 | FIXED | Every product picker failed (EF could not translate an OrderBy over the DTO) |
 | Pharmacy · controlled-drug destruction chain | DONE (server-verified) | Collect → move to destruction store → destroy with a second witness, on Controlled Custody |
 | Pharmacy · authorization withdraw / return | VERIFIED | Requester withdraws own undecided request; a reviewer (not the requester) returns a submitted one for information; reason required |
+| Pharmacy · order handling (map medication, priority, location) | VERIFIED | Unmapped orders could never be verified; now mapped explicitly by a pharmacist |
 | Pharmacy · other unwired mutations | NOT STARTED | See *Backlog* |
 | Workflow · reassign a task | VERIFIED | Task detail: pick a colleague + mandatory reason; audited (`TaskReassigned`) and the new assignee is notified |
 | Workflow · templates, start instance by hand | NOT STARTED | See *Backlog* |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
+
+## 2026-10-05 (eleventh pass) — work completed
+
+- **Deploys:** #106 and #107 deployed green. CI run 352 (head of #107) green; #106's own backend
+  *Inventory* suite was cancelled by the concurrency group when #107 landed and the next run only
+  re-ran frontend jobs. #106's backend build, Domain and API tests passed in CI; its changed pharmacy
+  handler is outside the Inventory suite and was covered locally (33 tests). Noted, not re-run.
+- **Unmapped pharmacy orders were a dead end (bug).** An order whose clinical catalog entry has no
+  pharmacy concept shows "cannot be verified or dispensed" and the hint "map it from the medication
+  master" -- but nothing there maps an order, and `ResolveOrderMedicationCommand` had no caller. So
+  such an order could never be verified. The order review page now lets a holder of
+  `pharmacy:orders:manage` pick the catalog medication it means (explicit, audited; the server also
+  raises the stewardship signal for a restricted antimicrobial). Same section gains the other two
+  unwired order actions: *priority* (Routine/Urgent/Stat) and *dispensing location* (the server
+  refuses a location not authorized for a hazardous medicine). Verified on a real order prescribed
+  from the EMR with a free-text name: arrived unmapped; mapped, set to Stat and routed from the UI;
+  the API returned the concept, `Stat` and the location; the warning section disappeared.
 
 ## 2026-10-05 (tenth pass) — work completed
 
@@ -258,7 +276,7 @@ EMR: none of the audited API-only items remain (the New Visit `ngSubmit` note wa
 
 Pharmacy (service method or endpoint with no UI): authorization create / emergency override (raised from the order queue, not from this list); substitution acknowledgements and interchange; routing rule create/edit and
 reroute; break-glass; shortage edit; LASA group edit; case-supply open/issue; label print logging;
-queue resolve medication / assign location / set priority; formulary decision amend; cold-chain
+formulary decision amend; cold-chain
 handoffs; replenishment recalculate; controlled-drug owner assignment, authorization grant and the
 CDS allergy clarification; clean-room work areas; compounding destroy
 and nutrition limits; alternative edit; devices (whole controller); kit templates; fulfilment
