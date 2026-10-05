@@ -8,6 +8,7 @@ import { TagModule } from 'primeng/tag';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import { ActiveAlertWorklistItem } from './clinical-alert.models';
 import { ClinicalAlertService } from './clinical-alert.service';
+import { EmrEnumPipe } from '../shared/enum-label';
 
 /**
  * Cross-patient worklist of active decision-support alerts, most severe first. A row opens that
@@ -16,7 +17,7 @@ import { ClinicalAlertService } from './clinical-alert.service';
 @Component({
   selector: 'his-emr-active-alerts-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, AppShellLayoutComponent, SlicePipe, TableModule, TagModule, EmrNavComponent],
+  imports: [EmrEnumPipe, TranslatePipe, AppShellLayoutComponent, SlicePipe, TableModule, TagModule, EmrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -50,10 +51,10 @@ import { ClinicalAlertService } from './clinical-alert.service';
               <td>
                 <p-tag
                   [severity]="item.severity === 'Critical' ? 'danger' : item.severity === 'Warning' ? 'warn' : 'info'"
-                  [value]="item.severity"
+                  [value]="item.severity | emrEnum"
                 />
               </td>
-              <td>{{ item.alertType }}</td>
+              <td>{{ item.alertType | emrEnum }}</td>
               <td>{{ item.message }}</td>
               <td>{{ item.createdAt | slice: 0 : 16 }}</td>
             </tr>

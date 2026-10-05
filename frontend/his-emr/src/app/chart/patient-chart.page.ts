@@ -82,6 +82,7 @@ import { TriageTabComponent } from './tabs/triage-tab.component';
 import { SurgeryTabComponent } from './tabs/surgery-tab.component';
 import { AccessLogTabComponent } from './tabs/access-log-tab.component';
 import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
+import { EmrEnumPipe } from '../shared/enum-label';
 
 /**
  * The patient chart -- the clinician's workspace. The banner and its clinical context load first
@@ -91,7 +92,7 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
 @Component({
   selector: 'his-emr-patient-chart-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [EmrEnumPipe, 
     TranslatePipe,
     AppShellLayoutComponent,
     PrintableDocumentComponent,
@@ -255,9 +256,9 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
                   }})
                 </dd>
                 <dt>{{ 'emr.s.sex' | translate }}</dt>
-                <dd>{{ p.biologicalSex }}</dd>
+                <dd>{{ p.biologicalSex | emrEnum }}</dd>
                 <dt>{{ 'emr.s.bloodType' | translate }}</dt>
-                <dd>{{ p.bloodType }}</dd>
+                <dd>{{ p.bloodType | emrEnum }}</dd>
                 <dt>{{ 'emr.s.phone' | translate }}</dt>
                 <dd>{{ p.phoneNumber || '—' }}</dd>
               </dl>
@@ -270,7 +271,7 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
                   @for (allergy of summaryAllergies(); track allergy.id) {
                     <li>
                       {{ allergy.allergen }} —
-                      {{ allergy.reactionDescription }} ({{ allergy.severity }})
+                      {{ allergy.reactionDescription }} ({{ allergy.severity | emrEnum }})
                     </li>
                   }
                 </ul>
@@ -283,7 +284,7 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
                 <ul>
                   @for (problem of summaryProblems(); track problem.id) {
                     <li>
-                      {{ problem.description }} ({{ problem.chronicity }})
+                      {{ problem.description }} ({{ problem.chronicity | emrEnum }})
                     </li>
                   }
                 </ul>
@@ -300,7 +301,7 @@ import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
                   ) {
                     <li>
                       {{ medication.medicationName }} — {{ medication.dose }},
-                      {{ medication.route }}, {{ medication.frequency }}
+                      {{ medication.route | emrEnum }}, {{ medication.frequency }}
                     </li>
                   }
                 </ul>

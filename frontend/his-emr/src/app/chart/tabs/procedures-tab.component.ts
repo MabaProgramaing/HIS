@@ -12,11 +12,12 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 @Component({
   selector: 'his-emr-procedures-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [EmrEnumPipe, TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="procedures-tab">
       <his-emr-section [heading]="'emr.s.procedures' | translate" [count]="loading() ? null : procedures().length">
@@ -52,7 +53,10 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 
           <label class="procedures-tab__field" for="procedures-tab-outcome">
             {{ 'emr.s.outcome' | translate }}
-            <p-select inputId="procedures-tab-outcome" formControlName="outcome" [options]="outcomeOptions" [showClear]="true" [placeholder]="'emr.s.select' | translate" />
+            <p-select inputId="procedures-tab-outcome" formControlName="outcome" [options]="outcomeOptions" [showClear]="true" [placeholder]="'emr.s.select' | translate">
+              <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+              <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+            </p-select>
           </label>
 
           <gl-input [label]="'emr.s.materialsUsed' | translate" formControlName="materialsUsed" />

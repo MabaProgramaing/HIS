@@ -14,6 +14,7 @@ import { EncounterService } from '../../encounters/encounter.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 /**
  * Screen 08 -- encounter diagnoses. Distinct from the problem list: these are what was concluded
@@ -24,7 +25,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-diagnoses-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrEnumPipe, TranslatePipe, 
     ReactiveFormsModule,
     ButtonComponent,
     InputComponent,
@@ -66,7 +67,10 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 
               <label class="diagnoses-tab__field" for="diagnoses-tab-type">
                 {{ 'emr.s.diagnosisType' | translate }}
-                <p-select inputId="diagnoses-tab-type" formControlName="diagnosisType" [options]="diagnosisTypeOptions" />
+                <p-select inputId="diagnoses-tab-type" formControlName="diagnosisType" [options]="diagnosisTypeOptions">
+                  <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                  <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+                </p-select>
               </label>
 
               <his-emr-clinical-lookup
@@ -150,7 +154,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <tr class="gl-row--inactive">
                   <td class="diagnoses-tab__code">{{ diagnosis.codeSystem }}:{{ diagnosis.code }}</td>
                   <td>{{ diagnosis.codeDisplay || diagnosis.clinicalText }}</td>
-                  <td>{{ diagnosis.diagnosisType }}</td>
+                  <td>{{ diagnosis.diagnosisType | emrEnum }}</td>
                   <td>{{ diagnosis.diagnosedAt | slice: 0 : 10 }}</td>
                   <td><his-emr-status-badge [value]="diagnosis.status" /></td>
                 </tr>

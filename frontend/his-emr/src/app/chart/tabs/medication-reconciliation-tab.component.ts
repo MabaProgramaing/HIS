@@ -19,6 +19,7 @@ import { Encounter } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 interface CompareRow {
   name: string;
@@ -30,7 +31,7 @@ interface CompareRow {
 @Component({
   selector: 'his-emr-medication-reconciliation-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, SectionCardComponent, EmptyStateComponent],
+  imports: [EmrEnumPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, SectionCardComponent, EmptyStateComponent],
   template: `
     <div class="medication-reconciliation-tab">
       <his-emr-section
@@ -77,12 +78,18 @@ interface CompareRow {
 
             <label class="medication-reconciliation-tab__field" for="med-reconciliation-tab-transition">
               {{ 'emr.s.transition' | translate }}
-              <p-select inputId="med-reconciliation-tab-transition" formControlName="transitionType" [options]="transitionTypeOptions" />
+              <p-select inputId="med-reconciliation-tab-transition" formControlName="transitionType" [options]="transitionTypeOptions">
+                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+              </p-select>
             </label>
 
             <label class="medication-reconciliation-tab__field" for="med-reconciliation-tab-classification">
               {{ 'emr.s.classification' | translate }}
-              <p-select inputId="med-reconciliation-tab-classification" formControlName="classification" [options]="classificationOptions" />
+              <p-select inputId="med-reconciliation-tab-classification" formControlName="classification" [options]="classificationOptions">
+                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+              </p-select>
             </label>
 
             <gl-input [label]="'emr.s.notes' | translate" formControlName="notes" />
@@ -111,21 +118,21 @@ interface CompareRow {
                 <td class="medication-reconciliation-tab__name">{{ row.name }}</td>
                 <td>
                   @if (row.home; as home) {
-                    {{ home.dose }} {{ home.route }} {{ home.frequency }} <small>({{ home.source }}, {{ home.status }})</small>
+                    {{ home.dose }} {{ home.route | emrEnum }} {{ home.frequency }} <small>({{ home.source | emrEnum }}, {{ home.status | emrEnum }})</small>
                   } @else {
                     <span class="medication-reconciliation-tab__new">{{ 'emr.s.notOnHomeList' | translate }}</span>
                   }
                 </td>
                 <td>
                   @if (row.hospital; as hospital) {
-                    {{ hospital.dose }} {{ hospital.route }} {{ hospital.frequency }} <small>({{ hospital.status }})</small>
+                    {{ hospital.dose }} {{ hospital.route | emrEnum }} {{ hospital.frequency }} <small>({{ hospital.status | emrEnum }})</small>
                   } @else {
                     <span class="medication-reconciliation-tab__gap">{{ 'emr.s.notOrderedInHospital' | translate }}</span>
                   }
                 </td>
                 <td>
                   @if (row.decision; as decision) {
-                    {{ decision.classification }}
+                    {{ decision.classification | emrEnum }}
                     <small>{{ decision.performedAt | slice: 0 : 10 }}{{ decision.notes ? ' — ' + decision.notes : '' }}</small>
                   } @else if (row.home && !row.hospital) {
                     <strong>{{ 'emr.s.noDecisionRecorded' | translate }}</strong>
@@ -167,8 +174,8 @@ interface CompareRow {
               <tr>
                 <td>{{ reconciliation.performedAt | slice: 0 : 10 }}</td>
                 <td class="medication-reconciliation-tab__name">{{ medicationName(reconciliation.medicationOrderId) }}</td>
-                <td>{{ reconciliation.transitionType }}</td>
-                <td>{{ reconciliation.classification }}</td>
+                <td>{{ reconciliation.transitionType | emrEnum }}</td>
+                <td>{{ reconciliation.classification | emrEnum }}</td>
                 <td>{{ reconciliation.notes ?? '—' }}</td>
               </tr>
             </ng-template>

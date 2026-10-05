@@ -14,11 +14,12 @@ import { EncounterService } from '../../encounters/encounter.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 @Component({
   selector: 'his-emr-consultations-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, ClinicalLookupComponent, SlicePipe, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [EmrEnumPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, ClinicalLookupComponent, SlicePipe, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="consultations-tab">
       <his-emr-section [heading]="'emr.s.awaitingAnAnswer' | translate" [count]="loading() ? null : openConsultations().length">
@@ -56,7 +57,10 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 
             <label class="consultations-tab__field" for="consultations-tab-priority">
               {{ 'emr.s.priority' | translate }}
-              <p-select inputId="consultations-tab-priority" formControlName="priority" [options]="priorityOptions" />
+              <p-select inputId="consultations-tab-priority" formControlName="priority" [options]="priorityOptions">
+                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+              </p-select>
             </label>
 
             <gl-button [loading]="requesting()" [disabled]="!canRequest()" (pressed)="request()">{{ 'emr.s.requestConsultation' | translate }}</gl-button>

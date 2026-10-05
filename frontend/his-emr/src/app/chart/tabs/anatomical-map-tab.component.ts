@@ -30,6 +30,7 @@ import { BodyMapComponent } from '../body-map/body-map.component';
 import { BodyRegion } from '../body-map/body-map.models';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { localDateKey } from '../../appointments/appointment.models';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 /**
  * v1 simplified body map (blueprint §6): AnteriorBody/PosteriorBody only. The structure
@@ -39,7 +40,7 @@ import { localDateKey } from '../../appointments/appointment.models';
 @Component({
   selector: 'his-emr-anatomical-map-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, InputTextModule, ReactiveFormsModule, FormsModule, ButtonComponent, InputComponent, BodyMapComponent, SelectModule, TableModule, SectionCardComponent, ClinicalLookupComponent],
+  imports: [EmrEnumPipe, TranslatePipe, InputTextModule, ReactiveFormsModule, FormsModule, ButtonComponent, InputComponent, BodyMapComponent, SelectModule, TableModule, SectionCardComponent, ClinicalLookupComponent],
   template: `
     <div class="anatomical-map-tab">
       <his-emr-section [heading]="'emr.s.bodyMap' | translate" class="anatomical-map-tab__map">
@@ -84,13 +85,19 @@ import { localDateKey } from '../../appointments/appointment.models';
             @if (selectedStructureSupportsLaterality()) {
               <label class="anatomical-map-tab__field" for="anatomical-map-tab-laterality">
                 {{ 'emr.s.laterality' | translate }}
-                <p-select inputId="anatomical-map-tab-laterality" formControlName="laterality" [options]="lateralityOptions" />
+                <p-select inputId="anatomical-map-tab-laterality" formControlName="laterality" [options]="lateralityOptions">
+                  <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                  <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+                </p-select>
               </label>
             }
 
             <label class="anatomical-map-tab__field" for="anatomical-map-tab-category">
               {{ 'emr.s.category' | translate }}
-              <p-select inputId="anatomical-map-tab-category" formControlName="findingCategory" [options]="categoryOptions" />
+              <p-select inputId="anatomical-map-tab-category" formControlName="findingCategory" [options]="categoryOptions">
+                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+              </p-select>
             </label>
 
             <his-emr-clinical-lookup
@@ -106,12 +113,18 @@ import { localDateKey } from '../../appointments/appointment.models';
 
             <label class="anatomical-map-tab__field" for="anatomical-map-tab-severity">
               {{ 'emr.s.severity' | translate }}
-              <p-select inputId="anatomical-map-tab-severity" formControlName="severity" [options]="severityOptions" />
+              <p-select inputId="anatomical-map-tab-severity" formControlName="severity" [options]="severityOptions">
+                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+              </p-select>
             </label>
 
             <label class="anatomical-map-tab__field" for="anatomical-map-tab-verification">
               {{ 'emr.s.verification' | translate }}
-              <p-select inputId="anatomical-map-tab-verification" formControlName="verificationStatus" [options]="verificationOptions" />
+              <p-select inputId="anatomical-map-tab-verification" formControlName="verificationStatus" [options]="verificationOptions">
+                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+              </p-select>
             </label>
 
             <label class="anatomical-map-tab__field">
@@ -145,11 +158,11 @@ import { localDateKey } from '../../appointments/appointment.models';
             <ng-template #body let-finding>
               <tr>
                 <td>{{ finding.anatomicalStructureName }}</td>
-                <td>{{ finding.laterality }}</td>
+                <td>{{ finding.laterality | emrEnum }}</td>
                 <td>{{ finding.findingTypeName || finding.findingType }}</td>
-                <td>{{ finding.severity }}</td>
+                <td>{{ finding.severity | emrEnum }}</td>
                 <td>
-                  {{ finding.clinicalStatus }}
+                  {{ finding.clinicalStatus | emrEnum }}
                   @if (finding.clinicalStatus === 'Resolved' && finding.resolutionDate) {
                     <span class="anatomical-map-tab__muted" dir="ltr">({{ finding.resolutionDate }})</span>
                   }
@@ -207,7 +220,10 @@ import { localDateKey } from '../../appointments/appointment.models';
               {{ 'emr.s.changeStatus' | translate }} — {{ finding.anatomicalStructureName }} · {{ finding.findingTypeName || finding.findingType }}
             </p>
             <label for="anatomical-map-tab-status">{{ 'emr.s.status' | translate }}</label>
-            <p-select inputId="anatomical-map-tab-status" name="status" [options]="clinicalStatusOptions" [ngModel]="newStatus()" (ngModelChange)="newStatus.set($event)" />
+            <p-select inputId="anatomical-map-tab-status" name="status" [options]="clinicalStatusOptions" [ngModel]="newStatus()" (ngModelChange)="newStatus.set($event)">
+              <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+              <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+            </p-select>
             @if (newStatus() === 'Resolved') {
               <label for="anatomical-map-tab-resolved">{{ 'emr.s.resolutionDate' | translate }} *</label>
               <input pInputText id="anatomical-map-tab-resolved" name="resolutionDate" type="date" [max]="today" [ngModel]="resolutionDate()" (ngModelChange)="resolutionDate.set($event)" />

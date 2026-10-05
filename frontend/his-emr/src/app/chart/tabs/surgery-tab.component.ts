@@ -34,6 +34,7 @@ import {
   SurgeryCase,
   surgeryStage,
 } from '../../surgery/surgery.models';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 /**
  * The operative workspace (spec §29). A surgical case is not one form: it is booked, prepared,
@@ -45,7 +46,7 @@ import {
 @Component({
   selector: 'his-emr-surgery-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrEnumPipe, TranslatePipe, 
     ReactiveFormsModule,
     InputNumberModule,
     DatePipe,
@@ -88,7 +89,10 @@ import {
 
             <label class="surgery-tab__field" for="surgery-tab-laterality">
               {{ 'emr.s.laterality' | translate }}
-              <p-select inputId="surgery-tab-laterality" formControlName="laterality" [options]="lateralityOptions" />
+              <p-select inputId="surgery-tab-laterality" formControlName="laterality" [options]="lateralityOptions">
+                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+              </p-select>
             </label>
 
             <his-emr-clinical-lookup
@@ -296,8 +300,10 @@ import {
                   formControlName="outcome"
                   [options]="outcomeOptions"
                   [placeholder]="'emr.s.selectOutcome' | translate"
-                  [showClear]="true"
-                />
+                  [showClear]="true">
+                  <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
+                  <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
+                </p-select>
               </label>
 
               <gl-input [label]="'emr.s.recoveryNotes' | translate" formControlName="recoveryNotes" />
