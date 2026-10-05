@@ -51,6 +51,8 @@ public sealed class GetPatientTimelineQueryHandler(IApplicationDbContext dbConte
                 e.EventType,
                 e.EventTime,
                 e.Summary,
+                e.SummaryKey,
+                e.SummaryParams,
                 e.SourceEntityType,
                 e.SourceEntityId,
                 e.ProviderId,

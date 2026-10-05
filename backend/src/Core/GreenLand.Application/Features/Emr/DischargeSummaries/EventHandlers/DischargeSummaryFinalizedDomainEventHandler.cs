@@ -18,7 +18,7 @@ public sealed class DischargeSummaryFinalizedDomainEventHandler(IApplicationDbCo
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.DischargeSummaryFinalized,
             dateTimeProvider.UtcNow,
-            "Discharge summary finalized",
+            new TimelineSummary("dischargeSummaryFinalized", "Discharge summary finalized"),
             nameof(DischargeSummary),
             domainEvent.DischargeSummaryId);
 

@@ -18,7 +18,7 @@ public sealed class AllergyRecordedDomainEventHandler(IApplicationDbContext dbCo
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.AllergyRecorded,
             dateTimeProvider.UtcNow,
-            $"Allergy recorded: {domainEvent.Allergen} ({domainEvent.Criticality} criticality)",
+            new TimelineSummary("allergyRecorded", $"Allergy recorded: {domainEvent.Allergen} ({domainEvent.Criticality} criticality)", Text: new Dictionary<string, string?> { ["allergen"] = domainEvent.Allergen }, Enums: new Dictionary<string, string?> { ["criticality"] = domainEvent.Criticality.ToString() }),
             nameof(Allergy),
             domainEvent.AllergyId);
 

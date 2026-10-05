@@ -18,7 +18,7 @@ public sealed class AnatomicalFindingStatusChangedDomainEventHandler(IApplicatio
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.AnatomicalFindingStatusChanged,
             dateTimeProvider.UtcNow,
-            $"Anatomical finding status changed: {domainEvent.PreviousStatus} → {domainEvent.NewStatus}",
+            new TimelineSummary("anatomicalFindingStatusChanged", $"Anatomical finding status changed: {domainEvent.PreviousStatus} → {domainEvent.NewStatus}", Enums: new Dictionary<string, string?> { ["previous"] = domainEvent.PreviousStatus.ToString(), ["next"] = domainEvent.NewStatus.ToString() }),
             nameof(AnatomicalFinding),
             domainEvent.FindingId);
 

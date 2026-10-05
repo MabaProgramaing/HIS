@@ -28,7 +28,7 @@ public sealed class EncounterOpenedDomainEventHandler(IApplicationDbContext dbCo
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.EncounterOpened,
             domainEvent.StartedAt,
-            $"{domainEvent.EncounterType} encounter opened: {domainEvent.Reason}",
+            new TimelineSummary("encounterOpened", $"{domainEvent.EncounterType} encounter opened: {domainEvent.Reason}", Text: new Dictionary<string, string?> { ["reason"] = domainEvent.Reason }, Enums: new Dictionary<string, string?> { ["encounterType"] = domainEvent.EncounterType.ToString() }),
             nameof(Encounter),
             domainEvent.EncounterId,
             domainEvent.EncounterId,

@@ -54,6 +54,49 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · start an instance by hand | DECISION | See *Decisions* #5 |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
 
+## 2026-10-05 (thirty-fourth pass) — work completed
+
+- **Server-written text has message keys.** The timeline, the access log and notification titles were
+  English in Arabic mode because the server wrote them in English.
+  - **Timeline.**
+    - **Storage.** `ClinicalTimelineEvent` gains `SummaryKey` and `SummaryParams`, in migration
+      `TimelineSummaryKeys`, built through a `TimelineSummary` value. The English `Summary` is
+      unchanged and is still what audit and search read.
+    - **Writers.** All 55 writers set a key; there are 63 keys, because conditional sentences get
+      one key per variant.
+    - **Parameters** are typed. `enum` values go through the #129 vocabulary; `text` values (names,
+      free text, numbers, dates) are shown as written.
+    - **Client.** It renders `emr.timeline.<key>` and falls back to the stored English.
+    - **Verified in Chromium.** Adding a problem rendered "تم تحديد مشكلة: …". Resolving it rendered
+      "تغيرت حالة المشكلة: نشط ← زال". Entries written before keys existed stay English, as designed.
+  - **Access log.** This was not server text: a hard-coded English map in the tab. Event labels, the
+    result (Success/Refused) and "Unknown" are now translated.
+  - **Notifications.**
+    - **Storage.** `WorkflowNotification` gains `TitleKey`, `BodyKey` and `MessageParams`, in
+      migration `NotificationMessageKeys`.
+    - **What sets keys.** `WorkflowNotifier` takes keys as an optional trailing argument. Keys are
+      set for assignment ("Approval required" / "New task assigned"), SLA reminder, escalation,
+      overdue, reassignment, the workflow outcome title and body, and all 12 alert titles.
+    - **What stays English.** Bodies that are a definition-authored task title or payload-built
+      alert facts.
+    - **Rendering.** A shared `notificationText()` in his-shared renders `notifications.messages.<key>`
+      in both the bell and the workflow notifications page. Fixed words such as the outcome go
+      through `notifications.values.*`.
+    - **Catalogs** were added to EMR, Pharmacy, Inventory, Workflow and HR. EMR also gets the bell's
+      own labels, which were missing, so the bell header was English.
+    - **Verified.** The HR leave integration test asserts the stored keys and the outcome parameter.
+      In Chromium, a keyed notification rendered "مطلوب موافقة" in the bell and an unkeyed one kept
+      its English.
+  - **Tests.** Workflow, notification, alert, timeline, architecture and coverage suites: 318/318.
+    EMR timeline suites: 510/510. Frontend: his-shared, EMR, workflow, pharmacy, inventory and HR all
+    pass lint, test and build.
+- **Process note.** During this pass `ef migrations remove` was run against a stale build. It removed
+  the wrong migration, the committed `TimelineSummaryKeys`. That was restored from git, and migrations
+  are now only added after a confirmed-good build.
+- **Known gaps.**
+  - A transfer with no department or location writes the English word "unspecified" as a parameter.
+  - Billing, Lab and the Shell have no translation catalogs at all, so their bell stays English.
+
 ## 2026-10-05 (thirty-third pass) — work completed
 
 - **EMR enum values render in Arabic.** Statuses, types, severities, routes and outcomes had been
@@ -822,9 +865,8 @@ Focus moved to the Workflow app (`/workflow`).
 EMR: none of the audited API-only items remain (the New Visit `ngSubmit` note was assessed as no change needed).
 
 EMR:
-- Server-generated text stays English in Arabic mode: timeline event titles, access-log actions, and
-  the workflow notification titles. These are written by the backend in English, so they need
-  backend message keys, not frontend labels.
+- Billing, Lab and Shell apps have no i18n catalogs; their notification bell (and everything else) is
+  English-only.
 - Structured-data gaps: none left from the audit list (fasting status is Decision 6).
 
 Pharmacy (service method or endpoint with no UI): authorization create / emergency override (raised from the order queue, not from this list);

@@ -202,6 +202,9 @@ public class HrLeaveWorkflowIntegrationTests : IDisposable
         var assigned = _fixture.DbContext.WorkflowNotifications.Single(n => n.TaskId == task.Id);
         Assert.Equal(_managerUser.Id, assigned.RecipientId);
         Assert.Equal($"/workflow/tasks/{task.Id}", assigned.DeepLink);
+        // A message key the reader's client renders in their language; the English stays as the fallback.
+        Assert.Equal("approvalRequired", assigned.TitleKey);
+        Assert.Equal("Approval required", assigned.Title);
 
         var decide = new DecideWorkflowTaskCommandHandler(
             _fixture.UnitOfWork, _fixture.DbContext, new FakeCurrentUserService { UserId = _managerUser.Id },
@@ -213,6 +216,9 @@ public class HrLeaveWorkflowIntegrationTests : IDisposable
         var outcome = _fixture.DbContext.WorkflowNotifications
             .Single(n => n.RecipientId == _employeeUser.Id && n.Category == WorkflowNotificationCategories.WorkflowOutcome);
         Assert.Equal($"/hr/leave-requests/{leaveRequest.Id}", outcome.DeepLink);
+        Assert.Equal("workflowOutcomeTitle", outcome.TitleKey);
+        Assert.Equal("workflowOutcomeBody", outcome.BodyKey);
+        Assert.Contains("\"outcome\":\"completed\"", outcome.MessageParams);
     }
 
     [Fact]

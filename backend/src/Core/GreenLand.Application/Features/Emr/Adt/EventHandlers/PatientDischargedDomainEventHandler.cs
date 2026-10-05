@@ -18,7 +18,7 @@ public sealed class PatientDischargedDomainEventHandler(IApplicationDbContext db
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.PatientDischarged,
             dateTimeProvider.UtcNow,
-            $"Patient discharged ({domainEvent.Disposition})",
+            new TimelineSummary("patientDischarged", $"Patient discharged ({domainEvent.Disposition})", Enums: new Dictionary<string, string?> { ["disposition"] = domainEvent.Disposition.ToString() }),
             nameof(Admission),
             domainEvent.AdmissionId);
 

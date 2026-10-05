@@ -61,7 +61,8 @@ public sealed class ReassignWorkflowTaskCommandHandler(
             task.WorkflowInstanceId,
             task.Id,
             task.DeepLink,
-            cancellationToken);
+            cancellationToken,
+            new GreenLand.Domain.Entities.Workflow.NotificationKeys("taskReassigned"));
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Success();

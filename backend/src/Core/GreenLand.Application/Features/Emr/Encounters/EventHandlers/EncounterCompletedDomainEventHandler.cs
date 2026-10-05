@@ -21,8 +21,8 @@ public sealed class EncounterCompletedDomainEventHandler(IApplicationDbContext d
             .FirstOrDefaultAsync(cancellationToken);
 
         var summary = domainEvent.Disposition is null
-            ? "Encounter completed"
-            : $"Encounter completed — {domainEvent.Disposition}";
+            ? new TimelineSummary("encounterCompleted", "Encounter completed")
+            : new TimelineSummary("encounterCompletedWithDisposition", $"Encounter completed — {domainEvent.Disposition}", Enums: new Dictionary<string, string?> { ["disposition"] = domainEvent.Disposition.Value.ToString() });
 
         var timelineEvent = ClinicalTimelineEvent.Create(
             domainEvent.PatientId,

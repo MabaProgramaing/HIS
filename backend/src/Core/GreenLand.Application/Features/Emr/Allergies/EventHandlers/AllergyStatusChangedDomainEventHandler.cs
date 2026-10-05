@@ -18,7 +18,7 @@ public sealed class AllergyStatusChangedDomainEventHandler(IApplicationDbContext
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.AllergyStatusChanged,
             dateTimeProvider.UtcNow,
-            $"Allergy status changed: {domainEvent.PreviousStatus} → {domainEvent.NewStatus}",
+            new TimelineSummary("allergyStatusChanged", $"Allergy status changed: {domainEvent.PreviousStatus} → {domainEvent.NewStatus}", Enums: new Dictionary<string, string?> { ["previous"] = domainEvent.PreviousStatus.ToString(), ["next"] = domainEvent.NewStatus.ToString() }),
             nameof(Allergy),
             domainEvent.AllergyId);
 

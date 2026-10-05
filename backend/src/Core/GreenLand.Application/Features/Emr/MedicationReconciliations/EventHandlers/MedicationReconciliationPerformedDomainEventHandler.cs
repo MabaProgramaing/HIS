@@ -18,7 +18,7 @@ public sealed class MedicationReconciliationPerformedDomainEventHandler(IApplica
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.MedicationReconciliationPerformed,
             dateTimeProvider.UtcNow,
-            $"Medication reconciliation ({domainEvent.TransitionType}): {domainEvent.Classification}",
+            new TimelineSummary("medicationReconciliationPerformed", $"Medication reconciliation ({domainEvent.TransitionType}): {domainEvent.Classification}", Enums: new Dictionary<string, string?> { ["transitionType"] = domainEvent.TransitionType.ToString(), ["classification"] = domainEvent.Classification.ToString() }),
             nameof(MedicationReconciliation),
             domainEvent.MedicationReconciliationId);
 

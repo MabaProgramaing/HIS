@@ -18,7 +18,7 @@ public sealed class PatientDemographicsUpdatedDomainEventHandler(IApplicationDbC
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.PatientDemographicsUpdated,
             dateTimeProvider.UtcNow,
-            "Patient demographics updated",
+            new TimelineSummary("patientDemographicsUpdated", "Patient demographics updated"),
             nameof(Patient),
             domainEvent.PatientId);
 

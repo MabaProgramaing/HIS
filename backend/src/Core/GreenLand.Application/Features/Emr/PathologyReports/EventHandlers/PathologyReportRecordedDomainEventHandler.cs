@@ -18,7 +18,7 @@ public sealed class PathologyReportRecordedDomainEventHandler(IApplicationDbCont
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.PathologyReportRecorded,
             dateTimeProvider.UtcNow,
-            $"Pathology report recorded: {domainEvent.SpecimenDescription}",
+            new TimelineSummary("pathologyReportRecorded", $"Pathology report recorded: {domainEvent.SpecimenDescription}", Text: new Dictionary<string, string?> { ["specimen"] = domainEvent.SpecimenDescription }),
             nameof(PathologyReport),
             domainEvent.PathologyReportId);
 

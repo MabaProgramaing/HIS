@@ -11,6 +11,7 @@ import { TimelineService } from '../../timeline/timeline.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { TimelineSummaryPipe } from '../../timeline/timeline-summary';
 
 /**
  * Screen 05 -- one chronological record of everything that has happened to this patient. The raw
@@ -24,7 +25,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
 @Component({
   selector: 'his-emr-timeline-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, 
+  imports: [TimelineSummaryPipe, EmrEnumPipe, TranslatePipe, 
     ButtonComponent,
     DatePipe,
     FormsModule,
@@ -65,7 +66,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
               <li class="timeline-tab__item">
                 <span class="timeline-tab__time">{{ event.eventTime | date: 'medium' }}</span>
                 <button type="button" class="timeline-tab__summary-button" (click)="toggle(event.id)">
-                  <span class="timeline-tab__summary">{{ event.summary }}</span>
+                  <span class="timeline-tab__summary">{{ event | emrTimelineSummary }}</span>
                   <span class="timeline-tab__category">{{ categoryLabel(event) }}</span>
                 </button>
                 @if (expanded() === event.id) {

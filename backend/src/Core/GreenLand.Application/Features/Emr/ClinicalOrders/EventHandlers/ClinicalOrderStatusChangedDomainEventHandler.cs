@@ -18,7 +18,7 @@ public sealed class ClinicalOrderStatusChangedDomainEventHandler(IApplicationDbC
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.OrderStatusChanged,
             dateTimeProvider.UtcNow,
-            $"Order status changed: {domainEvent.PreviousStatus} → {domainEvent.NewStatus}",
+            new TimelineSummary("orderStatusChanged", $"Order status changed: {domainEvent.PreviousStatus} → {domainEvent.NewStatus}", Enums: new Dictionary<string, string?> { ["previous"] = domainEvent.PreviousStatus.ToString(), ["next"] = domainEvent.NewStatus.ToString() }),
             nameof(ClinicalOrder),
             domainEvent.OrderId);
 

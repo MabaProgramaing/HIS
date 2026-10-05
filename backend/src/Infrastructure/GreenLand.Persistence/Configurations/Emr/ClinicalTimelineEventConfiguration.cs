@@ -17,6 +17,8 @@ public sealed class ClinicalTimelineEventConfiguration : IEntityTypeConfiguratio
         builder.Property(e => e.EventType).HasMaxLength(100).IsRequired();
         builder.Property(e => e.EventTime).IsRequired();
         builder.Property(e => e.Summary).HasMaxLength(500).IsRequired();
+        builder.Property(e => e.SummaryKey).HasMaxLength(100);
+        builder.Property(e => e.SummaryParams).HasMaxLength(2000);
         builder.Property(e => e.SourceEntityType).HasMaxLength(100).IsRequired();
         builder.Property(e => e.SourceEntityId).IsRequired();
         builder.Property(e => e.Facility).HasMaxLength(200);

@@ -15,8 +15,8 @@ public sealed class ClinicalNoteAmendedDomainEventHandler(IApplicationDbContext 
         var domainEvent = notification.DomainEvent;
 
         var summary = domainEvent.AmendmentType == ClinicalNoteAmendmentType.Correction
-            ? "Clinical note corrected"
-            : "Clinical note amended";
+            ? new TimelineSummary("clinicalNoteCorrected", "Clinical note corrected")
+            : new TimelineSummary("clinicalNoteAmended", "Clinical note amended");
 
         var timelineEvent = ClinicalTimelineEvent.Create(
             domainEvent.PatientId,

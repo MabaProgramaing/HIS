@@ -18,7 +18,7 @@ public sealed class ClinicalDocumentUploadedDomainEventHandler(IApplicationDbCon
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.DocumentUploaded,
             dateTimeProvider.UtcNow,
-            $"Document uploaded: {domainEvent.FileName} ({domainEvent.DocumentType})",
+            new TimelineSummary("documentUploaded", $"Document uploaded: {domainEvent.FileName} ({domainEvent.DocumentType})", Text: new Dictionary<string, string?> { ["fileName"] = domainEvent.FileName }, Enums: new Dictionary<string, string?> { ["documentType"] = domainEvent.DocumentType.ToString() }),
             nameof(ClinicalDocument),
             domainEvent.DocumentId);
 

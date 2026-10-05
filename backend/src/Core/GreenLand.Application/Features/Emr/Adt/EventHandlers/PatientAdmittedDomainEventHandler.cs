@@ -18,7 +18,7 @@ public sealed class PatientAdmittedDomainEventHandler(IApplicationDbContext dbCo
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.PatientAdmitted,
             dateTimeProvider.UtcNow,
-            "Patient admitted to inpatient care",
+            new TimelineSummary("patientAdmitted", "Patient admitted to inpatient care"),
             nameof(Admission),
             domainEvent.AdmissionId);
 

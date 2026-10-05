@@ -18,7 +18,7 @@ public sealed class CriticalLabResultAcknowledgedDomainEventHandler(IApplication
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.CriticalLabResultAcknowledged,
             dateTimeProvider.UtcNow,
-            $"Critical result acknowledged: {domainEvent.TestName}",
+            new TimelineSummary("criticalResultAcknowledged", $"Critical result acknowledged: {domainEvent.TestName}", Text: new Dictionary<string, string?> { ["testName"] = domainEvent.TestName }),
             nameof(LaboratoryResult),
             domainEvent.LaboratoryResultId);
 

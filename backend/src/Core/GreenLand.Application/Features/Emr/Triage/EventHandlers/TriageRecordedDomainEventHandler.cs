@@ -18,7 +18,7 @@ public sealed class TriageRecordedDomainEventHandler(IApplicationDbContext dbCon
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.TriageRecorded,
             dateTimeProvider.UtcNow,
-            $"Triage recorded (acuity {domainEvent.AcuityLevel})",
+            new TimelineSummary("triageRecorded", $"Triage recorded (acuity {domainEvent.AcuityLevel})", Text: new Dictionary<string, string?> { ["acuity"] = domainEvent.AcuityLevel.ToString() }),
             nameof(TriageAssessment),
             domainEvent.TriageAssessmentId);
 

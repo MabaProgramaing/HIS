@@ -18,7 +18,7 @@ public sealed class VitalSignsRecordedDomainEventHandler(IApplicationDbContext d
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.VitalSignsRecorded,
             dateTimeProvider.UtcNow,
-            "Vital signs recorded",
+            new TimelineSummary("vitalSignsRecorded", "Vital signs recorded"),
             nameof(VitalSigns),
             domainEvent.VitalSignsId,
             domainEvent.EncounterId);

@@ -18,7 +18,7 @@ public sealed class PastMedicalHistoryEntryAddedDomainEventHandler(IApplicationD
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.PastMedicalHistoryAdded,
             dateTimeProvider.UtcNow,
-            $"Past medical history added: {domainEvent.Condition}",
+            new TimelineSummary("pastMedicalHistoryAdded", $"Past medical history added: {domainEvent.Condition}", Text: new Dictionary<string, string?> { ["condition"] = domainEvent.Condition }),
             nameof(PastMedicalHistoryEntry),
             domainEvent.EntryId);
 

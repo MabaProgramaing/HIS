@@ -21,8 +21,8 @@ public sealed class PatientCreatedDomainEventHandler(IApplicationDbContext dbCon
             .FirstOrDefaultAsync(cancellationToken);
 
         var summary = patient is null
-            ? "Patient registered"
-            : $"Patient registered: {patient.FirstName} {patient.LastName}";
+            ? new TimelineSummary("patientRegistered", "Patient registered")
+            : new TimelineSummary("patientRegisteredNamed", $"Patient registered: {patient.FirstName} {patient.LastName}", Text: new Dictionary<string, string?> { ["firstName"] = patient.FirstName, ["lastName"] = patient.LastName });
 
         var timelineEvent = ClinicalTimelineEvent.Create(
             domainEvent.PatientId,
