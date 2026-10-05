@@ -316,7 +316,10 @@
       "AntimicrobialStewardship": "Stewardship",
       "ApprovalRequired": "Approval",
       "AgeRange": "Age"
-    }
+    },
+    "amendTitle": "Correct decision details",
+    "amendHint": "Corrects the review date, minute reference and rationale only. To change the status, approval or dates, record a new decision so the history keeps both.",
+    "amendedToast": "The decision details were corrected."
   },
   "alternatives": {
     "title": "Alternatives",

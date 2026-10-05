@@ -172,4 +172,14 @@ public class SaveMedicationAlternativeCommandHandlerTests : IDisposable
     }
 
     public void Dispose() => _fixture.Dispose();
+
+    [Fact]
+    public void Amend_RefusesAReferenceOrRationaleLongerThanTheRecordHolds()
+    {
+        var validator = new AmendFormularyEntryCommandValidator();
+
+        Assert.True(validator.Validate(new AmendFormularyEntryCommand(Guid.NewGuid(), null, "P&T 2026/14", "Cheaper equivalent")).IsValid);
+        Assert.False(validator.Validate(new AmendFormularyEntryCommand(Guid.NewGuid(), null, new string('x', 201), null)).IsValid);
+        Assert.False(validator.Validate(new AmendFormularyEntryCommand(Guid.NewGuid(), null, null, new string('x', 4001))).IsValid);
+    }
 }

@@ -37,12 +37,27 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Pharmacy · controlled-drug destruction chain | DONE (server-verified) | Collect → move to destruction store → destroy with a second witness, on Controlled Custody |
 | Pharmacy · authorization withdraw / return | VERIFIED | Requester withdraws own undecided request; a reviewer (not the requester) returns a submitted one for information; reason required |
 | Pharmacy · order handling (map medication, priority, location) | VERIFIED | Unmapped orders could never be verified; now mapped explicitly by a pharmacist |
+| Pharmacy · formulary decision amend | VERIFIED | Review date, minute reference and rationale corrected in place; status/dates stay versioned |
 | Pharmacy · shortage edit | VERIFIED | Severity, reason, expected resolution, source and guidance editable on the board |
 | Pharmacy · LASA groups create/edit | VERIFIED | Create and edit from the governance screen; revising an approved group returns it to draft (was keeping the old signature) |
 | Pharmacy · other unwired mutations | IN PROGRESS | See *Backlog* |
 | Workflow · reassign a task | VERIFIED | Task detail: pick a colleague + mandatory reason; audited (`TaskReassigned`) and the new assignee is notified |
 | Workflow · templates, start instance by hand | NOT STARTED | See *Backlog* |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
+
+## 2026-10-05 (thirteenth pass) — work completed
+
+- **Deploys:** #109 (deploy run 250) and #110 (deploy run 251) deployed green. CI on #110's merge
+  (run 358) was green but skipped the backend job (frontend-only diff), and #109's own run was
+  cancelled by the concurrency group, so a full CI run was dispatched on main (run 359) to cover
+  #109's domain change.
+- **Formulary decision details could not be corrected.** `AmendFormularyEntryCommand` (review date,
+  minute reference, rationale) had no caller, and no validator either -- an overlong reference or
+  rationale would have reached the database column instead of a 400. Added the validator (same
+  limits as recording a decision) with a test, and a *Correct decision details* action per row for
+  holders of `pharmacy:formulary:govern`. The dialog states that status, approval and dates change
+  only by recording a new decision, so the version history keeps both. Verified in Chromium: review
+  date, reference and rationale saved; status, version and effective date unchanged; no errors.
 
 ## 2026-10-05 (twelfth pass) — work completed
 
@@ -305,7 +320,7 @@ EMR: none of the audited API-only items remain (the New Visit `ngSubmit` note wa
 
 Pharmacy (service method or endpoint with no UI): authorization create / emergency override (raised from the order queue, not from this list); substitution acknowledgements and interchange; routing rule create/edit and
 reroute; break-glass; LASA group retire; case-supply open/issue; label print logging;
-formulary decision amend; cold-chain
+cold-chain
 handoffs; replenishment recalculate; controlled-drug owner assignment, authorization grant and the
 CDS allergy clarification; clean-room work areas; compounding destroy
 and nutrition limits; alternative edit; devices (whole controller); kit templates; fulfilment
