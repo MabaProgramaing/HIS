@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -119,12 +119,12 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                         <his-emr-status-badge [value]="formulary.status" />
                         {{ formularyNotice(formulary.status) }}
                         @if (formulary.requiresApproval) {
-                          Approval is required before pharmacy will dispense it.
+                          {{ 'emr.s.approvalRequiredBeforeDispense' | translate }}
                         }
                       </p>
                       @for (restriction of formulary.restrictions; track restriction.restrictionType) {
                         <p class="medications-tab__preflight-detail">
-                          Restriction — {{ restriction.restrictionType }}{{ restriction.detail ? ': ' + restriction.detail : '' }}
+                          {{ 'emr.s.restrictionDetail' | translate: { type: restriction.restrictionType } }}{{ restriction.detail ? ': ' + restriction.detail : '' }}
                         </p>
                       }
                     }
@@ -135,25 +135,24 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                   @if (!check.resolvesToPharmacyConcept && medicationItem()) {
                     <p class="medications-tab__preflight-finding">
                       <his-emr-status-badge value="Warning" kind="severity" />
-                      Pharmacy has no concept linked to this medication — the order will queue unmapped until a
-                      pharmacist maps it by hand.
+                      {{ 'emr.s.pharmacyNoConceptLinked' | translate }}
                     </p>
                   }
 
                   @if (check.shortage; as shortage) {
                     <p class="medications-tab__preflight-finding">
                       <his-emr-status-badge [value]="shortage.severity" kind="severity" />
-                      Active shortage{{ shortage.expectedResolutionDate ? ' — expected back ' + shortage.expectedResolutionDate : '' }}.
+                      {{ (shortage.expectedResolutionDate ? 'emr.s.activeShortageExpectedBack' : 'emr.s.activeShortage') | translate: { date: shortage.expectedResolutionDate } }}.
                       {{ shortage.guidance ?? '' }}
                     </p>
                   }
 
                   @if (check.alternatives.length > 0) {
                     <p class="medications-tab__preflight-detail">
-                      Stocked alternatives:
+                      {{ 'emr.s.stockedAlternatives' | translate }}
                       @for (alternative of check.alternatives; track alternative.name; let last = $last) {
                         {{ alternative.name }} ({{ alternative.alternativeType
-                        }}{{ alternative.requiresPrescriberApproval ? ', needs approval' : '' }}){{ last ? '' : ', ' }}
+                        }}{{ alternative.requiresPrescriberApproval ? ', ' + ('emr.s.needsApprovalSuffix' | translate) : '' }}){{ last ? '' : ', ' }}
                       }
                     </p>
                   }
@@ -224,7 +223,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         @if (activeMedications().length === 0) {
           <his-emr-empty
             [message]="'emr.s.noActiveMedications' | translate"
-            hint="An empty list means nothing is prescribed here — it does not confirm the patient takes nothing at home."
+            [hint]="'emr.s.medicationsEmptyHint' | translate"
             [actionLabel]="canPrescribeMedication() && !formOpen() ? ('emr.s.prescribe' | translate) : null"
             (action)="formOpen.set(true)"
           />
@@ -366,7 +365,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       </his-emr-section>
 
       @if (advancingOrder(); as medication) {
-        <his-emr-section [heading]="'Change status — ' + medication.medicationName">
+        <his-emr-section [heading]="'emr.s.changeStatusHeading' | translate: { medication: medication.medicationName }">
           <form class="medications-tab__inline-form" [formGroup]="advanceForm" (ngSubmit)="submitAdvance(medication.id)">
             <label class="medications-tab__field" for="medications-tab-target-status">
               {{ 'emr.s.targetStatus' | translate }}
@@ -379,7 +378,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       }
 
       @if (discontinuingOrder(); as medication) {
-        <his-emr-section [heading]="'Discontinue — ' + medication.medicationName">
+        <his-emr-section [heading]="'emr.s.discontinueOrderHeading' | translate: { order: medication.medicationName }">
           <form class="medications-tab__inline-form" [formGroup]="discontinueForm" (ngSubmit)="submitDiscontinue(medication.id)">
             <his-emr-clinical-lookup
               [source]="discontinueReasonSource"
@@ -410,6 +409,7 @@ export class MedicationsTabComponent implements OnInit {
   private readonly medicationService = inject(MedicationOrderService);
   private readonly encounterService = inject(EncounterService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
@@ -438,6 +438,7 @@ export class MedicationsTabComponent implements OnInit {
 
   /** Warns while prescribing, not after filing, when the drug is already on the active list. */
   protected readonly duplicateWarning = computed(() => {
+    this.translate.currentLang();
     const name = (this.medicationItem()?.nameEn ?? this.form.getRawValue().medicationName).trim().toLowerCase();
 
     if (name.length === 0) {
@@ -450,7 +451,11 @@ export class MedicationsTabComponent implements OnInit {
     );
 
     return existing
-      ? `${existing.medicationName} is already active (${existing.dose}, ${existing.frequency}). Confirm this is not a duplicate.`
+      ? this.translate.instant('emr.s.duplicateMedicationWarning', {
+          medication: existing.medicationName,
+          dose: existing.dose,
+          frequency: existing.frequency,
+        })
       : null;
   });
 
@@ -469,12 +474,16 @@ export class MedicationsTabComponent implements OnInit {
   protected readonly sourceOptions = MEDICATION_SOURCE_OPTIONS;
   protected readonly forwardStatusOptions = MEDICATION_FORWARD_STATUS_OPTIONS;
 
-  protected readonly encounterOptions = computed(() =>
-    this.encounters().map((encounter) => ({
-      label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}${encounter.status === 'InProgress' ? ' (open)' : ''}`,
+  protected readonly encounterOptions = computed(() => {
+    this.translate.currentLang();
+    return this.encounters().map((encounter) => ({
+      label:
+        encounter.status === 'InProgress'
+          ? this.translate.instant('emr.s.encounterOptionOpen', { date: encounter.startedAt.slice(0, 10), reason: encounter.reason })
+          : `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`,
       value: encounter.id,
-    })),
-  );
+    }));
+  });
 
   private nextCursor: string | null = null;
 
@@ -513,13 +522,13 @@ export class MedicationsTabComponent implements OnInit {
   protected formularyNotice(status: string): string {
     switch (status) {
       case 'Restricted':
-        return 'This medication is restricted on the formulary.';
+        return this.translate.instant('emr.s.formularyNoticeRestricted');
       case 'NonFormulary':
-        return 'This medication is not on the hospital formulary.';
+        return this.translate.instant('emr.s.formularyNoticeNonFormulary');
       case 'TemporarilyUnavailable':
-        return 'This medication is temporarily unavailable.';
+        return this.translate.instant('emr.s.formularyNoticeTemporarilyUnavailable');
       case 'Retired':
-        return 'This medication has been retired from the formulary.';
+        return this.translate.instant('emr.s.formularyNoticeRetired');
       default:
         return '';
     }
@@ -649,7 +658,7 @@ export class MedicationsTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Medication prescribed.');
+          this.toastService.success(this.translate.instant('emr.s.medicationPrescribed'));
           this.medicationItem.set(null);
           this.doseUnitItem.set(null);
           this.frequencyItem.set(null);
@@ -675,18 +684,18 @@ export class MedicationsTabComponent implements OnInit {
           this.loadActive();
         },
         error: () => {
-          this.toastService.error('Failed to prescribe. Nothing was saved — review the order and try again.');
+          this.toastService.error(this.translate.instant('emr.s.failedToPrescribe'));
           this.prescribing.set(false);
         },
       });
   }
 
   protected hold(medication: MedicationOrder): void {
-    this.transition(medication.id, 'OnHold', 'Medication held.');
+    this.transition(medication.id, 'OnHold', this.translate.instant('emr.s.medicationHeld'));
   }
 
   protected resume(medication: MedicationOrder): void {
-    this.transition(medication.id, 'Active', 'Medication resumed.');
+    this.transition(medication.id, 'Active', this.translate.instant('emr.s.medicationResumed'));
   }
 
   protected openAdvanceForm(medication: MedicationOrder): void {
@@ -700,7 +709,7 @@ export class MedicationsTabComponent implements OnInit {
       return;
     }
 
-    this.transition(id, this.advanceForm.getRawValue().targetStatus, 'Medication status updated.');
+    this.transition(id, this.advanceForm.getRawValue().targetStatus, this.translate.instant('emr.s.medicationStatusUpdated'));
   }
 
   protected openDiscontinueForm(medication: MedicationOrder): void {
@@ -722,13 +731,13 @@ export class MedicationsTabComponent implements OnInit {
 
     this.medicationService.discontinue(id, reason, reasonItem?.id ?? null).subscribe({
       next: () => {
-        this.toastService.success('Medication discontinued.');
+        this.toastService.success(this.translate.instant('emr.s.medicationDiscontinued'));
         this.transitioning.set(false);
         this.discontinuingOrder.set(null);
         this.refresh();
       },
       error: () => {
-        this.toastService.error('Failed to discontinue the medication. No change was saved.');
+        this.toastService.error(this.translate.instant('emr.s.failedToDiscontinueMedication'));
         this.transitioning.set(false);
       },
     });
@@ -745,7 +754,7 @@ export class MedicationsTabComponent implements OnInit {
         this.refresh();
       },
       error: () => {
-        this.toastService.error('Failed to update the medication status. No change was saved.');
+        this.toastService.error(this.translate.instant('emr.s.failedToUpdateMedicationStatus'));
         this.transitioning.set(false);
       },
     });
@@ -793,7 +802,7 @@ export class MedicationsTabComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load medications.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadMedications'));
         this.loading.set(false);
       },
     });

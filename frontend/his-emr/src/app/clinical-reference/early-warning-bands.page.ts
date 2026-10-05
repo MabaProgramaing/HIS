@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TableModule } from 'primeng/table';
@@ -57,10 +57,7 @@ const CSV_COLUMNS = ['parameter', 'min', 'max', 'text', 'points'];
           <h1>{{ 'emr.s.earlyWarningBands' | translate }}</h1>
         </header>
         <p class="growth-refs__hint">
-          The scoring bands behind the early-warning score on the vitals tab and the critical-care board. Load your
-          adopted standard as CSV with columns: {{ csvColumns.join(', ') }} — parameter is RespiratoryRate,
-          OxygenSaturation, SystolicBloodPressure, HeartRate, TemperatureCelsius or Consciousness (which bands on the
-          recorded level text instead of min/max). Nothing is built in; with no bands loaded no score is shown.
+          {{ 'emr.s.earlyWarningBandsHint' | translate: { columns: csvColumns.join(', ') } }}
         </p>
 
         <his-emr-section [heading]="'emr.s.activeStandard' | translate" [count]="bands().length" [subtitle]="bands().at(0)?.source ?? null">
@@ -107,13 +104,13 @@ const CSV_COLUMNS = ['parameter', 'min', 'max', 'text', 'points'];
 
               <div class="growth-refs__actions">
                 <gl-button [loading]="importing()" [disabled]="!canImport()" (pressed)="runImport()">
-                  Import{{ fileName() ? ' ' + fileName() : '' }}
+                  {{ 'emr.s.import' | translate }}{{ fileName() ? ' ' + fileName() : '' }}
                 </gl-button>
               </div>
             </form>
 
             @if (importError(); as error) {
-              <p class="growth-refs__rejected">Nothing was applied — {{ error }}</p>
+              <p class="growth-refs__rejected">{{ 'emr.s.nothingWasApplied' | translate: { error: error } }}</p>
             }
           </his-emr-section>
         }
@@ -124,6 +121,7 @@ const CSV_COLUMNS = ['parameter', 'min', 'max', 'text', 'points'];
 export class EarlyWarningBandsPage {
   private readonly apiClient = inject(ApiClient);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
@@ -176,7 +174,7 @@ export class EarlyWarningBandsPage {
     try {
       rows = this.parseRows(this.fileText);
     } catch (error) {
-      this.toastService.error(error instanceof Error ? error.message : 'The file could not be read.');
+      this.toastService.error(error instanceof Error ? error.message : this.translate.instant('emr.s.fileCouldNotBeRead'));
       return;
     }
 
@@ -188,12 +186,12 @@ export class EarlyWarningBandsPage {
       .subscribe({
         next: (count) => {
           this.importing.set(false);
-          this.toastService.success(`Standard loaded — ${count} band(s) active.`);
+          this.toastService.success(this.translate.instant('emr.s.standardLoadedBands', { count }));
           this.load();
         },
         error: (error: { error?: { detail?: string } }) => {
           this.importing.set(false);
-          this.importError.set(error.error?.detail ?? 'the import failed.');
+          this.importError.set(error.error?.detail ?? this.translate.instant('emr.s.importFailedLower'));
         },
       });
   }
@@ -202,14 +200,14 @@ export class EarlyWarningBandsPage {
     const parsed = parseCsv(text);
 
     if (parsed.length < 2) {
-      throw new Error('The file has no data rows.');
+      throw new Error(this.translate.instant('emr.s.fileHasNoDataRows'));
     }
 
     const headers = parsed[0].map((header) => header.trim().toLowerCase());
     const missing = CSV_COLUMNS.filter((column) => !headers.includes(column));
 
     if (missing.length > 0) {
-      throw new Error(`Missing columns: ${missing.join(', ')}`);
+      throw new Error(this.translate.instant('emr.s.missingColumns', { columns: missing.join(', ') }));
     }
 
     const cell = (row: string[], column: string): string => (row[headers.indexOf(column)] ?? '').trim();
@@ -222,7 +220,7 @@ export class EarlyWarningBandsPage {
         }
         const value = Number(raw);
         if (Number.isNaN(value)) {
-          throw new Error(`Row ${index + 1}: '${raw}' in ${column} is not a number.`);
+          throw new Error(this.translate.instant('emr.s.csvRowNotANumber', { row: index + 1, value: raw, column }));
         }
         return value;
       };
@@ -230,7 +228,7 @@ export class EarlyWarningBandsPage {
       const points = num('points');
 
       if (points === null) {
-        throw new Error(`Row ${index + 1}: points is required.`);
+        throw new Error(this.translate.instant('emr.s.csvRowPointsRequired', { row: index + 1 }));
       }
 
       return {

@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -32,9 +32,9 @@ interface GrowthChart {
 }
 
 const MEASURES = [
-  { label: 'Weight for age', value: 'WeightForAge' },
-  { label: 'Height for age', value: 'HeightForAge' },
-  { label: 'BMI for age', value: 'BmiForAge' },
+  { labelKey: 'emr.s.weightForAge', value: 'WeightForAge' },
+  { labelKey: 'emr.s.heightForAge', value: 'HeightForAge' },
+  { labelKey: 'emr.s.bmiForAge', value: 'BmiForAge' },
 ];
 
 const WIDTH = 720;
@@ -54,11 +54,11 @@ const PAD = 44;
   imports: [TranslatePipe, DatePipe, FormsModule, SelectModule, SectionCardComponent, EmptyStateComponent],
   template: `
     <div class="growth-tab">
-      <his-emr-section [heading]="'emr.s.growthChart' | translate" [subtitle]="chart()?.referenceSource ?? 'no reference standard loaded'">
+      <his-emr-section [heading]="'emr.s.growthChart' | translate" [subtitle]="chart()?.referenceSource ?? ('emr.s.noReferenceStandardLoaded' | translate)">
         <label section-actions class="growth-tab__measure" for="growth-measure">
           <p-select
             inputId="growth-measure"
-            [options]="measures"
+            [options]="measures()"
             optionLabel="label"
             optionValue="value"
             [ngModel]="measure()"
@@ -78,13 +78,12 @@ const PAD = 44;
           @if (data.measurements.length === 0) {
             <his-emr-empty
               [message]="'emr.s.noMeasurementsToPlot' | translate"
-              hint="Weight and height recorded with vital signs appear here against the loaded percentile curves."
+              [hint]="'emr.s.growthMeasurementsHint' | translate"
             />
           } @else {
             @if (data.referenceCurves.length === 0) {
               <p class="growth-tab__warning">
-                No percentile reference is loaded for {{ data.sex }} / {{ measureLabel() }} — the chart shows the
-                child's own trajectory only. Load the hospital's adopted standard under Growth References.
+                {{ 'emr.s.noPercentileReferenceLoadedFor' | translate: { sex: ('emr.s.sex' + data.sex | translate), measure: measureLabel() } }}
               </p>
             }
 
@@ -92,7 +91,7 @@ const PAD = 44;
               class="growth-tab__chart"
               [attr.viewBox]="'0 0 ' + width + ' ' + height"
               role="img"
-              [attr.aria-label]="'Growth chart: ' + measureLabel()"
+              [attr.aria-label]="'emr.s.growthChartFor' | translate: { measure: measureLabel() }"
             >
               <!-- axes -->
               <line [attr.x1]="pad" [attr.y1]="height - pad" [attr.x2]="width - 8" [attr.y2]="height - pad" class="growth-tab__axis" />
@@ -125,14 +124,16 @@ const PAD = 44;
               }
               @for (point of patientPoints(); track point.recordedAt) {
                 <circle [attr.cx]="point.x" [attr.cy]="point.y" r="4" class="growth-tab__point">
-                  <title>{{ point.value }} at {{ point.ageMonths }} months ({{ point.recordedAt | date: 'mediumDate' }})</title>
+                  <title>{{
+                    'emr.s.growthPointTitle'
+                      | translate: { value: point.value, age: point.ageMonths, date: (point.recordedAt | date: 'mediumDate') }
+                  }}</title>
                 </circle>
               }
             </svg>
 
             <p class="growth-tab__meta">
-              Age axis in months · {{ data.measurements.length }} measurement(s) ·
-              {{ unitLabel() }}
+              {{ 'emr.s.growthChartAxisMeta' | translate: { count: data.measurements.length, unit: unitLabel() } }}
             </p>
           }
         }
@@ -146,8 +147,12 @@ export class GrowthTabComponent implements OnInit {
 
   private readonly apiClient = inject(ApiClient);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly measures = MEASURES;
+  protected readonly measures = computed(() => {
+    this.translate.currentLang();
+    return MEASURES.map((m) => ({ label: this.translate.instant(m.labelKey), value: m.value }));
+  });
   protected readonly measure = signal('WeightForAge');
   protected readonly chart = signal<GrowthChart | null>(null);
   protected readonly loading = signal(false);
@@ -159,7 +164,7 @@ export class GrowthTabComponent implements OnInit {
   protected readonly tooOld = computed(() => (this.chart()?.ageMonthsNow ?? 0) > 228);
 
   protected readonly measureLabel = computed(
-    () => MEASURES.find((m) => m.value === this.measure())?.label ?? this.measure(),
+    () => this.measures().find((m) => m.value === this.measure())?.label ?? this.measure(),
   );
 
   protected readonly unitLabel = computed(() =>
@@ -212,7 +217,9 @@ export class GrowthTabComponent implements OnInit {
     const ticks: { value: number; x: number; label: string }[] = [];
 
     for (let age = 0; age <= domain.maxAge; age += step) {
-      ticks.push({ value: age, x: this.x(age), label: step >= 12 ? `${age / 12}y` : `${age}m` });
+      const label =
+        step >= 12 ? this.translate.instant('emr.s.ageYearsTick', { n: age / 12 }) : this.translate.instant('emr.s.ageMonthsTick', { n: age });
+      ticks.push({ value: age, x: this.x(age), label });
     }
 
     return ticks;
@@ -343,7 +350,7 @@ export class GrowthTabComponent implements OnInit {
           this.loading.set(false);
         },
         error: () => {
-          this.toastService.error('Failed to load the growth chart.');
+          this.toastService.error(this.translate.instant('emr.s.failedToLoadGrowthChart'));
           this.loading.set(false);
         },
       });

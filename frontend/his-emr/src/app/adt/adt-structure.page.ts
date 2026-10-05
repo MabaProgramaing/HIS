@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
@@ -23,7 +23,7 @@ import { AdtService } from './adt.service';
       </div>
 
       <div class="adt-structure">
-        <h1>Wards, Rooms &amp; Beds</h1>
+        <h1>{{ 'emr.s.wardsRoomsBeds' | translate }}</h1>
 
         <div class="adt-structure__columns">
           <section class="adt-structure__column">
@@ -47,14 +47,14 @@ import { AdtService } from './adt.service';
               <gl-input [label]="'emr.s.nameArabic' | translate" formControlName="nameAr" />
               <label class="adt-structure__field" for="adt-ward-care-level">
                 {{ 'emr.s.careLevel' | translate }}
-                <p-select inputId="adt-ward-care-level" formControlName="careLevel" [options]="careLevels" />
+                <p-select inputId="adt-ward-care-level" formControlName="careLevel" [options]="careLevels" optionLabel="label" optionValue="value" />
               </label>
               <gl-button [loading]="saving()" [disabled]="wardForm.invalid" (pressed)="createWard()">{{ 'emr.s.addWard' | translate }}</gl-button>
             </form>
           </section>
 
           <section class="adt-structure__column">
-            <h2>Rooms {{ selectedWard() ? '— ' + selectedWard()!.nameEn : '' }}</h2>
+            <h2>{{ 'emr.s.rooms' | translate }} {{ selectedWard() ? '— ' + selectedWard()!.nameEn : '' }}</h2>
             @if (!selectedWard()) {
               <p class="adt-structure__empty">{{ 'emr.s.selectAWard' | translate }}</p>
             } @else {
@@ -80,7 +80,7 @@ import { AdtService } from './adt.service';
           </section>
 
           <section class="adt-structure__column">
-            <h2>Beds {{ selectedRoom() ? '— Room ' + selectedRoom()!.code : '' }}</h2>
+            <h2>{{ 'emr.s.beds' | translate }} {{ selectedRoom() ? '— ' + ('emr.s.roomCode' | translate: { code: selectedRoom()!.code }) : '' }}</h2>
             @if (!selectedRoom()) {
               <p class="adt-structure__empty">{{ 'emr.s.selectARoom' | translate }}</p>
             } @else {
@@ -117,6 +117,7 @@ import { AdtService } from './adt.service';
 export class AdtStructurePage implements OnInit {
   private readonly adtService = inject(AdtService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly wards = signal<Ward[]>([]);
@@ -133,7 +134,10 @@ export class AdtStructurePage implements OnInit {
     careLevel: ['General'],
   });
 
-  protected readonly careLevels = ['General', 'HighDependency', 'IntensiveCare'];
+  protected readonly careLevels = (['General', 'HighDependency', 'IntensiveCare'] as const).map((value) => ({
+    value,
+    label: this.translate.instant(`emr.s.careLevel${value}`),
+  }));
 
   protected readonly roomForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
@@ -170,13 +174,13 @@ export class AdtStructurePage implements OnInit {
 
     this.adtService.createWard(value.code, value.nameEn, value.nameAr || null, value.careLevel).subscribe({
       next: () => {
-        this.toastService.success('Ward created.');
+        this.toastService.success(this.translate.instant('emr.s.wardCreated'));
         this.wardForm.reset({ code: '', nameEn: '', nameAr: '' });
         this.saving.set(false);
         this.loadWards();
       },
       error: () => {
-        this.toastService.error('Failed to create ward.');
+        this.toastService.error(this.translate.instant('emr.s.failedToCreateWard'));
         this.saving.set(false);
       },
     });
@@ -194,13 +198,13 @@ export class AdtStructurePage implements OnInit {
 
     this.adtService.createRoom(ward.id, value.code, value.nameEn || null).subscribe({
       next: () => {
-        this.toastService.success('Room created.');
+        this.toastService.success(this.translate.instant('emr.s.roomCreated'));
         this.roomForm.reset({ code: '', nameEn: '' });
         this.saving.set(false);
         this.selectWard(ward);
       },
       error: () => {
-        this.toastService.error('Failed to create room.');
+        this.toastService.error(this.translate.instant('emr.s.failedToCreateRoom'));
         this.saving.set(false);
       },
     });
@@ -217,13 +221,13 @@ export class AdtStructurePage implements OnInit {
 
     this.adtService.createBed(room.id, this.bedForm.getRawValue().code).subscribe({
       next: () => {
-        this.toastService.success('Bed created.');
+        this.toastService.success(this.translate.instant('emr.s.bedCreated'));
         this.bedForm.reset({ code: '' });
         this.saving.set(false);
         this.selectRoom(room);
       },
       error: () => {
-        this.toastService.error('Failed to create bed.');
+        this.toastService.error(this.translate.instant('emr.s.failedToCreateBed'));
         this.saving.set(false);
       },
     });
@@ -232,20 +236,20 @@ export class AdtStructurePage implements OnInit {
   protected setBedService(bed: BedInfo, inService: boolean): void {
     this.adtService.setBedServiceState(bed.id, inService).subscribe({
       next: () => {
-        this.toastService.success(inService ? 'Bed returned to service.' : 'Bed taken out of service.');
+        this.toastService.success(this.translate.instant(inService ? 'emr.s.bedReturnedToService' : 'emr.s.bedTakenOutOfService'));
         const room = this.selectedRoom();
         if (room) {
           this.selectRoom(room);
         }
       },
-      error: () => this.toastService.error('Failed to update the bed.'),
+      error: () => this.toastService.error(this.translate.instant('emr.s.failedToUpdateBed')),
     });
   }
 
   private loadWards(): void {
     this.adtService.listWards(true).subscribe({
       next: (wards) => this.wards.set(wards),
-      error: () => this.toastService.error('Failed to load wards.'),
+      error: () => this.toastService.error(this.translate.instant('emr.s.failedToLoadWards')),
     });
   }
 }

@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SlicePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -47,11 +47,11 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         @if (formOpen()) {
         <form class="documents-tab__inline-form" [formGroup]="form" (ngSubmit)="upload()">
           <div class="documents-tab__field">
-            <span>File (PDF, JPEG, or PNG, up to 25 MB)</span>
+            <span>{{ 'emr.s.documentFileHint' | translate }}</span>
             <p-fileupload
               #fileUpload
               mode="basic"
-              chooseLabel="Choose file"
+              [chooseLabel]="'emr.s.chooseFile' | translate"
               chooseIcon="pi pi-upload"
               accept=".pdf,.jpg,.jpeg,.png"
               [customUpload]="true"
@@ -95,7 +95,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           <p class="documents-tab__meta">{{ 'emr.s.loadingDocuments' | translate }}</p>
         } @else if (filteredDocuments().length === 0) {
           <his-emr-empty
-            [message]="typeFilter() ? 'No documents in this category.' : 'No documents on this chart.'"
+            [message]="(typeFilter() ? 'emr.s.noDocumentsInCategory' : 'emr.s.noDocumentsOnChart') | translate"
             [hint]="'emr.s.scannedRecordsExternalResultsAndSignedFormsB' | translate"
             [actionLabel]="canWrite() && !formOpen() ? ('emr.s.uploadDocument2' | translate) : null"
             (action)="formOpen.set(true)"
@@ -119,7 +119,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <td class="documents-tab__name">{{ document.documentType }}</td>
                 <td>{{ document.fileName }}</td>
                 <td>{{ document.description ?? '—' }}</td>
-                <td>{{ document.sourceFacility ?? 'In-house' }}</td>
+                <td>{{ document.sourceFacility ?? ('emr.s.inHouse' | translate) }}</td>
                 <td>{{ document.uploadedAt | slice: 0 : 10 }}</td>
                 <td>{{ document.confidentialityLevel }}</td>
                 <td><his-emr-status-badge [value]="document.verificationStatus" /></td>
@@ -146,6 +146,7 @@ export class DocumentsTabComponent implements OnInit {
   private readonly documentService = inject(ClinicalDocumentService);
   private readonly encounterService = inject(EncounterService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
@@ -162,12 +163,15 @@ export class DocumentsTabComponent implements OnInit {
     return type ? this.documents().filter((document) => document.documentType === type) : this.documents();
   });
 
-  protected readonly typeFilterOptions = computed(() => [
-    { label: 'All categories', value: null },
-    ...[...new Set(this.documents().map((document) => document.documentType))]
-      .sort()
-      .map((type) => ({ label: type, value: type })),
-  ]);
+  protected readonly typeFilterOptions = computed(() => {
+    this.translate.currentLang();
+    return [
+      { label: this.translate.instant('emr.s.allCategories'), value: null },
+      ...[...new Set(this.documents().map((document) => document.documentType))]
+        .sort()
+        .map((type) => ({ label: type, value: type })),
+    ];
+  });
   protected readonly uploading = signal(false);
   protected readonly hasMore = signal(false);
   protected readonly selectedFile = signal<File | null>(null);
@@ -232,7 +236,7 @@ export class DocumentsTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Document uploaded.');
+          this.toastService.success(this.translate.instant('emr.s.documentUploaded'));
           this.form.reset({ documentType: 'Other', confidentialityLevel: 'Normal', encounterId: null, sourceFacility: '', description: '' });
           this.selectedFile.set(null);
           this.fileUpload()?.clear();
@@ -240,7 +244,7 @@ export class DocumentsTabComponent implements OnInit {
           this.load(true);
         },
         error: () => {
-          this.toastService.error('Failed to upload document.');
+          this.toastService.error(this.translate.instant('emr.s.failedToUploadDocument'));
           this.uploading.set(false);
         },
       });
@@ -256,17 +260,17 @@ export class DocumentsTabComponent implements OnInit {
         anchor.click();
         URL.revokeObjectURL(url);
       },
-      error: () => this.toastService.error('Failed to download document.'),
+      error: () => this.toastService.error(this.translate.instant('emr.s.failedToDownloadDocument')),
     });
   }
 
   protected verify(document: ClinicalDocument): void {
     this.documentService.verify(document.id).subscribe({
       next: () => {
-        this.toastService.success('Document verified.');
+        this.toastService.success(this.translate.instant('emr.s.documentVerified'));
         this.load(true);
       },
-      error: () => this.toastService.error('Failed to verify document.'),
+      error: () => this.toastService.error(this.translate.instant('emr.s.failedToVerifyDocument')),
     });
   }
 
@@ -286,7 +290,7 @@ export class DocumentsTabComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load documents.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadDocuments'));
         this.loading.set(false);
       },
     });

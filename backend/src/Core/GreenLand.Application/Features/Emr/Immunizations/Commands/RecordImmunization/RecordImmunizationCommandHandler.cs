@@ -45,6 +45,27 @@ public sealed class RecordImmunizationCommandHandler(
             route = resolved.Value;
         }
 
+        // Coded dose and site (policy §1/§16). The text columns keep a readable snapshot, as for the route.
+        var dose = request.Dose;
+        if (request.DoseValue is { } doseValue && request.DoseUnitItemId is { } doseUnitItemId)
+        {
+            var unit = await ClinicalReferenceResolver.ResolveCatalogItemNameAsync(
+                dbContext, doseUnitItemId, "dose-unit", cancellationToken);
+            if (unit.IsFailure)
+                return Result.Failure<Guid>(unit.FirstError);
+            dose = $"{doseValue.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)} {unit.Value}";
+        }
+
+        var site = request.Site;
+        if (request.SiteItemId is { } siteItemId)
+        {
+            var resolved = await ClinicalReferenceResolver.ResolveCatalogItemNameAsync(
+                dbContext, siteItemId, "anatomical-site", cancellationToken);
+            if (resolved.IsFailure)
+                return Result.Failure<Guid>(resolved.FirstError);
+            site = resolved.Value;
+        }
+
         var immunization = Immunization.Create(
             request.PatientId,
             vaccineName,
@@ -52,14 +73,17 @@ public sealed class RecordImmunizationCommandHandler(
             request.AdministeredAt,
             request.VaccineItemId,
             request.DoseNumber,
-            request.Dose,
+            dose,
             request.RouteItemId,
             route,
-            request.Site,
+            site,
             request.Manufacturer,
             request.BatchNumber,
             request.NextDoseDueOn,
-            request.Notes);
+            request.Notes,
+            request.DoseValue,
+            request.DoseUnitItemId,
+            request.SiteItemId);
 
         await unitOfWork.Repository<Immunization>().AddAsync(immunization, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

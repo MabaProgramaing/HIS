@@ -54,6 +54,38 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · start an instance by hand | DECISION | See *Decisions* #5 |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
 
+## 2026-10-05 (twenty-ninth pass) — work completed
+
+- **EMR is now fully bilingual in its own UI text.**
+  - **Before:** 1,671 keys existed, but about 260 user-visible strings in 65 components were hard-coded
+    English. This included the patient-chart header and action buttons, MAR, triage, vitals, the ED
+    and ICU boards, the wristband identity check, handover, decision support and the patient form.
+  - **Added:** 734 keys under `emr.s.*`, merged with a collision check. Existing keys were reused
+    where the English matched.
+  - **Kept as parameters:** dynamic values, including the patient name in the wristband
+    patient-safety text.
+  - **Added guards** to EMR, copied from Pharmacy: `i18n-catalog-parity.spec.ts` and
+    `i18n-template-keys.spec.ts`.
+  - **Crawler fix.** The audit had been switching language with a forced click that never applied.
+    Arabic is now seeded through `gl-language` and confirmed by `dir=rtl`. The earlier "Arabic"
+    crawl in the twenty-eighth pass was English, so this pass is the real verification.
+  - **Verified** on all 35 routes and all 42 chart tabs, in AR at 1366px and 390px: no raw keys, no
+    errors, no overflow. Remaining English is server or catalog data, plus raw enum values; see
+    backlog.
+- **Immunization dose and site are coded** (structured-data policy §1: "Dosage unit",
+  "Anatomical site"). Both were free text.
+  - **Model:** `Immunization` gains `DoseValue` + `DoseUnitItemId` ("dose-unit" catalog) and
+    `SiteItemId` ("anatomical-site" catalog). Migration `ImmunizationCodedDoseAndSite` is additive
+    and nullable. `Dose` and `Site` keep the readable snapshot ("0.5 mL", "Arm"), the same pattern
+    as the route.
+  - **Handler:** refuses an item from the wrong catalog.
+  - **Validator:** requires the dose value and unit together.
+  - **Form:** numeric dose plus a unit lookup, and a site lookup. Free text appears only when the
+    catalog has no fit.
+  - **Tests:** `RecordImmunizationCodedFieldsTests`.
+  - **Verified end to end** in Chromium: the POST carries the ids, the stored row has both ids and
+    the snapshot, and the chart row reads "0.5 mL · Arm". The test row was removed afterwards.
+
 ## 2026-10-05 (twenty-eighth pass) — work completed
 
 Focus moved to EMR (`/emr`).
@@ -678,6 +710,15 @@ Focus moved to the Workflow app (`/workflow`).
 ## Backlog (audited, not yet done)
 
 EMR: none of the audited API-only items remain (the New Visit `ngSubmit` note was assessed as no change needed).
+
+EMR:
+- Enum values render raw in Arabic: encounter type, statuses through the shared status badge
+  (`humanizeStatus` is English-only), severities, route, delivery and outcome option lists. This
+  needs a shared enum-label layer.
+- Structured-data gaps still open:
+  - The anaesthesia record's drug `route`, `dose` and `fastingStatus` are free text.
+  - The surgery case's `estimatedBloodLoss` is a text field; it should be a number in mL.
+  - The note template's `specialty` is free text; the `specialty` catalog exists.
 
 Pharmacy (service method or endpoint with no UI): authorization create / emergency override (raised from the order queue, not from this list);
 cold-chain

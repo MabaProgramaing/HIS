@@ -71,7 +71,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <td class="follow-ups-tab__name">{{ followUp.specialty }}</td>
                 <td>{{ followUp.reason ?? '—' }}</td>
                 <td><his-emr-status-badge [value]="followUp.status" /></td>
-                <td>{{ followUp.appointmentReference ?? 'Not booked' }}</td>
+                <td>{{ followUp.appointmentReference ?? ('emr.s.notBooked' | translate) }}</td>
                 <td class="follow-ups-tab__actions-col">
                   @if (canWrite()) {
                     @if (followUp.status === 'Planned') {
@@ -111,7 +111,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       }
 
       @if (schedulingTarget(); as followUp) {
-        <his-emr-section [heading]="'Schedule follow-up — ' + followUp.specialty">
+        <his-emr-section [heading]="'emr.s.scheduleFollowUpHeading' | translate: { specialty: followUp.specialty }">
           <form class="follow-ups-tab__inline-form" [formGroup]="scheduleForm" (ngSubmit)="submitSchedule(followUp.id)">
             <gl-input [label]="'emr.s.appointmentReference' | translate" formControlName="appointmentReference" />
             <gl-button [loading]="acting()" [disabled]="scheduleForm.invalid" (pressed)="submitSchedule(followUp.id)">{{ 'emr.s.submit' | translate }}</gl-button>

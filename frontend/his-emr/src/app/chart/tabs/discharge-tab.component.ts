@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -55,7 +55,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         } @else if (summaries().length === 0) {
           <his-emr-empty
             [message]="'emr.s.noDischargeSummaryOnThisChart' | translate"
-            hint="A patient going home without a finalised summary leaves their next clinician nothing to read."
+            [hint]="'emr.s.noFinalisedSummaryHint' | translate"
             [actionLabel]="canWrite() && !formOpen() ? ('emr.s.startSummary' | translate) : null"
             (action)="formOpen.set(true)"
           />
@@ -72,7 +72,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             <ng-template #body let-summary>
               <tr [class.gl-row--warning]="summary.status === 'Draft' || summary.status === 'InReview'">
                 <td>{{ summary.preparedAt | slice: 0 : 10 }}</td>
-                <td>{{ summary.finalDiagnosisText ?? 'Not recorded' }}</td>
+                <td>{{ summary.finalDiagnosisText ?? ('emr.s.notRecorded' | translate) }}</td>
                 <td><his-emr-status-badge [value]="summary.status" /></td>
                 <td class="discharge-tab__actions-col">
                   @if (summary.status === 'Draft' && canWrite()) {
@@ -98,8 +98,8 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 
       @if (editing(); as summary) {
         <his-emr-section
-          [heading]="summary.status === 'Draft' ? 'Edit discharge summary' : 'Discharge summary'"
-          [subtitle]="summary.status === 'Draft' ? 'draft — not yet part of the record' : 'finalised'"
+          [heading]="summary.status === 'Draft' ? ('emr.s.editDischargeSummary' | translate) : ('emr.s.dischargeSummary' | translate)"
+          [subtitle]="summary.status === 'Draft' ? ('emr.s.draftNotYetPartOfTheRecord' | translate) : ('emr.s.finalisedLower' | translate)"
         >
           <div section-actions class="discharge-tab__editor-actions">
             <his-emr-status-badge [value]="summary.status" />
@@ -108,13 +108,13 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 
           @if (summary.status === 'Draft' && missingSections().length > 0) {
             <p class="discharge-tab__gap-notice">
-              Not yet complete: {{ missingSections().join(', ') }}.
+              {{ 'emr.s.notYetCompleteSections' | translate: { sections: missingSections().join(', ') } }}
             </p>
           }
 
           @if (summary.returnedForChangesReason) {
             <p class="discharge-tab__gap-notice">
-              Returned by the reviewer: {{ summary.returnedForChangesReason }}
+              {{ 'emr.s.returnedByTheReviewer' | translate: { reason: summary.returnedForChangesReason } }}
             </p>
           }
 
@@ -126,14 +126,14 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 
           <form class="discharge-tab__editor-form" [formGroup]="editForm" (ngSubmit)="save(summary.id)">
             <fieldset class="discharge-tab__fieldset">
-              <legend>Admission</legend>
+              <legend>{{ 'emr.s.admission' | translate }}</legend>
               <gl-input [label]="'emr.s.reasonForAdmission' | translate" formControlName="admissionReason" />
               <gl-input [label]="'emr.s.admissionDiagnosis' | translate" formControlName="admissionDiagnosisText" />
               <gl-input [label]="'emr.s.relevantHistory' | translate" formControlName="relevantHistory" />
             </fieldset>
 
             <fieldset class="discharge-tab__fieldset">
-              <legend>Diagnoses</legend>
+              <legend>{{ 'emr.s.diagnoses' | translate }}</legend>
               <his-emr-clinical-lookup
                 [source]="diagnosisSource"
                 [label]="'emr.s.finalDiagnosisIcd' | translate"
@@ -146,27 +146,27 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             </fieldset>
 
             <fieldset class="discharge-tab__fieldset">
-              <legend>Hospital course</legend>
+              <legend>{{ 'emr.s.hospitalCourse' | translate }}</legend>
               <gl-input [label]="'emr.s.hospitalCourse' | translate" formControlName="hospitalCourse" />
               <gl-input [label]="'emr.s.procedures' | translate" formControlName="proceduresSummary" />
               <gl-input [label]="'emr.s.surgery' | translate" formControlName="surgerySummary" />
             </fieldset>
 
             <fieldset class="discharge-tab__fieldset">
-              <legend>Significant findings</legend>
+              <legend>{{ 'emr.s.significantFindings' | translate }}</legend>
               <gl-input [label]="'emr.s.keyFindings' | translate" formControlName="keyFindings" />
               <gl-input [label]="'emr.s.laboratorySummary' | translate" formControlName="laboratorySummary" />
               <gl-input [label]="'emr.s.radiologySummary' | translate" formControlName="radiologySummary" />
             </fieldset>
 
             <fieldset class="discharge-tab__fieldset">
-              <legend>Condition and medication at discharge</legend>
+              <legend>{{ 'emr.s.conditionAndMedicationAtDischarge' | translate }}</legend>
               <gl-input [label]="'emr.s.conditionAtDischarge' | translate" formControlName="conditionAtDischarge" />
               <gl-input [label]="'emr.s.dischargeMedications' | translate" formControlName="dischargeMedications" />
             </fieldset>
 
             <fieldset class="discharge-tab__fieldset">
-              <legend>Instructions to the patient</legend>
+              <legend>{{ 'emr.s.instructionsToThePatient' | translate }}</legend>
               <gl-input [label]="'emr.s.followUpInstructions2' | translate" formControlName="followUpInstructions" />
               <gl-input [label]="'emr.s.diet' | translate" formControlName="diet" />
               <gl-input [label]="'emr.s.activity' | translate" formControlName="activity" />
@@ -190,7 +190,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           </form>
 
           @if (summary.amendments) {
-            <h4 class="discharge-tab__heading">Amendments</h4>
+            <h4 class="discharge-tab__heading">{{ 'emr.s.amendments' | translate }}</h4>
             <p class="discharge-tab__amendments">{{ summary.amendments }}</p>
           }
         </his-emr-section>
@@ -207,7 +207,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       }
 
       @if (amending(); as summary) {
-        <his-emr-section [heading]="'emr.s.amendTheDischargeSummary' | translate" subtitle="the signed text stays exactly as it is">
+        <his-emr-section [heading]="'emr.s.amendTheDischargeSummary' | translate" [subtitle]="'emr.s.theSignedTextStaysExactlyAsItIs' | translate">
           <form class="discharge-tab__inline-form" [formGroup]="amendForm" (ngSubmit)="submitAmendment(summary.id)">
             <gl-input [label]="'emr.s.amendment' | translate" formControlName="amendment" />
             <his-emr-clinical-lookup
@@ -236,6 +236,7 @@ export class DischargeTabComponent implements OnInit {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly summaries = signal<DischargeSummary[]>([]);
   protected readonly encounters = signal<Encounter[]>([]);
@@ -250,23 +251,23 @@ export class DischargeTabComponent implements OnInit {
     const missing: string[] = [];
 
     if (!this.finalDiagnosisItem() && value.finalDiagnosisText.trim().length === 0) {
-      missing.push('final diagnosis');
+      missing.push(this.translate.instant('emr.s.finalDiagnosis'));
     }
 
     if (value.hospitalCourse.trim().length === 0) {
-      missing.push('hospital course');
+      missing.push(this.translate.instant('emr.s.hospitalCourse'));
     }
 
     if (value.conditionAtDischarge.trim().length === 0) {
-      missing.push('condition at discharge');
+      missing.push(this.translate.instant('emr.s.conditionAtDischarge'));
     }
 
     if (value.dischargeMedications.trim().length === 0) {
-      missing.push('discharge medications');
+      missing.push(this.translate.instant('emr.s.dischargeMedications'));
     }
 
     if (value.followUpInstructions.trim().length === 0) {
-      missing.push('follow-up instructions');
+      missing.push(this.translate.instant('emr.s.followUpInstructions2'));
     }
 
     return missing;
@@ -335,14 +336,14 @@ export class DischargeTabComponent implements OnInit {
 
     this.summaryService.create(this.patientId, value.encounterId, null).subscribe({
       next: () => {
-        this.toastService.success('Discharge summary started.');
+        this.toastService.success(this.translate.instant('emr.s.dischargeSummaryStarted'));
         this.createForm.reset({ encounterId: null });
         this.acting.set(false);
         this.formOpen.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to start discharge summary.');
+        this.toastService.error(this.translate.instant('emr.s.failedToStartDischargeSummary'));
         this.acting.set(false);
       },
     });
@@ -410,13 +411,13 @@ export class DischargeTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Discharge summary saved.');
+          this.toastService.success(this.translate.instant('emr.s.dischargeSummarySaved'));
           this.acting.set(false);
           this.editing.set(null);
           this.load();
         },
         error: () => {
-          this.toastService.error('Failed to save discharge summary.');
+          this.toastService.error(this.translate.instant('emr.s.failedToSaveDischargeSummary'));
           this.acting.set(false);
         },
       });
@@ -426,11 +427,11 @@ export class DischargeTabComponent implements OnInit {
     const missing = this.editing()?.id === summary.id ? this.missingSections() : [];
     const message =
       missing.length === 0
-        ? 'The summary becomes part of the permanent record and can no longer be edited.'
-        : `Still empty: ${missing.join(', ')}. The summary becomes part of the permanent record and can no longer be edited.`;
+        ? this.translate.instant('emr.s.summaryBecomesPermanentRecord')
+        : this.translate.instant('emr.s.stillEmptySummaryBecomesPermanentRecord', { sections: missing.join(', ') });
 
     this.confirmDialogService
-      .confirm({ title: 'Finalize this discharge summary?', message, confirmLabel: 'Finalize' })
+      .confirm({ title: this.translate.instant('emr.s.finalizeThisDischargeSummary'), message, confirmLabel: this.translate.instant('emr.s.finalize') })
       .then((confirmed) => {
         if (!confirmed) {
           return;
@@ -438,11 +439,11 @@ export class DischargeTabComponent implements OnInit {
 
         this.summaryService.finalize(summary.id).subscribe({
           next: () => {
-            this.toastService.success('Discharge summary finalized.');
+            this.toastService.success(this.translate.instant('emr.s.dischargeSummaryFinalized'));
             this.closeEditor();
             this.load();
           },
-          error: () => this.toastService.error('Failed to finalize the discharge summary. No change was saved.'),
+          error: () => this.toastService.error(this.translate.instant('emr.s.failedToFinalizeTheDischargeSummary')),
         });
       });
   }
@@ -450,9 +451,9 @@ export class DischargeTabComponent implements OnInit {
   protected submitForReview(summary: DischargeSummary): void {
     this.confirmDialogService
       .confirm({
-        title: 'Send this summary for review?',
-        message: 'The text is frozen while a second clinician reads it. They can approve it or return it to you.',
-        confirmLabel: 'Send for review',
+        title: this.translate.instant('emr.s.sendThisSummaryForReview'),
+        message: this.translate.instant('emr.s.summaryFrozenWhileInReview'),
+        confirmLabel: this.translate.instant('emr.s.sendForReview'),
       })
       .then((confirmed) => {
         if (!confirmed) {
@@ -461,11 +462,11 @@ export class DischargeTabComponent implements OnInit {
 
         this.summaryService.submitForReview(summary.id).subscribe({
           next: () => {
-            this.toastService.success('Sent for review.');
+            this.toastService.success(this.translate.instant('emr.s.sentForReview'));
             this.closeEditor();
             this.load();
           },
-          error: () => this.toastService.error('Failed to send the summary for review. No change was saved.'),
+          error: () => this.toastService.error(this.translate.instant('emr.s.failedToSendTheSummaryForReview')),
         });
       });
   }
@@ -485,14 +486,14 @@ export class DischargeTabComponent implements OnInit {
 
     this.summaryService.returnForChanges(id, this.returnForm.getRawValue().reason).subscribe({
       next: () => {
-        this.toastService.success('Returned to the author.');
+        this.toastService.success(this.translate.instant('emr.s.returnedToTheAuthor'));
         this.acting.set(false);
         this.returning.set(null);
         this.closeEditor();
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to return the summary. No change was saved.');
+        this.toastService.error(this.translate.instant('emr.s.failedToReturnTheSummary'));
         this.acting.set(false);
       },
     });
@@ -521,14 +522,14 @@ export class DischargeTabComponent implements OnInit {
 
     this.summaryService.amend(id, value.amendment, reason).subscribe({
       next: () => {
-        this.toastService.success('Amendment added.');
+        this.toastService.success(this.translate.instant('emr.s.amendmentAdded'));
         this.acting.set(false);
         this.amending.set(null);
         this.closeEditor();
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to add the amendment. Nothing was saved.');
+        this.toastService.error(this.translate.instant('emr.s.failedToAddTheAmendment'));
         this.acting.set(false);
       },
     });
@@ -543,7 +544,7 @@ export class DischargeTabComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load discharge summaries.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadDischargeSummaries'));
         this.loading.set(false);
       },
     });

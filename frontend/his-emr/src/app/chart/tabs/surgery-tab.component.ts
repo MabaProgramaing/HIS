@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe, SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -166,7 +166,7 @@ import {
                 <td class="surgery-tab__name">{{ surgeryCase.plannedProcedureName }}</td>
                 <td>{{ siteLabel(surgeryCase) }}</td>
                 <td>{{ surgeryCase.primarySurgeonName ?? '—' }}</td>
-                <td>{{ surgeryCase.reportSignedAt ? 'Signed' : (surgeryCase.operativeReport ? 'Unsigned' : '—') }}</td>
+                <td>{{ surgeryCase.reportSignedAt ? ('emr.s.signed' | translate) : (surgeryCase.operativeReport ? ('emr.s.unsigned' | translate) : '—') }}</td>
                 <td><his-emr-status-badge [value]="surgeryCase.status" /></td>
                 <td class="surgery-tab__actions-col">
                   <gl-button variant="secondary" (pressed)="open(surgeryCase)">{{ 'emr.s.open' | translate }}</gl-button>
@@ -323,34 +323,34 @@ import {
 
           @if (stage(surgeryCase) === 'closed') {
             <dl class="surgery-tab__summary">
-              <div><dt>Performed</dt><dd>{{ surgeryCase.performedProcedureName ?? surgeryCase.plannedProcedureName }}</dd></div>
-              <div><dt>Started</dt><dd>{{ surgeryCase.startedAt ? (surgeryCase.startedAt | date: 'short') : '—' }}</dd></div>
-              <div><dt>Ended</dt><dd>{{ surgeryCase.endedAt ? (surgeryCase.endedAt | date: 'short') : '—' }}</dd></div>
-              <div><dt>Outcome</dt><dd>{{ surgeryCase.outcome ?? '—' }}</dd></div>
-              <div><dt>Blood loss</dt><dd>{{ surgeryCase.estimatedBloodLoss ?? '—' }}</dd></div>
-              <div><dt>Complications</dt><dd>{{ surgeryCase.intraOperativeComplications ?? 'None recorded' }}</dd></div>
-              <div><dt>Implants</dt><dd>{{ surgeryCase.implantsUsed ?? 'None recorded' }}</dd></div>
+              <div><dt>{{ 'emr.s.performed' | translate }}</dt><dd>{{ surgeryCase.performedProcedureName ?? surgeryCase.plannedProcedureName }}</dd></div>
+              <div><dt>{{ 'emr.s.started' | translate }}</dt><dd>{{ surgeryCase.startedAt ? (surgeryCase.startedAt | date: 'short') : '—' }}</dd></div>
+              <div><dt>{{ 'emr.s.ended' | translate }}</dt><dd>{{ surgeryCase.endedAt ? (surgeryCase.endedAt | date: 'short') : '—' }}</dd></div>
+              <div><dt>{{ 'emr.s.outcome' | translate }}</dt><dd>{{ surgeryCase.outcome ?? '—' }}</dd></div>
+              <div><dt>{{ 'emr.s.bloodLoss' | translate }}</dt><dd>{{ surgeryCase.estimatedBloodLoss ?? '—' }}</dd></div>
+              <div><dt>{{ 'emr.s.complications' | translate }}</dt><dd>{{ surgeryCase.intraOperativeComplications ?? ('emr.s.noneRecorded' | translate) }}</dd></div>
+              <div><dt>{{ 'emr.s.implants' | translate }}</dt><dd>{{ surgeryCase.implantsUsed ?? ('emr.s.noneRecorded' | translate) }}</dd></div>
               <div>
-                <dt>Report signed</dt>
-                <dd>{{ surgeryCase.reportSignedAt ? (surgeryCase.reportSignedAt | date: 'short') : 'Not signed' }}</dd>
+                <dt>{{ 'emr.s.reportSigned' | translate }}</dt>
+                <dd>{{ surgeryCase.reportSignedAt ? (surgeryCase.reportSignedAt | date: 'short') : ('emr.s.notSigned' | translate) }}</dd>
               </div>
               @if (surgeryCase.cancellationReason) {
-                <div><dt>Cancelled because</dt><dd>{{ surgeryCase.cancellationReason }}</dd></div>
+                <div><dt>{{ 'emr.s.cancelledBecause' | translate }}</dt><dd>{{ surgeryCase.cancellationReason }}</dd></div>
               }
             </dl>
 
             @if (surgeryCase.operativeFindings) {
-              <h4 class="surgery-tab__heading">Operative findings</h4>
+              <h4 class="surgery-tab__heading">{{ 'emr.s.operativeFindings' | translate }}</h4>
               <p class="surgery-tab__text">{{ surgeryCase.operativeFindings }}</p>
             }
 
             @if (surgeryCase.operativeReport) {
-              <h4 class="surgery-tab__heading">Operative report</h4>
+              <h4 class="surgery-tab__heading">{{ 'emr.s.operativeReport' | translate }}</h4>
               <p class="surgery-tab__text">{{ surgeryCase.operativeReport }}</p>
             }
 
             @if (surgeryCase.postOperativeInstructions) {
-              <h4 class="surgery-tab__heading">Post-operative instructions</h4>
+              <h4 class="surgery-tab__heading">{{ 'emr.s.postOperativeInstructions' | translate }}</h4>
               <p class="surgery-tab__text">{{ surgeryCase.postOperativeInstructions }}</p>
             }
           }
@@ -366,12 +366,13 @@ import {
 export class SurgeryTabComponent implements OnInit {
   @Input({ required: true }) patientId!: string;
   @Input() patientMrnValue = '';
-  @Input() patientLabelValue = 'this patient';
+  @Input() patientLabelValue = '';
 
   private readonly surgeryService = inject(SurgeryService);
   private readonly consentService = inject(ConsentService);
   private readonly encounterService = inject(EncounterService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly permissionService = inject(PermissionService);
   private readonly authService = inject(AuthService);
@@ -482,13 +483,13 @@ export class SurgeryTabComponent implements OnInit {
   protected stageLabel(surgeryCase: SurgeryCase): string {
     switch (this.stage(surgeryCase)) {
       case 'pre':
-        return 'pre-operative preparation';
+        return this.translate.instant('emr.s.stagePreOperativePreparation');
       case 'intra':
-        return 'in theatre';
+        return this.translate.instant('emr.s.stageInTheatre');
       case 'post':
-        return 'recovery and operative report';
+        return this.translate.instant('emr.s.stageRecoveryAndOperativeReport');
       default:
-        return surgeryCase.status === 'Cancelled' ? 'cancelled' : 'closed record';
+        return surgeryCase.status === 'Cancelled' ? this.translate.instant('emr.s.stageCancelled') : this.translate.instant('emr.s.stageClosedRecord');
     }
   }
 
@@ -514,17 +515,14 @@ export class SurgeryTabComponent implements OnInit {
   protected readinessNotice(): string {
     const value = this.preOpForm.getRawValue();
     const surgeryCase = this.selected();
-    const missing: string[] = [];
+    const missingConsent = value.consentId === null && surgeryCase?.consentId === null;
+    const missingChecklist = !value.safetyChecklistCompleted && surgeryCase?.safetyChecklistCompleted !== true;
 
-    if (value.consentId === null && surgeryCase?.consentId === null) {
-      missing.push('consent');
+    if (missingConsent && missingChecklist) {
+      return this.translate.instant('emr.s.cannotStartWithoutConsentAndChecklist');
     }
 
-    if (!value.safetyChecklistCompleted && surgeryCase?.safetyChecklistCompleted !== true) {
-      missing.push('the surgical safety checklist');
-    }
-
-    return `The operation cannot be started without ${missing.join(' and ')}. Save the pre-operative record first.`;
+    return this.translate.instant(missingConsent ? 'emr.s.cannotStartWithoutConsent' : 'emr.s.cannotStartWithoutChecklist');
   }
 
   protected hasReport(): boolean {
@@ -558,7 +556,7 @@ export class SurgeryTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Surgical case booked.');
+          this.toastService.success(this.translate.instant('emr.s.surgicalCaseBooked'));
           this.acting.set(false);
           this.bookOpen.set(false);
           this.plannedProcedureItem.set(null);
@@ -576,7 +574,7 @@ export class SurgeryTabComponent implements OnInit {
           this.load();
         },
         error: () => {
-          this.toastService.error('Failed to book the case. Nothing was saved.');
+          this.toastService.error(this.translate.instant('emr.s.failedToBookCaseNothingSaved'));
           this.acting.set(false);
         },
       });
@@ -627,12 +625,12 @@ export class SurgeryTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Pre-operative record saved.');
+          this.toastService.success(this.translate.instant('emr.s.preOperativeRecordSaved'));
           this.acting.set(false);
           this.reloadSelected(id);
         },
         error: () => {
-          this.toastService.error('Failed to save the pre-operative record. No change was saved.');
+          this.toastService.error(this.translate.instant('emr.s.failedToSavePreOperativeRecord'));
           this.acting.set(false);
         },
       });
@@ -641,8 +639,11 @@ export class SurgeryTabComponent implements OnInit {
   protected start(surgeryCase: SurgeryCase): void {
     this.confirmDialogService
       .confirm({
-        title: 'Start this operation?',
-        message: `${surgeryCase.plannedProcedureName} — ${this.siteLabel(surgeryCase)}. Confirm that this is the right patient, the right procedure and the right side.`,
+        title: this.translate.instant('emr.s.startThisOperation'),
+        message: this.translate.instant('emr.s.startOperationConfirmMessage', {
+          procedure: surgeryCase.plannedProcedureName,
+          site: this.siteLabel(surgeryCase),
+        }),
         confirmLabel: 'Start',
       })
       .then((confirmed) => {
@@ -654,12 +655,12 @@ export class SurgeryTabComponent implements OnInit {
 
         this.surgeryService.start(surgeryCase.id).subscribe({
           next: () => {
-            this.toastService.success('Operation started.');
+            this.toastService.success(this.translate.instant('emr.s.operationStarted'));
             this.acting.set(false);
             this.reloadSelected(surgeryCase.id);
           },
           error: () => {
-            this.toastService.error('Failed to start the operation. Check that consent and the checklist are both recorded.');
+            this.toastService.error(this.translate.instant('emr.s.failedToStartOperationCheckConsent'));
             this.acting.set(false);
           },
         });
@@ -682,12 +683,12 @@ export class SurgeryTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Intra-operative record saved.');
+          this.toastService.success(this.translate.instant('emr.s.intraOperativeRecordSaved'));
           this.acting.set(false);
           this.reloadSelected(id);
         },
         error: () => {
-          this.toastService.error('Failed to save the intra-operative record. No change was saved.');
+          this.toastService.error(this.translate.instant('emr.s.failedToSaveIntraOperativeRecord'));
           this.acting.set(false);
         },
       });
@@ -698,12 +699,12 @@ export class SurgeryTabComponent implements OnInit {
 
     this.surgeryService.moveToRecovery(id).subscribe({
       next: () => {
-        this.toastService.success('Case moved to recovery.');
+        this.toastService.success(this.translate.instant('emr.s.caseMovedToRecovery'));
         this.acting.set(false);
         this.reloadSelected(id);
       },
       error: () => {
-        this.toastService.error('Failed to move the case to recovery. No change was saved.');
+        this.toastService.error(this.translate.instant('emr.s.failedToMoveCaseToRecovery'));
         this.acting.set(false);
       },
     });
@@ -724,12 +725,12 @@ export class SurgeryTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Post-operative record saved.');
+          this.toastService.success(this.translate.instant('emr.s.postOperativeRecordSaved'));
           this.acting.set(false);
           this.reloadSelected(id);
         },
         error: () => {
-          this.toastService.error('Failed to save the post-operative record. No change was saved.');
+          this.toastService.error(this.translate.instant('emr.s.failedToSavePostOperativeRecord'));
           this.acting.set(false);
         },
       });
@@ -738,9 +739,8 @@ export class SurgeryTabComponent implements OnInit {
   protected signReport(surgeryCase: SurgeryCase): void {
     this.confirmDialogService
       .confirm({
-        title: 'Sign the operative report?',
-        message:
-          'Signing closes the case and makes the operative report part of the permanent record. It can no longer be edited.',
+        title: this.translate.instant('emr.s.signOperativeReportTitle'),
+        message: this.translate.instant('emr.s.signOperativeReportMessage'),
         confirmLabel: 'Sign',
       })
       .then((confirmed) => {
@@ -752,12 +752,12 @@ export class SurgeryTabComponent implements OnInit {
 
         this.surgeryService.signReport(surgeryCase.id).subscribe({
           next: () => {
-            this.toastService.success('Operative report signed.');
+            this.toastService.success(this.translate.instant('emr.s.operativeReportSigned'));
             this.acting.set(false);
             this.reloadSelected(surgeryCase.id);
           },
           error: () => {
-            this.toastService.error('Failed to sign the operative report. Save the report first.');
+            this.toastService.error(this.translate.instant('emr.s.failedToSignOperativeReport'));
             this.acting.set(false);
           },
         });
@@ -767,9 +767,12 @@ export class SurgeryTabComponent implements OnInit {
   protected cancel(surgeryCase: SurgeryCase): void {
     this.confirmDialogService
       .confirm({
-        title: 'Cancel this case?',
-        message: `${surgeryCase.plannedProcedureName} scheduled for ${surgeryCase.scheduledFor.slice(0, 16).replace('T', ' ')}. The case stays on the record as cancelled.`,
-        confirmLabel: 'Cancel case',
+        title: this.translate.instant('emr.s.cancelThisCase'),
+        message: this.translate.instant('emr.s.cancelCaseConfirmMessage', {
+          procedure: surgeryCase.plannedProcedureName,
+          time: surgeryCase.scheduledFor.slice(0, 16).replace('T', ' '),
+        }),
+        confirmLabel: this.translate.instant('emr.s.cancelCase'),
       })
       .then((confirmed) => {
         if (!confirmed) {
@@ -778,10 +781,10 @@ export class SurgeryTabComponent implements OnInit {
 
         this.surgeryService.cancel(surgeryCase.id, 'Cancelled by the surgical team').subscribe({
           next: () => {
-            this.toastService.success('Case cancelled.');
+            this.toastService.success(this.translate.instant('emr.s.caseCancelled'));
             this.load();
           },
-          error: () => this.toastService.error('Failed to cancel the case. No change was saved.'),
+          error: () => this.toastService.error(this.translate.instant('emr.s.failedToCancelCaseNoChange')),
         });
       });
   }
@@ -802,7 +805,7 @@ export class SurgeryTabComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load surgical cases.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadSurgicalCases'));
         this.loading.set(false);
       },
     });

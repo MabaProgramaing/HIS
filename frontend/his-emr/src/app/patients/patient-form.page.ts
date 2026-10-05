@@ -84,11 +84,11 @@ import { DuplicateCandidate } from './patient.models';
 
         @if (isEditMode()) {
           <form [formGroup]="extendedForm" (ngSubmit)="saveExtended()" class="patient-form__extended">
-            <h2>Extended Identification &amp; Demographics</h2>
+            <h2>{{ 'emr.s.extendedIdentificationDemographics' | translate }}</h2>
 
             <gl-input [label]="'emr.s.arabicNameFull' | translate" formControlName="arabicName" />
             <gl-input [label]="'emr.s.passportNumber' | translate" formControlName="passportNumber" />
-            <gl-input label="External Identifiers (system:value; ...)" formControlName="externalIdentifiers" />
+            <gl-input [label]="'emr.s.externalIdentifiersLabel' | translate" formControlName="externalIdentifiers" />
 
             <his-emr-clinical-lookup [source]="maritalStatusSource" [label]="'emr.s.maritalStatus' | translate"
               [item]="maritalStatusItem()" (itemChange)="maritalStatusItem.set($event)" />
@@ -140,7 +140,7 @@ import { DuplicateCandidate } from './patient.models';
               @if (!isDeceased()) {
                 <gl-button variant="danger" (pressed)="markDeceased()">{{ 'emr.s.markDeceased' | translate }}</gl-button>
               } @else {
-                <p>Deceased{{ deceasedAt() ? ' — ' + deceasedAt()!.slice(0, 10) : '' }}</p>
+                <p>{{ 'emr.s.deceased' | translate }}{{ deceasedAt() ? ' — ' + deceasedAt()!.slice(0, 10) : '' }}</p>
               }
             </div>
           </section>
@@ -148,13 +148,22 @@ import { DuplicateCandidate } from './patient.models';
           <section class="patient-form__duplicates">
             <h2>{{ 'emr.s.possibleDuplicates' | translate }}</h2>
             @if (duplicates().length === 0) {
-              <p>No duplicate candidates detected.</p>
+              <p>{{ 'emr.s.noDuplicateCandidatesDetected' | translate }}</p>
             } @else {
               <ul>
                 @for (candidate of duplicates(); track candidate.patientId) {
                   <li>
-                    {{ candidate.fullName }} ({{ candidate.mrn }}) — DOB {{ candidate.dateOfBirth }} ·
-                    score {{ candidate.score }} · matched on {{ candidate.matchedOn.join(', ') }}
+                    {{
+                      'emr.s.duplicateCandidateLine'
+                        | translate
+                          : {
+                              name: candidate.fullName,
+                              mrn: candidate.mrn,
+                              dob: candidate.dateOfBirth,
+                              score: candidate.score,
+                              fields: candidate.matchedOn.join(', ')
+                            }
+                    }}
                     @if (canRequestMerge()) {
                       <gl-button variant="secondary" (pressed)="requestMerge(candidate)">{{ 'emr.s.requestMergeIntoThisRecord' | translate }}</gl-button>
                     }
@@ -192,9 +201,9 @@ export class PatientFormPage {
 
     this.confirmDialogService
       .confirm({
-        title: 'Request a merge?',
-        message: `This chart would be absorbed into ${candidate.fullName} (${candidate.mrn}). Nothing moves until a second person approves and the merge is explicitly executed.`,
-        confirmLabel: 'Request merge',
+        title: this.translate.instant('emr.s.requestAMerge'),
+        message: this.translate.instant('emr.s.requestMergeConfirmMessage', { name: candidate.fullName, mrn: candidate.mrn }),
+        confirmLabel: this.translate.instant('emr.s.requestMerge'),
       })
       .then((confirmed) => {
         if (!confirmed) {
@@ -208,8 +217,8 @@ export class PatientFormPage {
             reason: `Duplicate detection score ${candidate.score}, matched on ${candidate.matchedOn.join(', ')}.`,
           }, crypto.randomUUID())
           .subscribe({
-            next: () => this.toastService.success('Merge requested — it now awaits review by a second person.'),
-            error: () => this.toastService.error('Failed to request the merge. It may already be requested.'),
+            next: () => this.toastService.success(this.translate.instant('emr.s.mergeRequested')),
+            error: () => this.toastService.error(this.translate.instant('emr.s.failedToRequestMerge')),
           });
       });
   }
@@ -380,11 +389,11 @@ export class PatientFormPage {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Extended demographics saved.');
+          this.toastService.success(this.translate.instant('emr.s.extendedDemographicsSaved'));
           this.savingExtended.set(false);
         },
         error: () => {
-          this.toastService.error('Failed to save extended demographics.');
+          this.toastService.error(this.translate.instant('emr.s.failedToSaveExtendedDemographics'));
           this.savingExtended.set(false);
         },
       });
@@ -400,9 +409,9 @@ export class PatientFormPage {
     this.patientService.setVip(this.patientId, next).subscribe({
       next: () => {
         this.isVip.set(next);
-        this.toastService.success(next ? 'Patient marked as VIP.' : 'VIP flag removed.');
+        this.toastService.success(this.translate.instant(next ? 'emr.s.patientMarkedVip' : 'emr.s.vipFlagRemoved'));
       },
-      error: () => this.toastService.error('Failed to update the VIP flag.'),
+      error: () => this.toastService.error(this.translate.instant('emr.s.failedToUpdateVipFlag')),
     });
   }
 
@@ -415,9 +424,9 @@ export class PatientFormPage {
       next: () => {
         this.isDeceased.set(true);
         this.deceasedAt.set(new Date().toISOString());
-        this.toastService.success('Patient marked deceased.');
+        this.toastService.success(this.translate.instant('emr.s.patientMarkedDeceased'));
       },
-      error: () => this.toastService.error('Failed to mark the patient deceased.'),
+      error: () => this.toastService.error(this.translate.instant('emr.s.failedToMarkPatientDeceased')),
     });
   }
 
@@ -459,19 +468,19 @@ export class PatientFormPage {
 
     if (this.isEditMode() && this.confidentialityLevel() !== this.originalConfidentialityLevel) {
       this.patientService.classifyConfidentiality(this.patientId as string, this.confidentialityLevel()).subscribe({
-        next: () => this.toastService.success('Confidentiality level updated.'),
-        error: () => this.toastService.error('Failed to update the confidentiality level.'),
+        next: () => this.toastService.success(this.translate.instant('emr.s.confidentialityLevelUpdated')),
+        error: () => this.toastService.error(this.translate.instant('emr.s.failedToUpdateConfidentialityLevel')),
       });
     }
 
     request$.subscribe({
       next: (result) => {
-        this.toastService.success(this.isEditMode() ? 'Patient demographics updated.' : 'Patient created.');
+        this.toastService.success(this.translate.instant(this.isEditMode() ? 'emr.s.patientDemographicsUpdated' : 'emr.s.patientCreated'));
         const targetId = this.isEditMode() ? this.patientId : (result as { id: string }).id;
         this.router.navigate(['/patients', targetId]);
       },
       error: () => {
-        this.toastService.error('Failed to save patient.');
+        this.toastService.error(this.translate.instant('emr.s.failedToSavePatient'));
         this.saving.set(false);
       },
     });

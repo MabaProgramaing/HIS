@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TableModule } from 'primeng/table';
@@ -60,9 +60,7 @@ const CSV_COLUMNS = ['sex', 'measure', 'ageMonths', 'p3', 'p15', 'p50', 'p85', '
           <h1>{{ 'emr.s.growthReferences' | translate }}</h1>
         </header>
         <p class="growth-refs__hint">
-          The percentile curves behind the paediatric growth chart. Load your adopted standard as CSV with columns:
-          {{ csvColumns.join(', ') }} — sex is Male or Female, measure is WeightForAge, HeightForAge,
-          HeadCircumferenceForAge or BmiForAge. Nothing is built in; an unloaded series shows no curves.
+          {{ 'emr.s.growthReferencesHint' | translate: { columns: csvColumns.join(', ') } }}
         </p>
 
         <his-emr-section [heading]="'emr.s.loadedSeries' | translate" [count]="status().length">
@@ -105,17 +103,17 @@ const CSV_COLUMNS = ['sex', 'measure', 'ageMonths', 'p3', 'p15', 'p50', 'p85', '
 
               <div class="growth-refs__actions">
                 <gl-button [loading]="importing()" [disabled]="!canImport()" (pressed)="runImport()">
-                  Import{{ fileName() ? ' ' + fileName() : '' }}
+                  {{ fileName() ? ('emr.s.importFile' | translate: { file: fileName() }) : ('emr.s.import' | translate) }}
                 </gl-button>
               </div>
             </form>
 
             @if (result(); as importResult) {
               @if (importResult.applied) {
-                <p class="growth-refs__meta">Loaded {{ importResult.rowCount }} reference row(s).</p>
+                <p class="growth-refs__meta">{{ 'emr.s.loadedReferenceRowsCount' | translate: { count: importResult.rowCount } }}</p>
               } @else {
                 <p class="growth-refs__rejected">
-                  Nothing was applied — {{ importResult.errors.length }} problem(s):
+                  {{ 'emr.s.nothingAppliedProblemsCount' | translate: { count: importResult.errors.length } }}
                 </p>
                 <ul class="growth-refs__errors">
                   @for (error of importResult.errors; track $index) {
@@ -135,6 +133,7 @@ export class GrowthReferencesPage {
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly csvColumns = CSV_COLUMNS;
   protected readonly status = signal<GrowthReferenceStatus[]>([]);
@@ -185,7 +184,7 @@ export class GrowthReferencesPage {
     try {
       rows = this.parseRows(this.fileText);
     } catch (error) {
-      this.toastService.error(error instanceof Error ? error.message : 'The file could not be read.');
+      this.toastService.error(error instanceof Error ? error.message : this.translate.instant('emr.s.theFileCouldNotBeRead'));
       return;
     }
 
@@ -202,13 +201,13 @@ export class GrowthReferencesPage {
           this.result.set(result);
 
           if (result.applied) {
-            this.toastService.success('Growth reference loaded.');
+            this.toastService.success(this.translate.instant('emr.s.growthReferenceLoaded'));
             this.load();
           }
         },
         error: () => {
           this.importing.set(false);
-          this.toastService.error('The import failed. Nothing was applied.');
+          this.toastService.error(this.translate.instant('emr.s.importFailedNothingApplied'));
         },
       });
   }
@@ -217,7 +216,7 @@ export class GrowthReferencesPage {
     const parsed = parseCsv(text);
 
     if (parsed.length < 2) {
-      throw new Error('The file has no data rows.');
+      throw new Error(this.translate.instant('emr.s.fileHasNoDataRows'));
     }
 
     const headers = parsed[0].map((header) => header.trim());
@@ -226,7 +225,7 @@ export class GrowthReferencesPage {
     );
 
     if (missing.length > 0) {
-      throw new Error(`Missing columns: ${missing.join(', ')}`);
+      throw new Error(this.translate.instant('emr.s.missingColumnsList', { columns: missing.join(', ') }));
     }
 
     const cell = (row: string[], column: string): string => {
@@ -238,7 +237,9 @@ export class GrowthReferencesPage {
       const number = (column: string): number => {
         const value = Number(cell(row, column));
         if (Number.isNaN(value)) {
-          throw new Error(`Row ${index + 1}: '${cell(row, column)}' in ${column} is not a number.`);
+          throw new Error(
+            this.translate.instant('emr.s.csvRowValueNotANumber', { row: index + 1, value: cell(row, column), column }),
+          );
         }
         return value;
       };

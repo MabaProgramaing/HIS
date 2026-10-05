@@ -65,7 +65,7 @@ interface ReadinessItem {
       @if (activeAdmission(); as admission) {
         <his-emr-section
           [heading]="'emr.s.currentAdmission' | translate"
-          [subtitle]="'day ' + (lengthOfStayDays(admission.admittedAt) + 1) + ' of stay'"
+          [subtitle]="'emr.s.dayOfStay' | translate: { day: lengthOfStayDays(admission.admittedAt) + 1 }"
         >
           @if (canWrite()) {
             <div section-actions class="admissions-tab__actions">
@@ -77,24 +77,24 @@ interface ReadinessItem {
           }
 
           <dl class="admissions-tab__detail">
-            <div><dt>Location</dt><dd>{{ admission.wardNameEn }} · Room {{ admission.roomCode }} · Bed {{ admission.bedCode }}</dd></div>
-            <div><dt>Admitted</dt><dd>{{ admission.admittedAt | slice: 0 : 16 }}</dd></div>
-            <div><dt>Type</dt><dd>{{ admission.admissionType }} ({{ admission.source }})</dd></div>
+            <div><dt>{{ 'emr.s.location' | translate }}</dt><dd>{{ 'emr.s.wardRoomBed' | translate: { ward: admission.wardNameEn, room: admission.roomCode, bed: admission.bedCode } }}</dd></div>
+            <div><dt>{{ 'emr.s.admitted' | translate }}</dt><dd>{{ admission.admittedAt | slice: 0 : 16 }}</dd></div>
+            <div><dt>{{ 'emr.s.type' | translate }}</dt><dd>{{ 'emr.s.admissionType' + admission.admissionType | translate }} ({{ 'emr.s.admissionSource' + admission.source | translate }})</dd></div>
             <div>
-              <dt>Admitting diagnosis</dt>
-              <dd>{{ admission.admittingDiagnosisText || 'Not recorded' }}</dd>
+              <dt>{{ 'emr.s.admittingDiagnosis' | translate }}</dt>
+              <dd>{{ admission.admittingDiagnosisText || ('emr.s.notRecorded' | translate) }}</dd>
             </div>
             <div>
-              <dt>Planned discharge</dt>
-              <dd>{{ admission.plannedDischargeAt ? (admission.plannedDischargeAt | slice: 0 : 10) : 'Not planned' }}</dd>
+              <dt>{{ 'emr.s.plannedDischarge' | translate }}</dt>
+              <dd>{{ admission.plannedDischargeAt ? (admission.plannedDischargeAt | slice: 0 : 10) : ('emr.s.notPlanned' | translate) }}</dd>
             </div>
-            <div><dt>Status</dt><dd><his-emr-status-badge [value]="admission.status" /></dd></div>
+            <div><dt>{{ 'emr.s.status' | translate }}</dt><dd><his-emr-status-badge [value]="admission.status" /></dd></div>
           </dl>
 
           @if (showTransferForm()) {
             <form class="admissions-tab__inline-form" [formGroup]="transferForm" (ngSubmit)="submitTransfer(admission.id)">
               <p class="admissions-tab__transfer-from">
-                From <strong>{{ admission.wardNameEn }} · {{ admission.roomCode }} · {{ admission.bedCode }}</strong> to:
+                {{ 'emr.s.from' | translate }} <strong>{{ admission.wardNameEn }} · {{ admission.roomCode }} · {{ admission.bedCode }}</strong> {{ 'emr.s.transferToColon' | translate }}
               </p>
               <his-emr-bed-picker idPrefix="admissions-tab-to-bed" (bedChange)="transferForm.controls.toBedId.setValue($event?.bedId ?? null)" />
               <his-emr-clinical-lookup
@@ -107,7 +107,7 @@ interface ReadinessItem {
                 <gl-input [label]="'emr.s.reasonOtherFreeText' | translate" formControlName="reason" />
               }
               @if (outstandingSummary(); as summary) {
-                <p class="admissions-tab__gap-notice">Outstanding during transfer: {{ summary }}</p>
+                <p class="admissions-tab__gap-notice">{{ 'emr.s.outstandingDuringTransfer' | translate: { summary: summary } }}</p>
               }
               <gl-button [loading]="acting()" [disabled]="!transferForm.value.toBedId" (pressed)="submitTransfer(admission.id)">{{ 'emr.s.transferPatient' | translate }}</gl-button>
               <gl-button variant="secondary" (pressed)="showTransferForm.set(false)">{{ 'emr.s.cancel' | translate }}</gl-button>
@@ -129,11 +129,11 @@ interface ReadinessItem {
             <form class="admissions-tab__inline-form" [formGroup]="dischargeForm" (ngSubmit)="submitDischarge(admission.id)">
               <label class="admissions-tab__field" for="admissions-tab-disposition">
                 {{ 'emr.s.disposition' | translate }}
-                <p-select inputId="admissions-tab-disposition" formControlName="disposition" [options]="dispositionOptions" />
+                <p-select inputId="admissions-tab-disposition" formControlName="disposition" [options]="dispositionOptions()" optionLabel="label" optionValue="value" />
               </label>
               @if (blockingItems().length > 0) {
                 <p class="admissions-tab__gap-notice">
-                  Not ready: {{ outstandingSummary() }}. Discharging now leaves these outstanding.
+                  {{ 'emr.s.notReadyToDischarge' | translate: { summary: outstandingSummary() } }}
                 </p>
               }
               <gl-button [loading]="acting()" (pressed)="submitDischarge(admission.id)">{{ 'emr.s.dischargePatient' | translate }}</gl-button>
@@ -248,7 +248,7 @@ interface ReadinessItem {
                 <td>{{ admission.admissionType }}</td>
                 <td>{{ admission.wardNameEn }} / {{ admission.roomCode }} / {{ admission.bedCode }}</td>
                 <td>{{ admission.dischargedAt ? (admission.dischargedAt | slice: 0 : 10) : '—' }}</td>
-                <td>{{ admission.dischargeDisposition || '—' }}</td>
+                <td>{{ admission.dischargeDisposition ? dispositionLabel(admission.dischargeDisposition) : '—' }}</td>
                 <td><his-emr-status-badge [value]="admission.status" /></td>
               </tr>
             </ng-template>
@@ -299,7 +299,10 @@ export class AdmissionsTabComponent implements OnInit {
     this.translate.currentLang();
     return ADMISSION_SOURCE_OPTIONS.map((value) => ({ value, label: this.translate.instant(`emr.s.admissionSource${value}`) }));
   });
-  protected readonly dispositionOptions = DISCHARGE_DISPOSITION_OPTIONS;
+  protected readonly dispositionOptions = computed(() => {
+    this.translate.currentLang();
+    return DISCHARGE_DISPOSITION_OPTIONS.map((value) => ({ value, label: this.dispositionLabel(value) }));
+  });
 
   protected readonly diagnosisSource: ClinicalLookupSource = { kind: 'diagnoses' };
   protected readonly transferReasonSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'reason-transfer' };
@@ -309,39 +312,50 @@ export class AdmissionsTabComponent implements OnInit {
   protected readonly activeAdmission = computed(() => this.admissions().find((a) => a.status === 'Active') ?? null);
   protected readonly pastAdmissions = computed(() => this.admissions().filter((a) => a.status !== 'Active'));
 
-  protected readonly readiness = computed<ReadinessItem[]>(() => [
-    {
-      label: 'Orders resolved',
-      outstanding: this.openOrderCount(),
-      detail: this.openOrderCount() === 0 ? 'No orders in flight' : `${this.openOrderCount()} still in flight`,
-    },
-    {
-      label: 'Consultations answered',
-      outstanding: this.pendingConsultationCount(),
-      detail:
-        this.pendingConsultationCount() === 0
-          ? 'No consultation awaiting an answer'
-          : `${this.pendingConsultationCount()} awaiting an answer`,
-    },
-    {
-      label: 'Critical results acknowledged',
-      outstanding: this.unacknowledgedCriticalCount(),
-      detail:
-        this.unacknowledgedCriticalCount() === 0
-          ? 'Nothing outstanding'
-          : `${this.unacknowledgedCriticalCount()} awaiting acknowledgement`,
-    },
-    {
-      label: 'Documentation signed',
-      outstanding: this.unsignedNoteCount(),
-      detail: this.unsignedNoteCount() === 0 ? 'All notes signed' : `${this.unsignedNoteCount()} unsigned`,
-    },
-  ]);
+  protected readonly readiness = computed<ReadinessItem[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        label: this.translate.instant('emr.s.ordersResolved'),
+        outstanding: this.openOrderCount(),
+        detail:
+          this.openOrderCount() === 0
+            ? this.translate.instant('emr.s.noOrdersInFlight')
+            : this.translate.instant('emr.s.ordersStillInFlight', { count: this.openOrderCount() }),
+      },
+      {
+        label: this.translate.instant('emr.s.consultationsAnswered'),
+        outstanding: this.pendingConsultationCount(),
+        detail:
+          this.pendingConsultationCount() === 0
+            ? this.translate.instant('emr.s.noConsultationAwaitingAnswer')
+            : this.translate.instant('emr.s.consultationsAwaitingAnswer', { count: this.pendingConsultationCount() }),
+      },
+      {
+        label: this.translate.instant('emr.s.criticalResultsAcknowledged'),
+        outstanding: this.unacknowledgedCriticalCount(),
+        detail:
+          this.unacknowledgedCriticalCount() === 0
+            ? this.translate.instant('emr.s.nothingOutstanding')
+            : this.translate.instant('emr.s.criticalAwaitingAcknowledgement', { count: this.unacknowledgedCriticalCount() }),
+      },
+      {
+        label: this.translate.instant('emr.s.documentationSigned'),
+        outstanding: this.unsignedNoteCount(),
+        detail:
+          this.unsignedNoteCount() === 0
+            ? this.translate.instant('emr.s.allNotesSigned')
+            : this.translate.instant('emr.s.notesUnsigned', { count: this.unsignedNoteCount() }),
+      },
+    ];
+  });
 
   protected readonly blockingItems = computed(() => this.readiness().filter((item) => item.outstanding > 0));
 
   protected readonly readinessSubtitle = computed(() =>
-    this.blockingItems().length === 0 ? 'ready to discharge' : `${this.blockingItems().length} item(s) outstanding`,
+    this.blockingItems().length === 0
+      ? this.translate.instant('emr.s.readyToDischarge')
+      : this.translate.instant('emr.s.itemsOutstanding', { count: this.blockingItems().length }),
   );
 
   protected readonly outstandingSummary = computed(() => {
@@ -430,7 +444,7 @@ export class AdmissionsTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Patient admitted.');
+          this.toastService.success(this.translate.instant('emr.s.patientAdmitted'));
           this.diagnosisItem.set(null);
           this.admitForm.reset({
             admissionType: 'Emergency',
@@ -442,7 +456,7 @@ export class AdmissionsTabComponent implements OnInit {
           this.load();
         },
         error: () => {
-          this.toastService.error('Failed to admit the patient. Nothing was saved — the bed may have been taken.');
+          this.toastService.error(this.translate.instant('emr.s.failedToAdmitPatient'));
           this.acting.set(false);
         },
       });
@@ -467,7 +481,7 @@ export class AdmissionsTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Patient transferred.');
+          this.toastService.success(this.translate.instant('emr.s.patientTransferred'));
           this.transferReasonItem.set(null);
           this.transferForm.reset({ toBedId: null, reason: '' });
           this.showTransferForm.set(false);
@@ -475,7 +489,7 @@ export class AdmissionsTabComponent implements OnInit {
           this.load();
         },
         error: () => {
-          this.toastService.error('Failed to transfer the patient. Nothing was saved — the destination bed may have been taken.');
+          this.toastService.error(this.translate.instant('emr.s.failedToTransferPatient'));
           this.acting.set(false);
         },
       });
@@ -490,13 +504,13 @@ export class AdmissionsTabComponent implements OnInit {
 
     this.adtService.planDischarge(admissionId, `${this.planForm.getRawValue().plannedDischargeAt}T00:00:00Z`).subscribe({
       next: () => {
-        this.toastService.success('Expected discharge date saved.');
+        this.toastService.success(this.translate.instant('emr.s.expectedDischargeDateSaved'));
         this.showPlanForm.set(false);
         this.acting.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to save the expected discharge date. No change was saved.');
+        this.toastService.error(this.translate.instant('emr.s.failedToSaveExpectedDischargeDate'));
         this.acting.set(false);
       },
     });
@@ -506,11 +520,11 @@ export class AdmissionsTabComponent implements OnInit {
     const blocking = this.blockingItems();
     const message =
       blocking.length === 0
-        ? 'The bed will be released and the admission closed.'
-        : `Still outstanding: ${this.outstandingSummary()}. The bed will be released and the admission closed.`;
+        ? this.translate.instant('emr.s.dischargeConfirmMessage')
+        : this.translate.instant('emr.s.dischargeConfirmOutstanding', { summary: this.outstandingSummary() });
 
     this.confirmDialogService
-      .confirm({ title: 'Discharge this patient?', message, confirmLabel: 'Discharge' })
+      .confirm({ title: this.translate.instant('emr.s.dischargeThisPatient'), message, confirmLabel: this.translate.instant('emr.s.discharge') })
       .then((confirmed) => {
         if (!confirmed) {
           return;
@@ -520,17 +534,23 @@ export class AdmissionsTabComponent implements OnInit {
 
         this.adtService.discharge(admissionId, this.dischargeForm.getRawValue().disposition).subscribe({
           next: () => {
-            this.toastService.success('Patient discharged.');
+            this.toastService.success(this.translate.instant('emr.s.patientDischarged'));
             this.showDischargeForm.set(false);
             this.acting.set(false);
             this.load();
           },
           error: () => {
-            this.toastService.error('Failed to discharge the patient. No change was saved.');
+            this.toastService.error(this.translate.instant('emr.s.failedToDischargePatient'));
             this.acting.set(false);
           },
         });
       });
+  }
+
+  protected dispositionLabel(value: string): string {
+    // Two dispositions share keys the catalogue already had; the rest follow the discharge naming.
+    const shared: Record<string, string> = { Other: 'emr.s.admissionTypeOther', LeftWithoutBeingSeen: 'emr.s.leftWithoutBeingSeen' };
+    return this.translate.instant(shared[value] ?? `emr.s.dischargeDisposition${value}`);
   }
 
   protected submitCancel(admissionId: string): void {
@@ -542,13 +562,13 @@ export class AdmissionsTabComponent implements OnInit {
 
     this.adtService.cancel(admissionId, this.cancelForm.getRawValue().reason).subscribe({
       next: () => {
-        this.toastService.success('Admission cancelled.');
+        this.toastService.success(this.translate.instant('emr.s.admissionCancelled'));
         this.showCancelForm.set(false);
         this.acting.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to cancel the admission. No change was saved.');
+        this.toastService.error(this.translate.instant('emr.s.failedToCancelAdmission'));
         this.acting.set(false);
       },
     });
@@ -606,7 +626,7 @@ export class AdmissionsTabComponent implements OnInit {
         }
       },
       error: () => {
-        this.toastService.error('Failed to load admissions.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadAdmissions'));
         this.loading.set(false);
       },
     });

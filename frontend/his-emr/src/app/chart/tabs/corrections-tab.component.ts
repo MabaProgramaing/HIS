@@ -85,7 +85,7 @@ const TARGET_TYPES = [
         } @else if (requests().length === 0) {
           <his-emr-empty
             [message]="'emr.s.noCorrectionHasBeenRequestedOnThisChart' | translate"
-            hint="Signed records are never edited in place; a correction is requested, reviewed, and then made as an amendment."
+            [hint]="'emr.s.correctionsHint' | translate"
             [actionLabel]="canWrite() && !formOpen() ? ('emr.s.requestACorrection' | translate) : null"
             (action)="formOpen.set(true)"
           />
@@ -111,7 +111,7 @@ const TARGET_TYPES = [
                 <td><his-emr-status-badge [value]="request.status" /></td>
                 <td>
                   @if (request.reviewedAt) {
-                    {{ request.reviewedByName ?? 'Reviewer' }}<br /><small>{{ request.reviewDecisionNotes ?? 'No notes' }}</small>
+                    {{ request.reviewedByName ?? ('emr.s.reviewerFallback' | translate) }}<br /><small>{{ request.reviewDecisionNotes ?? ('emr.s.noNotesFallback' | translate) }}</small>
                   } @else {
                     —
                   }

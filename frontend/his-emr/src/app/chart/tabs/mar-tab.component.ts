@@ -142,7 +142,15 @@ function localTime(value: string): string {
                             type="button"
                             class="mar-tab__dose"
                             [class]="doseClass(cell)"
-                            [attr.aria-label]="row.medicationName + ' at ' + timeSlots()[$index] + ': ' + cell.status"
+                            [attr.aria-label]="
+                              'emr.s.marDoseAriaLabel'
+                                | translate
+                                  : {
+                                      medication: row.medicationName,
+                                      time: timeSlots()[$index],
+                                      status: ('emr.s.marStatus' + cell.status | translate)
+                                    }
+                            "
                             (click)="select(cell)"
                           >
                             {{ doseGlyph(cell) }}
@@ -157,10 +165,10 @@ function localTime(value: string): string {
           </div>
 
           <p class="mar-tab__legend">
-            <span class="mar-tab__dose mar-tab__dose--due">●</span> due
-            <span class="mar-tab__dose mar-tab__dose--late">●</span> late
-            <span class="mar-tab__dose mar-tab__dose--given">✓</span> given
-            <span class="mar-tab__dose mar-tab__dose--not-given">✕</span> not given
+            <span class="mar-tab__dose mar-tab__dose--due">●</span> {{ 'emr.s.marLegendDue' | translate }}
+            <span class="mar-tab__dose mar-tab__dose--late">●</span> {{ 'emr.s.marLegendLate' | translate }}
+            <span class="mar-tab__dose mar-tab__dose--given">✓</span> {{ 'emr.s.marLegendGiven' | translate }}
+            <span class="mar-tab__dose mar-tab__dose--not-given">✕</span> {{ 'emr.s.marLegendNotGiven' | translate }}
           </p>
         }
       </his-emr-section>
@@ -170,28 +178,28 @@ function localTime(value: string): string {
           <gl-button section-actions variant="secondary" (pressed)="select(null)">{{ 'emr.s.close' | translate }}</gl-button>
 
           <dl class="mar-tab__detail">
-            <div><dt>Medication</dt><dd>{{ administration.medicationName }}</dd></div>
-            <div><dt>Dose</dt><dd>{{ administration.dose || '—' }}</dd></div>
-            <div><dt>Route</dt><dd>{{ administration.route || '—' }}</dd></div>
-            <div><dt>Scheduled</dt><dd>{{ administration.scheduledAt | slice: 0 : 16 }}</dd></div>
-            <div><dt>Status</dt><dd><his-emr-status-badge [value]="administration.status" /></dd></div>
+            <div><dt>{{ 'emr.s.medication' | translate }}</dt><dd>{{ administration.medicationName }}</dd></div>
+            <div><dt>{{ 'emr.s.dose' | translate }}</dt><dd>{{ administration.dose || '—' }}</dd></div>
+            <div><dt>{{ 'emr.s.route' | translate }}</dt><dd>{{ administration.route || '—' }}</dd></div>
+            <div><dt>{{ 'emr.s.scheduled' | translate }}</dt><dd>{{ administration.scheduledAt | slice: 0 : 16 }}</dd></div>
+            <div><dt>{{ 'emr.s.status' | translate }}</dt><dd><his-emr-status-badge [value]="administration.status" /></dd></div>
             <div>
-              <dt>Pharmacy</dt>
+              <dt>{{ 'emr.s.pharmacy' | translate }}</dt>
               <dd>
                 @if (administration.isDispensed) {
-                  Dispensed ({{ administration.dispensedQuantity }})
+                  {{ 'emr.s.dispensedQuantity' | translate: { quantity: administration.dispensedQuantity } }}
                 } @else if (administration.pharmacyStatus) {
-                  {{ administration.pharmacyStatus }} — not yet dispensed
+                  {{ 'emr.s.pharmacyStatusNotYetDispensed' | translate: { status: administration.pharmacyStatus } }}
                 } @else {
-                  No pharmacy record
+                  {{ 'emr.s.noPharmacyRecord' | translate }}
                 }
               </dd>
             </div>
             @if (administration.administeredAt) {
-              <div><dt>Administered</dt><dd>{{ administration.administeredAt | slice: 0 : 16 }}</dd></div>
+              <div><dt>{{ 'emr.s.administered' | translate }}</dt><dd>{{ administration.administeredAt | slice: 0 : 16 }}</dd></div>
             }
             @if (administration.notGivenReason) {
-              <div><dt>Reason not given</dt><dd>{{ administration.notGivenReason }}</dd></div>
+              <div><dt>{{ 'emr.s.reasonNotGiven' | translate }}</dt><dd>{{ administration.notGivenReason }}</dd></div>
             }
           </dl>
 
@@ -279,7 +287,7 @@ export class MarTabComponent implements OnInit {
   @Input({ required: true }) patientId!: string;
 
   /** Used in the give-dose confirmation so the identity check is on the dialog, not just the banner. */
-  readonly patientLabel = input<string>('this patient');
+  readonly patientLabel = input<string>('');
 
   /** Empty when the chart has no MRN to check against, in which case the wristband check is not shown. */
   readonly patientMrn = input<string>('');
@@ -306,7 +314,8 @@ export class MarTabComponent implements OnInit {
 
   protected readonly selectedDateLabel = computed(() => {
     const today = localDate(new Date().toISOString());
-    return this.selectedDate() === today ? `${this.selectedDate()} (today)` : this.selectedDate();
+    this.translate.currentLang();
+    return this.selectedDate() === today ? this.translate.instant('emr.s.dateToday', { date: this.selectedDate() }) : this.selectedDate();
   });
 
   /** Entries a later correction replaced: kept in the record, but no longer the dose's current state. */
@@ -432,14 +441,14 @@ export class MarTabComponent implements OnInit {
 
     this.marService.schedule(value.medicationOrderId, new Date(value.scheduledAt).toISOString()).subscribe({
       next: () => {
-        this.toastService.success('Dose scheduled.');
+        this.toastService.success(this.translate.instant('emr.s.doseScheduled'));
         this.scheduleForm.reset({ medicationOrderId: null, scheduledAt: '' });
         this.acting.set(false);
         this.scheduleOpen.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to schedule the dose. Nothing was saved.');
+        this.toastService.error(this.translate.instant('emr.s.failedToScheduleDoseNothingSaved'));
         this.acting.set(false);
       },
     });
@@ -488,14 +497,21 @@ export class MarTabComponent implements OnInit {
     const dispenseWarning = administration.isDispensed
       ? ''
       : administration.pharmacyStatus
-        ? ` PHARMACY HAS NOT DISPENSED THIS MEDICATION (order is ${administration.pharmacyStatus}). Confirm the dose in hand is legitimate ward stock.`
-        : ' PHARMACY HAS NO RECORD OF THIS ORDER. Confirm the dose in hand is legitimate ward stock.';
+        ? ` ${this.translate.instant('emr.s.pharmacyNotDispensedWarning', { status: administration.pharmacyStatus })}`
+        : ` ${this.translate.instant('emr.s.pharmacyNoRecordWarning')}`;
 
     this.confirmDialogService
       .confirm({
-        title: 'Record this dose as given?',
-        message: `${administration.medicationName} ${administration.dose ?? ''} ${administration.route ?? ''}, scheduled ${administration.scheduledAt.slice(11, 16)}, for ${this.patientLabel()}.${dispenseWarning}`,
-        confirmLabel: 'Record as given',
+        title: this.translate.instant('emr.s.recordDoseAsGivenTitle'),
+        message:
+          this.translate.instant('emr.s.recordDoseAsGivenMessage', {
+            medication: administration.medicationName,
+            dose: administration.dose ?? '',
+            route: administration.route ?? '',
+            time: administration.scheduledAt.slice(11, 16),
+            patient: this.patientLabel() || this.translate.instant('emr.s.thisPatient'),
+          }) + dispenseWarning,
+        confirmLabel: this.translate.instant('emr.s.recordAsGiven'),
       })
       .then((confirmed) => {
         if (!confirmed) {
@@ -506,13 +522,13 @@ export class MarTabComponent implements OnInit {
 
         this.marService.recordGiven(administration.id, null).subscribe({
           next: () => {
-            this.toastService.success('Dose recorded as given.');
+            this.toastService.success(this.translate.instant('emr.s.doseRecordedAsGiven'));
             this.acting.set(false);
             this.selected.set(null);
             this.load();
           },
           error: () => {
-            this.toastService.error('Failed to record the dose. Nothing was saved — check the MAR before re-trying.');
+            this.toastService.error(this.translate.instant('emr.s.failedToRecordDoseCheckMar'));
             this.acting.set(false);
           },
         });
@@ -541,14 +557,14 @@ export class MarTabComponent implements OnInit {
 
     this.marService.recordNotGiven(id, value.status, item ? null : value.reason, item?.id ?? null, value.notes || null).subscribe({
       next: () => {
-        this.toastService.success('Dose outcome recorded.');
+        this.toastService.success(this.translate.instant('emr.s.doseOutcomeRecorded'));
         this.notGivenTarget.set(null);
         this.selected.set(null);
         this.acting.set(false);
         this.load();
       },
       error: () => {
-        this.toastService.error('Failed to record the outcome. Nothing was saved.');
+        this.toastService.error(this.translate.instant('emr.s.failedToRecordOutcomeNothingSaved'));
         this.acting.set(false);
       },
     });
@@ -567,7 +583,7 @@ export class MarTabComponent implements OnInit {
         }
       },
       error: () => {
-        this.toastService.error('Failed to load the medication administration record.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadMedicationAdministrationRecord'));
         this.loading.set(false);
       },
     });

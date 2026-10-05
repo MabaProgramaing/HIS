@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -123,12 +123,12 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
               <p class="consultations-tab__question">{{ consultation.clinicalQuestion }}</p>
               @if (consultation.response) {
                 <dl class="consultations-tab__answer-detail">
-                  <div><dt>Assessment</dt><dd>{{ consultation.response }}</dd></div>
+                  <div><dt>{{ 'emr.s.assessment' | translate }}</dt><dd>{{ consultation.response }}</dd></div>
                   @if (consultation.recommendations) {
-                    <div><dt>Recommendation</dt><dd>{{ consultation.recommendations }}</dd></div>
+                    <div><dt>{{ 'emr.s.recommendation' | translate }}</dt><dd>{{ consultation.recommendations }}</dd></div>
                   }
                   @if (consultation.followUpInstructions) {
-                    <div><dt>Follow-up</dt><dd>{{ consultation.followUpInstructions }}</dd></div>
+                    <div><dt>{{ 'emr.s.followUp' | translate }}</dt><dd>{{ consultation.followUpInstructions }}</dd></div>
                   }
                 </dl>
               } @else {
@@ -143,7 +143,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       }
 
       @if (acceptingConsultation(); as consultation) {
-        <his-emr-section [heading]="'Accept consultation — ' + consultation.requestedSpecialty">
+        <his-emr-section [heading]="'emr.s.acceptConsultationHeading' | translate: { specialty: consultation.requestedSpecialty }">
           <form class="consultations-tab__inline-form" [formGroup]="acceptForm" (ngSubmit)="submitAccept(consultation.id)">
             <his-emr-clinical-lookup
               [source]="userSource"
@@ -160,7 +160,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 
       @if (reasonTarget(); as target) {
         <his-emr-section
-          [heading]="(reasonAction() === 'decline' ? 'Decline consultation — ' : 'Cancel consultation — ') + target.requestedSpecialty"
+          [heading]="(reasonAction() === 'decline' ? 'emr.s.declineConsultationHeading' : 'emr.s.cancelConsultationHeading') | translate: { specialty: target.requestedSpecialty }"
         >
           <form class="consultations-tab__inline-form" [formGroup]="reasonForm" (ngSubmit)="submitReason(target.id)">
             <his-emr-clinical-lookup [source]="reasonSource" [label]="'emr.s.reason' | translate" [required]="true"
@@ -175,7 +175,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       }
 
       @if (completingConsultation(); as consultation) {
-        <his-emr-section [heading]="'Answer consultation — ' + consultation.requestedSpecialty">
+        <his-emr-section [heading]="'emr.s.answerConsultationHeading' | translate: { specialty: consultation.requestedSpecialty }">
           <form class="consultations-tab__inline-form" [formGroup]="completeForm" (ngSubmit)="submitComplete(consultation.id)">
             <gl-input [label]="'emr.s.response' | translate" formControlName="response" />
             <gl-input [label]="'emr.s.recommendations' | translate" formControlName="recommendations" />
@@ -194,6 +194,7 @@ export class ConsultationsTabComponent implements OnInit {
   private readonly consultationService = inject(ConsultationService);
   private readonly encounterService = inject(EncounterService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
@@ -302,14 +303,14 @@ export class ConsultationsTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Consultation requested.');
+          this.toastService.success(this.translate.instant('emr.s.consultationRequested'));
           this.specialtyItem.set(null);
           this.form.reset({ encounterId: null, requestedSpecialty: '', clinicalQuestion: '', priority: 'Routine' });
           this.requesting.set(false);
           this.load(true);
         },
         error: () => {
-          this.toastService.error('Failed to request consultation.');
+          this.toastService.error(this.translate.instant('emr.s.failedToRequestConsultation'));
           this.requesting.set(false);
         },
       });
@@ -334,13 +335,13 @@ export class ConsultationsTabComponent implements OnInit {
 
     this.consultationService.accept(id, consultant.id).subscribe({
       next: () => {
-        this.toastService.success('Consultation accepted.');
+        this.toastService.success(this.translate.instant('emr.s.consultationAccepted'));
         this.accepting.set(false);
         this.acceptingConsultation.set(null);
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to accept consultation.');
+        this.toastService.error(this.translate.instant('emr.s.failedToAcceptConsultation'));
         this.accepting.set(false);
       },
     });
@@ -371,13 +372,13 @@ export class ConsultationsTabComponent implements OnInit {
 
     request.subscribe({
       next: () => {
-        this.toastService.success(action === 'decline' ? 'Consultation declined.' : 'Consultation cancelled.');
+        this.toastService.success(this.translate.instant(action === 'decline' ? 'emr.s.consultationDeclined' : 'emr.s.consultationCancelled'));
         this.submittingReason.set(false);
         this.reasonTarget.set(null);
         this.load(true);
       },
       error: () => {
-        this.toastService.error(action === 'decline' ? 'Failed to decline consultation.' : 'Failed to cancel consultation.');
+        this.toastService.error(this.translate.instant(action === 'decline' ? 'emr.s.failedToDeclineConsultation' : 'emr.s.failedToCancelConsultation'));
         this.submittingReason.set(false);
       },
     });
@@ -398,13 +399,13 @@ export class ConsultationsTabComponent implements OnInit {
 
     this.consultationService.complete(id, value.response, value.recommendations || null, value.followUpInstructions || null).subscribe({
       next: () => {
-        this.toastService.success('Consultation completed.');
+        this.toastService.success(this.translate.instant('emr.s.consultationCompleted'));
         this.completing.set(false);
         this.completingConsultation.set(null);
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to complete consultation.');
+        this.toastService.error(this.translate.instant('emr.s.failedToCompleteConsultation'));
         this.completing.set(false);
       },
     });
@@ -426,7 +427,7 @@ export class ConsultationsTabComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load consultations.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadConsultations'));
         this.loading.set(false);
       },
     });

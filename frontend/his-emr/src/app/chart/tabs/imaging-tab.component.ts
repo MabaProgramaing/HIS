@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -159,7 +159,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                     <span class="imaging-tab__meta">{{ 'emr.s.notReported' | translate }}</span>
                   }
                 </td>
-                <td>{{ study.isExternal ? study.sourceFacility || 'External' : 'In-house' }}</td>
+                <td>{{ study.isExternal ? study.sourceFacility || ('emr.s.externalSource' | translate) : ('emr.s.inHouse' | translate) }}</td>
                 <td class="imaging-tab__actions-col">
                   @if (canWrite()) {
                     @switch (study.status) {
@@ -194,7 +194,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             @if (study.externalImageReference) {
               @if (pacsLink(study.externalImageReference); as link) {
                 <a class="imaging-tab__image-link" [href]="link" target="_blank" rel="noopener">
-                  Open in {{ pacs()?.displayName || 'PACS' }}
+                  {{ 'emr.s.openInSystem' | translate: { system: pacs()?.displayName || 'PACS' } }}
                 </a>
               }
               <a class="imaging-tab__image-link" [href]="study.externalImageReference" target="_blank" rel="noopener">{{ 'emr.s.viewImages' | translate }}</a>
@@ -203,12 +203,12 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           </div>
 
           <dl class="imaging-tab__report-meta">
-            <div><dt>Status</dt><dd>{{ study.status }}</dd></div>
-            <div><dt>Clinical indication</dt><dd>{{ study.indication }}</dd></div>
-            <div><dt>Ordered</dt><dd>{{ study.requestedAt ? (study.requestedAt | slice: 0 : 16) : '—' }}</dd></div>
-            <div><dt>Performed</dt><dd>{{ study.performedAt ? (study.performedAt | slice: 0 : 16) : '—' }}</dd></div>
+            <div><dt>{{ 'emr.s.status' | translate }}</dt><dd>{{ study.status }}</dd></div>
+            <div><dt>{{ 'emr.s.clinicalIndicationField' | translate }}</dt><dd>{{ study.indication }}</dd></div>
+            <div><dt>{{ 'emr.s.ordered' | translate }}</dt><dd>{{ study.requestedAt ? (study.requestedAt | slice: 0 : 16) : '—' }}</dd></div>
+            <div><dt>{{ 'emr.s.performed' | translate }}</dt><dd>{{ study.performedAt ? (study.performedAt | slice: 0 : 16) : '—' }}</dd></div>
             @if (study.studyInstanceUid) {
-              <div><dt>Study UID</dt><dd class="imaging-tab__code">{{ study.studyInstanceUid }}</dd></div>
+              <div><dt>{{ 'emr.s.studyUid' | translate }}</dt><dd class="imaging-tab__code">{{ study.studyInstanceUid }}</dd></div>
             }
           </dl>
 
@@ -235,7 +235,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       }
 
       @if (reportingStudy(); as study) {
-        <his-emr-section [heading]="'Record report — ' + study.modality + ' ' + study.bodyPart">
+        <his-emr-section [heading]="('emr.s.recordReport' | translate) + ' — ' + study.modality + ' ' + study.bodyPart">
           <form class="imaging-tab__inline-form" [formGroup]="reportForm" (ngSubmit)="submitReport(study.id)">
             <gl-input [label]="'emr.s.findings' | translate" formControlName="findings" />
             <gl-input [label]="'emr.s.impression' | translate" formControlName="impression" />
@@ -254,6 +254,7 @@ export class ImagingTabComponent implements OnInit {
   private readonly studyService = inject(ImagingStudyService);
   private readonly apiClient = inject(ApiClient);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
@@ -338,7 +339,7 @@ export class ImagingTabComponent implements OnInit {
   }
 
   protected reportSubtitle(study: ImagingStudy): string {
-    return study.report ? 'Report on file' : 'No report on file';
+    return study.report ? this.translate.instant('emr.s.reportOnFile') : this.translate.instant('emr.s.noReportOnFile');
   }
 
   protected loadMore(): void {
@@ -348,10 +349,14 @@ export class ImagingTabComponent implements OnInit {
   protected changeStatus(study: ImagingStudy, targetStatus: ImagingStudyStatus): void {
     this.studyService.changeStatus(study.id, targetStatus).subscribe({
       next: () => {
-        this.toastService.success(targetStatus === 'Cancelled' ? 'Study cancelled.' : `Study marked ${targetStatus}.`);
+        this.toastService.success(
+          targetStatus === 'Cancelled'
+            ? this.translate.instant('emr.s.studyCancelled')
+            : this.translate.instant('emr.s.studyMarkedStatus', { status: targetStatus }),
+        );
         this.load(true);
       },
-      error: () => this.toastService.error('Failed to update the study status. No change was saved.'),
+      error: () => this.toastService.error(this.translate.instant('emr.s.failedToUpdateStudyStatusNoChange')),
     });
   }
 
@@ -384,7 +389,7 @@ export class ImagingTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Imaging study ordered.');
+          this.toastService.success(this.translate.instant('emr.s.imagingStudyOrdered'));
           this.form.reset({
             modality: value.modality,
             bodyPart: '',
@@ -402,7 +407,7 @@ export class ImagingTabComponent implements OnInit {
           this.load(true);
         },
         error: () => {
-          this.toastService.error('Failed to order the study. Nothing was saved — check the details and try again.');
+          this.toastService.error(this.translate.instant('emr.s.failedToOrderStudyCheckDetails'));
           this.ordering.set(false);
         },
       });
@@ -427,14 +432,14 @@ export class ImagingTabComponent implements OnInit {
 
     this.studyService.recordReport(id, value.report, value.impression || null, value.findings || null).subscribe({
       next: () => {
-        this.toastService.success('Report recorded.');
+        this.toastService.success(this.translate.instant('emr.s.reportRecorded'));
         this.reporting.set(false);
         this.reportingStudy.set(null);
         this.selectedStudy.set(null);
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to record the report. Nothing was saved.');
+        this.toastService.error(this.translate.instant('emr.s.failedToRecordReportNothingSaved'));
         this.reporting.set(false);
       },
     });
@@ -456,7 +461,7 @@ export class ImagingTabComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load imaging studies.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadImagingStudies'));
         this.loading.set(false);
       },
     });

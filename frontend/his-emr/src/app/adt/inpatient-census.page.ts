@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -66,7 +66,7 @@ import { AdtService } from './adt.service';
           } @else if (items().length === 0) {
             <div class="worklist__empty">
               <his-emr-empty
-                [message]="wardFilter() ? 'No occupied beds in this ward.' : 'No patients are currently admitted.'"
+                [message]="(wardFilter() ? 'emr.s.noOccupiedBedsInThisWard' : 'emr.s.noPatientsCurrentlyAdmitted') | translate"
               />
             </div>
           } @else {
@@ -100,7 +100,7 @@ import { AdtService } from './adt.service';
                   <td>{{ item.admittingDiagnosis || '—' }}</td>
                   <td>{{ item.responsibleProviderName || '—' }}</td>
                   <td>{{ item.admittedAt | slice: 0 : 10 }}</td>
-                  <td class="gl-numeric">day {{ lengthOfStayDays(item.admittedAt) + 1 }}</td>
+                  <td class="gl-numeric">{{ 'emr.s.stayDay' | translate: { day: lengthOfStayDays(item.admittedAt) + 1 } }}</td>
                   <td>{{ item.plannedDischargeAt ? (item.plannedDischargeAt | slice: 0 : 10) : '—' }}</td>
                   <td class="worklist__flags">
                     @if (item.criticalAlertCount > 0) {
@@ -108,16 +108,16 @@ import { AdtService } from './adt.service';
                     }
                     @if (item.unacknowledgedCriticalResultCount > 0) {
                       <span class="gl-status gl-status--danger">
-                        <span class="gl-status__glyph" aria-hidden="true">✕</span>{{ item.unacknowledgedCriticalResultCount }} result(s)
+                        <span class="gl-status__glyph" aria-hidden="true">✕</span>{{ 'emr.s.resultsCountShort' | translate: { count: item.unacknowledgedCriticalResultCount } }}
                       </span>
                     }
                     @if (item.activeAllergyCount > 0) {
                       <span class="gl-status gl-status--warning">
-                        <span class="gl-status__glyph" aria-hidden="true">▲</span>{{ item.activeAllergyCount }} allergy
+                        <span class="gl-status__glyph" aria-hidden="true">▲</span>{{ 'emr.s.allergyCountShort' | translate: { count: item.activeAllergyCount } }}
                       </span>
                     }
                     @if (item.isVip) {
-                      <span class="gl-status gl-status--warning"><span class="gl-status__glyph" aria-hidden="true">★</span>VIP</span>
+                      <span class="gl-status gl-status--warning"><span class="gl-status__glyph" aria-hidden="true">★</span>{{ 'emr.s.vip' | translate }}</span>
                     }
                   </td>
                 </tr>
@@ -133,6 +133,7 @@ export class InpatientCensusPage {
   private readonly adtService = inject(AdtService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
 
   protected readonly items = signal<InpatientCensusItem[]>([]);
   protected readonly wards = signal<Ward[]>([]);
@@ -142,15 +143,18 @@ export class InpatientCensusPage {
   protected readonly calculateAge = calculateAge;
   protected readonly lengthOfStayDays = lengthOfStayDays;
 
-  protected readonly wardOptions = computed(() => [
-    { label: 'All wards', value: null },
-    ...this.wards().map((ward) => ({ label: ward.nameEn, value: ward.id })),
-  ]);
+  protected readonly wardOptions = computed(() => {
+    this.translate.currentLang();
+    return [
+      { label: this.translate.instant('emr.s.allWards'), value: null },
+      ...this.wards().map((ward) => ({ label: ward.nameEn, value: ward.id })),
+    ];
+  });
 
   constructor() {
     this.adtService.listWards().subscribe({
       next: (wards) => this.wards.set(wards),
-      error: () => this.toastService.error('Failed to load the ward list.'),
+      error: () => this.toastService.error(this.translate.instant('emr.s.failedToLoadWardList')),
     });
 
     this.load();
@@ -174,7 +178,7 @@ export class InpatientCensusPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load the ward board.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadWardBoard'));
         this.loading.set(false);
       },
     });

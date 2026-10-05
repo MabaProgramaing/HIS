@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -113,14 +113,14 @@ interface CompareRow {
                   @if (row.home; as home) {
                     {{ home.dose }} {{ home.route }} {{ home.frequency }} <small>({{ home.source }}, {{ home.status }})</small>
                   } @else {
-                    <span class="medication-reconciliation-tab__new">— not on home list</span>
+                    <span class="medication-reconciliation-tab__new">{{ 'emr.s.notOnHomeList' | translate }}</span>
                   }
                 </td>
                 <td>
                   @if (row.hospital; as hospital) {
                     {{ hospital.dose }} {{ hospital.route }} {{ hospital.frequency }} <small>({{ hospital.status }})</small>
                   } @else {
-                    <span class="medication-reconciliation-tab__gap">not ordered in hospital</span>
+                    <span class="medication-reconciliation-tab__gap">{{ 'emr.s.notOrderedInHospital' | translate }}</span>
                   }
                 </td>
                 <td>
@@ -128,7 +128,7 @@ interface CompareRow {
                     {{ decision.classification }}
                     <small>{{ decision.performedAt | slice: 0 : 10 }}{{ decision.notes ? ' — ' + decision.notes : '' }}</small>
                   } @else if (row.home && !row.hospital) {
-                    <strong>no decision recorded</strong>
+                    <strong>{{ 'emr.s.noDecisionRecorded' | translate }}</strong>
                   } @else {
                     —
                   }
@@ -187,6 +187,7 @@ export class MedicationReconciliationTabComponent implements OnInit {
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly reconciliations = signal<MedicationReconciliation[]>([]);
   protected readonly medications = signal<MedicationOrder[]>([]);
@@ -296,13 +297,13 @@ export class MedicationReconciliationTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Reconciliation recorded.');
+          this.toastService.success(this.translate.instant('emr.s.reconciliationRecorded'));
           this.form.reset({ encounterId: null, medicationOrderId: null, transitionType: 'Admission', classification: 'Continue', notes: '' });
           this.performing.set(false);
           this.load();
         },
         error: () => {
-          this.toastService.error('Failed to record reconciliation.');
+          this.toastService.error(this.translate.instant('emr.s.failedToRecordReconciliation'));
           this.performing.set(false);
         },
       });
@@ -317,7 +318,7 @@ export class MedicationReconciliationTabComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load reconciliation history.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadReconciliationHistory'));
         this.loading.set(false);
       },
     });

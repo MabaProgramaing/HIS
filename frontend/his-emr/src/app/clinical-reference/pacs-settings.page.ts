@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -49,13 +49,10 @@ interface PacsConfiguration {
           <h1>{{ 'emr.s.pacsViewer' | translate }}</h1>
         </header>
         <p class="pacs-settings__hint">
-          The viewer URL template, with {{ '{' }}reference{{ '}' }} standing for the study's external image
-          reference (e.g. an accession number). Example:
-          https://pacs.example.org/viewer?accession={{ '{' }}reference{{ '}' }}. Until a PACS is configured and
-          enabled here, imaging shows report links only.
+          {{ 'emr.s.pacsViewerUrlTemplateHint' | translate }}
         </p>
 
-        <his-emr-section [heading]="'emr.s.configuration' | translate" [subtitle]="configured() ? null : 'no PACS configured'">
+        <his-emr-section [heading]="'emr.s.configuration' | translate" [subtitle]="configured() ? null : ('emr.s.noPacsConfigured' | translate)">
           <form [formGroup]="form" (ngSubmit)="save()">
             <gl-input [label]="'emr.s.viewerUrlTemplate' | translate" formControlName="urlTemplate" />
             <gl-input [label]="'emr.s.displayNameEGThePacsProductName' | translate" formControlName="displayName" />
@@ -81,6 +78,7 @@ export class PacsSettingsPage {
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly saving = signal(false);
   protected readonly configured = signal(false);
@@ -125,12 +123,12 @@ export class PacsSettingsPage {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('PACS configuration saved.');
+          this.toastService.success(this.translate.instant('emr.s.pacsConfigurationSaved'));
           this.saving.set(false);
           this.configured.set(true);
         },
         error: () => {
-          this.toastService.error('Failed to save — the template must be an http(s) URL containing {reference}.');
+          this.toastService.error(this.translate.instant('emr.s.failedToSavePacsTemplate'));
           this.saving.set(false);
         },
       });

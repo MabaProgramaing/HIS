@@ -92,7 +92,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         } @else if (openReferrals().length === 0) {
           <his-emr-empty
             [message]="'emr.s.noOpenReferrals' | translate"
-            hint="A referral hands this patient's care to another specialty or facility — it stays open until it is answered."
+            [hint]="'emr.s.referralsHint' | translate"
             [actionLabel]="canWrite() && !formOpen() ? ('emr.s.createReferral2' | translate) : null"
             (action)="formOpen.set(true)"
           />
@@ -161,7 +161,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 
       @if (reasonTarget(); as target) {
         <his-emr-section
-          [heading]="(reasonAction() === 'decline' ? 'Decline referral — ' : 'Cancel referral — ') + target.specialty"
+          [heading]="(reasonAction() === 'decline' ? 'emr.s.declineReferralHeading' : 'emr.s.cancelReferralHeading') | translate: { specialty: target.specialty }"
         >
           <form class="referrals-tab__inline-form" [formGroup]="reasonForm" (ngSubmit)="submitReason(target.id)">
             <his-emr-clinical-lookup [source]="rejectionReasonSource" [label]="'emr.s.reason' | translate" [required]="true"
@@ -176,7 +176,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       }
 
       @if (completingReferral(); as referral) {
-        <his-emr-section [heading]="'Complete referral — ' + referral.specialty">
+        <his-emr-section [heading]="'emr.s.completeReferralHeading' | translate: { specialty: referral.specialty }">
           <form class="referrals-tab__inline-form" [formGroup]="completeForm" (ngSubmit)="submitComplete(referral.id)">
             <gl-input [label]="'emr.s.outcome' | translate" formControlName="outcome" />
             <gl-button [loading]="completing()" [disabled]="completeForm.invalid" (pressed)="submitComplete(referral.id)">{{ 'emr.s.submit' | translate }}</gl-button>

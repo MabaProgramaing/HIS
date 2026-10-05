@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
@@ -94,7 +94,7 @@ import {
             <td>{{ item.synonymsCsv ?? '—' }}</td>
             <td>{{ item.standardCode ?? '—' }}</td>
             <td>
-              <p-tag [severity]="item.isActive ? 'success' : 'secondary'" [value]="item.isActive ? 'Active' : 'Inactive'" />
+              <p-tag [severity]="item.isActive ? 'success' : 'secondary'" [value]="item.isActive ? ('emr.s.active' | translate) : ('emr.s.inactive' | translate)" />
             </td>
             <td class="catalog-admin__actions">
               <gl-button variant="ghost" (click)="toggleActive(item); $event.stopPropagation()">
@@ -112,8 +112,8 @@ import {
 
       <footer class="catalog-admin__pager">
         <gl-button variant="ghost" [disabled]="pageNumber() <= 1" (click)="reloadItems(pageNumber() - 1)">{{ 'emr.s.previous' | translate }}</gl-button>
-        <span>Page {{ pageNumber() }} of {{ totalPages() }}</span>
-        <gl-button variant="ghost" [disabled]="pageNumber() >= totalPages()" (click)="reloadItems(pageNumber() + 1)">Next</gl-button>
+        <span>{{ 'emr.s.pageOfTotal' | translate: { page: pageNumber(), total: totalPages() } }}</span>
+        <gl-button variant="ghost" [disabled]="pageNumber() >= totalPages()" (click)="reloadItems(pageNumber() + 1)">{{ 'emr.s.next' | translate }}</gl-button>
       </footer>
     </div>
   `,
@@ -121,6 +121,7 @@ import {
 export class CatalogAdminComponent {
   private readonly referenceService = inject(ClinicalReferenceService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
 
   protected readonly catalogs = signal<ClinicalCatalog[]>([]);
   protected readonly selectedCatalog = signal<ClinicalCatalog | null>(null);
@@ -151,7 +152,7 @@ export class CatalogAdminComponent {
   private reloadCatalogs(): void {
     this.referenceService.listCatalogs().subscribe({
       next: (catalogs) => this.catalogs.set(catalogs),
-      error: () => this.toastService.error('Failed to load catalogs.'),
+      error: () => this.toastService.error(this.translate.instant('emr.s.failedToLoadCatalogs')),
     });
   }
 
@@ -180,7 +181,7 @@ export class CatalogAdminComponent {
           this.loading.set(false);
         },
         error: () => {
-          this.toastService.error('Failed to load catalog items.');
+          this.toastService.error(this.translate.instant('emr.s.failedToLoadCatalogItems'));
           this.loading.set(false);
         },
       });
@@ -237,14 +238,14 @@ export class CatalogAdminComponent {
 
     request.subscribe({
       next: () => {
-        this.toastService.success(editing ? 'Saved.' : 'Item created.');
+        this.toastService.success(editing ? this.translate.instant('emr.s.savedToast') : this.translate.instant('emr.s.itemCreated'));
         this.saving.set(false);
         this.formOpen.set(false);
         this.editing.set(null);
         this.reloadItems(this.pageNumber());
       },
       error: () => {
-        this.toastService.error('Save failed — a duplicate code or name may exist.');
+        this.toastService.error(this.translate.instant('emr.s.saveFailedDuplicateCodeOrName'));
         this.saving.set(false);
       },
     });
@@ -253,7 +254,7 @@ export class CatalogAdminComponent {
   protected toggleActive(item: ClinicalCatalogItem): void {
     this.referenceService.setCatalogItemActive(item.id, !item.isActive).subscribe({
       next: () => this.reloadItems(this.pageNumber()),
-      error: () => this.toastService.error('Failed to change the status.'),
+      error: () => this.toastService.error(this.translate.instant('emr.s.failedToChangeTheStatus')),
     });
   }
 
@@ -262,14 +263,14 @@ export class CatalogAdminComponent {
       .createCatalog(this.newCatalogCode.trim(), this.newCatalogNameEn.trim(), this.newCatalogNameAr.trim() || null, null)
       .subscribe({
         next: () => {
-          this.toastService.success('Catalog created.');
+          this.toastService.success(this.translate.instant('emr.s.catalogCreated'));
           this.newCatalogOpen.set(false);
           this.newCatalogCode = '';
           this.newCatalogNameEn = '';
           this.newCatalogNameAr = '';
           this.reloadCatalogs();
         },
-        error: () => this.toastService.error('Failed to create the catalog — the code may already exist.'),
+        error: () => this.toastService.error(this.translate.instant('emr.s.failedToCreateTheCatalogCodeMayExist')),
       });
   }
 }

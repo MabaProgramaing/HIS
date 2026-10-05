@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
@@ -79,7 +79,7 @@ import { localDateKey } from '../../appointments/appointment.models';
 
       <his-emr-section [heading]="'emr.s.findingsForTheSelectedRegion' | translate" class="anatomical-map-tab__detail">
         @if (selectedStructureId()) {
-          <h2>Record Finding — {{ selectedStructureName() }}</h2>
+          <h2>{{ 'emr.s.recordFinding' | translate }} — {{ selectedStructureName() }}</h2>
           <form [formGroup]="form" (ngSubmit)="recordFinding()">
             @if (selectedStructureSupportsLaterality()) {
               <label class="anatomical-map-tab__field" for="anatomical-map-tab-laterality">
@@ -129,7 +129,7 @@ import { localDateKey } from '../../appointments/appointment.models';
 
         <h2>{{ 'emr.s.findings' | translate }}</h2>
         @if (loadingFindings()) {
-          <p>Loading...</p>
+          <p>{{ 'emr.s.loading' | translate }}</p>
         } @else if (findings().length === 0) {
           <p class="anatomical-map-tab__empty">{{ 'emr.s.noAnatomicalFindingsRecorded' | translate }}</p>
         } @else {
@@ -243,6 +243,7 @@ export class AnatomicalMapTabComponent implements OnInit {
   private readonly findingService = inject(AnatomicalFindingService);
   private readonly annotationService = inject(AnatomicalAnnotationService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly permissionService = inject(PermissionService);
 
@@ -338,7 +339,7 @@ export class AnatomicalMapTabComponent implements OnInit {
     const structure = this.structures().find((s) => s.code === region.code);
 
     if (!structure) {
-      this.toastService.error(`No catalog entry found for "${region.code}" — the seed catalog may be out of date.`);
+      this.toastService.error(this.translate.instant('emr.s.noCatalogEntryForRegion', { code: region.code }));
       return;
     }
 
@@ -405,7 +406,7 @@ export class AnatomicalMapTabComponent implements OnInit {
       .subscribe({
         next: ({ id }) => {
           this.addMarker(id);
-          this.toastService.success('Anatomical finding recorded.');
+          this.toastService.success(this.translate.instant('emr.s.anatomicalFindingRecorded'));
           this.findingTypeItem.set(null);
           this.form.reset({
             laterality: 'NotApplicable',
@@ -421,7 +422,7 @@ export class AnatomicalMapTabComponent implements OnInit {
           this.loadFindings();
         },
         error: () => {
-          this.toastService.error('Failed to record anatomical finding.');
+          this.toastService.error(this.translate.instant('emr.s.failedToRecordAnatomicalFinding'));
           this.recording.set(false);
         },
       });
@@ -435,10 +436,10 @@ export class AnatomicalMapTabComponent implements OnInit {
   protected removeMarker(annotationId: string): void {
     this.annotationService.remove(annotationId).subscribe({
       next: () => {
-        this.toastService.success('Marker removed from the body map.');
+        this.toastService.success(this.translate.instant('emr.s.markerRemovedFromBodyMap'));
         this.loadAnnotations();
       },
-      error: () => this.toastService.error('Failed to remove the marker.'),
+      error: () => this.toastService.error(this.translate.instant('emr.s.failedToRemoveMarker')),
     });
   }
 
@@ -453,7 +454,7 @@ export class AnatomicalMapTabComponent implements OnInit {
       .add({ anatomicalFindingId: findingId, bodyMapView: this.view(), coordinateX: point.x, coordinateY: point.y, regionId: this.selectedRegion()?.code ?? null })
       .subscribe({
         next: () => this.loadAnnotations(),
-        error: () => this.toastService.error('The finding was recorded, but its marker could not be placed on the map.'),
+        error: () => this.toastService.error(this.translate.instant('emr.s.findingRecordedMarkerNotPlaced')),
       });
     this.selectedPoint.set(null);
   }
@@ -481,13 +482,13 @@ export class AnatomicalMapTabComponent implements OnInit {
     this.savingDiagnoses.set(true);
     this.findingService.linkDiagnoses(finding.id, this.suspectedId(), this.confirmedId()).subscribe({
       next: () => {
-        this.toastService.success('Diagnoses linked to the finding.');
+        this.toastService.success(this.translate.instant('emr.s.diagnosesLinkedToFinding'));
         this.savingDiagnoses.set(false);
         this.diagnosisTarget.set(null);
         this.loadFindings();
       },
       error: (error: { message?: string }) => {
-        this.toastService.error(error?.message || 'Failed to link the diagnoses.');
+        this.toastService.error(error?.message || this.translate.instant('emr.s.failedToLinkDiagnoses'));
         this.savingDiagnoses.set(false);
       },
     });
@@ -525,13 +526,13 @@ export class AnatomicalMapTabComponent implements OnInit {
 
     this.findingService.updateStatus(finding.id, this.newStatus(), resolutionDate).subscribe({
       next: () => {
-        this.toastService.success('Finding status updated.');
+        this.toastService.success(this.translate.instant('emr.s.findingStatusUpdated'));
         this.savingStatus.set(false);
         this.statusTarget.set(null);
         this.loadFindings();
       },
       error: (error: { message?: string }) => {
-        this.toastService.error(error?.message || 'Failed to update the finding status.');
+        this.toastService.error(error?.message || this.translate.instant('emr.s.failedToUpdateFindingStatus'));
         this.savingStatus.set(false);
       },
     });
@@ -546,7 +547,7 @@ export class AnatomicalMapTabComponent implements OnInit {
         this.loadingFindings.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load anatomical findings.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadAnatomicalFindings'));
         this.loadingFindings.set(false);
       },
     });
@@ -555,7 +556,7 @@ export class AnatomicalMapTabComponent implements OnInit {
   private loadAnnotations(): void {
     this.annotationService.listForView(this.patientId, this.view()).subscribe({
       next: (annotations) => this.annotations.set(annotations),
-      error: () => this.toastService.error('Failed to load body map annotations.'),
+      error: () => this.toastService.error(this.translate.instant('emr.s.failedToLoadBodyMapAnnotations')),
     });
   }
 }

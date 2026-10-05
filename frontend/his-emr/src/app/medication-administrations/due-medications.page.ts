@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ToastService } from '@greenland/his-shared';
@@ -13,9 +13,9 @@ import { DueMedicationWorklistItem, MedicationAdministrationService } from './me
   template: `
     <his-emr-worklist
       [heading]="'emr.s.medicationsDue' | translate"
-      hint="Scheduled doses that are already late or fall due within the hour, most overdue first. Opening a row goes to that patient's MAR, where administration is recorded."
-      emptyMessage="No doses are due in the next hour."
-      emptyHint="Overdue doses would appear here too."
+      [hint]="'emr.s.dueMedicationsHint' | translate"
+      [emptyMessage]="'emr.s.noDosesDueNextHour' | translate"
+      [emptyHint]="'emr.s.overdueDosesAppearHere' | translate"
       [rows]="items()"
       [columns]="columns"
       [loading]="loading()"
@@ -27,24 +27,25 @@ import { DueMedicationWorklistItem, MedicationAdministrationService } from './me
 export class DueMedicationsPage {
   private readonly administrationService = inject(MedicationAdministrationService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly router = inject(Router);
 
   protected readonly items = signal<DueMedicationWorklistItem[]>([]);
   protected readonly loading = signal(true);
 
   protected readonly columns: WorklistColumn<DueMedicationWorklistItem>[] = [
-    { header: 'Patient', value: (row) => `${row.patientFirstName} ${row.patientLastName}`, kind: 'strong' },
-    { header: 'MRN', value: (row) => row.mrn, kind: 'code' },
+    { header: this.translate.instant('emr.s.patient'), value: (row) => `${row.patientFirstName} ${row.patientLastName}`, kind: 'strong' },
+    { header: this.translate.instant('emr.s.mrn'), value: (row) => row.mrn, kind: 'code' },
     {
-      header: 'Location',
-      value: (row) => (row.wardName ? `${row.wardName} · ${row.roomCode} · ${row.bedCode}` : 'Outpatient'),
+      header: this.translate.instant('emr.s.location'),
+      value: (row) => (row.wardName ? `${row.wardName} · ${row.roomCode} · ${row.bedCode}` : this.translate.instant('emr.s.outpatient')),
       kind: 'muted',
     },
-    { header: 'Medication', value: (row) => row.medicationName },
-    { header: 'Dose', value: (row) => row.dose ?? '—' },
-    { header: 'Route', value: (row) => row.route ?? '—' },
-    { header: 'Due', value: (row) => row.scheduledAt.slice(0, 16).replace('T', ' ') },
-    { header: 'State', value: (row) => (row.isOverdue ? 'Late' : 'Due'), kind: 'status' },
+    { header: this.translate.instant('emr.s.medication'), value: (row) => row.medicationName },
+    { header: this.translate.instant('emr.s.dose'), value: (row) => row.dose ?? '—' },
+    { header: this.translate.instant('emr.s.route'), value: (row) => row.route ?? '—' },
+    { header: this.translate.instant('emr.s.due'), value: (row) => row.scheduledAt.slice(0, 16).replace('T', ' ') },
+    { header: this.translate.instant('emr.s.doseState'), value: (row) => (row.isOverdue ? 'Late' : 'Due'), kind: 'status' },
   ];
 
   protected readonly rowTone = (row: DueMedicationWorklistItem): 'critical' | 'warning' | null =>
@@ -57,7 +58,7 @@ export class DueMedicationsPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load the medications due worklist.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadDueMedicationsWorklist'));
         this.loading.set(false);
       },
     });

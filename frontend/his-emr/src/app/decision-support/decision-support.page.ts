@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
@@ -29,6 +29,11 @@ import {
 import { CsvSection, csvToPayloadSection, downloadFile, exportToCsv } from './knowledge-base-file.util';
 
 const SEVERITIES: AlertSeverity[] = ['Info', 'Warning', 'Critical'];
+const CSV_SECTION_LABEL_KEYS: Record<CsvSection, string> = {
+  interactions: 'emr.s.csvSectionInteractions',
+  crossReactivity: 'emr.s.csvSectionCrossReactivity',
+  doseRules: 'emr.s.csvSectionDoseRules',
+};
 const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical', 'Inhalation', 'Rectal', 'Other'];
 
 /**
@@ -73,15 +78,21 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
 
         @if (rules(); as loaded) {
           <p class="decision-support__coverage">
-            Loaded: {{ loaded.coverage.activeInteractionRules }} interaction rule(s),
-            {{ loaded.coverage.activeCrossReactivityRules }} cross-reactivity rule(s),
-            {{ loaded.coverage.activeDoseRules }} dose rule(s).
-            {{ loaded.coverage.medicationsWithATherapeuticClass }} of {{ loaded.coverage.totalMedications }} medications
-            have a therapeutic class, without which class-level rules cannot match them.
+            {{
+              'emr.s.decisionSupportCoverage'
+                | translate
+                  : {
+                      interactions: loaded.coverage.activeInteractionRules,
+                      crossReactivity: loaded.coverage.activeCrossReactivityRules,
+                      dose: loaded.coverage.activeDoseRules,
+                      classified: loaded.coverage.medicationsWithATherapeuticClass,
+                      total: loaded.coverage.totalMedications
+                    }
+            }}
           </p>
         }
 
-        <his-emr-section [heading]="'emr.s.knowledgeBaseFiles' | translate" subtitle="licensed content in, provenance out">
+        <his-emr-section [heading]="'emr.s.knowledgeBaseFiles' | translate" [subtitle]="'emr.s.licensedContentProvenance' | translate">
           <div class="decision-support__files">
             <gl-button variant="secondary" (pressed)="exportJson()">{{ 'emr.s.exportJson' | translate }}</gl-button>
             <gl-button variant="secondary" (pressed)="exportCsv('interactions')">{{ 'emr.s.interactionsCsv' | translate }}</gl-button>
@@ -102,13 +113,13 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
               @if (pendingCsv()) {
                 <label class="decision-support__field" for="ds-import-section">
                   {{ 'emr.s.whichRulesDoesThisCsvCarry' | translate }}
-                  <p-select inputId="ds-import-section" formControlName="csvSection" [options]="csvSections" />
+                  <p-select inputId="ds-import-section" formControlName="csvSection" [options]="csvSections()" optionLabel="label" optionValue="value" />
                 </label>
               }
 
               <label class="decision-support__field" for="ds-import-mode">
                 {{ 'emr.s.mode' | translate }}
-                <p-select inputId="ds-import-mode" formControlName="mode" [options]="importModes" />
+                <p-select inputId="ds-import-mode" formControlName="mode" [options]="importModes()" optionLabel="label" optionValue="value" />
               </label>
               <p class="decision-support__meta">
                 {{ 'emr.s.mergeAddsAlongsideTheActiveRulesReplaceRetir' | translate }}
@@ -118,7 +129,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
 
               <div class="decision-support__form-actions">
                 <gl-button [loading]="importing()" [disabled]="!canImport()" (pressed)="runImport()">
-                  Import{{ pendingFileName() ? ' ' + pendingFileName() : '' }}
+                  {{ 'emr.s.import' | translate }}{{ pendingFileName() ? ' ' + pendingFileName() : '' }}
                 </gl-button>
               </div>
             </form>
@@ -127,17 +138,19 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
           @if (importResult(); as result) {
             @if (result.applied) {
               <p class="decision-support__meta">
-                Applied: {{ result.interactionCount }} interaction(s), {{ result.crossReactivityCount }}
-                cross-reactivity rule(s), {{ result.doseRuleCount }} dose rule(s).
+                {{
+                  'emr.s.importResultApplied'
+                    | translate
+                      : { interactions: result.interactionCount, crossReactivity: result.crossReactivityCount, dose: result.doseRuleCount }
+                }}
               </p>
             } @else {
               <p class="decision-support__import-rejected">
-                Nothing was applied — the file has {{ result.errors.length }} problem(s). A safety knowledge
-                base loads whole or not at all.
+                {{ 'emr.s.importResultRejected' | translate: { count: result.errors.length } }}
               </p>
               <ul class="decision-support__import-errors">
                 @for (error of result.errors; track $index) {
-                  <li>{{ error.section }} row {{ error.rowNumber }}: {{ error.error }}</li>
+                  <li>{{ 'emr.s.importErrorRow' | translate: { section: error.section, row: error.rowNumber, error: error.error } }}</li>
                 }
               </ul>
             }
@@ -146,7 +159,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
 
         <his-emr-section [heading]="'emr.s.importHistory' | translate" [count]="batches().length">
           @if (batches().length === 0) {
-            <his-emr-empty [message]="'emr.s.nothingHasBeenImported' | translate" hint="Hand-entered rules carry no batch; loaded content appears here with its provenance." />
+            <his-emr-empty [message]="'emr.s.nothingHasBeenImported' | translate" [hint]="'emr.s.importHistoryEmptyHint' | translate" />
           } @else {
             <p-table [value]="batches()" styleClass="gl-dense">
               <ng-template #header>
@@ -164,7 +177,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
                 <tr [class.gl-row--inactive]="batch.isRetired">
                   <td class="decision-support__name">{{ batch.fileName }}</td>
                   <td>{{ batch.source }}</td>
-                  <td>{{ batch.mode }}</td>
+                  <td>{{ 'emr.s.importMode' + batch.mode | translate }}</td>
                   <td>{{ batch.importedByName ?? '—' }}<br /><small>{{ batch.importedAt.slice(0, 16).replace('T', ' ') }}</small></td>
                   <td>{{ batch.interactionCount + batch.crossReactivityCount + batch.doseRuleCount }}</td>
                   <td><his-emr-status-badge [value]="batch.isRetired ? 'Retired' : 'Active'" /></td>
@@ -182,7 +195,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
         <his-emr-section [heading]="'emr.s.drugInteractions' | translate" [count]="rules()?.interactions?.length ?? null">
           @if (canManage()) {
             <gl-button section-actions variant="secondary" (pressed)="toggleForm('interaction')">
-              {{ openForm() === 'interaction' ? 'Cancel' : 'Add rule' }}
+              {{ (openForm() === 'interaction' ? 'emr.s.cancel' : 'emr.s.addRule') | translate }}
             </gl-button>
           }
 
@@ -196,7 +209,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
               />
               <his-emr-clinical-lookup
                 [source]="medicationSource"
-                label="…or a specific medication"
+                [label]="'emr.s.orASpecificMedication' | translate"
                 [item]="leftMedication()"
                 (itemChange)="leftMedication.set($event)"
               />
@@ -208,7 +221,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
               />
               <his-emr-clinical-lookup
                 [source]="medicationSource"
-                label="…or a specific medication"
+                [label]="'emr.s.orASpecificMedication' | translate"
                 [item]="rightMedication()"
                 (itemChange)="rightMedication.set($event)"
               />
@@ -270,7 +283,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
         <his-emr-section [heading]="'emr.s.allergyCrossReactivity' | translate" [count]="rules()?.crossReactivity?.length ?? null">
           @if (canManage()) {
             <gl-button section-actions variant="secondary" (pressed)="toggleForm('cross-reactivity')">
-              {{ openForm() === 'cross-reactivity' ? 'Cancel' : 'Add rule' }}
+              {{ (openForm() === 'cross-reactivity' ? 'emr.s.cancel' : 'emr.s.addRule') | translate }}
             </gl-button>
           }
 
@@ -291,7 +304,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
               />
               <his-emr-clinical-lookup
                 [source]="medicationSource"
-                label="…or a specific medication"
+                [label]="'emr.s.orASpecificMedication' | translate"
                 [item]="crossMedication()"
                 (itemChange)="crossMedication.set($event)"
               />
@@ -350,7 +363,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
         <his-emr-section [heading]="'emr.s.doseLimits' | translate" [count]="rules()?.doseRules?.length ?? null">
           @if (canManage()) {
             <gl-button section-actions variant="secondary" (pressed)="toggleForm('dose')">
-              {{ openForm() === 'dose' ? 'Cancel' : 'Add rule' }}
+              {{ (openForm() === 'dose' ? 'emr.s.cancel' : 'emr.s.addRule') | translate }}
             </gl-button>
           }
 
@@ -371,7 +384,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
               />
 
               <label class="decision-support__field" for="ds-dose-route">
-                Route (blank = all routes)
+                {{ 'emr.s.routeBlankAllRoutes' | translate }}
                 <p-select
                   inputId="ds-dose-route"
                   formControlName="route"
@@ -431,7 +444,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
               <ng-template #body let-rule>
                 <tr [class.gl-row--inactive]="!rule.isActive">
                   <td class="decision-support__name">{{ rule.medicationLabel }}</td>
-                  <td>{{ rule.route ?? 'All' }}</td>
+                  <td>{{ rule.route ?? ('emr.s.all' | translate) }}</td>
                   <td>{{ ageBand(rule) }}</td>
                   <td>{{ doseRange(rule) }}</td>
                   <td>{{ rule.maxSingleDosePerKg ? rule.maxSingleDosePerKg + ' ' + rule.doseUnitLabel + '/kg' : '—' }}</td>
@@ -455,6 +468,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
 export class DecisionSupportPage {
   private readonly decisionSupportService = inject(DecisionSupportService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
@@ -514,8 +528,17 @@ export class DecisionSupportPage {
   protected readonly pendingCsv = signal<string | null>(null);
   private pendingJson: Partial<ImportPayload> | null = null;
 
-  protected readonly importModes = ['Merge', 'Replace'];
-  protected readonly csvSections: CsvSection[] = ['interactions', 'crossReactivity', 'doseRules'];
+  protected readonly importModes = computed(() => {
+    this.translate.currentLang();
+    return (['Merge', 'Replace'] as const).map((value) => ({ value, label: this.translate.instant(`emr.s.importMode${value}`) }));
+  });
+  protected readonly csvSections = computed(() => {
+    this.translate.currentLang();
+    return (['interactions', 'crossReactivity', 'doseRules'] as CsvSection[]).map((value) => ({
+      value,
+      label: this.translate.instant(CSV_SECTION_LABEL_KEYS[value]),
+    }));
+  });
 
   protected readonly importForm = this.formBuilder.nonNullable.group({
     mode: ['Merge' as 'Merge' | 'Replace', Validators.required],
@@ -532,7 +555,7 @@ export class DecisionSupportPage {
     this.decisionSupportService.exportRules(true).subscribe({
       next: (exported) =>
         downloadFile('decision-support-rules.json', JSON.stringify(exported, null, 2), 'application/json'),
-      error: () => this.toastService.error('Failed to export the knowledge base.'),
+      error: () => this.toastService.error(this.translate.instant('emr.s.failedToExportKnowledgeBase')),
     });
   }
 
@@ -540,7 +563,7 @@ export class DecisionSupportPage {
     this.decisionSupportService.exportRules(true).subscribe({
       next: (exported) =>
         downloadFile(`decision-support-${section}.csv`, exportToCsv(section, exported as never), 'text/csv'),
-      error: () => this.toastService.error('Failed to export the knowledge base.'),
+      error: () => this.toastService.error(this.translate.instant('emr.s.failedToExportKnowledgeBase')),
     });
   }
 
@@ -565,7 +588,7 @@ export class DecisionSupportPage {
           const parsed = JSON.parse(text) as Partial<ImportPayload>;
           this.pendingJson = parsed;
         } catch {
-          this.toastService.error('The file is not valid JSON.');
+          this.toastService.error(this.translate.instant('emr.s.fileNotValidJson'));
           this.pendingFileName.set(null);
         }
       } else {
@@ -600,7 +623,7 @@ export class DecisionSupportPage {
         doseRules: sections.doseRules ?? [],
       };
     } catch (error) {
-      this.toastService.error(error instanceof Error ? error.message : 'The file could not be read.');
+      this.toastService.error(error instanceof Error ? error.message : this.translate.instant('emr.s.fileCouldNotBeRead'));
       return;
     }
 
@@ -612,7 +635,7 @@ export class DecisionSupportPage {
         this.importResult.set(result);
 
         if (result.applied) {
-          this.toastService.success('Knowledge base loaded.');
+          this.toastService.success(this.translate.instant('emr.s.knowledgeBaseLoaded'));
           this.importOpen.set(false);
           this.load();
           this.loadBatches();
@@ -620,7 +643,7 @@ export class DecisionSupportPage {
       },
       error: () => {
         this.importing.set(false);
-        this.toastService.error('The import failed. Nothing was applied.');
+        this.toastService.error(this.translate.instant('emr.s.importFailedNothingApplied'));
       },
     });
   }
@@ -628,11 +651,11 @@ export class DecisionSupportPage {
   protected retireBatch(batch: ImportBatch): void {
     this.decisionSupportService.retireBatch(batch.id).subscribe({
       next: () => {
-        this.toastService.success('Batch retired — every rule it loaded is now inactive.');
+        this.toastService.success(this.translate.instant('emr.s.batchRetired'));
         this.load();
         this.loadBatches();
       },
-      error: () => this.toastService.error('Failed to retire the batch. No change was saved.'),
+      error: () => this.toastService.error(this.translate.instant('emr.s.failedToRetireBatch')),
     });
   }
 
@@ -645,11 +668,11 @@ export class DecisionSupportPage {
 
   protected ageBand(rule: { minAgeYears: number | null; maxAgeYears: number | null }): string {
     if (rule.minAgeYears === null && rule.maxAgeYears === null) {
-      return 'Any age';
+      return this.translate.instant('emr.s.anyAge');
     }
 
     if (rule.minAgeYears === null) {
-      return `Up to ${rule.maxAgeYears}`;
+      return this.translate.instant('emr.s.upToAge', { age: rule.maxAgeYears });
     }
 
     return rule.maxAgeYears === null ? `${rule.minAgeYears}+` : `${rule.minAgeYears}–${rule.maxAgeYears}`;
@@ -715,7 +738,7 @@ export class DecisionSupportPage {
         management: value.management || null,
       })
       .subscribe({
-        next: () => this.afterSave('Interaction rule added.', () => {
+        next: () => this.afterSave(this.translate.instant('emr.s.interactionRuleAdded'), () => {
           this.leftClass.set(null);
           this.leftMedication.set(null);
           this.rightClass.set(null);
@@ -754,7 +777,7 @@ export class DecisionSupportPage {
         note: value.note || null,
       })
       .subscribe({
-        next: () => this.afterSave('Cross-reactivity rule added.', () => {
+        next: () => this.afterSave(this.translate.instant('emr.s.crossReactivityRuleAdded'), () => {
           this.allergen.set(null);
           this.crossClass.set(null);
           this.crossMedication.set(null);
@@ -794,7 +817,7 @@ export class DecisionSupportPage {
         maxSingleDosePerKg: value.maxSingleDosePerKg,
       })
       .subscribe({
-        next: () => this.afterSave('Dose limit added.', () => {
+        next: () => this.afterSave(this.translate.instant('emr.s.doseLimitAdded'), () => {
           this.doseMedication.set(null);
           this.doseUnit.set(null);
           this.doseForm.reset({
@@ -814,10 +837,10 @@ export class DecisionSupportPage {
   protected setActive(ruleType: DecisionSupportRuleType, id: string, isActive: boolean): void {
     this.decisionSupportService.setActive(ruleType, id, isActive).subscribe({
       next: () => {
-        this.toastService.success(isActive ? 'Rule reinstated.' : 'Rule retired.');
+        this.toastService.success(this.translate.instant(isActive ? 'emr.s.ruleReinstated' : 'emr.s.ruleRetired'));
         this.load();
       },
-      error: () => this.toastService.error('Failed to change the rule. No change was saved.'),
+      error: () => this.toastService.error(this.translate.instant('emr.s.failedToChangeRule')),
     });
   }
 
@@ -829,7 +852,7 @@ export class DecisionSupportPage {
   }
 
   private afterError(): void {
-    this.toastService.error('Failed to save the rule. Nothing was saved.');
+    this.toastService.error(this.translate.instant('emr.s.failedToSaveRule'));
     this.acting.set(false);
   }
 
@@ -842,7 +865,7 @@ export class DecisionSupportPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load the decision-support rules.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadDecisionSupportRules'));
         this.loading.set(false);
       },
     });

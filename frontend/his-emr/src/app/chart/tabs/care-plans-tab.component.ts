@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
@@ -62,7 +62,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         } @else if (activePlans().length === 0) {
           <his-emr-empty
             [message]="'emr.s.noActiveCarePlan' | translate"
-            hint="A care plan carries the nursing problem, its goal, the interventions and how progress is evaluated."
+            [hint]="'emr.s.carePlanEmptyHint' | translate"
             [actionLabel]="canWrite() && !formOpen() ? ('emr.s.createCarePlan2' | translate) : null"
             (action)="formOpen.set(true)"
           />
@@ -74,13 +74,13 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <his-emr-status-badge [value]="carePlan.status" />
               </header>
               <dl class="care-plans-tab__plan-detail">
-                <div><dt>Goal</dt><dd>{{ carePlan.goal }}</dd></div>
-                <div><dt>Target</dt><dd>{{ carePlan.target ?? '—' }}</dd></div>
-                <div><dt>Intervention</dt><dd>{{ carePlan.intervention }}</dd></div>
-                <div><dt>Responsible team</dt><dd>{{ carePlan.responsibleTeam ?? '—' }}</dd></div>
-                <div><dt>Planned</dt><dd>{{ carePlan.plannedDate ?? '—' }}</dd></div>
-                <div><dt>Review</dt><dd>{{ carePlan.reviewDate ?? '—' }}</dd></div>
-                <div><dt>Progress</dt><dd>{{ carePlan.progress ?? 'Not yet evaluated' }}</dd></div>
+                <div><dt>{{ 'emr.s.goal' | translate }}</dt><dd>{{ carePlan.goal }}</dd></div>
+                <div><dt>{{ 'emr.s.target' | translate }}</dt><dd>{{ carePlan.target ?? '—' }}</dd></div>
+                <div><dt>{{ 'emr.s.intervention' | translate }}</dt><dd>{{ carePlan.intervention }}</dd></div>
+                <div><dt>{{ 'emr.s.responsibleTeam' | translate }}</dt><dd>{{ carePlan.responsibleTeam ?? '—' }}</dd></div>
+                <div><dt>{{ 'emr.s.followUpStatusPlanned' | translate }}</dt><dd>{{ carePlan.plannedDate ?? '—' }}</dd></div>
+                <div><dt>{{ 'emr.s.review' | translate }}</dt><dd>{{ carePlan.reviewDate ?? '—' }}</dd></div>
+                <div><dt>{{ 'emr.s.progress' | translate }}</dt><dd>{{ carePlan.progress ?? ('emr.s.notYetEvaluated' | translate) }}</dd></div>
               </dl>
               @if (canWrite()) {
                 <div class="care-plans-tab__actions">
@@ -120,7 +120,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       }
 
       @if (recordingProgressFor(); as carePlan) {
-        <his-emr-section [heading]="'Record progress — ' + carePlan.problemDescription">
+        <his-emr-section [heading]="'emr.s.recordProgressHeading' | translate: { problem: carePlan.problemDescription }">
           <form class="care-plans-tab__inline-form" [formGroup]="progressForm" (ngSubmit)="submitProgress(carePlan.id)">
             <gl-input [label]="'emr.s.progress' | translate" formControlName="progress" />
             <gl-button [loading]="transitioning()" [disabled]="progressForm.invalid" (pressed)="submitProgress(carePlan.id)">{{ 'emr.s.submit' | translate }}</gl-button>
@@ -130,7 +130,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       }
 
       @if (closingPlan(); as carePlan) {
-        <his-emr-section [heading]="'Close care plan — ' + carePlan.problemDescription">
+        <his-emr-section [heading]="'emr.s.closeCarePlanHeading' | translate: { problem: carePlan.problemDescription }">
           <form class="care-plans-tab__inline-form" [formGroup]="closeForm" (ngSubmit)="submitClose(carePlan.id)">
             <label class="care-plans-tab__field" for="care-plans-tab-close-status">
               {{ 'emr.s.status' | translate }}
@@ -150,6 +150,7 @@ export class CarePlansTabComponent implements OnInit {
 
   private readonly carePlanService = inject(CarePlanService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
 
@@ -225,13 +226,13 @@ export class CarePlansTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Care plan created.');
+          this.toastService.success(this.translate.instant('emr.s.carePlanCreated'));
           this.form.reset({ problemDescription: '', goal: '', target: '', intervention: '', responsibleTeam: '', plannedDate: '', reviewDate: '' });
           this.creating.set(false);
           this.load(true);
         },
         error: () => {
-          this.toastService.error('Failed to create care plan.');
+          this.toastService.error(this.translate.instant('emr.s.failedToCreateCarePlan'));
           this.creating.set(false);
         },
       });
@@ -252,13 +253,13 @@ export class CarePlansTabComponent implements OnInit {
 
     this.carePlanService.recordProgress(id, this.progressForm.getRawValue().progress).subscribe({
       next: () => {
-        this.toastService.success('Progress recorded.');
+        this.toastService.success(this.translate.instant('emr.s.progressRecorded'));
         this.transitioning.set(false);
         this.recordingProgressFor.set(null);
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to record progress.');
+        this.toastService.error(this.translate.instant('emr.s.failedToRecordProgress'));
         this.transitioning.set(false);
       },
     });
@@ -276,13 +277,13 @@ export class CarePlansTabComponent implements OnInit {
 
     this.carePlanService.close(id, value.status, value.outcome || null).subscribe({
       next: () => {
-        this.toastService.success('Care plan closed.');
+        this.toastService.success(this.translate.instant('emr.s.carePlanClosed'));
         this.transitioning.set(false);
         this.closingPlan.set(null);
         this.load(true);
       },
       error: () => {
-        this.toastService.error('Failed to close care plan.');
+        this.toastService.error(this.translate.instant('emr.s.failedToCloseCarePlan'));
         this.transitioning.set(false);
       },
     });
@@ -304,7 +305,7 @@ export class CarePlansTabComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load care plans.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadCarePlans'));
         this.loading.set(false);
       },
     });

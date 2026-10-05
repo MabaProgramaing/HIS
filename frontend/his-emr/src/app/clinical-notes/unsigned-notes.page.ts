@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ToastService } from '@greenland/his-shared';
@@ -14,8 +14,8 @@ import { ClinicalNoteService } from './clinical-note.service';
   template: `
     <his-emr-worklist
       [heading]="'emr.s.unsignedNotes' | translate"
-      hint="Notes written but not yet signed, oldest first. Opening a row goes to that patient's Clinical Notes tab, where completing and signing happen."
-      emptyMessage="Every clinical note is signed."
+      [hint]="'emr.s.unsignedNotesHint' | translate"
+      [emptyMessage]="'emr.s.everyClinicalNoteIsSigned' | translate"
       [rows]="items()"
       [columns]="columns"
       [loading]="loading()"
@@ -28,18 +28,19 @@ export class UnsignedNotesPage {
   private readonly noteService = inject(ClinicalNoteService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
 
   protected readonly items = signal<UnsignedNoteWorklistItem[]>([]);
   protected readonly loading = signal(true);
 
   protected readonly columns: WorklistColumn<UnsignedNoteWorklistItem>[] = [
-    { header: 'Patient', value: (row) => `${row.patientFirstName} ${row.patientLastName}`, kind: 'strong' },
-    { header: 'MRN', value: (row) => row.mrn, kind: 'code' },
-    { header: 'Note', value: (row) => row.title },
-    { header: 'Type', value: (row) => row.noteType },
-    { header: 'Author', value: (row) => row.authorName ?? '—' },
-    { header: 'Authored', value: (row) => row.authoredAt.slice(0, 16).replace('T', ' ') },
-    { header: 'Status', value: (row) => row.status, kind: 'status' },
+    { header: this.translate.instant('emr.s.patient'), value: (row) => `${row.patientFirstName} ${row.patientLastName}`, kind: 'strong' },
+    { header: this.translate.instant('emr.s.mrn'), value: (row) => row.mrn, kind: 'code' },
+    { header: this.translate.instant('emr.s.note'), value: (row) => row.title },
+    { header: this.translate.instant('emr.s.type'), value: (row) => row.noteType },
+    { header: this.translate.instant('emr.s.author'), value: (row) => row.authorName ?? '—' },
+    { header: this.translate.instant('emr.s.authored'), value: (row) => row.authoredAt.slice(0, 16).replace('T', ' ') },
+    { header: this.translate.instant('emr.s.status'), value: (row) => row.status, kind: 'status' },
   ];
 
   /** A note left in draft for more than a day is the one that gets forgotten. */
@@ -53,7 +54,7 @@ export class UnsignedNotesPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load the unsigned notes worklist.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadUnsignedNotesWorklist'));
         this.loading.set(false);
       },
     });

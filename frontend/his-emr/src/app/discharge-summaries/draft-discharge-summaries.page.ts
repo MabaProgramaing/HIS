@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ToastService } from '@greenland/his-shared';
@@ -13,8 +13,8 @@ import { DischargeSummaryService, DraftDischargeSummaryWorklistItem } from './di
   template: `
     <his-emr-worklist
       [heading]="'emr.s.pendingDischargeSummaries' | translate"
-      hint="Summaries left in draft, oldest first. A patient who has gone home without a finalised summary has no handover document for their next clinician."
-      emptyMessage="Every discharge summary is finalised."
+      [hint]="'emr.s.draftDischargeSummariesHint' | translate"
+      [emptyMessage]="'emr.s.everyDischargeSummaryIsFinalised' | translate"
       [rows]="items()"
       [columns]="columns"
       [loading]="loading()"
@@ -27,16 +27,17 @@ export class DraftDischargeSummariesPage {
   private readonly dischargeSummaryService = inject(DischargeSummaryService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
 
   protected readonly items = signal<DraftDischargeSummaryWorklistItem[]>([]);
   protected readonly loading = signal(true);
 
   protected readonly columns: WorklistColumn<DraftDischargeSummaryWorklistItem>[] = [
-    { header: 'Patient', value: (row) => `${row.patientFirstName} ${row.patientLastName}`, kind: 'strong' },
-    { header: 'MRN', value: (row) => row.mrn, kind: 'code' },
-    { header: 'Final diagnosis', value: (row) => row.finalDiagnosis ?? 'Not recorded' },
-    { header: 'Prepared by', value: (row) => row.preparedByName ?? '—' },
-    { header: 'Started', value: (row) => row.preparedAt.slice(0, 16).replace('T', ' ') },
+    { header: this.translate.instant('emr.s.patient'), value: (row) => `${row.patientFirstName} ${row.patientLastName}`, kind: 'strong' },
+    { header: this.translate.instant('emr.s.mrn'), value: (row) => row.mrn, kind: 'code' },
+    { header: this.translate.instant('emr.s.finalDiagnosis'), value: (row) => row.finalDiagnosis ?? this.translate.instant('emr.s.notRecorded') },
+    { header: this.translate.instant('emr.s.preparedBy'), value: (row) => row.preparedByName ?? '—' },
+    { header: this.translate.instant('emr.s.started'), value: (row) => row.preparedAt.slice(0, 16).replace('T', ' ') },
   ];
 
   /** More than two days in draft means the patient has very likely already left. */
@@ -50,7 +51,7 @@ export class DraftDischargeSummariesPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load the discharge summary worklist.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadDischargeSummaryWorklist'));
         this.loading.set(false);
       },
     });

@@ -15,7 +15,7 @@ public sealed class ListImmunizationsForPatientQueryHandler(IApplicationDbContex
             .Where(i => i.PatientId == request.PatientId)
             .Select(i => new ImmunizationDto(
                 i.Id, i.PatientId, i.VaccineItemId, i.VaccineName, i.DoseNumber, i.Dose, i.RouteItemId, i.Route,
-                i.Site, i.AdministeredAt, i.Manufacturer, i.BatchNumber, i.ProviderId, i.NextDoseDueOn, i.Notes))
+                i.Site, i.DoseValue, i.DoseUnitItemId, i.SiteItemId, i.AdministeredAt, i.Manufacturer, i.BatchNumber, i.ProviderId, i.NextDoseDueOn, i.Notes))
             .ToListAsync(cancellationToken);
 
         // Ordered in memory: DateTimeOffset ORDER BY is not translatable on the SQLite test provider.

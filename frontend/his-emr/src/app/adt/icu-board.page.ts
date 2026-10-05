@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Router } from '@angular/router';
@@ -130,7 +130,7 @@ interface IcuBoardItem {
 
                   <p class="icu-board__line">
                     <span class="icu-board__code">{{ item.mrn }}</span>
-                    · {{ item.admittingDiagnosis ?? 'No admitting diagnosis' }}
+                    · {{ item.admittingDiagnosis ?? ('emr.s.noAdmittingDiagnosis' | translate) }}
                     · {{ item.responsibleProviderName ?? '—' }}
                   </p>
 
@@ -140,13 +140,13 @@ interface IcuBoardItem {
                         {{ staleness(item.minutesSinceVitals) }}
                       </span>
                       @if (item.earlyWarningScore !== null) {
-                        <span class="icu-board__ews">EWS {{ item.earlyWarningScore }}</span>
+                        <span class="icu-board__ews">{{ 'emr.s.ewsScore' | translate: { score: item.earlyWarningScore } }}</span>
                       }
-                      <span>HR {{ vitals.heartRate ?? '—' }}</span>
-                      <span>BP {{ vitals.systolicBloodPressure ?? '—' }}/{{ vitals.diastolicBloodPressure ?? '—' }}</span>
-                      <span>RR {{ vitals.respiratoryRate ?? '—' }}</span>
+                      <span>{{ 'emr.s.hr' | translate }} {{ vitals.heartRate ?? '—' }}</span>
+                      <span>{{ 'emr.s.bp' | translate }} {{ vitals.systolicBloodPressure ?? '—' }}/{{ vitals.diastolicBloodPressure ?? '—' }}</span>
+                      <span>{{ 'emr.s.rr' | translate }} {{ vitals.respiratoryRate ?? '—' }}</span>
                       <span>SpO₂ {{ vitals.oxygenSaturation ?? '—' }}%</span>
-                      <span>T {{ vitals.temperatureCelsius ?? '—' }}°</span>
+                      <span>{{ 'emr.s.temperatureShort' | translate }} {{ vitals.temperatureCelsius ?? '—' }}°</span>
                       @if (vitals.consciousnessScore) {
                         <span>{{ vitals.consciousnessScore }}</span>
                       }
@@ -156,14 +156,14 @@ interface IcuBoardItem {
                   }
 
                   <p class="icu-board__line">
-                    Balance today:
+                    {{ 'emr.s.balanceToday' | translate }}
                     <strong>{{ item.fluidIntakeTodayMl - item.fluidOutputTodayMl | number: '1.0-0' }} mL</strong>
-                    (in {{ item.fluidIntakeTodayMl | number: '1.0-0' }} / out {{ item.fluidOutputTodayMl | number: '1.0-0' }})
-                    · IV infusions: {{ item.activeInfusionCount }}
+                    {{ 'emr.s.fluidInOut' | translate: { intake: (item.fluidIntakeTodayMl | number: '1.0-0'), output: (item.fluidOutputTodayMl | number: '1.0-0') } }}
+                    · {{ 'emr.s.ivInfusionsCount' | translate: { count: item.activeInfusionCount } }}
                   </p>
 
                   @if (item.devicesInPlace.length > 0) {
-                    <p class="icu-board__line">Devices: {{ item.devicesInPlace.join(', ') }}</p>
+                    <p class="icu-board__line">{{ 'emr.s.devicesList' | translate: { devices: item.devicesInPlace.join(', ') } }}</p>
                   }
 
                   @if (item.latestScores.length > 0) {
@@ -178,10 +178,10 @@ interface IcuBoardItem {
                   @if (item.unacknowledgedCriticalResultCount > 0 || item.activeAlertCount > 0) {
                     <p class="icu-board__flags">
                       @if (item.unacknowledgedCriticalResultCount > 0) {
-                        {{ item.unacknowledgedCriticalResultCount }} unacknowledged critical result(s).
+                        {{ 'emr.s.unacknowledgedCriticalResultsCount' | translate: { count: item.unacknowledgedCriticalResultCount } }}
                       }
                       @if (item.activeAlertCount > 0) {
-                        {{ item.activeAlertCount }} active alert(s).
+                        {{ 'emr.s.activeAlertsCount' | translate: { count: item.activeAlertCount } }}
                       }
                     </p>
                   }
@@ -199,6 +199,7 @@ export class IcuBoardPage {
   private readonly adtService = inject(AdtService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
 
   protected readonly items = signal<IcuBoardItem[]>([]);
   protected readonly wards = signal<Ward[]>([]);
@@ -227,14 +228,14 @@ export class IcuBoardPage {
 
   protected staleness(minutes: number | null): string {
     if (minutes === null) {
-      return 'never';
+      return this.translate.instant('emr.s.vitalsNeverRecorded');
     }
 
     if (minutes < 60) {
-      return `${minutes} min ago`;
+      return this.translate.instant('emr.s.minutesAgo', { minutes });
     }
 
-    return `${Math.floor(minutes / 60)}h ${minutes % 60}m ago`;
+    return this.translate.instant('emr.s.hoursMinutesAgo', { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
   }
 
   protected openChart(item: IcuBoardItem): void {
@@ -250,7 +251,7 @@ export class IcuBoardPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load the critical-care board.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadCriticalCareBoard'));
         this.loading.set(false);
       },
     });

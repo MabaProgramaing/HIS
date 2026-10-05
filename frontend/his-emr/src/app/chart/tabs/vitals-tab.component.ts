@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -92,7 +92,7 @@ interface LatestReading {
               </label>
 
               <label class="vitals-tab__field" for="vitals-tab-temp">
-                Temperature (°C)
+                {{ 'emr.s.temperatureCelsiusLabel' | translate }}
                 <p-inputnumber
                   inputId="vitals-tab-temp"
                   formControlName="temperatureCelsius"
@@ -122,7 +122,7 @@ interface LatestReading {
               </label>
 
               <label class="vitals-tab__field" for="vitals-tab-spo2">
-                SpO₂ (%)
+                {{ 'emr.s.spo2PercentLabel' | translate }}
                 <p-inputnumber
                   inputId="vitals-tab-spo2"
                   formControlName="oxygenSaturation"
@@ -195,11 +195,11 @@ interface LatestReading {
       @if (ewsTrend().length > 0) {
         <his-emr-section [heading]="'emr.s.earlyWarningScore' | translate" [subtitle]="ewsTrend()[0].result.source">
           <p class="vitals-tab__ews-latest">
-            Latest: <strong>{{ ewsTrend()[0].result.total }}</strong>
+            {{ 'emr.s.latestColon' | translate }} <strong>{{ ewsTrend()[0].result.total }}</strong>
             <small>({{ ewsTrend()[0].recordedAt | slice: 0 : 16 }})</small>
             @if (ewsTrend()[0].result.unscoredParameters.length > 0) {
               <span class="vitals-tab__ews-warning">
-                — incomplete: {{ ewsTrend()[0].result.unscoredParameters.join('; ') }}
+                {{ 'emr.s.ewsIncompleteParameters' | translate: { parameters: ewsTrend()[0].result.unscoredParameters.join('; ') } }}
               </span>
             }
           </p>
@@ -209,7 +209,7 @@ interface LatestReading {
                 {{ entry.result.total }}</span
               >{{ last ? '' : ' · ' }}
             }
-            <small>(newest first)</small>
+            <small>{{ 'emr.s.newestFirst' | translate }}</small>
           </p>
         </his-emr-section>
       }
@@ -227,12 +227,12 @@ interface LatestReading {
         </label>
         @if (trendData().length < 2) {
           <his-emr-empty
-            [message]="'Not enough ' + trendMetricLabel() + ' readings to plot a trend.'"
+            [message]="'emr.s.notEnoughReadingsToPlotATrend' | translate: { metric: trendMetricLabel() }"
             [hint]="'emr.s.twoOrMoreReadingsOfTheSameMeasurementAreNeed' | translate"
           />
         } @else {
           <div class="vitals-tab__chart">
-            <gl-simple-chart type="line" [data]="trendData()" [label]="trendMetricLabel()" ariaLabel="Vital signs trend chart" />
+            <gl-simple-chart type="line" [data]="trendData()" [label]="trendMetricLabel()" [ariaLabel]="'emr.s.vitalSignsTrendChart' | translate" />
           </div>
         }
       </his-emr-section>
@@ -249,7 +249,7 @@ interface LatestReading {
                 <th>{{ 'emr.s.bp' | translate }}</th>
                 <th>{{ 'emr.s.hr' | translate }}</th>
                 <th>{{ 'emr.s.rr' | translate }}</th>
-                <th>SpO₂</th>
+                <th>{{ 'emr.s.vitalSpo2' | translate }}</th>
                 <th>{{ 'emr.s.bmi' | translate }}</th>
                 <th>{{ 'emr.s.pain' | translate }}</th>
                 <th>{{ 'emr.s.recordedBy' | translate }}</th>
@@ -287,6 +287,7 @@ export class VitalsTabComponent implements OnInit {
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly readings = signal<VitalSigns[]>([]);
   protected readonly ewsTrend = signal<PatientEws[]>([]);
@@ -302,7 +303,7 @@ export class VitalsTabComponent implements OnInit {
 
   protected readonly latestRecordedLabel = computed(() => {
     const reading = this.latest();
-    return reading ? `${reading.recordedAt.slice(0, 16).replace('T', ' ')} · ${reading.recordedByName ?? 'unknown recorder'}` : null;
+    return reading ? `${reading.recordedAt.slice(0, 16).replace('T', ' ')} · ${reading.recordedByName ?? this.translate.instant('emr.s.unknownRecorder')}` : null;
   });
 
   protected readonly latestReadings = computed<LatestReading[]>(() => {
@@ -318,50 +319,50 @@ export class VitalsTabComponent implements OnInit {
 
     if (reading.systolicBloodPressure !== null && reading.diastolicBloodPressure !== null) {
       metrics.push({
-        label: 'BP (mmHg)',
+        label: this.translate.instant('emr.s.bpMmhgLabel'),
         value: `${reading.systolicBloodPressure}/${reading.diastolicBloodPressure}`,
         abnormal: flagged('BP'),
       });
     }
 
     if (reading.heartRate !== null) {
-      metrics.push({ label: 'HR (bpm)', value: `${reading.heartRate}`, abnormal: flagged('Heart Rate') });
+      metrics.push({ label: this.translate.instant('emr.s.hrBpmLabel'), value: `${reading.heartRate}`, abnormal: flagged('Heart Rate') });
     }
 
     if (reading.respiratoryRate !== null) {
-      metrics.push({ label: 'RR (/min)', value: `${reading.respiratoryRate}`, abnormal: flagged('Respiratory') });
+      metrics.push({ label: this.translate.instant('emr.s.rrPerMinLabel'), value: `${reading.respiratoryRate}`, abnormal: flagged('Respiratory') });
     }
 
     if (reading.temperatureCelsius !== null) {
-      metrics.push({ label: 'Temp (°C)', value: `${reading.temperatureCelsius}`, abnormal: flagged('Temperature') });
+      metrics.push({ label: this.translate.instant('emr.s.tempCelsiusShort'), value: `${reading.temperatureCelsius}`, abnormal: flagged('Temperature') });
     }
 
     if (reading.oxygenSaturation !== null) {
-      metrics.push({ label: 'SpO₂ (%)', value: `${reading.oxygenSaturation}`, abnormal: flagged('Oxygen') });
+      metrics.push({ label: this.translate.instant('emr.s.spo2PercentLabel'), value: `${reading.oxygenSaturation}`, abnormal: flagged('Oxygen') });
     }
 
     if (reading.painScore !== null) {
-      metrics.push({ label: 'Pain', value: `${reading.painScore}/10`, abnormal: flagged('Pain') });
+      metrics.push({ label: this.translate.instant('emr.s.pain'), value: `${reading.painScore}/10`, abnormal: flagged('Pain') });
     }
 
     if (reading.weightKg !== null) {
-      metrics.push({ label: 'Weight (kg)', value: `${reading.weightKg}`, abnormal: false });
+      metrics.push({ label: this.translate.instant('emr.s.weightKg'), value: `${reading.weightKg}`, abnormal: false });
     }
 
     if (reading.heightCm !== null) {
-      metrics.push({ label: 'Height (cm)', value: `${reading.heightCm}`, abnormal: false });
+      metrics.push({ label: this.translate.instant('emr.s.heightCm'), value: `${reading.heightCm}`, abnormal: false });
     }
 
     if (reading.bmi !== null) {
-      metrics.push({ label: 'BMI', value: `${reading.bmi}`, abnormal: flagged('BMI') });
+      metrics.push({ label: this.translate.instant('emr.s.bmi'), value: `${reading.bmi}`, abnormal: flagged('BMI') });
     }
 
     if (reading.bloodGlucose !== null) {
-      metrics.push({ label: 'Glucose (mg/dL)', value: `${reading.bloodGlucose}`, abnormal: false });
+      metrics.push({ label: this.translate.instant('emr.s.glucoseMgDlLabel'), value: `${reading.bloodGlucose}`, abnormal: false });
     }
 
     if (reading.consciousnessScore) {
-      metrics.push({ label: 'Consciousness', value: reading.consciousnessScore, abnormal: false });
+      metrics.push({ label: this.translate.instant('emr.s.consciousness'), value: reading.consciousnessScore, abnormal: false });
     }
 
     return metrics;
@@ -369,22 +370,25 @@ export class VitalsTabComponent implements OnInit {
 
   protected readonly encounterOptions = computed(() =>
     this.encounters().map((encounter) => ({
-      label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}${encounter.status === 'InProgress' ? ' (open)' : ''}`,
+      label:
+        encounter.status === 'InProgress'
+          ? this.translate.instant('emr.s.openEncounterOption', { date: encounter.startedAt.slice(0, 10), reason: encounter.reason })
+          : `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`,
       value: encounter.id,
     })),
   );
 
   protected readonly trendMetrics: { label: string; value: TrendMetric }[] = [
-    { label: 'Heart Rate (bpm)', value: 'heartRate' },
-    { label: 'Systolic BP (mmHg)', value: 'systolicBloodPressure' },
-    { label: 'Diastolic BP (mmHg)', value: 'diastolicBloodPressure' },
-    { label: 'Temperature (°C)', value: 'temperatureCelsius' },
-    { label: 'Respiratory Rate (/min)', value: 'respiratoryRate' },
-    { label: 'SpO2 (%)', value: 'oxygenSaturation' },
-    { label: 'Weight (kg)', value: 'weightKg' },
-    { label: 'BMI', value: 'bmi' },
-    { label: 'Blood Glucose (mg/dL)', value: 'bloodGlucose' },
-    { label: 'Pain Score', value: 'painScore' },
+    { label: this.translate.instant('emr.s.heartRateBpm'), value: 'heartRate' },
+    { label: this.translate.instant('emr.s.systolicBpMmhg'), value: 'systolicBloodPressure' },
+    { label: this.translate.instant('emr.s.diastolicBpMmhg'), value: 'diastolicBloodPressure' },
+    { label: this.translate.instant('emr.s.temperatureCelsiusLabel'), value: 'temperatureCelsius' },
+    { label: this.translate.instant('emr.s.respiratoryRateMin'), value: 'respiratoryRate' },
+    { label: this.translate.instant('emr.s.spo2PercentLabel'), value: 'oxygenSaturation' },
+    { label: this.translate.instant('emr.s.weightKg'), value: 'weightKg' },
+    { label: this.translate.instant('emr.s.bmi'), value: 'bmi' },
+    { label: this.translate.instant('emr.s.bloodGlucoseMgDl'), value: 'bloodGlucose' },
+    { label: this.translate.instant('emr.s.painScoreLabel'), value: 'painScore' },
   ];
 
   protected readonly trendMetric = signal<TrendMetric>('heartRate');
@@ -481,7 +485,7 @@ export class VitalsTabComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Vital signs recorded.');
+          this.toastService.success(this.translate.instant('emr.s.vitalSignsRecordedToast'));
           this.consciousnessItem.set(null);
           this.form.reset({
             encounterId: value.encounterId,
@@ -503,7 +507,7 @@ export class VitalsTabComponent implements OnInit {
           this.load(true);
         },
         error: () => {
-          this.toastService.error('Failed to record vital signs. Nothing was saved — check the values and try again.');
+          this.toastService.error(this.translate.instant('emr.s.failedToRecordVitalSigns'));
           this.recording.set(false);
         },
       });
@@ -525,7 +529,7 @@ export class VitalsTabComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load vital signs.');
+        this.toastService.error(this.translate.instant('emr.s.failedToLoadVitalSigns'));
         this.loading.set(false);
       },
     });

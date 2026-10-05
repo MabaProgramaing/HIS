@@ -116,7 +116,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
       }
 
       @if (removalTarget(); as device) {
-        <his-emr-section [heading]="'Record removal — ' + device.deviceTypeName">
+        <his-emr-section [heading]="'emr.s.recordRemovalHeading' | translate: { device: device.deviceTypeName }">
           <form class="devices-tab__inline-form" [formGroup]="removalForm" (ngSubmit)="submitRemoval(device.id)">
             <label class="devices-tab__field">
               {{ 'emr.s.removedOn' | translate }}

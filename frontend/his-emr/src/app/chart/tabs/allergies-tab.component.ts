@@ -114,8 +114,8 @@ import { severityTone } from '../../shared/clinical-status';
         } @else if (activeAllergies().length === 0) {
           <his-emr-empty
             [message]="'emr.s.noActiveAllergiesRecordedForThisPatient' | translate"
-            hint="An empty allergy list is not the same as “no known allergies” — confirm with the patient and record what they react to."
-            [actionLabel]="formOpen() ? null : 'Record allergy'"
+            [hint]="'emr.s.allergiesEmptyHint' | translate"
+            [actionLabel]="formOpen() ? null : ('emr.s.recordAllergy2' | translate)"
             (action)="toggleForm()"
           />
         } @else {

@@ -16,7 +16,10 @@ public sealed record RecordImmunizationCommand(
     string? Manufacturer = null,
     string? BatchNumber = null,
     DateOnly? NextDoseDueOn = null,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission
+    string? Notes = null,
+    decimal? DoseValue = null,
+    Guid? DoseUnitItemId = null,
+    Guid? SiteItemId = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "emr:immunizations:write";
 }

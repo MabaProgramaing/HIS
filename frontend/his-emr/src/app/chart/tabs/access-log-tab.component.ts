@@ -75,8 +75,8 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           <p class="access-log-tab__meta">{{ 'emr.s.loading' | translate }}</p>
         } @else if (filteredEntries().length === 0) {
           <his-emr-empty
-            [message]="failuresOnly() ? 'No refused access attempts on this chart.' : 'No recorded access to this chart.'"
-            hint="Chart views, sensitive-record access and break-glass are all written to this trail as they happen."
+            [message]="(failuresOnly() ? 'emr.s.accessNoRefused' : 'emr.s.accessNoneRecorded') | translate"
+            [hint]="'emr.s.accessLogHint' | translate"
           />
         } @else {
           <p-table [value]="filteredEntries()" styleClass="gl-dense">
