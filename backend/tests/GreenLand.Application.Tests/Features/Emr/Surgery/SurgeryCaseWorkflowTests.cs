@@ -111,6 +111,37 @@ public class SurgeryCaseWorkflowTests : IDisposable
         Assert.Equal("Patient.NotFound", result.FirstError.Code);
     }
 
+    [Fact]
+    public void EstimatedBloodLoss_IsANumberInMillilitres_WithAReadableSnapshot()
+    {
+        var surgeryCase = InTheatre();
+
+        surgeryCase.RecordIntraOperative(null, null, null, null, null, "about a lot", null, estimatedBloodLossMl: 350);
+
+        Assert.Equal(350, surgeryCase.EstimatedBloodLossMl);
+        // The number wins over any text, and the text column reads the same for old and new records.
+        Assert.Equal("350 mL", surgeryCase.EstimatedBloodLoss);
+        Assert.Throws<ArgumentException>(() =>
+            surgeryCase.RecordIntraOperative(null, null, null, null, null, null, null, estimatedBloodLossMl: -1));
+    }
+
+    [Fact]
+    public void EstimatedBloodLoss_OutsideAPlausibleRange_FailsValidation()
+    {
+        var command = new RecordIntraOperativeCommand(
+            Guid.NewGuid(), null, null, null, null, null, null, null, EstimatedBloodLossMl: 60_000);
+
+        Assert.False(new RecordIntraOperativeCommandValidator().Validate(command).IsValid);
+    }
+
+    private SurgeryCase InTheatre()
+    {
+        var surgeryCase = BookedCase();
+        surgeryCase.RecordPreOperative(Guid.NewGuid(), safetyChecklistCompleted: true, null, null, null, null);
+        surgeryCase.Start(DateTimeOffset.UtcNow);
+        return surgeryCase;
+    }
+
     private SurgeryCase BookedCase() => SurgeryCase.Book(
         _patient.Id, "Appendicectomy", _surgeon.Id, DateTimeOffset.UtcNow.AddHours(2), Laterality.NotApplicable);
 

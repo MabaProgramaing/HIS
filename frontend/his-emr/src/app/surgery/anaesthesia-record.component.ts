@@ -436,6 +436,10 @@ export class AnaesthesiaRecordComponent {
       next: (record) => {
         this.record.set(record);
         this.loading.set(false);
+        // The API answers "no record yet" with an empty 200, so null arrives here, not in error.
+        if (!record) {
+          return;
+        }
         this.assessmentForm.patchValue({
           anaesthesiaType: record.anaesthesiaType,
           relevantHistory: record.relevantHistory ?? '',
@@ -444,7 +448,7 @@ export class AnaesthesiaRecordComponent {
           identifiedRisks: record.identifiedRisks ?? '',
         });
       },
-      // A case with no anaesthetic record yet is the normal starting state, not an error.
+      // A failed load leaves the form empty rather than taking the chart down.
       error: () => {
         this.record.set(null);
         this.loading.set(false);

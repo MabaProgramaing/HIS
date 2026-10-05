@@ -14817,6 +14817,9 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<int?>("EstimatedBloodLossMl")
+                        .HasColumnType("integer");
+
                     b.Property<string>("ImplantsUsed")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");

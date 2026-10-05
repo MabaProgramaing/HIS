@@ -74,6 +74,10 @@ public sealed class SurgeryCase : AuditableEntity
 
     public string? MaterialsUsed { get; private set; }
 
+    /// <summary>Estimated blood loss in millilitres (structured-data policy: a number, not text).
+    /// <see cref="EstimatedBloodLoss"/> keeps the readable snapshot, and the text of records made before it.</summary>
+    public int? EstimatedBloodLossMl { get; private set; }
+
     public string? EstimatedBloodLoss { get; private set; }
 
     public string? IntraOperativeComplications { get; private set; }
@@ -196,17 +200,22 @@ public sealed class SurgeryCase : AuditableEntity
         string? implantsUsed,
         string? materialsUsed,
         string? estimatedBloodLoss,
-        string? intraOperativeComplications)
+        string? intraOperativeComplications,
+        int? estimatedBloodLossMl = null)
     {
         if (Status != SurgeryCaseStatus.InTheatre)
             throw new InvalidOperationException("Intra-operative detail can only be recorded while the case is in theatre.");
+
+        if (estimatedBloodLossMl is < 0)
+            throw new ArgumentException("Estimated blood loss cannot be negative.", nameof(estimatedBloodLossMl));
 
         PerformedProcedureDefinitionId = performedProcedureDefinitionId;
         PerformedProcedureName = Clean(performedProcedureName);
         OperativeFindings = Clean(operativeFindings);
         ImplantsUsed = Clean(implantsUsed);
         MaterialsUsed = Clean(materialsUsed);
-        EstimatedBloodLoss = Clean(estimatedBloodLoss);
+        EstimatedBloodLossMl = estimatedBloodLossMl;
+        EstimatedBloodLoss = estimatedBloodLossMl is { } ml ? $"{ml} mL" : Clean(estimatedBloodLoss);
         IntraOperativeComplications = Clean(intraOperativeComplications);
     }
 

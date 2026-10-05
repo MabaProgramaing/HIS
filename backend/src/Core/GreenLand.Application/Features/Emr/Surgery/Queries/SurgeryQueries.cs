@@ -221,6 +221,7 @@ internal static class SurgeryProjection
             c.ImplantsUsed,
             c.MaterialsUsed,
             c.EstimatedBloodLoss,
+            c.EstimatedBloodLossMl,
             c.IntraOperativeComplications,
             c.PostOperativeDiagnosisId,
             c.PostOperativeDiagnosisText,

@@ -72,7 +72,8 @@ public sealed class SurgeryController(ISender sender) : ControllerBase
         var result = await sender.Send(
             new RecordIntraOperativeCommand(
                 id, request.PerformedProcedureDefinitionId, request.PerformedProcedureName, request.OperativeFindings,
-                request.ImplantsUsed, request.MaterialsUsed, request.EstimatedBloodLoss, request.IntraOperativeComplications),
+                request.ImplantsUsed, request.MaterialsUsed, request.EstimatedBloodLoss, request.IntraOperativeComplications,
+                request.EstimatedBloodLossMl),
             cancellationToken);
 
         return result.ToActionResult(this);
@@ -195,7 +196,8 @@ public sealed record RecordIntraOperativeRequest(
     string? ImplantsUsed,
     string? MaterialsUsed,
     string? EstimatedBloodLoss,
-    string? IntraOperativeComplications);
+    string? IntraOperativeComplications,
+    int? EstimatedBloodLossMl = null);
 
 public sealed record RecordPostOperativeRequest(
     Guid? PostOperativeDiagnosisId,
