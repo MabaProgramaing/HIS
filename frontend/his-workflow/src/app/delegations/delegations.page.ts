@@ -187,6 +187,8 @@ export class DelegationsPage {
     const confirmed = await this.confirmDialog.confirm({
       title: this.translate.instant('delegations.revokeConfirm.title'),
       message: this.translate.instant('delegations.revokeConfirm.message', { delegate: delegation.delegateUsername }),
+      confirmLabel: this.translate.instant('delegations.revokeConfirm.confirm'),
+      cancelLabel: this.translate.instant('common.cancel'),
       variant: 'danger',
     });
     if (!confirmed) return;
