@@ -1,14 +1,20 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DatePickerModule } from 'primeng/datepicker';
+import { DialogModule } from 'primeng/dialog';
+import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { TextareaModule } from 'primeng/textarea';
+import { MedicationConceptLookup } from '../medications/medication.models';
+import { MedicationPickerComponent } from '../shared/medication-picker.component';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import { HighAlertControl, HighAlertOverride, HighAlertPolicy, LasaGroup } from './high-alert.models';
 import { HighAlertService } from './high-alert.service';
@@ -28,13 +34,18 @@ import { HighAlertService } from './high-alert.service';
     AppShellLayoutComponent,
     ButtonModule,
     CheckboxModule,
+    DatePickerModule,
     DatePipe,
+    DialogModule,
     FormsModule,
+    InputTextModule,
+    MedicationPickerComponent,
     MessageModule,
     PharmacyNavComponent,
     SelectModule,
     TableModule,
     TagModule,
+    TextareaModule,
     TranslatePipe,
   ],
   template: `
@@ -99,7 +110,12 @@ import { HighAlertService } from './high-alert.service';
         </section>
 
         <section class="high-alert__section">
-          <h2>{{ 'highAlert.lasaGroups' | translate }}</h2>
+          <div class="high-alert__section-head">
+            <h2>{{ 'highAlert.lasaGroups' | translate }}</h2>
+            @if (canGovern()) {
+              <p-button icon="pi pi-plus" size="small" [label]="'highAlert.newGroup' | translate" (onClick)="openEditor(null)" />
+            }
+          </div>
           <p class="high-alert__meta">{{ 'highAlert.lasaHint' | translate }}</p>
 
           @if (groups().length === 0) {
@@ -112,13 +128,19 @@ import { HighAlertService } from './high-alert.service';
                 <div>
                   <h3>{{ group.nameEn }} <span class="high-alert__meta">{{ group.code }}</span></h3>
                   <p class="high-alert__meta">
-                    {{ 'outpatient.validity' | translate }}: {{ group.effectiveFrom }}
+                    {{ 'outpatient.validity' | translate }}: <span dir="ltr">{{ group.effectiveFrom }}</span>
                     @if (group.effectiveTo) {
-                      → {{ group.effectiveTo }}
+                      → <span dir="ltr">{{ group.effectiveTo }}</span>
                     }
                   </p>
+                  @if (group.notes) {
+                    <p class="high-alert__meta">{{ group.notes }}</p>
+                  }
                 </div>
                 <div class="high-alert__tags">
+                  @if (!group.isActive) {
+                    <p-tag severity="secondary" [value]="'highAlert.retired' | translate" />
+                  }
                   @if (group.isApproved) {
                     <p-tag severity="success" [value]="'highAlert.approved' | translate" />
                     <span class="high-alert__meta">
@@ -126,7 +148,7 @@ import { HighAlertService } from './high-alert.service';
                     </span>
                   } @else {
                     <p-tag severity="warn" [value]="'highAlert.draft' | translate" />
-                    @if (canGovern()) {
+                    @if (canGovern() && group.isActive) {
                       <p-button
                         icon="pi pi-check"
                         [text]="true"
@@ -135,6 +157,15 @@ import { HighAlertService } from './high-alert.service';
                         (onClick)="approve(group)"
                       />
                     }
+                  }
+                  @if (canGovern() && group.isActive) {
+                    <p-button
+                      icon="pi pi-pencil"
+                      [text]="true"
+                      size="small"
+                      [label]="'highAlert.edit' | translate"
+                      (onClick)="openEditor(group)"
+                    />
                   }
                 </div>
               </div>
@@ -194,6 +225,97 @@ import { HighAlertService } from './high-alert.service';
           </p-table>
         </section>
       </div>
+
+      <p-dialog
+        [visible]="editorOpen()"
+        (visibleChange)="editorOpen.set($event)"
+        [modal]="true"
+        [style]="{ width: '44rem' }"
+        [breakpoints]="{ '640px': '96vw' }"
+        [header]="(editingId() ? 'highAlert.editGroup' : 'highAlert.newGroup') | translate"
+      >
+        <div class="high-alert__form">
+          @if (editingWasApproved()) {
+            <p-message severity="warn" [closable]="false">{{ 'highAlert.reviseReturnsToDraft' | translate }}</p-message>
+          }
+
+          <div class="high-alert__grid">
+            <label class="high-alert__field" for="lasa-code">
+              <span>{{ 'highAlert.code' | translate }} <span aria-hidden="true">*</span></span>
+              <input id="lasa-code" pInputText dir="ltr" maxlength="32" [disabled]="!!editingId()" [ngModel]="code()" (ngModelChange)="code.set($event)" />
+            </label>
+            <label class="high-alert__field" for="lasa-name-en">
+              <span>{{ 'highAlert.nameEn' | translate }} <span aria-hidden="true">*</span></span>
+              <input id="lasa-name-en" pInputText maxlength="200" [ngModel]="nameEn()" (ngModelChange)="nameEn.set($event)" />
+            </label>
+            <label class="high-alert__field" for="lasa-name-ar">
+              <span>{{ 'highAlert.nameAr' | translate }}</span>
+              <input id="lasa-name-ar" pInputText dir="rtl" maxlength="200" [ngModel]="nameAr()" (ngModelChange)="nameAr.set($event)" />
+            </label>
+            <label class="high-alert__field" for="lasa-from">
+              <span>{{ 'highAlert.effectiveFrom' | translate }} <span aria-hidden="true">*</span></span>
+              <p-datepicker inputId="lasa-from" dateFormat="yy-mm-dd" appendTo="body" [ngModel]="effectiveFrom()" (ngModelChange)="effectiveFrom.set($event)" />
+            </label>
+            <label class="high-alert__field" for="lasa-to">
+              <span>{{ 'highAlert.effectiveTo' | translate }}</span>
+              <p-datepicker
+                inputId="lasa-to"
+                dateFormat="yy-mm-dd"
+                appendTo="body"
+                [showClear]="true"
+                [minDate]="effectiveFrom()"
+                [ngModel]="effectiveTo()"
+                (ngModelChange)="effectiveTo.set($event)"
+              />
+            </label>
+          </div>
+
+          <fieldset class="high-alert__members-edit">
+            <legend>{{ 'highAlert.members' | translate }} <span aria-hidden="true">*</span></legend>
+            <p class="high-alert__meta">{{ 'highAlert.membersHint' | translate }}</p>
+            @for (member of members(); track member.medicationConceptId; let i = $index; let last = $last) {
+              <div class="high-alert__member-row">
+                <span class="high-alert__member-name">
+                  <strong>{{ member.genericNameEn }}</strong>
+                  <span class="high-alert__meta">{{ member.medicationCode }}</span>
+                </span>
+                <input
+                  pInputText
+                  dir="ltr"
+                  maxlength="200"
+                  [attr.aria-label]="'highAlert.tallManFor' | translate: { name: member.genericNameEn }"
+                  [placeholder]="'highAlert.tallManPlaceholder' | translate"
+                  [ngModel]="member.tallManName"
+                  (ngModelChange)="setTallMan(i, $event)"
+                />
+                <span class="high-alert__member-actions">
+                  <p-button icon="pi pi-arrow-up" [text]="true" size="small" [disabled]="i === 0" [ariaLabel]="'highAlert.moveUp' | translate" (onClick)="move(i, -1)" />
+                  <p-button icon="pi pi-arrow-down" [text]="true" size="small" [disabled]="last" [ariaLabel]="'highAlert.moveDown' | translate" (onClick)="move(i, 1)" />
+                  <p-button icon="pi pi-times" [text]="true" size="small" severity="danger" [ariaLabel]="'highAlert.removeMember' | translate" (onClick)="removeMember(i)" />
+                </span>
+              </div>
+            }
+            <!-- Keyed on a revision so the picker is a fresh, empty one after every pick. -->
+            @for (revision of [pickerRevision()]; track revision) {
+              <his-pharmacy-medication-picker [label]="'highAlert.addMember' | translate" (selected)="addMember($event)" />
+            }
+          </fieldset>
+
+          <label class="high-alert__field" for="lasa-notes">
+            <span>{{ 'highAlert.notes' | translate }}</span>
+            <textarea id="lasa-notes" pTextarea rows="3" maxlength="2000" [ngModel]="notes()" (ngModelChange)="notes.set($event)"></textarea>
+          </label>
+
+          @if (editorError(); as message) {
+            <p-message severity="error" [closable]="false">{{ message }}</p-message>
+          }
+
+          <div class="high-alert__actions">
+            <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="editorOpen.set(false)" />
+            <p-button [label]="'common.save' | translate" [loading]="saving()" [disabled]="!canSaveGroup() || saving()" (onClick)="saveGroup()" />
+          </div>
+        </div>
+      </p-dialog>
     </gl-app-shell-layout>
   `,
   styleUrl: './high-alert.page.scss',
@@ -210,6 +332,35 @@ export class HighAlertPage {
   protected readonly error = signal<string | null>(null);
 
   protected readonly canGovern = computed(() => this.permissions.hasPermission('pharmacy:high-alert:govern'));
+
+  // ---- Look-alike group editor ----
+  protected readonly editorOpen = signal(false);
+  protected readonly editingId = signal<string | null>(null);
+  protected readonly editingWasApproved = signal(false);
+  protected readonly code = signal('');
+  protected readonly nameEn = signal('');
+  protected readonly nameAr = signal('');
+  protected readonly effectiveFrom = signal<Date | null>(null);
+  protected readonly effectiveTo = signal<Date | null>(null);
+  protected readonly notes = signal('');
+  protected readonly members = signal<EditableMember[]>([]);
+  protected readonly pickerRevision = signal(0);
+  protected readonly editorError = signal<string | null>(null);
+  protected readonly saving = signal(false);
+
+  /** The server's rules, mirrored so the button says so before a round trip does. */
+  protected readonly canSaveGroup = computed(() => {
+    const from = this.effectiveFrom();
+    const to = this.effectiveTo();
+
+    return (
+      this.code().trim().length > 0 &&
+      this.nameEn().trim().length > 0 &&
+      from !== null &&
+      (to === null || to >= from) &&
+      this.members().length >= 2
+    );
+  });
 
   private readonly allControls: { label: string; value: HighAlertControl }[] = [
     { label: 'None', value: 'None' },
@@ -280,6 +431,105 @@ export class HighAlertPage {
       });
   }
 
+  protected openEditor(group: LasaGroup | null): void {
+    this.editingId.set(group?.id ?? null);
+    this.editingWasApproved.set(group?.isApproved ?? false);
+    this.code.set(group?.code ?? '');
+    this.nameEn.set(group?.nameEn ?? '');
+    this.nameAr.set(group?.nameAr ?? '');
+    this.effectiveFrom.set(group ? fromIsoDate(group.effectiveFrom) : new Date());
+    this.effectiveTo.set(group?.effectiveTo ? fromIsoDate(group.effectiveTo) : null);
+    this.notes.set(group?.notes ?? '');
+    this.members.set(
+      [...(group?.members ?? [])]
+        .sort((a, b) => a.displayOrder - b.displayOrder)
+        .map((m) => ({
+          medicationConceptId: m.medicationConceptId,
+          medicationCode: m.medicationCode,
+          genericNameEn: m.genericNameEn,
+          tallManName: m.tallManName ?? '',
+        })),
+    );
+    this.editorError.set(null);
+    this.editorOpen.set(true);
+  }
+
+  protected addMember(concept: MedicationConceptLookup | null): void {
+    if (!concept) {
+      return;
+    }
+
+    this.pickerRevision.update((n) => n + 1);
+
+    if (this.members().some((m) => m.medicationConceptId === concept.id)) {
+      return;
+    }
+
+    this.members.update((rows) => [
+      ...rows,
+      { medicationConceptId: concept.id, medicationCode: concept.code, genericNameEn: concept.genericNameEn, tallManName: '' },
+    ]);
+  }
+
+  protected setTallMan(index: number, value: string): void {
+    this.members.update((rows) => rows.map((row, i) => (i === index ? { ...row, tallManName: value } : row)));
+  }
+
+  protected move(index: number, delta: number): void {
+    this.members.update((rows) => {
+      const next = [...rows];
+      const [row] = next.splice(index, 1);
+      next.splice(index + delta, 0, row);
+      return next;
+    });
+  }
+
+  protected removeMember(index: number): void {
+    this.members.update((rows) => rows.filter((_, i) => i !== index));
+  }
+
+  protected saveGroup(): void {
+    const from = this.effectiveFrom();
+
+    if (!this.canSaveGroup() || !from) {
+      return;
+    }
+
+    const to = this.effectiveTo();
+    this.saving.set(true);
+    this.editorError.set(null);
+
+    this.highAlertService
+      .saveLasaGroup({
+        id: this.editingId(),
+        code: this.code().trim(),
+        nameEn: this.nameEn().trim(),
+        nameAr: this.nameAr().trim() || null,
+        effectiveFrom: localDateKey(from),
+        effectiveTo: to ? localDateKey(to) : null,
+        notes: this.notes().trim() || null,
+        members: this.members().map((m, i) => ({
+          medicationConceptId: m.medicationConceptId,
+          tallManName: m.tallManName.trim() || null,
+          displayOrder: i + 1,
+        })),
+      })
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.editorOpen.set(false);
+          this.toastService.success(
+            this.translate.instant(this.editingWasApproved() ? 'highAlert.groupRevised' : 'highAlert.groupSaved'),
+          );
+          this.load();
+        },
+        error: (error: { message?: string }) => {
+          this.saving.set(false);
+          this.editorError.set(error?.message || this.translate.instant('highAlert.groupSaveError'));
+        },
+      });
+  }
+
   protected approve(group: LasaGroup): void {
     this.highAlertService.approveLasaGroup(group.id).subscribe({
       next: () => {
@@ -289,4 +539,17 @@ export class HighAlertPage {
       error: (error: { message?: string }) => this.error.set(error?.message || this.translate.instant('highAlert.approveError')),
     });
   }
+}
+
+interface EditableMember {
+  medicationConceptId: string;
+  medicationCode: string;
+  genericNameEn: string;
+  tallManName: string;
+}
+
+/** A plain calendar date from the API as a local Date for the picker -- never through UTC. */
+function fromIsoDate(value: string): Date {
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day);
 }

@@ -317,7 +317,10 @@ public sealed class LasaGroupsQueryHandler(IApplicationDbContext dbContext)
 
 public sealed record LasaGroupMemberInput(Guid MedicationConceptId, string? TallManName, int DisplayOrder = 0);
 
-/// <summary>Creates or rewrites a look-alike group and its members (spec §21).</summary>
+/// <summary>
+/// Creates or rewrites a look-alike group and its members (spec §21). A rewrite returns an approved
+/// group to draft: see <see cref="LasaGroup.Revise"/>.
+/// </summary>
 [CrossFacilityByDesign(
     "FacilityId names the facility this record is written FOR, not a filter on a read. Scoping it would silently redirect the write to the caller's own site rather than narrow a result set, which is a different and worse failure than over-disclosure. Who may write for another facility is answered by the permission on this request.")]
 public sealed record SaveLasaGroupCommand(
@@ -381,6 +384,22 @@ public sealed class SaveLasaGroupCommandHandler(IUnitOfWork unitOfWork, IApplica
 
             if (existing is null)
                 return Result.Failure<Guid>(Error.NotFound("LasaGroup.NotFound", "The requested group does not exist."));
+
+            if (!string.Equals(existing.Code, request.Code.Trim(), StringComparison.OrdinalIgnoreCase))
+                return Result.Failure<Guid>(Error.Validation("LasaGroup.CodeIsFixed", "A group's code cannot change; create a new group instead."));
+
+            try
+            {
+                existing.Revise(request.NameEn, request.EffectiveFrom, request.NameAr, request.EffectiveTo, request.Notes);
+            }
+            catch (ArgumentException ex)
+            {
+                return Result.Failure<Guid>(Error.Validation("LasaGroup.Invalid", ex.Message));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Result.Failure<Guid>(Error.Conflict("LasaGroup.Retired", ex.Message));
+            }
 
             group = existing;
 

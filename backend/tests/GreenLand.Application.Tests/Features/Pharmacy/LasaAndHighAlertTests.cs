@@ -150,6 +150,52 @@ public class LasaAndHighAlertTests : IDisposable
     }
 
     [Fact]
+    public async Task RevisingAnApprovedGroup_ReturnsItToDraft_SoANewSpellingNeverRidesAnOldSignature()
+    {
+        var world = await BuildWorldAsync();
+        await ApprovedGroupAsync(world);
+        var group = Assert.Single((await GroupsHandler().Handle(new LasaGroupsQuery(), CancellationToken.None)).Value);
+        Assert.True(group.IsApproved);
+
+        var revised = await SaveGroupHandler().Handle(
+            new SaveLasaGroupCommand(
+                group.Code, "Vinca alkaloids (revised)", new DateOnly(2026, 2, 1),
+                [
+                    new LasaGroupMemberInput(world.LookAlikeConceptId, "VINblastine", 1),
+                    new LasaGroupMemberInput(world.ConceptId, "vinCRIStine", 2),
+                ],
+                Id: group.Id, Notes: "Committee minute 14"),
+            CancellationToken.None);
+
+        Assert.True(revised.IsSuccess, revised.IsFailure ? revised.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var draft = Assert.Single((await GroupsHandler().Handle(new LasaGroupsQuery(), CancellationToken.None)).Value);
+        Assert.False(draft.IsApproved);
+        Assert.Null(draft.ApprovedOn);
+        Assert.Equal("Vinca alkaloids (revised)", draft.NameEn);
+        Assert.Equal(new DateOnly(2026, 2, 1), draft.EffectiveFrom);
+        Assert.Equal("Committee minute 14", draft.Notes);
+
+        // The new spelling is stored, but the screen prints the plain name until it is signed again.
+        var lookAlike = draft.Members.Single(m => m.MedicationConceptId == world.LookAlikeConceptId);
+        Assert.Equal("VINblastine", lookAlike.TallManName);
+        Assert.NotEqual("VINblastine", lookAlike.DisplayName);
+        Assert.Equal(1, lookAlike.DisplayOrder);
+        Assert.Empty((await GroupsHandler().Handle(new LasaGroupsQuery(ApprovedOnly: true), CancellationToken.None)).Value);
+
+        // The code is the group's identity.
+        var renamed = await SaveGroupHandler().Handle(
+            new SaveLasaGroupCommand(
+                "OTHER", "Vinca alkaloids", new DateOnly(2026, 2, 1),
+                [new LasaGroupMemberInput(world.ConceptId, null), new LasaGroupMemberInput(world.LookAlikeConceptId, null)],
+                Id: group.Id),
+            CancellationToken.None);
+        Assert.True(renamed.IsFailure);
+        Assert.Equal("LasaGroup.CodeIsFixed", renamed.FirstError.Code);
+    }
+
+    [Fact]
     public async Task ASearchResult_LearnsWhatItIsConfusableWith()
     {
         var world = await BuildWorldAsync();
