@@ -141,6 +141,24 @@ public class PharmacyRoutingTests : IDisposable
     }
 
     [Fact]
+    public async Task SavingARuleForAClassItsTargetCannotHold_IsRefused()
+    {
+        var world = await BuildAsync();
+        var handler = new SaveRoutingRuleCommandHandler(_fixture.UnitOfWork, _fixture.DbContext);
+
+        var dead = await handler.Handle(
+            new SaveRoutingRuleCommand(10, "Controlled to main", world.MainId, MedicationClass: RoutedMedicationClass.Controlled),
+            CancellationToken.None);
+        Assert.True(dead.IsFailure);
+        Assert.Equal("RoutingRule.TargetCannotHoldClass", dead.FirstError.Code);
+
+        var live = await handler.Handle(
+            new SaveRoutingRuleCommand(20, "Controlled to the cupboard", world.ControlledStoreId, MedicationClass: RoutedMedicationClass.Controlled),
+            CancellationToken.None);
+        Assert.True(live.IsSuccess, live.IsFailure ? live.FirstError.Message : null);
+    }
+
+    [Fact]
     public async Task WhenTheTargetIsClosed_ItsFallbackTakesTheOrder_AndTheReasonSaysSo()
     {
         var world = await BuildAsync();

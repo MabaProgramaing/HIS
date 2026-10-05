@@ -2497,6 +2497,42 @@
       "Dispense": "Dispense",
       "ControlledRegisterWrite": "Controlled register write",
       "Other": "Other"
+    },
+    "newRule": "New rule",
+    "editRule": "Edit routing rule",
+    "edit": "Edit",
+    "sequenceLabel": "Order (lower runs first)",
+    "ruleName": "Name",
+    "whenLegend": "When an order matches",
+    "whenHint": "Leave a condition empty to match anything. Every filled condition must match.",
+    "anyValue": "Any",
+    "medicationClass": "Medicine class",
+    "ward": "Ward",
+    "target": "Send it to",
+    "targetFiltered": "Only locations authorised for this class are listed.",
+    "requiresOpenLabel": "Only while the location is open (otherwise its after-hours fallback, or the next rule)",
+    "notes": "Notes",
+    "saved": "The routing rule was saved.",
+    "saveError": "The routing rule could not be saved.",
+    "testMedication": "Medicine (optional)",
+    "testMedicationHint": "Its controlled, hazardous, high-alert and antimicrobial flags decide which class rules apply.",
+    "deactivateConfirmTitle": "Deactivate this routing rule?",
+    "deactivateConfirmMessage": "\"{{name}}\" stops routing orders now; matching orders fall to the next rule or wait for a pharmacist.",
+    "encounterTypes": {
+      "Inpatient": "Inpatient",
+      "Outpatient": "Outpatient",
+      "Emergency": "Emergency",
+      "DayCase": "Day case",
+      "Telemedicine": "Telemedicine",
+      "HomeCare": "Home care"
+    },
+    "classes": {
+      "Any": "Any medicine",
+      "Controlled": "Controlled",
+      "Hazardous": "Hazardous",
+      "Compounded": "Compounded",
+      "HighAlert": "High-alert",
+      "RestrictedAntimicrobial": "Restricted antimicrobial"
     }
   },
   "attachments": {
