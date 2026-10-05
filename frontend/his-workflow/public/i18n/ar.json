@@ -251,9 +251,9 @@
     "form": {
       "delegate": "المفوَّض إليه",
       "delegatePlaceholder": "اختر زميلًا",
-      "startsAt": "تاريخ البدء (YYYY-MM-DD)",
-      "endsAt": "تاريخ الانتهاء (YYYY-MM-DD)",
-      "moduleScope": "نطاق الوحدة (اختياري، مثل hr)",
+      "startsAt": "يبدأ في",
+      "endsAt": "ينتهي في",
+      "moduleScope": "نطاق الوحدة (اختياري)",
       "reason": "السبب (اختياري)",
       "submit": "إنشاء التفويض"
     },
@@ -273,7 +273,7 @@
     "revoke": "إلغاء التفويض",
     "empty": "لا توجد تفويضات.",
     "loadFailed": "تعذّر تحميل التفويضات.",
-    "invalidWindow": "أدخل الفترة بتواريخ بصيغة YYYY-MM-DD.",
+    "invalidWindow": "يجب أن يكون الانتهاء بعد البدء.",
     "created": "تم إنشاء التفويض.",
     "createFailed": "تعذّر إنشاء التفويض — تحقّق من عدم وجود تداخل مع تفويض آخر.",
     "revokeConfirm": {

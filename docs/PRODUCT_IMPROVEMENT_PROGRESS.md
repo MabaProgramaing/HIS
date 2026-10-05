@@ -53,6 +53,23 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · templates, start instance by hand | NOT STARTED | See *Backlog* |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
 
+## 2026-10-05 (twenty-third pass) — work completed
+
+- **Delegation form now follows the structured-data policy.** Two fields were free text:
+  - **Module scope** ("e.g. hr") is now a select over the workflow source modules (hr, inventory,
+    pharmacy, billing, emr, lab). It has bilingual labels and can be cleared, which means every
+    module. It stores the code.
+  - **Window dates** were typed as "YYYY-MM-DD". They are now date-time pickers. The end picker is
+    bounded by the start, and the client rejects an end that is not after the start. The table
+    shows times.
+- **Empty table rows in every workflow table** collapsed to the first column. The shared
+  `empty-state` mixin sets `display: flex`, and on a `<td>` that ignores `colspan`. `wf-empty` now
+  keeps table cells as `table-cell`.
+- **Verified in headless Chromium.** A delegation was created through the UI: delegate, both
+  pickers, module "Pharmacy". The POST carried `sourceModule: "pharmacy"` and ISO datetimes. The
+  row showed "Pharmacy" and "Scheduled", and was then revoked. This was checked at 1366px and
+  390px, with no overflow and no errors. An Arabic crawl at 390px was clean.
+
 ## 2026-10-05 (twenty-second pass) — work completed
 
 Focus moved to the Workflow app (`/workflow`).
@@ -548,8 +565,6 @@ policy; oral-equivalent link.
 Workflow:
 - Start an instance by hand.
 - Workflow templates (create / draft / publish) have no UI at all.
-- The delegation "module scope" is a free-text input. Under the structured-data policy it should
-  be a select over the module list.
 - Instance source is shown as raw `module/EntityType/guid`, with no link to the source record.
 
 Platform: the date pipe has no Arabic locale in any app (`registerLocaleData` is never called), so
