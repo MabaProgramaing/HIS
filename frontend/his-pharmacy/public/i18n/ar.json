@@ -589,7 +589,9 @@
     "mappedToast": "تم ربط الطلب بدواء الفهرس.",
     "priorityChangedToast": "تم تغيير الأولوية.",
     "locationChangedToast": "تم توجيه الطلب إلى الموقع.",
-    "handlingFailed": "تعذّر تحديث الطلب. لم يتغير شيء."
+    "handlingFailed": "تعذّر تحديث الطلب. لم يتغير شيء.",
+    "rerouteByRules": "إعادة التوجيه حسب القواعد",
+    "reroutedToast": "أُعيد توجيه الطلب حسب القواعد."
   },
   "fulfilment": {
     "title": "الإنجاز",

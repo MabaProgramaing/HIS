@@ -589,7 +589,9 @@
     "mappedToast": "Order mapped to the catalog medication.",
     "priorityChangedToast": "Priority changed.",
     "locationChangedToast": "Order routed to the location.",
-    "handlingFailed": "The order could not be updated. Nothing was changed."
+    "handlingFailed": "The order could not be updated. Nothing was changed.",
+    "rerouteByRules": "Re-route by the rules",
+    "reroutedToast": "The order was re-routed by the rules."
   },
   "fulfilment": {
     "title": "Fulfilment",

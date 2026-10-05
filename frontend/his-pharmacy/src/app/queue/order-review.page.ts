@@ -63,6 +63,8 @@ import { PharmacyAuthorizationService } from '../authorizations/authorization.se
 import { QueueService } from './queue.service';
 import { MedicationConceptLookup } from '../medications/medication.models';
 import { MedicationService } from '../medications/medication.service';
+import { RoutingOutcome } from '../routing/routing.models';
+import { PharmacyRoutingService } from '../routing/routing.service';
 import { ageInDays, freshnessTone } from './patient-parameters';
 import { isReversalReasonValid } from './dispense-reversal';
 
@@ -528,7 +530,23 @@ interface IssueRow {
                     appendTo="body"
                   />
                 </label>
+                @if (!isClosed(current.status)) {
+                  <p-button
+                    icon="pi pi-directions"
+                    severity="secondary"
+                    [outlined]="true"
+                    [label]="'review.rerouteByRules' | translate"
+                    [loading]="handling()"
+                    [disabled]="handling()"
+                    (onClick)="reroute()"
+                  />
+                }
               </div>
+              @if (rerouteOutcome(); as outcome) {
+                <p-message [severity]="outcome.pharmacyLocationId ? 'success' : 'warn'" [closable]="false">
+                  {{ outcome.reason }}
+                </p-message>
+              }
             </section>
           }
 
@@ -1549,6 +1567,8 @@ export class OrderReviewPage {
 
   // ---- Order handling (spec §15): map an unresolved medication, set priority, route to a location ----
   private readonly medicationService = inject(MedicationService);
+  private readonly routingService = inject(PharmacyRoutingService);
+  protected readonly rerouteOutcome = signal<RoutingOutcome | null>(null);
   protected readonly canManageOrder = computed(() => this.permissionService.hasPermission('pharmacy:orders:manage'));
   protected readonly priorityOptions: OrderPriority[] = ['Routine', 'Urgent', 'Stat'];
   protected readonly handling = signal(false);
@@ -1585,6 +1605,30 @@ export class OrderReviewPage {
     if (locationId && locationId !== this.order()?.pharmacyLocationId) {
       this.handle(this.queueService.assignLocation(this.orderId, locationId), 'review.locationChangedToast');
     }
+  }
+
+  /** Sends the order through the routing rules again; the engine's reason is shown, matched or not. */
+  protected reroute(): void {
+    this.handling.set(true);
+    this.rerouteOutcome.set(null);
+    this.routingService.reroute(this.orderId).subscribe({
+      next: (outcome) => {
+        this.handling.set(false);
+        this.rerouteOutcome.set(outcome);
+        if (outcome.pharmacyLocationId) {
+          this.toastService.success(this.translate.instant('review.reroutedToast'));
+          this.load();
+        }
+      },
+      error: (error: unknown) => {
+        this.handling.set(false);
+        this.toastService.error((error as { message?: string })?.message || this.translate.instant('review.handlingFailed'));
+      },
+    });
+  }
+
+  protected isClosed(status: string): boolean {
+    return CLOSED_ORDER_STATUSES.includes(status);
   }
 
   private handle(request: ReturnType<QueueService['setPriority']>, successKey: string): void {
@@ -2497,3 +2541,6 @@ export class OrderReviewPage {
     this.pendingLot.set(null);
   }
 }
+
+/** The statuses the server treats as closed (`PharmacyOrder.IsClosed`): where they were handled is history. */
+const CLOSED_ORDER_STATUSES: readonly string[] = ['Dispensed', 'Cancelled', 'Rejected', 'Discontinued', 'Superseded'];

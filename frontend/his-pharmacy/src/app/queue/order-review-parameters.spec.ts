@@ -16,6 +16,7 @@ import { QueueService } from './queue.service';
 import { MedicationService } from '../medications/medication.service';
 import { FormularyService } from '../formulary/formulary.service';
 import { LocationService } from '../locations/location.service';
+import { PharmacyRoutingService } from '../routing/routing.service';
 import { ProductService } from '../products/product.service';
 
 function parameter(kind: PatientParameter['kind'], freshness: PatientParameter['freshness'], required: boolean, ageDays = 1): PatientParameter {
@@ -142,6 +143,7 @@ describe('OrderReviewPage patient parameters (HIS-055)', () => {
         { provide: MedicationService, useValue: { search: () => of([]) } },
         { provide: FormularyService, useValue: { listAlternatives: () => of([]) } },
         { provide: LocationService, useValue: { list: () => of([]) } },
+        { provide: PharmacyRoutingService, useValue: { reroute: () => of(null) } },
         { provide: ProductService, useValue: { list: () => of([]) } },
         { provide: PermissionService, useValue: { hasPermission: () => true } },
         { provide: ToastService, useValue: { error: jest.fn(), success: jest.fn() } },

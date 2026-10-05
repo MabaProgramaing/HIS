@@ -37,6 +37,7 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Pharmacy · controlled-drug destruction chain | DONE (server-verified) | Collect → move to destruction store → destroy with a second witness, on Controlled Custody |
 | Pharmacy · authorization withdraw / return | VERIFIED | Requester withdraws own undecided request; a reviewer (not the requester) returns a submitted one for information; reason required |
 | Pharmacy · order handling (map medication, priority, location) | VERIFIED | Unmapped orders could never be verified; now mapped explicitly by a pharmacist |
+| Pharmacy · order re-route | VERIFIED | From the order review; closed orders are never moved |
 | Pharmacy · routing rule create/edit | VERIFIED | Rules writable from the UI; a rule whose target cannot hold its class is refused |
 | Pharmacy · break-glass on the medication profile | VERIFIED | Patients with no pharmacy order were unopenable; now a coded + narrative reason opens a time-boxed, reviewed access |
 | Pharmacy · LASA group retire | VERIFIED | Confirmed retire ends advisories from today; record kept and frozen |
@@ -47,6 +48,20 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · reassign a task | VERIFIED | Task detail: pick a colleague + mandatory reason; audited (`TaskReassigned`) and the new assignee is notified |
 | Workflow · templates, start instance by hand | NOT STARTED | See *Backlog* |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
+
+## 2026-10-05 (seventeenth pass) — work completed
+
+- **Deploys/CI:** #113 deployed green (deploy 254). Post-deploy CI 367 on bf9521df: frontend,
+  build, Domain, API and Inventory tests green (standing guards still running when written).
+- **Order re-route (incomplete flow).** After routing rules change, or after a manual assignment,
+  an order could not be sent through the rules again from the UI (`reroute` had no caller). The
+  order review's *Order handling* section now has *Re-route by the rules* beside the location, and
+  shows the engine's reason (which rule, or why none matched). Server: re-routing a closed order
+  (dispensed, cancelled, rejected, discontinued, superseded) is refused (`PharmacyOrder.Closed`)
+  -- where it was handled is history -- test
+  `ReroutingSendsALiveOrderThroughTheRules_ButNeverMovesAClosedOne`; the button is not offered on a
+  closed order. Verified in Chromium on a received order: re-routed by rule 10, reason shown, no
+  errors.
 
 ## 2026-10-05 (sixteenth pass) — work completed
 
@@ -380,7 +395,7 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 
 EMR: none of the audited API-only items remain (the New Visit `ngSubmit` note was assessed as no change needed).
 
-Pharmacy (service method or endpoint with no UI): authorization create / emergency override (raised from the order queue, not from this list); substitution acknowledgements and interchange; order reroute; case-supply open/issue; label print logging;
+Pharmacy (service method or endpoint with no UI): authorization create / emergency override (raised from the order queue, not from this list); substitution acknowledgements and interchange; case-supply open/issue; label print logging;
 cold-chain
 handoffs; replenishment recalculate; controlled-drug owner assignment, authorization grant and the
 CDS allergy clarification; clean-room work areas; compounding destroy

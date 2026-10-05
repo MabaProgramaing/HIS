@@ -16,6 +16,7 @@ import { QueueService } from './queue.service';
 import { MedicationService } from '../medications/medication.service';
 import { FormularyService } from '../formulary/formulary.service';
 import { LocationService } from '../locations/location.service';
+import { PharmacyRoutingService } from '../routing/routing.service';
 import { ProductService } from '../products/product.service';
 
 function dispense(overrides: Partial<Dispense> = {}): Dispense {
@@ -120,6 +121,7 @@ describe('OrderReviewPage reverse as a correction (HIS-056)', () => {
   const reverseDispense = jest.fn();
   const dispenses = jest.fn();
   const success = jest.fn();
+  const reroute = jest.fn();
 
   function configure(isControlled: boolean, outcome: 'ok' | 'refused' = 'ok'): void {
     reverseDispense.mockReset().mockReturnValue(
@@ -160,6 +162,7 @@ describe('OrderReviewPage reverse as a correction (HIS-056)', () => {
         { provide: MedicationService, useValue: { search: () => of([]) } },
         { provide: FormularyService, useValue: { listAlternatives: () => of([]) } },
         { provide: LocationService, useValue: { list: () => of([]) } },
+        { provide: PharmacyRoutingService, useValue: { reroute } },
         { provide: ProductService, useValue: { list: () => of([]) } },
         { provide: PermissionService, useValue: { hasPermission: () => true } },
         { provide: ToastService, useValue: { error: jest.fn(), success } },
@@ -241,5 +244,26 @@ describe('OrderReviewPage reverse as a correction (HIS-056)', () => {
     expect(page.reversalError()).toBe('window expired');
     expect(page.reversalVisible()).toBe(true);
     expect(page.reversing()).toBe(false);
+  });
+
+  it('re-routes an order by the rules and shows the engine reason', async () => {
+    configure(false);
+    reroute.mockReset().mockReturnValue(
+      of({ pharmacyLocationId: 'loc-2', pharmacyLocationName: 'Satellite', routingRuleId: 'r1', routingRuleName: 'All to satellite', reason: 'Rule 10: All to satellite', wasAfterHoursFallback: false }),
+    );
+    await TestBed.compileComponents();
+    const page = TestBed.createComponent(OrderReviewPage).componentInstance as unknown as {
+      reroute(): void;
+      rerouteOutcome(): { reason: string } | null;
+      isClosed(status: string): boolean;
+    };
+
+    page.reroute();
+
+    expect(reroute).toHaveBeenCalledWith('order-1');
+    expect(page.rerouteOutcome()?.reason).toBe('Rule 10: All to satellite');
+    expect(success).toHaveBeenCalledWith('review.reroutedToast');
+    expect(page.isClosed('Dispensed')).toBe(true);
+    expect(page.isClosed('Received')).toBe(false);
   });
 });
