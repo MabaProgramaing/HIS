@@ -54,6 +54,28 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · start an instance by hand | DECISION | See *Decisions* #5 |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
 
+## 2026-10-05 (twenty-fifth pass) — work completed
+
+- **The steps builder can use notification templates.** Before this, any `templateCode` in a graph
+  made the builder give up and fall back to raw JSON, so templates could only be referenced by
+  hand-editing JSON.
+  - A Notification step now has a **Content** select: "Write the message here", or a template.
+  - It offers only codes that have a published in-app **English** version. English is the
+    engine's fallback locale, so a chosen code always renders.
+  - A code already in a loaded graph stays selectable even if the user cannot list templates.
+  - The output writes `templateCode` with no inline title or body, because the two are mutually
+    exclusive in `WorkflowGraphValidator`.
+  - A `templateCode` on any other step type still falls back to JSON.
+- **Spec:** `steps-builder.component.spec.ts` covers the load and build round-trip, the mutual
+  exclusivity, the refusal on other step types, and degrading gracefully when listing templates
+  is refused.
+- **Verified** in headless Chromium:
+  - A new definition was created with a Notification step whose content is template
+    `E2E_LEAVE_*`. The title and message inputs hide when a template is chosen.
+  - The detail page reopened it in the builder, not in JSON mode.
+  - Server validation reported "valid and publishable".
+  - The stored `StepsJson` carries `templateCode`.
+
 ## 2026-10-05 (twenty-fourth pass) — work completed
 
 - **Notification templates UI** (`/workflow/templates`). The full backend existed with no frontend:
