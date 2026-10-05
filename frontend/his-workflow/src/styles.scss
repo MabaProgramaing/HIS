@@ -48,6 +48,12 @@ p-table {
 
 @mixin wf-empty {
   @include layout.empty-state;
+
+  // On a table cell `display: flex` drops the cell out of the table layout, so it ignores colspan
+  // and collapses to the first column; keep cells as cells.
+  &:is(td) {
+    display: table-cell;
+  }
 }
 
 @mixin wf-pager {

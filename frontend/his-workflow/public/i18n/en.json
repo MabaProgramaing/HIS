@@ -251,9 +251,9 @@
     "form": {
       "delegate": "Delegate",
       "delegatePlaceholder": "Choose a colleague",
-      "startsAt": "Starts (YYYY-MM-DD)",
-      "endsAt": "Ends (YYYY-MM-DD)",
-      "moduleScope": "Module scope (optional, e.g. hr)",
+      "startsAt": "Starts",
+      "endsAt": "Ends",
+      "moduleScope": "Module scope (optional)",
       "reason": "Reason (optional)",
       "submit": "Create delegation"
     },
@@ -273,7 +273,7 @@
     "revoke": "Revoke",
     "empty": "No delegations.",
     "loadFailed": "Failed to load delegations.",
-    "invalidWindow": "Enter the window as YYYY-MM-DD dates.",
+    "invalidWindow": "The end must be after the start.",
     "created": "Delegation created.",
     "createFailed": "Failed to create the delegation — check for overlaps.",
     "revokeConfirm": {

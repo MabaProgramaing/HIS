@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -8,6 +8,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { SelectModule } from 'primeng/select';
+import { DatePickerModule } from 'primeng/datepicker';
 import { WorkflowNavComponent } from '../shared/workflow-nav.component';
 import { WorkflowApiService } from '../shared/workflow-api.service';
 import { WorkflowDelegation } from '../shared/workflow.models';
@@ -21,7 +22,7 @@ import { WorkflowDelegation } from '../shared/workflow.models';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent, ButtonComponent, InputComponent, DatePipe, FormsModule,
-    TableModule, TagModule, SelectModule, TranslatePipe, WorkflowNavComponent,
+    TableModule, TagModule, SelectModule, DatePickerModule, TranslatePipe, WorkflowNavComponent,
   ],
   template: `
     <gl-app-shell-layout>
@@ -53,13 +54,27 @@ import { WorkflowDelegation } from '../shared/workflow.models';
                   [placeholder]="'delegations.form.delegatePlaceholder' | translate"
                 />
               </label>
-              <gl-input [label]="'delegations.form.startsAt' | translate" [(ngModel)]="startsAt" />
-              <gl-input [label]="'delegations.form.endsAt' | translate" [(ngModel)]="endsAt" />
-              <gl-input [label]="'delegations.form.moduleScope' | translate" [(ngModel)]="sourceModule" />
+              <label class="delegations__field" for="startsAt">
+                <span class="delegations__field-label">{{ 'delegations.form.startsAt' | translate }}</span>
+                <p-datepicker inputId="startsAt" [ngModel]="startsAt()" (ngModelChange)="startsAt.set($event)"
+                  [showTime]="true" hourFormat="24" dateFormat="yy-mm-dd" [showIcon]="true" appendTo="body" />
+              </label>
+              <label class="delegations__field" for="endsAt">
+                <span class="delegations__field-label">{{ 'delegations.form.endsAt' | translate }}</span>
+                <p-datepicker inputId="endsAt" [ngModel]="endsAt()" (ngModelChange)="endsAt.set($event)"
+                  [showTime]="true" hourFormat="24" dateFormat="yy-mm-dd" [showIcon]="true" appendTo="body"
+                  [minDate]="startsAt() ?? undefined" />
+              </label>
+              <label class="delegations__field" for="moduleScope">
+                <span class="delegations__field-label">{{ 'delegations.form.moduleScope' | translate }}</span>
+                <p-select inputId="moduleScope" [options]="moduleOptions()" optionLabel="label" optionValue="value"
+                  [showClear]="true" [ngModel]="sourceModule()" (ngModelChange)="sourceModule.set($event)"
+                  [placeholder]="'delegations.allModules' | translate" appendTo="body" />
+              </label>
               <gl-input [label]="'delegations.form.reason' | translate" [(ngModel)]="reason" />
             </div>
             <div class="delegations__create-actions">
-              <gl-button [loading]="saving()" [disabled]="!delegateId() || !startsAt || !endsAt" (click)="create()">
+              <gl-button [loading]="saving()" [disabled]="!delegateId() || !startsAt() || !endsAt()" (click)="create()">
                 {{ 'delegations.form.submit' | translate }}
               </gl-button>
             </div>
@@ -83,7 +98,7 @@ import { WorkflowDelegation } from '../shared/workflow.models';
               <td>{{ delegation.delegatorUsername }}</td>
               <td>{{ delegation.delegateUsername }}</td>
               <td>
-                {{ delegation.startsAt | date: 'MMM d, y' }} → {{ delegation.endsAt | date: 'MMM d, y' }}
+                {{ delegation.startsAt | date: 'MMM d, y HH:mm' }} → {{ delegation.endsAt | date: 'MMM d, y HH:mm' }}
               </td>
               <td>{{ (delegation.sourceModule ? 'enums.module.' + delegation.sourceModule : 'delegations.allModules') | translate }}</td>
               <td>{{ delegation.reason ?? ('common.none' | translate) }}</td>
@@ -122,9 +137,18 @@ export class DelegationsPage {
   protected readonly userOptions = signal<{ label: string; value: string }[]>([]);
 
   protected readonly delegateId = signal<string | null>(null);
-  protected startsAt = '';
-  protected endsAt = '';
-  protected sourceModule = '';
+  protected readonly startsAt = signal<Date | null>(null);
+  protected readonly endsAt = signal<Date | null>(null);
+  /** Null = every module; otherwise one of the workflow source-module codes. */
+  protected readonly sourceModule = signal<string | null>(null);
+
+  // The modules that originate workflow instances; a delegation scoped to one only hands over that module's tasks.
+  private readonly modules = ['hr', 'inventory', 'pharmacy', 'billing', 'emr', 'lab'];
+  protected readonly moduleOptions = computed(() => {
+    // Reading currentLang() makes the labels re-render on a language switch.
+    this.translate.currentLang();
+    return this.modules.map((module) => ({ label: this.translate.instant('enums.module.' + module), value: module }));
+  });
   protected reason = '';
 
   constructor() {
@@ -153,9 +177,9 @@ export class DelegationsPage {
   }
 
   protected create(): void {
-    const startsAt = new Date(this.startsAt);
-    const endsAt = new Date(this.endsAt);
-    if (Number.isNaN(startsAt.getTime()) || Number.isNaN(endsAt.getTime())) {
+    const startsAt = this.startsAt();
+    const endsAt = this.endsAt();
+    if (!startsAt || !endsAt || endsAt <= startsAt) {
       this.toastService.warning(this.translate.instant('delegations.invalidWindow'));
       return;
     }
@@ -166,7 +190,7 @@ export class DelegationsPage {
         delegateId: this.delegateId()!,
         startsAt: startsAt.toISOString(),
         endsAt: endsAt.toISOString(),
-        sourceModule: this.sourceModule.trim() || null,
+        sourceModule: this.sourceModule(),
         reason: this.reason.trim() || null,
       })
       .subscribe({
