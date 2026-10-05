@@ -2155,7 +2155,14 @@
       "Rejected": "مرفوض",
       "Returned": "أُعيد لمزيد من المعلومات",
       "Cancelled": "ملغى"
-    }
+    },
+    "returnForInformation": "إعادة لطلب معلومات",
+    "withdraw": "سحب",
+    "returnReason": "ما يجب أن يضيفه مقدّم الطلب",
+    "withdrawReason": "سبب سحب الطلب",
+    "returnedToast": "أُعيد الطلب إلى مقدّمه لاستكمال المعلومات.",
+    "withdrawnToast": "تم سحب الطلب.",
+    "actionError": "تعذّر تحديث الطلب. لم يتغير شيء."
   },
   "highAlert": {
     "title": "حوكمة الأدوية عالية الخطورة والمتشابهة",

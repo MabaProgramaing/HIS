@@ -2155,7 +2155,14 @@
       "Rejected": "Rejected",
       "Returned": "Returned for more information",
       "Cancelled": "Cancelled"
-    }
+    },
+    "returnForInformation": "Return for information",
+    "withdraw": "Withdraw",
+    "returnReason": "What the requester has to add",
+    "withdrawReason": "Why the request is being withdrawn",
+    "returnedToast": "Returned to the requester for more information.",
+    "withdrawnToast": "Request withdrawn.",
+    "actionError": "The request could not be updated. Nothing was changed."
   },
   "highAlert": {
     "title": "High-alert and look-alike governance",
