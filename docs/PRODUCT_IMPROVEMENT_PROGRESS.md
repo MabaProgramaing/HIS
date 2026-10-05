@@ -54,6 +54,34 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · start an instance by hand | DECISION | See *Decisions* #5 |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
 
+## 2026-10-05 (twenty-sixth pass) — work completed
+
+- **Workflow source is readable and links to the record.** The instance and task detail pages
+  showed the raw `module/EntityType/guid`. A shared `his-workflow-source` component now shows
+  "Inventory · Inventory adjustment #3171a53e", with the full id on hover, and a link into the
+  owning module.
+  - **Route inventory.** Each of the 19 integration handlers was checked for the `SourceModule`
+    and `SourceEntityType` it writes, against each module app's `baseHref` and routes.
+  - **"Open record" (14 types):** the module has a per-record page that needs only the id.
+    - HR: leave, attendance adjustment, compensation, expense claim, payroll run, privilege
+      request, recruitment requisition.
+    - Inventory: adjustment, disposal, purchase order, purchase requisition, department
+      requisition, stock transfer.
+  - **"Open list" (4 types):** the module has no per-record route.
+    - Billing: quotation, sales order, sales-control approval.
+    - Pharmacy: authorization request.
+  - **No link (1 type):** credit-limit approval has no page at all, so none is guessed.
+  - Entity-type names are bilingual under `sourceTypes.*`. The mapping is unit-tested.
+- **Verified** in headless Chromium on every local instance, in en and ar, at 1366px and 390px.
+  Pharmacy authorization showed "Open list" → `/pharmacy/authorizations`. Inventory adjustment
+  showed "Open record" → `/inventory/adjustments/<id>`. No overflow.
+- **Found, not built:**
+  - Billing quotation, sales order and approvals, and pharmacy authorizations have no
+    per-record page. Adding them is module work.
+  - No integration handler sets the context `deepLink` the engine passes to tasks and
+    notifications. The same mapping could feed it server-side, but that is a backend change
+    across 19 handlers.
+
 ## 2026-10-05 (twenty-fifth pass) — work completed
 
 - **The steps builder can use notification templates.** Before this, any `templateCode` in a graph
@@ -618,7 +646,7 @@ and nutrition limits; alternative edit; devices (whole controller); kit template
 policy; oral-equivalent link.
 
 Workflow:
-- Instance source is shown as raw `module/EntityType/guid`, with no link to the source record.
+- Task and notification `deepLink` is never set by the 19 integration handlers (see twenty-sixth pass).
 
 Platform: the date pipe has no Arabic locale in any app (`registerLocaleData` is never called), so
 month names stay English in Arabic mode. Fixing this means registering `ar` and binding

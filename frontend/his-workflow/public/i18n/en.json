@@ -413,5 +413,30 @@
       "published": "Version {{version}} published.",
       "publishFailed": "Could not publish."
     }
+  },
+  "sourceTypes": {
+    "LeaveRequest": "Leave request",
+    "AttendanceAdjustmentRequest": "Attendance adjustment",
+    "CompensationChangeRequest": "Compensation change",
+    "ExpenseClaim": "Expense claim",
+    "PayrollRun": "Payroll run",
+    "PrivilegeRequest": "Privilege request",
+    "RecruitmentRequisition": "Recruitment requisition",
+    "InventoryAdjustment": "Inventory adjustment",
+    "DisposalRequest": "Disposal request",
+    "PurchaseOrder": "Purchase order",
+    "PurchaseRequisition": "Purchase requisition",
+    "DepartmentRequisition": "Department requisition",
+    "StockTransfer": "Stock transfer",
+    "QuarantineRelease": "Quarantine release",
+    "Quotation": "Quotation",
+    "SalesOrder": "Sales order",
+    "SalesControlApproval": "Sales control approval",
+    "CreditLimitApproval": "Credit limit approval",
+    "PharmacyAuthorizationRequest": "Pharmacy authorization request"
+  },
+  "source": {
+    "openRecord": "Open record",
+    "openList": "Open list"
   }
 }
