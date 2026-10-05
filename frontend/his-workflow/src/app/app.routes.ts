@@ -42,6 +42,16 @@ export const appRoutes: Route[] = [
           import('./definitions/definition-detail.page').then((m) => m.DefinitionDetailPage),
       },
       {
+        path: 'templates',
+        loadComponent: () =>
+          import('./templates/template-list.page').then((m) => m.TemplateListPage),
+      },
+      {
+        path: 'templates/:id',
+        loadComponent: () =>
+          import('./templates/template-detail.page').then((m) => m.TemplateDetailPage),
+      },
+      {
         path: 'delegations',
         loadComponent: () =>
           import('./delegations/delegations.page').then((m) => m.DelegationsPage),

@@ -157,3 +157,47 @@ export interface WorkflowNotification {
   createdAt: string;
   readAt: string | null;
 }
+
+export type WorkflowTemplateChannel = 'InApp' | 'Email';
+export type WorkflowTemplateStatus = 'Draft' | 'Published' | 'Deprecated';
+
+export interface WorkflowTemplateSummary {
+  id: string;
+  code: string;
+  channel: WorkflowTemplateChannel;
+  locale: string;
+  description: string | null;
+  latestVersionNumber: number;
+  latestVersionStatus: WorkflowTemplateStatus;
+  publishedVersionNumber: number | null;
+}
+
+export interface WorkflowTemplateVersion {
+  id: string;
+  versionNumber: number;
+  status: WorkflowTemplateStatus;
+  subject: string;
+  body: string;
+  allowedVariablesCsv: string;
+  publishedAt: string | null;
+  createdAt: string;
+}
+
+export interface WorkflowTemplateDetail {
+  id: string;
+  code: string;
+  channel: WorkflowTemplateChannel;
+  locale: string;
+  description: string | null;
+  versions: WorkflowTemplateVersion[];
+}
+
+export interface CreateWorkflowTemplateRequest {
+  code: string;
+  channel: WorkflowTemplateChannel;
+  locale: string;
+  description: string | null;
+  subject: string;
+  body: string;
+  allowedVariablesCsv: string;
+}

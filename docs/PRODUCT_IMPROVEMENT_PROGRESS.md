@@ -50,8 +50,35 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Pharmacy · LASA groups create/edit | VERIFIED | Create and edit from the governance screen; revising an approved group returns it to draft (was keeping the old signature) |
 | Pharmacy · other unwired mutations | IN PROGRESS | See *Backlog* |
 | Workflow · reassign a task | VERIFIED | Task detail: pick a colleague + mandatory reason; audited (`TaskReassigned`) and the new assignee is notified |
-| Workflow · templates, start instance by hand | NOT STARTED | See *Backlog* |
+| Workflow · notification templates | VERIFIED | `/workflow/templates`: create, versioned drafts, publish, roll back; warns on undeclared placeholders |
+| Workflow · start an instance by hand | DECISION | See *Decisions* #5 |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
+
+## 2026-10-05 (twenty-fourth pass) — work completed
+
+- **Notification templates UI** (`/workflow/templates`). The full backend existed with no frontend:
+  list, get, create, save draft and publish under `workflow:templates:manage`.
+  - **List page:** code, channel, language, published version and latest version with its status.
+    A create panel takes the code, a channel select (In-app / Email, the backend enum), a language
+    select (en / ar, the engine's locales), the subject, the body and the allowed variables.
+  - **Detail page:**
+    - The editor saves into the open draft, or into the next version once the latest is published.
+    - Publish stays disabled while there are unsaved edits.
+    - A versions table offers "Load into editor" to roll back by republishing.
+    - The editor warns, as you type, about placeholders that are not declared. The engine
+      substitutes only declared variables and sends any other `{{name}}` literally. The page uses
+      the engine's own `\w+` pattern for this.
+  - **Nav:** the entry appears only for holders of the permission.
+  - **Strings:** bilingual catalogs.
+  - **Tests:** a spec covers the placeholder and CSV helpers.
+- **Verified** in headless Chromium at 1366px and 390px:
+  - Create.
+  - The undeclared-variable warning appears, then clears once the variable is declared.
+  - Publish is disabled while edits are unsaved.
+  - Save, then publish v1. The editor then offers v2.
+  - Publish v2. v1 shows as Deprecated.
+  - The list row is correct in English and in Arabic.
+  - No overflow and no HTTP errors.
 
 ## 2026-10-05 (twenty-third pass) — work completed
 
@@ -550,6 +577,12 @@ Focus moved to the Workflow app (`/workflow`).
    staffed, the only way forward is to raise the source request again. A retry or resume endpoint
    would re-run the failed step's resolver. Whether that is safe for every step type, and who may
    trigger it, is a product decision.
+5. **Starting a workflow instance by hand.** `POST workflow/instances` (`StartWorkflowCommand`) takes a
+   raw `SourceEntityId` and `BusinessKey`. It is the entry point the source modules call when their
+   record is raised. A screen where an admin types a GUID would start real approvals against
+   records nobody picked, and nothing checks that the record exists. **Recommendation:** keep it
+   module-driven. If a manual start is wanted, each module should offer it from its own record
+   ("Send for approval"), so the source entity is real. Not built.
 
 ## Backlog (audited, not yet done)
 
@@ -563,8 +596,6 @@ and nutrition limits; alternative edit; devices (whole controller); kit template
 policy; oral-equivalent link.
 
 Workflow:
-- Start an instance by hand.
-- Workflow templates (create / draft / publish) have no UI at all.
 - Instance source is shown as raw `module/EntityType/guid`, with no link to the source record.
 
 Platform: the date pipe has no Arabic locale in any app (`registerLocaleData` is never called), so

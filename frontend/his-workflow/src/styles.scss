@@ -68,7 +68,7 @@ p-table {
   @include layout.card-title;
 }
 
-@each $page in (task-inbox, instance-list, definition-list, delegations, notifications) {
+@each $page in (task-inbox, instance-list, definition-list, delegations, notifications, template-list) {
   .#{$page} {
     @include wf-page;
 
@@ -132,7 +132,9 @@ p-table {
 }
 
 .definition-list__create,
-.delegations__create {
+.delegations__create,
+.template-list__create,
+.template-detail__editor {
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -142,7 +144,8 @@ p-table {
 }
 
 .definition-list__create-grid,
-.delegations__create-grid {
+.delegations__create-grid,
+.template-list__create-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
   gap: 1rem;
@@ -150,6 +153,8 @@ p-table {
 
 .definition-list__create-actions,
 .delegations__create-actions,
+.template-list__create-actions,
+.template-detail__actions,
 .definition-detail__editor-actions,
 .instance-detail__cancel-actions {
   display: flex;
@@ -525,4 +530,65 @@ p-table {
   grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
   gap: 1rem;
   align-items: end;
+}
+
+// Notification templates.
+.template-detail {
+  @include wf-page;
+}
+
+.template-detail__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.template-detail__code {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.template-detail__section-title {
+  @include wf-section-title;
+}
+
+.template-list__field,
+.template-detail__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.template-detail__field-label {
+  @include wf-filter-label;
+}
+
+.template-list__body,
+.template-detail__body {
+  width: 100%;
+}
+
+.template-list__hint,
+.template-detail__hint,
+.template-detail__description {
+  margin: 0;
+  color: var(--gl-color-text-muted, #64748b);
+  font-size: 0.875rem;
+}
+
+.template-detail__warning {
+  margin: 0;
+  color: var(--gl-color-warning, #b45309);
+  font-size: 0.875rem;
+}
+
+.template-detail__versions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.template-detail__table-scroll {
+  overflow-x: auto;
 }
