@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -8,6 +8,7 @@ import { ToastService } from '@greenland/his-shared';
 import { PatientAccessLogEntry, RecordCorrectionService } from '../../record-corrections/record-correction.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrEnumPipe } from '../../shared/enum-label';
 
 /**
  * Who has opened this chart (spec §86).
@@ -20,7 +21,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-access-log-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, DatePipe, FormsModule, CheckboxModule, TableModule, SectionCardComponent, EmptyStateComponent],
+  imports: [EmrEnumPipe, TranslatePipe, DatePipe, FormsModule, CheckboxModule, TableModule, SectionCardComponent, EmptyStateComponent],
   template: `
     <div class="access-log-tab">
       <his-emr-section
@@ -49,9 +50,9 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             <ng-template #body let-entry>
               <tr class="gl-row--critical">
                 <td>{{ entry.occurredAt | date: 'short' }}</td>
-                <td class="access-log-tab__name">{{ entry.actorName ?? entry.actorUsername ?? 'Unknown' }}</td>
+                <td class="access-log-tab__name">{{ entry.actorName ?? entry.actorUsername ?? ('emr.s.unknownActor' | translate) }}</td>
                 <td>{{ label(entry.eventType) }}</td>
-                <td>{{ entry.result }}</td>
+                <td>{{ entry.result | emrEnum }}</td>
                 <td>{{ entry.metadata ?? '—' }}</td>
               </tr>
             </ng-template>
@@ -92,9 +93,9 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             <ng-template #body let-entry>
               <tr [class.gl-row--warning]="entry.result !== 'Success'">
                 <td>{{ entry.occurredAt | date: 'short' }}</td>
-                <td class="access-log-tab__name">{{ entry.actorName ?? entry.actorUsername ?? 'Unknown' }}</td>
+                <td class="access-log-tab__name">{{ entry.actorName ?? entry.actorUsername ?? ('emr.s.unknownActor' | translate) }}</td>
                 <td>{{ label(entry.eventType) }}</td>
-                <td>{{ entry.result }}</td>
+                <td>{{ entry.result | emrEnum }}</td>
                 <td class="access-log-tab__code">{{ entry.ipAddress ?? '—' }}</td>
               </tr>
             </ng-template>
@@ -109,6 +110,7 @@ export class AccessLogTabComponent implements OnInit {
 
   private readonly correctionService = inject(RecordCorrectionService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
 
   protected readonly entries = signal<PatientAccessLogEntry[]>([]);
   protected readonly loading = signal(false);
@@ -136,12 +138,14 @@ export class AccessLogTabComponent implements OnInit {
   }
 
   protected label(eventType: string): string {
-    return EVENT_LABELS[eventType] ?? eventType;
+    const key = EVENT_LABEL_KEYS[eventType];
+    return key ? this.translate.instant(key) : eventType;
   }
 }
 
-const EVENT_LABELS: Record<string, string> = {
-  'emr.patient.chart_viewed': 'Chart opened',
-  'emr.patient.sensitive_chart_accessed': 'Sensitive record accessed',
-  'emr.patient.break_glass_access_requested': 'Break-glass access',
+/** Audit event types this tab shows, to their label keys; an unlisted type shows its raw code. */
+const EVENT_LABEL_KEYS: Record<string, string> = {
+  'emr.patient.chart_viewed': 'emr.s.accessEventChartViewed',
+  'emr.patient.sensitive_chart_accessed': 'emr.s.accessEventSensitiveChartAccessed',
+  'emr.patient.break_glass_access_requested': 'emr.s.accessEventBreakGlass',
 };

@@ -5,6 +5,10 @@ export interface ClinicalTimelineEvent {
   eventType: string;
   eventTime: string;
   summary: string;
+  /** Message key rendered as `emr.timeline.<key>`; null on entries written before keys existed. */
+  summaryKey?: string | null;
+  /** `{"text":{...},"enum":{...}}` JSON parameters for the key. */
+  summaryParams?: string | null;
   sourceEntityType: string;
   sourceEntityId: string;
   providerId: string | null;

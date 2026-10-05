@@ -2332,7 +2332,11 @@
       "declineReferralHeading": "رفض الإحالة — {{specialty}}",
       "cancelReferralHeading": "إلغاء الإحالة — {{specialty}}",
       "completeReferralHeading": "إكمال الإحالة — {{specialty}}",
-      "routeOtherNotInCatalog": "الطريق (آخر — غير موجود في الدليل)"
+      "routeOtherNotInCatalog": "الطريق (آخر — غير موجود في الدليل)",
+      "accessEventChartViewed": "فُتح الملف",
+      "accessEventSensitiveChartAccessed": "وصول إلى سجل حساس",
+      "accessEventBreakGlass": "وصول طارئ",
+      "unknownActor": "غير معروف"
     },
     "tab": {
       "accessLog": "سجل الوصول",
@@ -2507,6 +2511,7 @@
       "ExternalMedicalReport": "تقرير طبي خارجي",
       "ExternalTransfer": "تحويل خارجي",
       "Failed": "فشل",
+      "Failure": "مرفوض",
       "Female": "أنثى",
       "Final": "نهائي",
       "FirstDegreeTear": "تمزق من الدرجة الأولى",
@@ -2723,6 +2728,7 @@
       "Subcutaneous": "تحت الجلد",
       "Sublingual": "تحت اللسان",
       "SubstanceUse": "تعاطي المواد",
+      "Success": "نجح",
       "Successful": "ناجح",
       "Sunday": "الأحد",
       "SupplementalOxygen": "أكسجين إضافي",
@@ -2803,6 +2809,35 @@
       "clinical": "سريري",
       "activity": "النشاط",
       "worklists": "قوائم العمل"
+    }
+  },
+  "notifications": {
+    "title": "الإشعارات",
+    "unread": "غير مقروء",
+    "markAllRead": "تعليم الكل كمقروء",
+    "markGroupRead": "تعليم كمقروء",
+    "settings": "إعدادات الإشعارات",
+    "settingsTitle": "إعدادات الإشعارات",
+    "settingsSubtitle": "أنواع الإشعارات التي تصل إلى صندوقك وبريدك الإلكتروني.",
+    "preferencesIntro": "اختر أنواع الإشعارات التي تصلك. التصعيدات تصل دائماً.",
+    "category": "الفئة",
+    "inApp": "داخل التطبيق",
+    "email": "البريد الإلكتروني",
+    "locked": "مفعّل دائماً",
+    "loading": "جارٍ التحميل…",
+    "loadError": "تعذّر تحميل الإشعارات.",
+    "empty": "لا شيء لك الآن.",
+    "saved": "تم حفظ تفضيلات الإشعارات.",
+    "saveError": "تعذّر حفظ التفضيلات.",
+    "categories": {
+      "inventory-alert": "تنبيهات المخزون",
+      "pharmacy-alert": "تنبيهات الصيدلية",
+      "task-assigned": "المهام",
+      "workflow-outcome": "نتائج سير العمل",
+      "workflow-step": "خطوات سير العمل",
+      "sla-reminder": "تذكيرات اتفاقية الخدمة",
+      "escalation": "التصعيدات",
+      "system": "النظام"
     }
   }
 }
