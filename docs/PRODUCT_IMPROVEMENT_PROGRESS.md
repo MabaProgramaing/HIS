@@ -37,6 +37,7 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Pharmacy · controlled-drug destruction chain | DONE (server-verified) | Collect → move to destruction store → destroy with a second witness, on Controlled Custody |
 | Pharmacy · authorization withdraw / return | VERIFIED | Requester withdraws own undecided request; a reviewer (not the requester) returns a submitted one for information; reason required |
 | Pharmacy · order handling (map medication, priority, location) | VERIFIED | Unmapped orders could never be verified; now mapped explicitly by a pharmacist |
+| Pharmacy · routing rule create/edit | VERIFIED | Rules writable from the UI; a rule whose target cannot hold its class is refused |
 | Pharmacy · break-glass on the medication profile | VERIFIED | Patients with no pharmacy order were unopenable; now a coded + narrative reason opens a time-boxed, reviewed access |
 | Pharmacy · LASA group retire | VERIFIED | Confirmed retire ends advisories from today; record kept and frozen |
 | Pharmacy · formulary decision amend | VERIFIED | Review date, minute reference and rationale corrected in place; status/dates stay versioned |
@@ -46,6 +47,28 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · reassign a task | VERIFIED | Task detail: pick a colleague + mandatory reason; audited (`TaskReassigned`) and the new assignee is notified |
 | Workflow · templates, start instance by hand | NOT STARTED | See *Backlog* |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
+
+## 2026-10-05 (sixteenth pass) — work completed
+
+- **Deploys:** #111 (deploy 252) and #112 (deploy 253) deployed green; post-deploy CI on 66faabaf
+  running at the time of writing, a whole-suite dispatch follows it.
+- **Routing rules could not be written (incomplete CRUD).** The routing page listed rules and could
+  deactivate them, but nothing created or edited one (`saveRule` had no caller) -- so a site with no
+  rules had every order waiting for manual assignment, and no way out from the UI. Added *New rule*
+  / *Edit*: order, name, the four conditions (encounter, priority, medicine class, ward -- each
+  "Any" when empty), target, "only while open", notes. Deactivate now asks first. The encounter,
+  priority and class labels were hard-coded English; they now come from the catalogs (en/ar), and
+  all six encounter kinds are offered (two were missing).
+- **A rule could be saved that would never route anything (data integrity).** The engine skips a
+  rule whose target is not authorised for the class (correct, since a location's flags can change),
+  but saving one was accepted silently. `SaveRoutingRuleCommand` now refuses it
+  (`RoutingRule.TargetCannotHoldClass`), test `SavingARuleForAClassItsTargetCannotHold_IsRefused`;
+  the editor only offers targets authorised for the chosen class and clears a target that stops
+  qualifying.
+- **Test an order** now takes a medicine (shared picker) and a ward, so class- and ward-based rules
+  can actually be tried. Verified in Chromium: for *Controlled* only the CD-authorised location was
+  offered; rule created and renamed from the UI; the API refused a dead rule with 400; a test with
+  Morphine was routed by the new rule; no console or HTTP errors.
 
 ## 2026-10-05 (fifteenth pass) — work completed
 
@@ -357,8 +380,7 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 
 EMR: none of the audited API-only items remain (the New Visit `ngSubmit` note was assessed as no change needed).
 
-Pharmacy (service method or endpoint with no UI): authorization create / emergency override (raised from the order queue, not from this list); substitution acknowledgements and interchange; routing rule create/edit and
-reroute; case-supply open/issue; label print logging;
+Pharmacy (service method or endpoint with no UI): authorization create / emergency override (raised from the order queue, not from this list); substitution acknowledgements and interchange; order reroute; case-supply open/issue; label print logging;
 cold-chain
 handoffs; replenishment recalculate; controlled-drug owner assignment, authorization grant and the
 CDS allergy clarification; clean-room work areas; compounding destroy

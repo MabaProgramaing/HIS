@@ -2497,6 +2497,42 @@
       "Dispense": "صرف",
       "ControlledRegisterWrite": "قيد في سجل الرقابة",
       "Other": "أخرى"
+    },
+    "newRule": "قاعدة جديدة",
+    "editRule": "تعديل قاعدة التوجيه",
+    "edit": "تعديل",
+    "sequenceLabel": "الترتيب (الأصغر يُنفَّذ أولاً)",
+    "ruleName": "الاسم",
+    "whenLegend": "عندما يطابق الطلب",
+    "whenHint": "اترك الشرط فارغاً ليطابق أي قيمة. يجب أن تتطابق كل الشروط المعبأة.",
+    "anyValue": "أي",
+    "medicationClass": "فئة الدواء",
+    "ward": "القسم",
+    "target": "أرسله إلى",
+    "targetFiltered": "تُعرض فقط المواقع المخوّلة بهذه الفئة.",
+    "requiresOpenLabel": "فقط أثناء فتح الموقع (وإلا فبديله خارج الدوام أو القاعدة التالية)",
+    "notes": "ملاحظات",
+    "saved": "تم حفظ قاعدة التوجيه.",
+    "saveError": "تعذر حفظ قاعدة التوجيه.",
+    "testMedication": "الدواء (اختياري)",
+    "testMedicationHint": "تحدد خصائصه (مراقب، خطر، عالي الخطورة، مضاد ميكروبي) قواعد الفئات التي تنطبق.",
+    "deactivateConfirmTitle": "إيقاف قاعدة التوجيه هذه؟",
+    "deactivateConfirmMessage": "تتوقف \"{{name}}\" عن توجيه الطلبات الآن؛ تنتقل الطلبات المطابقة إلى القاعدة التالية أو تنتظر صيدلانياً.",
+    "encounterTypes": {
+      "Inpatient": "مريض مقيم",
+      "Outpatient": "عيادات خارجية",
+      "Emergency": "طوارئ",
+      "DayCase": "حالة يومية",
+      "Telemedicine": "طب عن بُعد",
+      "HomeCare": "رعاية منزلية"
+    },
+    "classes": {
+      "Any": "أي دواء",
+      "Controlled": "مراقب",
+      "Hazardous": "خطر",
+      "Compounded": "مركّب",
+      "HighAlert": "عالي الخطورة",
+      "RestrictedAntimicrobial": "مضاد ميكروبي مقيد"
     }
   },
   "attachments": {

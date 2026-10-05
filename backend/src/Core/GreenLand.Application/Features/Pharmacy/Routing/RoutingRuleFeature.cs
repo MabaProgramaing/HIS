@@ -106,11 +106,33 @@ public sealed class SaveRoutingRuleCommandHandler(IUnitOfWork unitOfWork, IAppli
 {
     public async Task<Result<Guid>> Handle(SaveRoutingRuleCommand request, CancellationToken cancellationToken)
     {
-        if (!await dbContext.PharmacyLocations.AsNoTracking()
-                .AnyAsync(l => l.Id == request.TargetPharmacyLocationId && l.IsActive, cancellationToken))
+        var target = await dbContext.PharmacyLocations.AsNoTracking()
+            .Where(l => l.Id == request.TargetPharmacyLocationId && l.IsActive)
+            .Select(l => new { l.AllowsControlledDrugs, l.AllowsHazardous, l.AllowsCompounding })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (target is null)
         {
             return Result.Failure<Guid>(Error.Validation(
                 "RoutingRule.InvalidTarget", "A rule must route to an active pharmacy location."));
+        }
+
+        // The engine skips a rule whose target cannot hold the class (a location's flags can change
+        // after the rule was written), but a rule saved that way is dead on arrival: it never routes
+        // anything and nobody is told. Refuse it while the person writing it is still looking.
+        var targetHoldsClass = request.MedicationClass switch
+        {
+            RoutedMedicationClass.Controlled => target.AllowsControlledDrugs,
+            RoutedMedicationClass.Hazardous => target.AllowsHazardous,
+            RoutedMedicationClass.Compounded => target.AllowsCompounding,
+            _ => true,
+        };
+
+        if (!targetHoldsClass)
+        {
+            return Result.Failure<Guid>(Error.Validation(
+                "RoutingRule.TargetCannotHoldClass",
+                $"The selected location is not authorised for {request.MedicationClass} medicines, so this rule would never route anything."));
         }
 
         try

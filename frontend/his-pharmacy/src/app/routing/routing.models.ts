@@ -114,6 +114,26 @@ export function describeRule(rule: RoutingRule): string {
   return `${when} → ${rule.targetPharmacyLocationName ?? 'a location'}`;
 }
 
+/**
+ * Whether a location may hold a class of medicine -- the same three flags the server checks when a
+ * rule is saved and the engine checks when it routes. The other classes are not location-gated.
+ */
+export function targetHoldsClass(
+  location: { allowsControlledDrugs: boolean; allowsHazardous: boolean; allowsCompounding: boolean },
+  medicationClass: RoutedMedicationClass,
+): boolean {
+  switch (medicationClass) {
+    case 'Controlled':
+      return location.allowsControlledDrugs;
+    case 'Hazardous':
+      return location.allowsHazardous;
+    case 'Compounded':
+      return location.allowsCompounding;
+    default:
+      return true;
+  }
+}
+
 /** Green when a location took its own orders, amber when its fallback did, grey when nothing matched. */
 export function outcomeTone(outcome: RoutingOutcome | null): 'success' | 'warn' | 'secondary' {
   if (!outcome?.pharmacyLocationId) {
