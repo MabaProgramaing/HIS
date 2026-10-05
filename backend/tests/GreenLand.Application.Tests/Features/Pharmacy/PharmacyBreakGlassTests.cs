@@ -112,6 +112,33 @@ public class PharmacyBreakGlassTests : IDisposable
     }
 
     [Fact]
+    public async Task ACodedReason_HasToBeABreakGlassReason()
+    {
+        var world = await BuildAsync();
+        var db = _fixture.DbContext;
+        var breakGlass = ClinicalCatalog.Create(OpenBreakGlassAccessCommandHandler.BreakGlassReasonCatalog, "Break-Glass Access Reasons", null, null, isSystem: true);
+        var cancellation = ClinicalCatalog.Create("reason-cancellation", "Cancellation Reasons", null, null, isSystem: true);
+        db.ClinicalCatalogs.AddRange(breakGlass, cancellation);
+        var emergency = ClinicalCatalogItem.Create(breakGlass.Id, "EMERGENCY-CARE", "Emergency clinical care");
+        var duplicate = ClinicalCatalogItem.Create(cancellation.Id, "DUPLICATE", "Duplicate order");
+        db.ClinicalCatalogItems.AddRange(emergency, duplicate);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var handler = new OpenBreakGlassAccessCommandHandler(_fixture.UnitOfWork, db, _currentUser, _clock);
+
+        var wrongCatalog = await handler.Handle(
+            new OpenBreakGlassAccessCommand(world.StrangerId, "Ward rang about an interaction with a home medicine.", duplicate.Id),
+            CancellationToken.None);
+        Assert.Equal("BreakGlass.InvalidReason", wrongCatalog.FirstError.Code);
+
+        var coded = await handler.Handle(
+            new OpenBreakGlassAccessCommand(world.StrangerId, "Ward rang about an interaction with a home medicine.", emergency.Id),
+            CancellationToken.None);
+        Assert.True(coded.IsSuccess, coded.IsFailure ? coded.FirstError.Message : null);
+    }
+
+    [Fact]
     public async Task APatientPharmacyIsAlreadyLookingAfter_NeedsNothing()
     {
         var world = await BuildAsync();

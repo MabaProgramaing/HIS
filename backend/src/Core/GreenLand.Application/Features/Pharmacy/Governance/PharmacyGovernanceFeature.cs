@@ -106,6 +106,9 @@ public sealed class OpenBreakGlassAccessCommandHandler(
     IUnitOfWork unitOfWork, IApplicationDbContext dbContext, ICurrentUserService currentUser, IDateTimeProvider clock)
     : IRequestHandler<OpenBreakGlassAccessCommand, Result<Guid>>
 {
+    /// <summary>The clinical catalog the coded reason comes from (shared with the EMR's break-glass).</summary>
+    public const string BreakGlassReasonCatalog = "reason-break-glass";
+
     public async Task<Result<Guid>> Handle(OpenBreakGlassAccessCommand request, CancellationToken cancellationToken)
     {
         if (currentUser.UserId is not { } userId)
@@ -113,6 +116,21 @@ public sealed class OpenBreakGlassAccessCommandHandler(
 
         if (!await dbContext.Patients.AsNoTracking().AnyAsync(p => p.Id == request.PatientId, cancellationToken))
             return Result.Failure<Guid>(Error.NotFound("Patient.NotFound", "The patient does not exist."));
+
+        // The coded reason is optional, but when given it has to be one of the hospital's break-glass
+        // reasons -- a reviewer filtering by reason must not meet a cancellation code here.
+        if (request.ReasonItemId is { } reasonItemId)
+        {
+            var reasonValid = await dbContext.ClinicalCatalogItems.AsNoTracking()
+                .AnyAsync(
+                    i => i.Id == reasonItemId
+                         && i.IsActive
+                         && dbContext.ClinicalCatalogs.Any(c => c.Id == i.CatalogId && c.Code == BreakGlassReasonCatalog),
+                    cancellationToken);
+
+            if (!reasonValid)
+                return Result.Failure<Guid>(Error.Validation("BreakGlass.InvalidReason", "The selected reason is not a break-glass reason."));
+        }
 
         PharmacyBreakGlassAccess access;
 

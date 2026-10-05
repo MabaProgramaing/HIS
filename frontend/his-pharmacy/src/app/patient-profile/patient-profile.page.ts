@@ -8,6 +8,7 @@ import { MessageModule } from 'primeng/message';
 import { TagModule } from 'primeng/tag';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import { ProfileFlagsComponent } from './profile-flags.component';
+import { ProfileBreakGlassComponent } from './profile-break-glass.component';
 import { ProfileLoadErrorComponent } from './profile-load-error.component';
 import { ProfileParametersComponent } from './profile-parameters.component';
 import { ProfilePendingComponent } from './profile-pending.component';
@@ -76,6 +77,7 @@ export function toIsoDate(value: Date | null): string | null {
     AppShellLayoutComponent,
     PharmacyNavComponent,
     ProfileFlagsComponent,
+    ProfileBreakGlassComponent,
     ProfileLoadErrorComponent,
     ProfileParametersComponent,
     ProfilePendingComponent,
@@ -98,6 +100,8 @@ export function toIsoDate(value: Date | null): string | null {
         @if (loading() && !profile()) {
           <gl-skeleton height="6rem" />
           <gl-skeleton height="12rem" />
+        } @else if (breakGlassRequired()) {
+          <his-pharmacy-profile-break-glass [patientId]="patientIdValue()" (opened)="load()" />
         } @else if (loadError()) {
           <his-pharmacy-profile-load-error (retried)="load()" />
         } @else if (profile(); as p) {
@@ -357,6 +361,8 @@ export class PatientProfilePage {
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
+  /** The server refused the profile until the pharmacist says why (spec §47). */
+  protected readonly breakGlassRequired = signal(false);
   protected readonly selectedKinds = signal<ReadonlySet<ProfileEventKind>>(new Set());
   protected readonly fromDate = signal<Date | null>(null);
   protected readonly toDate = signal<Date | null>(null);
@@ -364,6 +370,7 @@ export class PatientProfilePage {
   protected readonly events = signal<ProfileEvent[]>([]);
 
   private readonly patientId = signal('');
+  protected readonly patientIdValue = this.patientId.asReadonly();
   private pageNumber = 1;
 
   protected readonly entries = computed<TimelineEntry[]>(() =>
@@ -574,6 +581,7 @@ export class PatientProfilePage {
     }
     this.loading.set(true);
     this.loadError.set(false);
+    this.breakGlassRequired.set(false);
     this.service
       .profile(id, {
         kinds: [...this.selectedKinds()],
@@ -587,8 +595,12 @@ export class PatientProfilePage {
           this.events.set(append ? [...this.events(), ...profile.timeline.items] : profile.timeline.items);
           this.loading.set(false);
         },
-        error: () => {
-          this.loadError.set(true);
+        error: (error: { title?: string }) => {
+          if (error?.title === 'Pharmacy.BreakGlassRequired') {
+            this.breakGlassRequired.set(true);
+          } else {
+            this.loadError.set(true);
+          }
           this.loading.set(false);
         },
       });
