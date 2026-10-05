@@ -48,7 +48,8 @@ export type PharmacyLookupCatalog =
   | 'reason-reconciliation-change'
   | 'identification-type'
   | 'patient-relationship'
-  | 'reason-break-glass';
+  | 'reason-break-glass'
+  | 'reason-label-reprint';
 
 /** An Inventory unit of measure, for the quantities a compounding formula is written in. */
 export interface PharmacyUnitOfMeasure {

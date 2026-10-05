@@ -9,6 +9,7 @@ import { renderGs1DataMatrixSvg } from './dispense-label-code';
 import { DispenseLabelsPage } from './dispense-labels.page';
 import { Dispense, DispenseLabel, DispenseLabelSheet } from './queue.models';
 import { QueueService } from './queue.service';
+import { LabelTemplateService } from '../label-templates/label-templates.service';
 
 function label(ordinal: number, lineId: string): DispenseLabel {
   return {
@@ -94,10 +95,14 @@ type PageInternals = {
 describe('DispenseLabelsPage (HIS-053)', () => {
   const dispenseLabels = jest.fn();
   const dispenses = jest.fn();
+  const prints = jest.fn();
+  const recordPrint = jest.fn();
 
   function configure(params: Record<string, string>): void {
     dispenseLabels.mockReset();
     dispenses.mockReset();
+    prints.mockReset().mockReturnValue(of([]));
+    recordPrint.mockReset().mockReturnValue(of({ id: 'print-1' }));
     dispenseLabels.mockImplementation((_id: string, _lines: string[], templateId: string | null) => of(sheet(templateId ?? 'small')));
 
     TestBed.configureTestingModule({
@@ -113,6 +118,7 @@ describe('DispenseLabelsPage (HIS-053)', () => {
           },
         },
         { provide: QueueService, useValue: { dispenseLabels, dispenses } },
+        { provide: LabelTemplateService, useValue: { prints, recordPrint } },
         { provide: ToastService, useValue: { error: jest.fn() } },
         {
           provide: TranslateService,
@@ -185,5 +191,50 @@ describe('DispenseLabelsPage (HIS-053)', () => {
 
     expect(svg).toContain('<svg');
     expect(renderGs1DataMatrixSvg('', 'Gs1DataMatrix')).toBe('');
+  });
+
+  it('records every label before printing, and prints nothing it could not record (spec §26)', async () => {
+    configure({ id: 'disp-1' });
+    await TestBed.compileComponents();
+    const page = TestBed.createComponent(DispenseLabelsPage).componentInstance as unknown as { print(): void };
+    const browserPrint = jest.spyOn(window, 'print').mockImplementation(() => undefined);
+
+    page.print();
+    expect(recordPrint).toHaveBeenCalledTimes(2);
+    expect(recordPrint).toHaveBeenCalledWith(expect.objectContaining({ dispenseId: 'disp-1', dispenseLineId: 'line-1', isReprint: false }));
+    expect(browserPrint).toHaveBeenCalledTimes(1);
+
+    browserPrint.mockClear();
+    recordPrint.mockReturnValue(throwError(() => ({ message: 'refused' })));
+    page.print();
+    expect(browserPrint).not.toHaveBeenCalled();
+    browserPrint.mockRestore();
+  });
+
+  it('asks why before a reprint, and sends the reason with the lines printed before', async () => {
+    configure({ id: 'disp-1' });
+    prints.mockReturnValue(of([{ id: 'p0', dispenseLineId: 'line-1' }]));
+    await TestBed.compileComponents();
+    const page = TestBed.createComponent(DispenseLabelsPage).componentInstance as unknown as {
+      print(): void;
+      reprintOpen(): boolean;
+      reprintNeedsReason(): boolean;
+      reprintReason: { set(v: unknown): void };
+      recordAndPrint(): void;
+    };
+    const browserPrint = jest.spyOn(window, 'print').mockImplementation(() => undefined);
+
+    page.print();
+    expect(page.reprintOpen()).toBe(true);
+    expect(recordPrint).not.toHaveBeenCalled();
+    expect(page.reprintNeedsReason()).toBe(true); // the fixture's label is high-alert
+
+    page.reprintReason.set({ id: 'jam', code: 'JAM', nameEn: 'Printer jam', nameAr: null });
+    page.recordAndPrint();
+
+    expect(recordPrint).toHaveBeenCalledWith(expect.objectContaining({ dispenseLineId: 'line-1', isReprint: true, reprintReasonItemId: 'jam' }));
+    expect(recordPrint).toHaveBeenCalledWith(expect.objectContaining({ dispenseLineId: 'line-2', isReprint: false, reprintReasonItemId: null }));
+    expect(browserPrint).toHaveBeenCalled();
+    browserPrint.mockRestore();
   });
 });

@@ -8,9 +8,16 @@ import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
+import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
+import { forkJoin } from 'rxjs';
+import { LabelPrintRecord } from '../label-templates/label-templates.models';
+import { LabelTemplateService } from '../label-templates/label-templates.service';
+import { PharmacyLookupComponent } from '../shared/pharmacy-lookup.component';
+import { PharmacyLookupItem } from '../shared/pharmacy-reference.service';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import { renderGs1DataMatrixSvg } from './dispense-label-code';
 import { Dispense, DispenseLabel, DispenseLabelSheet, RenderedLabelBlock } from './queue.models';
@@ -42,8 +49,11 @@ function parseNext(raw: string | null): string[] {
     CheckboxModule,
     DatePipe,
     DecimalPipe,
+    DialogModule,
     FormsModule,
+    InputTextModule,
     MessageModule,
+    PharmacyLookupComponent,
     PharmacyNavComponent,
     RouterLink,
     SelectModule,
@@ -73,7 +83,7 @@ function parseNext(raw: string | null): string[] {
             @if (orderId(); as orderId) {
               <p-button [text]="true" icon="pi pi-arrow-left" [label]="'labels.backToReview' | translate" [routerLink]="['/queue', orderId]" />
             }
-            <p-button icon="pi pi-print" [label]="'labels.print' | translate" [disabled]="!printable().length" (onClick)="print()" />
+            <p-button icon="pi pi-print" [label]="'labels.print' | translate" [disabled]="!printable().length || recording()" [loading]="recording()" (onClick)="print()" />
             @if (dispenseId(); as pickId) {
               <p-button [text]="true" icon="pi pi-mobile" [label]="'labels.pickByScan' | translate" [routerLink]="['/handheld/pick', pickId]" />
             }
@@ -199,6 +209,45 @@ function parseNext(raw: string | null): string[] {
           </section>
         }
       </div>
+
+      <!-- A reprint is recorded with why (spec §26): the server requires a coded reason for a
+           controlled or high-alert label and treats any second print as a reprint. -->
+      <p-dialog
+        [visible]="reprintOpen()"
+        (visibleChange)="reprintOpen.set($event)"
+        [modal]="true"
+        [style]="{ width: '30rem' }"
+        [breakpoints]="{ '640px': '96vw' }"
+        [header]="'labels.reprintTitle' | translate"
+      >
+        <div class="labels__reprint">
+          <p>{{ 'labels.reprintExplain' | translate: { count: reprintCount() } }}</p>
+          <his-pharmacy-lookup
+            catalog="reason-label-reprint"
+            inputId="labels-reprint-reason"
+            [label]="'labels.reprintReason' | translate"
+            [required]="reprintNeedsReason()"
+            [(selected)]="reprintReason"
+          />
+          <label class="labels__field" for="labels-reprint-comment">
+            {{ 'labels.reprintComment' | translate }}
+            <input pInputText id="labels-reprint-comment" maxlength="500" [ngModel]="reprintComment()" (ngModelChange)="reprintComment.set($event)" />
+          </label>
+          @if (printError(); as message) {
+            <p-message severity="error" [closable]="false">{{ message }}</p-message>
+          }
+          <div class="labels__actions">
+            <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="reprintOpen.set(false)" />
+            <p-button
+              icon="pi pi-print"
+              [label]="'labels.reprintConfirm' | translate"
+              [disabled]="(reprintNeedsReason() && !reprintReason()) || recording()"
+              [loading]="recording()"
+              (onClick)="recordAndPrint()"
+            />
+          </div>
+        </div>
+      </p-dialog>
     </gl-app-shell-layout>
   `,
 })
@@ -209,6 +258,19 @@ export class DispenseLabelsPage {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly labelTemplates = inject(LabelTemplateService);
+
+  // ---- Print recording (spec §26): every print is on record, a reprint with its reason ----
+  protected readonly recording = signal(false);
+  protected readonly reprintOpen = signal(false);
+  protected readonly reprintReason = signal<PharmacyLookupItem | null>(null);
+  protected readonly reprintComment = signal('');
+  protected readonly printError = signal<string | null>(null);
+  /** The lines being printed again in this run, from the dispense's print history. */
+  private readonly reprintLines = signal<DispenseLabel[]>([]);
+  protected readonly reprintCount = computed(() => this.reprintLines().length);
+  /** The server's rule, shown before the round trip: a controlled or high-alert reprint needs a reason. */
+  protected readonly reprintNeedsReason = computed(() => this.reprintLines().some((l) => l.isControlled || l.isHighAlert));
 
   /** Set when the page was reached from a queue row: the order whose dispenses are offered. */
   protected readonly orderId = signal<string | null>(null);
@@ -311,8 +373,84 @@ export class DispenseLabelsPage {
     return svg;
   }
 
+  /**
+   * Prints the selected labels, recording each one first. A line printed before is a reprint: the
+   * dialog asks why before anything is recorded or printed.
+   */
   protected print(): void {
-    window.print();
+    const dispenseId = this.dispenseId();
+    const labels = this.printable();
+
+    if (!dispenseId || !labels.length) {
+      return;
+    }
+
+    this.recording.set(true);
+    this.printError.set(null);
+    this.labelTemplates.prints({ dispenseId }).subscribe({
+      next: (history: LabelPrintRecord[]) => {
+        this.recording.set(false);
+        const printed = new Set(history.map((r) => r.dispenseLineId));
+        const again = labels.filter((l) => printed.has(l.dispenseLineId));
+        this.reprintLines.set(again);
+
+        if (again.length) {
+          this.reprintReason.set(null);
+          this.reprintComment.set('');
+          this.reprintOpen.set(true);
+          return;
+        }
+
+        this.recordAndPrint();
+      },
+      error: (error: { message?: string }) => {
+        this.recording.set(false);
+        this.toastService.error(error?.message || this.translate.instant('labels.recordFailed'));
+      },
+    });
+  }
+
+  protected recordAndPrint(): void {
+    const dispenseId = this.dispenseId();
+    const labels = this.printable();
+
+    if (!dispenseId || !labels.length) {
+      return;
+    }
+
+    const again = new Set(this.reprintLines().map((l) => l.dispenseLineId));
+    this.recording.set(true);
+    this.printError.set(null);
+
+    forkJoin(
+      labels.map((label) =>
+        this.labelTemplates.recordPrint({
+          dispenseId,
+          dispenseLineId: label.dispenseLineId,
+          pharmacyLabelTemplateId: this.templateId(),
+          copies: 1,
+          isReprint: again.has(label.dispenseLineId),
+          reprintReasonItemId: again.has(label.dispenseLineId) ? (this.reprintReason()?.id ?? null) : null,
+          reprintComment: again.has(label.dispenseLineId) ? this.reprintComment().trim() || null : null,
+        }),
+      ),
+    ).subscribe({
+      next: () => {
+        this.recording.set(false);
+        this.reprintOpen.set(false);
+        window.print();
+      },
+      error: (error: { message?: string }) => {
+        // Nothing is printed unless it was recorded: a label off the record is the thing to prevent.
+        this.recording.set(false);
+        const message = error?.message || this.translate.instant('labels.recordFailed');
+        if (this.reprintOpen()) {
+          this.printError.set(message);
+        } else {
+          this.toastService.error(message);
+        }
+      },
+    });
   }
 
   /** The next order of the bulk print, with the rest still queued behind it. */

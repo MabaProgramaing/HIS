@@ -1271,7 +1271,13 @@
     "noTemplate": "No dispense label template is configured. Create one under Inventory › Barcodes & labels.",
     "loadError": "The labels could not be loaded.",
     "nextOrder": "Next order",
-    "pickByScan": "Pick by scan"
+    "pickByScan": "Pick by scan",
+    "reprintTitle": "Reprint labels",
+    "reprintExplain": "{{count}} of these labels were printed before, so this run is a reprint and is recorded as one.",
+    "reprintReason": "Why reprint",
+    "reprintComment": "Comment",
+    "reprintConfirm": "Record and print",
+    "recordFailed": "The print could not be recorded, so nothing was printed."
   },
   "parameters": {
     "title": "Patient parameters",
