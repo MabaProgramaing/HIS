@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
+import { AppShellLayoutComponent, AuthService, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -9,6 +9,7 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { TextareaModule } from 'primeng/textarea';
 import { MedicationAlternativeType } from '../formulary/formulary.models';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import {
@@ -48,6 +49,7 @@ const ALTERNATIVE_TYPES: MedicationAlternativeType[] = ['Generic', 'Brand', 'The
     SelectModule,
     TableModule,
     TagModule,
+    TextareaModule,
     TranslatePipe,
   ],
   template: `
@@ -206,6 +208,9 @@ const ALTERNATIVE_TYPES: MedicationAlternativeType[] = ['Generic', 'Brand', 'The
               <th>{{ 'substitution.ordered' | translate }}</th>
               <th>{{ 'substitution.proposed' | translate }}</th>
               <th>{{ 'common.status' | translate }}</th>
+              @if (canAcknowledge()) {
+                <th>{{ 'substitution.prescriberAnswer' | translate }}</th>
+              }
             </tr>
           </ng-template>
 
@@ -226,12 +231,46 @@ const ALTERNATIVE_TYPES: MedicationAlternativeType[] = ['Generic', 'Brand', 'The
                   <div class="substitution__meta">{{ item.decisionNote }}</div>
                 }
               </td>
+              @if (canAcknowledge()) {
+                <td>
+                  @if (item.status === 'Pending') {
+                    @if (isOwnRequest(item)) {
+                      <span class="substitution__meta">{{ 'substitution.ownRequest' | translate }}</span>
+                    } @else if (decliningId() === item.id) {
+                      <div class="substitution__decline">
+                        <textarea
+                          pTextarea
+                          rows="2"
+                          maxlength="1000"
+                          [attr.aria-label]="'substitution.declineReason' | translate"
+                          [placeholder]="'substitution.declineReason' | translate"
+                          [ngModel]="declineNote()"
+                          (ngModelChange)="declineNote.set($event)"
+                        ></textarea>
+                        <div class="substitution__decline-actions">
+                          <p-button size="small" [text]="true" [label]="'common.cancel' | translate" (onClick)="decliningId.set(null)" />
+                          <p-button
+                            size="small"
+                            severity="danger"
+                            [label]="'substitution.decline' | translate"
+                            [disabled]="!declineNote().trim() || deciding()"
+                            (onClick)="decide(item, false)"
+                          />
+                        </div>
+                      </div>
+                    } @else {
+                      <p-button size="small" icon="pi pi-check" [label]="'substitution.acknowledge' | translate" [disabled]="deciding()" (onClick)="decide(item, true)" />
+                      <p-button size="small" icon="pi pi-times" severity="danger" [text]="true" [label]="'substitution.decline' | translate" (onClick)="startDecline(item)" />
+                    }
+                  }
+                </td>
+              }
             </tr>
           </ng-template>
 
           <ng-template #emptymessage>
             <tr>
-              <td colspan="4">{{ 'substitution.noneWaiting' | translate }}</td>
+              <td [attr.colspan]="canAcknowledge() ? 5 : 4">{{ 'substitution.noneWaiting' | translate }}</td>
             </tr>
           </ng-template>
         </p-table>
@@ -245,6 +284,13 @@ export class SubstitutionPage {
   private readonly permissions = inject(PermissionService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly auth = inject(AuthService);
+
+  /** The prescriber's side (spec §40): who may answer a request -- never the pharmacist who asked it. */
+  protected readonly canAcknowledge = computed(() => this.permissions.hasPermission('pharmacy:substitution:acknowledge'));
+  protected readonly decliningId = signal<string | null>(null);
+  protected readonly declineNote = signal('');
+  protected readonly deciding = signal(false);
 
   protected readonly rules = signal<SubstitutionRule[]>([]);
   protected readonly acknowledgements = signal<SubstitutionAcknowledgement[]>([]);
@@ -331,6 +377,38 @@ export class SubstitutionPage {
         error: (err: { message?: string }) =>
           this.toastService.error(err?.message || this.translate.instant('substitution.saveFailed')),
       });
+  }
+
+  protected isOwnRequest(item: SubstitutionAcknowledgement): boolean {
+    return item.requestedByUserId === this.auth.currentUser()?.userId;
+  }
+
+  protected startDecline(item: SubstitutionAcknowledgement): void {
+    this.declineNote.set('');
+    this.decliningId.set(item.id);
+  }
+
+  /** Declining needs a reason (the server refuses one without); agreeing does not. */
+  protected decide(item: SubstitutionAcknowledgement, acknowledged: boolean): void {
+    const note = acknowledged ? null : this.declineNote().trim();
+
+    if (!acknowledged && !note) {
+      return;
+    }
+
+    this.deciding.set(true);
+    this.substitution.decide(item.id, acknowledged, note).subscribe({
+      next: () => {
+        this.deciding.set(false);
+        this.decliningId.set(null);
+        this.toastService.success(this.translate.instant(acknowledged ? 'substitution.acknowledged' : 'substitution.declined'));
+        this.load();
+      },
+      error: (err: { message?: string }) => {
+        this.deciding.set(false);
+        this.toastService.error(err?.message || this.translate.instant('substitution.saveFailed'));
+      },
+    });
   }
 
   protected withdraw(rule: SubstitutionRule): void {

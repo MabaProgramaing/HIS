@@ -37,6 +37,7 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Pharmacy · controlled-drug destruction chain | DONE (server-verified) | Collect → move to destruction store → destroy with a second witness, on Controlled Custody |
 | Pharmacy · authorization withdraw / return | VERIFIED | Requester withdraws own undecided request; a reviewer (not the requester) returns a submitted one for information; reason required |
 | Pharmacy · order handling (map medication, priority, location) | VERIFIED | Unmapped orders could never be verified; now mapped explicitly by a pharmacist |
+| Pharmacy · substitution acknowledgement | VERIFIED | Ask / agree / decline wired; the asker can never answer; dispense gate now reachable |
 | Pharmacy · order re-route | VERIFIED | From the order review; closed orders are never moved |
 | Pharmacy · routing rule create/edit | VERIFIED | Rules writable from the UI; a rule whose target cannot hold its class is refused |
 | Pharmacy · break-glass on the medication profile | VERIFIED | Patients with no pharmacy order were unopenable; now a coded + narrative reason opens a time-boxed, reviewed access |
@@ -48,6 +49,29 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · reassign a task | VERIFIED | Task detail: pick a colleague + mandatory reason; audited (`TaskReassigned`) and the new assignee is notified |
 | Workflow · templates, start instance by hand | NOT STARTED | See *Backlog* |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
+
+## 2026-10-05 (eighteenth pass) — work completed
+
+- **CI:** post-deploy CI 367 on bf9521df fully green (frontend, build, Domain, API, Inventory,
+  standing guards, migration drift). A whole-suite dispatch was started on main at ~05:00Z.
+- **Substitutions needing the prescriber's agreement could never be dispensed (broken flow).** The
+  server's dispense gate (HIS-097) stopped accepting a typed "approver" and looks for a
+  `SubstitutionAcknowledgement` the prescriber answered -- but the order review still offered only
+  the typed approver, and nothing in the UI could raise or answer an acknowledgement (`request` and
+  `decide` had no callers). So any substitution that required agreement was refused at dispense,
+  every time. The dispense form now shows, for the chosen alternative, whether the prescriber has
+  agreed, is still to answer, or declined (with their reason), and offers *Ask the prescriber*
+  (`pharmacy:substitution:request`; the question also lands on the prescriber's clarification
+  list). The substitution page's waiting list gains *Agree* / *Decline* (decline needs a reason) for
+  `pharmacy:substitution:acknowledge`.
+- **The pharmacist who asked could answer their own request (separation of duties).** Nothing
+  stopped one account holding both permissions from agreeing with itself, and the dispense gate
+  trusts that row. `DecideSubstitutionAcknowledgementCommand` now refuses it
+  (`Substitution.SelfAcknowledgement`); the pipeline test asserts it. The list DTO carries
+  `RequestedByUserId` so the UI shows "you asked -- the prescriber answers" instead of buttons.
+- Verified in Chromium end to end: verified order → substitute → alternative needing agreement →
+  asked (waiting) → asking admin offered no answer → a second user agreed → the order shows
+  "the prescriber agreed"; no errors. Unit tests for both pages; backend 30 tests in the area pass.
 
 ## 2026-10-05 (seventeenth pass) — work completed
 
@@ -395,7 +419,7 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 
 EMR: none of the audited API-only items remain (the New Visit `ngSubmit` note was assessed as no change needed).
 
-Pharmacy (service method or endpoint with no UI): authorization create / emergency override (raised from the order queue, not from this list); substitution acknowledgements and interchange; case-supply open/issue; label print logging;
+Pharmacy (service method or endpoint with no UI): authorization create / emergency override (raised from the order queue, not from this list); therapeutic interchange; case-supply open/issue; label print logging;
 cold-chain
 handoffs; replenishment recalculate; controlled-drug owner assignment, authorization grant and the
 CDS allergy clarification; clean-room work areas; compounding destroy

@@ -534,10 +534,8 @@
     "substitute": "Dispense an approved alternative instead",
     "alternativeMedication": "Alternative medication",
     "substitutionReason": "Substitution reason",
-    "substitutionApprover": "Prescriber who agreed",
-    "substitutionApprovalHint": "This alternative crosses to a different medication, so the prescriber has to agree before it can be dispensed.",
     "substitutionReasonRequired": "A substitution requires a coded reason.",
-    "substitutionApprovalRequired": "This substitution requires the prescriber's agreement.",
+    "substitutionApprovalRequired": "This substitution needs the prescriber's agreement. Ask them and dispense once they have agreed.",
     "manufacturer": "Manufacturer",
     "suggested": "Suggested",
     "chooseInstead": "Choose instead",
@@ -591,7 +589,14 @@
     "locationChangedToast": "Order routed to the location.",
     "handlingFailed": "The order could not be updated. Nothing was changed.",
     "rerouteByRules": "Re-route by the rules",
-    "reroutedToast": "The order was re-routed by the rules."
+    "reroutedToast": "The order was re-routed by the rules.",
+    "ackAgreed": "The prescriber agreed to this substitution.",
+    "ackWaiting": "Waiting for the prescriber to answer. Dispense once they have.",
+    "ackDeclined": "The prescriber declined this substitution",
+    "ackRequired": "This substitution needs the prescriber's agreement before it can be dispensed.",
+    "ackMayBeRequired": "The hospital's substitution rules may require the prescriber's agreement; the dispense will say so.",
+    "askPrescriber": "Ask the prescriber",
+    "askedPrescriberToast": "The prescriber was asked; the question is on their task list."
   },
   "fulfilment": {
     "title": "Fulfilment",
@@ -2763,7 +2768,14 @@
       "Pending": "Waiting",
       "Acknowledged": "Agreed",
       "Declined": "Declined"
-    }
+    },
+    "prescriberAnswer": "Prescriber's answer",
+    "acknowledge": "Agree",
+    "decline": "Decline",
+    "declineReason": "Why not (required)",
+    "ownRequest": "You asked — the prescriber answers",
+    "acknowledged": "The substitution was agreed.",
+    "declined": "The substitution was declined."
   },
   "credentials": {
     "title": "Who may dispense",

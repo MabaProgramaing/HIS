@@ -40,6 +40,7 @@ export interface SubstitutionAcknowledgement {
   requestedAt: string;
   decidedAt: string | null;
   decisionNote: string | null;
+  requestedByUserId: string;
 }
 
 export interface SaveSubstitutionRuleRequest {

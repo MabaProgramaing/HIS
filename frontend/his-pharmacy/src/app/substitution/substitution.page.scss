@@ -39,3 +39,20 @@
   flex-wrap: wrap;
   gap: var(--gl-space-2);
 }
+
+.substitution__decline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  min-width: 14rem;
+
+  textarea {
+    width: 100%;
+  }
+}
+
+.substitution__decline-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gl-space-1);
+}

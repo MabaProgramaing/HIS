@@ -64,6 +64,8 @@ import { QueueService } from './queue.service';
 import { MedicationConceptLookup } from '../medications/medication.models';
 import { MedicationService } from '../medications/medication.service';
 import { RoutingOutcome } from '../routing/routing.models';
+import { SubstitutionAcknowledgement } from '../substitution/substitution.models';
+import { SubstitutionService } from '../substitution/substitution.service';
 import { PharmacyRoutingService } from '../routing/routing.service';
 import { ageInDays, freshnessTone } from './patient-parameters';
 import { isReversalReasonValid } from './dispense-reversal';
@@ -857,24 +859,43 @@ interface IssueRow {
                     [selected]="substitutionReason()"
                     (selectedChange)="substitutionReason.set($event)"
                   />
-                  @if (selectedAlternative()?.requiresPrescriberApproval) {
-                    <label class="review__field" for="dispense-approver">
-                      {{ 'review.substitutionApprover' | translate }} <span aria-hidden="true">*</span>
-                      <p-autocomplete
-                        inputId="dispense-approver"
-                        [ngModel]="approver()"
-                        [ngModelOptions]="{ standalone: true }"
-                        (ngModelChange)="onApproverChange($event)"
-                        [suggestions]="witnessSuggestions()"
-                        (completeMethod)="searchWitnesses($event)"
-                        [forceSelection]="true"
-                        [delay]="250"
-                        [showClear]="true"
-                        optionLabel="name"
-                        fluid
-                      />
-                    </label>
-                    <p class="review__hint">{{ 'review.substitutionApprovalHint' | translate }}</p>
+                  @if (selectedAlternative(); as alternative) {
+                    <!-- The prescriber's agreement is a row they answered (spec §40; HIS-097), not a name
+                         typed here: the dispense gate looks for that row. -->
+                    <div class="review__acknowledgement">
+                      @switch (acknowledgementFor(alternative.alternativeConceptId)?.status) {
+                        @case ('Acknowledged') {
+                          <p-message severity="success" [closable]="false">{{ 'review.ackAgreed' | translate }}</p-message>
+                        }
+                        @case ('Pending') {
+                          <p-message severity="warn" [closable]="false">{{ 'review.ackWaiting' | translate }}</p-message>
+                        }
+                        @case ('Declined') {
+                          <p-message severity="error" [closable]="false">
+                            {{ 'review.ackDeclined' | translate }}
+                            @if (acknowledgementFor(alternative.alternativeConceptId)?.decisionNote; as note) {
+                              — {{ note }}
+                            }
+                          </p-message>
+                        }
+                        @default {
+                          <p class="review__hint">
+                            {{ (alternative.requiresPrescriberApproval ? 'review.ackRequired' : 'review.ackMayBeRequired') | translate }}
+                          </p>
+                          @if (canRequestAcknowledgement()) {
+                            <p-button
+                              icon="pi pi-send"
+                              severity="secondary"
+                              [outlined]="true"
+                              [label]="'review.askPrescriber' | translate"
+                              [loading]="requestingAcknowledgement()"
+                              [disabled]="requestingAcknowledgement()"
+                              (onClick)="requestAcknowledgement(alternative.alternativeConceptId)"
+                            />
+                          }
+                        }
+                      }
+                    </div>
                   }
                 }
 
@@ -1557,7 +1578,11 @@ export class OrderReviewPage {
   protected readonly substituting = signal(false);
   protected readonly selectedAlternativeConceptId = signal<string | null>(null);
   protected readonly substitutionReason = signal<PharmacyLookupItem | null>(null);
-  protected readonly approver = signal<PharmacyStaffMember | null>(null);
+  /** This order's substitution questions to the prescriber, newest first (spec §40; HIS-097). */
+  protected readonly acknowledgements = signal<SubstitutionAcknowledgement[]>([]);
+  protected readonly requestingAcknowledgement = signal(false);
+  private readonly substitutionService = inject(SubstitutionService);
+  protected readonly canRequestAcknowledgement = computed(() => this.permissionService.hasPermission('pharmacy:substitution:request'));
 
   /** The governance row behind the chosen alternative -- it decides whether the prescriber must agree. */
   protected readonly selectedAlternative = computed(() =>
@@ -2282,7 +2307,6 @@ export class OrderReviewPage {
     this.selectedProductId.set(null);
     this.selectedLotId.set(null);
     this.substitutionReason.set(null);
-    this.approver.set(null);
     this.selectedAlternativeConceptId.set(null);
 
     if (!substituting) {
@@ -2299,8 +2323,31 @@ export class OrderReviewPage {
     this.loadProductsFor(conceptId);
   }
 
-  protected onApproverChange(value: PharmacyStaffMember | string | null): void {
-    this.approver.set(typeof value === 'string' ? null : value);
+  /** The newest question about swapping to this medicine on this order, if one was asked. */
+  protected acknowledgementFor(conceptId: string): SubstitutionAcknowledgement | null {
+    return this.acknowledgements().find((a) => a.proposedConceptId === conceptId) ?? null;
+  }
+
+  protected requestAcknowledgement(conceptId: string): void {
+    this.requestingAcknowledgement.set(true);
+    this.substitutionService.request(this.orderId, conceptId, this.substitutionReason()?.id ?? null).subscribe({
+      next: () => {
+        this.requestingAcknowledgement.set(false);
+        this.toastService.success(this.translate.instant('review.askedPrescriberToast'));
+        this.loadAcknowledgements();
+      },
+      error: (error: unknown) => {
+        this.requestingAcknowledgement.set(false);
+        this.toastService.error((error as { message?: string })?.message || this.translate.instant('review.handlingFailed'));
+      },
+    });
+  }
+
+  private loadAcknowledgements(): void {
+    this.substitutionService.acknowledgements(this.orderId, false).subscribe({
+      next: (rows) => this.acknowledgements.set([...rows].sort((a, b) => b.requestedAt.localeCompare(a.requestedAt))),
+      error: () => this.acknowledgements.set([]),
+    });
   }
 
   private loadProductsFor(medicationConceptId: string | null): void {
@@ -2333,7 +2380,8 @@ export class OrderReviewPage {
         return;
       }
 
-      if (this.selectedAlternative()?.requiresPrescriberApproval && !this.approver()) {
+      const alternative = this.selectedAlternative();
+      if (alternative?.requiresPrescriberApproval && this.acknowledgementFor(alternative.alternativeConceptId)?.status !== 'Acknowledged') {
         this.dispenseError.set(this.translate.instant('review.substitutionApprovalRequired'));
         return;
       }
@@ -2355,7 +2403,7 @@ export class OrderReviewPage {
               lotOverrideReasonItemId: this.lotOverride()?.lotId === this.selectedLotId() ? (this.lotOverride()?.reason.id ?? null) : null,
               lotOverrideComment: this.lotOverride()?.lotId === this.selectedLotId() ? (this.lotOverride()?.comment || null) : null,
               substitutionReasonItemId: this.substituting() ? (this.substitutionReason()?.id ?? null) : null,
-              substitutionApprovedByUserId: this.substituting() ? (this.approver()?.id ?? null) : null,
+              substitutionApprovedByUserId: null,
             },
           ],
           checkedByUserId: this.checker()?.id ?? null,
@@ -2382,7 +2430,6 @@ export class OrderReviewPage {
           this.substituting.set(false);
           this.selectedAlternativeConceptId.set(null);
           this.substitutionReason.set(null);
-          this.approver.set(null);
           this.load();
         },
         error: (error: { message?: string }) => {
@@ -2420,6 +2467,7 @@ export class OrderReviewPage {
         this.order.set(order);
 
         if (order.medicationConceptId) {
+          this.loadAcknowledgements();
           this.formularyService.listAlternatives(order.medicationConceptId).subscribe({
             next: (rows) => this.alternatives.set(rows.filter((a) => a.isActive)),
             error: () => this.alternatives.set([]),

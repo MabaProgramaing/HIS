@@ -534,10 +534,8 @@
     "substitute": "صرف بديل معتمد بدلاً منه",
     "alternativeMedication": "الدواء البديل",
     "substitutionReason": "سبب الاستبدال",
-    "substitutionApprover": "الطبيب الموافق",
-    "substitutionApprovalHint": "هذا البديل ينتقل إلى دواء مختلف، لذا يجب موافقة الطبيب قبل صرفه.",
     "substitutionReasonRequired": "الاستبدال يتطلب سبباً مُرمّزاً.",
-    "substitutionApprovalRequired": "هذا الاستبدال يتطلب موافقة الطبيب.",
+    "substitutionApprovalRequired": "يحتاج هذا الاستبدال موافقة الطبيب الواصف. اسأله واصرف بعد موافقته.",
     "manufacturer": "الشركة المصنّعة",
     "suggested": "مقترح",
     "chooseInstead": "اختيار بدلاً منه",
@@ -591,7 +589,14 @@
     "locationChangedToast": "تم توجيه الطلب إلى الموقع.",
     "handlingFailed": "تعذّر تحديث الطلب. لم يتغير شيء.",
     "rerouteByRules": "إعادة التوجيه حسب القواعد",
-    "reroutedToast": "أُعيد توجيه الطلب حسب القواعد."
+    "reroutedToast": "أُعيد توجيه الطلب حسب القواعد.",
+    "ackAgreed": "وافق الطبيب الواصف على هذا الاستبدال.",
+    "ackWaiting": "بانتظار رد الطبيب الواصف. اصرف بعد أن يرد.",
+    "ackDeclined": "رفض الطبيب الواصف هذا الاستبدال",
+    "ackRequired": "يحتاج هذا الاستبدال موافقة الطبيب الواصف قبل الصرف.",
+    "ackMayBeRequired": "قد تتطلب قواعد الاستبدال في المستشفى موافقة الطبيب الواصف؛ سيوضح الصرف ذلك.",
+    "askPrescriber": "اسأل الطبيب الواصف",
+    "askedPrescriberToast": "تم سؤال الطبيب الواصف؛ السؤال في قائمة مهامه."
   },
   "fulfilment": {
     "title": "الإنجاز",
@@ -2763,7 +2768,14 @@
       "Pending": "بانتظار الرد",
       "Acknowledged": "وافق",
       "Declined": "رفض"
-    }
+    },
+    "prescriberAnswer": "رد الطبيب الواصف",
+    "acknowledge": "موافقة",
+    "decline": "رفض",
+    "declineReason": "سبب الرفض (مطلوب)",
+    "ownRequest": "أنت من سأل — الطبيب الواصف يجيب",
+    "acknowledged": "تمت الموافقة على الاستبدال.",
+    "declined": "تم رفض الاستبدال."
   },
   "credentials": {
     "title": "من يحق له الصرف",
