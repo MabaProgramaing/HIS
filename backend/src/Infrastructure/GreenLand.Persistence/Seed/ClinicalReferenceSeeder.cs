@@ -151,6 +151,15 @@ public static class ClinicalReferenceSeeder
                 ("ENTERED-IN-ERROR", "Entered in error", "أدخل بالخطأ"),
                 ("OTHER", "Other", "أخرى"),
             }),
+            ("reason-charge-void", "Charge Void Reasons", "أسباب إلغاء الرسوم", new (string, string, string?)[]
+            {
+                ("ENTERED-IN-ERROR", "Entered in error", "أدخل بالخطأ"),
+                ("DUPLICATE", "Duplicate charge", "رسوم مكررة"),
+                ("NOT-PERFORMED", "Service not performed", "لم تُقدَّم الخدمة"),
+                ("WAIVED", "Waived (exempt / charity)", "إعفاء"),
+                ("PRICE-CORRECTION", "Price correction", "تصحيح السعر"),
+                ("OTHER", "Other", "أخرى"),
+            }),
             ("clinic-room", "Clinic Rooms", "غرف العيادات", new (string, string, string?)[]
             {
                 ("ROOM-1", "Clinic room 1", "عيادة 1"), ("ROOM-2", "Clinic room 2", "عيادة 2"),

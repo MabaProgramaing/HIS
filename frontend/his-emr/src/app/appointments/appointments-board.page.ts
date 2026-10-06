@@ -223,6 +223,17 @@ import {
                         <i class="pi" [class.pi-bell]="last.status === 'Sent'" [class.pi-bell-slash]="last.status !== 'Sent'" aria-hidden="true"></i>
                       </span>
                     }
+                    @if (appointment.billingStatus; as billing) {
+                      <a
+                        class="appt-bill"
+                        [class]="'appt-bill appt-bill--' + billing"
+                        [routerLink]="['/patients', appointment.patientId]"
+                        [queryParams]="{ tab: 'billing' }"
+                        [attr.title]="'emr.s.openBilling' | translate"
+                      >
+                        <i class="pi pi-wallet" aria-hidden="true"></i>{{ 'emr.s.billingStatus' + billing | translate }}
+                      </a>
+                    }
                     @if (appointment.queueNumber) {
                       <span class="appt-row__queue" [attr.title]="'emr.s.queueNumber' | translate">#{{ appointment.queueNumber }}</span>
                     }

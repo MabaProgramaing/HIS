@@ -25,6 +25,9 @@ public sealed class Customer : AuditableEntity
 
     public bool IsActive { get; private set; } = true;
 
+    /// <summary>The EMR patient this account bills, when the customer is a patient (one account per patient).</summary>
+    public Guid? PatientId { get; private set; }
+
     /// <summary>The currency this customer is invoiced in by default (spec §44 Customer Currency); null means the base
     /// currency. Only a default: sales invoices may still be drafted in another currency.</summary>
     public string? CurrencyCode { get; private set; }
@@ -58,6 +61,17 @@ public sealed class Customer : AuditableEntity
             CreditLimit = creditLimit,
             PaymentTermsDays = paymentTermsDays
         };
+    }
+
+    /// <summary>The patient's own billing account, opened the first time they are invoiced.</summary>
+    public static Customer ForPatient(Guid patientId, string mrn, string name, string? email)
+    {
+        if (patientId == Guid.Empty)
+            throw new ArgumentException("A patient is required.", nameof(patientId));
+
+        var customer = Create($"PT-{mrn}", name, email, creditLimit: 0, paymentTermsDays: 0);
+        customer.PatientId = patientId;
+        return customer;
     }
 
     /// <summary>Moves the customer into a group, or out of any with null. Only affects invoices drafted

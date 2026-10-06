@@ -76,6 +76,7 @@ import { DevicesTabComponent } from './tabs/devices-tab.component';
 import { ConsentsTabComponent } from './tabs/consents-tab.component';
 import { FollowUpsTabComponent } from './tabs/follow-ups-tab.component';
 import { AppointmentsTabComponent } from './tabs/appointments-tab.component';
+import { BillingTabComponent } from './tabs/billing-tab.component';
 import { HandoversTabComponent } from './tabs/handovers-tab.component';
 import { DischargeTabComponent } from './tabs/discharge-tab.component';
 import { TriageTabComponent } from './tabs/triage-tab.component';
@@ -137,6 +138,7 @@ import { EmrEnumPipe } from '../shared/enum-label';
     CorrectionsTabComponent,
     FollowUpsTabComponent,
     AppointmentsTabComponent,
+    BillingTabComponent,
     HandoversTabComponent,
     DischargeTabComponent,
     TriageTabComponent,
@@ -499,6 +501,9 @@ import { EmrEnumPipe } from '../shared/enum-label';
               }
               @case ('appointments') {
                 <his-emr-appointments-tab [patientId]="id" />
+              }
+              @case ('billing') {
+                <his-emr-billing-tab [patientId]="id" />
               }
               @case ('handovers') {
                 <his-emr-handovers-tab [patientId]="id" />

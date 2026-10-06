@@ -170,6 +170,12 @@ export class EmrNavComponent {
       permission: 'emr:clinic-schedules:manage',
     },
     {
+      label: 'Service Prices',
+      icon: 'pi-tags',
+      routerLink: '/service-prices',
+      permission: 'billing:services:manage',
+    },
+    {
       label: 'Appointment Reminders',
       icon: 'pi-bell',
       routerLink: '/appointment-reminders',

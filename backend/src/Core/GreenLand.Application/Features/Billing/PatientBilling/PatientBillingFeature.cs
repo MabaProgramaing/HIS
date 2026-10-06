@@ -1,0 +1,675 @@
+using FluentValidation;
+using GreenLand.Application.Common.Interfaces;
+using GreenLand.Application.Common.Messaging;
+using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.CustomerPayments.Commands.RecordCustomerPayment;
+using GreenLand.Application.Features.Billing.SalesInvoices.Commands.CreateSalesInvoice;
+using GreenLand.Application.Features.Billing.SalesInvoices.Commands.PostSalesInvoice;
+using GreenLand.Application.Features.Emr.ClinicalReference;
+using GreenLand.Domain.Entities.Billing;
+using GreenLand.Domain.Entities.Emr;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLand.Application.Features.Billing.PatientBilling;
+
+public static class PatientBillingPermissions
+{
+    public const string ManageServices = "billing:services:manage";
+
+    public const string Read = "billing:patient-charges:read";
+
+    public const string Write = "billing:patient-charges:write";
+}
+
+// --- DTOs -----------------------------------------------------------------------------------------
+
+public sealed record BillableServiceDto(
+    Guid Id, string Code, string NameEn, string? NameAr, string Category, decimal Price,
+    Guid? DepartmentItemId, string? Department, Guid? RevenueAccountId, bool IsActive);
+
+public sealed record PatientChargeDto(
+    Guid Id, Guid BillableServiceId, string ServiceCode, string Description, string? DescriptionAr, string Category,
+    decimal Quantity, decimal UnitPrice, decimal Amount, string Status, Guid? EncounterId, Guid? AppointmentId,
+    DateTimeOffset ChargedAt, Guid? SalesInvoiceId, string? InvoiceNumber, string? VoidReason, bool Automatic);
+
+public sealed record PatientInvoiceDto(
+    Guid Id, string Number, DateOnly InvoiceDate, string Status, decimal Amount, decimal AmountPaid, decimal Balance, string? CurrencyCode);
+
+public sealed record CashAccountDto(Guid Id, string Code, string Name);
+
+/// <summary>Everything the chart's Billing tab shows, plus whether billing is set up enough to invoice today.</summary>
+public sealed record PatientBillingDto(
+    Guid PatientId,
+    Guid? CustomerId,
+    IReadOnlyList<PatientChargeDto> Charges,
+    IReadOnlyList<PatientInvoiceDto> Invoices,
+    decimal PendingAmount,
+    decimal OutstandingBalance,
+    bool HasOpenFiscalPeriod,
+    IReadOnlyList<CashAccountDto> CashAccounts);
+
+public sealed record PatientInvoiceResultDto(Guid InvoiceId, string Number, decimal Amount, bool Posted, string? NotPostedReason);
+
+// --- requests -------------------------------------------------------------------------------------
+
+public sealed record ListBillableServicesQuery(string? Search = null, BillableServiceCategory? Category = null, bool IncludeInactive = false)
+    : IQuery<Result<IReadOnlyList<BillableServiceDto>>>, IRequirePermission
+{
+    public string PermissionCode => PatientBillingPermissions.Read;
+}
+
+public sealed record CreateBillableServiceCommand(
+    string Code, string NameEn, string? NameAr, BillableServiceCategory Category, decimal Price,
+    Guid? DepartmentItemId = null, Guid? RevenueAccountId = null) : ICommand<Result<Guid>>, IRequirePermission, IBillableServiceFields
+{
+    public string PermissionCode => PatientBillingPermissions.ManageServices;
+}
+
+public sealed record UpdateBillableServiceCommand(
+    Guid Id, string NameEn, string? NameAr, BillableServiceCategory Category, decimal Price,
+    Guid? DepartmentItemId = null, Guid? RevenueAccountId = null) : ICommand<Result>, IRequirePermission, IBillableServiceFields
+{
+    public string PermissionCode => PatientBillingPermissions.ManageServices;
+}
+
+public sealed record SetBillableServiceActiveCommand(Guid Id, bool IsActive) : ICommand<Result>, IRequirePermission
+{
+    public string PermissionCode => PatientBillingPermissions.ManageServices;
+}
+
+public sealed record GetPatientBillingQuery(Guid PatientId) : IQuery<Result<PatientBillingDto>>, IRequirePermission
+{
+    public string PermissionCode => PatientBillingPermissions.Read;
+}
+
+/// <summary>A charge added by hand (a procedure, a dressing) -- optionally against one of the patient's visits.</summary>
+public sealed record AddPatientChargeCommand(Guid PatientId, Guid BillableServiceId, decimal Quantity = 1, Guid? EncounterId = null)
+    : ICommand<Result<Guid>>, IRequirePermission
+{
+    public string PermissionCode => PatientBillingPermissions.Write;
+}
+
+public sealed record VoidPatientChargeCommand(Guid Id, Guid ReasonItemId) : ICommand<Result>, IRequirePermission
+{
+    public string PermissionCode => PatientBillingPermissions.Write;
+}
+
+/// <summary>
+/// Puts pending charges on one sales invoice for the patient (opening their billing account the first time),
+/// then posts it when <paramref name="Post"/> is set and the user may post. The invoice is an ordinary
+/// sales invoice: accounts, numbering, discounts and posting all follow the billing module's own rules.
+/// </summary>
+public sealed record InvoicePatientChargesCommand(Guid PatientId, IReadOnlyList<Guid> ChargeIds, bool Post = true)
+    : ICommand<Result<PatientInvoiceResultDto>>, IRequirePermission
+{
+    public string PermissionCode => PatientBillingPermissions.Write;
+}
+
+/// <summary>Cash (or card) taken at the desk against one of the patient's posted invoices.</summary>
+public sealed record RecordPatientPaymentCommand(Guid PatientId, Guid SalesInvoiceId, decimal Amount, Guid CashAccountId, string? Reference = null)
+    : ICommand<Result<Guid>>, IRequirePermission
+{
+    public string PermissionCode => PatientBillingPermissions.Write;
+}
+
+public interface IBillableServiceFields
+{
+    string NameEn { get; }
+
+    string? NameAr { get; }
+
+    BillableServiceCategory Category { get; }
+
+    decimal Price { get; }
+
+    Guid? DepartmentItemId { get; }
+}
+
+public sealed class BillableServiceFieldsValidator : AbstractValidator<IBillableServiceFields>
+{
+    public BillableServiceFieldsValidator()
+    {
+        RuleFor(x => x.NameEn).NotEmpty().MaximumLength(BillableService.MaxNameLength);
+        RuleFor(x => x.NameAr).MaximumLength(BillableService.MaxNameLength);
+        RuleFor(x => x.Category).IsInEnum();
+        RuleFor(x => x.Price).GreaterThanOrEqualTo(0).PrecisionScale(18, 2, true);
+        RuleFor(x => x.DepartmentItemId).Null()
+            .When(x => x.Category != BillableServiceCategory.Consultation)
+            .WithMessage("Only a consultation fee is tied to a department.");
+    }
+}
+
+public sealed class CreateBillableServiceCommandValidator : AbstractValidator<CreateBillableServiceCommand>
+{
+    public CreateBillableServiceCommandValidator()
+    {
+        RuleFor(x => x.Code).NotEmpty().MaximumLength(BillableService.MaxCodeLength).Matches("^[A-Za-z0-9._-]+$")
+            .WithMessage("Use letters, digits, '.', '_' or '-' only.");
+        Include(new BillableServiceFieldsValidator());
+    }
+}
+
+public sealed class UpdateBillableServiceCommandValidator : AbstractValidator<UpdateBillableServiceCommand>
+{
+    public UpdateBillableServiceCommandValidator()
+    {
+        RuleFor(x => x.Id).NotEmpty();
+        Include(new BillableServiceFieldsValidator());
+    }
+}
+
+public sealed class AddPatientChargeCommandValidator : AbstractValidator<AddPatientChargeCommand>
+{
+    public AddPatientChargeCommandValidator()
+    {
+        RuleFor(x => x.PatientId).NotEmpty();
+        RuleFor(x => x.BillableServiceId).NotEmpty();
+        RuleFor(x => x.Quantity).GreaterThan(0).LessThanOrEqualTo(1000);
+    }
+}
+
+public sealed class InvoicePatientChargesCommandValidator : AbstractValidator<InvoicePatientChargesCommand>
+{
+    public InvoicePatientChargesCommandValidator()
+    {
+        RuleFor(x => x.PatientId).NotEmpty();
+        RuleFor(x => x.ChargeIds).NotEmpty().Must(ids => ids.Distinct().Count() == ids.Count).WithMessage("A charge is listed twice.");
+    }
+}
+
+public sealed class RecordPatientPaymentCommandValidator : AbstractValidator<RecordPatientPaymentCommand>
+{
+    public RecordPatientPaymentCommandValidator()
+    {
+        RuleFor(x => x.PatientId).NotEmpty();
+        RuleFor(x => x.SalesInvoiceId).NotEmpty();
+        RuleFor(x => x.CashAccountId).NotEmpty();
+        RuleFor(x => x.Amount).GreaterThan(0).PrecisionScale(18, 2, true);
+        RuleFor(x => x.Reference).MaximumLength(100);
+    }
+}
+
+// --- shared rules ---------------------------------------------------------------------------------
+
+/// <summary>Charges captured where care happens, called from the clinical side in the same transaction.</summary>
+public static class VisitCharges
+{
+    public static string ConsultationKey(Guid encounterId) => $"visit-consultation:{encounterId}";
+
+    /// <summary>
+    /// The consultation fee for a visit just opened: the department's active consultation service, if the
+    /// hospital has priced one. Added to the caller's unit of work, so the visit and its charge are saved
+    /// together or not at all; a department without a fee simply has nothing to charge.
+    /// </summary>
+    public static async Task CaptureConsultationAsync(
+        IApplicationDbContext dbContext, IUnitOfWork unitOfWork, Encounter encounter, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (encounter.DepartmentItemId is not { } departmentItemId)
+            return;
+
+        var service = await dbContext.BillableServices.AsNoTracking()
+            .FirstOrDefaultAsync(s => s.DepartmentItemId == departmentItemId && s.IsActive
+                && s.Category == BillableServiceCategory.Consultation, cancellationToken);
+
+        if (service is null)
+            return;
+
+        await unitOfWork.Repository<PatientCharge>().AddAsync(
+            PatientCharge.Capture(encounter.PatientId, service, 1, now, encounter.Id, sourceKey: ConsultationKey(encounter.Id)),
+            cancellationToken);
+    }
+
+    /// <summary>A visit opened for an appointment: its charges carry the appointment too.</summary>
+    public static async Task LinkAppointmentAsync(
+        IApplicationDbContext dbContext, IUnitOfWork unitOfWork, Guid encounterId, Guid appointmentId, CancellationToken cancellationToken)
+    {
+        var charges = await dbContext.PatientCharges
+            .Where(c => c.EncounterId == encounterId && c.AppointmentId == null)
+            .ToListAsync(cancellationToken);
+
+        foreach (var charge in charges)
+        {
+            charge.LinkAppointment(appointmentId);
+            unitOfWork.Repository<PatientCharge>().Update(charge);
+        }
+    }
+
+    /// <summary>An invoice was cancelled or voided: the charges on it are owed again and can be re-invoiced.</summary>
+    public static async Task HandBackAsync(
+        IApplicationDbContext dbContext, IUnitOfWork unitOfWork, Guid salesInvoiceId, CancellationToken cancellationToken)
+    {
+        var charges = await dbContext.PatientCharges.Where(c => c.SalesInvoiceId == salesInvoiceId).ToListAsync(cancellationToken);
+
+        foreach (var charge in charges)
+        {
+            charge.ReleaseFromInvoice();
+            unitOfWork.Repository<PatientCharge>().Update(charge);
+        }
+    }
+
+    /// <summary>The open fiscal period a document dated <paramref name="date"/> falls into, if any.</summary>
+    public static Task<FiscalPeriod?> OpenPeriodAsync(IApplicationDbContext dbContext, DateOnly date, CancellationToken cancellationToken) =>
+        dbContext.FiscalPeriods.AsNoTracking()
+            .Where(p => p.Status == FiscalPeriodStatus.Open && p.StartDate <= date && p.EndDate >= date)
+            .OrderBy(p => p.StartDate)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public static readonly Error NoOpenPeriod = Error.Validation(
+        "PatientBilling.NoOpenFiscalPeriod",
+        "There is no open fiscal period for today. Open one in Billing → Fiscal years before invoicing.");
+}
+
+public static class PatientInvoices
+{
+    /// <summary>Posted and not yet settled: what a payment can be taken against and what counts as owed.</summary>
+    public static bool IsPayable(SalesInvoiceStatus status) =>
+        status is SalesInvoiceStatus.Posted or SalesInvoiceStatus.PartiallyPaid;
+}
+
+// --- handlers: price list -------------------------------------------------------------------------
+
+public sealed class ListBillableServicesQueryHandler(IApplicationDbContext dbContext)
+    : IRequestHandler<ListBillableServicesQuery, Result<IReadOnlyList<BillableServiceDto>>>
+{
+    public async Task<Result<IReadOnlyList<BillableServiceDto>>> Handle(ListBillableServicesQuery request, CancellationToken cancellationToken)
+    {
+        var services = dbContext.BillableServices.AsNoTracking();
+
+        if (!request.IncludeInactive)
+            services = services.Where(s => s.IsActive);
+
+        if (request.Category is { } category)
+            services = services.Where(s => s.Category == category);
+
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var term = request.Search.Trim().ToLower();
+            services = services.Where(s => s.Code.ToLower().Contains(term) || s.NameEn.ToLower().Contains(term)
+                || (s.NameAr != null && s.NameAr.Contains(term)));
+        }
+
+        var rows = await services
+            .GroupJoin(dbContext.ClinicalCatalogItems.AsNoTracking(), s => s.DepartmentItemId, d => d.Id, (s, d) => new { s, d })
+            .SelectMany(x => x.d.DefaultIfEmpty(), (x, d) => new { x.s, Department = d == null ? null : d.NameEn })
+            .OrderBy(x => x.s.Category).ThenBy(x => x.s.Code)
+            .ToListAsync(cancellationToken);
+
+        return Result.Success<IReadOnlyList<BillableServiceDto>>(
+        [
+            .. rows.Select(r => new BillableServiceDto(
+                r.s.Id, r.s.Code, r.s.NameEn, r.s.NameAr, r.s.Category.ToString(), r.s.Price,
+                r.s.DepartmentItemId, r.Department, r.s.RevenueAccountId, r.s.IsActive)),
+        ]);
+    }
+}
+
+internal static class BillableServiceRules
+{
+    public static async Task<Error?> CheckReferencesAsync(
+        IApplicationDbContext dbContext, Guid? departmentItemId, Guid? revenueAccountId, CancellationToken cancellationToken)
+    {
+        if (departmentItemId is { } departmentId)
+        {
+            var department = await ClinicalReferenceResolver.ResolveCatalogItemNameAsync(dbContext, departmentId, "department", cancellationToken);
+            if (department.IsFailure)
+                return department.FirstError;
+        }
+
+        if (revenueAccountId is { } accountId
+            && !await dbContext.Accounts.AsNoTracking().AnyAsync(a => a.Id == accountId && a.IsActive && a.IsPostingAccount, cancellationToken))
+            return Error.Validation("BillableService.InvalidRevenueAccount", "The revenue account must be an active posting account.");
+
+        return null;
+    }
+
+    public static readonly Error Duplicate = Error.Conflict(
+        "BillableService.Duplicate",
+        "Another service already uses this code, or this department already has an active consultation fee.");
+}
+
+public sealed class CreateBillableServiceCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
+    : IRequestHandler<CreateBillableServiceCommand, Result<Guid>>
+{
+    public async Task<Result<Guid>> Handle(CreateBillableServiceCommand request, CancellationToken cancellationToken)
+    {
+        if (await BillableServiceRules.CheckReferencesAsync(dbContext, request.DepartmentItemId, request.RevenueAccountId, cancellationToken) is { } error)
+            return Result.Failure<Guid>(error);
+
+        var service = BillableService.Create(
+            request.Code, request.NameEn, request.NameAr, request.Category, request.Price, request.DepartmentItemId, request.RevenueAccountId);
+
+        await unitOfWork.Repository<BillableService>().AddAsync(service, cancellationToken);
+
+        try
+        {
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (UniqueConstraintViolationException)
+        {
+            return Result.Failure<Guid>(BillableServiceRules.Duplicate);
+        }
+
+        return Result.Success(service.Id);
+    }
+}
+
+public sealed class UpdateBillableServiceCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
+    : IRequestHandler<UpdateBillableServiceCommand, Result>
+{
+    public async Task<Result> Handle(UpdateBillableServiceCommand request, CancellationToken cancellationToken)
+    {
+        var repository = unitOfWork.Repository<BillableService>();
+        var service = await repository.GetByIdAsync(request.Id, cancellationToken);
+
+        if (service is null)
+            return Result.Failure(Error.NotFound("BillableService.NotFound", $"Service '{request.Id}' was not found."));
+
+        if (await BillableServiceRules.CheckReferencesAsync(dbContext, request.DepartmentItemId, request.RevenueAccountId, cancellationToken) is { } error)
+            return Result.Failure(error);
+
+        // Charges already captured keep the price they were captured at.
+        service.Update(request.NameEn, request.NameAr, request.Category, request.Price, request.DepartmentItemId, request.RevenueAccountId);
+        repository.Update(service);
+
+        try
+        {
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (UniqueConstraintViolationException)
+        {
+            return Result.Failure(BillableServiceRules.Duplicate);
+        }
+
+        return Result.Success();
+    }
+}
+
+public sealed class SetBillableServiceActiveCommandHandler(IUnitOfWork unitOfWork)
+    : IRequestHandler<SetBillableServiceActiveCommand, Result>
+{
+    public async Task<Result> Handle(SetBillableServiceActiveCommand request, CancellationToken cancellationToken)
+    {
+        var repository = unitOfWork.Repository<BillableService>();
+        var service = await repository.GetByIdAsync(request.Id, cancellationToken);
+
+        if (service is null)
+            return Result.Failure(Error.NotFound("BillableService.NotFound", $"Service '{request.Id}' was not found."));
+
+        if (request.IsActive)
+            service.Activate();
+        else
+            service.Deactivate();
+
+        repository.Update(service);
+
+        try
+        {
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (UniqueConstraintViolationException)
+        {
+            return Result.Failure(BillableServiceRules.Duplicate);
+        }
+
+        return Result.Success();
+    }
+}
+
+// --- handlers: the patient's account --------------------------------------------------------------
+
+public sealed class GetPatientBillingQueryHandler(IApplicationDbContext dbContext, IDateTimeProvider clock)
+    : IRequestHandler<GetPatientBillingQuery, Result<PatientBillingDto>>
+{
+    public async Task<Result<PatientBillingDto>> Handle(GetPatientBillingQuery request, CancellationToken cancellationToken)
+    {
+        if (!await dbContext.Patients.AsNoTracking().AnyAsync(p => p.Id == request.PatientId, cancellationToken))
+            return Result.Failure<PatientBillingDto>(Error.NotFound("Patient.NotFound", "The patient was not found."));
+
+        var charges = await dbContext.PatientCharges.AsNoTracking()
+            .Where(c => c.PatientId == request.PatientId)
+            .Join(dbContext.BillableServices.AsNoTracking(), c => c.BillableServiceId, s => s.Id, (c, s) => new { Charge = c, s.Code, s.NameAr })
+            .GroupJoin(dbContext.SalesInvoices.AsNoTracking(), x => x.Charge.SalesInvoiceId, i => i.Id, (x, i) => new { x, i })
+            .SelectMany(x => x.i.DefaultIfEmpty(), (x, i) => new { x.x.Charge, x.x.Code, x.x.NameAr, InvoiceNumber = i == null ? null : i.Number })
+            .ToListAsync(cancellationToken);
+
+        var customerId = await dbContext.Customers.AsNoTracking()
+            .Where(c => c.PatientId == request.PatientId)
+            .Select(c => (Guid?)c.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var invoices = customerId is { } id
+            ? await dbContext.SalesInvoices.AsNoTracking()
+                .Where(i => i.CustomerId == id)
+                .ToListAsync(cancellationToken)
+            : [];
+
+        var today = Emr.Appointments.ClinicClock.LocalDate(clock.UtcNow);
+        var hasOpenPeriod = await VisitCharges.OpenPeriodAsync(dbContext, today, cancellationToken) is not null;
+
+        var cashAccounts = await dbContext.Accounts.AsNoTracking()
+            .Where(a => a.IsCashAccount && a.IsActive && a.IsPostingAccount)
+            .OrderBy(a => a.Code)
+            .Select(a => new CashAccountDto(a.Id, a.Code, a.Name))
+            .ToListAsync(cancellationToken);
+
+        var chargeDtos = charges
+            .OrderByDescending(c => c.Charge.ChargedAt)
+            .Select(c => new PatientChargeDto(
+                c.Charge.Id, c.Charge.BillableServiceId, c.Code, c.Charge.Description, c.NameAr, c.Charge.Category.ToString(),
+                c.Charge.Quantity, c.Charge.UnitPrice, c.Charge.Amount, c.Charge.Status.ToString(), c.Charge.EncounterId,
+                c.Charge.AppointmentId, c.Charge.ChargedAt, c.Charge.SalesInvoiceId, c.InvoiceNumber, c.Charge.VoidReason,
+                c.Charge.SourceKey is not null))
+            .ToList();
+
+        var invoiceDtos = invoices
+            .OrderByDescending(i => i.InvoiceDate).ThenByDescending(i => i.Number)
+            .Select(i => new PatientInvoiceDto(i.Id, i.Number, i.InvoiceDate, i.Status.ToString(), i.Amount, i.AmountPaid, i.Balance, i.CurrencyCode))
+            .ToList();
+
+        var live = invoices.Where(i => PatientInvoices.IsPayable(i.Status)).ToList();
+
+        return Result.Success(new PatientBillingDto(
+            request.PatientId,
+            customerId,
+            chargeDtos,
+            invoiceDtos,
+            chargeDtos.Where(c => c.Status == nameof(PatientChargeStatus.Pending)).Sum(c => c.Amount),
+            live.Sum(i => i.Balance),
+            hasOpenPeriod,
+            cashAccounts));
+    }
+}
+
+public sealed class AddPatientChargeCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider clock)
+    : IRequestHandler<AddPatientChargeCommand, Result<Guid>>
+{
+    public async Task<Result<Guid>> Handle(AddPatientChargeCommand request, CancellationToken cancellationToken)
+    {
+        if (!await dbContext.Patients.AsNoTracking().AnyAsync(p => p.Id == request.PatientId, cancellationToken))
+            return Result.Failure<Guid>(Error.NotFound("Patient.NotFound", "The patient was not found."));
+
+        var service = await dbContext.BillableServices.AsNoTracking().FirstOrDefaultAsync(s => s.Id == request.BillableServiceId, cancellationToken);
+
+        if (service is null || !service.IsActive)
+            return Result.Failure<Guid>(Error.Validation("PatientCharge.InvalidService", "The service does not exist or is not active."));
+
+        Guid? appointmentId = null;
+
+        if (request.EncounterId is { } encounterId)
+        {
+            var visitIsThePatients = await dbContext.Encounters.AsNoTracking()
+                .AnyAsync(e => e.Id == encounterId && e.PatientId == request.PatientId, cancellationToken);
+
+            if (!visitIsThePatients)
+                return Result.Failure<Guid>(Error.Validation("PatientCharge.InvalidEncounter", "That visit is not this patient's."));
+
+            appointmentId = await dbContext.Appointments.AsNoTracking()
+                .Where(a => a.EncounterId == encounterId)
+                .Select(a => (Guid?)a.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
+        var charge = PatientCharge.Capture(request.PatientId, service, request.Quantity, clock.UtcNow, request.EncounterId, appointmentId);
+        await unitOfWork.Repository<PatientCharge>().AddAsync(charge, cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success(charge.Id);
+    }
+}
+
+public sealed class VoidPatientChargeCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider clock)
+    : IRequestHandler<VoidPatientChargeCommand, Result>
+{
+    public async Task<Result> Handle(VoidPatientChargeCommand request, CancellationToken cancellationToken)
+    {
+        var repository = unitOfWork.Repository<PatientCharge>();
+        var charge = await repository.GetByIdAsync(request.Id, cancellationToken);
+
+        if (charge is null)
+            return Result.Failure(Error.NotFound("PatientCharge.NotFound", $"Charge '{request.Id}' was not found."));
+
+        var reason = await ClinicalReferenceResolver.ResolveCatalogItemNameAsync(dbContext, request.ReasonItemId, "reason-charge-void", cancellationToken);
+        if (reason.IsFailure)
+            return Result.Failure(reason.FirstError);
+
+        try
+        {
+            charge.Void(request.ReasonItemId, reason.Value, clock.UtcNow);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Result.Failure(Error.Conflict("PatientCharge.InvalidStatus", ex.Message));
+        }
+
+        repository.Update(charge);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result.Success();
+    }
+}
+
+public sealed class InvoicePatientChargesCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider clock, ISender sender)
+    : IRequestHandler<InvoicePatientChargesCommand, Result<PatientInvoiceResultDto>>
+{
+    public async Task<Result<PatientInvoiceResultDto>> Handle(InvoicePatientChargesCommand request, CancellationToken cancellationToken)
+    {
+        var patient = await dbContext.Patients.AsNoTracking()
+            .Where(p => p.Id == request.PatientId)
+            .Select(p => new { p.Id, p.Mrn, p.Name.FirstName, p.Name.LastName, p.Email })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (patient is null)
+            return Result.Failure<PatientInvoiceResultDto>(Error.NotFound("Patient.NotFound", "The patient was not found."));
+
+        var today = Emr.Appointments.ClinicClock.LocalDate(clock.UtcNow);
+        var period = await VisitCharges.OpenPeriodAsync(dbContext, today, cancellationToken);
+
+        if (period is null)
+            return Result.Failure<PatientInvoiceResultDto>(VisitCharges.NoOpenPeriod);
+
+        var drafted = await unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            var charges = await dbContext.PatientCharges
+                .Where(c => request.ChargeIds.Contains(c.Id))
+                .ToListAsync(ct);
+
+            if (charges.Count != request.ChargeIds.Count || charges.Any(c => c.PatientId != request.PatientId))
+                return Result.Failure<(Guid, List<PatientCharge>)>(Error.Validation("PatientBilling.InvalidCharges", "Every charge must be one of this patient's."));
+
+            if (charges.Any(c => c.Status != PatientChargeStatus.Pending))
+                return Result.Failure<(Guid, List<PatientCharge>)>(Error.Conflict("PatientBilling.NotPending", "Only pending charges can be invoiced."));
+
+            var customer = await dbContext.Customers.FirstOrDefaultAsync(c => c.PatientId == request.PatientId, ct);
+
+            if (customer is null)
+            {
+                customer = Customer.ForPatient(patient.Id, patient.Mrn, $"{patient.FirstName} {patient.LastName}".Trim(), patient.Email);
+                await unitOfWork.Repository<Customer>().AddAsync(customer, ct);
+                await unitOfWork.SaveChangesAsync(ct);
+            }
+
+            var revenueAccounts = await dbContext.BillableServices.AsNoTracking()
+                .Where(s => charges.Select(c => c.BillableServiceId).Contains(s.Id))
+                .ToDictionaryAsync(s => s.Id, s => s.RevenueAccountId, ct);
+
+            var lines = charges
+                .OrderBy(c => c.ChargedAt)
+                .Select(c => new SalesInvoiceLineInput(
+                    null, c.Description, c.Quantity, c.UnitPrice, null, 0m, revenueAccounts.GetValueOrDefault(c.BillableServiceId), null, null))
+                .ToList();
+
+            var created = await sender.Send(
+                new CreateSalesInvoiceCommand(
+                    customer.Id, period.Id, today, null, null, null,
+                    $"Patient {patient.Mrn} - {patient.FirstName} {patient.LastName}".Trim(), lines),
+                ct);
+
+            if (created.IsFailure)
+                return Result.Failure<(Guid, List<PatientCharge>)>(created.FirstError);
+
+            foreach (var charge in charges)
+            {
+                charge.MarkInvoiced(created.Value);
+                unitOfWork.Repository<PatientCharge>().Update(charge);
+            }
+
+            await unitOfWork.SaveChangesAsync(ct);
+            return Result.Success((created.Value, charges));
+        }, cancellationToken);
+
+        if (drafted.IsFailure)
+            return Result.Failure<PatientInvoiceResultDto>(drafted.FirstError);
+
+        var invoiceId = drafted.Value.Item1;
+        string? notPosted = null;
+
+        // Posting is the checker side of billing's maker-checker: it runs under its own permission, so a
+        // desk allowed to draft but not to post leaves a draft for someone who may.
+        if (request.Post)
+        {
+            var posted = await sender.Send(new PostSalesInvoiceCommand(invoiceId), cancellationToken);
+            notPosted = posted.IsFailure ? posted.FirstError.Message : null;
+        }
+        else
+        {
+            notPosted = "Left as a draft.";
+        }
+
+        var invoice = await dbContext.SalesInvoices.AsNoTracking().FirstAsync(i => i.Id == invoiceId, cancellationToken);
+
+        return Result.Success(new PatientInvoiceResultDto(
+            invoice.Id, invoice.Number, invoice.Amount, invoice.Status == SalesInvoiceStatus.Posted, notPosted));
+    }
+}
+
+public sealed class RecordPatientPaymentCommandHandler(IApplicationDbContext dbContext, IDateTimeProvider clock, ISender sender)
+    : IRequestHandler<RecordPatientPaymentCommand, Result<Guid>>
+{
+    public async Task<Result<Guid>> Handle(RecordPatientPaymentCommand request, CancellationToken cancellationToken)
+    {
+        var invoice = await dbContext.SalesInvoices.AsNoTracking()
+            .Join(dbContext.Customers.AsNoTracking(), i => i.CustomerId, c => c.Id, (i, c) => new { Invoice = i, c.PatientId })
+            .FirstOrDefaultAsync(x => x.Invoice.Id == request.SalesInvoiceId, cancellationToken);
+
+        if (invoice is null || invoice.PatientId != request.PatientId)
+            return Result.Failure<Guid>(Error.NotFound("PatientBilling.InvoiceNotFound", "That invoice is not one of this patient's."));
+
+        if (!PatientInvoices.IsPayable(invoice.Invoice.Status))
+            return Result.Failure<Guid>(Error.Conflict("PatientBilling.InvoiceNotPosted", "Only a posted invoice can be paid. Post the draft first."));
+
+        if (request.Amount > invoice.Invoice.Balance)
+            return Result.Failure<Guid>(Error.Validation("PatientBilling.Overpayment", $"The invoice balance is {invoice.Invoice.Balance:0.00}."));
+
+        var today = Emr.Appointments.ClinicClock.LocalDate(clock.UtcNow);
+        var period = await VisitCharges.OpenPeriodAsync(dbContext, today, cancellationToken);
+
+        if (period is null)
+            return Result.Failure<Guid>(VisitCharges.NoOpenPeriod);
+
+        return await sender.Send(
+            new RecordCustomerPaymentCommand(
+                invoice.Invoice.CustomerId, period.Id, today, request.CashAccountId, $"Payment for {invoice.Invoice.Number}",
+                [new CustomerPaymentAllocationInput(invoice.Invoice.Id, request.Amount)], request.Reference),
+            cancellationToken);
+    }
+}

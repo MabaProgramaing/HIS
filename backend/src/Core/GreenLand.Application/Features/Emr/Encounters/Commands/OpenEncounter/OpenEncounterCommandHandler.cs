@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.PatientBilling;
 using GreenLand.Domain.Entities.Emr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -43,6 +44,9 @@ public sealed class OpenEncounterCommandHandler(
 
         var repository = unitOfWork.Repository<Encounter>();
         await repository.AddAsync(encounter, cancellationToken);
+
+        // The department's consultation fee is charged with the visit, in the same save.
+        await VisitCharges.CaptureConsultationAsync(dbContext, unitOfWork, encounter, encounter.StartedAt, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success(encounter.Id);

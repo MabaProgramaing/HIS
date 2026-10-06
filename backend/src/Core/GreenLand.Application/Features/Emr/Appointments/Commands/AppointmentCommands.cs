@@ -4,6 +4,7 @@ using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Emr.ClinicalReference;
 using GreenLand.Application.Features.Emr.Queue;
+using GreenLand.Application.Features.Billing.PatientBilling;
 using GreenLand.Domain.Entities.Emr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -482,6 +483,7 @@ public sealed class CompleteAppointmentCommandHandler(IUnitOfWork unitOfWork, IA
             unitOfWork.Repository<ClinicQueueEntry>().Update(entry);
         }
 
+        await VisitCharges.LinkAppointmentAsync(dbContext, unitOfWork, request.EncounterId, appointment.Id, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();

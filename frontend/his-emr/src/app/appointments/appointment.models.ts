@@ -31,6 +31,8 @@ export interface Appointment {
   encounterId: string | null;
   cancellationReason: string | null;
   lastReminder: AppointmentReminderSummary | null;
+  /** Where the appointment's charges stand; null when nothing has been charged. */
+  billingStatus: 'Unbilled' | 'Due' | 'Paid' | null;
 }
 
 export type ReminderChannel = 'Sms' | 'Email' | 'WhatsApp';

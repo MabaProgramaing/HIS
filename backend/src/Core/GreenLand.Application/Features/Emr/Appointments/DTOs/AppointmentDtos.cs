@@ -46,7 +46,8 @@ public sealed record AppointmentDto(
     DateTimeOffset? CheckedInAt,
     Guid? EncounterId,
     string? CancellationReason,
-    AppointmentReminderSummaryDto? LastReminder = null);
+    AppointmentReminderSummaryDto? LastReminder = null,
+    string? BillingStatus = null);
 
 /// <summary>The latest message to the patient about an appointment, as the board's bell shows it.</summary>
 public sealed record AppointmentReminderSummaryDto(string Kind, string Channel, string Status, DateTimeOffset AttemptedAt, string? Detail);
