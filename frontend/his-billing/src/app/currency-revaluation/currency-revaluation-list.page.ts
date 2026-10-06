@@ -1,6 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AppShellLayoutComponent, ToastService, localDateKey } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -37,6 +38,7 @@ function today(): string {
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -47,81 +49,78 @@ function today(): string {
       <div class="reval-page">
         <header class="reval-page__header">
           <div>
-            <h1>Currency Revaluation</h1>
+            <h1>{{ 'currencyRevaluation.title' | translate }}</h1>
             <p class="reval-page__subtitle">
-              Period-End Currency Revaluation (spec §46): restates one account's own foreign-currency balance against the
-              current exchange rate and posts the Debit-minus-Credit change as an Unrealized FX Gain or Loss. Each account,
-              currency and period end can only be revalued once -- a later run nets against every prior one, not the
-              original booking.
+              {{ 'currencyRevaluation.subtitle' | translate }}
             </p>
           </div>
         </header>
 
         <div class="reval-page__grid">
-          <p-card header="Run Revaluation">
+          <p-card [header]="'currencyRevaluation.runRevaluation' | translate">
             <form [formGroup]="form" (ngSubmit)="run()" class="reval-page__form">
               <label class="reval-page__field">
-                Account <span class="reval-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="accountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                {{ 'common.account' | translate }} <span class="reval-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="accountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'currencyRevaluation.selectAccount' | translate">
                   <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                 </p-select>
               </label>
               <label class="reval-page__field">
-                Currency <span class="reval-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="currencyCode" [options]="nonBaseCurrencies()" optionLabel="code" optionValue="code" placeholder="Select currency..." />
+                {{ 'common.currency' | translate }} <span class="reval-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="currencyCode" [options]="nonBaseCurrencies()" optionLabel="code" optionValue="code" [placeholder]="'currencyRevaluation.selectCurrency' | translate" />
               </label>
               <label class="reval-page__field">
-                Fiscal Period <span class="reval-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
+                {{ 'currencyRevaluation.fiscalPeriod' | translate }} <span class="reval-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'currencyRevaluation.selectPeriod' | translate" />
               </label>
               <label class="reval-page__field">
-                Period End Date <span class="reval-page__required" aria-hidden="true">*</span>
+                {{ 'currencyRevaluation.periodEndDate' | translate }} <span class="reval-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="periodEndDate" placeholder="YYYY-MM-DD" />
               </label>
               <label class="reval-page__field">
-                Unrealized Gain Account <span class="reval-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="gainAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                {{ 'currencyRevaluation.gainAccount' | translate }} <span class="reval-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="gainAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'currencyRevaluation.selectAccount' | translate">
                   <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                 </p-select>
               </label>
               <label class="reval-page__field">
-                Unrealized Loss Account <span class="reval-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="lossAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                {{ 'currencyRevaluation.lossAccount' | translate }} <span class="reval-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="lossAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'currencyRevaluation.selectAccount' | translate">
                   <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                 </p-select>
               </label>
               @if (companies().length > 0) {
                 <label class="reval-page__field">
-                  Company
-                  <p-select formControlName="companyId" [options]="companies()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="(the account as a whole)" />
+                  {{ 'currencyRevaluation.company' | translate }}
+                  <p-select formControlName="companyId" [options]="companies()" optionLabel="code" optionValue="id" [showClear]="true" [placeholder]="'currencyRevaluation.wholeAccount' | translate" />
                 </label>
               }
               <div class="reval-page__form-actions">
-                <p-button type="submit" [loading]="running()" [disabled]="form.invalid" label="Run Revaluation" />
+                <p-button type="submit" [loading]="running()" [disabled]="form.invalid" [label]="'currencyRevaluation.runRevaluation' | translate" />
               </div>
             </form>
           </p-card>
 
-          <p-card header="Revaluation History">
+          <p-card [header]="'currencyRevaluation.history' | translate">
             @if (revaluations().length === 0) {
               <div class="reval-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-sync" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">No revaluations yet</p>
-                <p class="billing-empty__subtitle">Run one using the form on the left, once a period-end exchange rate is on file.</p>
+                <p class="billing-empty__title">{{ 'currencyRevaluation.emptyTitle' | translate }}</p>
+                <p class="billing-empty__subtitle">{{ 'currencyRevaluation.emptySubtitle' | translate }}</p>
               </div>
             } @else {
               <p-table [value]="revaluations()" dataKey="id" styleClass="billing-table">
                 <ng-template #header>
                   <tr>
-                    <th>Account</th>
-                    <th>Currency</th>
-                    <th>Period End</th>
-                    <th class="reval-page__amount-col">Foreign Balance</th>
-                    <th class="reval-page__amount-col">Rate Used</th>
-                    <th class="reval-page__amount-col">Adjustment</th>
+                    <th>{{ 'common.account' | translate }}</th>
+                    <th>{{ 'common.currency' | translate }}</th>
+                    <th>{{ 'currencyRevaluation.periodEnd' | translate }}</th>
+                    <th class="reval-page__amount-col">{{ 'currencyRevaluation.foreignBalance' | translate }}</th>
+                    <th class="reval-page__amount-col">{{ 'currencyRevaluation.rateUsed' | translate }}</th>
+                    <th class="reval-page__amount-col">{{ 'currencyRevaluation.adjustment' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-revaluation>
@@ -134,7 +133,7 @@ function today(): string {
                     <td class="reval-page__amount-col">
                       <p-tag
                         [severity]="revaluation.adjustmentAmount > 0 ? 'success' : 'danger'"
-                        [value]="(revaluation.adjustmentAmount > 0 ? 'Gain ' : 'Loss ') + (revaluation.adjustmentAmount | number: '1.2-2')"
+                        [value]="(revaluation.adjustmentAmount > 0 ? 'currencyRevaluation.gainAmount' : 'currencyRevaluation.lossAmount') | translate: { amount: (revaluation.adjustmentAmount | number: '1.2-2') }"
                       />
                     </td>
                   </tr>
@@ -154,6 +153,7 @@ export class CurrencyRevaluationListPage {
   private readonly currencyService = inject(CurrencyService);
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly revaluations = signal<CurrencyRevaluation[]>([]);
@@ -223,12 +223,12 @@ export class CurrencyRevaluationListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Currency revaluation posted.');
+          this.toastService.success(this.translate.instant('currencyRevaluation.posted'));
           this.running.set(false);
           this.loadRevaluations();
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to run currency revaluation.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('currencyRevaluation.runFailed'));
           this.running.set(false);
         },
       });

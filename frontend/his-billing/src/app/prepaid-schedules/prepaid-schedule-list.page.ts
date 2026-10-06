@@ -1,6 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AppShellLayoutComponent, ToastService, type AppError, localDateKey } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -24,7 +25,7 @@ function today(): string {
 @Component({
   selector: 'his-billing-prepaid-schedule-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, DecimalPipe, FormsModule, ReactiveFormsModule, BillingNavComponent, ButtonModule, CardModule, InputTextModule, SelectModule, TableModule, TagModule],
+  imports: [AppShellLayoutComponent, DecimalPipe, FormsModule, ReactiveFormsModule, BillingNavComponent, ButtonModule, CardModule, InputTextModule, SelectModule, TableModule, TagModule, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -34,30 +35,30 @@ function today(): string {
       <div class="ppd-page">
         <header class="ppd-page__header">
           <div>
-            <h1>Prepaid Schedules</h1>
-            <p class="ppd-page__subtitle">Distribute a lump-sum Prepaid Expense or Deferred Revenue across future fiscal periods (spec §119). Creating a schedule posts nothing -- recognizing a line posts that period's real Journal Entry.</p>
+            <h1>{{ 'prepaidSchedules.title' | translate }}</h1>
+            <p class="ppd-page__subtitle">{{ 'prepaidSchedules.subtitle' | translate }}</p>
           </div>
         </header>
 
-        <p-card header="New Schedule">
+        <p-card [header]="'prepaidSchedules.newSchedule' | translate">
           <form [formGroup]="createForm" (ngSubmit)="create()" class="ppd-page__form">
             <div class="ppd-page__row">
               <label class="ppd-page__field">
-                Type <span class="ppd-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="type" [options]="scheduleTypes" placeholder="Select type..." />
+                {{ 'common.type' | translate }} <span class="ppd-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="type" [options]="scheduleTypeOptions()" optionLabel="label" optionValue="value" [placeholder]="'prepaidSchedules.selectType' | translate" />
               </label>
               <label class="ppd-page__field">
-                {{ createForm.controls.type.value === 'DeferredRevenue' ? 'Deferred Revenue Account' : 'Prepaid Asset Account' }}
+                {{ (createForm.controls.type.value === 'DeferredRevenue' ? 'prepaidSchedules.deferredRevenueAccount' : 'prepaidSchedules.prepaidAssetAccount') | translate }}
                 <span class="ppd-page__required" aria-hidden="true">*</span>
-                <p-select [options]="accounts()" optionLabel="code" optionValue="id" placeholder="Select account..." formControlName="prepaidAccountId">
+                <p-select [options]="accounts()" optionLabel="code" optionValue="id" [placeholder]="'prepaidSchedules.selectAccount' | translate" formControlName="prepaidAccountId">
                   <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                 </p-select>
               </label>
               <label class="ppd-page__field">
-                {{ createForm.controls.type.value === 'DeferredRevenue' ? 'Revenue Account' : 'Expense Account' }}
+                {{ (createForm.controls.type.value === 'DeferredRevenue' ? 'prepaidSchedules.revenueAccount' : 'prepaidSchedules.expenseAccount') | translate }}
                 <span class="ppd-page__required" aria-hidden="true">*</span>
-                <p-select [options]="accounts()" optionLabel="code" optionValue="id" placeholder="Select account..." formControlName="recognitionAccountId">
+                <p-select [options]="accounts()" optionLabel="code" optionValue="id" [placeholder]="'prepaidSchedules.selectAccount' | translate" formControlName="recognitionAccountId">
                   <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                 </p-select>
@@ -65,18 +66,18 @@ function today(): string {
             </div>
             <div class="ppd-page__row">
               <label class="ppd-page__field">
-                Description
+                {{ 'common.description' | translate }}
                 <input pInputText formControlName="description" />
               </label>
               @if (activeCompanies().length > 0) {
                 <label class="ppd-page__field">
-                  Company
-                  <p-select formControlName="companyId" [options]="activeCompanies()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="(no company)" />
+                  {{ 'prepaidSchedules.company' | translate }}
+                  <p-select formControlName="companyId" [options]="activeCompanies()" optionLabel="code" optionValue="id" [showClear]="true" [placeholder]="'prepaidSchedules.noCompany' | translate" />
                 </label>
               }
               <label class="ppd-page__field">
-                Fiscal Year (for schedule lines) <span class="ppd-page__required" aria-hidden="true">*</span>
-                <p-select [options]="fiscalYears()" optionLabel="code" optionValue="id" placeholder="Select fiscal year..." [ngModel]="selectedFiscalYearId()" (ngModelChange)="onSelectFiscalYear($event)" [ngModelOptions]="{ standalone: true }" />
+                {{ 'prepaidSchedules.fiscalYearForLines' | translate }} <span class="ppd-page__required" aria-hidden="true">*</span>
+                <p-select [options]="fiscalYears()" optionLabel="code" optionValue="id" [placeholder]="'prepaidSchedules.selectFiscalYear' | translate" [ngModel]="selectedFiscalYearId()" (ngModelChange)="onSelectFiscalYear($event)" [ngModelOptions]="{ standalone: true }" />
               </label>
             </div>
 
@@ -84,50 +85,50 @@ function today(): string {
               @for (line of lines.controls; track $index) {
                 <div class="ppd-page__line" [formGroupName]="$index">
                   <label class="ppd-page__field">
-                    Period <span class="ppd-page__required" aria-hidden="true">*</span>
-                    <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
+                    {{ 'prepaidSchedules.period' | translate }} <span class="ppd-page__required" aria-hidden="true">*</span>
+                    <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'prepaidSchedules.selectPeriod' | translate" />
                   </label>
                   <label class="ppd-page__field">
-                    Amount <span class="ppd-page__required" aria-hidden="true">*</span>
+                    {{ 'common.amount' | translate }} <span class="ppd-page__required" aria-hidden="true">*</span>
                     <input pInputText type="number" step="0.01" formControlName="amount" />
                   </label>
-                  <p-button type="button" severity="secondary" [text]="true" icon="pi pi-trash" (onClick)="removeLine($index)" [disabled]="lines.length <= 1" />
+                  <p-button type="button" severity="secondary" [text]="true" icon="pi pi-trash" [attr.aria-label]="'prepaidSchedules.removeLine' | translate" (onClick)="removeLine($index)" [disabled]="lines.length <= 1" />
                 </div>
               }
             </div>
             <div class="ppd-page__form-actions">
-              <p-button type="button" severity="secondary" [text]="true" label="Add Line" (onClick)="addLine()" />
-              <span class="ppd-page__total">Total: {{ linesTotal() | number: '1.2-2' }}</span>
+              <p-button type="button" severity="secondary" [text]="true" [label]="'prepaidSchedules.addLine' | translate" (onClick)="addLine()" />
+              <span class="ppd-page__total">{{ 'prepaidSchedules.totalLabel' | translate: { total: (linesTotal() | number: '1.2-2') } }}</span>
             </div>
             <div class="ppd-page__form-actions">
               <span></span>
-              <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" label="Create Schedule" />
+              <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" [label]="'prepaidSchedules.createSchedule' | translate" />
             </div>
           </form>
         </p-card>
 
-        <p-card header="Schedules">
+        <p-card [header]="'prepaidSchedules.schedules' | translate">
           @if (schedules().length === 0) {
             <div class="ppd-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-calendar" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">No prepaid schedules yet</p>
-              <p class="billing-empty__subtitle">Create one using the form above.</p>
+              <p class="billing-empty__title">{{ 'prepaidSchedules.emptyTitle' | translate }}</p>
+              <p class="billing-empty__subtitle">{{ 'prepaidSchedules.emptySubtitle' | translate }}</p>
             </div>
           } @else {
             <p-table [value]="schedules()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedSummary" (onRowSelect)="onSelectSchedule($event.data)">
               <ng-template #header>
                 <tr>
-                  <th>Number</th>
-                  <th>Type</th>
-                  <th>Description</th>
-                  <th class="ppd-page__amount-col">Total</th>
-                  <th>Recognized</th>
+                  <th>{{ 'prepaidSchedules.number' | translate }}</th>
+                  <th>{{ 'common.type' | translate }}</th>
+                  <th>{{ 'common.description' | translate }}</th>
+                  <th class="ppd-page__amount-col">{{ 'common.total' | translate }}</th>
+                  <th>{{ 'prepaidSchedules.recognized' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-row>
                 <tr [pSelectableRow]="row">
                   <td class="ppd-page__code">{{ row.number }}</td>
-                  <td>{{ row.type }}</td>
+                  <td>{{ ('prepaidSchedules.type.' + row.type) | translate }}</td>
                   <td>{{ row.description || '—' }}</td>
                   <td class="ppd-page__amount-col">{{ row.totalAmount | number: '1.2-2' }}</td>
                   <td>{{ row.recognizedLineCount }} / {{ row.lineCount }}</td>
@@ -138,13 +139,13 @@ function today(): string {
         </p-card>
 
         @if (schedule() !== null) {
-          <p-card [header]="schedule()!.number + ' -- Lines'">
+          <p-card [header]="'prepaidSchedules.linesHeader' | translate: { number: schedule()!.number }">
             <p-table [value]="schedule()!.lines" dataKey="id" styleClass="billing-table">
               <ng-template #header>
                 <tr>
-                  <th>Period</th>
-                  <th class="ppd-page__amount-col">Amount</th>
-                  <th>Status</th>
+                  <th>{{ 'prepaidSchedules.period' | translate }}</th>
+                  <th class="ppd-page__amount-col">{{ 'common.amount' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
                   <th></th>
                 </tr>
               </ng-template>
@@ -152,10 +153,10 @@ function today(): string {
                 <tr>
                   <td>{{ line.fiscalPeriodName }}</td>
                   <td class="ppd-page__amount-col">{{ line.amount | number: '1.2-2' }}</td>
-                  <td><p-tag [severity]="line.recognized ? 'success' : 'secondary'" [value]="line.recognized ? 'Recognized' : 'Pending'" /></td>
+                  <td><p-tag [severity]="line.recognized ? 'success' : 'secondary'" [value]="(line.recognized ? 'prepaidSchedules.lineStatus.recognized' : 'prepaidSchedules.lineStatus.pending') | translate" /></td>
                   <td>
                     @if (!line.recognized) {
-                      <p-button [text]="true" label="Recognize" (onClick)="recognize(line)" />
+                      <p-button [text]="true" [label]="'prepaidSchedules.recognize' | translate" (onClick)="recognize(line)" />
                     }
                   </td>
                 </tr>
@@ -177,8 +178,12 @@ export class PrepaidScheduleListPage {
   protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly scheduleTypes = PREPAID_SCHEDULE_TYPES;
+  protected readonly scheduleTypeOptions = computed(() => {
+    this.translate.currentLang();
+    return PREPAID_SCHEDULE_TYPES.map((value) => ({ value, label: this.translate.instant(`prepaidSchedules.type.${value}`) as string }));
+  });
   protected readonly accounts = signal<Account[]>([]);
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
@@ -271,7 +276,7 @@ export class PrepaidScheduleListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Prepaid schedule created.');
+          this.toastService.success(this.translate.instant('prepaidSchedules.created'));
           this.createForm.reset({ type: 'PrepaidExpense', prepaidAccountId: null, recognitionAccountId: null, description: '' });
           this.lines.clear();
           this.lines.push(this.createLineGroup());
@@ -303,7 +308,7 @@ export class PrepaidScheduleListPage {
 
     this.scheduleService.recognizeLine(schedule.id, line.id, { entryDate: today() }, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Schedule line recognized.');
+        this.toastService.success(this.translate.instant('prepaidSchedules.lineRecognized'));
         this.loadSchedule(schedule.id);
         this.loadSchedules();
       },

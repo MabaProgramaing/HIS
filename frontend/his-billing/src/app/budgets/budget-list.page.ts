@@ -1,6 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AppShellLayoutComponent, ToastService, type AppError } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -41,6 +42,7 @@ import { BudgetService } from './budget.service';
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -51,51 +53,51 @@ import { BudgetService } from './budget.service';
       <div class="bud-page">
         <header class="bud-page__header">
           <div>
-            <h1>Budgets</h1>
-            <p class="bud-page__subtitle">Plan a monthly amount per account (optionally per cost center), then compare it against real posted activity (spec §51-54). Budgeted and Actual are both shown cumulatively from the fiscal year's start through the selected period. Posting a purchase invoice or an outgoing cheque past a budgeted amount is blocked; the current plan is the Original until it is revised, and a Forecast is always an estimate that never blocks anything.</p>
+            <h1>{{ 'budgets.title' | translate }}</h1>
+            <p class="bud-page__subtitle">{{ 'budgets.subtitle' | translate }}</p>
           </div>
         </header>
 
-        <p-card header="New Budget">
+        <p-card [header]="'budgets.newBudget' | translate">
           <form [formGroup]="createForm" (ngSubmit)="createBudget()" class="bud-page__form">
             <div class="bud-page__row">
               <label class="bud-page__field">
-                Code <span class="bud-page__required" aria-hidden="true">*</span>
+                {{ 'common.code' | translate }} <span class="bud-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="code" placeholder="BUD-2026" />
               </label>
               <label class="bud-page__field">
-                Name <span class="bud-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" placeholder="IT Budget 2026" />
+                {{ 'common.name' | translate }} <span class="bud-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="name" [placeholder]="'budgets.namePlaceholder' | translate" />
               </label>
               <label class="bud-page__field">
-                Fiscal Year <span class="bud-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="fiscalYearId" [options]="fiscalYears()" optionLabel="code" optionValue="id" placeholder="Select year..." (onChange)="onCreateFormFiscalYearChange($event.value)" />
+                {{ 'budgets.fiscalYear' | translate }} <span class="bud-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="fiscalYearId" [options]="fiscalYears()" optionLabel="code" optionValue="id" [placeholder]="'budgets.selectYear' | translate" (onChange)="onCreateFormFiscalYearChange($event.value)" />
               </label>
             </div>
             <div class="bud-page__form-actions">
               <span></span>
-              <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" label="Create Budget" />
+              <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" [label]="'budgets.createBudget' | translate" />
             </div>
           </form>
         </p-card>
 
-        <p-card header="Budgets">
+        <p-card [header]="'budgets.title' | translate">
           @if (budgets().length === 0) {
             <div class="bud-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-wallet" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">No budgets yet</p>
-              <p class="billing-empty__subtitle">Create one using the form above.</p>
+              <p class="billing-empty__title">{{ 'budgets.emptyTitle' | translate }}</p>
+              <p class="billing-empty__subtitle">{{ 'budgets.emptySubtitle' | translate }}</p>
             </div>
           } @else {
             <p-table [value]="budgets()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedBudget" (onRowSelect)="onSelectBudget($event.data)">
               <ng-template #header>
                 <tr>
-                  <th>Code</th>
-                  <th>Name</th>
-                  <th>Fiscal Year</th>
-                  <th>Version</th>
-                  <th>Controls spending</th>
-                  <th class="bud-page__actions-col">Actions</th>
+                  <th>{{ 'common.code' | translate }}</th>
+                  <th>{{ 'common.name' | translate }}</th>
+                  <th>{{ 'budgets.fiscalYear' | translate }}</th>
+                  <th>{{ 'budgets.version' | translate }}</th>
+                  <th>{{ 'budgets.controlsSpending' | translate }}</th>
+                  <th class="bud-page__actions-col">{{ 'common.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-budget>
@@ -104,27 +106,27 @@ import { BudgetService } from './budget.service';
                   <td>{{ budget.name }}</td>
                   <td>{{ budget.fiscalYearCode }}</td>
                   <td>
-                    <p-tag [severity]="versionSeverity(budget)" [value]="budget.version" />
+                    <p-tag [severity]="versionSeverity(budget)" [value]="('budgets.versionKind.' + budget.version) | translate" />
                     @if (budget.isSuperseded) {
-                      <span class="bud-page__hint">replaced by a revision</span>
+                      <span class="bud-page__hint">{{ 'budgets.replacedByRevision' | translate }}</span>
                     }
                     @if (budget.sourceBudgetId) {
-                      <span class="bud-page__hint">from {{ sourceCode(budget) }}</span>
+                      <span class="bud-page__hint">{{ 'budgets.fromSource' | translate: { code: sourceCode(budget) } }}</span>
                     }
                   </td>
-                  <td>{{ budget.isControlling ? 'Yes' : 'No' }}</td>
+                  <td>{{ (budget.isControlling ? 'common.yes' : 'common.no') | translate }}</td>
                   <td class="bud-page__actions-col">
                     <p-button
                       severity="secondary"
                       [text]="true"
-                      label="Revise"
+                      [label]="'budgets.revise' | translate"
                       [disabled]="budget.version === 'Forecast' || budget.isSuperseded"
                       (onClick)="openVersion(budget, 'Revised', $event)"
                     />
                     <p-button
                       severity="secondary"
                       [text]="true"
-                      label="Forecast"
+                      [label]="'budgets.forecast' | translate"
                       [disabled]="budget.version === 'Forecast'"
                       (onClick)="openVersion(budget, 'Forecast', $event)"
                     />
@@ -136,69 +138,69 @@ import { BudgetService } from './budget.service';
         </p-card>
 
         @if (selectedBudget() !== null) {
-          <p-card [header]="'Add Budget Line -- ' + selectedBudget()!.code">
+          <p-card [header]="'budgets.addLineHeader' | translate: { code: selectedBudget()!.code }">
             <form [formGroup]="lineForm" (ngSubmit)="addLine()" class="bud-page__form">
               <div class="bud-page__row">
                 <label class="bud-page__field">
-                  Account <span class="bud-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="accountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" filter="true" filterBy="code,name" placeholder="Select account...">
+                  {{ 'common.account' | translate }} <span class="bud-page__required" aria-hidden="true">*</span>
+                  <p-select formControlName="accountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" filter="true" filterBy="code,name" [placeholder]="'budgets.selectAccount' | translate">
                     <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                     <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                   </p-select>
                 </label>
                 <label class="bud-page__field">
-                  Cost Center
-                  <p-select formControlName="costCenterId" [options]="costCenters()" optionLabel="code" optionValue="id" placeholder="(none)" [showClear]="true" />
+                  {{ 'budgets.costCenter' | translate }}
+                  <p-select formControlName="costCenterId" [options]="costCenters()" optionLabel="code" optionValue="id" [placeholder]="'budgets.none' | translate" [showClear]="true" />
                 </label>
                 <label class="bud-page__field">
-                  Department
-                  <p-select formControlName="departmentId" [options]="departments()" optionLabel="code" optionValue="id" placeholder="(none)" [showClear]="true" />
+                  {{ 'budgets.department' | translate }}
+                  <p-select formControlName="departmentId" [options]="departments()" optionLabel="code" optionValue="id" [placeholder]="'budgets.none' | translate" [showClear]="true" />
                 </label>
                 <label class="bud-page__field">
-                  Branch
-                  <p-select formControlName="branchId" [options]="branches()" optionLabel="code" optionValue="id" placeholder="(none)" [showClear]="true" />
+                  {{ 'common.branch' | translate }}
+                  <p-select formControlName="branchId" [options]="branches()" optionLabel="code" optionValue="id" [placeholder]="'budgets.none' | translate" [showClear]="true" />
                 </label>
                 <label class="bud-page__field">
-                  Project
-                  <p-select formControlName="projectId" [options]="projects()" optionLabel="code" optionValue="id" placeholder="(none)" [showClear]="true" />
+                  {{ 'budgets.project' | translate }}
+                  <p-select formControlName="projectId" [options]="projects()" optionLabel="code" optionValue="id" [placeholder]="'budgets.none' | translate" [showClear]="true" />
                 </label>
                 <label class="bud-page__field">
-                  Fiscal Period <span class="bud-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="fiscalPeriodId" [options]="lineFiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
+                  {{ 'budgets.fiscalPeriod' | translate }} <span class="bud-page__required" aria-hidden="true">*</span>
+                  <p-select formControlName="fiscalPeriodId" [options]="lineFiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'budgets.selectPeriod' | translate" />
                 </label>
                 <label class="bud-page__field">
-                  Budgeted Amount <span class="bud-page__required" aria-hidden="true">*</span>
+                  {{ 'budgets.budgetedAmount' | translate }} <span class="bud-page__required" aria-hidden="true">*</span>
                   <input pInputText type="number" min="0.01" step="0.01" formControlName="budgetedAmount" />
                 </label>
               </div>
               <div class="bud-page__form-actions">
                 <span></span>
-                <p-button type="submit" [loading]="addingLine()" [disabled]="lineForm.invalid" label="Add Line" severity="secondary" />
+                <p-button type="submit" [loading]="addingLine()" [disabled]="lineForm.invalid" [label]="'budgets.addLine' | translate" severity="secondary" />
               </div>
             </form>
           </p-card>
 
-          <p-card [header]="'Budget Lines -- ' + selectedBudget()!.code">
+          <p-card [header]="'budgets.linesHeader' | translate: { code: selectedBudget()!.code }">
             @if (!isEditable(selectedBudget()!)) {
-              <p class="bud-page__hint bud-page__hint--block">An Original is fixed once approved -- use Revise above to change an amount.</p>
+              <p class="bud-page__hint bud-page__hint--block">{{ 'budgets.originalFixedHint' | translate }}</p>
             }
             @if (lines().length === 0) {
               <div class="bud-page__empty">
-                <p class="billing-empty__subtitle">No lines yet -- add one above.</p>
+                <p class="billing-empty__subtitle">{{ 'budgets.noLines' | translate }}</p>
               </div>
             } @else {
               <p-table [value]="lines()" dataKey="id" styleClass="billing-table">
                 <ng-template #header>
                   <tr>
-                    <th>Period</th>
-                    <th>Account</th>
-                    <th>Cost Center</th>
-                    <th>Department</th>
-                    <th>Branch</th>
-                    <th>Project</th>
-                    <th class="bud-page__amount-col">Budgeted</th>
+                    <th>{{ 'budgets.period' | translate }}</th>
+                    <th>{{ 'common.account' | translate }}</th>
+                    <th>{{ 'budgets.costCenter' | translate }}</th>
+                    <th>{{ 'budgets.department' | translate }}</th>
+                    <th>{{ 'common.branch' | translate }}</th>
+                    <th>{{ 'budgets.project' | translate }}</th>
+                    <th class="bud-page__amount-col">{{ 'budgets.budgeted' | translate }}</th>
                     @if (isEditable(selectedBudget()!)) {
-                      <th class="bud-page__actions-col">Actions</th>
+                      <th class="bud-page__actions-col">{{ 'common.actions' | translate }}</th>
                     }
                   </tr>
                 </ng-template>
@@ -228,9 +230,9 @@ import { BudgetService } from './budget.service';
                     @if (isEditable(selectedBudget()!)) {
                       <td class="bud-page__actions-col">
                         @if (hasPendingEdit(line)) {
-                          <p-button severity="secondary" [text]="true" label="Save" (onClick)="saveAmount(line)" />
+                          <p-button severity="secondary" [text]="true" [label]="'common.save' | translate" (onClick)="saveAmount(line)" />
                         }
-                        <p-button severity="danger" [text]="true" label="Remove" (onClick)="removeLine(line)" />
+                        <p-button severity="danger" [text]="true" [label]="'common.remove' | translate" (onClick)="removeLine(line)" />
                       </td>
                     }
                   </tr>
@@ -239,31 +241,31 @@ import { BudgetService } from './budget.service';
             }
           </p-card>
 
-          <p-card [header]="'Budget vs Actual -- ' + selectedBudget()!.code">
+          <p-card [header]="'budgets.vsActualHeader' | translate: { code: selectedBudget()!.code }">
             <div class="bud-page__row">
               <label class="bud-page__field">
-                Through Fiscal Period <span class="bud-page__required" aria-hidden="true">*</span>
-                <p-select [options]="lineFiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="vsActualPeriodId()" (ngModelChange)="onVsActualPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
+                {{ 'budgets.throughFiscalPeriod' | translate }} <span class="bud-page__required" aria-hidden="true">*</span>
+                <p-select [options]="lineFiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'budgets.selectPeriod' | translate" [ngModel]="vsActualPeriodId()" (ngModelChange)="onVsActualPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
               </label>
             </div>
 
             @if (vsActualLines().length === 0) {
               <div class="bud-page__empty">
-                <p class="billing-empty__subtitle">No budgeted-and-posted accounts to compare yet for this period.</p>
+                <p class="billing-empty__subtitle">{{ 'budgets.noVsActual' | translate }}</p>
               </div>
             } @else {
               <p-table [value]="vsActualLines()" dataKey="accountId" styleClass="billing-table">
                 <ng-template #header>
                   <tr>
-                    <th>Account</th>
-                    <th>Cost Center</th>
-                    <th>Department</th>
-                    <th>Branch</th>
-                    <th>Project</th>
-                    <th class="bud-page__amount-col">Budgeted</th>
-                    <th class="bud-page__amount-col">Actual</th>
-                    <th class="bud-page__amount-col">Variance</th>
-                    <th class="bud-page__amount-col">Variance %</th>
+                    <th>{{ 'common.account' | translate }}</th>
+                    <th>{{ 'budgets.costCenter' | translate }}</th>
+                    <th>{{ 'budgets.department' | translate }}</th>
+                    <th>{{ 'common.branch' | translate }}</th>
+                    <th>{{ 'budgets.project' | translate }}</th>
+                    <th class="bud-page__amount-col">{{ 'budgets.budgeted' | translate }}</th>
+                    <th class="bud-page__amount-col">{{ 'budgets.actual' | translate }}</th>
+                    <th class="bud-page__amount-col">{{ 'budgets.variance' | translate }}</th>
+                    <th class="bud-page__amount-col">{{ 'budgets.variancePercent' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-line>
@@ -294,7 +296,7 @@ import { BudgetService } from './budget.service';
       </div>
 
       <p-dialog
-        [header]="versionTarget()?.kind === 'Forecast' ? 'New forecast' : 'New revision'"
+        [header]="(versionTarget()?.kind === 'Forecast' ? 'budgets.newForecast' : 'budgets.newRevision') | translate"
         [modal]="true"
         [visible]="versionTarget() !== null"
         (visibleChange)="!$event && closeVersion()"
@@ -303,23 +305,22 @@ import { BudgetService } from './budget.service';
         @if (versionTarget(); as target) {
           <p class="bud-page__dialog-note">
             @if (target.kind === 'Revised') {
-              Starts from a copy of {{ target.budget.code }}'s lines. Once created, {{ target.budget.code }} is fixed and this
-              revision is what Budget Control uses instead.
+              {{ 'budgets.revisionNote' | translate: { code: target.budget.code } }}
             } @else {
-              Starts from a copy of {{ target.budget.code }}'s lines. A forecast is only ever an estimate -- it never blocks a posting.
+              {{ 'budgets.forecastNote' | translate: { code: target.budget.code } }}
             }
           </p>
           <label class="bud-page__field">
-            Code <span class="bud-page__required" aria-hidden="true">*</span>
+            {{ 'common.code' | translate }} <span class="bud-page__required" aria-hidden="true">*</span>
             <input pInputText [value]="versionCode()" (input)="versionCode.set($any($event.target).value)" />
           </label>
           <label class="bud-page__field">
-            Name <span class="bud-page__required" aria-hidden="true">*</span>
+            {{ 'common.name' | translate }} <span class="bud-page__required" aria-hidden="true">*</span>
             <input pInputText [value]="versionName()" (input)="versionName.set($any($event.target).value)" />
           </label>
           <div class="bud-page__form-actions">
-            <p-button severity="secondary" [outlined]="true" label="Cancel" (onClick)="closeVersion()" />
-            <p-button label="Create" [disabled]="!versionCode().trim() || !versionName().trim()" [loading]="creatingVersion()" (onClick)="confirmVersion()" />
+            <p-button severity="secondary" [outlined]="true" [label]="'common.cancel' | translate" (onClick)="closeVersion()" />
+            <p-button [label]="'budgets.create' | translate" [disabled]="!versionCode().trim() || !versionName().trim()" [loading]="creatingVersion()" (onClick)="confirmVersion()" />
           </div>
         }
       </p-dialog>
@@ -337,6 +338,7 @@ export class BudgetListPage {
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly budgets = signal<Budget[]>([]);
   protected readonly accounts = signal<Account[]>([]);
@@ -431,7 +433,7 @@ export class BudgetListPage {
 
     this.budgetService.setLineAmount(budget.id, line.id, Number(pending)).subscribe({
       next: () => {
-        this.toastService.success('Budget line updated.');
+        this.toastService.success(this.translate.instant('budgets.lineUpdated'));
         this.pendingAmounts.update((current) => {
           const { [line.id]: _removed, ...rest } = current;
           return rest;
@@ -451,7 +453,7 @@ export class BudgetListPage {
 
     this.budgetService.removeLine(budget.id, line.id).subscribe({
       next: () => {
-        this.toastService.success('Budget line removed.');
+        this.toastService.success(this.translate.instant('budgets.lineRemoved'));
         this.loadLines(budget.id);
       },
       error: (err: AppError) => this.toastService.error(err.detail),
@@ -482,7 +484,7 @@ export class BudgetListPage {
 
     this.budgetService.createVersion(target.budget.id, { version: target.kind, code, name }, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success(target.kind === 'Revised' ? 'Revision created.' : 'Forecast created.');
+        this.toastService.success(this.translate.instant(target.kind === 'Revised' ? 'budgets.revisionCreated' : 'budgets.forecastCreated'));
         this.creatingVersion.set(false);
         this.closeVersion();
         this.loadBudgets();
@@ -523,7 +525,7 @@ export class BudgetListPage {
 
     this.budgetService.vsActual(budget.id, fiscalPeriodId).subscribe({
       next: (lines) => this.vsActualLines.set(lines),
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to load Budget vs Actual.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('budgets.vsActualLoadFailed')),
     });
   }
 
@@ -542,13 +544,13 @@ export class BudgetListPage {
 
     this.budgetService.create({ code: value.code, name: value.name, fiscalYearId: value.fiscalYearId }, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Budget created.');
+        this.toastService.success(this.translate.instant('budgets.created'));
         this.createForm.reset({ code: '', name: '', fiscalYearId: null });
         this.creating.set(false);
         this.loadBudgets();
       },
       error: (err) => {
-        this.toastService.error(err?.error?.detail ?? 'Failed to create budget.');
+        this.toastService.error(err?.error?.detail ?? this.translate.instant('budgets.createFailed'));
         this.creating.set(false);
       },
     });
@@ -585,13 +587,13 @@ export class BudgetListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Budget line added.');
+          this.toastService.success(this.translate.instant('budgets.lineAdded'));
           this.lineForm.reset({ accountId: null, costCenterId: null, departmentId: null, branchId: null, projectId: null, fiscalPeriodId: null, budgetedAmount: null });
           this.addingLine.set(false);
           this.loadLines(budget.id);
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to add budget line.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('budgets.lineAddFailed'));
           this.addingLine.set(false);
         },
       });
