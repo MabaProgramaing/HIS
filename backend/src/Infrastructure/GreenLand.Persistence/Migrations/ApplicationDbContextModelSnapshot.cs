@@ -722,6 +722,9 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
+                    b.Property<Guid?>("LabTestDefinitionId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("NameAr")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -734,6 +737,12 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<decimal>("Price")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid?>("ProcedureDefinitionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RadiologyStudyDefinitionId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid?>("RevenueAccountId")
                         .HasColumnType("uuid");
@@ -762,6 +771,21 @@ namespace GreenLand.Persistence.Migrations
 
                     b.HasIndex("IsDeleted")
                         .HasFilter("\"IsDeleted\" = false");
+
+                    b.HasIndex("LabTestDefinitionId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_BillableServices_ActivePerLabTest")
+                        .HasFilter("\"LabTestDefinitionId\" IS NOT NULL AND \"IsActive\" = true AND \"IsDeleted\" = false");
+
+                    b.HasIndex("ProcedureDefinitionId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_BillableServices_ActivePerProcedure")
+                        .HasFilter("\"ProcedureDefinitionId\" IS NOT NULL AND \"IsActive\" = true AND \"IsDeleted\" = false");
+
+                    b.HasIndex("RadiologyStudyDefinitionId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_BillableServices_ActivePerImagingStudy")
+                        .HasFilter("\"RadiologyStudyDefinitionId\" IS NOT NULL AND \"IsActive\" = true AND \"IsDeleted\" = false");
 
                     b.HasIndex("RevenueAccountId");
 
@@ -3957,6 +3981,9 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<DateTimeOffset>("ChargedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("ClinicalOrderId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -4029,6 +4056,8 @@ namespace GreenLand.Persistence.Migrations
                     b.HasIndex("AppointmentId");
 
                     b.HasIndex("BillableServiceId");
+
+                    b.HasIndex("ClinicalOrderId");
 
                     b.HasIndex("EncounterId");
 
@@ -48387,6 +48416,21 @@ namespace GreenLand.Persistence.Migrations
                         .HasForeignKey("DepartmentItemId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("GreenLand.Domain.Entities.Emr.LabTestDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("LabTestDefinitionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Emr.ProcedureDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("ProcedureDefinitionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Emr.RadiologyStudyDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("RadiologyStudyDefinitionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GreenLand.Domain.Entities.Billing.Account", null)
                         .WithMany()
                         .HasForeignKey("RevenueAccountId")
@@ -49037,6 +49081,11 @@ namespace GreenLand.Persistence.Migrations
                         .HasForeignKey("BillableServiceId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalOrder", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicalOrderId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("GreenLand.Domain.Entities.Emr.Encounter", null)
                         .WithMany()

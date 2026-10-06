@@ -1,4 +1,5 @@
 export type ServiceCategory = 'Consultation' | 'Procedure' | 'Laboratory' | 'Imaging' | 'Nursing' | 'Room' | 'Other';
+export type OrderableKind = 'LabTest' | 'ImagingStudy' | 'Procedure';
 export type ChargeStatus = 'Pending' | 'Invoiced' | 'Voided';
 
 export const SERVICE_CATEGORIES: ServiceCategory[] = ['Consultation', 'Procedure', 'Laboratory', 'Imaging', 'Nursing', 'Room', 'Other'];
@@ -14,6 +15,9 @@ export interface BillableService {
   department: string | null;
   revenueAccountId: string | null;
   isActive: boolean;
+  orderableKind: OrderableKind | null;
+  orderableDefinitionId: string | null;
+  orderable: string | null;
 }
 
 export interface PatientCharge {
@@ -34,6 +38,7 @@ export interface PatientCharge {
   invoiceNumber: string | null;
   voidReason: string | null;
   automatic: boolean;
+  clinicalOrderId: string | null;
 }
 
 export interface PatientInvoice {
@@ -79,6 +84,8 @@ export interface BillableServiceRequest {
   price: number;
   departmentItemId: string | null;
   revenueAccountId: string | null;
+  orderableKind: OrderableKind | null;
+  orderableDefinitionId: string | null;
 }
 
 /** The base currency (ILS) unless the invoice says otherwise. */
@@ -89,3 +96,10 @@ export function money(amount: number, currency?: string | null): string {
 export function categoryKey(category: ServiceCategory): string {
   return `emr.s.serviceCategory${category}`;
 }
+
+/** The orderable each category can be charged for automatically, and where to look it up. */
+export const ORDERABLE_FOR: Partial<Record<ServiceCategory, { kind: OrderableKind; source: 'lab-tests' | 'radiology-studies' | 'procedures' }>> = {
+  Laboratory: { kind: 'LabTest', source: 'lab-tests' },
+  Imaging: { kind: 'ImagingStudy', source: 'radiology-studies' },
+  Procedure: { kind: 'Procedure', source: 'procedures' },
+};

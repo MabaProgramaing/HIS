@@ -31,6 +31,9 @@ public sealed class PatientCharge : AuditableEntity
 
     public Guid? AppointmentId { get; private set; }
 
+    /// <summary>The lab, imaging or procedure order this charge was captured from.</summary>
+    public Guid? ClinicalOrderId { get; private set; }
+
     public Guid BillableServiceId { get; private set; }
 
     public BillableServiceCategory Category { get; private set; }
@@ -73,7 +76,8 @@ public sealed class PatientCharge : AuditableEntity
         DateTimeOffset chargedAt,
         Guid? encounterId = null,
         Guid? appointmentId = null,
-        string? sourceKey = null)
+        string? sourceKey = null,
+        Guid? clinicalOrderId = null)
     {
         ArgumentNullException.ThrowIfNull(service);
 
@@ -91,6 +95,7 @@ public sealed class PatientCharge : AuditableEntity
             PatientId = patientId,
             EncounterId = encounterId,
             AppointmentId = appointmentId,
+            ClinicalOrderId = clinicalOrderId,
             BillableServiceId = service.Id,
             Category = service.Category,
             Description = service.NameEn.Length > MaxDescriptionLength ? service.NameEn[..MaxDescriptionLength] : service.NameEn,
