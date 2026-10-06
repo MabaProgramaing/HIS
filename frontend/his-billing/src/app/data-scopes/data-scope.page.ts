@@ -133,7 +133,7 @@ export class DataScopePage {
 
   constructor() {
     this.api
-      .get<{ items: AppUserOption[] }>('/app-users', { pageNumber: 1, pageSize: 500 })
+      .get<{ items: AppUserOption[] }>('/app-users', { pageNumber: 1, pageSize: 200 })
       .subscribe({ next: (page) => this.users.set(page.items), error: () => this.users.set([]) });
     this.branchService.list(true).subscribe((branches) => this.branches.set(branches));
     this.companyService.list(true).subscribe((companies) => this.companies.set(companies));

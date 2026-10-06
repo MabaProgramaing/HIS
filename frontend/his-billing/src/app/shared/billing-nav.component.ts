@@ -13,12 +13,28 @@ import { BillingNotificationsService } from '../notifications/notifications.serv
   selector: 'his-billing-nav',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ModuleNavComponent],
-  template: `<gl-module-nav [items]="items()" />`,
+  template: `
+    <gl-module-nav
+      [items]="items()"
+      [searchPlaceholder]="searchText().placeholder"
+      [noResultsLabel]="searchText().noResults"
+      [clearLabel]="searchText().clear"
+    />
+  `,
 })
 export class BillingNavComponent {
   private readonly alerts = inject(BillingAlertsService);
   private readonly notifications = inject(BillingNotificationsService);
   private readonly translate = inject(TranslateService);
+
+  protected readonly searchText = computed(() => {
+    this.translate.currentLang();
+    return {
+      placeholder: this.translate.instant('navSearch.placeholder'),
+      noResults: this.translate.instant('navSearch.noResults'),
+      clear: this.translate.instant('navSearch.clear'),
+    };
+  });
 
   // Ordered by how often an accounts team opens them in a working day: the dashboard and its inbox,
   // then selling and buying, then the ledger and cash, then the statements, and last the setup

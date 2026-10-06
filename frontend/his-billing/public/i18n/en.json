@@ -3185,5 +3185,10 @@
     "saveRules": "Save Rules",
     "saved": "Rounding rules saved.",
     "saveFailed": "Failed to save the rounding rules."
+  },
+  "navSearch": {
+    "placeholder": "Search the menu…",
+    "noResults": "Nothing in the menu matches.",
+    "clear": "Clear search"
   }
 }
