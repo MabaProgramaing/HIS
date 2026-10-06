@@ -48,7 +48,10 @@ public sealed record NotificationDto(
     string Category,
     string? DeepLink,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? ReadAt);
+    DateTimeOffset? ReadAt,
+    string? TitleKey = null,
+    string? BodyKey = null,
+    string? MessageParams = null);
 
 public sealed record NotificationCategoryCountDto(string Category, int Unread);
 
@@ -148,7 +151,8 @@ public sealed class ListMyNotificationsQueryHandler(IApplicationDbContext dbCont
             .ThenByDescending(n => n.Id)
             .Skip((request.PageNumber - 1) * request.PageSize)
             .Take(request.PageSize)
-            .Select(n => new NotificationDto(n.Id, n.Title, n.Body, n.Category, n.DeepLink, n.CreatedAt, n.ReadAt))
+            .Select(n => new NotificationDto(
+                n.Id, n.Title, n.Body, n.Category, n.DeepLink, n.CreatedAt, n.ReadAt, n.TitleKey, n.BodyKey, n.MessageParams))
             .ToListAsync(cancellationToken);
 
         return Result.Success(new PagedResult<NotificationDto>(items, total, request.PageNumber, request.PageSize));

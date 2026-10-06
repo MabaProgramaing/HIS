@@ -18,7 +18,7 @@ public sealed class ImmunizationRecordedDomainEventHandler(IApplicationDbContext
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.ImmunizationRecorded,
             dateTimeProvider.UtcNow,
-            $"Immunization: {domainEvent.VaccineName}",
+            new TimelineSummary("immunizationRecorded", $"Immunization: {domainEvent.VaccineName}", Text: new Dictionary<string, string?> { ["vaccine"] = domainEvent.VaccineName }),
             nameof(Immunization),
             domainEvent.ImmunizationId);
 

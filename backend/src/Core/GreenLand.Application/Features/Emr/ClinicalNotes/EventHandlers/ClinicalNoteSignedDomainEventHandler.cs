@@ -18,7 +18,7 @@ public sealed class ClinicalNoteSignedDomainEventHandler(IApplicationDbContext d
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.ClinicalNoteSigned,
             domainEvent.SignedAt,
-            $"{domainEvent.NoteType} signed",
+            new TimelineSummary("clinicalNoteSigned", $"{domainEvent.NoteType} signed", Enums: new Dictionary<string, string?> { ["noteType"] = domainEvent.NoteType.ToString() }),
             nameof(ClinicalNote),
             domainEvent.ClinicalNoteId,
             domainEvent.EncounterId);

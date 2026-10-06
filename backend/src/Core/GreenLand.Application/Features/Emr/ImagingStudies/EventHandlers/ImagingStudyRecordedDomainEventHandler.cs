@@ -18,7 +18,7 @@ public sealed class ImagingStudyRecordedDomainEventHandler(IApplicationDbContext
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.ImagingStudyRecorded,
             dateTimeProvider.UtcNow,
-            $"Imaging study ordered: {domainEvent.Modality} - {domainEvent.BodyPart}",
+            new TimelineSummary("imagingStudyOrdered", $"Imaging study ordered: {domainEvent.Modality} - {domainEvent.BodyPart}", Text: new Dictionary<string, string?> { ["bodyPart"] = domainEvent.BodyPart }, Enums: new Dictionary<string, string?> { ["modality"] = domainEvent.Modality.ToString() }),
             nameof(ImagingStudy),
             domainEvent.ImagingStudyId);
 

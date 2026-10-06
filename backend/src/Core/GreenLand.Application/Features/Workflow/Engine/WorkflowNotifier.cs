@@ -23,7 +23,8 @@ public sealed class WorkflowNotifier(IApplicationDbContext dbContext)
         Guid? workflowInstanceId = null,
         Guid? taskId = null,
         string? deepLink = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        NotificationKeys? keys = null)
     {
         // A notification about a task opens that task, where the recipient acts on it. Without a link the
         // shell's notification bell -- which navigates only by deepLink -- shows it but cannot open it.
@@ -32,6 +33,7 @@ public sealed class WorkflowNotifier(IApplicationDbContext dbContext)
 
         var notification = WorkflowNotification.Create(
             recipientId, title, body, category, workflowInstanceId, taskId, deepLink);
+        notification.Localize(keys);
         dbContext.WorkflowNotifications.Add(notification);
 
         var email = await dbContext.AppUsers.AsNoTracking()

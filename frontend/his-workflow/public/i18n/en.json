@@ -353,7 +353,34 @@
     "emailPreferencesHint": "In-app notifications always appear here; choose which categories are also emailed to you. Escalations are always delivered.",
     "preferenceSaved": "Preference saved.",
     "preferenceSaveFailed": "Failed to save the preference.",
-    "loadFailed": "Failed to load notifications."
+    "loadFailed": "Failed to load notifications.",
+    "messages": {
+      "approvalRequired": "Approval required",
+      "newTaskAssigned": "New task assigned",
+      "slaReminder": "Task approaching its due time",
+      "escalatedToYou": "Task overdue — escalated to you",
+      "taskOverdue": "Task overdue",
+      "taskReassigned": "Task reassigned to you",
+      "workflowOutcomeTitle": "Workflow {{outcome}}",
+      "workflowOutcomeBody": "Your request '{{definition}}' was {{outcome}}.",
+      "alertInventoryStockLowDetected": "Stock below its reorder point",
+      "alertInventoryStockExpiringSoon": "Stock approaching expiry",
+      "alertInventoryColdChainExcursionDetected": "Cold-chain temperature excursion",
+      "alertInventoryRecallActivated": "Product recall activated",
+      "alertInventoryStockMinimumShelfLifeViolation": "Batch below minimum shelf life",
+      "alertInventoryGoodsReceiptDiscrepancyDetected": "Goods receipt discrepancy",
+      "alertInventoryKanbanBinEmptied": "Kanban bin empty",
+      "alertPharmacyRecallFollowUpCreated": "Recall reached a patient: follow-up to record",
+      "alertPharmacyOrderRestrictedAntimicrobialRequested": "Restricted antimicrobial ordered: stewardship authorization needed",
+      "alertPharmacyShortageDeclared": "Medication shortage declared",
+      "alertPharmacyControlledDrugDiscrepancyOpened": "Controlled-drug discrepancy opened",
+      "alertPharmacyOrderFirstDoseOverdue": "First dose overdue: the patient has not had it yet"
+    },
+    "values": {
+      "completed": "completed",
+      "rejected": "rejected",
+      "cancelled": "cancelled"
+    }
   },
   "templates": {
     "list": {

@@ -18,7 +18,7 @@ public sealed class MedicationOrderPrescribedDomainEventHandler(IApplicationDbCo
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.MedicationPrescribed,
             dateTimeProvider.UtcNow,
-            $"Medication prescribed: {domainEvent.MedicationName}",
+            new TimelineSummary("medicationPrescribed", $"Medication prescribed: {domainEvent.MedicationName}", Text: new Dictionary<string, string?> { ["medication"] = domainEvent.MedicationName }),
             nameof(MedicationOrder),
             domainEvent.MedicationOrderId,
             domainEvent.EncounterId);

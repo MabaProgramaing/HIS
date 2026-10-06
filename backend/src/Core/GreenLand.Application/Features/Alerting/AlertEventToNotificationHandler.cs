@@ -107,10 +107,14 @@ public sealed class AlertEventToNotificationHandler(
         // written to; the rule still stands for everyone else who holds the role.
         var wanted = await NotificationPreferencePolicy.FilterRecipientsAsync(dbContext, recipientIds, category, cancellationToken);
 
+        // The title has a client template; the body is assembled from the event's payload facts and stays English.
+        var keys = new NotificationKeys(AlertCatalog.TitleKeyFor(message.EventType));
+
         foreach (var recipientId in wanted)
         {
-            dbContext.WorkflowNotifications.Add(
-                WorkflowNotification.Create(recipientId, title, body, category, deepLink: deepLink));
+            var alertNotification = WorkflowNotification.Create(recipientId, title, body, category, deepLink: deepLink);
+            alertNotification.Localize(keys);
+            dbContext.WorkflowNotifications.Add(alertNotification);
         }
 
         await inboxGuard.MarkProcessedAsync(messageId, source, message.EventType, cancellationToken: cancellationToken);

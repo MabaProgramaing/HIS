@@ -18,7 +18,7 @@ public sealed class ReferralCreatedDomainEventHandler(IApplicationDbContext dbCo
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.ReferralCreated,
             dateTimeProvider.UtcNow,
-            $"Referral created: {domainEvent.Specialty} ({domainEvent.Urgency})",
+            new TimelineSummary("referralCreated", $"Referral created: {domainEvent.Specialty} ({domainEvent.Urgency})", Text: new Dictionary<string, string?> { ["specialty"] = domainEvent.Specialty }, Enums: new Dictionary<string, string?> { ["urgency"] = domainEvent.Urgency.ToString() }),
             nameof(Referral),
             domainEvent.ReferralId);
 

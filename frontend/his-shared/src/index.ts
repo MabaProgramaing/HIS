@@ -92,6 +92,7 @@ export * from './lib/ui/notifications/notification.models';
 export * from './lib/ui/notifications/notification.service';
 export * from './lib/ui/notifications/notification-bell.component';
 export * from './lib/ui/notifications/notification-preferences.component';
+export * from './lib/ui/notifications/notification-text';
 export * from './lib/ui/timeline/timeline.component';
 export * from './lib/ui/compare-table/compare-table.component';
 export * from './lib/ui/reports/reports.service';

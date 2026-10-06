@@ -14,10 +14,9 @@ public sealed class PregnancyRecordConcludedDomainEventHandler(IApplicationDbCon
     {
         var domainEvent = notification.DomainEvent;
 
-        var summary = $"Pregnancy record concluded: {domainEvent.Status}";
-
-        if (!string.IsNullOrWhiteSpace(domainEvent.Outcome))
-            summary += $" — {domainEvent.Outcome}";
+        var summary = string.IsNullOrWhiteSpace(domainEvent.Outcome)
+            ? new TimelineSummary("pregnancyRecordConcluded", $"Pregnancy record concluded: {domainEvent.Status}", Enums: new Dictionary<string, string?> { ["status"] = domainEvent.Status.ToString() })
+            : new TimelineSummary("pregnancyRecordConcludedWithOutcome", $"Pregnancy record concluded: {domainEvent.Status} — {domainEvent.Outcome}", Text: new Dictionary<string, string?> { ["outcome"] = domainEvent.Outcome }, Enums: new Dictionary<string, string?> { ["status"] = domainEvent.Status.ToString() });
 
         var timelineEvent = ClinicalTimelineEvent.Create(
             domainEvent.PatientId,

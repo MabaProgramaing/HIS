@@ -69,6 +69,21 @@ public static class AlertCatalog
         ByType.TryGetValue(eventType, out var entry) ? entry.Title : "Alert";
 
     /// <summary>
+    /// The message key a client renders the title as -- the event type without its version and dots:
+    /// "Inventory.Stock.LowDetected.v1" -> "alertInventoryStockLowDetected". Null for an uncatalogued type,
+    /// which then shows the stored English.
+    /// </summary>
+    public static string? TitleKeyFor(string eventType)
+    {
+        if (!ByType.ContainsKey(eventType))
+            return null;
+
+        var parts = eventType.Split('.', StringSplitOptions.RemoveEmptyEntries)
+            .Where(part => !System.Text.RegularExpressions.Regex.IsMatch(part, "^v[0-9]+$"));
+        return "alert" + string.Concat(parts);
+    }
+
+    /// <summary>
     /// The payload, rendered plainly. Envelopes carry only identifiers and minimal business facts by
     /// design (spec §4.1, §41), so this deliberately does not go looking up names — an alert body is
     /// not the place to start joining across the module, and a notification must never become a

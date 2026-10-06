@@ -14,10 +14,9 @@ public sealed class ClinicalAlertRespondedDomainEventHandler(IApplicationDbConte
     {
         var domainEvent = notification.DomainEvent;
 
-        var summary = $"Clinical alert {domainEvent.Status}";
-
-        if (!string.IsNullOrWhiteSpace(domainEvent.OverrideReason))
-            summary += $" ({domainEvent.OverrideReason})";
+        var summary = string.IsNullOrWhiteSpace(domainEvent.OverrideReason)
+            ? new TimelineSummary("clinicalAlertResponded", $"Clinical alert {domainEvent.Status}", Enums: new Dictionary<string, string?> { ["status"] = domainEvent.Status.ToString() })
+            : new TimelineSummary("clinicalAlertRespondedWithReason", $"Clinical alert {domainEvent.Status} ({domainEvent.OverrideReason})", Text: new Dictionary<string, string?> { ["reason"] = domainEvent.OverrideReason }, Enums: new Dictionary<string, string?> { ["status"] = domainEvent.Status.ToString() });
 
         var timelineEvent = ClinicalTimelineEvent.Create(
             domainEvent.PatientId,

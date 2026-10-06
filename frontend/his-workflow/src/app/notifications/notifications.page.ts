@@ -3,7 +3,7 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, ToastService, notificationText } from '@greenland/his-shared';
 import { CheckboxModule } from 'primeng/checkbox';
 import { TagModule } from 'primeng/tag';
 import { WorkflowNavComponent } from '../shared/workflow-nav.component';
@@ -52,14 +52,14 @@ import { WorkflowNotification } from '../shared/workflow.models';
               (keyup.enter)="open(notification)"
             >
               <div class="notifications__item-header">
-                <strong>{{ notification.title }}</strong>
+                <strong>{{ titleOf(notification) }}</strong>
                 <p-tag
                   [severity]="notification.category === 'escalation' ? 'danger'
                     : notification.category === 'sla-reminder' ? 'warn' : 'info'"
                   [value]="'enums.notificationCategory.' + notification.category | translate"
                 />
               </div>
-              <p class="notifications__body">{{ notification.body }}</p>
+              <p class="notifications__body">{{ bodyOf(notification) }}</p>
               <span class="notifications__time">{{ notification.createdAt | date: 'MMM d, y HH:mm' }}</span>
             </li>
           }
@@ -102,6 +102,17 @@ export class NotificationsPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
+
+  // Server-written titles and bodies carry message keys; older ones show their stored English.
+  protected titleOf(notification: WorkflowNotification): string {
+    this.translate.currentLang();
+    return notificationText(this.translate, notification.titleKey, notification.messageParams, notification.title);
+  }
+
+  protected bodyOf(notification: WorkflowNotification): string {
+    this.translate.currentLang();
+    return notificationText(this.translate, notification.bodyKey, notification.messageParams, notification.body);
+  }
 
   protected readonly notifications = signal<WorkflowNotification[]>([]);
   protected readonly loading = signal(true);

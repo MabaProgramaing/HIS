@@ -7,6 +7,8 @@ public sealed record ClinicalTimelineEventDto(
     string EventType,
     DateTimeOffset EventTime,
     string Summary,
+    string? SummaryKey,
+    string? SummaryParams,
     string SourceEntityType,
     Guid SourceEntityId,
     Guid? ProviderId,

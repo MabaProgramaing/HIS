@@ -18,7 +18,7 @@ public sealed class PregnancyRecordCreatedDomainEventHandler(IApplicationDbConte
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.PregnancyRecordCreated,
             dateTimeProvider.UtcNow,
-            $"Pregnancy record created — EDD {domainEvent.EstimatedDueDate:yyyy-MM-dd}",
+            new TimelineSummary("pregnancyRecordCreated", $"Pregnancy record created — EDD {domainEvent.EstimatedDueDate:yyyy-MM-dd}", Text: new Dictionary<string, string?> { ["dueDate"] = domainEvent.EstimatedDueDate.ToString("yyyy-MM-dd") }),
             nameof(PregnancyRecord),
             domainEvent.PregnancyRecordId);
 

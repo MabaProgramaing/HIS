@@ -18,7 +18,7 @@ public sealed class ClinicalOrderPlacedDomainEventHandler(IApplicationDbContext 
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.OrderPlaced,
             dateTimeProvider.UtcNow,
-            $"Order placed: {domainEvent.OrderType}",
+            new TimelineSummary("orderPlaced", $"Order placed: {domainEvent.OrderType}", Enums: new Dictionary<string, string?> { ["orderType"] = domainEvent.OrderType.ToString() }),
             nameof(ClinicalOrder),
             domainEvent.OrderId,
             domainEvent.EncounterId);

@@ -15,6 +15,9 @@ public sealed class WorkflowNotificationConfiguration : IEntityTypeConfiguration
         builder.Property(n => n.RecipientId).IsRequired();
         builder.Property(n => n.Title).IsRequired().HasMaxLength(300);
         builder.Property(n => n.Body).IsRequired().HasMaxLength(2000);
+        builder.Property(n => n.TitleKey).HasMaxLength(120);
+        builder.Property(n => n.BodyKey).HasMaxLength(120);
+        builder.Property(n => n.MessageParams).HasMaxLength(2000);
         builder.Property(n => n.Category).IsRequired().HasMaxLength(50);
         builder.Property(n => n.DeepLink).HasMaxLength(500);
 

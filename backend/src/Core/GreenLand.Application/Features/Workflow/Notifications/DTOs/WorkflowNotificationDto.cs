@@ -9,4 +9,7 @@ public sealed record WorkflowNotificationDto(
     Guid? TaskId,
     string? DeepLink,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? ReadAt);
+    DateTimeOffset? ReadAt,
+    string? TitleKey = null,
+    string? BodyKey = null,
+    string? MessageParams = null);

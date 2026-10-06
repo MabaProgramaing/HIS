@@ -18,7 +18,7 @@ public sealed class ProcedureRecordedDomainEventHandler(IApplicationDbContext db
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.ProcedureRecorded,
             dateTimeProvider.UtcNow,
-            $"Procedure recorded: {domainEvent.ProcedureName}",
+            new TimelineSummary("procedureRecorded", $"Procedure recorded: {domainEvent.ProcedureName}", Text: new Dictionary<string, string?> { ["procedure"] = domainEvent.ProcedureName }),
             nameof(ProcedureRecord),
             domainEvent.ProcedureRecordId);
 

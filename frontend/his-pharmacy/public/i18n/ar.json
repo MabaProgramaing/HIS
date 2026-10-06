@@ -1461,6 +1461,33 @@
       "sla-reminder": "تذكيرات اتفاقية الخدمة",
       "escalation": "التصعيدات",
       "system": "النظام"
+    },
+    "messages": {
+      "approvalRequired": "مطلوب موافقة",
+      "newTaskAssigned": "أُسندت إليك مهمة جديدة",
+      "slaReminder": "اقترب موعد استحقاق المهمة",
+      "escalatedToYou": "مهمة متأخرة — صُعِّدت إليك",
+      "taskOverdue": "مهمة متأخرة",
+      "taskReassigned": "أُعيد إسناد مهمة إليك",
+      "workflowOutcomeTitle": "سير العمل: {{outcome}}",
+      "workflowOutcomeBody": "طلبك «{{definition}}»: {{outcome}}.",
+      "alertInventoryStockLowDetected": "المخزون دون نقطة إعادة الطلب",
+      "alertInventoryStockExpiringSoon": "مخزون يقترب من انتهاء الصلاحية",
+      "alertInventoryColdChainExcursionDetected": "انحراف في حرارة سلسلة التبريد",
+      "alertInventoryRecallActivated": "تفعيل سحب منتج",
+      "alertInventoryStockMinimumShelfLifeViolation": "دفعة دون الحد الأدنى لمدة الصلاحية",
+      "alertInventoryGoodsReceiptDiscrepancyDetected": "فرق في استلام البضائع",
+      "alertInventoryKanbanBinEmptied": "حاوية كانبان فارغة",
+      "alertPharmacyRecallFollowUpCreated": "وصل السحب إلى مريض: يلزم تسجيل متابعة",
+      "alertPharmacyOrderRestrictedAntimicrobialRequested": "طُلب مضاد ميكروبات مقيَّد: يلزم تفويض فريق الإشراف",
+      "alertPharmacyShortageDeclared": "إعلان نقص في دواء",
+      "alertPharmacyControlledDrugDiscrepancyOpened": "فُتح فرق في الأدوية الخاضعة للرقابة",
+      "alertPharmacyOrderFirstDoseOverdue": "الجرعة الأولى متأخرة: لم يتلقَّها المريض بعد"
+    },
+    "values": {
+      "completed": "مكتمل",
+      "rejected": "مرفوض",
+      "cancelled": "مُلغى"
     }
   },
   "profile": {

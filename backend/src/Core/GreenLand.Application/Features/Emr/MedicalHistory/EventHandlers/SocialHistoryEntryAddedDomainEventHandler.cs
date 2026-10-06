@@ -18,7 +18,7 @@ public sealed class SocialHistoryEntryAddedDomainEventHandler(IApplicationDbCont
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.SocialHistoryAdded,
             dateTimeProvider.UtcNow,
-            $"Social history added: {domainEvent.Category}",
+            new TimelineSummary("socialHistoryAdded", $"Social history added: {domainEvent.Category}", Enums: new Dictionary<string, string?> { ["category"] = domainEvent.Category.ToString() }),
             nameof(SocialHistoryEntry),
             domainEvent.EntryId);
 

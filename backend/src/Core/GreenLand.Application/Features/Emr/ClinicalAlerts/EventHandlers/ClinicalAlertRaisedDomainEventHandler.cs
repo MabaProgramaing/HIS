@@ -18,7 +18,7 @@ public sealed class ClinicalAlertRaisedDomainEventHandler(IApplicationDbContext 
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.ClinicalAlertRaised,
             dateTimeProvider.UtcNow,
-            $"Clinical alert raised ({domainEvent.Severity}): {domainEvent.Message}",
+            new TimelineSummary("clinicalAlertRaised", $"Clinical alert raised ({domainEvent.Severity}): {domainEvent.Message}", Text: new Dictionary<string, string?> { ["message"] = domainEvent.Message }, Enums: new Dictionary<string, string?> { ["severity"] = domainEvent.Severity.ToString() }),
             nameof(ClinicalAlert),
             domainEvent.AlertId);
 

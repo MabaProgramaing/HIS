@@ -14,10 +14,10 @@ public sealed class ReferralStatusChangedDomainEventHandler(IApplicationDbContex
     {
         var domainEvent = notification.DomainEvent;
 
-        var summary = $"Referral status changed: {domainEvent.PreviousStatus} → {domainEvent.NewStatus}";
-
-        if (!string.IsNullOrWhiteSpace(domainEvent.Outcome))
-            summary += $" ({domainEvent.Outcome})";
+        var statusEnums = new Dictionary<string, string?> { ["previous"] = domainEvent.PreviousStatus.ToString(), ["next"] = domainEvent.NewStatus.ToString() };
+        var summary = string.IsNullOrWhiteSpace(domainEvent.Outcome)
+            ? new TimelineSummary("referralStatusChanged", $"Referral status changed: {domainEvent.PreviousStatus} → {domainEvent.NewStatus}", Enums: statusEnums)
+            : new TimelineSummary("referralStatusChangedWithOutcome", $"Referral status changed: {domainEvent.PreviousStatus} → {domainEvent.NewStatus} ({domainEvent.Outcome})", Text: new Dictionary<string, string?> { ["outcome"] = domainEvent.Outcome }, Enums: statusEnums);
 
         var timelineEvent = ClinicalTimelineEvent.Create(
             domainEvent.PatientId,
