@@ -43,9 +43,8 @@ billing permission and data-scope rule still applies.
 
 ## Migration note
 
-Adding `PatientBilling` took the Migrations folder past the 600,000-line compile budget, and main
-had already crossed the 500,000 squash trigger. It was squashed as **link 7** into
-`20261006075008_Baseline7`; see `docs/backend/Shared/migrations.md`. Verified on a database built
-from main's chain: links 1–6 skip, link 7 creates the billing tables and collapses the history to
-the single Baseline7 row, nothing is pending, and the schema matches a fresh Baseline7 database
-apart from column order.
+`20261006081321_PatientBilling` is an ordinary, additive migration after main's
+`20261006074411_Baseline7` (link 7, PR #131): it adds `billing.BillableServices`,
+`billing.PatientCharges` and `billing.Customers.PatientId`. Production applies it at boot through
+`Database.Migrate()`. With it, the Migrations folder is about 222,000 lines, well under the
+500,000-line squash trigger.
