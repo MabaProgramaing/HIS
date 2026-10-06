@@ -1,0 +1,77 @@
+import * as fs from 'fs';
+import * as path from 'path';
+
+/**
+ * The Billing UI ships bilingual, so every string in `en.json` must have a real,
+ * non-empty Arabic translation in `ar.json` -- not a missing key, not an empty string, and not the
+ * English text copied verbatim, which would mean a key was missed. Too many keys to eyeball, hence
+ * this check.
+ */
+
+type Catalog = { [key: string]: string | Catalog };
+
+function flatten(catalog: Catalog, prefix = ''): Record<string, string> {
+  return Object.entries(catalog).reduce<Record<string, string>>((out, [key, value]) => {
+    const fullKey = prefix ? `${prefix}.${key}` : key;
+    if (typeof value === 'string') {
+      out[fullKey] = value;
+    } else {
+      Object.assign(out, flatten(value, fullKey));
+    }
+    return out;
+  }, {});
+}
+
+describe('i18n catalog parity (en.json vs ar.json)', () => {
+  const i18nDir = path.join(__dirname, '../../../public/i18n');
+  const en: Catalog = JSON.parse(fs.readFileSync(path.join(i18nDir, 'en.json'), 'utf-8'));
+  const ar: Catalog = JSON.parse(fs.readFileSync(path.join(i18nDir, 'ar.json'), 'utf-8'));
+  const flatEn = flatten(en);
+  const flatAr = flatten(ar);
+
+  it('has at least one translation key extracted', () => {
+    expect(Object.keys(flatEn).length).toBeGreaterThan(0);
+  });
+
+  it('has an Arabic entry for every English key, and no extra Arabic-only keys', () => {
+    const missingInAr = Object.keys(flatEn).filter((key) => !(key in flatAr));
+    const extraInAr = Object.keys(flatAr).filter((key) => !(key in flatEn));
+
+    expect(missingInAr).toEqual([]);
+    expect(extraInAr).toEqual([]);
+  });
+
+  it('has a non-empty Arabic value for every key', () => {
+    const empty = Object.keys(flatEn).filter((key) => !flatAr[key] || flatAr[key].trim() === '');
+
+    expect(empty).toEqual([]);
+  });
+
+  it('does not leave any English placeholder text untranslated in ar.json', () => {
+    const stillEnglish = Object.keys(flatEn).filter((key) => {
+      const enValue = flatEn[key];
+      const arValue = flatAr[key];
+      // A key is "still English" if the Arabic value is byte-identical to the English value
+      // and contains at least one run of Latin letters (i.e. it isn't just shared punctuation,
+      // an interpolation token, or a digit).
+      return arValue === enValue && /[a-zA-Z]{3,}/.test(enValue);
+    });
+
+    expect(stillEnglish).toEqual([]);
+  });
+
+  it('preserves every interpolation token from en.json in the matching ar.json value', () => {
+    const tokenPattern = /\{\{\s*[\w.]+\s*\}\}/g;
+    const mismatched: string[] = [];
+
+    for (const key of Object.keys(flatEn)) {
+      const enTokens = (flatEn[key].match(tokenPattern) ?? []).sort();
+      const arTokens = ((flatAr[key] ?? '').match(tokenPattern) ?? []).sort();
+      if (JSON.stringify(enTokens) !== JSON.stringify(arTokens)) {
+        mismatched.push(key);
+      }
+    }
+
+    expect(mismatched).toEqual([]);
+  });
+});

@@ -1,0 +1,33 @@
+{
+  "common": {
+    "accountMenu": "Account menu",
+    "backToLauncher": "Back to app launcher",
+    "logOut": "Log out",
+    "menu": "Menu",
+    "myProfile": "My profile",
+    "noRecordsFound": "No records found.",
+    "searchPatientsOrVisitors": "Search patients, visitors or commands...",
+    "switchLanguage": "Switch language",
+    "switchToArabic": "Switch to Arabic (RTL)",
+    "switchToEnglish": "Switch to English (LTR)",
+    "welcomeBack": "Welcome back",
+    "switchTheme": "Switch theme",
+    "switchToLightMode": "Following the system — switch to light mode",
+    "switchToDarkMode": "Switch to dark mode",
+    "switchToSystemTheme": "Follow the system theme",
+    "switchDensity": "Switch density",
+    "switchToCompact": "Switch to compact spacing",
+    "switchToComfortable": "Switch to comfortable spacing",
+    "skipToContent": "Skip to main content",
+    "retry": "Try again",
+    "save": "Save",
+    "cancel": "Cancel"
+  },
+  "nav": {
+    "home": "Home"
+  },
+  "home": {
+    "title": "Laboratory",
+    "notBuilt": "This module's features are not built yet -- this is the foundation shell."
+  }
+}
