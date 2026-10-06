@@ -2595,5 +2595,595 @@
       "Yearly": "Yearly",
       "Custom": "Every N days"
     }
+  },
+  "purchaseInvoices": {
+    "title": "Purchase Invoices",
+    "subtitle": "Posting an invoice creates and posts its Journal Entry automatically -- Dr Expense (or GRNI) per line account, Dr Input Tax, Cr Payable for the total -- and records its tax transactions. Voiding reverses it.",
+    "newInvoice": "New Purchase Invoice",
+    "selectSupplier": "Select supplier...",
+    "invoiceDate": "Invoice Date",
+    "supplierInvoiceNo": "Supplier invoice no.",
+    "supplierInvoiceNoHint": "The number printed on the supplier's invoice. The same one cannot be entered twice for a supplier.",
+    "fiscalYear": "Fiscal Year",
+    "selectFiscalYear": "Select fiscal year...",
+    "fiscalPeriod": "Fiscal Period",
+    "selectPeriod": "Select period...",
+    "contract": "Contract",
+    "payableAccount": "Payable Account",
+    "expenseAccount": "Expense Account",
+    "inputTaxAccount": "Input Tax Account",
+    "usePostingRule": "(use posting rule)",
+    "exchangeRate": "Exchange Rate",
+    "recordedRatePlaceholder": "(recorded rate on the invoice date)",
+    "company": "Company",
+    "noCompany": "(no company)",
+    "noBranch": "(no branch)",
+    "supplierCurrencyPlaceholder": "({{code}} -- supplier's currency)",
+    "createDraft": "Create Draft Invoice",
+    "debitNoteTitle": "Issue Supplier Debit Note",
+    "debitNoteHint": "Reduce an invoice's balance without any cash changing hands -- e.g. for damaged goods or a pricing correction the supplier agreed to. Posts its own Journal Entry (Dr the invoice's payable account, Cr its expense account); the invoice's original posting entry is untouched.",
+    "invoice": "Invoice",
+    "selectInvoice": "Select invoice...",
+    "issueDebitNote": "Issue Debit Note",
+    "debitableInvoiceLabel": "{{number}} (balance {{balance}} {{currency}})",
+    "invoices": "Invoices",
+    "empty": "No purchase invoices yet",
+    "emptyHint": "Create one using the form above.",
+    "col": {
+      "number": "Number",
+      "ofWhichTax": "Of which tax",
+      "lines": "Lines",
+      "supplierInvNo": "Supplier inv. no.",
+      "net": "Net",
+      "tax": "Tax",
+      "baseBalance": "Base Balance",
+      "goodsReceipt": "Goods Receipt",
+      "match": "Match",
+      "itemDescription": "Item / Description",
+      "qty": "Qty",
+      "unitPrice": "Unit Price",
+      "discount": "Discount",
+      "lineTotal": "Line Total"
+    },
+    "showLinesOf": "Show lines of {{number}}",
+    "hideLinesOf": "Hide lines of {{number}}",
+    "linked": "Linked",
+    "landedCost": "Landed cost",
+    "landedCostTooltip": "Bills a landed cost's third-party charges; posting clears its accrual.",
+    "selectGoodsReceipt": "Select goods receipt...",
+    "link": "Link",
+    "linkLandedCost": "Link Landed Cost",
+    "linkLandedCostTooltip": "A freight, customs or insurance invoice: find the posted landed cost whose charges from this supplier it bills",
+    "overrideMatch": "Override match",
+    "resolveVarianceFirst": "Resolve or override the three-way-match variance first.",
+    "override": {
+      "title": "Override three-way-match variance",
+      "reason": "Why is this variance acceptable?",
+      "note": "This is recorded against the invoice with your name. You cannot override an invoice you created.",
+      "accept": "Accept variance"
+    },
+    "acceptedBy": "Accepted by {{user}}: {{reason}}. {{detail}}",
+    "matchCleanTooltip": "The invoice agrees with what was ordered, accepted and invoiced.",
+    "status": {
+      "Draft": "Draft",
+      "Posted": "Posted",
+      "Voided": "Voided",
+      "Cancelled": "Cancelled",
+      "Paid": "Paid",
+      "PartiallyPaid": "Partially paid"
+    },
+    "debitNoteStatus": {
+      "Posted": "Posted",
+      "Cancelled": "Cancelled"
+    },
+    "matchOutcome": {
+      "NotApplicable": "Not applicable",
+      "Clean": "Matched",
+      "Variance": "Variance",
+      "Overridden": "Overridden"
+    },
+    "matchStatus": {
+      "Unmatched": "Unmatched",
+      "Matched": "Matched",
+      "VarianceQuantity": "Quantity variance",
+      "VariancePrice": "Price variance",
+      "VarianceBoth": "Quantity and price variance"
+    },
+    "confirmVoid": {
+      "title": "Void invoice",
+      "message": "Void \"{{number}}\"? This reverses its journal entry."
+    },
+    "confirmCancel": {
+      "title": "Cancel invoice",
+      "message": "Cancel draft \"{{number}}\"? This cannot be undone.",
+      "confirm": "Cancel Invoice"
+    },
+    "confirmCancelDebitNote": {
+      "title": "Cancel debit note",
+      "message": "Cancel \"{{number}}\"? This reverses its journal entry and rolls back the invoice's credited amount.",
+      "confirm": "Cancel Debit Note"
+    },
+    "toast": {
+      "landedCostLinked": "{{number}} now clears its landed cost accrual when posted.",
+      "goodsReceiptLinked": "Invoice linked to goods receipt.",
+      "created": "Invoice created.",
+      "varianceAccepted": "Variance accepted. The invoice can now be posted.",
+      "posted": "Invoice posted.",
+      "voided": "Invoice voided.",
+      "cancelled": "Invoice cancelled.",
+      "cancelFailed": "Failed to cancel invoice.",
+      "debitNoteIssued": "Debit note issued.",
+      "selectPeriodFirst": "Select a fiscal period above first.",
+      "debitNoteCancelled": "Debit note cancelled."
+    }
+  },
+  "landedCosts": {
+    "title": "Landed Costs",
+    "subtitle": "Freight, customs, insurance and handling are part of what goods cost. Inventory-cost charges are shared across the received lines and raise their unit cost -- and so what they cost when issued; expense charges go straight to an expense account.",
+    "newLandedCost": "New Landed Cost",
+    "allocationDate": "Allocation Date",
+    "company": "Company",
+    "noCompany": "(no company)",
+    "goodsReceipt": "Goods Receipt",
+    "searchReceipts": "Search receipts...",
+    "addReceiptLines": "Add Receipt Lines",
+    "col": {
+      "receipt": "Receipt",
+      "item": "Item",
+      "qty": "Qty",
+      "unitCost": "Unit Cost",
+      "landedSoFar": "Landed so far",
+      "weightKg": "Weight (kg)",
+      "volume": "Volume (m³)",
+      "customFactor": "Custom Factor",
+      "number": "Number",
+      "receipts": "Receipts",
+      "charges": "Charges",
+      "inventoryCost": "Inventory Cost",
+      "expense": "Expense",
+      "basis": "Basis",
+      "tax": "Tax",
+      "cost": "Cost",
+      "allocated": "Allocated",
+      "perUnit": "Per Unit",
+      "landedUnitCost": "Landed Unit Cost",
+      "capitalised": "Capitalised",
+      "toConsumption": "To Consumption"
+    },
+    "aria": {
+      "weightOf": "Weight of {{item}}",
+      "volumeOf": "Volume of {{item}}",
+      "customFactorOf": "Custom factor of {{item}}",
+      "remove": "Remove {{item}}"
+    },
+    "linesHint": "Weight, volume and custom factor are only needed on lines when a charge is shared on that basis -- use the shipped figures from the bill of lading.",
+    "chargeN": "Charge {{n}}",
+    "charge": "Charge",
+    "classification": "Classification",
+    "billedBy": "Billed By",
+    "allocate": "Allocate",
+    "expenseAccount": "Expense Account",
+    "postingRuleDefault": "Posting rule default",
+    "whoWillInvoice": "Who will invoice it",
+    "documentNo": "Document No. (bill of lading, declaration, policy)",
+    "amountBeforeTax": "Amount (before tax)",
+    "taxCode": "Tax Code",
+    "notTaxable": "Not taxable",
+    "taxRecoverable": "Tax is recoverable (reclaimed as input tax, not a cost)",
+    "supplierRequired": "A charge billed by a third party must name that supplier.",
+    "removeCharge": "Remove Charge",
+    "addCharge": "Add Charge",
+    "previewAllocation": "Preview Allocation",
+    "saveDraft": "Save Draft",
+    "costImpact": "Cost impact per received line",
+    "empty": "No landed costs yet",
+    "emptyHint": "Record a shipment's charges above against the goods receipts it arrived on.",
+    "reverse": "Reverse",
+    "recoverableSuffix": " (recoverable)",
+    "totals": "Inventory cost {{inventory}} · Expense {{expense}} · Tax {{tax}} · Journal total {{journal}}",
+    "lotSuffix": "(lot {{lot}})",
+    "chargeType": {
+      "Shipping": "Shipping / Freight",
+      "Customs": "Customs Duty",
+      "Insurance": "Insurance",
+      "HandlingFee": "Handling Fee",
+      "ServiceFee": "Service Fee"
+    },
+    "treatment": {
+      "InventoryCost": "Inventory Cost (capitalise)",
+      "Expense": "Expense"
+    },
+    "basis": {
+      "Quantity": "By Quantity",
+      "Weight": "By Weight (kg)",
+      "Value": "By Value",
+      "Volume": "By Volume (m³)",
+      "Custom": "By Custom Factor"
+    },
+    "payee": {
+      "GoodsSupplier": "Goods Supplier (on their invoice)",
+      "ThirdParty": "Third Party (forwarder, broker, insurer)"
+    },
+    "status": {
+      "Draft": "Draft",
+      "Posted": "Posted",
+      "Cancelled": "Cancelled",
+      "Reversed": "Reversed"
+    },
+    "confirmPost": {
+      "title": "Post landed cost",
+      "message": "Post {{number}}? Its inventory-cost charges are added to the received lines' cost and everything is journalled. This cannot be undone, and the goods receipts can no longer be voided."
+    },
+    "confirmCancel": {
+      "title": "Cancel landed cost",
+      "message": "Cancel draft {{number}}?",
+      "confirm": "Cancel Draft"
+    },
+    "confirmReverse": {
+      "title": "Reverse landed cost",
+      "message": "Reverse {{number}}? Its charges come back out of the batches' cost (and out of consumption for goods already issued), and the accruals it raised are released."
+    },
+    "toast": {
+      "allLinesPresent": "Every priced line of {{number}} is already on this landed cost.",
+      "previewFailed": "Failed to preview the allocation.",
+      "saved": "Landed cost saved as a draft. Post it to capitalise it into stock.",
+      "saveFailed": "Failed to save the landed cost.",
+      "loadFailed": "Failed to load the landed cost.",
+      "posted": "{{number}} posted.",
+      "postFailed": "Failed to post the landed cost.",
+      "cancelled": "{{number}} cancelled.",
+      "cancelFailed": "Failed to cancel the landed cost.",
+      "reversed": "{{number}} reversed.",
+      "reverseFailed": "Failed to reverse the landed cost."
+    }
+  },
+  "supplierPayments": {
+    "title": "Supplier Payments",
+    "subtitle": "Pick a supplier, then check off one or more of their Posted/PartiallyPaid invoices to settle in a single payment. Each allocation's amount defaults to that invoice's remaining balance but can be reduced for a partial payment. Recording posts one Journal Entry (Dr Payable per invoice, Cr Cash) immediately -- there is no separate draft/post step.",
+    "recordPayment": "Record Payment",
+    "selectSupplier": "Select supplier...",
+    "fiscalYear": "Fiscal Year",
+    "selectFiscalYear": "Select fiscal year...",
+    "fiscalPeriod": "Fiscal Period",
+    "selectPeriod": "Select period...",
+    "noInvoices": "This supplier has no Posted/PartiallyPaid invoices to pay.",
+    "invoice": "Invoice",
+    "amountToApply": "Amount to Apply",
+    "paymentDate": "Payment Date",
+    "cashBankAccount": "Cash / Bank Account",
+    "selectAccount": "Select account...",
+    "exchangeRateLabel": "Exchange Rate ({{from}} to {{to}})",
+    "recordedRatePlaceholder": "(recorded rate on the payment date)",
+    "exchangeRateHint": "Each invoice is cleared at the rate it was booked at; the difference against this rate posts as realized exchange gain or loss.",
+    "referenceLabel": "Reference (bank/wire ref. or cheque no.)",
+    "referenceHint": "The same reference cannot be recorded twice for this supplier.",
+    "noBranch": "(no branch)",
+    "totalLabel": "Total: {{total}}",
+    "recordAdvanceTitle": "Record an Advance (On Account)",
+    "advanceHint": "A deposit or prepayment to this supplier with no invoice to apply it to yet -- posts Dr the account below, Cr Cash. Uses the supplier/period/cash account selected above. Its remaining credit can later be applied to an invoice or refunded back as cash, below.",
+    "company": "Company",
+    "noCompany": "(no company)",
+    "advanceAccount": "Advance / On-Account Account",
+    "recordAdvance": "Record Advance",
+    "applyCreditTitle": "Apply Existing Credit",
+    "applyCreditHint": "Draw down this supplier's remaining \"on account\" credit against one of their invoices below. Posts its own Journal Entry (Dr the invoice's payable account, Cr the advance's account) -- the advance's own original entry is untouched.",
+    "sourceAdvance": "Source Advance",
+    "selectAdvance": "Select advance...",
+    "selectInvoice": "Select invoice...",
+    "applyCredit": "Apply Credit",
+    "refundCredit": "Refund Credit",
+    "refundCreditHint": "Pay this supplier's remaining \"on account\" credit back out as cash instead of ever applying it to an invoice. Posts its own Journal Entry (Dr the cash account below, Cr the advance's account) -- the advance's own original entry is untouched.",
+    "payments": "Payments",
+    "empty": "No payments recorded yet",
+    "emptyHint": "Record one using the form above.",
+    "number": "Number",
+    "invoices": "Invoices",
+    "onAccount": "On account",
+    "fxGain": "(FX gain {{amount}} {{currency}})",
+    "fxLoss": "(FX loss {{amount}} {{currency}})",
+    "onAccountAmount": "({{amount}} on account)",
+    "status": {
+      "Posted": "Posted",
+      "Cancelled": "Cancelled"
+    },
+    "creditRemaining": "{{number}} ({{amount}} remaining)",
+    "confirmCancel": {
+      "title": "Cancel payment",
+      "messageOne": "Cancel \"{{number}}\"? This reverses its journal entry and rolls back the paid amount on the invoice it settled. This does not refund the supplier -- it only corrects a recording mistake.",
+      "messageMany": "Cancel \"{{number}}\"? This reverses its journal entry and rolls back the paid amount on all {{count}} invoices it settled. This does not refund the supplier -- it only corrects a recording mistake.",
+      "confirm": "Cancel Payment"
+    },
+    "toast": {
+      "cancelled": "Payment cancelled.",
+      "cancelFailed": "Failed to cancel payment.",
+      "recorded": "Payment recorded.",
+      "recordFailed": "Failed to record payment.",
+      "advanceRecorded": "Advance recorded.",
+      "advanceFailed": "Failed to record advance.",
+      "creditApplied": "Credit applied.",
+      "creditApplyFailed": "Failed to apply credit.",
+      "creditRefunded": "Credit refunded.",
+      "creditRefundFailed": "Failed to refund credit."
+    }
+  },
+  "suppliers": {
+    "title": "Suppliers",
+    "subtitle": "AP supplier accounts.",
+    "newSupplier": "New Supplier",
+    "email": "Email",
+    "paymentTermsDays": "Payment Terms (days)",
+    "addSupplier": "Add Supplier",
+    "empty": "No suppliers yet",
+    "emptyHint": "Add one using the form on the left.",
+    "col": {
+      "terms": "Terms",
+      "procurement": "Procurement",
+      "invoiceAccuracy": "Invoice accuracy",
+      "owedLimit": "Owed / limit"
+    },
+    "termsDays": "{{days}}d",
+    "baseCurrency": "{{code}} (base)",
+    "invoicingCurrencyOf": "Invoicing currency of {{name}}",
+    "procurementStatus": {
+      "Approved": "Approved",
+      "OnHold": "On hold",
+      "Blacklisted": "Blacklisted"
+    },
+    "noLimitParen": "(no limit)",
+    "hold": "Hold",
+    "blacklist": "Blacklist",
+    "limit": "Limit",
+    "dialog": {
+      "blacklistTitle": "Blacklist supplier",
+      "holdTitle": "Put supplier on hold",
+      "statusNote": "{{name}} will no longer be able to have new invoices raised or payments made until it is approved again.",
+      "reason": "Reason",
+      "putOnHold": "Put on hold",
+      "limitTitle": "Purchase limit",
+      "limitNote": "The most that may be owed to {{name}} at once. An invoice that would take what is owed past it cannot be posted. Currently owed: {{owed}}. Leave blank for no limit."
+    },
+    "confirmDeactivate": {
+      "title": "Deactivate supplier",
+      "message": "Deactivate \"{{name}}\"? It will no longer appear in pickers."
+    },
+    "toast": {
+      "currencySet": "{{code}} now invoices in {{currency}}.",
+      "currencyFailed": "Failed to set the currency.",
+      "created": "Supplier created.",
+      "createFailed": "Failed to create supplier.",
+      "activated": "Supplier activated.",
+      "deactivated": "Supplier deactivated.",
+      "statusFailed": "Failed to update supplier status.",
+      "limitRemoved": "Purchase limit removed.",
+      "limitSet": "Purchase limit set.",
+      "status": {
+        "Approved": "Supplier approved.",
+        "OnHold": "Supplier on hold.",
+        "Blacklisted": "Supplier blacklisted."
+      }
+    }
+  },
+  "discounts": {
+    "title": "Discounts",
+    "subtitle": "Discount programs applied to sales and purchase invoices. On each invoice line the engine takes at most one Line, one Item and one Invoice discount, in the calculation order below, each from what the earlier stages left; tax is then charged on the result (or on the gross, where tax is charged before discount). Where several rules could apply at one stage, a discount picked on the invoice beats an automatic one, then the most specific rule wins (item, category, contract, customer/supplier, customer group), then the highest tier reached, then the larger discount.",
+    "calculationOrder": "Calculation Order",
+    "policy": {
+      "first": "First",
+      "second": "Second",
+      "third": "Third",
+      "tax": "Tax",
+      "saveUsingDefault": "Save (using default)"
+    },
+    "newRuleSet": "New Discount Rule Set",
+    "form": {
+      "nameEn": "Name (English)",
+      "nameAr": "Name (Arabic)",
+      "kind": "Kind",
+      "direction": "Direction",
+      "applies": "Applies",
+      "effectiveFrom": "Effective From",
+      "effectiveTo": "Effective To",
+      "anyCustomer": "Any customer",
+      "customerGroup": "Customer Group",
+      "anyGroup": "Any group",
+      "anySupplier": "Any supplier",
+      "contract": "Contract",
+      "anyContract": "Any contract",
+      "createRuleSet": "Create Rule Set"
+    },
+    "addRule": "Add Rule",
+    "addRuleHint": "Appends a rule to a set. A tiered discount is several rules in one set with rising minimums.",
+    "rule": {
+      "ruleSet": "Rule Set",
+      "selectRuleSet": "Select rule set...",
+      "stage": "Stage",
+      "valueType": "Value Type",
+      "discountPercent": "Discount %",
+      "discountAmount": "Discount Amount",
+      "minimumInvoiceAmount": "Minimum Invoice Amount",
+      "item": "Item",
+      "anyItem": "Any item",
+      "itemCategory": "Item Category",
+      "anyCategory": "Any category",
+      "minimumQuantity": "Minimum Quantity"
+    },
+    "ruleSets": "Discount Rule Sets",
+    "empty": "No discount rule sets yet",
+    "emptyHint": "Create one above, then add its rules.",
+    "col": {
+      "effective": "Effective",
+      "scope": "Scope",
+      "rules": "Rules"
+    },
+    "whenPicked": "When picked",
+    "openEnded": "open",
+    "noRules": "No rules yet",
+    "direction": {
+      "Sales": "Sales",
+      "Purchase": "Purchases"
+    },
+    "stage": {
+      "Line": "Line discount",
+      "Item": "Item discount",
+      "Invoice": "Invoice discount"
+    },
+    "stageShort": {
+      "Line": "Line",
+      "Item": "Item",
+      "Invoice": "Invoice"
+    },
+    "taxBase": {
+      "AfterDiscount": "Tax after discount",
+      "BeforeDiscount": "Tax before discount"
+    },
+    "application": {
+      "Automatic": "Automatically",
+      "OnRequest": "Only when picked"
+    },
+    "valueType": {
+      "Percentage": "Percentage",
+      "FixedAmount": "Fixed amount"
+    },
+    "kind": {
+      "Customer": "Customer",
+      "CustomerGroup": "Customer Group",
+      "Supplier": "Supplier",
+      "Item": "Item",
+      "Quantity": "Quantity",
+      "Volume": "Volume",
+      "Wholesale": "Wholesale",
+      "Seasonal": "Seasonal",
+      "Promotion": "Promotion",
+      "Coupon": "Coupon",
+      "Contract": "Contract"
+    },
+    "kindHint": {
+      "Customer": "Names one customer.",
+      "CustomerGroup": "Names one customer group.",
+      "Supplier": "A purchase discount naming one supplier.",
+      "Item": "Every rule names an item or item category.",
+      "Quantity": "Line or item rules with a minimum quantity -- add one rule per tier.",
+      "Volume": "Invoice rules with a minimum invoice amount -- add one rule per tier.",
+      "Wholesale": "A sales discount, usually scoped to a wholesale customer group.",
+      "Seasonal": "Must have an end date.",
+      "Promotion": "Must have an end date.",
+      "Coupon": "Applies only when picked on an invoice, never automatically.",
+      "Contract": "Names the contract whose invoices it discounts."
+    },
+    "scope": {
+      "customer": "customer {{code}}",
+      "group": "group {{code}}",
+      "supplier": "supplier {{code}}",
+      "contract": "contract {{code}}",
+      "separator": ", ",
+      "everyone": "Everyone"
+    },
+    "tier": {
+      "fromAmount": "from {{amount}}",
+      "fromUnits": "from {{count}} units"
+    },
+    "toast": {
+      "policySaved": {
+        "Sales": "Sales calculation order saved.",
+        "Purchase": "Purchase calculation order saved."
+      },
+      "policySaveFailed": "Failed to save the calculation order.",
+      "ruleSetCreated": "Discount rule set created -- now add its rules.",
+      "ruleSetCreateFailed": "Failed to create discount rule set.",
+      "ruleAdded": "Rule added.",
+      "ruleAddFailed": "Failed to add rule.",
+      "deactivated": "Discount deactivated.",
+      "activated": "Discount activated.",
+      "updateFailed": "Failed to update discount."
+    },
+    "lineSource": {
+      "line": "line",
+      "item": "item",
+      "invoice": "invoice",
+      "manual": "manual"
+    }
+  },
+  "priceLists": {
+    "title": "Price Lists",
+    "subtitle": "Named per-currency pricing (Retail, Wholesale, VIP...) with per-item tiers by minimum quantity and effective date range (spec §17-18). Resolving a price picks the tier with the highest qualifying minimum quantity, then the most recently effective one among ties.",
+    "newPriceList": "New Price List",
+    "form": {
+      "namePlaceholder": "Retail Price List",
+      "selectCurrency": "Select currency...",
+      "create": "Create Price List"
+    },
+    "empty": "No price lists yet",
+    "emptyHint": "Create one using the form above.",
+    "addTierFor": "Add Pricing Tier -- {{code}}",
+    "item": "Item",
+    "searchItem": "Search item...",
+    "price": "Price",
+    "minimumQuantity": "Minimum Quantity",
+    "effectiveFrom": "Effective From",
+    "effectiveTo": "Effective To",
+    "addTier": "Add Tier",
+    "tiersFor": "Pricing Tiers -- {{code}}",
+    "noTiers": "No pricing tiers yet",
+    "minQty": "Min Qty",
+    "resolveFor": "Resolve a Price -- {{code}}",
+    "quantity": "Quantity",
+    "asOfDate": "As Of Date",
+    "resolvedPrice": "Resolved price:",
+    "resolvePrice": "Resolve Price",
+    "toast": {
+      "deactivated": "Price list deactivated.",
+      "updateFailed": "Failed to update price list.",
+      "created": "Price list created.",
+      "createFailed": "Failed to create price list.",
+      "tierAdded": "Pricing tier added.",
+      "tierAddFailed": "Failed to add pricing tier.",
+      "resolveFailed": "No price could be resolved for that item/quantity/date."
+    }
+  },
+  "rounding": {
+    "title": "Rounding Rules",
+    "subtitle": "How every figure is rounded (spec §94). Money is stored to 4 decimals, rates to 8. Draft invoices priced under earlier rules are refused at posting and must be recreated.",
+    "configured": "Configured",
+    "systemDefaults": "System defaults",
+    "col": {
+      "figure": "Figure",
+      "appliesTo": "Applies to",
+      "decimals": "Decimals",
+      "method": "Method"
+    },
+    "rule": {
+      "price": "Price",
+      "priceHint": "Quantity x unit price on each line.",
+      "line": "Line",
+      "lineHint": "Percentage discounts worked out on a line.",
+      "invoice": "Invoice",
+      "invoiceHint": "An invoice-wide discount and its share on each line.",
+      "tax": "Tax",
+      "taxHint": "Each tax component on a line, and the tax transactions recorded for it.",
+      "exchangeRate": "Exchange rate",
+      "exchangeRateHint": "A rate as it is recorded."
+    },
+    "method": {
+      "HalfEven": "Half to even (banker’s)",
+      "HalfAwayFromZero": "Half away from zero",
+      "TowardZero": "Truncate (toward zero)",
+      "AwayFromZero": "Always up (away from zero)"
+    },
+    "cash": {
+      "none": "No cash rounding"
+    },
+    "decimalsAria": "{{figure}} decimals",
+    "methodAria": "{{figure}} method",
+    "currencyConversion": "Currency conversion",
+    "currencyConversionHint": "An amount converted into a currency, at that currency's own decimal places.",
+    "currencysOwn": "Currency's",
+    "currencyConversionMethod": "Currency conversion method",
+    "cashRounding": "Cash rounding",
+    "cashRoundingHint": "The smallest coin cash is counted in. A cash payment marked for rounding settles an invoice that is off by less than this; the difference goes to the \"CashRoundingDifference\" posting rule's accounts.",
+    "increment": "Increment",
+    "cashRoundingIncrement": "Cash rounding increment",
+    "saveRules": "Save Rules",
+    "saved": "Rounding rules saved.",
+    "saveFailed": "Failed to save the rounding rules."
   }
 }

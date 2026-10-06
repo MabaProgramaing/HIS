@@ -1,6 +1,6 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { TranslatePipe } from '@ngx-translate/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { describeLineDiscount } from '../discounts/discount-labels';
 import { SalesDocumentLine } from './sales-order.models';
 import { SalesDocumentLookups } from './sales-document-lookups';
@@ -65,7 +65,10 @@ export class SalesDocumentLinesComponent {
   readonly lookups = input.required<SalesDocumentLookups>();
   readonly showProgress = input(false);
 
-  protected readonly discountLabel = describeLineDiscount;
+  private readonly translate = inject(TranslateService);
+
+  protected readonly discountLabel = (line: SalesDocumentLine): string =>
+    describeLineDiscount(line, (key) => this.translate.instant(key));
 
   protected label(line: SalesDocumentLine): string {
     const item = line.itemCode ? `${line.itemCode} -- ${line.itemName}` : '';

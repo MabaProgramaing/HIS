@@ -2,6 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService, localDateKey } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
@@ -34,6 +35,7 @@ function today(): string {
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -44,49 +46,49 @@ function today(): string {
       <div class="pl-page">
         <header class="pl-page__header">
           <div>
-            <h1>Price Lists</h1>
-            <p class="pl-page__subtitle">Named per-currency pricing (Retail, Wholesale, VIP...) with per-item tiers by minimum quantity and effective date range (spec §17-18). Resolving a price picks the tier with the highest qualifying minimum quantity, then the most recently effective one among ties.</p>
+            <h1>{{ 'priceLists.title' | translate }}</h1>
+            <p class="pl-page__subtitle">{{ 'priceLists.subtitle' | translate }}</p>
           </div>
         </header>
 
-        <p-card header="New Price List">
+        <p-card [header]="'priceLists.newPriceList' | translate">
           <form [formGroup]="createForm" (ngSubmit)="createPriceList()" class="pl-page__form">
             <div class="pl-page__row">
               <label class="pl-page__field">
-                Code <span class="pl-page__required" aria-hidden="true">*</span>
+                {{ 'common.code' | translate }} <span class="pl-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="code" placeholder="RETAIL" />
               </label>
               <label class="pl-page__field">
-                Name <span class="pl-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" placeholder="Retail Price List" />
+                {{ 'common.name' | translate }} <span class="pl-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="name" [placeholder]="'priceLists.form.namePlaceholder' | translate" />
               </label>
               <label class="pl-page__field">
-                Currency <span class="pl-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="currencyId" [options]="currencies()" optionLabel="code" optionValue="id" placeholder="Select currency..." />
+                {{ 'common.currency' | translate }} <span class="pl-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="currencyId" [options]="currencies()" optionLabel="code" optionValue="id" [placeholder]="'priceLists.form.selectCurrency' | translate" />
               </label>
             </div>
             <div class="pl-page__form-actions">
               <span></span>
-              <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" label="Create Price List" />
+              <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" [label]="'priceLists.form.create' | translate" />
             </div>
           </form>
         </p-card>
 
-        <p-card header="Price Lists">
+        <p-card [header]="'priceLists.title' | translate">
           @if (priceLists().length === 0) {
             <div class="pl-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-tags" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">No price lists yet</p>
-              <p class="billing-empty__subtitle">Create one using the form above.</p>
+              <p class="billing-empty__title">{{ 'priceLists.empty' | translate }}</p>
+              <p class="billing-empty__subtitle">{{ 'priceLists.emptyHint' | translate }}</p>
             </div>
           } @else {
             <p-table [value]="priceLists()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedPriceList" (onRowSelect)="onSelectPriceList($event.data)">
               <ng-template #header>
                 <tr>
-                  <th>Code</th>
-                  <th>Name</th>
-                  <th>Currency</th>
-                  <th>Status</th>
+                  <th>{{ 'common.code' | translate }}</th>
+                  <th>{{ 'common.name' | translate }}</th>
+                  <th>{{ 'common.currency' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
                   <th></th>
                 </tr>
               </ng-template>
@@ -95,10 +97,10 @@ function today(): string {
                   <td class="pl-page__code">{{ priceList.code }}</td>
                   <td>{{ priceList.name }}</td>
                   <td>{{ priceList.currencyCode }}</td>
-                  <td><p-tag [severity]="priceList.isActive ? 'success' : 'danger'" [value]="priceList.isActive ? 'Active' : 'Inactive'" /></td>
+                  <td><p-tag [severity]="priceList.isActive ? 'success' : 'danger'" [value]="(priceList.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                   <td>
                     @if (priceList.isActive) {
-                      <p-button severity="secondary" [text]="true" label="Deactivate" (onClick)="toggleActive(priceList)" />
+                      <p-button severity="secondary" [text]="true" [label]="'common.deactivate' | translate" (onClick)="toggleActive(priceList)" />
                     }
                   </td>
                 </tr>
@@ -109,58 +111,58 @@ function today(): string {
 
         @if (selectedPriceList() !== null) {
           @if (selectedPriceList()!.isActive) {
-            <p-card [header]="'Add Pricing Tier -- ' + selectedPriceList()!.code">
+            <p-card [header]="'priceLists.addTierFor' | translate: { code: selectedPriceList()!.code }">
               <form [formGroup]="lineForm" (ngSubmit)="addLine()" class="pl-page__form">
                 <div class="pl-page__row">
                   <label class="pl-page__field">
-                    Item <span class="pl-page__required" aria-hidden="true">*</span>
-                    <p-select formControlName="itemId" [options]="items()" optionLabel="code" optionValue="id" filter="true" filterBy="code,name" placeholder="Search item...">
+                    {{ 'priceLists.item' | translate }} <span class="pl-page__required" aria-hidden="true">*</span>
+                    <p-select formControlName="itemId" [options]="items()" optionLabel="code" optionValue="id" filter="true" filterBy="code,name" [placeholder]="'priceLists.searchItem' | translate">
                       <ng-template #selectedItem let-selected>{{ itemLabel(selected) }}</ng-template>
                       <ng-template #item let-option>{{ itemLabel(option) }}</ng-template>
                     </p-select>
                   </label>
                   <label class="pl-page__field">
-                    Price <span class="pl-page__required" aria-hidden="true">*</span>
+                    {{ 'priceLists.price' | translate }} <span class="pl-page__required" aria-hidden="true">*</span>
                     <input pInputText type="number" min="0.01" step="0.01" formControlName="price" />
                   </label>
                   <label class="pl-page__field">
-                    Minimum Quantity
+                    {{ 'priceLists.minimumQuantity' | translate }}
                     <input pInputText type="number" min="0" step="1" formControlName="minimumQuantity" />
                   </label>
                 </div>
                 <div class="pl-page__row">
                   <label class="pl-page__field">
-                    Effective From <span class="pl-page__required" aria-hidden="true">*</span>
+                    {{ 'priceLists.effectiveFrom' | translate }} <span class="pl-page__required" aria-hidden="true">*</span>
                     <input pInputText formControlName="effectiveFrom" placeholder="YYYY-MM-DD" />
                   </label>
                   <label class="pl-page__field">
-                    Effective To
+                    {{ 'priceLists.effectiveTo' | translate }}
                     <input pInputText formControlName="effectiveTo" placeholder="YYYY-MM-DD" />
                   </label>
                 </div>
                 <div class="pl-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="addingLine()" [disabled]="lineForm.invalid" label="Add Tier" severity="secondary" />
+                  <p-button type="submit" [loading]="addingLine()" [disabled]="lineForm.invalid" [label]="'priceLists.addTier' | translate" severity="secondary" />
                 </div>
               </form>
             </p-card>
           }
 
-          <p-card [header]="'Pricing Tiers -- ' + selectedPriceList()!.code">
+          <p-card [header]="'priceLists.tiersFor' | translate: { code: selectedPriceList()!.code }">
             @if (lines().length === 0) {
               <div class="pl-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-list" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">No pricing tiers yet</p>
+                <p class="billing-empty__title">{{ 'priceLists.noTiers' | translate }}</p>
               </div>
             } @else {
               <p-table [value]="lines()" dataKey="id" styleClass="billing-table">
                 <ng-template #header>
                   <tr>
-                    <th>Item</th>
-                    <th class="pl-page__amount-col">Price</th>
-                    <th class="pl-page__amount-col">Min Qty</th>
-                    <th>Effective From</th>
-                    <th>Effective To</th>
+                    <th>{{ 'priceLists.item' | translate }}</th>
+                    <th class="pl-page__amount-col">{{ 'priceLists.price' | translate }}</th>
+                    <th class="pl-page__amount-col">{{ 'priceLists.minQty' | translate }}</th>
+                    <th>{{ 'priceLists.effectiveFrom' | translate }}</th>
+                    <th>{{ 'priceLists.effectiveTo' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-line>
@@ -176,32 +178,32 @@ function today(): string {
             }
           </p-card>
 
-          <p-card [header]="'Resolve a Price -- ' + selectedPriceList()!.code">
+          <p-card [header]="'priceLists.resolveFor' | translate: { code: selectedPriceList()!.code }">
             <form [formGroup]="resolveForm" (ngSubmit)="resolvePrice()" class="pl-page__form">
               <div class="pl-page__row">
                 <label class="pl-page__field">
-                  Item <span class="pl-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="itemId" [options]="items()" optionLabel="code" optionValue="id" filter="true" filterBy="code,name" placeholder="Search item...">
+                  {{ 'priceLists.item' | translate }} <span class="pl-page__required" aria-hidden="true">*</span>
+                  <p-select formControlName="itemId" [options]="items()" optionLabel="code" optionValue="id" filter="true" filterBy="code,name" [placeholder]="'priceLists.searchItem' | translate">
                     <ng-template #selectedItem let-selected>{{ itemLabel(selected) }}</ng-template>
                     <ng-template #item let-option>{{ itemLabel(option) }}</ng-template>
                   </p-select>
                 </label>
                 <label class="pl-page__field">
-                  Quantity <span class="pl-page__required" aria-hidden="true">*</span>
+                  {{ 'priceLists.quantity' | translate }} <span class="pl-page__required" aria-hidden="true">*</span>
                   <input pInputText type="number" min="0.01" step="1" formControlName="quantity" />
                 </label>
                 <label class="pl-page__field">
-                  As Of Date <span class="pl-page__required" aria-hidden="true">*</span>
+                  {{ 'priceLists.asOfDate' | translate }} <span class="pl-page__required" aria-hidden="true">*</span>
                   <input pInputText formControlName="asOfDate" placeholder="YYYY-MM-DD" />
                 </label>
               </div>
               <div class="pl-page__form-actions">
                 @if (resolvedPrice() !== null) {
-                  <span class="pl-page__resolved">Resolved price: <strong>{{ resolvedPrice()!.price | number: '1.2-2' }}</strong></span>
+                  <span class="pl-page__resolved">{{ 'priceLists.resolvedPrice' | translate }} <strong>{{ resolvedPrice()!.price | number: '1.2-2' }}</strong></span>
                 } @else {
                   <span></span>
                 }
-                <p-button type="submit" [loading]="resolving()" [disabled]="resolveForm.invalid" label="Resolve Price" />
+                <p-button type="submit" [loading]="resolving()" [disabled]="resolveForm.invalid" [label]="'priceLists.resolvePrice' | translate" />
               </div>
             </form>
           </p-card>
@@ -217,6 +219,7 @@ export class PriceListPage {
   private readonly itemLookupService = inject(ItemLookupService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly priceLists = signal<PriceList[]>([]);
   protected readonly currencies = signal<Currency[]>([]);
@@ -271,10 +274,10 @@ export class PriceListPage {
   protected toggleActive(priceList: PriceList): void {
     this.priceListService.setActive(priceList.id, false).subscribe({
       next: () => {
-        this.toastService.success('Price list deactivated.');
+        this.toastService.success(this.translate.instant('priceLists.toast.deactivated'));
         this.loadPriceLists();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to update price list.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('priceLists.toast.updateFailed')),
     });
   }
 
@@ -293,13 +296,13 @@ export class PriceListPage {
 
     this.priceListService.create({ code: value.code, name: value.name, currencyId: value.currencyId }, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Price list created.');
+        this.toastService.success(this.translate.instant('priceLists.toast.created'));
         this.createForm.reset({ code: '', name: '', currencyId: null });
         this.creating.set(false);
         this.loadPriceLists();
       },
       error: (err) => {
-        this.toastService.error(err?.error?.detail ?? 'Failed to create price list.');
+        this.toastService.error(err?.error?.detail ?? this.translate.instant('priceLists.toast.createFailed'));
         this.creating.set(false);
       },
     });
@@ -324,13 +327,13 @@ export class PriceListPage {
       .addLine(priceList.id, { itemId: value.itemId, price: value.price, minimumQuantity: value.minimumQuantity, effectiveFrom: value.effectiveFrom, effectiveTo: value.effectiveTo || null }, crypto.randomUUID())
       .subscribe({
         next: () => {
-          this.toastService.success('Pricing tier added.');
+          this.toastService.success(this.translate.instant('priceLists.toast.tierAdded'));
           this.lineForm.reset({ itemId: null, price: null, minimumQuantity: 0, effectiveFrom: today(), effectiveTo: '' });
           this.addingLine.set(false);
           this.loadLines(priceList.id);
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to add pricing tier.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('priceLists.toast.tierAddFailed'));
           this.addingLine.set(false);
         },
       });
@@ -358,7 +361,7 @@ export class PriceListPage {
         this.resolving.set(false);
       },
       error: (err) => {
-        this.toastService.error(err?.error?.detail ?? 'No price could be resolved for that item/quantity/date.');
+        this.toastService.error(err?.error?.detail ?? this.translate.instant('priceLists.toast.resolveFailed'));
         this.resolving.set(false);
       },
     });

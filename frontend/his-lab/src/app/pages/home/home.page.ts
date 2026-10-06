@@ -13,7 +13,7 @@ import { AppShellLayoutComponent, ModuleNavComponent, ModuleNavItem } from '@gre
         <gl-module-nav [items]="navItems()" />
       </div>
       <h1>{{ 'home.title' | translate }}</h1>
-      <p-message severity="info" icon="pi pi-info-circle" [text]="'home.notBuilt' | translate" />
+      <p-message severity="info" icon="pi pi-info-circle">{{ 'home.notBuilt' | translate }}</p-message>
     </gl-app-shell-layout>
   `,
 })

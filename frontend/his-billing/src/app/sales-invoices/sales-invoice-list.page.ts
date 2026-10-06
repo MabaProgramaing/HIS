@@ -340,7 +340,8 @@ export class SalesInvoiceListPage {
   protected readonly itemOptions = signal<PickerOption[]>([]);
   protected readonly contracts = signal<CodeLookup[]>([]);
   protected readonly discountRuleSets = signal<DiscountRuleSet[]>([]);
-  protected readonly discountLabel = describeLineDiscount;
+  protected readonly discountLabel = (line: SalesInvoiceLine): string =>
+    describeLineDiscount(line, (key) => this.translate.instant(key));
 
   protected readonly contractOptions = computed<PickerOption[]>(() => this.contracts().map((c) => ({ id: c.id, label: `${c.code} -- ${c.name}` })));
 

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ApiClient, AppShellLayoutComponent, AuthService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -29,7 +30,7 @@ interface RoundingPolicy {
 }
 
 const CASH_INCREMENTS: { value: number | null; label: string }[] = [
-  { value: null, label: 'No cash rounding' },
+  { value: null, label: 'rounding.cash.none' },
   { value: 0.01, label: '0.01' },
   { value: 0.05, label: '0.05' },
   { value: 0.1, label: '0.10' },
@@ -41,18 +42,18 @@ const CASH_INCREMENTS: { value: number | null; label: string }[] = [
 type RuleKey = 'price' | 'line' | 'invoice' | 'tax' | 'exchangeRate';
 
 const METHODS: { value: RoundingMethod; label: string }[] = [
-  { value: 'HalfEven', label: 'Half to even (banker’s)' },
-  { value: 'HalfAwayFromZero', label: 'Half away from zero' },
-  { value: 'TowardZero', label: 'Truncate (toward zero)' },
-  { value: 'AwayFromZero', label: 'Always up (away from zero)' },
+  { value: 'HalfEven', label: 'rounding.method.HalfEven' },
+  { value: 'HalfAwayFromZero', label: 'rounding.method.HalfAwayFromZero' },
+  { value: 'TowardZero', label: 'rounding.method.TowardZero' },
+  { value: 'AwayFromZero', label: 'rounding.method.AwayFromZero' },
 ];
 
 const RULES: { key: RuleKey; label: string; hint: string; maxDecimals: number }[] = [
-  { key: 'price', label: 'Price', hint: 'Quantity x unit price on each line.', maxDecimals: 4 },
-  { key: 'line', label: 'Line', hint: 'Percentage discounts worked out on a line.', maxDecimals: 4 },
-  { key: 'invoice', label: 'Invoice', hint: 'An invoice-wide discount and its share on each line.', maxDecimals: 4 },
-  { key: 'tax', label: 'Tax', hint: 'Each tax component on a line, and the tax transactions recorded for it.', maxDecimals: 4 },
-  { key: 'exchangeRate', label: 'Exchange rate', hint: 'A rate as it is recorded.', maxDecimals: 8 },
+  { key: 'price', label: 'rounding.rule.price', hint: 'rounding.rule.priceHint', maxDecimals: 4 },
+  { key: 'line', label: 'rounding.rule.line', hint: 'rounding.rule.lineHint', maxDecimals: 4 },
+  { key: 'invoice', label: 'rounding.rule.invoice', hint: 'rounding.rule.invoiceHint', maxDecimals: 4 },
+  { key: 'tax', label: 'rounding.rule.tax', hint: 'rounding.rule.taxHint', maxDecimals: 4 },
+  { key: 'exchangeRate', label: 'rounding.rule.exchangeRate', hint: 'rounding.rule.exchangeRateHint', maxDecimals: 8 },
 ];
 
 /**
@@ -62,7 +63,7 @@ const RULES: { key: RuleKey; label: string; hint: string; maxDecimals: number }[
 @Component({
   selector: 'his-billing-rounding-policy-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, FormsModule, BillingNavComponent, ButtonModule, CardModule, InputTextModule, SelectModule, TableModule, TagModule],
+  imports: [AppShellLayoutComponent, FormsModule, BillingNavComponent, ButtonModule, CardModule, InputTextModule, SelectModule, TableModule, TagModule, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -72,14 +73,13 @@ const RULES: { key: RuleKey; label: string; hint: string; maxDecimals: number }[
       <div class="rnd-page">
         <header class="rnd-page__header">
           <div>
-            <h1>Rounding Rules</h1>
+            <h1>{{ 'rounding.title' | translate }}</h1>
             <p class="rnd-page__subtitle">
-              How every figure is rounded (spec §94). Money is stored to 4 decimals, rates to 8. Draft invoices priced under
-              earlier rules are refused at posting and must be recreated.
+              {{ 'rounding.subtitle' | translate }}
             </p>
           </div>
           @if (policy(); as p) {
-            <p-tag [severity]="p.isConfigured ? 'info' : 'secondary'" [value]="p.isConfigured ? 'Configured' : 'System defaults'" />
+            <p-tag [severity]="p.isConfigured ? 'info' : 'secondary'" [value]="(p.isConfigured ? 'rounding.configured' : 'rounding.systemDefaults') | translate" />
           }
         </header>
 
@@ -88,16 +88,16 @@ const RULES: { key: RuleKey; label: string; hint: string; maxDecimals: number }[
             <p-table [value]="rules" styleClass="billing-table">
               <ng-template #header>
                 <tr>
-                  <th>Figure</th>
-                  <th>Applies to</th>
-                  <th>Decimals</th>
-                  <th>Method</th>
+                  <th>{{ 'rounding.col.figure' | translate }}</th>
+                  <th>{{ 'rounding.col.appliesTo' | translate }}</th>
+                  <th>{{ 'rounding.col.decimals' | translate }}</th>
+                  <th>{{ 'rounding.col.method' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-rule>
                 <tr>
-                  <td>{{ rule.label }}</td>
-                  <td class="rnd-page__hint">{{ rule.hint }}</td>
+                  <td>{{ rule.label | translate }}</td>
+                  <td class="rnd-page__hint">{{ rule.hint | translate }}</td>
                   <td>
                     <input
                       pInputText
@@ -108,55 +108,54 @@ const RULES: { key: RuleKey; label: string; hint: string; maxDecimals: number }[
                       [disabled]="!canWrite()"
                       [ngModel]="ruleOf(p, rule.key).decimals"
                       (ngModelChange)="setDecimals(rule.key, $event)"
-                      [attr.aria-label]="rule.label + ' decimals'"
+                      [attr.aria-label]="'rounding.decimalsAria' | translate: { figure: (rule.label | translate) }"
                     />
                   </td>
                   <td>
                     <p-select
-                      [options]="methods"
+                      [options]="methods()"
                       optionLabel="label"
                       optionValue="value"
                       [disabled]="!canWrite()"
                       [ngModel]="ruleOf(p, rule.key).method"
                       (ngModelChange)="setMethod(rule.key, $event)"
-                      [ariaLabel]="rule.label + ' method'"
+                      [ariaLabel]="'rounding.methodAria' | translate: { figure: (rule.label | translate) }"
                     />
                   </td>
                 </tr>
               </ng-template>
               <ng-template #footer>
                 <tr>
-                  <td>Currency conversion</td>
-                  <td class="rnd-page__hint">An amount converted into a currency, at that currency's own decimal places.</td>
-                  <td>Currency's</td>
+                  <td>{{ 'rounding.currencyConversion' | translate }}</td>
+                  <td class="rnd-page__hint">{{ 'rounding.currencyConversionHint' | translate }}</td>
+                  <td>{{ 'rounding.currencysOwn' | translate }}</td>
                   <td>
                     <p-select
-                      [options]="methods"
+                      [options]="methods()"
                       optionLabel="label"
                       optionValue="value"
                       [disabled]="!canWrite()"
                       [ngModel]="p.currencyMethod"
                       (ngModelChange)="setCurrencyMethod($event)"
-                      ariaLabel="Currency conversion method"
+                      [ariaLabel]="'rounding.currencyConversionMethod' | translate"
                     />
                   </td>
                 </tr>
                 <tr>
-                  <td>Cash rounding</td>
+                  <td>{{ 'rounding.cashRounding' | translate }}</td>
                   <td class="rnd-page__hint">
-                    The smallest coin cash is counted in. A cash payment marked for rounding settles an invoice that is off by less than
-                    this; the difference goes to the "CashRoundingDifference" posting rule's accounts.
+                    {{ 'rounding.cashRoundingHint' | translate }}
                   </td>
-                  <td>Increment</td>
+                  <td>{{ 'rounding.increment' | translate }}</td>
                   <td>
                     <p-select
-                      [options]="cashIncrements"
+                      [options]="cashIncrements()"
                       optionLabel="label"
                       optionValue="value"
                       [disabled]="!canWrite()"
                       [ngModel]="p.cashRoundingIncrement"
                       (ngModelChange)="setCashIncrement($event)"
-                      ariaLabel="Cash rounding increment"
+                      [ariaLabel]="'rounding.cashRoundingIncrement' | translate"
                     />
                   </td>
                 </tr>
@@ -165,7 +164,7 @@ const RULES: { key: RuleKey; label: string; hint: string; maxDecimals: number }[
 
             @if (canWrite()) {
               <div class="rnd-page__actions">
-                <p-button label="Save Rules" [loading]="saving()" [disabled]="!valid()" (onClick)="save()" />
+                <p-button [label]="'rounding.saveRules' | translate" [loading]="saving()" [disabled]="!valid()" (onClick)="save()" />
               </div>
             }
           </p-card>
@@ -179,9 +178,16 @@ export class RoundingPolicyPage {
   private readonly api = inject(ApiClient);
   private readonly toast = inject(ToastService);
   private readonly auth = inject(AuthService);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly methods = METHODS;
-  protected readonly cashIncrements = CASH_INCREMENTS;
+  protected readonly methods = computed(() => {
+    this.translate.currentLang();
+    return METHODS.map((m) => ({ ...m, label: this.translate.instant(m.label) }));
+  });
+  protected readonly cashIncrements = computed(() => {
+    this.translate.currentLang();
+    return CASH_INCREMENTS.map((c) => (c.value === null ? { ...c, label: this.translate.instant(c.label) } : c));
+  });
   protected readonly rules = RULES;
   protected readonly policy = signal<RoundingPolicy | null>(null);
   protected readonly saving = signal(false);
@@ -227,12 +233,12 @@ export class RoundingPolicyPage {
 
     this.api.put<void>('/billing/rounding-policy', request).subscribe({
       next: () => {
-        this.toast.success('Rounding rules saved.');
+        this.toast.success(this.translate.instant('rounding.saved'));
         this.saving.set(false);
         this.load();
       },
       error: (err) => {
-        this.toast.error(err?.error?.detail ?? 'Failed to save the rounding rules.');
+        this.toast.error(err?.error?.detail ?? this.translate.instant('rounding.saveFailed'));
         this.saving.set(false);
       },
     });

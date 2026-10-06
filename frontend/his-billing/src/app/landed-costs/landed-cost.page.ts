@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormArray, FormBuilder, FormsModule, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ConfirmDialogService, InputComponent, SelectComponent, ToastService, localDateKey } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -74,31 +75,12 @@ function createChargeForm(formBuilder: FormBuilder) {
   );
 }
 
-const CHARGE_TYPES: { id: LandedCostChargeType; label: string }[] = [
-  { id: 'Shipping', label: 'Shipping / Freight' },
-  { id: 'Customs', label: 'Customs Duty' },
-  { id: 'Insurance', label: 'Insurance' },
-  { id: 'HandlingFee', label: 'Handling Fee' },
-  { id: 'ServiceFee', label: 'Service Fee' },
-];
-
-const TREATMENTS: { id: LandedCostTreatment; label: string }[] = [
-  { id: 'InventoryCost', label: 'Inventory Cost (capitalise)' },
-  { id: 'Expense', label: 'Expense' },
-];
-
-const BASES: { id: LandedCostAllocationBasis; label: string }[] = [
-  { id: 'Quantity', label: 'By Quantity' },
-  { id: 'Weight', label: 'By Weight (kg)' },
-  { id: 'Value', label: 'By Value' },
-  { id: 'Volume', label: 'By Volume (m³)' },
-  { id: 'Custom', label: 'By Custom Factor' },
-];
-
-const PAYEES: { id: LandedCostPayee; label: string }[] = [
-  { id: 'GoodsSupplier', label: 'Goods Supplier (on their invoice)' },
-  { id: 'ThirdParty', label: 'Third Party (forwarder, broker, insurer)' },
-];
+// Each option's label is the catalog key `landedCosts.<group>.<id>`.
+const CHARGE_TYPES: LandedCostChargeType[] = ['Shipping', 'Customs', 'Insurance', 'HandlingFee', 'ServiceFee'];
+const TREATMENTS: LandedCostTreatment[] = ['InventoryCost', 'Expense'];
+const BASES: LandedCostAllocationBasis[] = ['Quantity', 'Weight', 'Value', 'Volume', 'Custom'];
+const PAYEES: LandedCostPayee[] = ['GoodsSupplier', 'ThirdParty'];
+const STATUSES: LandedCostAllocationStatus[] = ['Draft', 'Posted', 'Cancelled', 'Reversed'];
 
 interface LineInfo {
   receiptNumber: string;
@@ -132,6 +114,7 @@ interface LineInfo {
     InputTextModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -142,25 +125,25 @@ interface LineInfo {
       <div class="inv-page">
         <header class="inv-page__header">
           <div>
-            <h1>Landed Costs</h1>
-            <p class="inv-page__subtitle">Freight, customs, insurance and handling are part of what goods cost. Inventory-cost charges are shared across the received lines and raise their unit cost -- and so what they cost when issued; expense charges go straight to an expense account.</p>
+            <h1>{{ 'landedCosts.title' | translate }}</h1>
+            <p class="inv-page__subtitle">{{ 'landedCosts.subtitle' | translate }}</p>
           </div>
         </header>
 
-        <p-card header="New Landed Cost">
+        <p-card [header]="'landedCosts.newLandedCost' | translate">
           <form [formGroup]="form" (ngSubmit)="save()" class="inv-page__form">
             <div class="inv-page__row">
-              <gl-input label="Allocation Date" type="date" [required]="true" formControlName="allocationDate" />
-              <gl-input label="Description" formControlName="description" />
+              <gl-input [label]="'landedCosts.allocationDate' | translate" type="date" [required]="true" formControlName="allocationDate" />
+              <gl-input [label]="'common.description' | translate" formControlName="description" />
               @if (activeCompanies().length > 0) {
-                <gl-select label="Company" formControlName="companyId" [options]="activeCompanies()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="(no company)" />
+                <gl-select [label]="'landedCosts.company' | translate" formControlName="companyId" [options]="activeCompanies()" optionLabel="code" optionValue="id" [showClear]="true" [placeholder]="'landedCosts.noCompany' | translate" />
               }
             </div>
 
             <div class="inv-page__row">
-              <gl-select label="Goods Receipt" [options]="receiptOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" placeholder="Search receipts..." [ngModel]="receiptId()" (ngModelChange)="receiptId.set($event)" [ngModelOptions]="{ standalone: true }" />
+              <gl-select [label]="'landedCosts.goodsReceipt' | translate" [options]="receiptOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [placeholder]="'landedCosts.searchReceipts' | translate" [ngModel]="receiptId()" (ngModelChange)="receiptId.set($event)" [ngModelOptions]="{ standalone: true }" />
               <div class="inv-page__form-actions">
-                <p-button type="button" severity="secondary" label="Add Receipt Lines" [disabled]="!receiptId()" (onClick)="addReceipt()" />
+                <p-button type="button" severity="secondary" [label]="'landedCosts.addReceiptLines' | translate" [disabled]="!receiptId()" (onClick)="addReceipt()" />
               </div>
             </div>
 
@@ -168,8 +151,8 @@ interface LineInfo {
               <table class="inv-page__lines" formArrayName="receiptLines">
                 <thead>
                   <tr>
-                    <th>Receipt</th><th>Item</th><th>Qty</th><th>Unit Cost</th><th>Landed so far</th>
-                    <th>Weight (kg)</th><th>Volume (m³)</th><th>Custom Factor</th><th><span class="inv-page__sr-only">Remove</span></th>
+                    <th>{{ 'landedCosts.col.receipt' | translate }}</th><th>{{ 'landedCosts.col.item' | translate }}</th><th>{{ 'landedCosts.col.qty' | translate }}</th><th>{{ 'landedCosts.col.unitCost' | translate }}</th><th>{{ 'landedCosts.col.landedSoFar' | translate }}</th>
+                    <th>{{ 'landedCosts.col.weightKg' | translate }}</th><th>{{ 'landedCosts.col.volume' | translate }}</th><th>{{ 'landedCosts.col.customFactor' | translate }}</th><th><span class="inv-page__sr-only">{{ 'common.remove' | translate }}</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -181,89 +164,89 @@ interface LineInfo {
                       <td>{{ info?.quantity | number: '1.0-4' }}</td>
                       <td>{{ info?.unitCost | number: '1.2-4' }}</td>
                       <td>{{ info?.landedCostPerUnit | number: '1.2-4' }}</td>
-                      <td><input pInputText type="number" min="0" step="any" formControlName="weightKg" [attr.aria-label]="'Weight of ' + info?.itemLabel" /></td>
-                      <td><input pInputText type="number" min="0" step="any" formControlName="volumeCubicMetres" [attr.aria-label]="'Volume of ' + info?.itemLabel" /></td>
-                      <td><input pInputText type="number" min="0" step="any" formControlName="customFactor" [attr.aria-label]="'Custom factor of ' + info?.itemLabel" /></td>
-                      <td><p-button type="button" icon="pi pi-times" [text]="true" severity="danger" [ariaLabel]="'Remove ' + info?.itemLabel" (onClick)="form.controls.receiptLines.removeAt(i)" /></td>
+                      <td><input pInputText type="number" min="0" step="any" formControlName="weightKg" [attr.aria-label]="'landedCosts.aria.weightOf' | translate: { item: info?.itemLabel }" /></td>
+                      <td><input pInputText type="number" min="0" step="any" formControlName="volumeCubicMetres" [attr.aria-label]="'landedCosts.aria.volumeOf' | translate: { item: info?.itemLabel }" /></td>
+                      <td><input pInputText type="number" min="0" step="any" formControlName="customFactor" [attr.aria-label]="'landedCosts.aria.customFactorOf' | translate: { item: info?.itemLabel }" /></td>
+                      <td><p-button type="button" icon="pi pi-times" [text]="true" severity="danger" [ariaLabel]="'landedCosts.aria.remove' | translate: { item: info?.itemLabel }" (onClick)="form.controls.receiptLines.removeAt(i)" /></td>
                     </tr>
                   }
                 </tbody>
               </table>
-              <p class="inv-page__subtitle">Weight, volume and custom factor are only needed on lines when a charge is shared on that basis -- use the shipped figures from the bill of lading.</p>
+              <p class="inv-page__subtitle">{{ 'landedCosts.linesHint' | translate }}</p>
             }
 
             <div formArrayName="charges" class="inv-page__form">
               @for (charge of form.controls.charges.controls; track charge; let i = $index) {
                 <fieldset class="landed-cost__charge" [formGroupName]="i">
-                  <legend>Charge {{ i + 1 }}</legend>
+                  <legend>{{ 'landedCosts.chargeN' | translate: { n: i + 1 } }}</legend>
                   <div class="inv-page__row">
-                    <gl-select label="Charge" [required]="true" formControlName="chargeType" [options]="chargeTypes" optionLabel="label" optionValue="id" />
-                    <gl-select label="Classification" [required]="true" formControlName="treatment" [options]="treatments" optionLabel="label" optionValue="id" />
-                    <gl-select label="Billed By" [required]="true" formControlName="payee" [options]="payees" optionLabel="label" optionValue="id" />
+                    <gl-select [label]="'landedCosts.charge' | translate" [required]="true" formControlName="chargeType" [options]="chargeTypes()" optionLabel="label" optionValue="id" />
+                    <gl-select [label]="'landedCosts.classification' | translate" [required]="true" formControlName="treatment" [options]="treatments()" optionLabel="label" optionValue="id" />
+                    <gl-select [label]="'landedCosts.billedBy' | translate" [required]="true" formControlName="payee" [options]="payees()" optionLabel="label" optionValue="id" />
                   </div>
                   <div class="inv-page__row">
                     @if (charge.controls.treatment.value === 'InventoryCost') {
-                      <gl-select label="Allocate" [required]="true" formControlName="allocationBasis" [options]="bases" optionLabel="label" optionValue="id" />
+                      <gl-select [label]="'landedCosts.allocate' | translate" [required]="true" formControlName="allocationBasis" [options]="bases()" optionLabel="label" optionValue="id" />
                     } @else {
-                      <gl-select label="Expense Account" formControlName="expenseAccountId" [options]="accountOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="Posting rule default" />
+                      <gl-select [label]="'landedCosts.expenseAccount' | translate" formControlName="expenseAccountId" [options]="accountOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="'landedCosts.postingRuleDefault' | translate" />
                     }
-                    <gl-select label="Supplier" [required]="charge.controls.payee.value === 'ThirdParty'" formControlName="supplierId" [options]="supplierOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="Who will invoice it" />
-                    <gl-input label="Document No. (bill of lading, declaration, policy)" formControlName="reference" />
+                    <gl-select [label]="'common.supplier' | translate" [required]="charge.controls.payee.value === 'ThirdParty'" formControlName="supplierId" [options]="supplierOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="'landedCosts.whoWillInvoice' | translate" />
+                    <gl-input [label]="'landedCosts.documentNo' | translate" formControlName="reference" />
                   </div>
                   <div class="inv-page__row">
-                    <gl-input label="Amount (before tax)" type="number" [required]="true" formControlName="amount" />
-                    <gl-select label="Tax Code" formControlName="taxCodeId" [options]="taxCodeOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="Not taxable" />
+                    <gl-input [label]="'landedCosts.amountBeforeTax' | translate" type="number" [required]="true" formControlName="amount" />
+                    <gl-select [label]="'landedCosts.taxCode' | translate" formControlName="taxCodeId" [options]="taxCodeOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="'landedCosts.notTaxable' | translate" />
                     <label class="inv-page__field landed-cost__checkbox">
                       <p-checkbox formControlName="isTaxRecoverable" [binary]="true" [inputId]="'lc-recoverable-' + i" />
-                      Tax is recoverable (reclaimed as input tax, not a cost)
+                      {{ 'landedCosts.taxRecoverable' | translate }}
                     </label>
                   </div>
                   @if (charge.hasError('supplierRequired')) {
-                    <p class="landed-cost__error">A charge billed by a third party must name that supplier.</p>
+                    <p class="landed-cost__error">{{ 'landedCosts.supplierRequired' | translate }}</p>
                   }
                   <div class="inv-page__form-actions">
-                    <p-button type="button" severity="danger" [text]="true" label="Remove Charge" [disabled]="form.controls.charges.length === 1" (onClick)="form.controls.charges.removeAt(i)" />
+                    <p-button type="button" severity="danger" [text]="true" [label]="'landedCosts.removeCharge' | translate" [disabled]="form.controls.charges.length === 1" (onClick)="form.controls.charges.removeAt(i)" />
                   </div>
                 </fieldset>
               }
             </div>
 
             <div class="inv-page__form-actions">
-              <p-button type="button" severity="secondary" label="Add Charge" icon="pi pi-plus" (onClick)="addCharge()" />
-              <p-button type="button" severity="secondary" label="Preview Allocation" [loading]="previewing()" [disabled]="form.invalid" (onClick)="runPreview()" />
-              <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" label="Save Draft" />
+              <p-button type="button" severity="secondary" [label]="'landedCosts.addCharge' | translate" icon="pi pi-plus" (onClick)="addCharge()" />
+              <p-button type="button" severity="secondary" [label]="'landedCosts.previewAllocation' | translate" [loading]="previewing()" [disabled]="form.invalid" (onClick)="runPreview()" />
+              <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" [label]="'landedCosts.saveDraft' | translate" />
             </div>
           </form>
 
           @if (preview(); as p) {
-            <h3>Cost impact per received line</h3>
+            <h3>{{ 'landedCosts.costImpact' | translate }}</h3>
             <ng-container *ngTemplateOutlet="impact; context: { $implicit: p }" />
           }
         </p-card>
 
-        <p-card header="Landed Costs">
+        <p-card [header]="'landedCosts.title' | translate">
           <div class="inv-page__row">
-            <gl-select label="Status" [options]="statuses" optionLabel="label" optionValue="id" [showClear]="true" placeholder="All" [ngModel]="statusFilter()" (ngModelChange)="onStatusFilter($event)" [ngModelOptions]="{ standalone: true }" />
+            <gl-select [label]="'common.status' | translate" [options]="statuses()" optionLabel="label" optionValue="id" [showClear]="true" [placeholder]="'common.all' | translate" [ngModel]="statusFilter()" (ngModelChange)="onStatusFilter($event)" [ngModelOptions]="{ standalone: true }" />
           </div>
 
           @if (allocations().length === 0) {
             <div class="inv-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-truck" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">No landed costs yet</p>
-              <p class="billing-empty__subtitle">Record a shipment's charges above against the goods receipts it arrived on.</p>
+              <p class="billing-empty__title">{{ 'landedCosts.empty' | translate }}</p>
+              <p class="billing-empty__subtitle">{{ 'landedCosts.emptyHint' | translate }}</p>
             </div>
           } @else {
             <p-table [value]="allocations()" dataKey="id" styleClass="billing-table">
               <ng-template #header>
                 <tr>
-                  <th>Number</th>
-                  <th>Date</th>
-                  <th>Receipts</th>
-                  <th>Charges</th>
-                  <th>Inventory Cost</th>
-                  <th>Expense</th>
-                  <th>Status</th>
-                  <th class="inv-page__actions-col">Actions</th>
+                  <th>{{ 'landedCosts.col.number' | translate }}</th>
+                  <th>{{ 'common.date' | translate }}</th>
+                  <th>{{ 'landedCosts.col.receipts' | translate }}</th>
+                  <th>{{ 'landedCosts.col.charges' | translate }}</th>
+                  <th>{{ 'landedCosts.col.inventoryCost' | translate }}</th>
+                  <th>{{ 'landedCosts.col.expense' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
+                  <th class="inv-page__actions-col">{{ 'common.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-row>
@@ -274,15 +257,15 @@ interface LineInfo {
                   <td>{{ row.chargeCount }}</td>
                   <td>{{ row.inventoryCostTotal | number: '1.2-2' }}</td>
                   <td>{{ row.expenseTotal | number: '1.2-2' }}</td>
-                  <td><p-tag [severity]="statusSeverity(row.status)" [value]="row.status" /></td>
+                  <td><p-tag [severity]="statusSeverity(row.status)" [value]="('landedCosts.status.' + row.status) | translate" /></td>
                   <td class="inv-page__actions-col">
-                    <p-button severity="secondary" [text]="true" label="View" (onClick)="view(row)" />
+                    <p-button severity="secondary" [text]="true" [label]="'common.view' | translate" (onClick)="view(row)" />
                     @if (row.status === 'Draft') {
-                      <p-button severity="success" [text]="true" label="Post" (onClick)="post(row)" />
-                      <p-button severity="danger" [text]="true" label="Cancel" (onClick)="cancel(row)" />
+                      <p-button severity="success" [text]="true" [label]="'common.post' | translate" (onClick)="post(row)" />
+                      <p-button severity="danger" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancel(row)" />
                     }
                     @if (row.status === 'Posted') {
-                      <p-button severity="danger" [text]="true" label="Reverse" (onClick)="reverse(row)" />
+                      <p-button severity="danger" [text]="true" [label]="'landedCosts.reverse' | translate" (onClick)="reverse(row)" />
                     }
                   </td>
                 </tr>
@@ -291,21 +274,21 @@ interface LineInfo {
           }
 
           @if (selected(); as s) {
-            <h3>{{ s.number }} -- {{ s.status }}</h3>
+            <h3>{{ s.number }} -- {{ ('landedCosts.status.' + s.status) | translate }}</h3>
             <table class="inv-page__lines">
               <thead>
-                <tr><th>#</th><th>Charge</th><th>Classification</th><th>Billed By</th><th>Basis</th><th>Amount</th><th>Tax</th><th>Cost</th></tr>
+                <tr><th>#</th><th>{{ 'landedCosts.charge' | translate }}</th><th>{{ 'landedCosts.classification' | translate }}</th><th>{{ 'landedCosts.billedBy' | translate }}</th><th>{{ 'landedCosts.col.basis' | translate }}</th><th>{{ 'common.amount' | translate }}</th><th>{{ 'landedCosts.col.tax' | translate }}</th><th>{{ 'landedCosts.col.cost' | translate }}</th></tr>
               </thead>
               <tbody>
                 @for (c of s.charges; track c.id) {
                   <tr>
                     <td>{{ c.lineNumber }}</td>
-                    <td>{{ label(chargeTypes, c.chargeType) }}{{ c.reference ? ' · ' + c.reference : '' }}</td>
-                    <td>{{ label(treatments, c.treatment) }}</td>
-                    <td>{{ c.supplierName ?? label(payees, c.payee) }}</td>
-                    <td>{{ c.treatment === 'InventoryCost' ? label(bases, c.allocationBasis) : '--' }}</td>
+                    <td>{{ label(chargeTypes(), c.chargeType) }}{{ c.reference ? ' · ' + c.reference : '' }}</td>
+                    <td>{{ label(treatments(), c.treatment) }}</td>
+                    <td>{{ c.supplierName ?? label(payees(), c.payee) }}</td>
+                    <td>{{ c.treatment === 'InventoryCost' ? label(bases(), c.allocationBasis) : '--' }}</td>
                     <td>{{ c.amount | number: '1.2-4' }}</td>
-                    <td>{{ c.taxCode ? c.taxCode + ' ' + (c.taxAmount | number: '1.2-4') + (c.isTaxRecoverable ? ' (recoverable)' : '') : '--' }}</td>
+                    <td>{{ c.taxCode ? c.taxCode + ' ' + (c.taxAmount | number: '1.2-4') + (c.isTaxRecoverable ? ('landedCosts.recoverableSuffix' | translate) : '') : '--' }}</td>
                     <td>{{ c.costAmount | number: '1.2-4' }}</td>
                   </tr>
                 }
@@ -321,15 +304,15 @@ interface LineInfo {
       <table class="inv-page__lines">
         <thead>
           <tr>
-            <th>Receipt</th><th>Item</th><th>Qty</th><th>Unit Cost</th>
+            <th>{{ 'landedCosts.col.receipt' | translate }}</th><th>{{ 'landedCosts.col.item' | translate }}</th><th>{{ 'landedCosts.col.qty' | translate }}</th><th>{{ 'landedCosts.col.unitCost' | translate }}</th>
             @for (c of a.charges; track c.id) {
               @if (c.treatment === 'InventoryCost') {
-                <th>#{{ c.lineNumber }} {{ label(chargeTypes, c.chargeType) }}</th>
+                <th>#{{ c.lineNumber }} {{ label(chargeTypes(), c.chargeType) }}</th>
               }
             }
-            <th>Allocated</th><th>Per Unit</th><th>Landed Unit Cost</th>
+            <th>{{ 'landedCosts.col.allocated' | translate }}</th><th>{{ 'landedCosts.col.perUnit' | translate }}</th><th>{{ 'landedCosts.col.landedUnitCost' | translate }}</th>
             @if (a.status === 'Posted') {
-              <th>Capitalised</th><th>To Consumption</th>
+              <th>{{ 'landedCosts.col.capitalised' | translate }}</th><th>{{ 'landedCosts.col.toConsumption' | translate }}</th>
             }
           </tr>
         </thead>
@@ -355,7 +338,16 @@ interface LineInfo {
         </tbody>
       </table>
       <p class="inv-page__subtitle">
-        Inventory cost {{ a.inventoryCostTotal | number: '1.2-4' }} · Expense {{ a.expenseTotal | number: '1.2-4' }} · Tax {{ a.taxTotal | number: '1.2-4' }} · Journal total {{ a.costTotal | number: '1.2-4' }}
+        {{
+          'landedCosts.totals'
+            | translate
+              : {
+                  inventory: (a.inventoryCostTotal | number: '1.2-4'),
+                  expense: (a.expenseTotal | number: '1.2-4'),
+                  tax: (a.taxTotal | number: '1.2-4'),
+                  journal: (a.costTotal | number: '1.2-4'),
+                }
+        }}
       </p>
     </ng-template>
   `,
@@ -372,17 +364,21 @@ export class LandedCostPage {
   protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly chargeTypes = CHARGE_TYPES;
-  protected readonly treatments = TREATMENTS;
-  protected readonly bases = BASES;
-  protected readonly payees = PAYEES;
-  protected readonly statuses: { id: LandedCostAllocationStatus; label: string }[] = [
-    { id: 'Draft', label: 'Draft' },
-    { id: 'Posted', label: 'Posted' },
-    { id: 'Cancelled', label: 'Cancelled' },
-    { id: 'Reversed', label: 'Reversed' },
-  ];
+  /** `{ id, label }` options labelled from `landedCosts.<group>.<id>`; re-built on a language switch. */
+  private options<T extends string>(group: string, ids: T[]) {
+    return computed(() => {
+      this.translate.currentLang();
+      return ids.map((id) => ({ id, label: this.translate.instant(`landedCosts.${group}.${id}`) as string }));
+    });
+  }
+
+  protected readonly chargeTypes = this.options('chargeType', CHARGE_TYPES);
+  protected readonly treatments = this.options('treatment', TREATMENTS);
+  protected readonly bases = this.options('basis', BASES);
+  protected readonly payees = this.options('payee', PAYEES);
+  protected readonly statuses = this.options('status', STATUSES);
 
   private readonly candidates = signal<LandedCostReceiptCandidate[]>([]);
   private readonly suppliers = signal<Supplier[]>([]);
@@ -455,7 +451,7 @@ export class LandedCostPage {
     const costed = receipt.lines.filter((l) => l.unitCost !== null && !present.has(l.id));
 
     if (costed.length === 0) {
-      this.toastService.error(`Every priced line of ${receipt.number} is already on this landed cost.`);
+      this.toastService.error(this.translate.instant('landedCosts.toast.allLinesPresent', { number: receipt.number }));
       return;
     }
 
@@ -464,7 +460,7 @@ export class LandedCostPage {
       for (const l of costed) {
         next[l.id] = {
           receiptNumber: receipt.number,
-          itemLabel: `${l.itemCode} -- ${l.itemName}${l.lotNumber ? ` (lot ${l.lotNumber})` : ''}`,
+          itemLabel: `${l.itemCode} -- ${l.itemName}${l.lotNumber ? ` ${this.translate.instant('landedCosts.lotSuffix', { lot: l.lotNumber })}` : ''}`,
           quantity: l.quantity,
           unitCost: l.unitCost ?? 0,
           landedCostPerUnit: l.landedCostPerUnit,
@@ -497,7 +493,7 @@ export class LandedCostPage {
         this.previewing.set(false);
       },
       error: (err) => {
-        this.toastService.error(err?.error?.detail ?? 'Failed to preview the allocation.');
+        this.toastService.error(err?.error?.detail ?? this.translate.instant('landedCosts.toast.previewFailed'));
         this.previewing.set(false);
       },
     });
@@ -512,7 +508,7 @@ export class LandedCostPage {
 
     this.service.create(this.toRequest(), crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Landed cost saved as a draft. Post it to capitalise it into stock.');
+        this.toastService.success(this.translate.instant('landedCosts.toast.saved'));
         this.form.controls.receiptLines.clear();
         this.form.controls.charges.clear();
         this.form.controls.charges.push(createChargeForm(this.formBuilder));
@@ -522,7 +518,7 @@ export class LandedCostPage {
         this.load();
       },
       error: (err) => {
-        this.toastService.error(err?.error?.detail ?? 'Failed to save the landed cost.');
+        this.toastService.error(err?.error?.detail ?? this.translate.instant('landedCosts.toast.saveFailed'));
         this.saving.set(false);
       },
     });
@@ -531,15 +527,15 @@ export class LandedCostPage {
   protected view(row: LandedCostAllocationSummary): void {
     this.service.get(row.id).subscribe({
       next: (allocation) => this.selected.set(allocation),
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to load the landed cost.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('landedCosts.toast.loadFailed')),
     });
   }
 
   protected async post(row: LandedCostAllocationSummary): Promise<void> {
     const confirmed = await this.confirmDialogService.confirm({
-      title: 'Post landed cost',
-      message: `Post ${row.number}? Its inventory-cost charges are added to the received lines' cost and everything is journalled. This cannot be undone, and the goods receipts can no longer be voided.`,
-      confirmLabel: 'Post',
+      title: this.translate.instant('landedCosts.confirmPost.title'),
+      message: this.translate.instant('landedCosts.confirmPost.message', { number: row.number }),
+      confirmLabel: this.translate.instant('common.post'),
     });
 
     if (!confirmed) {
@@ -548,19 +544,19 @@ export class LandedCostPage {
 
     this.service.post(row.id).subscribe({
       next: () => {
-        this.toastService.success(`${row.number} posted.`);
+        this.toastService.success(this.translate.instant('landedCosts.toast.posted', { number: row.number }));
         this.load();
         this.view(row);
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to post the landed cost.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('landedCosts.toast.postFailed')),
     });
   }
 
   protected async cancel(row: LandedCostAllocationSummary): Promise<void> {
     const confirmed = await this.confirmDialogService.confirm({
-      title: 'Cancel landed cost',
-      message: `Cancel draft ${row.number}?`,
-      confirmLabel: 'Cancel Draft',
+      title: this.translate.instant('landedCosts.confirmCancel.title'),
+      message: this.translate.instant('landedCosts.confirmCancel.message', { number: row.number }),
+      confirmLabel: this.translate.instant('landedCosts.confirmCancel.confirm'),
       variant: 'danger',
     });
 
@@ -570,22 +566,22 @@ export class LandedCostPage {
 
     this.service.cancel(row.id).subscribe({
       next: () => {
-        this.toastService.success(`${row.number} cancelled.`);
+        this.toastService.success(this.translate.instant('landedCosts.toast.cancelled', { number: row.number }));
         if (this.selected()?.id === row.id) {
           this.selected.set(null);
         }
         this.load();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to cancel the landed cost.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('landedCosts.toast.cancelFailed')),
     });
   }
 
   /** Undoes a posted landed cost: the batches go back to the supplier's cost and the accruals are released. */
   protected async reverse(row: LandedCostAllocationSummary): Promise<void> {
     const confirmed = await this.confirmDialogService.confirm({
-      title: 'Reverse landed cost',
-      message: `Reverse ${row.number}? Its charges come back out of the batches' cost (and out of consumption for goods already issued), and the accruals it raised are released.`,
-      confirmLabel: 'Reverse',
+      title: this.translate.instant('landedCosts.confirmReverse.title'),
+      message: this.translate.instant('landedCosts.confirmReverse.message', { number: row.number }),
+      confirmLabel: this.translate.instant('landedCosts.reverse'),
       variant: 'danger',
     });
 
@@ -595,10 +591,10 @@ export class LandedCostPage {
 
     this.service.reverse(row.id).subscribe({
       next: () => {
-        this.toastService.success(`${row.number} reversed.`);
+        this.toastService.success(this.translate.instant('landedCosts.toast.reversed', { number: row.number }));
         this.load();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to reverse the landed cost.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('landedCosts.toast.reverseFailed')),
     });
   }
 

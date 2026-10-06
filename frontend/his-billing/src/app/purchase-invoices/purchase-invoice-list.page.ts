@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ConfirmDialogService, InputComponent, SelectComponent, ToastService, type AppError, localDateKey } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
@@ -72,6 +73,7 @@ function today(): string {
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -82,38 +84,38 @@ function today(): string {
       <div class="pinv-page">
         <header class="pinv-page__header">
           <div>
-            <h1>Purchase Invoices</h1>
-            <p class="pinv-page__subtitle">Posting an invoice creates and posts its Journal Entry automatically -- Dr Expense (or GRNI) per line account, Dr Input Tax, Cr Payable for the total -- and records its tax transactions. Voiding reverses it.</p>
+            <h1>{{ 'purchaseInvoices.title' | translate }}</h1>
+            <p class="pinv-page__subtitle">{{ 'purchaseInvoices.subtitle' | translate }}</p>
           </div>
         </header>
 
-        <p-card header="New Purchase Invoice">
+        <p-card [header]="'purchaseInvoices.newInvoice' | translate">
           <form [formGroup]="form" (ngSubmit)="save()" class="pinv-page__form">
             <div class="pinv-page__row">
-              <gl-select label="Supplier" [required]="true" formControlName="supplierId" [options]="supplierOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" placeholder="Select supplier..." />
-              <gl-input label="Invoice Date" type="date" [required]="true" formControlName="invoiceDate" />
+              <gl-select [label]="'common.supplier' | translate" [required]="true" formControlName="supplierId" [options]="supplierOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [placeholder]="'purchaseInvoices.selectSupplier' | translate" />
+              <gl-input [label]="'purchaseInvoices.invoiceDate' | translate" type="date" [required]="true" formControlName="invoiceDate" />
               <div>
-                <gl-input label="Supplier invoice no." formControlName="supplierInvoiceNumber" />
-                <span class="pinv-page__hint">The number printed on the supplier's invoice. The same one cannot be entered twice for a supplier.</span>
+                <gl-input [label]="'purchaseInvoices.supplierInvoiceNo' | translate" formControlName="supplierInvoiceNumber" />
+                <span class="pinv-page__hint">{{ 'purchaseInvoices.supplierInvoiceNoHint' | translate }}</span>
               </div>
             </div>
             <div class="pinv-page__row">
-              <gl-select label="Fiscal Year" [required]="true" [options]="fiscalYears()" optionLabel="name" optionValue="id" placeholder="Select fiscal year..." [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
-              <gl-select label="Fiscal Period" [required]="true" formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
-              <gl-input label="Description" formControlName="description" />
-              <gl-select label="Contract" formControlName="contractId" [options]="contractOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="None" />
+              <gl-select [label]="'purchaseInvoices.fiscalYear' | translate" [required]="true" [options]="fiscalYears()" optionLabel="name" optionValue="id" [placeholder]="'purchaseInvoices.selectFiscalYear' | translate" [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
+              <gl-select [label]="'purchaseInvoices.fiscalPeriod' | translate" [required]="true" formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'purchaseInvoices.selectPeriod' | translate" />
+              <gl-input [label]="'common.description' | translate" formControlName="description" />
+              <gl-select [label]="'purchaseInvoices.contract' | translate" formControlName="contractId" [options]="contractOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="'common.none' | translate" />
             </div>
             <div class="pinv-page__row">
-              <gl-select label="Payable Account" formControlName="payableAccountId" [options]="accountOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="(use posting rule)" />
-              <gl-select label="Expense Account" formControlName="expenseAccountId" [options]="accountOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="(use posting rule)" />
-              <gl-select label="Input Tax Account" formControlName="taxAccountId" [options]="accountOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="(use posting rule)" />
+              <gl-select [label]="'purchaseInvoices.payableAccount' | translate" formControlName="payableAccountId" [options]="accountOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="'purchaseInvoices.usePostingRule' | translate" />
+              <gl-select [label]="'purchaseInvoices.expenseAccount' | translate" formControlName="expenseAccountId" [options]="accountOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="'purchaseInvoices.usePostingRule' | translate" />
+              <gl-select [label]="'purchaseInvoices.inputTaxAccount' | translate" formControlName="taxAccountId" [options]="accountOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="'purchaseInvoices.usePostingRule' | translate" />
             </div>
             <div class="pinv-page__row">
-              <gl-select label="Currency" formControlName="currencyCode" [options]="currencyOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="supplierCurrencyPlaceholder()" />
-              <gl-input label="Exchange Rate" type="number" formControlName="exchangeRate" placeholder="(recorded rate on the invoice date)" />
+              <gl-select [label]="'common.currency' | translate" formControlName="currencyCode" [options]="currencyOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="supplierCurrencyPlaceholder()" />
+              <gl-input [label]="'purchaseInvoices.exchangeRate' | translate" type="number" formControlName="exchangeRate" [placeholder]="'purchaseInvoices.recordedRatePlaceholder' | translate" />
               @if (activeCompanies().length > 0) {
-                <gl-select label="Company" formControlName="companyId" [options]="companyOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="(no company)" />
-                <gl-select label="Branch" formControlName="branchId" [options]="branchOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="(no branch)" />
+                <gl-select [label]="'purchaseInvoices.company' | translate" formControlName="companyId" [options]="companyOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="'purchaseInvoices.noCompany' | translate" />
+                <gl-select [label]="'common.branch' | translate" formControlName="branchId" [options]="branchOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="'purchaseInvoices.noBranch' | translate" />
               }
             </div>
 
@@ -125,38 +127,38 @@ function today(): string {
               [accounts]="accountOptions()"
               [taxCodes]="taxCodes()"
               [taxGroups]="taxGroups()"
-              accountLabel="Expense Account"
+              [accountLabel]="'purchaseInvoices.expenseAccount' | translate"
             />
 
             <div class="pinv-page__form-actions">
-              <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" label="Create Draft Invoice" />
+              <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'purchaseInvoices.createDraft' | translate" />
             </div>
           </form>
         </p-card>
 
         @if (debitableInvoices().length > 0) {
-          <p-card header="Issue Supplier Debit Note">
-            <p class="pinv-page__subtitle">Reduce an invoice's balance without any cash changing hands -- e.g. for damaged goods or a pricing correction the supplier agreed to. Posts its own Journal Entry (Dr the invoice's payable account, Cr its expense account); the invoice's original posting entry is untouched.</p>
+          <p-card [header]="'purchaseInvoices.debitNoteTitle' | translate">
+            <p class="pinv-page__subtitle">{{ 'purchaseInvoices.debitNoteHint' | translate }}</p>
             <form [formGroup]="debitNoteForm" (ngSubmit)="issueDebitNote()" class="pinv-page__form">
               <div class="pinv-page__row">
                 <label class="pinv-page__field">
-                  Invoice <span class="pinv-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="invoiceId" [options]="debitableInvoices()" optionLabel="number" optionValue="id" placeholder="Select invoice...">
+                  {{ 'purchaseInvoices.invoice' | translate }} <span class="pinv-page__required" aria-hidden="true">*</span>
+                  <p-select formControlName="invoiceId" [options]="debitableInvoices()" optionLabel="number" optionValue="id" [placeholder]="'purchaseInvoices.selectInvoice' | translate">
                     <ng-template #selectedItem let-selected>{{ debitableInvoiceLabel(selected) }}</ng-template>
                     <ng-template #item let-option>{{ debitableInvoiceLabel(option) }}</ng-template>
                   </p-select>
                 </label>
                 <label class="pinv-page__field">
-                  Amount <span class="pinv-page__required" aria-hidden="true">*</span>
+                  {{ 'common.amount' | translate }} <span class="pinv-page__required" aria-hidden="true">*</span>
                   <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
                 </label>
               </div>
               <label class="pinv-page__field">
-                Description
+                {{ 'common.description' | translate }}
                 <input pInputText formControlName="description" />
               </label>
               <div class="pinv-page__form-actions">
-                <p-button type="submit" [loading]="issuingDebitNote()" [disabled]="debitNoteForm.invalid" label="Issue Debit Note" severity="secondary" />
+                <p-button type="submit" [loading]="issuingDebitNote()" [disabled]="debitNoteForm.invalid" [label]="'purchaseInvoices.issueDebitNote' | translate" severity="secondary" />
               </div>
             </form>
 
@@ -164,11 +166,11 @@ function today(): string {
               <table class="pinv-page__debit-notes">
                 <thead>
                   <tr>
-                    <th>Number</th>
-                    <th>Date</th>
-                    <th>Amount</th>
-                    <th>Of which tax</th>
-                    <th>Status</th>
+                    <th>{{ 'purchaseInvoices.col.number' | translate }}</th>
+                    <th>{{ 'common.date' | translate }}</th>
+                    <th>{{ 'common.amount' | translate }}</th>
+                    <th>{{ 'purchaseInvoices.col.ofWhichTax' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -179,10 +181,10 @@ function today(): string {
                       <td>{{ note.debitNoteDate }}</td>
                       <td>{{ note.amount | number: '1.2-2' }}</td>
                       <td>{{ note.taxAmount | number: '1.2-2' }}</td>
-                      <td><p-tag [severity]="note.status === 'Posted' ? 'success' : 'danger'" [value]="note.status" /></td>
+                      <td><p-tag [severity]="note.status === 'Posted' ? 'success' : 'danger'" [value]="('purchaseInvoices.debitNoteStatus.' + note.status) | translate" /></td>
                       <td>
                         @if (note.status === 'Posted') {
-                          <p-button severity="danger" [text]="true" label="Cancel" (onClick)="cancelDebitNote(note)" />
+                          <p-button severity="danger" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancelDebitNote(note)" />
                         }
                       </td>
                     </tr>
@@ -193,39 +195,39 @@ function today(): string {
           </p-card>
         }
 
-        <p-card header="Invoices">
+        <p-card [header]="'purchaseInvoices.invoices' | translate">
           @if (invoices().length === 0) {
             <div class="pinv-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-file" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">No purchase invoices yet</p>
-              <p class="billing-empty__subtitle">Create one using the form above.</p>
+              <p class="billing-empty__title">{{ 'purchaseInvoices.empty' | translate }}</p>
+              <p class="billing-empty__subtitle">{{ 'purchaseInvoices.emptyHint' | translate }}</p>
             </div>
           } @else {
             <p-table [value]="invoices()" dataKey="id" styleClass="billing-table">
               <ng-template #header>
                 <tr>
-                  <th class="pinv-page__toggle-col"><span class="pinv-page__sr-only">Lines</span></th>
-                  <th>Number</th>
-                  <th>Supplier inv. no.</th>
-                  <th>Supplier</th>
-                  <th>Date</th>
-                  <th>Company</th>
-                  <th>Currency</th>
-                  <th>Net</th>
-                  <th>Tax</th>
-                  <th>Total</th>
-                  <th>Balance</th>
-                  <th>Base Balance</th>
-                  <th>Status</th>
-                  <th>Goods Receipt</th>
-                  <th>Match</th>
-                  <th class="pinv-page__actions-col">Actions</th>
+                  <th class="pinv-page__toggle-col"><span class="pinv-page__sr-only">{{ 'purchaseInvoices.col.lines' | translate }}</span></th>
+                  <th>{{ 'purchaseInvoices.col.number' | translate }}</th>
+                  <th>{{ 'purchaseInvoices.col.supplierInvNo' | translate }}</th>
+                  <th>{{ 'common.supplier' | translate }}</th>
+                  <th>{{ 'common.date' | translate }}</th>
+                  <th>{{ 'purchaseInvoices.company' | translate }}</th>
+                  <th>{{ 'common.currency' | translate }}</th>
+                  <th>{{ 'purchaseInvoices.col.net' | translate }}</th>
+                  <th>{{ 'purchaseInvoices.col.tax' | translate }}</th>
+                  <th>{{ 'common.total' | translate }}</th>
+                  <th>{{ 'common.balance' | translate }}</th>
+                  <th>{{ 'purchaseInvoices.col.baseBalance' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
+                  <th>{{ 'purchaseInvoices.col.goodsReceipt' | translate }}</th>
+                  <th>{{ 'purchaseInvoices.col.match' | translate }}</th>
+                  <th class="pinv-page__actions-col">{{ 'common.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-invoice let-expanded="expanded">
                 <tr>
                   <td class="pinv-page__toggle-col">
-                    <p-button type="button" [pRowToggler]="invoice" [text]="true" [rounded]="true" [icon]="expanded ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" [ariaLabel]="(expanded ? 'Hide' : 'Show') + ' lines of ' + invoice.number" />
+                    <p-button type="button" [pRowToggler]="invoice" [text]="true" [rounded]="true" [icon]="expanded ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" [ariaLabel]="(expanded ? 'purchaseInvoices.hideLinesOf' : 'purchaseInvoices.showLinesOf') | translate: { number: invoice.number }" />
                   </td>
                   <td class="pinv-page__number">{{ invoice.number }}</td>
                   <td>{{ invoice.supplierInvoiceNumber ?? '—' }}</td>
@@ -238,19 +240,19 @@ function today(): string {
                   <td>{{ invoice.amount | number: '1.2-2' }}</td>
                   <td>{{ invoice.balance | number: '1.2-2' }}</td>
                   <td>{{ invoice.baseBalance === null ? '--' : (invoice.baseBalance | number: '1.2-2') }}</td>
-                  <td><p-tag [severity]="statusSeverity(invoice.status)" [value]="invoice.status" /></td>
+                  <td><p-tag [severity]="statusSeverity(invoice.status)" [value]="('purchaseInvoices.status.' + invoice.status) | translate" /></td>
                   <td>
                     @if (invoice.purchaseInvoiceReferenceId) {
-                      <p-tag severity="info" value="Linked" />
+                      <p-tag severity="info" [value]="'purchaseInvoices.linked' | translate" />
                     } @else if (invoice.landedCostAllocationId) {
-                      <p-tag severity="info" value="Landed cost" title="Bills a landed cost's third-party charges; posting clears its accrual." />
+                      <p-tag severity="info" [value]="'purchaseInvoices.landedCost' | translate" [title]="'purchaseInvoices.landedCostTooltip' | translate" />
                     } @else if (invoice.status === 'Draft') {
                       <div class="pinv-page__goods-receipt-link">
                         <p-select
                           [options]="unlinkedGoodsReceipts()"
                           optionLabel="supplierInvoiceNumber"
                           optionValue="id"
-                          placeholder="Select goods receipt..."
+                          [placeholder]="'purchaseInvoices.selectGoodsReceipt' | translate"
                           [ngModel]="selectedReferenceIdFor(invoice.id)"
                           (ngModelChange)="setReferenceSelection(invoice.id, $event)"
                           [ngModelOptions]="{ standalone: true }"
@@ -259,15 +261,15 @@ function today(): string {
                         </p-select>
                         <p-button
                           [text]="true"
-                          label="Link"
+                          [label]="'purchaseInvoices.link' | translate"
                           [disabled]="!selectedReferenceIdFor(invoice.id)"
                           (onClick)="linkGoodsReceipt(invoice)"
                         />
                         <p-button
                           [text]="true"
                           severity="secondary"
-                          label="Link Landed Cost"
-                          title="A freight, customs or insurance invoice: find the posted landed cost whose charges from this supplier it bills"
+                          [label]="'purchaseInvoices.linkLandedCost' | translate"
+                          [title]="'purchaseInvoices.linkLandedCostTooltip' | translate"
                           (onClick)="linkLandedCost(invoice)"
                         />
                       </div>
@@ -281,7 +283,7 @@ function today(): string {
                     } @else {
                       <p-tag
                         [severity]="matchSeverity(invoice.matchOutcome)"
-                        [value]="matchLabel(invoice.matchOutcome)"
+                        [value]="('purchaseInvoices.matchOutcome.' + invoice.matchOutcome) | translate"
                         [title]="matchTooltip(invoice)"
                       />
                     }
@@ -289,20 +291,20 @@ function today(): string {
                   <td class="pinv-page__actions-col">
                     @if (invoice.status === 'Draft') {
                       @if (invoice.matchOutcome === 'Variance') {
-                        <p-button severity="warn" [text]="true" label="Override match" (onClick)="openOverride(invoice)" />
+                        <p-button severity="warn" [text]="true" [label]="'purchaseInvoices.overrideMatch' | translate" (onClick)="openOverride(invoice)" />
                       }
                       <p-button
                         severity="secondary"
                         [text]="true"
-                        label="Post"
+                        [label]="'common.post' | translate"
                         [disabled]="invoice.matchOutcome === 'Variance'"
-                        [title]="invoice.matchOutcome === 'Variance' ? 'Resolve or override the three-way-match variance first.' : ''"
+                        [title]="invoice.matchOutcome === 'Variance' ? ('purchaseInvoices.resolveVarianceFirst' | translate) : ''"
                         (onClick)="post(invoice)"
                       />
-                      <p-button severity="danger" [text]="true" label="Cancel" (onClick)="cancelInvoice(invoice)" />
+                      <p-button severity="danger" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancelInvoice(invoice)" />
                     }
                     @if (invoice.status === 'Posted') {
-                      <p-button severity="danger" [text]="true" label="Void" (onClick)="voidInvoice(invoice)" />
+                      <p-button severity="danger" [text]="true" [label]="'common.void' | translate" (onClick)="voidInvoice(invoice)" />
                     }
                   </td>
                 </tr>
@@ -314,14 +316,14 @@ function today(): string {
                       <thead>
                         <tr>
                           <th>#</th>
-                          <th>Item / Description</th>
-                          <th>Qty</th>
-                          <th>Unit Price</th>
-                          <th>Discount</th>
-                          <th>Net</th>
-                          <th>Account</th>
-                          <th>Tax</th>
-                          <th>Line Total</th>
+                          <th>{{ 'purchaseInvoices.col.itemDescription' | translate }}</th>
+                          <th>{{ 'purchaseInvoices.col.qty' | translate }}</th>
+                          <th>{{ 'purchaseInvoices.col.unitPrice' | translate }}</th>
+                          <th>{{ 'purchaseInvoices.col.discount' | translate }}</th>
+                          <th>{{ 'purchaseInvoices.col.net' | translate }}</th>
+                          <th>{{ 'common.account' | translate }}</th>
+                          <th>{{ 'purchaseInvoices.col.tax' | translate }}</th>
+                          <th>{{ 'purchaseInvoices.col.lineTotal' | translate }}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -354,7 +356,7 @@ function today(): string {
       </div>
 
       <p-dialog
-        header="Override three-way-match variance"
+        [header]="'purchaseInvoices.override.title' | translate"
         [modal]="true"
         [visible]="overrideTarget() !== null"
         (visibleChange)="!$event && closeOverride()"
@@ -363,7 +365,7 @@ function today(): string {
         @if (overrideTarget(); as target) {
           <p class="pinv-page__override-detail">{{ target.number }}: {{ target.matchDetail }}</p>
           <label class="pinv-page__field">
-            <span>Why is this variance acceptable? <span class="pinv-page__required">*</span></span>
+            <span>{{ 'purchaseInvoices.override.reason' | translate }} <span class="pinv-page__required">*</span></span>
             <textarea
               pInputText
               rows="3"
@@ -373,11 +375,11 @@ function today(): string {
             ></textarea>
           </label>
           <p class="pinv-page__override-note">
-            This is recorded against the invoice with your name. You cannot override an invoice you created.
+            {{ 'purchaseInvoices.override.note' | translate }}
           </p>
           <div class="pinv-page__form-actions">
-            <p-button severity="secondary" [outlined]="true" label="Cancel" (onClick)="closeOverride()" />
-            <p-button label="Accept variance" [disabled]="!overrideReason().trim()" (onClick)="confirmOverride()" />
+            <p-button severity="secondary" [outlined]="true" [label]="'common.cancel' | translate" (onClick)="closeOverride()" />
+            <p-button [label]="'purchaseInvoices.override.accept' | translate" [disabled]="!overrideReason().trim()" (onClick)="confirmOverride()" />
           </div>
         }
       </p-dialog>
@@ -398,6 +400,7 @@ export class PurchaseInvoiceListPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly invoices = signal<PurchaseInvoice[]>([]);
   protected readonly suppliers = signal<Supplier[]>([]);
@@ -419,7 +422,7 @@ export class PurchaseInvoiceListPage {
   protected readonly itemOptions = signal<PickerOption[]>([]);
   protected readonly contracts = signal<CodeLookup[]>([]);
   protected readonly discountRuleSets = signal<DiscountRuleSet[]>([]);
-  protected readonly discountLabel = describeLineDiscount;
+  protected readonly discountLabel = (line: PurchaseInvoiceLine): string => describeLineDiscount(line, (key) => this.translate.instant(key));
 
   protected readonly contractOptions = computed<PickerOption[]>(() => this.contracts().map((c) => ({ id: c.id, label: `${c.code} -- ${c.name}` })));
 
@@ -433,8 +436,9 @@ export class PurchaseInvoiceListPage {
   private readonly baseCurrencyCode = computed(() => this.currencies().find((c) => c.isBaseCurrency)?.code ?? '');
   /** Left empty, the invoice is drafted in the supplier's own currency, else the base currency. */
   protected readonly supplierCurrencyPlaceholder = computed(() => {
+    this.translate.currentLang();
     const supplier = this.suppliers().find((s) => s.id === this.selectedSupplierId());
-    return `(${supplier?.currencyCode ?? this.baseCurrencyCode()} -- supplier's currency)`;
+    return this.translate.instant('purchaseInvoices.supplierCurrencyPlaceholder', { code: supplier?.currencyCode ?? this.baseCurrencyCode() });
   });
   protected readonly debitableInvoices = computed(() =>
     this.invoices().filter((i) => i.status === 'Posted' || i.status === 'PartiallyPaid'),
@@ -507,7 +511,9 @@ export class PurchaseInvoiceListPage {
   }
 
   protected referenceLabel(reference: UnlinkedPurchaseInvoiceReference | undefined): string {
-    return reference ? `${reference.supplierInvoiceNumber} -- ${reference.invoicedAmount.toFixed(2)} (${reference.matchStatus})` : '';
+    return reference
+      ? `${reference.supplierInvoiceNumber} -- ${reference.invoicedAmount.toFixed(2)} (${this.translate.instant(`purchaseInvoices.matchStatus.${reference.matchStatus}`)})`
+      : '';
   }
 
   protected selectedReferenceIdFor(invoiceId: string): string | null {
@@ -522,7 +528,7 @@ export class PurchaseInvoiceListPage {
   protected linkLandedCost(invoice: PurchaseInvoice): void {
     this.purchaseInvoiceService.linkLandedCost(invoice.id, null).subscribe({
       next: () => {
-        this.toastService.success(`${invoice.number} now clears its landed cost accrual when posted.`);
+        this.toastService.success(this.translate.instant('purchaseInvoices.toast.landedCostLinked', { number: invoice.number }));
         this.loadInvoices();
       },
       error: (err: AppError) => this.toastService.error(err.detail),
@@ -538,7 +544,7 @@ export class PurchaseInvoiceListPage {
 
     this.purchaseInvoiceService.linkGoodsReceipt(invoice.id, { purchaseInvoiceReferenceId: referenceId }).subscribe({
       next: () => {
-        this.toastService.success('Invoice linked to goods receipt.');
+        this.toastService.success(this.translate.instant('purchaseInvoices.toast.goodsReceiptLinked'));
         this.pendingReferenceSelections.update((selections) => {
           const { [invoice.id]: _removed, ...rest } = selections;
           return rest;
@@ -579,7 +585,13 @@ export class PurchaseInvoiceListPage {
   }
 
   protected debitableInvoiceLabel(invoice: PurchaseInvoice | undefined): string {
-    return invoice ? `${invoice.number} (balance ${invoice.balance.toFixed(2)} ${invoice.currencyCode ?? this.baseCurrencyCode()})` : '';
+    return invoice
+      ? this.translate.instant('purchaseInvoices.debitableInvoiceLabel', {
+          number: invoice.number,
+          balance: invoice.balance.toFixed(2),
+          currency: invoice.currencyCode ?? this.baseCurrencyCode(),
+        })
+      : '';
   }
 
   protected companyCode(companyId: string | null): string {
@@ -650,7 +662,7 @@ export class PurchaseInvoiceListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Invoice created.');
+          this.toastService.success(this.translate.instant('purchaseInvoices.toast.created'));
           this.form.controls.lines.clear();
           this.form.controls.lines.push(createInvoiceLineForm());
           this.form.reset({ invoiceDate: today(), description: '', supplierInvoiceNumber: '' });
@@ -662,19 +674,6 @@ export class PurchaseInvoiceListPage {
           this.creating.set(false);
         },
       });
-  }
-
-  protected matchLabel(outcome: PurchaseMatchOutcome): string {
-    switch (outcome) {
-      case 'Clean':
-        return 'Matched';
-      case 'Variance':
-        return 'Variance';
-      case 'Overridden':
-        return 'Overridden';
-      default:
-        return '';
-    }
   }
 
   protected matchSeverity(outcome: PurchaseMatchOutcome): 'success' | 'danger' | 'warn' | 'secondary' {
@@ -692,10 +691,12 @@ export class PurchaseInvoiceListPage {
 
   protected matchTooltip(invoice: PurchaseInvoice): string {
     if (invoice.matchOutcome === 'Overridden') {
-      return `Accepted by ${invoice.matchOverriddenBy}: ${invoice.matchOverrideReason}. ${invoice.matchDetail ?? ''}`.trim();
+      return this.translate
+        .instant('purchaseInvoices.acceptedBy', { user: invoice.matchOverriddenBy, reason: invoice.matchOverrideReason, detail: invoice.matchDetail ?? '' })
+        .trim();
     }
 
-    return invoice.matchDetail ?? 'The invoice agrees with what was ordered, accepted and invoiced.';
+    return invoice.matchDetail ?? this.translate.instant('purchaseInvoices.matchCleanTooltip');
   }
 
   protected openOverride(invoice: PurchaseInvoice): void {
@@ -717,7 +718,7 @@ export class PurchaseInvoiceListPage {
 
     this.purchaseInvoiceService.overrideMatch(target.id, { reason }).subscribe({
       next: () => {
-        this.toastService.success('Variance accepted. The invoice can now be posted.');
+        this.toastService.success(this.translate.instant('purchaseInvoices.toast.varianceAccepted'));
         this.closeOverride();
         this.loadInvoices();
       },
@@ -728,7 +729,7 @@ export class PurchaseInvoiceListPage {
   protected post(invoice: PurchaseInvoice): void {
     this.purchaseInvoiceService.post(invoice.id).subscribe({
       next: () => {
-        this.toastService.success('Invoice posted.');
+        this.toastService.success(this.translate.instant('purchaseInvoices.toast.posted'));
         this.loadInvoices();
       },
       error: (err: AppError) => this.toastService.error(err.detail),
@@ -737,9 +738,9 @@ export class PurchaseInvoiceListPage {
 
   protected async voidInvoice(invoice: PurchaseInvoice): Promise<void> {
     const confirmed = await this.confirmDialogService.confirm({
-      title: 'Void invoice',
-      message: `Void "${invoice.number}"? This reverses its journal entry.`,
-      confirmLabel: 'Void',
+      title: this.translate.instant('purchaseInvoices.confirmVoid.title'),
+      message: this.translate.instant('purchaseInvoices.confirmVoid.message', { number: invoice.number }),
+      confirmLabel: this.translate.instant('common.void'),
       variant: 'danger',
     });
 
@@ -749,7 +750,7 @@ export class PurchaseInvoiceListPage {
 
     this.purchaseInvoiceService.void(invoice.id, today()).subscribe({
       next: () => {
-        this.toastService.success('Invoice voided.');
+        this.toastService.success(this.translate.instant('purchaseInvoices.toast.voided'));
         this.loadInvoices();
       },
       error: (err: AppError) => this.toastService.error(err.detail),
@@ -758,9 +759,9 @@ export class PurchaseInvoiceListPage {
 
   protected async cancelInvoice(invoice: PurchaseInvoice): Promise<void> {
     const confirmed = await this.confirmDialogService.confirm({
-      title: 'Cancel invoice',
-      message: `Cancel draft "${invoice.number}"? This cannot be undone.`,
-      confirmLabel: 'Cancel Invoice',
+      title: this.translate.instant('purchaseInvoices.confirmCancel.title'),
+      message: this.translate.instant('purchaseInvoices.confirmCancel.message', { number: invoice.number }),
+      confirmLabel: this.translate.instant('purchaseInvoices.confirmCancel.confirm'),
       variant: 'danger',
     });
 
@@ -770,10 +771,10 @@ export class PurchaseInvoiceListPage {
 
     this.purchaseInvoiceService.cancel(invoice.id).subscribe({
       next: () => {
-        this.toastService.success('Invoice cancelled.');
+        this.toastService.success(this.translate.instant('purchaseInvoices.toast.cancelled'));
         this.loadInvoices();
       },
-      error: () => this.toastService.error('Failed to cancel invoice.'),
+      error: () => this.toastService.error(this.translate.instant('purchaseInvoices.toast.cancelFailed')),
     });
   }
 
@@ -800,7 +801,7 @@ export class PurchaseInvoiceListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Debit note issued.');
+          this.toastService.success(this.translate.instant('purchaseInvoices.toast.debitNoteIssued'));
           this.debitNoteForm.reset({ invoiceId: null, amount: null, description: '' });
           this.issuingDebitNote.set(false);
           this.loadInvoices();
@@ -816,14 +817,14 @@ export class PurchaseInvoiceListPage {
     const fiscalPeriodId = this.form.getRawValue().fiscalPeriodId;
 
     if (fiscalPeriodId === null) {
-      this.toastService.error('Select a fiscal period above first.');
+      this.toastService.error(this.translate.instant('purchaseInvoices.toast.selectPeriodFirst'));
       return;
     }
 
     const confirmed = await this.confirmDialogService.confirm({
-      title: 'Cancel debit note',
-      message: `Cancel "${note.number}"? This reverses its journal entry and rolls back the invoice's credited amount.`,
-      confirmLabel: 'Cancel Debit Note',
+      title: this.translate.instant('purchaseInvoices.confirmCancelDebitNote.title'),
+      message: this.translate.instant('purchaseInvoices.confirmCancelDebitNote.message', { number: note.number }),
+      confirmLabel: this.translate.instant('purchaseInvoices.confirmCancelDebitNote.confirm'),
       variant: 'danger',
     });
 
@@ -835,7 +836,7 @@ export class PurchaseInvoiceListPage {
       .cancelDebitNote(note.id, { fiscalPeriodId, entryDate: today(), description: `Reversal of ${note.number}` }, crypto.randomUUID())
       .subscribe({
         next: () => {
-          this.toastService.success('Debit note cancelled.');
+          this.toastService.success(this.translate.instant('purchaseInvoices.toast.debitNoteCancelled'));
           this.loadInvoices();
           this.loadDebitNotesFor(note.purchaseInvoiceId);
         },
