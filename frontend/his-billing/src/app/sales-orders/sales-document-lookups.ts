@@ -1,4 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
@@ -45,6 +46,7 @@ export class SalesDocumentLookups {
   private readonly itemLookupService = inject(ItemLookupService);
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly salesOrderService = inject(SalesOrderService);
+  private readonly translate = inject(TranslateService);
 
   private readonly customers = signal<Customer[]>([]);
   private readonly accounts = signal<Account[]>([]);
@@ -95,7 +97,7 @@ export class SalesDocumentLookups {
   }
 
   accountCode(accountId: string | null): string {
-    return accountId ? (this.accounts().find((a) => a.id === accountId)?.code ?? '') : 'default';
+    return accountId ? (this.accounts().find((a) => a.id === accountId)?.code ?? '') : this.translate.instant('salesOrders.lines.defaultAccount');
   }
 
   taxLabel(taxCodeId: string | null, taxGroupId: string | null): string {

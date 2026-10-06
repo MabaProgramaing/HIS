@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { describeLineDiscount } from '../discounts/discount-labels';
 import { SalesDocumentLine } from './sales-order.models';
 import { SalesDocumentLookups } from './sales-document-lookups';
@@ -9,24 +10,24 @@ import { SalesDocumentLookups } from './sales-document-lookups';
 @Component({
   selector: 'his-billing-sales-document-lines',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DecimalPipe],
+  imports: [DecimalPipe, TranslatePipe],
   template: `
     <table class="inv-page__lines">
       <thead>
         <tr>
           <th>#</th>
-          <th>Item / Description</th>
-          <th>Qty</th>
-          <th>Unit Price</th>
-          <th>Discount</th>
-          <th>Net</th>
-          <th>Account</th>
-          <th>Tax</th>
-          <th>Line Total</th>
+          <th>{{ 'salesOrders.lines.itemDescription' | translate }}</th>
+          <th>{{ 'salesOrders.lines.qty' | translate }}</th>
+          <th>{{ 'salesOrders.lines.unitPrice' | translate }}</th>
+          <th>{{ 'salesOrders.lines.discount' | translate }}</th>
+          <th>{{ 'salesOrders.lines.net' | translate }}</th>
+          <th>{{ 'common.account' | translate }}</th>
+          <th>{{ 'salesOrders.lines.tax' | translate }}</th>
+          <th>{{ 'salesOrders.lines.lineTotal' | translate }}</th>
           @if (showProgress()) {
-            <th>Reserved</th>
-            <th>Delivered</th>
-            <th>Invoiced</th>
+            <th>{{ 'salesOrders.doc.reserved' | translate }}</th>
+            <th>{{ 'salesOrders.lines.delivered' | translate }}</th>
+            <th>{{ 'salesOrders.lines.invoiced' | translate }}</th>
           }
         </tr>
       </thead>

@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ConfirmDialogService, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
@@ -20,7 +21,7 @@ import { SalesOrderService } from './sales-order.service';
 @Component({
   selector: 'his-billing-delivery-note-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, DecimalPipe, FormsModule, BillingNavComponent, InputComponent, SelectComponent, ButtonModule, CardModule, InputTextModule, TableModule, TagModule],
+  imports: [AppShellLayoutComponent, DecimalPipe, FormsModule, BillingNavComponent, InputComponent, SelectComponent, ButtonModule, CardModule, InputTextModule, TableModule, TagModule, TranslatePipe],
   providers: [SalesDocumentLookups],
   template: `
     <gl-app-shell-layout>
@@ -31,55 +32,55 @@ import { SalesOrderService } from './sales-order.service';
       <div class="inv-page">
         <header class="inv-page__header">
           <div>
-            <h1>Delivery Notes</h1>
-            <p class="inv-page__subtitle">Deliveries are recorded from the Sales Orders page and issue their stock immediately. Invoice each delivery here: the draft invoice bills exactly what shipped, at the order's agreed pricing.</p>
+            <h1>{{ 'salesOrders.deliveryNotes.title' | translate }}</h1>
+            <p class="inv-page__subtitle">{{ 'salesOrders.deliveryNotes.subtitle' | translate }}</p>
           </div>
         </header>
 
-        <p-card header="Delivery Notes">
+        <p-card [header]="'salesOrders.deliveryNotes.title' | translate">
           <div class="inv-page__row">
-            <gl-select label="Fiscal Year" [options]="lookups.fiscalYears()" optionLabel="name" optionValue="id" placeholder="Select fiscal year..." [ngModel]="fiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" />
-            <gl-select label="Fiscal Period" [options]="lookups.fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="fiscalPeriodId()" (ngModelChange)="fiscalPeriodId.set($event)" />
-            <gl-input label="Date (invoice or return)" type="date" [ngModel]="invoiceDate()" (ngModelChange)="invoiceDate.set($event)" />
+            <gl-select [label]="'salesOrders.doc.fiscalYear' | translate" [options]="lookups.fiscalYears()" optionLabel="name" optionValue="id" [placeholder]="'salesOrders.doc.selectFiscalYear' | translate" [ngModel]="fiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" />
+            <gl-select [label]="'salesOrders.doc.fiscalPeriod' | translate" [options]="lookups.fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'salesOrders.doc.selectPeriod' | translate" [ngModel]="fiscalPeriodId()" (ngModelChange)="fiscalPeriodId.set($event)" />
+            <gl-input [label]="'salesOrders.deliveryNotes.invoiceOrReturnDate' | translate" type="date" [ngModel]="invoiceDate()" (ngModelChange)="invoiceDate.set($event)" />
           </div>
 
           @if (notes().length === 0) {
             <div class="inv-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-truck" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">No deliveries yet</p>
-              <p class="billing-empty__subtitle">Deliver a confirmed order from the Sales Orders page.</p>
+              <p class="billing-empty__title">{{ 'salesOrders.deliveryNotes.emptyTitle' | translate }}</p>
+              <p class="billing-empty__subtitle">{{ 'salesOrders.deliveryNotes.emptySubtitle' | translate }}</p>
             </div>
           } @else {
             <p-table [value]="notes()" dataKey="id" styleClass="billing-table">
               <ng-template #header>
                 <tr>
-                  <th class="inv-page__toggle-col"><span class="inv-page__sr-only">Lines</span></th>
-                  <th>Number</th>
-                  <th>Sales Order</th>
-                  <th>Customer</th>
-                  <th>Date</th>
-                  <th>Warehouse</th>
-                  <th>Status</th>
-                  <th>Invoice</th>
-                  <th class="inv-page__actions-col">Actions</th>
+                  <th class="inv-page__toggle-col"><span class="inv-page__sr-only">{{ 'salesOrders.doc.lines' | translate }}</span></th>
+                  <th>{{ 'salesOrders.doc.number' | translate }}</th>
+                  <th>{{ 'salesOrders.deliveryNotes.salesOrder' | translate }}</th>
+                  <th>{{ 'common.customer' | translate }}</th>
+                  <th>{{ 'common.date' | translate }}</th>
+                  <th>{{ 'salesOrders.deliveryNotes.warehouse' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
+                  <th>{{ 'salesOrders.deliveryNotes.invoice' | translate }}</th>
+                  <th class="inv-page__actions-col">{{ 'common.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-note let-expanded="expanded">
                 <tr>
                   <td class="inv-page__toggle-col">
-                    <p-button type="button" [pRowToggler]="note" [text]="true" [rounded]="true" [icon]="expanded ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" [ariaLabel]="(expanded ? 'Hide' : 'Show') + ' lines of ' + note.number" />
+                    <p-button type="button" [pRowToggler]="note" [text]="true" [rounded]="true" [icon]="expanded ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" [ariaLabel]="expanded ? ('salesOrders.doc.hideLines' | translate: { number: note.number }) : ('salesOrders.doc.showLines' | translate: { number: note.number })" />
                   </td>
                   <td class="inv-page__number">{{ note.number }}</td>
                   <td>{{ note.salesOrderNumber }}</td>
                   <td>{{ note.customerCode }} -- {{ note.customerName }}</td>
                   <td>{{ note.deliveryDate }}</td>
                   <td>{{ note.warehouseName }}</td>
-                  <td><p-tag [severity]="note.status === 'Invoiced' ? 'success' : note.status === 'Voided' ? 'danger' : 'info'" [value]="note.status" /></td>
+                  <td><p-tag [severity]="note.status === 'Invoiced' ? 'success' : note.status === 'Voided' ? 'danger' : 'info'" [value]="('salesOrders.deliveryStatus.' + note.status) | translate" /></td>
                   <td>{{ note.salesInvoiceNumber ?? '--' }}</td>
                   <td class="inv-page__actions-col">
                     @if (note.status === 'Delivered') {
-                      <p-button severity="success" [text]="true" label="Create Invoice" (onClick)="invoice(note)" />
-                      <p-button severity="danger" [text]="true" label="Void" (onClick)="voidNote(note)" />
+                      <p-button severity="success" [text]="true" [label]="'salesOrders.deliveryNotes.createInvoice' | translate" (onClick)="invoice(note)" />
+                      <p-button severity="danger" [text]="true" [label]="'common.void' | translate" (onClick)="voidNote(note)" />
                     }
                   </td>
                 </tr>
@@ -89,7 +90,7 @@ import { SalesOrderService } from './sales-order.service';
                   <td colspan="9">
                     <table class="inv-page__lines">
                       <thead>
-                        <tr><th>#</th><th>Item</th><th>Ordered</th><th>Shipped</th><th>Returned</th>@if (note.status === 'Invoiced') {<th>Return now</th>}</tr>
+                        <tr><th>#</th><th>{{ 'salesOrders.doc.item' | translate }}</th><th>{{ 'salesOrders.deliveryNotes.ordered' | translate }}</th><th>{{ 'salesOrders.deliveryNotes.shipped' | translate }}</th><th>{{ 'salesOrders.deliveryNotes.returned' | translate }}</th>@if (note.status === 'Invoiced') {<th>{{ 'salesOrders.deliveryNotes.returnNow' | translate }}</th>}</tr>
                       </thead>
                       <tbody>
                         @for (line of note.lines; track line.id) {
@@ -104,7 +105,7 @@ import { SalesOrderService } from './sales-order.service';
                                 <input pInputText type="number" min="0" [max]="line.quantity - line.returnedQuantity" step="any"
                                   [disabled]="line.quantity - line.returnedQuantity <= 0"
                                   [ngModel]="returnQuantities()[line.id] ?? null" (ngModelChange)="setReturnQuantity(line.id, $event)"
-                                  [attr.aria-label]="'Quantity returned of ' + line.itemCode" />
+                                  [attr.aria-label]="'salesOrders.deliveryNotes.quantityReturnedOf' | translate: { item: line.itemCode }" />
                               </td>
                             }
                           </tr>
@@ -113,8 +114,8 @@ import { SalesOrderService } from './sales-order.service';
                     </table>
                     @if (note.status === 'Invoiced') {
                       <div class="inv-page__form-actions">
-                        <input pInputText placeholder="Reason for the return" [ngModel]="returnReason()" (ngModelChange)="returnReason.set($event)" aria-label="Reason for the return" />
-                        <p-button severity="secondary" label="Record Return" (onClick)="recordReturn(note)" />
+                        <input pInputText [placeholder]="'salesOrders.deliveryNotes.returnReason' | translate" [ngModel]="returnReason()" (ngModelChange)="returnReason.set($event)" [attr.aria-label]="'salesOrders.deliveryNotes.returnReason' | translate" />
+                        <p-button severity="secondary" [label]="'salesOrders.deliveryNotes.recordReturn' | translate" (onClick)="recordReturn(note)" />
                       </div>
                     }
                   </td>
@@ -131,6 +132,7 @@ import { SalesOrderService } from './sales-order.service';
 export class DeliveryNoteListPage {
   private readonly service = inject(SalesOrderService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   protected readonly lookups = inject(SalesDocumentLookups);
 
@@ -155,21 +157,21 @@ export class DeliveryNoteListPage {
     const fiscalPeriodId = this.fiscalPeriodId();
 
     if (!fiscalPeriodId) {
-      this.toastService.error('Choose the fiscal period to invoice into first.');
+      this.toastService.error(this.translate.instant('salesOrders.doc.choosePeriodFirst'));
       return;
     }
 
     this.service.invoiceDelivery(note.id, { fiscalPeriodId, invoiceDate: this.invoiceDate(), acceptPricingChanges }, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success(`Draft invoice created for ${note.number}. Post it from Sales Invoices.`);
+        this.toastService.success(this.translate.instant('salesOrders.deliveryNotes.invoiced', { number: note.number }));
         this.load();
       },
       error: async (err) => {
         if (!acceptPricingChanges && PRICING_CHANGED_CODES.includes(err?.error?.title)) {
           const accept = await this.confirmDialogService.confirm({
-            title: 'Pricing has changed',
-            message: `${err.error.detail} Invoice anyway at today's pricing?`,
-            confirmLabel: 'Accept New Pricing',
+            title: this.translate.instant('salesOrders.doc.pricingChangedTitle'),
+            message: `${err.error.detail} ${this.translate.instant('salesOrders.doc.invoiceAnyway')}`,
+            confirmLabel: this.translate.instant('salesOrders.doc.acceptNewPricing'),
             variant: 'danger',
           });
 
@@ -180,7 +182,7 @@ export class DeliveryNoteListPage {
           return;
         }
 
-        this.toastService.error(err?.error?.detail ?? 'Failed to create the invoice.');
+        this.toastService.error(err?.error?.detail ?? this.translate.instant('salesOrders.deliveryNotes.invoiceFailed'));
       },
     });
   }
@@ -195,12 +197,12 @@ export class DeliveryNoteListPage {
     const lines = note.lines.filter((l) => (quantities[l.id] ?? 0) > 0).map((l) => ({ deliveryNoteLineId: l.id, quantity: quantities[l.id] }));
 
     if (!fiscalPeriodId) {
-      this.toastService.error('Choose the fiscal period to credit the return into first.');
+      this.toastService.error(this.translate.instant('salesOrders.deliveryNotes.chooseReturnPeriod'));
       return;
     }
 
     if (lines.length === 0) {
-      this.toastService.error('Enter how much of each line came back.');
+      this.toastService.error(this.translate.instant('salesOrders.deliveryNotes.enterReturnQuantities'));
       return;
     }
 
@@ -208,20 +210,20 @@ export class DeliveryNoteListPage {
       .recordReturn(note.id, { returnDate: this.invoiceDate(), fiscalPeriodId, lines, reason: this.returnReason() || null }, crypto.randomUUID())
       .subscribe({
         next: () => {
-          this.toastService.success(`Return recorded for ${note.number}: goods back in stock and credited off ${note.salesInvoiceNumber}.`);
+          this.toastService.success(this.translate.instant('salesOrders.deliveryNotes.returnRecorded', { number: note.number, invoice: note.salesInvoiceNumber }));
           this.returnQuantities.set({});
           this.returnReason.set('');
           this.load();
         },
-        error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to record the return.'),
+        error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('salesOrders.deliveryNotes.returnFailed')),
       });
   }
 
   protected async voidNote(note: DeliveryNote): Promise<void> {
     const confirmed = await this.confirmDialogService.confirm({
-      title: `Void ${note.number}?`,
-      message: 'The goods go back into stock at the cost they shipped at, and the order re-opens and re-reserves them. Only an uninvoiced delivery can be voided.',
-      confirmLabel: 'Void Delivery',
+      title: this.translate.instant('salesOrders.deliveryNotes.voidTitle', { number: note.number }),
+      message: this.translate.instant('salesOrders.deliveryNotes.voidMessage'),
+      confirmLabel: this.translate.instant('salesOrders.deliveryNotes.voidConfirm'),
       variant: 'danger',
     });
 
@@ -231,10 +233,10 @@ export class DeliveryNoteListPage {
 
     this.service.voidDeliveryNote(note.id).subscribe({
       next: () => {
-        this.toastService.success(`${note.number} voided.`);
+        this.toastService.success(this.translate.instant('salesOrders.deliveryNotes.voided', { number: note.number }));
         this.load();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to void the delivery.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('salesOrders.deliveryNotes.voidFailed')),
     });
   }
 
