@@ -54,6 +54,17 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · start an instance by hand | DECISION | See *Decisions* #5 |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
 
+## 2026-10-06 (thirty-fifth pass) — migration squash to Baseline7 (link 7)
+
+PR #130 took the Migrations folder to 689,025 lines (budget 600,000, squash trigger 500,000), which
+turned `MigrationsFolder_StaysUnderTheLineBudget` and `MigrationsFolder_IsNotYetDueForARoutineSquash`
+red on `main`. Routine squash per `docs/backend/Shared/migrations.md`: Baseline6 and the nine migrations
+after it fold into `20261006074411_Baseline7` (162,237 lines across 4 files). Link artefacts:
+`deploy/baseline-6-migration-ids.txt`, `deploy/migrate-baseline-6-idempotent.sql` (generated before the
+deletion), `deploy/adopt-baseline-7.sql`; `deploy.yml` uploads and runs them. The six `pg_trgm` indexes
+were carried again; none of the nine retired migrations carries raw SQL. `MigrationBaselineTests`
+gained link 7 in every chain test.
+
 ## 2026-10-05 (thirty-fourth pass) — work completed
 
 - **Server-written text has message keys.** The timeline, the access log and notification titles were
