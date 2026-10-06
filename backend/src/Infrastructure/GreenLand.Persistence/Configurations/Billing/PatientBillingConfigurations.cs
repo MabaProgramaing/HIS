@@ -30,6 +30,24 @@ public sealed class BillableServiceConfiguration : IEntityTypeConfiguration<Bill
             .HasDatabaseName("IX_BillableServices_ActiveConsultationPerDepartment")
             .HasFilter("\"DepartmentItemId\" IS NOT NULL AND \"IsActive\" = true AND \"IsDeleted\" = false");
 
+        // One active service per orderable: an order's charge must be unambiguous.
+        builder.HasOne<LabTestDefinition>().WithMany().HasForeignKey(x => x.LabTestDefinitionId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<RadiologyStudyDefinition>().WithMany().HasForeignKey(x => x.RadiologyStudyDefinitionId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ProcedureDefinition>().WithMany().HasForeignKey(x => x.ProcedureDefinitionId).OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(x => x.LabTestDefinitionId)
+            .IsUnique()
+            .HasDatabaseName("IX_BillableServices_ActivePerLabTest")
+            .HasFilter("\"LabTestDefinitionId\" IS NOT NULL AND \"IsActive\" = true AND \"IsDeleted\" = false");
+        builder.HasIndex(x => x.RadiologyStudyDefinitionId)
+            .IsUnique()
+            .HasDatabaseName("IX_BillableServices_ActivePerImagingStudy")
+            .HasFilter("\"RadiologyStudyDefinitionId\" IS NOT NULL AND \"IsActive\" = true AND \"IsDeleted\" = false");
+        builder.HasIndex(x => x.ProcedureDefinitionId)
+            .IsUnique()
+            .HasDatabaseName("IX_BillableServices_ActivePerProcedure")
+            .HasFilter("\"ProcedureDefinitionId\" IS NOT NULL AND \"IsActive\" = true AND \"IsDeleted\" = false");
+
         builder.HasIndex(x => x.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }
 }
@@ -54,6 +72,7 @@ public sealed class PatientChargeConfiguration : IEntityTypeConfiguration<Patien
         builder.HasOne<Patient>().WithMany().HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Encounter>().WithMany().HasForeignKey(x => x.EncounterId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Appointment>().WithMany().HasForeignKey(x => x.AppointmentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ClinicalOrder>().WithMany().HasForeignKey(x => x.ClinicalOrderId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<BillableService>().WithMany().HasForeignKey(x => x.BillableServiceId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<SalesInvoice>().WithMany().HasForeignKey(x => x.SalesInvoiceId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.VoidReasonItemId).OnDelete(DeleteBehavior.Restrict);
@@ -64,6 +83,7 @@ public sealed class PatientChargeConfiguration : IEntityTypeConfiguration<Patien
         builder.HasIndex(x => new { x.PatientId, x.Status });
         builder.HasIndex(x => x.EncounterId);
         builder.HasIndex(x => x.AppointmentId);
+        builder.HasIndex(x => x.ClinicalOrderId);
         builder.HasIndex(x => x.SalesInvoiceId);
         builder.HasIndex(x => x.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }

@@ -29,7 +29,9 @@ public sealed class PatientBillingController(ISender sender) : ControllerBase
     [HttpPut("services/{id:guid}")]
     public async Task<IActionResult> UpdateService(Guid id, [FromBody] UpdateBillableServiceRequest request, CancellationToken cancellationToken)
         => (await sender.Send(
-            new UpdateBillableServiceCommand(id, request.NameEn, request.NameAr, request.Category, request.Price, request.DepartmentItemId, request.RevenueAccountId),
+            new UpdateBillableServiceCommand(
+                id, request.NameEn, request.NameAr, request.Category, request.Price, request.DepartmentItemId, request.RevenueAccountId,
+                request.OrderableKind, request.OrderableDefinitionId),
             cancellationToken)).ToActionResult(this);
 
     [HttpPut("services/{id:guid}/active")]
@@ -61,7 +63,8 @@ public sealed class PatientBillingController(ISender sender) : ControllerBase
 }
 
 public sealed record UpdateBillableServiceRequest(
-    string NameEn, string? NameAr, BillableServiceCategory Category, decimal Price, Guid? DepartmentItemId, Guid? RevenueAccountId);
+    string NameEn, string? NameAr, BillableServiceCategory Category, decimal Price, Guid? DepartmentItemId, Guid? RevenueAccountId,
+    BillableOrderableKind? OrderableKind = null, Guid? OrderableDefinitionId = null);
 
 public sealed record SetBillableServiceActiveRequest(bool IsActive);
 

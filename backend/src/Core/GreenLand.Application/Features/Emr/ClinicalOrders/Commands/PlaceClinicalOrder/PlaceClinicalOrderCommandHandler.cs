@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.PatientBilling;
 using GreenLand.Application.Features.Emr.ClinicalReference;
 using GreenLand.Domain.Entities.Emr;
 using MediatR;
@@ -58,6 +59,9 @@ public sealed class PlaceClinicalOrderCommandHandler(IUnitOfWork unitOfWork, IAp
 
         var repository = unitOfWork.Repository<ClinicalOrder>();
         await repository.AddAsync(order, cancellationToken);
+
+        // A priced test, study or procedure is charged with the order, in the same save.
+        await VisitCharges.CaptureOrderAsync(dbContext, unitOfWork, order, order.OrderedAt, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success(order.Id);

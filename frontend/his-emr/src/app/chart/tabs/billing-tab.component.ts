@@ -145,6 +145,9 @@ const CASH_ACCOUNT_KEY = 'emr.billing.cashAccount';
                           @if (c.appointmentId) {
                             <span class="bill__tag bill__tag--visit"><i class="pi pi-calendar" aria-hidden="true"></i>{{ 'emr.s.fromAppointment' | translate }}</span>
                           }
+                          @if (c.clinicalOrderId) {
+                            <span class="bill__tag bill__tag--visit"><i class="pi pi-list-check" aria-hidden="true"></i>{{ 'emr.s.fromOrder' | translate }}</span>
+                          }
                           @if (c.automatic) {
                             <span class="bill__tag">{{ 'emr.s.automatic' | translate }}</span>
                           }

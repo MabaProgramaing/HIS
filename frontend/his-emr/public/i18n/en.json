@@ -2411,7 +2411,12 @@
       "takePaymentFor": "Take payment for {{number}}",
       "voidCharge": "Void charge",
       "voidChargeFor": "Void the charge for {{item}}?",
-      "voidReason": "Reason"
+      "voidReason": "Reason",
+      "chargedWhenOrdered": "Charged automatically when ordered",
+      "notAutomatic": "Not automatic (charged by hand)",
+      "orderFeeHint": "Pick the lab test, imaging study or procedure: every order for it charges this price automatically, and cancelling the order before it is invoiced voids the charge. One active price per test, study or procedure.",
+      "chargedAutomaticallyFor": "Charged automatically for",
+      "fromOrder": "From order"
     },
     "tab": {
       "accessLog": "Access Log",

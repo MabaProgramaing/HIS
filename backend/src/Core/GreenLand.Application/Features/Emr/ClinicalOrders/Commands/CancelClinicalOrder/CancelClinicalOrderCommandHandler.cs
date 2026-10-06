@@ -1,11 +1,13 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.PatientBilling;
 using GreenLand.Domain.Entities.Emr;
 using MediatR;
 
 namespace GreenLand.Application.Features.Emr.ClinicalOrders.Commands.CancelClinicalOrder;
 
-public sealed class CancelClinicalOrderCommandHandler(IUnitOfWork unitOfWork) : IRequestHandler<CancelClinicalOrderCommand, Result>
+public sealed class CancelClinicalOrderCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider clock)
+    : IRequestHandler<CancelClinicalOrderCommand, Result>
 {
     public async Task<Result> Handle(CancelClinicalOrderCommand request, CancellationToken cancellationToken)
     {
@@ -25,6 +27,9 @@ public sealed class CancelClinicalOrderCommandHandler(IUnitOfWork unitOfWork) : 
         }
 
         repository.Update(order);
+
+        // Not done, not owed: the order's pending charge goes with it.
+        await VisitCharges.VoidForCancelledOrderAsync(dbContext, unitOfWork, order.Id, clock.UtcNow, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();

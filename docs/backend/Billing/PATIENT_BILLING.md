@@ -7,6 +7,7 @@
 | Price list | EMR → Settings → Service Prices (`billing:services:manage`) | `BillableService` rows: code, bilingual name, category, price in the base currency (ILS). A **Consultation** service may name a department. |
 | Charge capture | Opening a visit (`OpenEncounterCommandHandler`) | If the visit's department has an active consultation service, a `PatientCharge` is added **in the same save as the visit**. `SourceKey = visit-consultation:{encounterId}` has a unique index, so a retried request cannot charge twice. |
 | Appointment link | Completing an appointment from New Visit | The visit's charges get the `AppointmentId`; the appointments board shows **Unbilled / Payment due / Paid** per appointment. |
+| Order charges | Placing a lab, imaging or procedure order (`PlaceClinicalOrderCommandHandler`) | The service priced for that test, study or procedure is charged in the same save; cancelling the order voids it if not yet invoiced. |
 | Manual charges | Chart → Billing tab (`billing:patient-charges:write`) | Any active service, optionally against a visit. Voiding needs a coded reason (`reason-charge-void` catalog). |
 | Invoice | Chart → Billing → "Invoice selected" | Opens the patient's billing account on first use (`Customer.PatientId`, code `PT-{MRN}`), then sends the ordinary `CreateSalesInvoiceCommand` and `PostSalesInvoiceCommand`. Accounts come from the `SalesInvoicePosted` posting rule, numbering from the SalesInvoice sequence (created on first use for the fiscal year), the period from the open fiscal period containing today. Charges become `Invoiced`. |
 | Payment | Chart → Billing → "Take payment" | `RecordCustomerPaymentCommand` against the invoice, to a cash account (`Account.IsCashAccount`). Partial payments are allowed; overpayment is refused. |
@@ -36,10 +37,13 @@ billing permission and data-scope rule still applies.
   left for when a priced service needs it.
 - **Insurance / third-party payers:** not modelled. Every charge bills the patient's own account.
   Insurer billing (contracts, claims, co-pay splits) is a product decision still to be made.
-- **Labs, imaging and procedures are not charged automatically yet.** Only the visit consultation
-  fee is. Those orders can be charged by hand from the price list. Automatic capture from orders
-  needs a mapping from each order definition to a service. That mapping is the next step, but it
-  is not specified yet.
+- **Labs, imaging and procedures (2026-10-06):** a Laboratory, Imaging or Procedure service can
+  name one lab test, imaging study or procedure definition, with one active service per
+  definition. Placing an order for it charges that price in the order's own save
+  (`SourceKey = order:{orderId}`, with the visit and the visit's appointment). Cancelling the order
+  voids a pending charge with the coded reason "Service not performed". A charge already on an
+  invoice is left for billing to credit; the clinical side never rewrites an invoice. Discontinued
+  orders keep their charge, since the work was at least started.
 
 ## Migration note
 
