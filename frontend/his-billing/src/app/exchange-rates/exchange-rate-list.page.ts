@@ -6,6 +6,7 @@ import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Currency } from '../currencies/currency.models';
 import { CurrencyService } from '../currencies/currency.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
@@ -30,6 +31,7 @@ function today(): string {
     InputTextModule,
     SelectModule,
     TableModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -40,50 +42,48 @@ function today(): string {
       <div class="rate-page">
         <header class="rate-page__header">
           <div>
-            <h1>Exchange Rates</h1>
-            <p class="rate-page__subtitle">
-              Units of the base currency one unit of another currency is worth. A Journal Entry line uses whichever rate is effective on or before its entry date.
-            </p>
+            <h1>{{ 'exchangeRates.title' | translate }}</h1>
+            <p class="rate-page__subtitle">{{ 'exchangeRates.subtitle' | translate }}</p>
           </div>
         </header>
 
         <div class="rate-page__grid">
-          <p-card header="New Exchange Rate">
-            <p class="rate-page__hint">Rates are never edited -- to correct one, add a new rate with a later effective date.</p>
+          <p-card [header]="'exchangeRates.newRate' | translate">
+            <p class="rate-page__hint">{{ 'exchangeRates.hint' | translate }}</p>
             <form [formGroup]="form" (ngSubmit)="save()" class="rate-page__form">
               <label class="rate-page__field">
-                Currency <span class="rate-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="currencyCode" [options]="nonBaseCurrencies()" optionLabel="code" optionValue="code" placeholder="Select currency..." />
+                {{ 'common.currency' | translate }} <span class="rate-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="currencyCode" [options]="nonBaseCurrencies()" optionLabel="code" optionValue="code" [placeholder]="'exchangeRates.selectCurrency' | translate" />
               </label>
               <label class="rate-page__field">
-                Rate (per 1 unit, in base currency) <span class="rate-page__required" aria-hidden="true">*</span>
+                {{ 'exchangeRates.rateLabel' | translate }} <span class="rate-page__required" aria-hidden="true">*</span>
                 <input pInputText type="number" min="0.00000001" step="0.00000001" formControlName="rate" />
               </label>
               <label class="rate-page__field">
-                Effective Date <span class="rate-page__required" aria-hidden="true">*</span>
+                {{ 'exchangeRates.effectiveDate' | translate }} <span class="rate-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="effectiveDate" placeholder="YYYY-MM-DD" />
               </label>
               <div class="rate-page__form-actions">
-                <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" label="Add Rate" />
+                <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'exchangeRates.addRate' | translate" />
               </div>
             </form>
           </p-card>
 
-          <p-card header="Rates">
+          <p-card [header]="'exchangeRates.rates' | translate">
             @if (rates().length === 0) {
               <div class="rate-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-percentage" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">No exchange rates yet</p>
-                <p class="billing-empty__subtitle">Add one using the form on the left -- required before a non-base-currency journal entry line can be posted.</p>
+                <p class="billing-empty__title">{{ 'exchangeRates.emptyTitle' | translate }}</p>
+                <p class="billing-empty__subtitle">{{ 'exchangeRates.emptyHint' | translate }}</p>
               </div>
             } @else {
               <p-table [value]="rates()" dataKey="id" styleClass="billing-table">
                 <ng-template #header>
                   <tr>
-                    <th>Currency</th>
-                    <th>Rate</th>
-                    <th>Effective Date</th>
-                    <th>Source</th>
+                    <th>{{ 'common.currency' | translate }}</th>
+                    <th>{{ 'exchangeRates.rate' | translate }}</th>
+                    <th>{{ 'exchangeRates.effectiveDate' | translate }}</th>
+                    <th>{{ 'exchangeRates.source' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-rate>
@@ -91,7 +91,7 @@ function today(): string {
                     <td class="rate-page__code">{{ rate.currencyCode }}</td>
                     <td>{{ rate.rate }}</td>
                     <td>{{ rate.effectiveDate }}</td>
-                    <td>{{ rate.source }}</td>
+                    <td>{{ ('exchangeRates.sources.' + rate.source) | translate }}</td>
                   </tr>
                 </ng-template>
               </p-table>
@@ -108,6 +108,7 @@ export class ExchangeRateListPage {
   private readonly currencyService = inject(CurrencyService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly rates = signal<ExchangeRate[]>([]);
   protected readonly currencies = signal<Currency[]>([]);
@@ -143,13 +144,13 @@ export class ExchangeRateListPage {
       .create({ currencyCode: value.currencyCode, rate: value.rate, effectiveDate: value.effectiveDate, source: 'Manual' }, crypto.randomUUID())
       .subscribe({
         next: () => {
-          this.toastService.success('Exchange rate recorded.');
+          this.toastService.success(this.translate.instant('exchangeRates.toast.recorded'));
           this.form.reset({ rate: 0, effectiveDate: today() });
           this.creating.set(false);
           this.loadRates();
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to record exchange rate.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('exchangeRates.toast.recordFailed'));
           this.creating.set(false);
         },
       });

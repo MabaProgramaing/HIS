@@ -2,6 +2,7 @@ import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal, WritableSignal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService, type AppError } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
@@ -34,6 +35,7 @@ interface ShownSecret {
     NgTemplateOutlet,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -42,7 +44,7 @@ interface ShownSecret {
       </div>
 
       <ng-template #eventPicker let-selected let-appScopes="appScopes">
-        <div class="wh-page__events" role="group" aria-label="Events">
+        <div class="wh-page__events" role="group" [attr.aria-label]="'integrations.webhooks.events' | translate">
           @for (event of eventTypes(); track event.type) {
             <label class="wh-page__event" [class.wh-page__event--off]="!appScopes.includes(event.requiredScope)">
               <input
@@ -56,7 +58,7 @@ interface ShownSecret {
                 <span class="wh-page__event-desc">
                   {{ event.description }}
                   @if (!appScopes.includes(event.requiredScope)) {
-                    Needs the {{ event.requiredScope }} scope.
+                    {{ 'integrations.webhooks.needsScope' | translate: { scope: event.requiredScope } }}
                   }
                 </span>
               </span>
@@ -68,38 +70,37 @@ interface ShownSecret {
       <div class="wh-page">
         <header class="wh-page__header">
           <div>
-            <h1>Webhooks</h1>
+            <h1>{{ 'integrations.webhooks.title' | translate }}</h1>
             <p class="wh-page__subtitle">
-              Tell an external system when something happens in Billing. Each delivery is signed so the receiver can check it
-              came from here, retried if the receiver is down, and only carries data the application's scopes let it read.
+              {{ 'integrations.webhooks.subtitle' | translate }}
             </p>
           </div>
         </header>
 
         <div class="wh-page__grid">
-          <p-card header="New webhook">
+          <p-card [header]="'integrations.webhooks.newWebhook' | translate">
             <form [formGroup]="form" (ngSubmit)="create()" class="wh-page__form">
               <label class="wh-page__field">
-                Client application <span class="wh-page__required" aria-hidden="true">*</span>
+                {{ 'integrations.webhooks.clientApplication' | translate }} <span class="wh-page__required" aria-hidden="true">*</span>
                 <select class="wh-page__select" [value]="newApplicationId()" (change)="selectApplication($any($event.target).value)">
-                  <option value="">Choose…</option>
+                  <option value="">{{ 'integrations.webhooks.choose' | translate }}</option>
                   @for (application of applications(); track application.id) {
                     <option [value]="application.id">{{ application.name }}</option>
                   }
                 </select>
               </label>
               <label class="wh-page__field">
-                URL <span class="wh-page__required" aria-hidden="true">*</span>
+                {{ 'integrations.webhooks.url' | translate }} <span class="wh-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="url" placeholder="https://example.com/hooks/greenland" maxlength="2000" />
               </label>
               <label class="wh-page__field">
-                Description
+                {{ 'common.description' | translate }}
                 <input pInputText formControlName="description" maxlength="500" />
               </label>
               <div class="wh-page__field">
-                <span>Events <span class="wh-page__required" aria-hidden="true">*</span></span>
+                <span>{{ 'integrations.webhooks.events' | translate }} <span class="wh-page__required" aria-hidden="true">*</span></span>
                 @if (newApplicationId() === '') {
-                  <span class="wh-page__hint">Choose an application to see which events it may be told about.</span>
+                  <span class="wh-page__hint">{{ 'integrations.webhooks.chooseApplicationHint' | translate }}</span>
                 } @else {
                   <ng-container *ngTemplateOutlet="eventPicker; context: { $implicit: newEvents, appScopes: scopesOf(newApplicationId()) }" />
                 }
@@ -107,7 +108,7 @@ interface ShownSecret {
               <div class="wh-page__form-actions">
                 <p-button
                   type="submit"
-                  label="Add webhook"
+                  [label]="'integrations.webhooks.addWebhook' | translate"
                   [loading]="creating()"
                   [disabled]="form.invalid || newApplicationId() === '' || newEvents().size === 0"
                 />
@@ -120,8 +121,8 @@ interface ShownSecret {
               <p-card>
                 <div class="wh-page__empty">
                   <span class="billing-empty__icon"><i class="pi pi-send" aria-hidden="true"></i></span>
-                  <p class="billing-empty__title">No webhooks yet</p>
-                  <p class="billing-empty__subtitle">Add one to be told, as it happens, when an invoice is posted or paid.</p>
+                  <p class="billing-empty__title">{{ 'integrations.webhooks.noWebhooks' | translate }}</p>
+                  <p class="billing-empty__subtitle">{{ 'integrations.webhooks.noWebhooksHint' | translate }}</p>
                 </div>
               </p-card>
             }
@@ -131,7 +132,7 @@ interface ShownSecret {
                 <ng-template #header>
                   <div class="wh-page__card-header">
                     <span class="wh-page__card-title">{{ webhook.url }}</span>
-                    <p-tag [severity]="webhook.isActive ? 'success' : 'secondary'" [value]="webhook.isActive ? 'Active' : 'Off'" />
+                    <p-tag [severity]="webhook.isActive ? 'success' : 'secondary'" [value]="(webhook.isActive ? 'common.active' : 'integrations.webhooks.off') | translate" />
                   </div>
                 </ng-template>
 
@@ -146,41 +147,41 @@ interface ShownSecret {
                 </div>
 
                 <p class="wh-page__stats">
-                  <span>{{ webhook.delivered }} delivered</span>
-                  <span [class.wh-page__stat--warn]="webhook.pending > 0">{{ webhook.pending }} waiting</span>
-                  <span [class.wh-page__stat--bad]="webhook.failed > 0">{{ webhook.failed }} failed</span>
+                  <span>{{ 'integrations.webhooks.deliveredCount' | translate: { count: webhook.delivered } }}</span>
+                  <span [class.wh-page__stat--warn]="webhook.pending > 0">{{ 'integrations.webhooks.waitingCount' | translate: { count: webhook.pending } }}</span>
+                  <span [class.wh-page__stat--bad]="webhook.failed > 0">{{ 'integrations.webhooks.failedCount' | translate: { count: webhook.failed } }}</span>
                   <span>
-                    Last delivered:
-                    {{ webhook.lastDeliveredAt ? (webhook.lastDeliveredAt | date: 'medium') : 'never' }}
+                    {{ 'integrations.webhooks.lastDelivered' | translate }}
+                    {{ webhook.lastDeliveredAt ? (webhook.lastDeliveredAt | date: 'medium') : ('integrations.webhooks.never' | translate) }}
                   </span>
-                  <span>Secret version {{ webhook.secretVersion }}</span>
+                  <span>{{ 'integrations.webhooks.secretVersion' | translate: { version: webhook.secretVersion } }}</span>
                 </p>
 
                 <div class="wh-page__form-actions wh-page__card-actions">
-                  <p-button severity="secondary" [outlined]="true" [disabled]="!webhook.isActive" label="Send test" (onClick)="sendTest(webhook)" />
-                  <p-button severity="secondary" [text]="true" [label]="expandedId() === webhook.id ? 'Hide deliveries' : 'Deliveries'" (onClick)="toggleDeliveries(webhook)" />
-                  <p-button severity="secondary" [text]="true" label="Edit" (onClick)="openEdit(webhook)" />
-                  <p-button severity="secondary" [text]="true" label="Rotate secret" (onClick)="rotateSecret(webhook)" />
+                  <p-button severity="secondary" [outlined]="true" [disabled]="!webhook.isActive" [label]="'integrations.webhooks.sendTest' | translate" (onClick)="sendTest(webhook)" />
+                  <p-button severity="secondary" [text]="true" [label]="(expandedId() === webhook.id ? 'integrations.webhooks.hideDeliveries' : 'integrations.webhooks.deliveries') | translate" (onClick)="toggleDeliveries(webhook)" />
+                  <p-button severity="secondary" [text]="true" [label]="'common.edit' | translate" (onClick)="openEdit(webhook)" />
+                  <p-button severity="secondary" [text]="true" [label]="'integrations.webhooks.rotateSecret' | translate" (onClick)="rotateSecret(webhook)" />
                   <p-button
                     [severity]="webhook.isActive ? 'danger' : 'secondary'"
                     [text]="true"
-                    [label]="webhook.isActive ? 'Switch off' : 'Switch on'"
+                    [label]="(webhook.isActive ? 'integrations.webhooks.switchOff' : 'integrations.webhooks.switchOn') | translate"
                     (onClick)="toggleActive(webhook)"
                   />
                 </div>
 
                 @if (expandedId() === webhook.id) {
                   @if (deliveries().length === 0) {
-                    <p class="wh-page__no-rows">Nothing has been sent to this address yet.</p>
+                    <p class="wh-page__no-rows">{{ 'integrations.webhooks.noDeliveries' | translate }}</p>
                   } @else {
                     <p-table [value]="deliveries()" dataKey="id" styleClass="billing-table">
                       <ng-template #header>
                         <tr>
-                          <th>Event</th>
-                          <th>Status</th>
-                          <th>Tries</th>
-                          <th>Last try</th>
-                          <th>Answer</th>
+                          <th>{{ 'integrations.webhooks.event' | translate }}</th>
+                          <th>{{ 'common.status' | translate }}</th>
+                          <th>{{ 'integrations.webhooks.tries' | translate }}</th>
+                          <th>{{ 'integrations.webhooks.lastTry' | translate }}</th>
+                          <th>{{ 'integrations.webhooks.answer' | translate }}</th>
                           <th class="wh-page__actions-col"></th>
                         </tr>
                       </ng-template>
@@ -188,14 +189,14 @@ interface ShownSecret {
                         <tr>
                           <td class="wh-page__code">{{ delivery.eventType }}</td>
                           <td>
-                            <p-tag [severity]="deliverySeverity(delivery.status)" [value]="delivery.status" />
+                            <p-tag [severity]="deliverySeverity(delivery.status)" [value]="('integrations.webhooks.deliveryStatus.' + delivery.status) | translate" />
                           </td>
                           <td>{{ delivery.attempts }}</td>
                           <td>{{ delivery.lastAttemptAt ? (delivery.lastAttemptAt | date: 'medium') : '—' }}</td>
                           <td>{{ delivery.lastError ?? (delivery.lastStatusCode ? 'HTTP ' + delivery.lastStatusCode : '—') }}</td>
                           <td class="wh-page__actions-col">
                             @if (delivery.status === 'Failed') {
-                              <p-button severity="secondary" [text]="true" label="Retry" (onClick)="requeue(webhook, delivery)" />
+                              <p-button severity="secondary" [text]="true" [label]="'common.retry' | translate" (onClick)="requeue(webhook, delivery)" />
                             }
                           </td>
                         </tr>
@@ -219,27 +220,22 @@ interface ShownSecret {
       >
         @if (shownSecret(); as shown) {
           <p class="wh-page__dialog-note wh-page__dialog-note--warn">
-            This is the only time the signing secret is shown. It is not stored anywhere and cannot be recovered; if it is
-            lost, rotate it to get a new one.
+            {{ 'integrations.webhooks.onlySecretShown' | translate }}
           </p>
           <div class="wh-page__key-box">
-            <input pInputText readonly class="wh-page__key" [value]="shown.secret" aria-label="Signing secret" (focus)="$any($event.target).select()" />
-            <p-button icon="pi pi-copy" [label]="copied() ? 'Copied' : 'Copy'" severity="secondary" (onClick)="copySecret(shown.secret)" />
+            <input pInputText readonly class="wh-page__key" [value]="shown.secret" [attr.aria-label]="'integrations.webhooks.signingSecret' | translate" (focus)="$any($event.target).select()" />
+            <p-button icon="pi pi-copy" [label]="(copied() ? 'integrations.copied' : 'integrations.copy') | translate" severity="secondary" (onClick)="copySecret(shown.secret)" />
           </div>
-          <p class="wh-page__dialog-note">
-            Every delivery carries <code>X-Webhook-Signature: v1=…</code>, the HMAC-SHA256 of <code>timestamp.body</code> using this
-            secret, and the timestamp in <code>X-Webhook-Timestamp</code>. Reject a delivery whose signature does not match, or
-            whose timestamp is old. <code>X-Webhook-Id</code> is stable across retries: use it to ignore a duplicate.
-          </p>
+          <p class="wh-page__dialog-note" [innerHTML]="'integrations.webhooks.signatureHelp' | translate"></p>
           <div class="wh-page__form-actions">
-            <p-button label="I have copied it" (onClick)="dismissSecret()" />
+            <p-button [label]="'integrations.haveCopied' | translate" (onClick)="dismissSecret()" />
           </div>
         }
       </p-dialog>
 
       <!-- Edit -->
       <p-dialog
-        header="Edit webhook"
+        [header]="'integrations.webhooks.editWebhook' | translate"
         [modal]="true"
         [visible]="editTarget() !== null"
         (visibleChange)="!$event && closeEdit()"
@@ -247,20 +243,20 @@ interface ShownSecret {
       >
         @if (editTarget(); as target) {
           <label class="wh-page__field">
-            URL
+            {{ 'integrations.webhooks.url' | translate }}
             <input pInputText maxlength="2000" [value]="editUrl()" (input)="editUrl.set($any($event.target).value)" />
           </label>
           <label class="wh-page__field">
-            Description
+            {{ 'common.description' | translate }}
             <input pInputText maxlength="500" [value]="editDescription()" (input)="editDescription.set($any($event.target).value)" />
           </label>
           <div class="wh-page__field">
-            <span>Events</span>
+            <span>{{ 'integrations.webhooks.events' | translate }}</span>
             <ng-container *ngTemplateOutlet="eventPicker; context: { $implicit: editEvents, appScopes: scopesOf(target.clientApplicationId) }" />
           </div>
           <div class="wh-page__form-actions">
-            <p-button severity="secondary" [outlined]="true" label="Cancel" (onClick)="closeEdit()" />
-            <p-button label="Save" [disabled]="!editUrl().trim() || editEvents().size === 0" [loading]="busy()" (onClick)="saveEdit()" />
+            <p-button severity="secondary" [outlined]="true" [label]="'common.cancel' | translate" (onClick)="closeEdit()" />
+            <p-button [label]="'common.save' | translate" [disabled]="!editUrl().trim() || editEvents().size === 0" [loading]="busy()" (onClick)="saveEdit()" />
           </div>
         }
       </p-dialog>
@@ -274,6 +270,7 @@ export class WebhookListPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly webhooks = signal<WebhookSubscription[]>([]);
   protected readonly eventTypes = signal<WebhookEventType[]>([]);
@@ -352,7 +349,7 @@ export class WebhookListPage {
           this.newApplicationId.set('');
           this.newEvents.set(new Set());
           this.creating.set(false);
-          this.showSecret('Copy your new signing secret', created.signingSecret);
+          this.showSecret(this.translate.instant('integrations.webhooks.copyNewSecret'), created.signingSecret);
           this.load();
         },
         error: (err: AppError) => {
@@ -365,7 +362,7 @@ export class WebhookListPage {
   protected sendTest(webhook: WebhookSubscription): void {
     this.webhookService.sendTest(webhook.id).subscribe({
       next: () => {
-        this.toastService.success('Test queued -- it is sent within a few seconds.');
+        this.toastService.success(this.translate.instant('integrations.webhooks.testQueued'));
         this.refreshSoon(webhook);
       },
       error: (err: AppError) => this.toastService.error(err.detail),
@@ -374,9 +371,9 @@ export class WebhookListPage {
 
   protected async rotateSecret(webhook: WebhookSubscription): Promise<void> {
     const confirmed = await this.confirmDialogService.confirm({
-      title: 'Rotate signing secret',
-      message: `The current secret for ${webhook.url} stops matching straight away. The receiver must be given the new one, and until it is, its checks will fail.`,
-      confirmLabel: 'Rotate',
+      title: this.translate.instant('integrations.webhooks.rotateSecretTitle'),
+      message: this.translate.instant('integrations.webhooks.rotateSecretMessage', { url: webhook.url }),
+      confirmLabel: this.translate.instant('integrations.rotate'),
       variant: 'danger',
     });
 
@@ -386,7 +383,7 @@ export class WebhookListPage {
 
     this.webhookService.rotateSecret(webhook.id).subscribe({
       next: (rotated) => {
-        this.showSecret('Copy your new signing secret', rotated.signingSecret);
+        this.showSecret(this.translate.instant('integrations.webhooks.copyNewSecret'), rotated.signingSecret);
         this.load();
       },
       error: (err: AppError) => this.toastService.error(err.detail),
@@ -398,9 +395,9 @@ export class WebhookListPage {
 
     if (!next) {
       const confirmed = await this.confirmDialogService.confirm({
-        title: 'Switch off webhook',
-        message: `Stop sending events to ${webhook.url}? Anything already waiting is parked and can be retried after it is switched on again.`,
-        confirmLabel: 'Switch off',
+        title: this.translate.instant('integrations.webhooks.switchOffTitle'),
+        message: this.translate.instant('integrations.webhooks.switchOffMessage', { url: webhook.url }),
+        confirmLabel: this.translate.instant('integrations.webhooks.switchOff'),
         variant: 'danger',
       });
 
@@ -411,7 +408,7 @@ export class WebhookListPage {
 
     this.webhookService.setActive(webhook.id, next).subscribe({
       next: () => {
-        this.toastService.success(next ? 'Webhook switched on.' : 'Webhook switched off.');
+        this.toastService.success(this.translate.instant(next ? 'integrations.webhooks.switchedOn' : 'integrations.webhooks.switchedOff'));
         this.load();
       },
       error: (err: AppError) => this.toastService.error(err.detail),
@@ -431,7 +428,7 @@ export class WebhookListPage {
   protected requeue(webhook: WebhookSubscription, delivery: WebhookDelivery): void {
     this.webhookService.requeue(webhook.id, delivery.id).subscribe({
       next: () => {
-        this.toastService.success('Queued again.');
+        this.toastService.success(this.translate.instant('integrations.webhooks.queuedAgain'));
         this.loadDeliveries(webhook.id);
         this.load();
       },
@@ -446,7 +443,7 @@ export class WebhookListPage {
       await navigator.clipboard.writeText(secret);
       this.copied.set(true);
     } catch {
-      this.toastService.error('Could not copy automatically -- select the secret and copy it by hand.');
+      this.toastService.error(this.translate.instant('integrations.webhooks.copyFailed'));
     }
   }
 
@@ -485,7 +482,7 @@ export class WebhookListPage {
       .update(target.id, { url: this.editUrl().trim(), description: this.editDescription().trim() || null, eventTypes: [...this.editEvents()] })
       .subscribe({
         next: () => {
-          this.toastService.success('Webhook updated.');
+          this.toastService.success(this.translate.instant('integrations.webhooks.updated'));
           this.busy.set(false);
           this.closeEdit();
           this.load();

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { TranslateService } from '@ngx-translate/core';
 import { ModuleNavComponent, ModuleNavItem } from '@greenland/his-shared';
 import { BillingAlertsService } from '../alerts/alerts.service';
 import { BillingNotificationsService } from '../notifications/notifications.service';
@@ -12,160 +13,182 @@ import { BillingNotificationsService } from '../notifications/notifications.serv
   selector: 'his-billing-nav',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ModuleNavComponent],
-  template: `<gl-module-nav [items]="items()" />`,
+  template: `
+    <gl-module-nav
+      [items]="items()"
+      [searchPlaceholder]="searchText().placeholder"
+      [noResultsLabel]="searchText().noResults"
+      [clearLabel]="searchText().clear"
+    />
+  `,
 })
 export class BillingNavComponent {
   private readonly alerts = inject(BillingAlertsService);
   private readonly notifications = inject(BillingNotificationsService);
+  private readonly translate = inject(TranslateService);
+
+  protected readonly searchText = computed(() => {
+    this.translate.currentLang();
+    return {
+      placeholder: this.translate.instant('navSearch.placeholder'),
+      noResults: this.translate.instant('navSearch.noResults'),
+      clear: this.translate.instant('navSearch.clear'),
+    };
+  });
 
   // Ordered by how often an accounts team opens them in a working day: the dashboard and its inbox,
   // then selling and buying, then the ledger and cash, then the statements, and last the setup
   // screens that are touched once and left alone.
-  protected readonly items = computed<ModuleNavItem[]>(() => [
+  protected readonly items = computed<ModuleNavItem[]>(() => {
+    // Reading currentLang() re-runs this on a language switch.
+    this.translate.currentLang();
+    const t = (key: string): string => this.translate.instant(key);
+    return [
     {
-      label: 'Overview',
+      label: t('nav.overview'),
       icon: 'pi-chart-bar',
       routerLink: '/dashboard',
       badge: this.alerts.total() + this.notifications.unread(),
       tabs: [
-        { label: 'Financial Dashboard', icon: 'pi-chart-bar', routerLink: '/dashboard' },
-        { label: 'Alerts', icon: 'pi-bell', routerLink: '/alerts' },
-        { label: 'Notifications', icon: 'pi-inbox', routerLink: '/notifications' },
+        { label: t('nav.financialDashboard'), icon: 'pi-chart-bar', routerLink: '/dashboard' },
+        { label: t('nav.alerts'), icon: 'pi-bell', routerLink: '/alerts' },
+        { label: t('nav.notifications'), icon: 'pi-inbox', routerLink: '/notifications' },
       ],
     },
     {
-      label: 'Sales',
+      label: t('nav.sales'),
       icon: 'pi-file',
       routerLink: '/sales-invoices',
       tabs: [
-        { label: 'Sales Invoices', icon: 'pi-file', routerLink: '/sales-invoices' },
-        { label: 'Customers', icon: 'pi-users', routerLink: '/customers' },
-        { label: 'Customer Payments', icon: 'pi-wallet', routerLink: '/customer-payments' },
-        { label: 'Quotations', icon: 'pi-file-edit', routerLink: '/quotations' },
-        { label: 'Sales Orders', icon: 'pi-shopping-cart', routerLink: '/sales-orders' },
-        { label: 'Delivery Notes', icon: 'pi-truck', routerLink: '/delivery-notes' },
-        { label: 'Recurring Invoices', icon: 'pi-replay', routerLink: '/recurring-invoices' },
+        { label: t('nav.salesInvoices'), icon: 'pi-file', routerLink: '/sales-invoices' },
+        { label: t('nav.customers'), icon: 'pi-users', routerLink: '/customers' },
+        { label: t('nav.customerPayments'), icon: 'pi-wallet', routerLink: '/customer-payments' },
+        { label: t('nav.quotations'), icon: 'pi-file-edit', routerLink: '/quotations' },
+        { label: t('nav.salesOrders'), icon: 'pi-shopping-cart', routerLink: '/sales-orders' },
+        { label: t('nav.deliveryNotes'), icon: 'pi-truck', routerLink: '/delivery-notes' },
+        { label: t('nav.recurringInvoices'), icon: 'pi-replay', routerLink: '/recurring-invoices' },
       ],
     },
     {
-      label: 'Purchasing',
+      label: t('nav.purchasing'),
       icon: 'pi-file-import',
       routerLink: '/purchase-invoices',
       tabs: [
-        { label: 'Purchase Invoices', icon: 'pi-file-import', routerLink: '/purchase-invoices' },
-        { label: 'Suppliers', icon: 'pi-truck', routerLink: '/suppliers' },
-        { label: 'Supplier Payments', icon: 'pi-wallet', routerLink: '/supplier-payments' },
-        { label: 'Landed Costs', icon: 'pi-truck', routerLink: '/landed-costs' },
+        { label: t('nav.purchaseInvoices'), icon: 'pi-file-import', routerLink: '/purchase-invoices' },
+        { label: t('nav.suppliers'), icon: 'pi-truck', routerLink: '/suppliers' },
+        { label: t('nav.supplierPayments'), icon: 'pi-wallet', routerLink: '/supplier-payments' },
+        { label: t('nav.landedCosts'), icon: 'pi-truck', routerLink: '/landed-costs' },
       ],
     },
     {
-      label: 'General Ledger',
+      label: t('nav.generalLedger'),
       icon: 'pi-book',
       routerLink: '/journal-entries',
       tabs: [
-        { label: 'Journal Entries', icon: 'pi-book', routerLink: '/journal-entries' },
-        { label: 'Chart of Accounts', icon: 'pi-sitemap', routerLink: '/accounts' },
-        { label: 'Recurring Journals', icon: 'pi-replay', routerLink: '/recurring-journals' },
-        { label: 'Intercompany & Consolidation', icon: 'pi-sitemap', routerLink: '/intercompany' },
+        { label: t('nav.journalEntries'), icon: 'pi-book', routerLink: '/journal-entries' },
+        { label: t('nav.chartOfAccounts'), icon: 'pi-sitemap', routerLink: '/accounts' },
+        { label: t('nav.recurringJournals'), icon: 'pi-replay', routerLink: '/recurring-journals' },
+        { label: t('nav.intercompanyConsolidation'), icon: 'pi-sitemap', routerLink: '/intercompany' },
       ],
     },
     {
-      label: 'Treasury',
+      label: t('nav.treasury'),
       icon: 'pi-building-columns',
       routerLink: '/bank-accounts',
       tabs: [
-        { label: 'Bank Accounts', icon: 'pi-building-columns', routerLink: '/bank-accounts' },
-        { label: 'Bank Reconciliation', icon: 'pi-check-circle', routerLink: '/bank-reconciliations' },
-        { label: 'Petty Cash', icon: 'pi-wallet', routerLink: '/petty-cash' },
-        { label: 'Cheques', icon: 'pi-file', routerLink: '/cheques' },
-        { label: 'Cash Forecast', icon: 'pi-chart-line', routerLink: '/cash-forecast' },
+        { label: t('nav.bankAccounts'), icon: 'pi-building-columns', routerLink: '/bank-accounts' },
+        { label: t('nav.bankReconciliation'), icon: 'pi-check-circle', routerLink: '/bank-reconciliations' },
+        { label: t('nav.pettyCash'), icon: 'pi-wallet', routerLink: '/petty-cash' },
+        { label: t('nav.cheques'), icon: 'pi-file', routerLink: '/cheques' },
+        { label: t('nav.cashForecast'), icon: 'pi-chart-line', routerLink: '/cash-forecast' },
       ],
     },
     {
-      label: 'Financial Statements',
+      label: t('nav.financialStatements'),
       icon: 'pi-chart-line',
       routerLink: '/trial-balance',
       tabs: [
-        { label: 'Trial Balance', icon: 'pi-chart-bar', routerLink: '/trial-balance' },
-        { label: 'Balance Sheet', icon: 'pi-book', routerLink: '/balance-sheet' },
-        { label: 'Income Statement', icon: 'pi-chart-line', routerLink: '/income-statement' },
-        { label: 'Cash Flow Statement', icon: 'pi-wallet', routerLink: '/cash-flow-statement' },
-        { label: 'Changes in Equity', icon: 'pi-chart-line', routerLink: '/statement-of-changes-in-equity' },
+        { label: t('nav.trialBalance'), icon: 'pi-chart-bar', routerLink: '/trial-balance' },
+        { label: t('nav.balanceSheet'), icon: 'pi-book', routerLink: '/balance-sheet' },
+        { label: t('nav.incomeStatement'), icon: 'pi-chart-line', routerLink: '/income-statement' },
+        { label: t('nav.cashFlowStatement'), icon: 'pi-wallet', routerLink: '/cash-flow-statement' },
+        { label: t('nav.changesInEquity'), icon: 'pi-chart-line', routerLink: '/statement-of-changes-in-equity' },
       ],
     },
     {
-      label: 'Aging & Reconciliation',
+      label: t('nav.agingReconciliation'),
       icon: 'pi-check-circle',
       routerLink: '/ar-aging',
       tabs: [
-        { label: 'AR Aging', icon: 'pi-users', routerLink: '/ar-aging' },
-        { label: 'AP Aging', icon: 'pi-truck', routerLink: '/ap-aging' },
-        { label: 'AR Reconciliation', icon: 'pi-check-circle', routerLink: '/ar-reconciliation' },
-        { label: 'AP Reconciliation', icon: 'pi-check-circle', routerLink: '/ap-reconciliation' },
-        { label: 'Tax Reconciliation', icon: 'pi-check-circle', routerLink: '/tax-reconciliation' },
-        { label: 'Reconciliation Center', icon: 'pi-th-large', routerLink: '/reconciliation-center' },
+        { label: t('nav.arAging'), icon: 'pi-users', routerLink: '/ar-aging' },
+        { label: t('nav.apAging'), icon: 'pi-truck', routerLink: '/ap-aging' },
+        { label: t('nav.arReconciliation'), icon: 'pi-check-circle', routerLink: '/ar-reconciliation' },
+        { label: t('nav.apReconciliation'), icon: 'pi-check-circle', routerLink: '/ap-reconciliation' },
+        { label: t('nav.taxReconciliation'), icon: 'pi-check-circle', routerLink: '/tax-reconciliation' },
+        { label: t('nav.reconciliationCenter'), icon: 'pi-th-large', routerLink: '/reconciliation-center' },
       ],
     },
     {
-      label: 'Assets & Budgets',
+      label: t('nav.assetsBudgets'),
       icon: 'pi-box',
       routerLink: '/fixed-assets',
       tabs: [
-        { label: 'Fixed Assets', icon: 'pi-box', routerLink: '/fixed-assets' },
-        { label: 'Budgets', icon: 'pi-wallet', routerLink: '/budgets' },
-        { label: 'Accruals', icon: 'pi-clock', routerLink: '/accruals' },
-        { label: 'Prepaid Schedules', icon: 'pi-calendar', routerLink: '/prepaid-schedules' },
-        { label: 'Tax', icon: 'pi-percentage', routerLink: '/tax' },
+        { label: t('nav.fixedAssets'), icon: 'pi-box', routerLink: '/fixed-assets' },
+        { label: t('nav.budgets'), icon: 'pi-wallet', routerLink: '/budgets' },
+        { label: t('nav.accruals'), icon: 'pi-clock', routerLink: '/accruals' },
+        { label: t('nav.prepaidSchedules'), icon: 'pi-calendar', routerLink: '/prepaid-schedules' },
+        { label: t('nav.tax'), icon: 'pi-percentage', routerLink: '/tax' },
       ],
     },
     {
-      label: 'Periods & Currencies',
+      label: t('nav.periodsCurrencies'),
       icon: 'pi-calendar',
       routerLink: '/period-closing',
       tabs: [
-        { label: 'Period Closing Checklist', icon: 'pi-list-check', routerLink: '/period-closing' },
-        { label: 'Fiscal Years', icon: 'pi-calendar', routerLink: '/fiscal-years' },
-        { label: 'Currencies', icon: 'pi-money-bill', routerLink: '/currencies' },
-        { label: 'Exchange Rates', icon: 'pi-percentage', routerLink: '/exchange-rates' },
-        { label: 'Currency Revaluation', icon: 'pi-sync', routerLink: '/currency-revaluation' },
+        { label: t('nav.periodClosingChecklist'), icon: 'pi-list-check', routerLink: '/period-closing' },
+        { label: t('nav.fiscalYears'), icon: 'pi-calendar', routerLink: '/fiscal-years' },
+        { label: t('nav.currencies'), icon: 'pi-money-bill', routerLink: '/currencies' },
+        { label: t('nav.exchangeRates'), icon: 'pi-percentage', routerLink: '/exchange-rates' },
+        { label: t('nav.currencyRevaluation'), icon: 'pi-sync', routerLink: '/currency-revaluation' },
       ],
     },
     {
-      label: 'Sales Setup',
+      label: t('nav.salesSetup'),
       icon: 'pi-tags',
       routerLink: '/price-lists',
       tabs: [
-        { label: 'Price Lists', icon: 'pi-tags', routerLink: '/price-lists' },
-        { label: 'Discounts', icon: 'pi-percentage', routerLink: '/discounts' },
-        { label: 'Sales Controls', icon: 'pi-shield', routerLink: '/sales-controls' },
-        { label: 'Salespeople', icon: 'pi-user', routerLink: '/salespeople' },
-        { label: 'Sales Territories', icon: 'pi-map', routerLink: '/sales-territories' },
-        { label: 'Sales Teams', icon: 'pi-users', routerLink: '/sales-teams' },
+        { label: t('nav.priceLists'), icon: 'pi-tags', routerLink: '/price-lists' },
+        { label: t('nav.discounts'), icon: 'pi-percentage', routerLink: '/discounts' },
+        { label: t('nav.salesControls'), icon: 'pi-shield', routerLink: '/sales-controls' },
+        { label: t('nav.salespeople'), icon: 'pi-user', routerLink: '/salespeople' },
+        { label: t('nav.salesTerritories'), icon: 'pi-map', routerLink: '/sales-territories' },
+        { label: t('nav.salesTeams'), icon: 'pi-users', routerLink: '/sales-teams' },
       ],
     },
     {
-      label: 'Accounting Setup',
+      label: t('nav.accountingSetup'),
       icon: 'pi-cog',
       routerLink: '/posting-rules',
       tabs: [
-        { label: 'Posting Rules', icon: 'pi-cog', routerLink: '/posting-rules' },
-        { label: 'Numbering Sequences', icon: 'pi-hashtag', routerLink: '/numbering-sequences' },
-        { label: 'Rounding Rules', icon: 'pi-sliders-h', routerLink: '/rounding-rules' },
-        { label: 'Cost Centers', icon: 'pi-sitemap', routerLink: '/cost-centers' },
-        { label: 'Profit Centers', icon: 'pi-chart-line', routerLink: '/profit-centers' },
-        { label: 'Data Scopes', icon: 'pi-shield', routerLink: '/data-scopes' },
+        { label: t('nav.postingRules'), icon: 'pi-cog', routerLink: '/posting-rules' },
+        { label: t('nav.numberingSequences'), icon: 'pi-hashtag', routerLink: '/numbering-sequences' },
+        { label: t('nav.roundingRules'), icon: 'pi-sliders-h', routerLink: '/rounding-rules' },
+        { label: t('nav.costCenters'), icon: 'pi-sitemap', routerLink: '/cost-centers' },
+        { label: t('nav.profitCenters'), icon: 'pi-chart-line', routerLink: '/profit-centers' },
+        { label: t('nav.dataScopes'), icon: 'pi-shield', routerLink: '/data-scopes' },
       ],
     },
     {
-      label: 'Integrations',
+      label: t('nav.integrations'),
       icon: 'pi-key',
       routerLink: '/integrations',
       tabs: [
-        { label: 'Integrations', icon: 'pi-key', routerLink: '/integrations' },
-        { label: 'Webhooks', icon: 'pi-send', routerLink: '/webhooks' },
+        { label: t('nav.integrations'), icon: 'pi-key', routerLink: '/integrations' },
+        { label: t('nav.webhooks'), icon: 'pi-send', routerLink: '/webhooks' },
       ],
     },
-  ]);
+  ];
+  });
 
   constructor() {
     this.alerts.refreshBadge();

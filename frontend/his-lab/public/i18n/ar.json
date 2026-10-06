@@ -1,0 +1,33 @@
+{
+  "common": {
+    "accountMenu": "قائمة الحساب",
+    "backToLauncher": "العودة إلى قائمة التطبيقات",
+    "logOut": "تسجيل الخروج",
+    "menu": "القائمة",
+    "myProfile": "ملفي الشخصي",
+    "noRecordsFound": "لا توجد سجلات.",
+    "searchPatientsOrVisitors": "ابحث عن المرضى أو الزوار أو الأوامر...",
+    "switchLanguage": "تبديل اللغة",
+    "switchToArabic": "التبديل إلى العربية (RTL)",
+    "switchToEnglish": "التبديل إلى الإنجليزية (LTR)",
+    "welcomeBack": "مرحبًا بعودتك",
+    "switchTheme": "تبديل السمة",
+    "switchToLightMode": "يتبع النظام — التبديل إلى الوضع الفاتح",
+    "switchToDarkMode": "التبديل إلى الوضع الداكن",
+    "switchToSystemTheme": "اتباع سمة النظام",
+    "switchDensity": "تبديل الكثافة",
+    "switchToCompact": "التبديل إلى التباعد المضغوط",
+    "switchToComfortable": "التبديل إلى التباعد المريح",
+    "skipToContent": "تخطَّ إلى المحتوى الرئيسي",
+    "retry": "إعادة المحاولة",
+    "save": "حفظ",
+    "cancel": "إلغاء"
+  },
+  "nav": {
+    "home": "الرئيسية"
+  },
+  "home": {
+    "title": "المختبر",
+    "notBuilt": "لم تُبنَ ميزات هذه الوحدة بعد — هذه هي الواجهة الأساسية."
+  }
+}

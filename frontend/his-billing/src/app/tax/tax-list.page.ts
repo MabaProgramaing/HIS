@@ -2,6 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService, localDateKey } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -37,6 +38,7 @@ function today(): string {
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -47,59 +49,59 @@ function today(): string {
       <div class="tax-page">
         <header class="tax-page__header">
           <div>
-            <h1>Tax</h1>
-            <p class="tax-page__subtitle">Tax Codes hold a rate effective over a date range (spec §39-40). Recording a tax transaction posts just the tax portion -- the taxable amount itself is assumed already recorded elsewhere (a Sales/Purchase Invoice or manual entry). Output tax is collected on a sale (owed to the tax authority); Input tax is paid on a purchase (reclaimable).</p>
+            <h1>{{ 'tax.title' | translate }}</h1>
+            <p class="tax-page__subtitle">{{ 'tax.subtitle' | translate }}</p>
           </div>
         </header>
 
-        <p-card header="New Tax Code">
+        <p-card [header]="'tax.newTaxCode' | translate">
           <form [formGroup]="createCodeForm" (ngSubmit)="createTaxCode()" class="tax-page__form">
             <div class="tax-page__row">
               <label class="tax-page__field">
-                Code <span class="tax-page__required" aria-hidden="true">*</span>
+                {{ 'common.code' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="code" placeholder="VAT15" />
               </label>
               <label class="tax-page__field">
-                Name <span class="tax-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" placeholder="Standard VAT" />
+                {{ 'common.name' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="name" [placeholder]="'tax.namePlaceholder' | translate" />
               </label>
               <label class="tax-page__field">
-                Rate % <span class="tax-page__required" aria-hidden="true">*</span>
+                {{ 'tax.ratePercent' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
                 <input pInputText type="number" min="0" step="0.01" formControlName="rate" />
               </label>
               <label class="tax-page__field">
-                Effective From <span class="tax-page__required" aria-hidden="true">*</span>
+                {{ 'tax.effectiveFrom' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="effectiveFrom" placeholder="YYYY-MM-DD" />
               </label>
               <label class="tax-page__field">
-                Effective To
+                {{ 'tax.effectiveTo' | translate }}
                 <input pInputText formControlName="effectiveTo" placeholder="YYYY-MM-DD" />
               </label>
             </div>
             <div class="tax-page__form-actions">
               <span></span>
-              <p-button type="submit" [loading]="creatingCode()" [disabled]="createCodeForm.invalid" label="Create Tax Code" />
+              <p-button type="submit" [loading]="creatingCode()" [disabled]="createCodeForm.invalid" [label]="'tax.createTaxCode' | translate" />
             </div>
           </form>
         </p-card>
 
-        <p-card header="Tax Codes">
+        <p-card [header]="'tax.taxCodes' | translate">
           @if (taxCodes().length === 0) {
             <div class="tax-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-percentage" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">No tax codes yet</p>
-              <p class="billing-empty__subtitle">Create one using the form above.</p>
+              <p class="billing-empty__title">{{ 'tax.noTaxCodes' | translate }}</p>
+              <p class="billing-empty__subtitle">{{ 'tax.createOneAbove' | translate }}</p>
             </div>
           } @else {
             <p-table [value]="taxCodes()" dataKey="id" styleClass="billing-table">
               <ng-template #header>
                 <tr>
-                  <th>Code</th>
-                  <th>Name</th>
-                  <th class="tax-page__amount-col">Rate</th>
-                  <th>Effective From</th>
-                  <th>Effective To</th>
-                  <th>Status</th>
+                  <th>{{ 'common.code' | translate }}</th>
+                  <th>{{ 'common.name' | translate }}</th>
+                  <th class="tax-page__amount-col">{{ 'tax.rate' | translate }}</th>
+                  <th>{{ 'tax.effectiveFrom' | translate }}</th>
+                  <th>{{ 'tax.effectiveTo' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
                   <th></th>
                 </tr>
               </ng-template>
@@ -110,10 +112,10 @@ function today(): string {
                   <td class="tax-page__amount-col">{{ taxCode.rate | number: '1.2-2' }}%</td>
                   <td>{{ taxCode.effectiveFrom }}</td>
                   <td>{{ taxCode.effectiveTo || '—' }}</td>
-                  <td><p-tag [severity]="taxCode.isActive ? 'success' : 'danger'" [value]="taxCode.isActive ? 'Active' : 'Inactive'" /></td>
+                  <td><p-tag [severity]="taxCode.isActive ? 'success' : 'danger'" [value]="(taxCode.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                   <td>
                     @if (taxCode.isActive) {
-                      <p-button severity="secondary" [text]="true" label="Deactivate" (onClick)="toggleActive(taxCode)" />
+                      <p-button severity="secondary" [text]="true" [label]="'common.deactivate' | translate" (onClick)="toggleActive(taxCode)" />
                     }
                   </td>
                 </tr>
@@ -122,42 +124,42 @@ function today(): string {
           }
         </p-card>
 
-        <p-card header="Record Tax Transaction">
+        <p-card [header]="'tax.recordTaxTransaction' | translate">
           <form [formGroup]="transactionForm" (ngSubmit)="recordTransaction()" class="tax-page__form">
             <div class="tax-page__row">
               <label class="tax-page__field">
-                Tax Code <span class="tax-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="taxCodeId" [options]="activeTaxCodes()" optionLabel="code" optionValue="id" placeholder="Select tax code...">
+                {{ 'tax.taxCode' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="taxCodeId" [options]="activeTaxCodes()" optionLabel="code" optionValue="id" [placeholder]="'tax.selectTaxCode' | translate">
                   <ng-template #selectedItem let-selected>{{ taxCodeLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ taxCodeLabel(option) }}</ng-template>
                 </p-select>
               </label>
               <label class="tax-page__field">
-                Direction <span class="tax-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="direction" [options]="directions" optionLabel="label" optionValue="value" placeholder="Select direction..." />
+                {{ 'tax.direction' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="direction" [options]="directions()" optionLabel="label" optionValue="value" [placeholder]="'tax.selectDirection' | translate" />
               </label>
               <label class="tax-page__field">
-                Taxable Amount <span class="tax-page__required" aria-hidden="true">*</span>
+                {{ 'tax.taxableAmount' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
                 <input pInputText type="number" min="0.01" step="0.01" formControlName="taxableAmount" />
               </label>
               <label class="tax-page__field">
-                Transaction Date <span class="tax-page__required" aria-hidden="true">*</span>
+                {{ 'tax.transactionDate' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="transactionDate" placeholder="YYYY-MM-DD" />
               </label>
               <label class="tax-page__field">
-                Fiscal Period <span class="tax-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
+                {{ 'tax.fiscalPeriod' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'tax.selectPeriod' | translate" />
               </label>
               <label class="tax-page__field">
-                Tax Account (Payable/Receivable) <span class="tax-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="taxAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" filter="true" filterBy="code,name" placeholder="Select account...">
+                {{ 'tax.taxAccount' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="taxAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" filter="true" filterBy="code,name" [placeholder]="'tax.selectAccount' | translate">
                   <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                 </p-select>
               </label>
               <label class="tax-page__field">
-                Offset Account <span class="tax-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="offsetAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" filter="true" filterBy="code,name" placeholder="Select account...">
+                {{ 'tax.offsetAccount' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="offsetAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" filter="true" filterBy="code,name" [placeholder]="'tax.selectAccount' | translate">
                   <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                 </p-select>
@@ -165,67 +167,67 @@ function today(): string {
             </div>
             <div class="tax-page__form-actions">
               <span></span>
-              <p-button type="submit" [loading]="recording()" [disabled]="transactionForm.invalid" label="Record Transaction" severity="secondary" />
+              <p-button type="submit" [loading]="recording()" [disabled]="transactionForm.invalid" [label]="'tax.recordTransaction' | translate" severity="secondary" />
             </div>
           </form>
         </p-card>
 
-        <p-card header="Tax Summary">
+        <p-card [header]="'tax.taxSummary' | translate">
           <div class="tax-page__row">
             <label class="tax-page__field">
-              Through Fiscal Period <span class="tax-page__required" aria-hidden="true">*</span>
-              <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="summaryPeriodId()" (ngModelChange)="onSummaryPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
+              {{ 'tax.throughFiscalPeriod' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
+              <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'tax.selectPeriod' | translate" [ngModel]="summaryPeriodId()" (ngModelChange)="onSummaryPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
             </label>
           </div>
 
           @if (summary() !== null) {
             <div class="tax-page__summary">
               <div class="tax-page__stat">
-                <span class="tax-page__stat-label">Output Tax</span>
+                <span class="tax-page__stat-label">{{ 'tax.outputTax' | translate }}</span>
                 <span class="tax-page__stat-value">{{ summary()!.totalOutputTax | number: '1.2-2' }}</span>
               </div>
               <div class="tax-page__stat">
-                <span class="tax-page__stat-label">Input Tax</span>
+                <span class="tax-page__stat-label">{{ 'tax.inputTax' | translate }}</span>
                 <span class="tax-page__stat-value">{{ summary()!.totalInputTax | number: '1.2-2' }}</span>
               </div>
               <div class="tax-page__stat">
-                <span class="tax-page__stat-label">Net Tax Payable</span>
+                <span class="tax-page__stat-label">{{ 'tax.netTaxPayable' | translate }}</span>
                 <span class="tax-page__stat-value">{{ summary()!.netTaxPayable | number: '1.2-2' }}</span>
               </div>
               <div class="tax-page__stat">
-                <span class="tax-page__stat-label">Zero-rated Sales</span>
+                <span class="tax-page__stat-label">{{ 'tax.zeroRatedSales' | translate }}</span>
                 <span class="tax-page__stat-value">{{ summary()!.zeroRatedOutputTaxable | number: '1.2-2' }}</span>
               </div>
               <div class="tax-page__stat">
-                <span class="tax-page__stat-label">Zero-rated Purchases</span>
+                <span class="tax-page__stat-label">{{ 'tax.zeroRatedPurchases' | translate }}</span>
                 <span class="tax-page__stat-value">{{ summary()!.zeroRatedInputTaxable | number: '1.2-2' }}</span>
               </div>
             </div>
           }
         </p-card>
 
-        <p-card header="Tax Transactions">
+        <p-card [header]="'tax.taxTransactions' | translate">
           @if (transactions().length === 0) {
             <div class="tax-page__empty">
-              <p class="billing-empty__subtitle">No tax transactions recorded yet.</p>
+              <p class="billing-empty__subtitle">{{ 'tax.noTransactions' | translate }}</p>
             </div>
           } @else {
             <p-table [value]="transactions()" dataKey="id" styleClass="billing-table">
               <ng-template #header>
                 <tr>
-                  <th>Date</th>
-                  <th>Tax Code</th>
-                  <th>Direction</th>
-                  <th class="tax-page__amount-col">Taxable Amount</th>
-                  <th class="tax-page__amount-col">Tax Amount</th>
-                  <th>Description</th>
+                  <th>{{ 'common.date' | translate }}</th>
+                  <th>{{ 'tax.taxCode' | translate }}</th>
+                  <th>{{ 'tax.direction' | translate }}</th>
+                  <th class="tax-page__amount-col">{{ 'tax.taxableAmount' | translate }}</th>
+                  <th class="tax-page__amount-col">{{ 'tax.taxAmount' | translate }}</th>
+                  <th>{{ 'common.description' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-transaction>
                 <tr>
                   <td>{{ transaction.transactionDate }}</td>
                   <td class="tax-page__code">{{ transaction.taxCodeCode }}</td>
-                  <td><p-tag [severity]="transaction.direction === 'Output' ? 'info' : 'success'" [value]="transaction.direction" /></td>
+                  <td><p-tag [severity]="transaction.direction === 'Output' ? 'info' : 'success'" [value]="('tax.directionValue.' + transaction.direction) | translate" /></td>
                   <td class="tax-page__amount-col">{{ transaction.taxableAmount | number: '1.2-2' }}</td>
                   <td class="tax-page__amount-col">{{ transaction.taxAmount | number: '1.2-2' }}</td>
                   <td>{{ transaction.description || '—' }}</td>
@@ -235,66 +237,66 @@ function today(): string {
           }
         </p-card>
 
-        <p-card header="New Tax Group">
-          <p class="tax-page__subtitle">A named bundle of tax codes applied together as one unit (spec §39 Tax Groups) -- e.g. a federal tax plus a local tax on the same sale.</p>
+        <p-card [header]="'tax.newTaxGroup' | translate">
+          <p class="tax-page__subtitle">{{ 'tax.groupHint' | translate }}</p>
           <form [formGroup]="createGroupForm" (ngSubmit)="createTaxGroup()" class="tax-page__form">
             <div class="tax-page__row">
               <label class="tax-page__field">
-                Code <span class="tax-page__required" aria-hidden="true">*</span>
+                {{ 'common.code' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="code" placeholder="COMBO" />
               </label>
               <label class="tax-page__field">
-                Name <span class="tax-page__required" aria-hidden="true">*</span>
+                {{ 'common.name' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="name" />
               </label>
             </div>
             <div class="tax-page__form-actions">
               <span></span>
-              <p-button type="submit" [loading]="creatingGroup()" [disabled]="createGroupForm.invalid" label="Add Tax Group" severity="secondary" />
+              <p-button type="submit" [loading]="creatingGroup()" [disabled]="createGroupForm.invalid" [label]="'tax.addTaxGroup' | translate" severity="secondary" />
             </div>
           </form>
         </p-card>
 
-        <p-card header="Add Tax Group Member">
-          <p class="tax-page__subtitle">Appends a tax code to a group, after whatever members it already has -- the order compounding applies in.</p>
+        <p-card [header]="'tax.addTaxGroupMember' | translate">
+          <p class="tax-page__subtitle">{{ 'tax.memberHint' | translate }}</p>
           <form [formGroup]="addMemberForm" (ngSubmit)="addTaxGroupMember()" class="tax-page__form">
             <div class="tax-page__row">
               <label class="tax-page__field">
-                Tax Group <span class="tax-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="taxGroupId" [options]="taxGroups()" optionLabel="code" optionValue="id" placeholder="Select group..." />
+                {{ 'tax.taxGroup' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="taxGroupId" [options]="taxGroups()" optionLabel="code" optionValue="id" [placeholder]="'tax.selectGroup' | translate" />
               </label>
               <label class="tax-page__field">
-                Tax Code <span class="tax-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="taxCodeId" [options]="activeTaxCodes()" optionLabel="code" optionValue="id" placeholder="Select tax code...">
+                {{ 'tax.taxCode' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="taxCodeId" [options]="activeTaxCodes()" optionLabel="code" optionValue="id" [placeholder]="'tax.selectTaxCode' | translate">
                   <ng-template #selectedItem let-selected>{{ taxCodeLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ taxCodeLabel(option) }}</ng-template>
                 </p-select>
               </label>
               <label class="tax-page__field tax-page__field--checkbox">
                 <p-checkbox formControlName="isCompound" [binary]="true" inputId="tax-group-compound" />
-                <label for="tax-group-compound">Compound (tax on base + prior members' tax)</label>
+                <label for="tax-group-compound">{{ 'tax.compoundLabel' | translate }}</label>
               </label>
             </div>
             <div class="tax-page__form-actions">
               <span></span>
-              <p-button type="submit" [loading]="addingMember()" [disabled]="addMemberForm.invalid" label="Add Member" severity="secondary" />
+              <p-button type="submit" [loading]="addingMember()" [disabled]="addMemberForm.invalid" [label]="'tax.addMember' | translate" severity="secondary" />
             </div>
           </form>
         </p-card>
 
-        <p-card header="Tax Groups">
+        <p-card [header]="'tax.taxGroups' | translate">
           @if (taxGroups().length === 0) {
             <div class="tax-page__empty">
-              <p class="billing-empty__subtitle">No tax groups yet -- add one above.</p>
+              <p class="billing-empty__subtitle">{{ 'tax.noTaxGroups' | translate }}</p>
             </div>
           } @else {
             <p-table [value]="taxGroups()" dataKey="id" styleClass="billing-table">
               <ng-template #header>
                 <tr>
-                  <th>Code</th>
-                  <th>Name</th>
-                  <th>Members</th>
-                  <th>Status</th>
+                  <th>{{ 'common.code' | translate }}</th>
+                  <th>{{ 'common.name' | translate }}</th>
+                  <th>{{ 'tax.members' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
                   <th></th>
                 </tr>
               </ng-template>
@@ -304,14 +306,14 @@ function today(): string {
                   <td>{{ group.name }}</td>
                   <td>
                     @for (member of group.members; track member.id) {
-                      <p-tag [severity]="member.isCompound ? 'warn' : 'secondary'" [value]="member.taxCodeCode + ' (' + member.taxCodeRate + '%)' + (member.isCompound ? ' compound' : '')" />
+                      <p-tag [severity]="member.isCompound ? 'warn' : 'secondary'" [value]="member.taxCodeCode + ' (' + member.taxCodeRate + '%)' + (member.isCompound ? ' ' + ('tax.compound' | translate) : '')" />
                     } @empty {
                       —
                     }
                   </td>
-                  <td><p-tag [severity]="group.isActive ? 'success' : 'secondary'" [value]="group.isActive ? 'Active' : 'Inactive'" /></td>
+                  <td><p-tag [severity]="group.isActive ? 'success' : 'secondary'" [value]="(group.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                   <td>
-                    <p-button severity="secondary" [text]="true" [label]="group.isActive ? 'Deactivate' : 'Activate'" (onClick)="toggleGroupActive(group)" />
+                    <p-button severity="secondary" [text]="true" [label]="(group.isActive ? 'common.deactivate' : 'common.activate') | translate" (onClick)="toggleGroupActive(group)" />
                   </td>
                 </tr>
               </ng-template>
@@ -329,11 +331,15 @@ export class TaxListPage {
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly directions: { label: string; value: TaxDirection }[] = [
-    { label: 'Output (collected on a sale)', value: 'Output' },
-    { label: 'Input (paid on a purchase)', value: 'Input' },
-  ];
+  protected readonly directions = computed<{ label: string; value: TaxDirection }[]>(() => {
+    this.translate.currentLang();
+    return [
+      { label: this.translate.instant('tax.directionOption.Output'), value: 'Output' },
+      { label: this.translate.instant('tax.directionOption.Input'), value: 'Input' },
+    ];
+  });
 
   protected readonly taxCodes = signal<TaxCode[]>([]);
   protected readonly transactions = signal<TaxTransaction[]>([]);
@@ -411,17 +417,17 @@ export class TaxListPage {
 
     this.taxService.summary(fiscalPeriodId).subscribe({
       next: (summary) => this.summary.set(summary),
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to load Tax Summary.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('tax.loadSummaryFailed')),
     });
   }
 
   protected toggleActive(taxCode: TaxCode): void {
     this.taxService.setCodeActive(taxCode.id, false).subscribe({
       next: () => {
-        this.toastService.success('Tax code deactivated.');
+        this.toastService.success(this.translate.instant('tax.codeDeactivated'));
         this.loadTaxCodes();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to update tax code.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('tax.updateCodeFailed')),
     });
   }
 
@@ -442,13 +448,13 @@ export class TaxListPage {
       .createCode({ code: value.code, name: value.name, rate: value.rate, effectiveFrom: value.effectiveFrom, effectiveTo: value.effectiveTo || null }, crypto.randomUUID())
       .subscribe({
         next: () => {
-          this.toastService.success('Tax code created.');
+          this.toastService.success(this.translate.instant('tax.codeCreated'));
           this.createCodeForm.reset({ code: '', name: '', rate: null, effectiveFrom: today(), effectiveTo: '' });
           this.creatingCode.set(false);
           this.loadTaxCodes();
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to create tax code.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('tax.createCodeFailed'));
           this.creatingCode.set(false);
         },
       });
@@ -490,7 +496,7 @@ export class TaxListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Tax transaction recorded.');
+          this.toastService.success(this.translate.instant('tax.transactionRecorded'));
           this.transactionForm.reset({
             taxCodeId: null,
             direction: null,
@@ -508,7 +514,7 @@ export class TaxListPage {
           }
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to record tax transaction.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('tax.recordTransactionFailed'));
           this.recording.set(false);
         },
       });
@@ -524,13 +530,13 @@ export class TaxListPage {
 
     this.taxService.createGroup({ code: value.code, name: value.name }, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Tax group created.');
+        this.toastService.success(this.translate.instant('tax.groupCreated'));
         this.createGroupForm.reset({ code: '', name: '' });
         this.creatingGroup.set(false);
         this.loadTaxGroups();
       },
       error: (err) => {
-        this.toastService.error(err?.error?.detail ?? 'Failed to create tax group.');
+        this.toastService.error(err?.error?.detail ?? this.translate.instant('tax.createGroupFailed'));
         this.creatingGroup.set(false);
       },
     });
@@ -551,13 +557,13 @@ export class TaxListPage {
 
     this.taxService.addGroupMember(value.taxGroupId, { taxCodeId: value.taxCodeId, isCompound: value.isCompound }, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Tax group member added.');
+        this.toastService.success(this.translate.instant('tax.memberAdded'));
         this.addMemberForm.reset({ taxGroupId: null, taxCodeId: null, isCompound: false });
         this.addingMember.set(false);
         this.loadTaxGroups();
       },
       error: (err) => {
-        this.toastService.error(err?.error?.detail ?? 'Failed to add tax group member.');
+        this.toastService.error(err?.error?.detail ?? this.translate.instant('tax.addMemberFailed'));
         this.addingMember.set(false);
       },
     });
@@ -566,10 +572,10 @@ export class TaxListPage {
   protected toggleGroupActive(group: TaxGroup): void {
     this.taxService.setGroupActive(group.id, !group.isActive).subscribe({
       next: () => {
-        this.toastService.success(group.isActive ? 'Tax group deactivated.' : 'Tax group activated.');
+        this.toastService.success(group.isActive ? this.translate.instant('tax.groupDeactivated') : this.translate.instant('tax.groupActivated'));
         this.loadTaxGroups();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to update tax group.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('tax.updateGroupFailed')),
     });
   }
 

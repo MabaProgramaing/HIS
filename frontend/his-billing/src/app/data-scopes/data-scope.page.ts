@@ -5,6 +5,7 @@ import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Branch } from '../branches/branch.models';
 import { BranchService } from '../branches/branch.service';
 import { Company, CompanyService } from '../shared/company.service';
@@ -21,7 +22,7 @@ interface AppUserOption {
 @Component({
   selector: 'his-billing-data-scope-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, BillingNavComponent, FormsModule, ButtonModule, CardModule, SelectModule, TableModule],
+  imports: [AppShellLayoutComponent, BillingNavComponent, FormsModule, ButtonModule, CardModule, SelectModule, TableModule, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -31,80 +32,74 @@ interface AppUserOption {
       <div class="ds-page">
         <header class="ds-page__header">
           <div>
-            <h1>Data Scopes</h1>
-            <p class="ds-page__subtitle">
-              Restrict a user's own billing document lists (sales invoices, purchase invoices, journal entries,
-              customer/supplier payments) to one branch and/or company (spec &sect;60 Data Scope Permissions --
-              "User can view invoices BUT only for Hebron Branch"). A user with no assignment below is unrestricted.
-              A user holding the cross-branch or cross-company permission is never restricted regardless of an
-              assignment here.
-            </p>
+            <h1>{{ 'dataScopes.title' | translate }}</h1>
+            <p class="ds-page__subtitle">{{ 'dataScopes.subtitle' | translate }}</p>
           </div>
         </header>
 
-        <p-card header="Assign a scope">
+        <p-card [header]="'dataScopes.assignScope' | translate">
           <div class="ds-page__row">
             <label class="ds-page__field">
-              User
+              {{ 'dataScopes.user' | translate }}
               <p-select
                 [options]="users()"
                 optionLabel="username"
                 optionValue="id"
                 [filter]="true"
                 filterBy="username,email"
-                placeholder="Select user..."
+                [placeholder]="'dataScopes.selectUser' | translate"
                 [ngModel]="selectedUserId()"
                 (ngModelChange)="selectedUserId.set($event)"
                 [ngModelOptions]="{ standalone: true }"
               />
             </label>
             <label class="ds-page__field">
-              Branch
+              {{ 'common.branch' | translate }}
               <p-select
                 [options]="activeBranches()"
                 optionLabel="code"
                 optionValue="id"
                 [showClear]="true"
-                placeholder="(no branch restriction)"
+                [placeholder]="'dataScopes.noBranchRestriction' | translate"
                 [ngModel]="selectedBranchId()"
                 (ngModelChange)="selectedBranchId.set($event)"
                 [ngModelOptions]="{ standalone: true }"
               />
             </label>
             <label class="ds-page__field">
-              Company
+              {{ 'dataScopes.company' | translate }}
               <p-select
                 [options]="activeCompanies()"
                 optionLabel="code"
                 optionValue="id"
                 [showClear]="true"
-                placeholder="(no company restriction)"
+                [placeholder]="'dataScopes.noCompanyRestriction' | translate"
                 [ngModel]="selectedCompanyId()"
                 (ngModelChange)="selectedCompanyId.set($event)"
                 [ngModelOptions]="{ standalone: true }"
               />
             </label>
-            <p-button label="Save" [disabled]="!selectedUserId() || !canManage()" (onClick)="save()" />
+            <p-button [label]="'common.save' | translate" [disabled]="!selectedUserId() || !canManage()" (onClick)="save()" />
           </div>
         </p-card>
 
-        <p-card header="Current assignments">
+        <p-card [header]="'dataScopes.currentAssignments' | translate">
           @if (scopes().length === 0) {
-            <div class="ds-page__empty">No data-scope restrictions are assigned -- every user sees every branch and company.</div>
+            <div class="ds-page__empty">{{ 'dataScopes.empty' | translate }}</div>
           } @else {
             <p-table [value]="scopes()" styleClass="billing-table">
               <ng-template #header>
                 <tr>
-                  <th>User</th>
-                  <th>Branch</th>
-                  <th>Company</th>
+                  <th>{{ 'dataScopes.user' | translate }}</th>
+                  <th>{{ 'common.branch' | translate }}</th>
+                  <th>{{ 'dataScopes.company' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-s>
                 <tr>
                   <td>{{ userLabel(s.userId) }}</td>
-                  <td>{{ s.branchCode ? s.branchCode + ' -- ' + s.branchName : '(unrestricted)' }}</td>
-                  <td>{{ s.companyCode ? s.companyCode + ' -- ' + s.companyName : '(unrestricted)' }}</td>
+                  <td>{{ s.branchCode ? s.branchCode + ' -- ' + s.branchName : ('dataScopes.unrestricted' | translate) }}</td>
+                  <td>{{ s.companyCode ? s.companyCode + ' -- ' + s.companyName : ('dataScopes.unrestricted' | translate) }}</td>
                 </tr>
               </ng-template>
             </p-table>
@@ -122,6 +117,7 @@ export class DataScopePage {
   private readonly companyService = inject(CompanyService);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
+  private readonly translate = inject(TranslateService);
 
   protected readonly users = signal<AppUserOption[]>([]);
   protected readonly branches = signal<Branch[]>([]);
@@ -137,7 +133,7 @@ export class DataScopePage {
 
   constructor() {
     this.api
-      .get<{ items: AppUserOption[] }>('/app-users', { pageNumber: 1, pageSize: 500 })
+      .get<{ items: AppUserOption[] }>('/app-users', { pageNumber: 1, pageSize: 200 })
       .subscribe({ next: (page) => this.users.set(page.items), error: () => this.users.set([]) });
     this.branchService.list(true).subscribe((branches) => this.branches.set(branches));
     this.companyService.list(true).subscribe((companies) => this.companies.set(companies));
@@ -161,10 +157,10 @@ export class DataScopePage {
 
     this.dataScopeService.set(userId, { branchId: this.selectedBranchId(), companyId: this.selectedCompanyId() }).subscribe({
       next: () => {
-        this.toast.success(`Data scope saved for ${this.userLabel(userId)}.`);
+        this.toast.success(this.translate.instant('dataScopes.toast.saved', { user: this.userLabel(userId) }));
         this.loadScopes();
       },
-      error: (err) => this.toast.error(err?.error?.detail ?? 'Failed to save the data scope.'),
+      error: (err) => this.toast.error(err?.error?.detail ?? this.translate.instant('dataScopes.toast.saveFailed')),
     });
   }
 

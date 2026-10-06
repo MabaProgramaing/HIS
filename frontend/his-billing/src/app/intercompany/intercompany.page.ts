@@ -2,6 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiClient, AppShellLayoutComponent, AuthService, ConfirmDialogService, ToastService, localDateKey } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
@@ -78,12 +79,12 @@ interface Consolidation {
   eliminationsNet: number;
 }
 
-const TYPES: { value: TransactionType; label: string; hint: string }[] = [
-  { value: 'Sale', label: 'Sale', hint: 'revenue / expense' },
-  { value: 'Service', label: 'Service', hint: 'revenue / expense' },
-  { value: 'CostRecharge', label: 'Cost recharge', hint: 'revenue or expense / expense' },
-  { value: 'Loan', label: 'Loan', hint: 'lender cash / borrower cash' },
-  { value: 'Settlement', label: 'Settlement (payment)', hint: 'receiver cash / payer cash' },
+const TYPES: { value: TransactionType; labelKey: string; hintKey: string }[] = [
+  { value: 'Sale', labelKey: 'intercompany.type.Sale', hintKey: 'intercompany.typeHint.trading' },
+  { value: 'Service', labelKey: 'intercompany.type.Service', hintKey: 'intercompany.typeHint.trading' },
+  { value: 'CostRecharge', labelKey: 'intercompany.type.CostRecharge', hintKey: 'intercompany.typeHint.costRecharge' },
+  { value: 'Loan', labelKey: 'intercompany.type.Loan', hintKey: 'intercompany.typeHint.loan' },
+  { value: 'Settlement', labelKey: 'intercompany.type.Settlement', hintKey: 'intercompany.typeHint.settlement' },
 ];
 
 function today(): string {
@@ -110,6 +111,7 @@ function today(): string {
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -120,94 +122,90 @@ function today(): string {
       <div class="ic-page">
         <header class="ic-page__header">
           <div>
-            <h1>Intercompany &amp; Consolidation</h1>
-            <p class="ic-page__subtitle">
-              Record business between group companies once: each company books its own side, tagged with the other as trading partner.
-              The reconciliation checks the two sides agree; the consolidation worksheet eliminates them so the group shows only outside business.
-              Due From / Due To come from the "IntercompanyTransactionPosted" posting rule.
-            </p>
+            <h1>{{ 'intercompany.title' | translate }}</h1>
+            <p class="ic-page__subtitle">{{ 'intercompany.subtitle' | translate }}</p>
           </div>
         </header>
 
         <div class="ic-page__period">
           <label class="ic-page__field">
-            Fiscal Year
-            <p-select [options]="fiscalYears()" optionLabel="name" optionValue="id" placeholder="Select fiscal year..." [ngModel]="fiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" />
+            {{ 'intercompany.fiscalYear' | translate }}
+            <p-select [options]="fiscalYears()" optionLabel="name" optionValue="id" [placeholder]="'intercompany.selectFiscalYear' | translate" [ngModel]="fiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" />
           </label>
           <label class="ic-page__field">
-            Fiscal Period
-            <p-select [options]="periods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="periodId()" (ngModelChange)="onPeriodChange($event)" />
+            {{ 'intercompany.fiscalPeriod' | translate }}
+            <p-select [options]="periods()" optionLabel="name" optionValue="id" [placeholder]="'intercompany.selectPeriod' | translate" [ngModel]="periodId()" (ngModelChange)="onPeriodChange($event)" />
           </label>
         </div>
 
         @if (canWrite()) {
-          <p-card header="New Intercompany Transaction">
+          <p-card [header]="'intercompany.newTransaction' | translate">
             <form [formGroup]="form" (ngSubmit)="create()" class="ic-page__form">
               <div class="ic-page__row">
                 <label class="ic-page__field">
-                  Type <span aria-hidden="true">*</span>
-                  <p-select formControlName="type" [options]="types" optionLabel="label" optionValue="value" />
+                  {{ 'common.type' | translate }} <span aria-hidden="true">*</span>
+                  <p-select formControlName="type" [options]="types()" optionLabel="label" optionValue="value" />
                 </label>
                 <label class="ic-page__field">
-                  {{ isSettlement() ? 'Receiving company (is paid)' : 'Providing company' }} <span aria-hidden="true">*</span>
-                  <p-select formControlName="fromCompanyId" [options]="activeCompanies()" optionLabel="code" optionValue="id" [filter]="true" filterBy="code,name" placeholder="Select company..." />
+                  {{ (isSettlement() ? 'intercompany.form.receivingCompanyPaid' : 'intercompany.form.providingCompany') | translate }} <span aria-hidden="true">*</span>
+                  <p-select formControlName="fromCompanyId" [options]="activeCompanies()" optionLabel="code" optionValue="id" [filter]="true" filterBy="code,name" [placeholder]="'intercompany.form.selectCompany' | translate" />
                 </label>
                 <label class="ic-page__field">
-                  {{ isSettlement() ? 'Paying company' : 'Receiving company' }} <span aria-hidden="true">*</span>
-                  <p-select formControlName="toCompanyId" [options]="activeCompanies()" optionLabel="code" optionValue="id" [filter]="true" filterBy="code,name" placeholder="Select company..." />
+                  {{ (isSettlement() ? 'intercompany.form.payingCompany' : 'intercompany.form.receivingCompany') | translate }} <span aria-hidden="true">*</span>
+                  <p-select formControlName="toCompanyId" [options]="activeCompanies()" optionLabel="code" optionValue="id" [filter]="true" filterBy="code,name" [placeholder]="'intercompany.form.selectCompany' | translate" />
                 </label>
                 <label class="ic-page__field">
-                  Date <span aria-hidden="true">*</span>
+                  {{ 'common.date' | translate }} <span aria-hidden="true">*</span>
                   <input pInputText type="date" formControlName="transactionDate" />
                 </label>
                 <label class="ic-page__field">
-                  Amount <span aria-hidden="true">*</span>
+                  {{ 'common.amount' | translate }} <span aria-hidden="true">*</span>
                   <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
                 </label>
               </div>
               <div class="ic-page__row">
                 <label class="ic-page__field">
                   {{ fromAccountLabel() }} <span aria-hidden="true">*</span>
-                  <p-select formControlName="fromAccountId" [options]="fromAccountOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" placeholder="Select account..." />
+                  <p-select formControlName="fromAccountId" [options]="fromAccountOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [placeholder]="'intercompany.form.selectAccount' | translate" />
                 </label>
                 <label class="ic-page__field">
                   {{ toAccountLabel() }} <span aria-hidden="true">*</span>
-                  <p-select formControlName="toAccountId" [options]="toAccountOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" placeholder="Select account..." />
+                  <p-select formControlName="toAccountId" [options]="toAccountOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [placeholder]="'intercompany.form.selectAccount' | translate" />
                 </label>
                 <label class="ic-page__field">
-                  Description
+                  {{ 'common.description' | translate }}
                   <input pInputText formControlName="description" />
                 </label>
               </div>
               <div class="ic-page__actions">
-                <p-button type="submit" label="Create Draft" [loading]="creating()" [disabled]="form.invalid || !periodId() || sameCompany()" />
+                <p-button type="submit" [label]="'intercompany.form.createDraft' | translate" [loading]="creating()" [disabled]="form.invalid || !periodId() || sameCompany()" />
                 @if (sameCompany()) {
-                  <span class="ic-page__warn">The two companies must differ.</span>
+                  <span class="ic-page__warn">{{ 'intercompany.form.sameCompany' | translate }}</span>
                 }
                 @if (!periodId()) {
-                  <span class="ic-page__muted">Select the fiscal period above first.</span>
+                  <span class="ic-page__muted">{{ 'intercompany.form.selectPeriodFirst' | translate }}</span>
                 }
               </div>
             </form>
           </p-card>
         }
 
-        <p-card header="Transactions">
+        <p-card [header]="'intercompany.transactions' | translate">
           @if (transactions().length === 0) {
-            <div class="ic-page__empty">No intercompany transactions yet.</div>
+            <div class="ic-page__empty">{{ 'intercompany.noTransactions' | translate }}</div>
           } @else {
             <p-table [value]="transactions()" dataKey="id" styleClass="billing-table">
               <ng-template #header>
                 <tr>
-                  <th>Number</th>
-                  <th>Type</th>
-                  <th>From</th>
-                  <th>To</th>
-                  <th>Date</th>
-                  <th class="ic-page__num">Amount</th>
-                  <th>Description</th>
-                  <th>Status</th>
-                  <th class="ic-page__actions-col">Actions</th>
+                  <th>{{ 'intercompany.columns.number' | translate }}</th>
+                  <th>{{ 'common.type' | translate }}</th>
+                  <th>{{ 'common.from' | translate }}</th>
+                  <th>{{ 'common.to' | translate }}</th>
+                  <th>{{ 'common.date' | translate }}</th>
+                  <th class="ic-page__num">{{ 'common.amount' | translate }}</th>
+                  <th>{{ 'common.description' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
+                  <th class="ic-page__actions-col">{{ 'common.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-t>
@@ -219,16 +217,16 @@ function today(): string {
                   <td>{{ t.transactionDate }}</td>
                   <td class="ic-page__num">{{ t.amount | number: '1.2-2' }}</td>
                   <td>{{ t.description }}</td>
-                  <td><p-tag [severity]="statusSeverity(t.status)" [value]="t.status" /></td>
+                  <td><p-tag [severity]="statusSeverity(t.status)" [value]="('intercompany.status.' + t.status) | translate" /></td>
                   <td class="ic-page__actions-col">
                     @if (t.status === 'Draft' && canPost()) {
-                      <p-button severity="secondary" [text]="true" label="Post" (onClick)="post(t)" />
+                      <p-button severity="secondary" [text]="true" [label]="'common.post' | translate" (onClick)="post(t)" />
                     }
                     @if (t.status === 'Draft' && canWrite()) {
-                      <p-button severity="danger" [text]="true" label="Cancel" (onClick)="cancel(t)" />
+                      <p-button severity="danger" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancel(t)" />
                     }
                     @if (t.status === 'Posted' && canPost()) {
-                      <p-button severity="danger" [text]="true" label="Void" (onClick)="void(t)" />
+                      <p-button severity="danger" [text]="true" [label]="'common.void' | translate" (onClick)="void(t)" />
                     }
                   </td>
                 </tr>
@@ -238,19 +236,19 @@ function today(): string {
         </p-card>
 
         @if (companies().length > 0) {
-          <p-card header="Companies">
-            <p class="ic-page__subtitle">Each company's own Reporting Currency (spec §44) -- an extra currency its financial statements are also translated into, alongside the group's one shared base currency. No selection means base currency only, as before this existed.</p>
+          <p-card [header]="'intercompany.companies.title' | translate">
+            <p class="ic-page__subtitle">{{ 'intercompany.companies.hint' | translate }}</p>
             <p-table [value]="companies()" styleClass="billing-table">
               <ng-template #header>
-                <tr><th>Company</th><th>Reporting Currency</th></tr>
+                <tr><th>{{ 'intercompany.companies.company' | translate }}</th><th>{{ 'intercompany.companies.reportingCurrency' | translate }}</th></tr>
               </ng-template>
               <ng-template #body let-c>
                 <tr>
                   <td>{{ c.code }} -- {{ c.name }}</td>
                   <td>
-                    <p-select [options]="activeCurrencies()" optionLabel="code" optionValue="code" [showClear]="true" placeholder="(base currency only)"
+                    <p-select [options]="activeCurrencies()" optionLabel="code" optionValue="code" [showClear]="true" [placeholder]="'intercompany.companies.baseCurrencyOnly' | translate"
                       [ngModel]="c.reportingCurrencyCode" (ngModelChange)="setReportingCurrency(c, $event)" [disabled]="!canManageCompanies()"
-                      [ariaLabel]="'Reporting currency of ' + c.code" />
+                      [ariaLabel]="'intercompany.companies.reportingCurrencyOf' | translate: { code: c.code }" />
                   </td>
                 </tr>
               </ng-template>
@@ -259,18 +257,18 @@ function today(): string {
         }
 
         @if (warehouses().length > 0 && companies().length > 0) {
-          <p-card header="Warehouse Companies">
-            <p class="ic-page__subtitle">Which company's books each warehouse's stock is on. Receipts, issues and adjustments posted for the warehouse carry that company, and sales shipping from it must belong to it.</p>
+          <p-card [header]="'intercompany.warehouses.title' | translate">
+            <p class="ic-page__subtitle">{{ 'intercompany.warehouses.hint' | translate }}</p>
             <p-table [value]="warehouses()" styleClass="billing-table">
               <ng-template #header>
-                <tr><th>Warehouse</th><th>Company</th></tr>
+                <tr><th>{{ 'intercompany.warehouses.warehouse' | translate }}</th><th>{{ 'intercompany.companies.company' | translate }}</th></tr>
               </ng-template>
               <ng-template #body let-w>
                 <tr>
                   <td>{{ w.warehouseCode }} -- {{ w.warehouseName }}</td>
                   <td>
-                    <p-select [options]="activeCompanies()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="(no company)"
-                      [ngModel]="w.companyId" (ngModelChange)="assignWarehouse(w, $event)" [disabled]="!canManageCompanies()" [ariaLabel]="'Company of ' + w.warehouseCode" />
+                    <p-select [options]="activeCompanies()" optionLabel="code" optionValue="id" [showClear]="true" [placeholder]="'intercompany.warehouses.noCompany' | translate"
+                      [ngModel]="w.companyId" (ngModelChange)="assignWarehouse(w, $event)" [disabled]="!canManageCompanies()" [ariaLabel]="'intercompany.warehouses.companyOf' | translate: { code: w.warehouseCode }" />
                   </td>
                 </tr>
               </ng-template>
@@ -279,21 +277,21 @@ function today(): string {
         }
 
         @if (reconciliation(); as rec) {
-          <p-card header="Intercompany Reconciliation">
-            <p class="ic-page__subtitle">Each pair's two sides must cancel: what one company's books say it is owed, the other's must say it owes.</p>
+          <p-card [header]="'intercompany.reconciliation.title' | translate">
+            <p class="ic-page__subtitle">{{ 'intercompany.reconciliation.hint' | translate }}</p>
             @if (rec.lines.length === 0) {
-              <div class="ic-page__empty">No intercompany balances through this period.</div>
+              <div class="ic-page__empty">{{ 'intercompany.reconciliation.empty' | translate }}</div>
             } @else {
               <p-table [value]="rec.lines" styleClass="billing-table">
                 <ng-template #header>
                   <tr>
-                    <th>Pair</th>
-                    <th class="ic-page__num">Balance, A side</th>
-                    <th class="ic-page__num">Balance, B side</th>
-                    <th class="ic-page__num">Difference</th>
-                    <th class="ic-page__num">Trading, A side (YTD)</th>
-                    <th class="ic-page__num">Trading, B side (YTD)</th>
-                    <th class="ic-page__num">Difference</th>
+                    <th>{{ 'intercompany.reconciliation.pair' | translate }}</th>
+                    <th class="ic-page__num">{{ 'intercompany.reconciliation.balanceA' | translate }}</th>
+                    <th class="ic-page__num">{{ 'intercompany.reconciliation.balanceB' | translate }}</th>
+                    <th class="ic-page__num">{{ 'intercompany.reconciliation.difference' | translate }}</th>
+                    <th class="ic-page__num">{{ 'intercompany.reconciliation.tradingA' | translate }}</th>
+                    <th class="ic-page__num">{{ 'intercompany.reconciliation.tradingB' | translate }}</th>
+                    <th class="ic-page__num">{{ 'intercompany.reconciliation.difference' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-l>
@@ -313,11 +311,11 @@ function today(): string {
         }
 
         @if (consolidation(); as c) {
-          <p-card header="Consolidation Worksheet">
+          <p-card [header]="'intercompany.worksheet.title' | translate">
             <p class="ic-page__subtitle">
-              Balances are debit-minus-credit since inception. Eliminations reverse every line both of whose companies are in the group.
+              {{ 'intercompany.worksheet.hint' | translate }}
               @if (c.eliminationsNet !== 0) {
-                <span class="ic-page__warn">Eliminations do not net to zero ({{ c.eliminationsNet | number: '1.2-2' }}) -- see the reconciliation.</span>
+                <span class="ic-page__warn">{{ 'intercompany.worksheet.eliminationsNotZero' | translate: { amount: (c.eliminationsNet | number: '1.2-2') } }}</span>
               }
             </p>
 
@@ -325,17 +323,17 @@ function today(): string {
               <ng-template #header>
                 <tr>
                   <th></th>
-                  <th class="ic-page__num">Revenue (YTD)</th>
-                  <th class="ic-page__num">Expenses (YTD)</th>
-                  <th class="ic-page__num">Net income</th>
-                  <th class="ic-page__num">Assets</th>
-                  <th class="ic-page__num">Liabilities</th>
-                  <th class="ic-page__num">Equity</th>
+                  <th class="ic-page__num">{{ 'intercompany.worksheet.revenueYtd' | translate }}</th>
+                  <th class="ic-page__num">{{ 'intercompany.worksheet.expensesYtd' | translate }}</th>
+                  <th class="ic-page__num">{{ 'intercompany.worksheet.netIncome' | translate }}</th>
+                  <th class="ic-page__num">{{ 'intercompany.worksheet.assets' | translate }}</th>
+                  <th class="ic-page__num">{{ 'intercompany.worksheet.liabilities' | translate }}</th>
+                  <th class="ic-page__num">{{ 'intercompany.worksheet.equity' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-s>
                 <tr [class.ic-page__total]="s.column === 'CONSOLIDATED'">
-                  <td class="ic-page__code">{{ s.column }}</td>
+                  <td class="ic-page__code">{{ s.column === 'CONSOLIDATED' ? ('intercompany.worksheet.consolidated' | translate) : s.column === 'ELIMINATIONS' ? ('intercompany.worksheet.eliminations' | translate) : s.column }}</td>
                   <td class="ic-page__num">{{ s.revenue | number: '1.2-2' }}</td>
                   <td class="ic-page__num">{{ s.expenses | number: '1.2-2' }}</td>
                   <td class="ic-page__num">{{ s.netIncome | number: '1.2-2' }}</td>
@@ -350,12 +348,12 @@ function today(): string {
               <table class="ic-page__worksheet">
                 <thead>
                   <tr>
-                    <th>Account</th>
+                    <th>{{ 'common.account' | translate }}</th>
                     @for (col of c.columns; track col.code) {
                       <th class="ic-page__num" [title]="col.name">{{ col.code }}</th>
                     }
-                    <th class="ic-page__num">Eliminations</th>
-                    <th class="ic-page__num">Consolidated</th>
+                    <th class="ic-page__num">{{ 'intercompany.worksheet.eliminations' | translate }}</th>
+                    <th class="ic-page__num">{{ 'intercompany.worksheet.consolidated' | translate }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -389,8 +387,13 @@ export class IntercompanyPage {
   private readonly accountService = inject(AccountService);
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly types = TYPES;
+  protected readonly types = computed(() => {
+    // Reading currentLang() re-runs this on a language switch.
+    this.translate.currentLang();
+    return TYPES.map((t) => ({ value: t.value, label: this.translate.instant(t.labelKey), hint: this.translate.instant(t.hintKey) }));
+  });
   protected readonly companies = signal<Company[]>([]);
   protected readonly currencies = signal<Currency[]>([]);
   protected readonly activeCurrencies = computed(() => this.currencies().filter((c) => c.isActive));
@@ -439,12 +442,22 @@ export class IntercompanyPage {
   protected readonly fromAccountOptions = this.sideAccounts;
   protected readonly toAccountOptions = this.sideAccounts;
 
-  protected readonly fromAccountLabel = computed(() =>
-    this.isSettlement() ? "Receiving company's cash account" : this.isTrading() ? "Provider's revenue / recovery account" : "Lender's cash account",
-  );
-  protected readonly toAccountLabel = computed(() =>
-    this.isSettlement() ? "Paying company's cash account" : this.isTrading() ? "Receiver's expense account" : "Borrower's cash account",
-  );
+  protected readonly fromAccountLabel = computed(() => {
+    this.translate.currentLang();
+    return this.translate.instant(
+      this.isSettlement()
+        ? 'intercompany.form.receivingCashAccount'
+        : this.isTrading()
+          ? 'intercompany.form.providerRevenueAccount'
+          : 'intercompany.form.lenderCashAccount',
+    );
+  });
+  protected readonly toAccountLabel = computed(() => {
+    this.translate.currentLang();
+    return this.translate.instant(
+      this.isSettlement() ? 'intercompany.form.payingCashAccount' : this.isTrading() ? 'intercompany.form.receiverExpenseAccount' : 'intercompany.form.borrowerCashAccount',
+    );
+  });
 
   constructor() {
     this.form.valueChanges.subscribe(() => this.formValue.set(this.form.getRawValue()));
@@ -458,7 +471,8 @@ export class IntercompanyPage {
   }
 
   protected typeLabel(type: TransactionType): string {
-    return TYPES.find((t) => t.value === type)?.label ?? type;
+    const found = TYPES.find((t) => t.value === type);
+    return found ? this.translate.instant(found.labelKey) : type;
   }
 
   protected statusSeverity(status: TransactionStatus): 'secondary' | 'success' | 'danger' | 'warn' {
@@ -509,13 +523,13 @@ export class IntercompanyPage {
       )
       .subscribe({
         next: () => {
-          this.toast.success('Intercompany transaction drafted.');
+          this.toast.success(this.translate.instant('intercompany.toast.drafted'));
           this.form.reset({ type: v.type, transactionDate: today(), description: '' });
           this.creating.set(false);
           this.loadTransactions();
         },
         error: (err) => {
-          this.toast.error(err?.error?.detail ?? 'Failed to draft the transaction.');
+          this.toast.error(err?.error?.detail ?? this.translate.instant('intercompany.toast.draftFailed'));
           this.creating.set(false);
         },
       });
@@ -524,20 +538,20 @@ export class IntercompanyPage {
   protected post(t: IntercompanyTransaction): void {
     this.api.put<void>(`/billing/intercompany/transactions/${t.id}/post`, {}).subscribe({
       next: () => {
-        this.toast.success(`${t.number} posted to both companies.`);
+        this.toast.success(this.translate.instant('intercompany.toast.posted', { number: t.number }));
         this.refresh();
       },
-      error: (err) => this.toast.error(err?.error?.detail ?? 'Failed to post.'),
+      error: (err) => this.toast.error(err?.error?.detail ?? this.translate.instant('intercompany.toast.postFailed')),
     });
   }
 
   protected cancel(t: IntercompanyTransaction): void {
     this.api.put<void>(`/billing/intercompany/transactions/${t.id}/cancel`, {}).subscribe({
       next: () => {
-        this.toast.success(`${t.number} cancelled.`);
+        this.toast.success(this.translate.instant('intercompany.toast.cancelled', { number: t.number }));
         this.loadTransactions();
       },
-      error: (err) => this.toast.error(err?.error?.detail ?? 'Failed to cancel.'),
+      error: (err) => this.toast.error(err?.error?.detail ?? this.translate.instant('intercompany.toast.cancelFailed')),
     });
   }
 
@@ -545,14 +559,14 @@ export class IntercompanyPage {
     const periodId = this.periodId();
 
     if (!periodId) {
-      this.toast.error('Select the fiscal period to post the reversal into first.');
+      this.toast.error(this.translate.instant('intercompany.toast.selectPeriodForReversal'));
       return;
     }
 
     const confirmed = await this.confirm.confirm({
-      title: 'Void intercompany transaction',
-      message: `Void "${t.number}"? Both companies' sides are reversed.`,
-      confirmLabel: 'Void',
+      title: this.translate.instant('intercompany.confirmVoid.title'),
+      message: this.translate.instant('intercompany.confirmVoid.message', { number: t.number }),
+      confirmLabel: this.translate.instant('common.void'),
       variant: 'danger',
     });
 
@@ -562,10 +576,10 @@ export class IntercompanyPage {
 
     this.api.put<void>(`/billing/intercompany/transactions/${t.id}/void`, { fiscalPeriodId: periodId, entryDate: today() }).subscribe({
       next: () => {
-        this.toast.success(`${t.number} voided.`);
+        this.toast.success(this.translate.instant('intercompany.toast.voided', { number: t.number }));
         this.refresh();
       },
-      error: (err) => this.toast.error(err?.error?.detail ?? 'Failed to void.'),
+      error: (err) => this.toast.error(err?.error?.detail ?? this.translate.instant('intercompany.toast.voidFailed')),
     });
   }
 
@@ -606,11 +620,15 @@ export class IntercompanyPage {
   protected setReportingCurrency(c: Company, currencyCode: string | null): void {
     this.companyService.setReportingCurrency(c.id, currencyCode).subscribe({
       next: () => {
-        this.toast.success(`${c.code} now reports in ${currencyCode ?? 'base currency only'}.`);
+        this.toast.success(
+          currencyCode
+            ? this.translate.instant('intercompany.toast.reportsIn', { code: c.code, currency: currencyCode })
+            : this.translate.instant('intercompany.toast.reportsInBaseOnly', { code: c.code }),
+        );
         this.loadCompanies();
       },
       error: (err) => {
-        this.toast.error(err?.error?.detail ?? 'Failed to set the reporting currency.');
+        this.toast.error(err?.error?.detail ?? this.translate.instant('intercompany.toast.reportingCurrencyFailed'));
         this.loadCompanies();
       },
     });
@@ -619,11 +637,18 @@ export class IntercompanyPage {
   protected assignWarehouse(w: WarehouseCompany, companyId: string | null): void {
     this.companyService.assignWarehouse(w.warehouseId, companyId).subscribe({
       next: () => {
-        this.toast.success(`${w.warehouseCode} now ${companyId ? 'belongs to ' + (this.companies().find((c) => c.id === companyId)?.code ?? '') : 'has no company'}.`);
+        this.toast.success(
+          companyId
+            ? this.translate.instant('intercompany.toast.warehouseBelongsTo', {
+                warehouse: w.warehouseCode,
+                company: this.companies().find((c) => c.id === companyId)?.code ?? '',
+              })
+            : this.translate.instant('intercompany.toast.warehouseNoCompany', { warehouse: w.warehouseCode }),
+        );
         this.loadWarehouses();
       },
       error: (err) => {
-        this.toast.error(err?.error?.detail ?? 'Failed to assign the warehouse.');
+        this.toast.error(err?.error?.detail ?? this.translate.instant('intercompany.toast.assignWarehouseFailed'));
         this.loadWarehouses();
       },
     });

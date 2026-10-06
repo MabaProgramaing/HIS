@@ -2,6 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService, localDateKey } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
@@ -36,6 +37,7 @@ function today(): string {
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -46,65 +48,65 @@ function today(): string {
       <div class="pcf-page">
         <header class="pcf-page__header">
           <div>
-            <h1>Petty Cash</h1>
-            <p class="pcf-page__subtitle">An imprest fund: <strong>Fund</strong> puts cash in and posts immediately; <strong>Expense</strong> records a voucher spent from the box without touching the GL yet; <strong>Replenish</strong> tops the float back up and is the point every outstanding voucher finally reaches the GL, grouped by expense account; <strong>Settle</strong> closes the fund and returns whatever's left, once every voucher has been reimbursed (spec §29).</p>
+            <h1>{{ 'pettyCash.title' | translate }}</h1>
+            <p class="pcf-page__subtitle" [innerHTML]="'pettyCash.subtitle' | translate"></p>
           </div>
         </header>
 
-        <p-card header="New Fund">
+        <p-card [header]="'pettyCash.newFund' | translate">
           <form [formGroup]="createForm" (ngSubmit)="createFund()" class="pcf-page__form">
             <div class="pcf-page__row">
               <label class="pcf-page__field">
-                Code <span class="pcf-page__required" aria-hidden="true">*</span>
+                {{ 'common.code' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="code" placeholder="PCF1" />
               </label>
               <label class="pcf-page__field">
-                Name <span class="pcf-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" placeholder="Front Desk Fund" />
+                {{ 'common.name' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="name" [placeholder]="'pettyCash.form.namePlaceholder' | translate" />
               </label>
               <label class="pcf-page__field">
-                Custodian <span class="pcf-page__required" aria-hidden="true">*</span>
+                {{ 'pettyCash.form.custodian' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="custodianName" />
               </label>
             </div>
             <div class="pcf-page__row">
               <label class="pcf-page__field">
-                GL Account <span class="pcf-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="fundAccountId" [options]="cashAccounts()" optionLabel="code" optionValue="id" placeholder="Select cash account...">
+                {{ 'pettyCash.form.glAccount' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="fundAccountId" [options]="cashAccounts()" optionLabel="code" optionValue="id" [placeholder]="'pettyCash.form.selectCashAccount' | translate">
                   <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                 </p-select>
               </label>
               <label class="pcf-page__field">
-                Imprest Amount <span class="pcf-page__required" aria-hidden="true">*</span>
+                {{ 'pettyCash.form.imprestAmount' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
                 <input pInputText type="number" min="0" step="0.01" formControlName="imprestAmount" />
               </label>
             </div>
             <div class="pcf-page__form-actions">
               <span></span>
-              <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" label="Create Fund" />
+              <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" [label]="'pettyCash.form.create' | translate" />
             </div>
           </form>
         </p-card>
 
-        <p-card header="Petty Cash Funds">
+        <p-card [header]="'pettyCash.listTitle' | translate">
           @if (funds().length === 0) {
             <div class="pcf-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-wallet" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">No petty cash funds yet</p>
-              <p class="billing-empty__subtitle">Create one using the form above.</p>
+              <p class="billing-empty__title">{{ 'pettyCash.empty.title' | translate }}</p>
+              <p class="billing-empty__subtitle">{{ 'pettyCash.empty.subtitle' | translate }}</p>
             </div>
           } @else {
             <p-table [value]="funds()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedFund" (onRowSelect)="onSelectFund($event.data)">
               <ng-template #header>
                 <tr>
-                  <th>Code</th>
-                  <th>Name</th>
-                  <th>Custodian</th>
-                  <th>GL Account</th>
-                  <th>Imprest</th>
-                  <th>Company</th>
-                  <th>Status</th>
+                  <th>{{ 'common.code' | translate }}</th>
+                  <th>{{ 'common.name' | translate }}</th>
+                  <th>{{ 'pettyCash.form.custodian' | translate }}</th>
+                  <th>{{ 'pettyCash.form.glAccount' | translate }}</th>
+                  <th>{{ 'pettyCash.columns.imprest' | translate }}</th>
+                  <th>{{ 'pettyCash.columns.company' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
                   <th></th>
                 </tr>
               </ng-template>
@@ -125,13 +127,13 @@ function today(): string {
                       [ngModel]="fund.companyId"
                       (ngModelChange)="assignCompany(fund, $event)"
                       [ngModelOptions]="{ standalone: true }"
-                      [ariaLabel]="'Company of ' + fund.code"
+                      [ariaLabel]="'pettyCash.companyOf' | translate: { code: fund.code }"
                     />
                   </td>
-                  <td><p-tag [severity]="fund.isActive ? 'success' : 'danger'" [value]="fund.isActive ? 'Active' : 'Inactive'" /></td>
+                  <td><p-tag [severity]="fund.isActive ? 'success' : 'danger'" [value]="(fund.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                   <td>
                     @if (fund.isActive) {
-                      <p-button severity="secondary" [text]="true" label="Deactivate" (onClick)="toggleActive(fund)" />
+                      <p-button severity="secondary" [text]="true" [label]="'common.deactivate' | translate" (onClick)="toggleActive(fund)" />
                     }
                   </td>
                 </tr>
@@ -141,90 +143,90 @@ function today(): string {
         </p-card>
 
         @if (selectedFund() !== null) {
-          <p-card [header]="'Balance -- ' + selectedFund()!.code">
+          <p-card [header]="'pettyCash.balanceFor' | translate: { code: selectedFund()!.code }">
             <div class="pcf-page__balance-card">
-              <span class="pcf-page__balance-label">Cash on Hand</span>
+              <span class="pcf-page__balance-label">{{ 'pettyCash.cashOnHand' | translate }}</span>
               <span class="pcf-page__balance-value">{{ balance() ?? '—' }}</span>
             </div>
           </p-card>
 
           @if (selectedFund()!.isActive) {
-            <p-card header="Fund / Top Up">
+            <p-card [header]="'pettyCash.fundTopUp' | translate">
               <form [formGroup]="fundForm" (ngSubmit)="fund()" class="pcf-page__form">
                 <div class="pcf-page__row">
                   <label class="pcf-page__field">
-                    Fiscal Period <span class="pcf-page__required" aria-hidden="true">*</span>
-                    <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
+                    {{ 'pettyCash.form.fiscalPeriod' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
+                    <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'pettyCash.form.selectPeriod' | translate" />
                   </label>
                   <label class="pcf-page__field">
-                    Date <span class="pcf-page__required" aria-hidden="true">*</span>
+                    {{ 'common.date' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
                     <input pInputText formControlName="transactionDate" placeholder="YYYY-MM-DD" />
                   </label>
                   <label class="pcf-page__field">
-                    Amount <span class="pcf-page__required" aria-hidden="true">*</span>
+                    {{ 'common.amount' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
                     <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
                   </label>
                 </div>
                 <label class="pcf-page__field">
-                  Source Account <span class="pcf-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="sourceAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                  {{ 'pettyCash.form.sourceAccount' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
+                  <p-select formControlName="sourceAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'pettyCash.form.selectAccount' | translate">
                     <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                     <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                   </p-select>
                 </label>
                 <div class="pcf-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="funding()" [disabled]="fundForm.invalid" label="Fund" />
+                  <p-button type="submit" [loading]="funding()" [disabled]="fundForm.invalid" [label]="'pettyCash.fund' | translate" />
                 </div>
               </form>
             </p-card>
 
-            <p-card header="Record Expense Voucher">
-              <p class="pcf-page__subtitle">No Journal Entry is posted yet -- this voucher reaches the GL when the fund is next replenished.</p>
+            <p-card [header]="'pettyCash.recordExpenseVoucher' | translate">
+              <p class="pcf-page__subtitle">{{ 'pettyCash.expenseHint' | translate }}</p>
               <form [formGroup]="expenseForm" (ngSubmit)="recordExpense()" class="pcf-page__form">
                 <div class="pcf-page__row">
                   <label class="pcf-page__field">
-                    Date <span class="pcf-page__required" aria-hidden="true">*</span>
+                    {{ 'common.date' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
                     <input pInputText formControlName="transactionDate" placeholder="YYYY-MM-DD" />
                   </label>
                   <label class="pcf-page__field">
-                    Amount <span class="pcf-page__required" aria-hidden="true">*</span>
+                    {{ 'common.amount' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
                     <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
                   </label>
                   <label class="pcf-page__field">
-                    Expense Account <span class="pcf-page__required" aria-hidden="true">*</span>
-                    <p-select formControlName="expenseAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                    {{ 'pettyCash.form.expenseAccount' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
+                    <p-select formControlName="expenseAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'pettyCash.form.selectAccount' | translate">
                       <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                       <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                     </p-select>
                   </label>
                 </div>
                 <label class="pcf-page__field">
-                  Description
+                  {{ 'common.description' | translate }}
                   <input pInputText formControlName="description" />
                 </label>
                 <div class="pcf-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="recordingExpense()" [disabled]="expenseForm.invalid" label="Record Expense" severity="secondary" />
+                  <p-button type="submit" [loading]="recordingExpense()" [disabled]="expenseForm.invalid" [label]="'pettyCash.recordExpense' | translate" severity="secondary" />
                 </div>
               </form>
             </p-card>
 
-            <p-card header="Replenish">
-              <p class="pcf-page__subtitle">Reimburses every outstanding voucher recorded above, posting one Journal Entry line per distinct expense account.</p>
+            <p-card [header]="'pettyCash.replenish' | translate">
+              <p class="pcf-page__subtitle">{{ 'pettyCash.replenishHint' | translate }}</p>
               <form [formGroup]="replenishForm" (ngSubmit)="replenish()" class="pcf-page__form">
                 <div class="pcf-page__row">
                   <label class="pcf-page__field">
-                    Fiscal Period <span class="pcf-page__required" aria-hidden="true">*</span>
-                    <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
+                    {{ 'pettyCash.form.fiscalPeriod' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
+                    <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'pettyCash.form.selectPeriod' | translate" />
                   </label>
                   <label class="pcf-page__field">
-                    Date <span class="pcf-page__required" aria-hidden="true">*</span>
+                    {{ 'common.date' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
                     <input pInputText formControlName="transactionDate" placeholder="YYYY-MM-DD" />
                   </label>
                   <label class="pcf-page__field">
-                    Source Account <span class="pcf-page__required" aria-hidden="true">*</span>
-                    <p-select formControlName="sourceAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                    {{ 'pettyCash.form.sourceAccount' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
+                    <p-select formControlName="sourceAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'pettyCash.form.selectAccount' | translate">
                       <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                       <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                     </p-select>
@@ -232,26 +234,26 @@ function today(): string {
                 </div>
                 <div class="pcf-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="replenishing()" [disabled]="replenishForm.invalid" label="Replenish" severity="secondary" />
+                  <p-button type="submit" [loading]="replenishing()" [disabled]="replenishForm.invalid" [label]="'pettyCash.replenish' | translate" severity="secondary" />
                 </div>
               </form>
             </p-card>
 
-            <p-card header="Settle (Close Fund)">
-              <p class="pcf-page__subtitle">Every voucher must already be reimbursed. Returns the fund's current balance to the account below and deactivates it.</p>
+            <p-card [header]="'pettyCash.settleTitle' | translate">
+              <p class="pcf-page__subtitle">{{ 'pettyCash.settleHint' | translate }}</p>
               <form [formGroup]="settleForm" (ngSubmit)="settle()" class="pcf-page__form">
                 <div class="pcf-page__row">
                   <label class="pcf-page__field">
-                    Fiscal Period <span class="pcf-page__required" aria-hidden="true">*</span>
-                    <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
+                    {{ 'pettyCash.form.fiscalPeriod' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
+                    <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'pettyCash.form.selectPeriod' | translate" />
                   </label>
                   <label class="pcf-page__field">
-                    Date <span class="pcf-page__required" aria-hidden="true">*</span>
+                    {{ 'common.date' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
                     <input pInputText formControlName="settlementDate" placeholder="YYYY-MM-DD" />
                   </label>
                   <label class="pcf-page__field">
-                    Destination Account <span class="pcf-page__required" aria-hidden="true">*</span>
-                    <p-select formControlName="destinationAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                    {{ 'pettyCash.form.destinationAccount' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
+                    <p-select formControlName="destinationAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'pettyCash.form.selectAccount' | translate">
                       <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                       <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                     </p-select>
@@ -259,28 +261,28 @@ function today(): string {
                 </div>
                 <div class="pcf-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="settling()" [disabled]="settleForm.invalid" label="Settle Fund" severity="danger" />
+                  <p-button type="submit" [loading]="settling()" [disabled]="settleForm.invalid" [label]="'pettyCash.settleFund' | translate" severity="danger" />
                 </div>
               </form>
             </p-card>
           }
 
-          <p-card [header]="'Transaction History -- ' + selectedFund()!.code">
+          <p-card [header]="'pettyCash.transactionHistory' | translate: { code: selectedFund()!.code }">
             @if (transactions().length === 0) {
               <div class="pcf-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-history" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">No transactions yet</p>
+                <p class="billing-empty__title">{{ 'pettyCash.noTransactions' | translate }}</p>
               </div>
             } @else {
               <p-table [value]="transactions()" [loading]="loadingTransactions()" dataKey="id" styleClass="billing-table">
                 <ng-template #header>
                   <tr>
-                    <th>Number</th>
-                    <th>Date</th>
-                    <th>Type</th>
-                    <th>Account</th>
-                    <th class="pcf-page__amount-col">Amount</th>
-                    <th>Description</th>
+                    <th>{{ 'pettyCash.columns.number' | translate }}</th>
+                    <th>{{ 'common.date' | translate }}</th>
+                    <th>{{ 'common.type' | translate }}</th>
+                    <th>{{ 'common.account' | translate }}</th>
+                    <th class="pcf-page__amount-col">{{ 'common.amount' | translate }}</th>
+                    <th>{{ 'common.description' | translate }}</th>
                     <th></th>
                   </tr>
                 </ng-template>
@@ -288,16 +290,16 @@ function today(): string {
                   <tr>
                     <td class="pcf-page__code">{{ tx.number }}</td>
                     <td>{{ tx.transactionDate }}</td>
-                    <td><p-tag [severity]="txSeverity(tx.type)" [value]="tx.type" /></td>
+                    <td><p-tag [severity]="txSeverity(tx.type)" [value]="('pettyCash.txType.' + tx.type) | translate" /></td>
                     <td>{{ tx.expenseAccountCode || tx.counterpartyAccountCode }} -- {{ tx.expenseAccountName || tx.counterpartyAccountName }}</td>
                     <td class="pcf-page__amount-col">{{ tx.amount | number: '1.2-2' }}</td>
                     <td>{{ tx.description || '—' }}</td>
                     <td>
                       @if (tx.type === 'Expense') {
                         @if (tx.isOutstanding) {
-                          <p-tag severity="warn" value="Outstanding" />
+                          <p-tag severity="warn" [value]="'pettyCash.outstanding' | translate" />
                         } @else {
-                          <p-tag severity="success" value="Reimbursed" />
+                          <p-tag severity="success" [value]="'pettyCash.reimbursed' | translate" />
                         }
                       }
                     </td>
@@ -322,6 +324,7 @@ export class PettyCashPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly funds = signal<PettyCashFund[]>([]);
   protected readonly accounts = signal<Account[]>([]);
@@ -408,10 +411,10 @@ export class PettyCashPage {
   protected toggleActive(fund: PettyCashFund): void {
     this.pettyCashService.setActive(fund.id, false).subscribe({
       next: () => {
-        this.toastService.success('Fund deactivated.');
+        this.toastService.success(this.translate.instant('pettyCash.toast.deactivated'));
         this.loadFunds();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to update fund.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('pettyCash.toast.updateFailed')),
     });
   }
 
@@ -435,13 +438,13 @@ export class PettyCashPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Petty cash fund created.');
+          this.toastService.success(this.translate.instant('pettyCash.toast.created'));
           this.createForm.reset({ code: '', name: '', custodianName: '', fundAccountId: null, imprestAmount: null });
           this.creating.set(false);
           this.loadFunds();
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to create fund.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('pettyCash.toast.createFailed'));
           this.creating.set(false);
         },
       });
@@ -469,13 +472,13 @@ export class PettyCashPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Fund topped up.');
+          this.toastService.success(this.translate.instant('pettyCash.toast.funded'));
           this.fundForm.patchValue({ amount: null });
           this.funding.set(false);
           this.refresh(fund.id);
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to fund.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('pettyCash.toast.fundFailed'));
           this.funding.set(false);
         },
       });
@@ -503,13 +506,13 @@ export class PettyCashPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Expense recorded.');
+          this.toastService.success(this.translate.instant('pettyCash.toast.expenseRecorded'));
           this.expenseForm.patchValue({ amount: null, description: '' });
           this.recordingExpense.set(false);
           this.refresh(fund.id);
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to record expense.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('pettyCash.toast.expenseFailed'));
           this.recordingExpense.set(false);
         },
       });
@@ -534,12 +537,12 @@ export class PettyCashPage {
       .replenish({ fundId: fund.id, fiscalPeriodId: value.fiscalPeriodId, transactionDate: value.transactionDate, sourceAccountId: value.sourceAccountId, description: null }, crypto.randomUUID())
       .subscribe({
         next: () => {
-          this.toastService.success('Fund replenished.');
+          this.toastService.success(this.translate.instant('pettyCash.toast.replenished'));
           this.replenishing.set(false);
           this.refresh(fund.id);
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to replenish.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('pettyCash.toast.replenishFailed'));
           this.replenishing.set(false);
         },
       });
@@ -559,9 +562,9 @@ export class PettyCashPage {
     }
 
     const confirmed = await this.confirmDialogService.confirm({
-      title: 'Settle fund',
-      message: `Close "${fund.name}"? This returns its remaining balance to the selected account and deactivates it.`,
-      confirmLabel: 'Settle Fund',
+      title: this.translate.instant('pettyCash.confirmSettle.title'),
+      message: this.translate.instant('pettyCash.confirmSettle.message', { name: fund.name }),
+      confirmLabel: this.translate.instant('pettyCash.settleFund'),
       variant: 'danger',
     });
 
@@ -578,13 +581,13 @@ export class PettyCashPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Fund settled.');
+          this.toastService.success(this.translate.instant('pettyCash.toast.settled'));
           this.settling.set(false);
           this.loadFunds();
           this.refresh(fund.id);
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to settle fund.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('pettyCash.toast.settleFailed'));
           this.settling.set(false);
         },
       });
@@ -594,10 +597,10 @@ export class PettyCashPage {
   protected assignCompany(item: PettyCashFund, companyId: string | null): void {
     this.companyService.assign('petty-cash-funds', item.id, companyId).subscribe({
       next: () => {
-        this.toastService.success(companyId ? 'Company assigned.' : 'Company cleared.');
+        this.toastService.success(this.translate.instant(companyId ? 'pettyCash.toast.companyAssigned' : 'pettyCash.toast.companyCleared'));
         this.loadFunds();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to assign the company.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('pettyCash.toast.assignCompanyFailed')),
     });
   }
 
@@ -624,7 +627,7 @@ export class PettyCashPage {
         this.loadingTransactions.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load transactions.');
+        this.toastService.error(this.translate.instant('pettyCash.toast.loadTransactionsFailed'));
         this.loadingTransactions.set(false);
       },
     });

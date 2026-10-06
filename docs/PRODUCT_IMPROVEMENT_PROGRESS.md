@@ -54,6 +54,30 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | Workflow · start an instance by hand | DECISION | See *Decisions* #5 |
 | Lab module | NOT STARTED | Placeholder shell; no backend — a product build, not a completion task |
 
+## 2026-10-06 (thirty-sixth pass) — Billing and Laboratory render in Arabic
+
+Billing had no i18n catalog: every one of its ~60 screens was hard-coded English. It now ships
+`his-billing/public/i18n/{en,ar}.json` (2,678 keys) and every screen, dialog, toast, confirm,
+dropdown label and status/enum value goes through ngx-translate; the module nav, its tab bar and the
+menu search follow the language switch. Accounting terminology is standard MSA (قيد يومية، ترحيل،
+مدين/دائن، ذمم مدينة/دائنة، ميزان المراجعة، تسوية بنكية ...). Values sent to the API are unchanged;
+only labels are translated. Laboratory (still a placeholder shell) got its catalog and translated page.
+Both apps carry the catalog-parity and template-key guard specs.
+
+Deliberately left as-is: API data (customer/account names, currency names, scope and event
+descriptions), server error details, codes and example placeholders, CSV/export headers, and the
+"Reversal of N" description the client sends with a reversing entry (stored data).
+
+Fixed on the way: the data-scopes page asked `/app-users` for 500 rows (API max 200), so its user
+picker was always empty.
+
+Verified: lint/test/build for both apps; headless Chromium crawl of all 59 billing routes in Arabic
+and English — no raw keys, no horizontal overflow, no failed requests.
+
+Remaining English in billing: alert and notification titles/bodies are built server-side in English
+(`BillingAlertsBuilder`, `NotificationTemplates`) — the same message-key treatment the EMR timeline got
+would fix them. The shell header shows the module code (`BILLING`) in Latin for every app.
+
 ## 2026-10-06 (thirty-fifth pass) — migration squash to Baseline7 (link 7)
 
 PR #130 took the Migrations folder to 689,025 lines (budget 600,000, squash trigger 500,000), which

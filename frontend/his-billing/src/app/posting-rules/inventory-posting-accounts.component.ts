@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { FormsModule } from '@angular/forms';
 import { ApiClient, SelectComponent, ToastService } from '@greenland/his-shared';
 import { CardModule } from 'primeng/card';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Account } from '../accounts/account.models';
 
 type InventoryPostingPurpose =
@@ -23,12 +24,12 @@ interface InventoryPostingAccountMap {
 }
 
 const PURPOSES: { purpose: InventoryPostingPurpose; label: string; hint: string }[] = [
-  { purpose: 'InventoryAsset', label: 'Inventory', hint: 'Stock on hand -- every movement debits or credits it.' },
-  { purpose: 'GoodsReceivedNotInvoiced', label: 'Goods Received Not Invoiced', hint: 'Accrued at receipt, cleared by the purchase invoice.' },
-  { purpose: 'CostOfGoodsSold', label: 'Cost of Goods Sold', hint: 'Goods delivered to customers. Leave empty to keep costing them to Consumption Expense.' },
-  { purpose: 'ConsumptionExpense', label: 'Consumption Expense', hint: 'Stock issued for internal use.' },
-  { purpose: 'WriteOffExpense', label: 'Write-off Expense', hint: 'Disposal, expiry and destruction.' },
-  { purpose: 'AdjustmentVariance', label: 'Adjustment Variance', hint: 'Count gains and losses.' },
+  { purpose: 'InventoryAsset', label: 'postingRules.inventory.purposes.InventoryAsset.label', hint: 'postingRules.inventory.purposes.InventoryAsset.hint' },
+  { purpose: 'GoodsReceivedNotInvoiced', label: 'postingRules.inventory.purposes.GoodsReceivedNotInvoiced.label', hint: 'postingRules.inventory.purposes.GoodsReceivedNotInvoiced.hint' },
+  { purpose: 'CostOfGoodsSold', label: 'postingRules.inventory.purposes.CostOfGoodsSold.label', hint: 'postingRules.inventory.purposes.CostOfGoodsSold.hint' },
+  { purpose: 'ConsumptionExpense', label: 'postingRules.inventory.purposes.ConsumptionExpense.label', hint: 'postingRules.inventory.purposes.ConsumptionExpense.hint' },
+  { purpose: 'WriteOffExpense', label: 'postingRules.inventory.purposes.WriteOffExpense.label', hint: 'postingRules.inventory.purposes.WriteOffExpense.hint' },
+  { purpose: 'AdjustmentVariance', label: 'postingRules.inventory.purposes.AdjustmentVariance.label', hint: 'postingRules.inventory.purposes.AdjustmentVariance.hint' },
 ];
 
 /**
@@ -38,26 +39,26 @@ const PURPOSES: { purpose: InventoryPostingPurpose; label: string; hint: string 
 @Component({
   selector: 'his-billing-inventory-posting-accounts',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, SelectComponent, CardModule],
+  imports: [FormsModule, SelectComponent, CardModule, TranslatePipe],
   template: `
-    <p-card header="Inventory Posting Accounts">
-      <p class="pr-page__subtitle">Where stock movements post in the ledger. A delivery to a customer posts Dr Cost of Goods Sold / Cr Inventory once Cost of Goods Sold is mapped.</p>
+    <p-card [header]="'postingRules.inventory.title' | translate">
+      <p class="pr-page__subtitle">{{ 'postingRules.inventory.subtitle' | translate }}</p>
       <div class="pr-page__row">
         @for (row of rows(); track row.purpose) {
           <div>
             <gl-select
-              [label]="row.label"
+              [label]="row.label | translate"
               [options]="accountOptions()"
               optionLabel="label"
               optionValue="id"
               [filter]="true"
               filterBy="label"
               [showClear]="true"
-              placeholder="(not mapped)"
+              [placeholder]="'postingRules.inventory.notMapped' | translate"
               [ngModel]="row.accountId"
               (ngModelChange)="set(row.purpose, $event)"
             />
-            <small class="pr-page__subtitle">{{ row.hint }}</small>
+            <small class="pr-page__subtitle">{{ row.hint | translate }}</small>
           </div>
         }
       </div>
@@ -68,6 +69,7 @@ const PURPOSES: { purpose: InventoryPostingPurpose; label: string; hint: string 
 export class InventoryPostingAccountsComponent {
   private readonly apiClient = inject(ApiClient);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
 
   readonly accounts = input<Account[]>([]);
 
@@ -93,10 +95,10 @@ export class InventoryPostingAccountsComponent {
   protected set(purpose: InventoryPostingPurpose, accountId: string | null): void {
     this.apiClient.put<void>('/billing/inventory-posting-accounts', { purpose, facilityId: null, accountId: accountId ?? null }).subscribe({
       next: () => {
-        this.toastService.success('Inventory posting account saved.');
+        this.toastService.success(this.translate.instant('postingRules.inventory.toast.saved'));
         this.load();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to save the inventory posting account.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('postingRules.inventory.toast.saveFailed')),
     });
   }
 

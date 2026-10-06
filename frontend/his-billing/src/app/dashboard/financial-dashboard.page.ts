@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiClient, AppShellLayoutComponent, SimpleChartComponent, SimpleChartDatum, localDateKey } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
@@ -115,6 +116,7 @@ interface TrendChart {
     SimpleChartComponent,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -125,24 +127,24 @@ interface TrendChart {
       <div class="fin-dash">
         <header class="fin-dash__header">
           <div>
-            <h1>Financial Dashboard</h1>
+            <h1>{{ 'dashboard.title' | translate }}</h1>
             @if (dashboard(); as d) {
-              <p class="fin-dash__subtitle">Year to date {{ d.from }} to {{ d.to }}, from the posted ledger. Select any figure to open its report.</p>
+              <p class="fin-dash__subtitle">{{ 'dashboard.subtitle' | translate: { from: d.from, to: d.to } }}</p>
             }
           </div>
           <label class="fin-dash__asof">
-            As of
-            <input pInputText type="date" [ngModel]="asOf()" (ngModelChange)="setAsOf($event)" aria-label="As of date" />
+            {{ 'dashboard.asOf' | translate }}
+            <input pInputText type="date" [ngModel]="asOf()" (ngModelChange)="setAsOf($event)" [attr.aria-label]="'dashboard.asOfDate' | translate" />
           </label>
         </header>
 
         @if (dashboard(); as d) {
-          <section class="fin-dash__kpis" aria-label="Headline figures">
+          <section class="fin-dash__kpis" [attr.aria-label]="'dashboard.headlineFigures' | translate">
             @for (tile of tiles(); track tile.label) {
               <a class="fin-dash__kpi" [routerLink]="tile.link" [queryParams]="tile.queryParams" [attr.title]="tile.hint">
                 <span class="fin-dash__kpi-label">{{ tile.label }}</span>
                 @if (tile.value === null) {
-                  <span class="fin-dash__kpi-restricted"><i class="pi pi-lock" aria-hidden="true"></i> Restricted</span>
+                  <span class="fin-dash__kpi-restricted"><i class="pi pi-lock" aria-hidden="true"></i> {{ 'dashboard.restricted' | translate }}</span>
                 } @else {
                   <span class="fin-dash__kpi-value" [class.fin-dash__kpi-value--negative]="tile.value < 0">{{ tile.value | number: '1.0-0' }}</span>
                 }
@@ -150,20 +152,20 @@ interface TrendChart {
             }
           </section>
 
-          <section class="fin-dash__grid" aria-label="Trends">
+          <section class="fin-dash__grid" [attr.aria-label]="'dashboard.trends' | translate">
             @for (chart of charts(); track chart.label) {
-              <p-card [header]="chart.label + ' (12 months)'">
+              <p-card [header]="'dashboard.twelveMonths' | translate: { label: chart.label }">
                 @if (chart.data === null) {
-                  <p class="fin-dash__restricted-note"><i class="pi pi-lock" aria-hidden="true"></i> You are not granted this figure.</p>
+                  <p class="fin-dash__restricted-note"><i class="pi pi-lock" aria-hidden="true"></i> {{ 'dashboard.notGranted' | translate }}</p>
                 } @else {
-                  <gl-simple-chart class="fin-dash__chart" [type]="chart.type" [data]="chart.data" [label]="chart.label" [ariaLabel]="chart.label + ' trend'" [color]="chart.color" />
+                  <gl-simple-chart class="fin-dash__chart" [type]="chart.type" [data]="chart.data" [label]="chart.label" [ariaLabel]="'dashboard.trendOf' | translate: { label: chart.label }" [color]="chart.color" />
                 }
               </p-card>
             }
           </section>
 
-          <section class="fin-dash__grid" aria-label="Financial health">
-            <p-card header="Financial Health">
+          <section class="fin-dash__grid" [attr.aria-label]="'dashboard.financialHealth' | translate">
+            <p-card [header]="'dashboard.financialHealth' | translate">
               <dl class="fin-dash__ratios">
                 @for (ratio of ratios(); track ratio.label) {
                   <div class="fin-dash__ratio">
@@ -174,32 +176,32 @@ interface TrendChart {
               </dl>
             </p-card>
 
-            <p-card header="Budget vs Actual">
+            <p-card [header]="'dashboard.budgetVsActual' | translate">
               @if (d.budget; as b) {
                 <a class="fin-dash__budget" routerLink="/budgets">
                   <span>{{ b.code }} — {{ b.name }} ({{ b.version }})</span>
-                  <span>Budgeted {{ b.budgeted | number: '1.0-0' }}</span>
-                  <span>Actual {{ b.actual | number: '1.0-0' }}</span>
-                  <p-tag [severity]="b.variance >= 0 ? 'success' : 'danger'" [value]="'Variance ' + (b.variance | number: '1.0-0')" />
+                  <span>{{ 'dashboard.budgeted' | translate: { amount: (b.budgeted | number: '1.0-0') } }}</span>
+                  <span>{{ 'dashboard.actual' | translate: { amount: (b.actual | number: '1.0-0') } }}</span>
+                  <p-tag [severity]="b.variance >= 0 ? 'success' : 'danger'" [value]="'dashboard.variance' | translate: { amount: (b.variance | number: '1.0-0') }" />
                 </a>
               } @else {
-                <p class="fin-dash__restricted-note">No budget for this fiscal year yet.</p>
+                <p class="fin-dash__restricted-note">{{ 'dashboard.noBudget' | translate }}</p>
               }
             </p-card>
           </section>
 
-          <section class="fin-dash__grid" aria-label="Aging">
+          <section class="fin-dash__grid" [attr.aria-label]="'dashboard.aging' | translate">
             @for (aging of agings(); track aging.label) {
               <p-card [header]="aging.label">
                 <p-table [value]="[aging.buckets]" styleClass="billing-table">
                   <ng-template #header>
                     <tr>
-                      <th class="fin-dash__num">Current</th>
+                      <th class="fin-dash__num">{{ 'dashboard.current' | translate }}</th>
                       <th class="fin-dash__num">1-30</th>
                       <th class="fin-dash__num">31-60</th>
                       <th class="fin-dash__num">61-90</th>
                       <th class="fin-dash__num">90+</th>
-                      <th class="fin-dash__num">Total</th>
+                      <th class="fin-dash__num">{{ 'common.total' | translate }}</th>
                     </tr>
                   </ng-template>
                   <ng-template #body let-b>
@@ -217,11 +219,11 @@ interface TrendChart {
             }
           </section>
 
-          <section class="fin-dash__grid" aria-label="Top parties">
+          <section class="fin-dash__grid" [attr.aria-label]="'dashboard.topParties' | translate">
             @for (list of parties(); track list.label) {
               <p-card [header]="list.label">
                 @if (list.rows.length === 0) {
-                  <p class="fin-dash__restricted-note">Nothing invoiced in this period.</p>
+                  <p class="fin-dash__restricted-note">{{ 'dashboard.nothingInvoiced' | translate }}</p>
                 } @else {
                   <p-table [value]="list.rows" styleClass="billing-table">
                     <ng-template #body let-row>
@@ -235,9 +237,9 @@ interface TrendChart {
               </p-card>
             }
 
-            <p-card header="Top Products">
+            <p-card [header]="'dashboard.topProducts' | translate">
               @if (d.topProducts.length === 0) {
-                <p class="fin-dash__restricted-note">No item lines invoiced in this period.</p>
+                <p class="fin-dash__restricted-note">{{ 'dashboard.noItemLines' | translate }}</p>
               } @else {
                 <p-table [value]="d.topProducts" styleClass="billing-table">
                   <ng-template #body let-row>
@@ -251,16 +253,16 @@ interface TrendChart {
             </p-card>
           </section>
 
-          <section class="fin-dash__grid" aria-label="Revenue by dimension">
+          <section class="fin-dash__grid" [attr.aria-label]="'dashboard.revenueByDimension' | translate">
             @for (cut of dimensionCuts(); track cut.label) {
               <p-card [header]="cut.label">
                 @if (cut.rows.length === 0) {
-                  <p class="fin-dash__restricted-note">No revenue posted this period.</p>
+                  <p class="fin-dash__restricted-note">{{ 'dashboard.noRevenue' | translate }}</p>
                 } @else {
                   <p-table [value]="cut.rows" styleClass="billing-table">
                     <ng-template #body let-row>
                       <tr>
-                        <td>{{ row.code ? row.code + ' — ' + row.name : '(unassigned)' }}</td>
+                        <td>{{ row.code ? row.code + ' — ' + row.name : ('dashboard.unassigned' | translate) }}</td>
                         <td class="fin-dash__num">{{ row.revenue | number: '1.0-0' }}</td>
                       </tr>
                     </ng-template>
@@ -271,17 +273,17 @@ interface TrendChart {
           </section>
 
           @if (d.inventoryKpis; as kpis) {
-            <section class="fin-dash__grid" aria-label="Inventory KPIs">
-              <p-card header="Inventory KPIs">
+            <section class="fin-dash__grid" [attr.aria-label]="'dashboard.inventoryKpis' | translate">
+              <p-card [header]="'dashboard.inventoryKpis' | translate">
                 <p-table [value]="kpis" styleClass="billing-table">
                   <ng-template #body let-kpi>
                     <tr>
-                      <td>{{ kpi.key }}</td>
+                      <td>{{ ('dashboard.kpi.' + kpi.key) | translate }}</td>
                       <td class="fin-dash__num">
                         @if (kpi.value === null) {
                           —
                         } @else {
-                          {{ kpi.value | number: '1.0-2' }}{{ kpi.unit }}
+                          {{ kpi.value | number: '1.0-2' }}{{ kpi.unit === 'value' ? '' : (('dashboard.kpiUnit.' + kpi.unit) | translate) }}
                         }
                       </td>
                     </tr>
@@ -291,7 +293,7 @@ interface TrendChart {
             </section>
           }
         } @else {
-          <p class="fin-dash__subtitle">Loading…</p>
+          <p class="fin-dash__subtitle">{{ 'common.loading' | translate }}</p>
         }
       </div>
     </gl-app-shell-layout>
@@ -300,11 +302,13 @@ interface TrendChart {
 })
 export class FinancialDashboardPage {
   private readonly api = inject(ApiClient);
+  private readonly translate = inject(TranslateService);
 
   protected readonly asOf = signal(localDateKey());
   protected readonly dashboard = signal<FinancialDashboard | null>(null);
 
   protected readonly tiles = computed<Tile[]>(() => {
+    this.translate.currentLang();
     const d = this.dashboard();
 
     if (!d) {
@@ -313,18 +317,19 @@ export class FinancialDashboardPage {
 
     const k = d.kpis;
     return [
-      { label: 'Revenue', value: k.revenue, link: '/income-statement', hint: 'Revenue accounts, year to date' },
-      { label: 'Expenses', value: k.expenses, link: '/income-statement', hint: 'Expense accounts, year to date' },
-      { label: 'Cost of Sales', value: k.costOfSales, link: '/trial-balance', hint: 'Accounts inventory costs issued stock to' },
-      { label: 'Gross Profit', value: k.grossProfit, link: '/income-statement', hint: 'Revenue less cost of sales' },
-      { label: 'Net Profit', value: k.netProfit, link: '/income-statement', hint: 'Revenue less expenses' },
-      { label: 'Receivables', value: k.receivables, link: '/ar-aging', hint: 'Open customer invoice balances' },
-      { label: 'Payables', value: k.payables, link: '/ap-aging', hint: 'Open supplier invoice balances' },
-      { label: 'Cash', value: k.cash, link: '/cash-forecast', hint: 'Cash and bank account balances' },
+      { label: this.translate.instant('dashboard.revenue'), value: k.revenue, link: '/income-statement', hint: this.translate.instant('dashboard.hint.revenue') },
+      { label: this.translate.instant('dashboard.expenses'), value: k.expenses, link: '/income-statement', hint: this.translate.instant('dashboard.hint.expenses') },
+      { label: this.translate.instant('dashboard.costOfSales'), value: k.costOfSales, link: '/trial-balance', hint: this.translate.instant('dashboard.hint.costOfSales') },
+      { label: this.translate.instant('dashboard.grossProfit'), value: k.grossProfit, link: '/income-statement', hint: this.translate.instant('dashboard.hint.grossProfit') },
+      { label: this.translate.instant('dashboard.netProfit'), value: k.netProfit, link: '/income-statement', hint: this.translate.instant('dashboard.hint.netProfit') },
+      { label: this.translate.instant('dashboard.receivables'), value: k.receivables, link: '/ar-aging', hint: this.translate.instant('dashboard.hint.receivables') },
+      { label: this.translate.instant('dashboard.payables'), value: k.payables, link: '/ap-aging', hint: this.translate.instant('dashboard.hint.payables') },
+      { label: this.translate.instant('dashboard.cash'), value: k.cash, link: '/cash-forecast', hint: this.translate.instant('dashboard.hint.cash') },
     ];
   });
 
   protected readonly charts = computed<TrendChart[]>(() => {
+    this.translate.currentLang();
     const d = this.dashboard();
 
     if (!d) {
@@ -335,15 +340,16 @@ export class FinancialDashboardPage {
       d.trend.some((p) => pick(p) === null) ? null : d.trend.map((p) => ({ label: p.month.slice(0, 7), value: pick(p) ?? 0 }));
 
     return [
-      { label: 'Revenue', color: '#2563eb', type: 'bar', data: series((p) => p.revenue) },
-      { label: 'Expenses', color: '#dc2626', type: 'bar', data: series((p) => p.expenses) },
-      { label: 'Gross Profit', color: '#16a34a', type: 'line', data: series((p) => p.grossProfit) },
-      { label: 'Net Profit', color: '#0d9488', type: 'line', data: series((p) => p.netProfit) },
-      { label: 'Net Cash Flow', color: '#7c3aed', type: 'bar', data: series((p) => p.netCashFlow) },
+      { label: this.translate.instant('dashboard.revenue'), color: '#2563eb', type: 'bar', data: series((p) => p.revenue) },
+      { label: this.translate.instant('dashboard.expenses'), color: '#dc2626', type: 'bar', data: series((p) => p.expenses) },
+      { label: this.translate.instant('dashboard.grossProfit'), color: '#16a34a', type: 'line', data: series((p) => p.grossProfit) },
+      { label: this.translate.instant('dashboard.netProfit'), color: '#0d9488', type: 'line', data: series((p) => p.netProfit) },
+      { label: this.translate.instant('dashboard.netCashFlow'), color: '#7c3aed', type: 'bar', data: series((p) => p.netCashFlow) },
     ];
   });
 
   protected readonly ratios = computed(() => {
+    this.translate.currentLang();
     const h = this.dashboard()?.health;
 
     if (!h) {
@@ -351,44 +357,47 @@ export class FinancialDashboardPage {
     }
 
     return [
-      { label: 'Current ratio', value: h.currentRatio, unit: '', link: '/balance-sheet' },
-      { label: 'Quick ratio', value: h.quickRatio, unit: '', link: '/balance-sheet' },
-      { label: 'Working capital', value: h.workingCapital, unit: '', link: '/balance-sheet' },
-      { label: 'Gross margin', value: h.grossMarginPercent, unit: '%', link: '/income-statement' },
-      { label: 'Net margin', value: h.netMarginPercent, unit: '%', link: '/income-statement' },
-      { label: 'Days sales outstanding', value: h.daysSalesOutstanding, unit: ' d', link: '/ar-aging' },
-      { label: 'Days payable outstanding', value: h.daysPayableOutstanding, unit: ' d', link: '/ap-aging' },
-      { label: 'Overdue receivables', value: h.overdueReceivablePercent, unit: '%', link: '/ar-aging' },
-      { label: 'Overdue payables', value: h.overduePayablePercent, unit: '%', link: '/ap-aging' },
+      { label: this.translate.instant('dashboard.currentRatio'), value: h.currentRatio, unit: '', link: '/balance-sheet' },
+      { label: this.translate.instant('dashboard.quickRatio'), value: h.quickRatio, unit: '', link: '/balance-sheet' },
+      { label: this.translate.instant('dashboard.workingCapital'), value: h.workingCapital, unit: '', link: '/balance-sheet' },
+      { label: this.translate.instant('dashboard.grossMargin'), value: h.grossMarginPercent, unit: '%', link: '/income-statement' },
+      { label: this.translate.instant('dashboard.netMargin'), value: h.netMarginPercent, unit: '%', link: '/income-statement' },
+      { label: this.translate.instant('dashboard.daysSalesOutstanding'), value: h.daysSalesOutstanding, unit: this.translate.instant('dashboard.daysUnit'), link: '/ar-aging' },
+      { label: this.translate.instant('dashboard.daysPayableOutstanding'), value: h.daysPayableOutstanding, unit: this.translate.instant('dashboard.daysUnit'), link: '/ap-aging' },
+      { label: this.translate.instant('dashboard.overdueReceivables'), value: h.overdueReceivablePercent, unit: '%', link: '/ar-aging' },
+      { label: this.translate.instant('dashboard.overduePayables'), value: h.overduePayablePercent, unit: '%', link: '/ap-aging' },
     ];
   });
 
   protected readonly agings = computed(() => {
+    this.translate.currentLang();
     const d = this.dashboard();
     return d
       ? [
-          { label: 'AR Aging', buckets: d.arAging, link: '/ar-aging' },
-          { label: 'AP Aging', buckets: d.apAging, link: '/ap-aging' },
+          { label: this.translate.instant('dashboard.arAging'), buckets: d.arAging, link: '/ar-aging' },
+          { label: this.translate.instant('dashboard.apAging'), buckets: d.apAging, link: '/ap-aging' },
         ]
       : [];
   });
 
   protected readonly parties = computed(() => {
+    this.translate.currentLang();
     const d = this.dashboard();
     return d
       ? [
-          { label: 'Top Customers', rows: d.topCustomers, link: '/sales-invoices', query: (row: DashboardParty) => ({ customerId: row.id }) },
-          { label: 'Top Suppliers', rows: d.topSuppliers, link: '/purchase-invoices', query: (row: DashboardParty) => ({ supplierId: row.id }) },
+          { label: this.translate.instant('dashboard.topCustomers'), rows: d.topCustomers, link: '/sales-invoices', query: (row: DashboardParty) => ({ customerId: row.id }) },
+          { label: this.translate.instant('dashboard.topSuppliers'), rows: d.topSuppliers, link: '/purchase-invoices', query: (row: DashboardParty) => ({ supplierId: row.id }) },
         ]
       : [];
   });
 
   protected readonly dimensionCuts = computed(() => {
+    this.translate.currentLang();
     const d = this.dashboard();
     return d
       ? [
-          { label: 'Revenue by Branch', rows: d.revenueByBranch },
-          { label: 'Revenue by Department', rows: d.revenueByDepartment },
+          { label: this.translate.instant('dashboard.revenueByBranch'), rows: d.revenueByBranch },
+          { label: this.translate.instant('dashboard.revenueByDepartment'), rows: d.revenueByDepartment },
         ]
       : [];
   });

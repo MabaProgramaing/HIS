@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService, localDateKey } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -33,6 +34,7 @@ function today(): string {
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -43,32 +45,32 @@ function today(): string {
       <div class="fiscal-page">
         <header class="fiscal-page__header">
           <div>
-            <h1>Fiscal Years & Periods</h1>
-            <p class="fiscal-page__subtitle">The accounting calendar a Journal Entry must post into. Closing/locking blocks new postings.</p>
+            <h1>{{ 'fiscalYears.title' | translate }}</h1>
+            <p class="fiscal-page__subtitle">{{ 'fiscalYears.subtitle' | translate }}</p>
           </div>
         </header>
 
         <div class="fiscal-page__grid">
-          <p-card header="New Fiscal Year">
+          <p-card [header]="'fiscalYears.newFiscalYear' | translate">
             <form [formGroup]="yearForm" (ngSubmit)="saveYear()" class="fiscal-page__form">
               <label class="fiscal-page__field">
-                Code <span class="fiscal-page__required" aria-hidden="true">*</span>
+                {{ 'common.code' | translate }} <span class="fiscal-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="code" placeholder="FY2026" />
               </label>
               <label class="fiscal-page__field">
-                Name <span class="fiscal-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" placeholder="Fiscal Year 2026" />
+                {{ 'common.name' | translate }} <span class="fiscal-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="name" [placeholder]="'fiscalYears.yearNamePlaceholder' | translate" />
               </label>
               <label class="fiscal-page__field">
-                Start Date <span class="fiscal-page__required" aria-hidden="true">*</span>
+                {{ 'fiscalYears.startDate' | translate }} <span class="fiscal-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="startDate" placeholder="YYYY-MM-DD" />
               </label>
               <label class="fiscal-page__field">
-                End Date <span class="fiscal-page__required" aria-hidden="true">*</span>
+                {{ 'fiscalYears.endDate' | translate }} <span class="fiscal-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="endDate" placeholder="YYYY-MM-DD" />
               </label>
               <div class="fiscal-page__form-actions">
-                <p-button type="submit" [loading]="creatingYear()" [disabled]="yearForm.invalid" label="Add Fiscal Year" />
+                <p-button type="submit" [loading]="creatingYear()" [disabled]="yearForm.invalid" [label]="'fiscalYears.addFiscalYear' | translate" />
               </div>
             </form>
           </p-card>
@@ -76,13 +78,13 @@ function today(): string {
           <p-card>
             <ng-template #header>
               <div class="fiscal-page__card-header">
-                <span class="fiscal-page__card-title">Fiscal Years</span>
+                <span class="fiscal-page__card-title">{{ 'fiscalYears.fiscalYears' | translate }}</span>
               </div>
             </ng-template>
 
             <label class="fiscal-page__field">
-              Retained Earnings Account (used when closing a fiscal year)
-              <p-select [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account..." [ngModel]="retainedEarningsAccountId()" (ngModelChange)="retainedEarningsAccountId.set($event)" [ngModelOptions]="{ standalone: true }">
+              {{ 'fiscalYears.retainedEarningsAccount' | translate }}
+              <p-select [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'fiscalYears.selectAccount' | translate" [ngModel]="retainedEarningsAccountId()" (ngModelChange)="retainedEarningsAccountId.set($event)" [ngModelOptions]="{ standalone: true }">
                 <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                 <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
               </p-select>
@@ -91,19 +93,19 @@ function today(): string {
             @if (fiscalYears().length === 0) {
               <div class="fiscal-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-calendar" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">No fiscal years yet</p>
-                <p class="billing-empty__subtitle">Add one using the form on the left.</p>
+                <p class="billing-empty__title">{{ 'fiscalYears.noYearsTitle' | translate }}</p>
+                <p class="billing-empty__subtitle">{{ 'fiscalYears.noYearsSubtitle' | translate }}</p>
               </div>
             } @else {
               <p-table [value]="fiscalYears()" selectionMode="single" [selection]="selectedYear()" dataKey="id" styleClass="billing-table" (onRowSelect)="onYearRowSelect($event.data)">
                 <ng-template #header>
                   <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Start</th>
-                    <th>End</th>
-                    <th>Status</th>
-                    <th class="fiscal-page__actions-col">Actions</th>
+                    <th>{{ 'common.code' | translate }}</th>
+                    <th>{{ 'common.name' | translate }}</th>
+                    <th>{{ 'fiscalYears.start' | translate }}</th>
+                    <th>{{ 'fiscalYears.end' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th class="fiscal-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-year>
@@ -112,14 +114,14 @@ function today(): string {
                     <td>{{ year.name }}</td>
                     <td>{{ year.startDate }}</td>
                     <td>{{ year.endDate }}</td>
-                    <td><p-tag [severity]="yearSeverity(year.status)" [value]="year.status" /></td>
+                    <td><p-tag [severity]="yearSeverity(year.status)" [value]="('fiscalYears.status.' + year.status) | translate" /></td>
                     <td class="fiscal-page__actions-col">
                       @if (year.status === 'Open') {
-                        <p-button severity="secondary" [text]="true" label="Close" (onClick)="closeYear(year)" />
+                        <p-button severity="secondary" [text]="true" [label]="'common.close' | translate" (onClick)="closeYear(year)" />
                       }
                       @if (year.status === 'Closed') {
-                        <p-button severity="secondary" [text]="true" label="Reopen" (onClick)="reopenYear(year)" />
-                        <p-button severity="secondary" [text]="true" label="Lock" (onClick)="lockYear(year)" />
+                        <p-button severity="secondary" [text]="true" [label]="'fiscalYears.reopen' | translate" (onClick)="reopenYear(year)" />
+                        <p-button severity="secondary" [text]="true" [label]="'fiscalYears.lock' | translate" (onClick)="lockYear(year)" />
                       }
                     </td>
                   </tr>
@@ -131,23 +133,23 @@ function today(): string {
 
         @if (selectedYear(); as year) {
           <div class="fiscal-page__grid">
-            <p-card header="New Fiscal Period">
-              <p class="fiscal-page__hint">Periods within {{ year.name }}.</p>
+            <p-card [header]="'fiscalYears.newFiscalPeriod' | translate">
+              <p class="fiscal-page__hint">{{ 'fiscalYears.periodsWithin' | translate: { name: year.name } }}</p>
               <form [formGroup]="periodForm" (ngSubmit)="savePeriod(year.id)" class="fiscal-page__form">
                 <label class="fiscal-page__field">
-                  Name <span class="fiscal-page__required" aria-hidden="true">*</span>
-                  <input pInputText formControlName="name" placeholder="January 2026" />
+                  {{ 'common.name' | translate }} <span class="fiscal-page__required" aria-hidden="true">*</span>
+                  <input pInputText formControlName="name" [placeholder]="'fiscalYears.periodNamePlaceholder' | translate" />
                 </label>
                 <label class="fiscal-page__field">
-                  Start Date <span class="fiscal-page__required" aria-hidden="true">*</span>
+                  {{ 'fiscalYears.startDate' | translate }} <span class="fiscal-page__required" aria-hidden="true">*</span>
                   <input pInputText formControlName="startDate" placeholder="YYYY-MM-DD" />
                 </label>
                 <label class="fiscal-page__field">
-                  End Date <span class="fiscal-page__required" aria-hidden="true">*</span>
+                  {{ 'fiscalYears.endDate' | translate }} <span class="fiscal-page__required" aria-hidden="true">*</span>
                   <input pInputText formControlName="endDate" placeholder="YYYY-MM-DD" />
                 </label>
                 <div class="fiscal-page__form-actions">
-                  <p-button type="submit" [loading]="creatingPeriod()" [disabled]="periodForm.invalid" label="Add Period" />
+                  <p-button type="submit" [loading]="creatingPeriod()" [disabled]="periodForm.invalid" [label]="'fiscalYears.addPeriod' | translate" />
                 </div>
               </form>
             </p-card>
@@ -155,15 +157,15 @@ function today(): string {
             <p-card>
               <ng-template #header>
                 <div class="fiscal-page__card-header">
-                  <span class="fiscal-page__card-title">Periods in {{ year.name }}</span>
+                  <span class="fiscal-page__card-title">{{ 'fiscalYears.periodsIn' | translate: { name: year.name } }}</span>
                 </div>
               </ng-template>
 
               @if (periods().length === 0) {
                 <div class="fiscal-page__empty">
                   <span class="billing-empty__icon"><i class="pi pi-calendar-clock" aria-hidden="true"></i></span>
-                  <p class="billing-empty__title">No periods yet</p>
-                  <p class="billing-empty__subtitle">Add one using the form on the left -- typically one per month.</p>
+                  <p class="billing-empty__title">{{ 'fiscalYears.noPeriodsTitle' | translate }}</p>
+                  <p class="billing-empty__subtitle">{{ 'fiscalYears.noPeriodsSubtitle' | translate }}</p>
                 </div>
               } @else {
                 <ul class="fiscal-page__list">
@@ -172,19 +174,19 @@ function today(): string {
                       <span class="fiscal-page__period-name">
                         <span>{{ period.name }}</span>
                         <span class="fiscal-page__dates">{{ period.startDate }} -- {{ period.endDate }}</span>
-                        <p-tag [severity]="periodSeverity(period.status)" [value]="period.status" />
+                        <p-tag [severity]="periodSeverity(period.status)" [value]="('fiscalYears.status.' + period.status) | translate" />
                       </span>
                       <span>
                         @if (period.status === 'Open') {
-                          <p-button severity="secondary" [text]="true" label="Soft Close" (onClick)="softClosePeriod(year.id, period)" />
-                          <p-button severity="secondary" [text]="true" label="Close" (onClick)="closePeriod(year.id, period)" />
+                          <p-button severity="secondary" [text]="true" [label]="'fiscalYears.softClose' | translate" (onClick)="softClosePeriod(year.id, period)" />
+                          <p-button severity="secondary" [text]="true" [label]="'common.close' | translate" (onClick)="closePeriod(year.id, period)" />
                         }
                         @if (period.status === 'SoftClosed') {
-                          <p-button severity="secondary" [text]="true" label="Close" (onClick)="closePeriod(year.id, period)" />
+                          <p-button severity="secondary" [text]="true" [label]="'common.close' | translate" (onClick)="closePeriod(year.id, period)" />
                         }
                         @if (period.status === 'Closed') {
-                          <p-button severity="secondary" [text]="true" label="Reopen" (onClick)="reopenPeriod(year.id, period)" />
-                          <p-button severity="secondary" [text]="true" label="Lock" (onClick)="lockPeriod(year.id, period)" />
+                          <p-button severity="secondary" [text]="true" [label]="'fiscalYears.reopen' | translate" (onClick)="reopenPeriod(year.id, period)" />
+                          <p-button severity="secondary" [text]="true" [label]="'fiscalYears.lock' | translate" (onClick)="lockPeriod(year.id, period)" />
                         }
                       </span>
                     </li>
@@ -205,6 +207,7 @@ export class FiscalYearListPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly periods = signal<FiscalPeriod[]>([]);
@@ -269,13 +272,13 @@ export class FiscalYearListPage {
       .create({ code: value.code, name: value.name, startDate: value.startDate, endDate: value.endDate }, crypto.randomUUID())
       .subscribe({
         next: () => {
-          this.toastService.success('Fiscal year created.');
+          this.toastService.success(this.translate.instant('fiscalYears.yearCreated'));
           this.yearForm.reset();
           this.creatingYear.set(false);
           this.loadYears();
         },
         error: () => {
-          this.toastService.error('Failed to create fiscal year.');
+          this.toastService.error(this.translate.instant('fiscalYears.yearCreateFailed'));
           this.creatingYear.set(false);
         },
       });
@@ -293,13 +296,13 @@ export class FiscalYearListPage {
       .createPeriod(fiscalYearId, { name: value.name, startDate: value.startDate, endDate: value.endDate }, crypto.randomUUID())
       .subscribe({
         next: () => {
-          this.toastService.success('Fiscal period created.');
+          this.toastService.success(this.translate.instant('fiscalYears.periodCreated'));
           this.periodForm.reset();
           this.creatingPeriod.set(false);
           this.loadPeriods(fiscalYearId);
         },
         error: () => {
-          this.toastService.error('Failed to create fiscal period.');
+          this.toastService.error(this.translate.instant('fiscalYears.periodCreateFailed'));
           this.creatingPeriod.set(false);
         },
       });
@@ -309,14 +312,14 @@ export class FiscalYearListPage {
     const retainedEarningsAccountId = this.retainedEarningsAccountId();
 
     if (!retainedEarningsAccountId) {
-      this.toastService.error('Select a Retained Earnings account first.');
+      this.toastService.error(this.translate.instant('fiscalYears.selectRetainedEarningsFirst'));
       return;
     }
 
     const confirmed = await this.confirmDialogService.confirm({
-      title: 'Close fiscal year',
-      message: `Close "${year.name}"? If it has any Revenue or Expense activity, this posts a real Closing Journal Entry transferring the year's Net Income to the Retained Earnings account above.`,
-      confirmLabel: 'Close Fiscal Year',
+      title: this.translate.instant('fiscalYears.closeYearTitle'),
+      message: this.translate.instant('fiscalYears.closeYearMessage', { name: year.name }),
+      confirmLabel: this.translate.instant('fiscalYears.closeYearConfirm'),
       variant: 'danger',
     });
 
@@ -326,28 +329,28 @@ export class FiscalYearListPage {
 
     this.fiscalYearService.close(year.id, { retainedEarningsAccountId, closingEntryDate: today() }).subscribe({
       next: () => {
-        this.toastService.success('Fiscal year closed.');
+        this.toastService.success(this.translate.instant('fiscalYears.yearClosed'));
         this.loadYears();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to close fiscal year.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('fiscalYears.yearCloseFailed')),
     });
   }
 
   protected lockYear(year: FiscalYear): void {
     this.fiscalYearService.lock(year.id).subscribe({
       next: () => {
-        this.toastService.success('Fiscal year locked.');
+        this.toastService.success(this.translate.instant('fiscalYears.yearLocked'));
         this.loadYears();
       },
-      error: () => this.toastService.error('Failed to lock fiscal year.'),
+      error: () => this.toastService.error(this.translate.instant('fiscalYears.yearLockFailed')),
     });
   }
 
   protected async reopenYear(year: FiscalYear): Promise<void> {
     const confirmed = await this.confirmDialogService.confirm({
-      title: 'Reopen fiscal year',
-      message: `Reopen "${year.name}"? This is a high-privilege action and will be recorded in the audit trail.`,
-      confirmLabel: 'Reopen',
+      title: this.translate.instant('fiscalYears.reopenYearTitle'),
+      message: this.translate.instant('fiscalYears.reopenMessage', { name: year.name }),
+      confirmLabel: this.translate.instant('fiscalYears.reopen'),
       variant: 'danger',
     });
 
@@ -357,48 +360,48 @@ export class FiscalYearListPage {
 
     this.fiscalYearService.reopen(year.id).subscribe({
       next: () => {
-        this.toastService.success('Fiscal year reopened.');
+        this.toastService.success(this.translate.instant('fiscalYears.yearReopened'));
         this.loadYears();
       },
-      error: () => this.toastService.error('Failed to reopen fiscal year.'),
+      error: () => this.toastService.error(this.translate.instant('fiscalYears.yearReopenFailed')),
     });
   }
 
   protected softClosePeriod(fiscalYearId: string, period: FiscalPeriod): void {
     this.fiscalYearService.softClosePeriod(fiscalYearId, period.id).subscribe({
       next: () => {
-        this.toastService.success('Fiscal period soft-closed.');
+        this.toastService.success(this.translate.instant('fiscalYears.periodSoftClosed'));
         this.loadPeriods(fiscalYearId);
       },
-      error: () => this.toastService.error('Failed to soft-close fiscal period.'),
+      error: () => this.toastService.error(this.translate.instant('fiscalYears.periodSoftCloseFailed')),
     });
   }
 
   protected closePeriod(fiscalYearId: string, period: FiscalPeriod): void {
     this.fiscalYearService.closePeriod(fiscalYearId, period.id).subscribe({
       next: () => {
-        this.toastService.success('Fiscal period closed.');
+        this.toastService.success(this.translate.instant('fiscalYears.periodClosed'));
         this.loadPeriods(fiscalYearId);
       },
-      error: () => this.toastService.error('Failed to close fiscal period.'),
+      error: () => this.toastService.error(this.translate.instant('fiscalYears.periodCloseFailed')),
     });
   }
 
   protected lockPeriod(fiscalYearId: string, period: FiscalPeriod): void {
     this.fiscalYearService.lockPeriod(fiscalYearId, period.id).subscribe({
       next: () => {
-        this.toastService.success('Fiscal period locked.');
+        this.toastService.success(this.translate.instant('fiscalYears.periodLocked'));
         this.loadPeriods(fiscalYearId);
       },
-      error: () => this.toastService.error('Failed to lock fiscal period.'),
+      error: () => this.toastService.error(this.translate.instant('fiscalYears.periodLockFailed')),
     });
   }
 
   protected async reopenPeriod(fiscalYearId: string, period: FiscalPeriod): Promise<void> {
     const confirmed = await this.confirmDialogService.confirm({
-      title: 'Reopen fiscal period',
-      message: `Reopen "${period.name}"? This is a high-privilege action and will be recorded in the audit trail.`,
-      confirmLabel: 'Reopen',
+      title: this.translate.instant('fiscalYears.reopenPeriodTitle'),
+      message: this.translate.instant('fiscalYears.reopenMessage', { name: period.name }),
+      confirmLabel: this.translate.instant('fiscalYears.reopen'),
       variant: 'danger',
     });
 
@@ -408,10 +411,10 @@ export class FiscalYearListPage {
 
     this.fiscalYearService.reopenPeriod(fiscalYearId, period.id).subscribe({
       next: () => {
-        this.toastService.success('Fiscal period reopened.');
+        this.toastService.success(this.translate.instant('fiscalYears.periodReopened'));
         this.loadPeriods(fiscalYearId);
       },
-      error: () => this.toastService.error('Failed to reopen fiscal period.'),
+      error: () => this.toastService.error(this.translate.instant('fiscalYears.periodReopenFailed')),
     });
   }
 

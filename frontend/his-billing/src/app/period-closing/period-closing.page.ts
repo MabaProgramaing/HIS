@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -28,6 +29,7 @@ import { PeriodClosingService } from './period-closing.service';
     InputTextModule,
     SelectModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -38,23 +40,21 @@ import { PeriodClosingService } from './period-closing.service';
       <div class="closing-page">
         <header class="closing-page__header">
           <div>
-            <h1>Period-End Closing Checklist</h1>
+            <h1>{{ 'periodClosing.title' | translate }}</h1>
             <p class="closing-page__subtitle">
-              The fixed month-end close procedure (spec §116). Each task is a pointer to its own screen -- checking
-              a task off here only records that a person went and did it, it doesn't do the work itself.
-              Period Close can only be checked once every other task is.
+              {{ 'periodClosing.subtitle' | translate }}
             </p>
           </div>
         </header>
 
         <p-card>
           <label class="closing-page__period-field">
-            Fiscal Period
+            {{ 'periodClosing.fiscalPeriod' | translate }}
             <p-select
               [options]="fiscalPeriods()"
               optionLabel="name"
               optionValue="id"
-              placeholder="Select period..."
+              [placeholder]="'periodClosing.selectPeriod' | translate"
               [ngModel]="selectedPeriodId()"
               (ngModelChange)="onPeriodChange($event)"
             />
@@ -66,13 +66,13 @@ import { PeriodClosingService } from './period-closing.service';
             <p-card>
               <div class="closing-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-list-check" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">No checklist yet for this period</p>
-                <p class="billing-empty__subtitle">Create one to start tracking this period's own close.</p>
-                <p-button [loading]="creating()" (onClick)="createChecklist()" label="Create Checklist" />
+                <p class="billing-empty__title">{{ 'periodClosing.emptyTitle' | translate }}</p>
+                <p class="billing-empty__subtitle">{{ 'periodClosing.emptySubtitle' | translate }}</p>
+                <p-button [loading]="creating()" (onClick)="createChecklist()" [label]="'periodClosing.createChecklist' | translate" />
               </div>
             </p-card>
           } @else if (checklist(); as list) {
-            <p-card [header]="list.isFullyComplete ? 'Checklist -- Fully Complete' : 'Checklist'">
+            <p-card [header]="(list.isFullyComplete ? 'periodClosing.checklistComplete' : 'periodClosing.checklist') | translate">
               <ul class="closing-page__list">
                 @for (item of list.items; track item.id) {
                   <li class="closing-page__item" [class.closing-page__item--done]="item.isCompleted">
@@ -84,24 +84,24 @@ import { PeriodClosingService } from './period-closing.service';
                         (onChange)="complete(list, item)"
                       />
                       <span class="closing-page__item-label">
-                        {{ taskLabel(item.taskType) }}
+                        {{ ('periodClosing.task.' + item.taskType) | translate }}
                         @if (taskLink(item.taskType); as link) {
-                          <a [routerLink]="link" class="closing-page__item-link">open <i class="pi pi-external-link" aria-hidden="true"></i></a>
+                          <a [routerLink]="link" class="closing-page__item-link">{{ 'periodClosing.open' | translate }} <i class="pi pi-external-link" aria-hidden="true"></i></a>
                         }
                       </span>
                       @if (item.isCompleted) {
-                        <p-tag severity="success" [value]="'Done by ' + (item.completedBy ?? 'unknown')" />
-                        <p-button severity="secondary" [text]="true" label="Reopen" (onClick)="reopen(list, item)" />
+                        <p-tag severity="success" [value]="'periodClosing.doneBy' | translate: { name: item.completedBy ?? ('periodClosing.unknownUser' | translate) }" />
+                        <p-button severity="secondary" [text]="true" [label]="'periodClosing.reopen' | translate" (onClick)="reopen(list, item)" />
                       } @else if (completingTask() === item.taskType) {
                         <input
                           pInputText
                           class="closing-page__notes-input"
-                          placeholder="Notes (optional)"
+                          [placeholder]="'periodClosing.notesOptional' | translate"
                           [(ngModel)]="pendingNotes"
                           (keydown.enter)="confirmComplete(list, item)"
                         />
-                        <p-button [loading]="saving()" label="Confirm" (onClick)="confirmComplete(list, item)" />
-                        <p-button severity="secondary" [text]="true" label="Cancel" (onClick)="cancelComplete()" />
+                        <p-button [loading]="saving()" [label]="'common.confirm' | translate" (onClick)="confirmComplete(list, item)" />
+                        <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancelComplete()" />
                       }
                     </div>
                     @if (item.isCompleted && item.notes) {
@@ -122,6 +122,7 @@ export class PeriodClosingPage {
   private readonly periodClosingService = inject(PeriodClosingService);
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
 
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
@@ -148,7 +149,7 @@ export class PeriodClosingPage {
   }
 
   protected taskLabel(taskType: PeriodClosingTaskType): string {
-    return TASK_INFO[taskType].label;
+    return this.translate.instant(`periodClosing.task.${taskType}`);
   }
 
   protected taskLink(taskType: PeriodClosingTaskType): string | null {
@@ -178,12 +179,12 @@ export class PeriodClosingPage {
 
     this.periodClosingService.create(fiscalPeriodId, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Checklist created.');
+        this.toastService.success(this.translate.instant('periodClosing.created'));
         this.creating.set(false);
         this.loadChecklist(fiscalPeriodId);
       },
       error: (err) => {
-        this.toastService.error(err?.error?.detail ?? 'Failed to create checklist.');
+        this.toastService.error(err?.error?.detail ?? this.translate.instant('periodClosing.createFailed'));
         this.creating.set(false);
       },
     });
@@ -204,13 +205,13 @@ export class PeriodClosingPage {
 
     this.periodClosingService.completeItem(list.id, item.taskType, this.pendingNotes.trim() || null).subscribe({
       next: () => {
-        this.toastService.success(`${this.taskLabel(item.taskType)} checked off.`);
+        this.toastService.success(this.translate.instant('periodClosing.checkedOff', { task: this.taskLabel(item.taskType) }));
         this.saving.set(false);
         this.cancelComplete();
         this.loadChecklist(list.fiscalPeriodId);
       },
       error: (err) => {
-        this.toastService.error(err?.error?.detail ?? 'Failed to check off this task.');
+        this.toastService.error(err?.error?.detail ?? this.translate.instant('periodClosing.checkOffFailed'));
         this.saving.set(false);
       },
     });
@@ -219,10 +220,10 @@ export class PeriodClosingPage {
   protected reopen(list: PeriodClosingChecklist, item: { taskType: PeriodClosingTaskType }): void {
     this.periodClosingService.reopenItem(list.id, item.taskType).subscribe({
       next: () => {
-        this.toastService.success(`${this.taskLabel(item.taskType)} reopened.`);
+        this.toastService.success(this.translate.instant('periodClosing.reopened', { task: this.taskLabel(item.taskType) }));
         this.loadChecklist(list.fiscalPeriodId);
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to reopen this task.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('periodClosing.reopenFailed')),
     });
   }
 

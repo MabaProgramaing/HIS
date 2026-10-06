@@ -2,6 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService, localDateKey } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -36,10 +37,6 @@ function balanceOf(invoice: PurchaseInvoice): number {
   return invoice.amount - invoice.amountPaid;
 }
 
-function invoicePlural(count: number): string {
-  return count === 1 ? 'the invoice' : `all ${count} invoices`;
-}
-
 interface AllocationRow {
   invoice: PurchaseInvoice;
   selected: boolean;
@@ -62,6 +59,7 @@ interface AllocationRow {
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -72,40 +70,40 @@ interface AllocationRow {
       <div class="spay-page">
         <header class="spay-page__header">
           <div>
-            <h1>Supplier Payments</h1>
-            <p class="spay-page__subtitle">Pick a supplier, then check off one or more of their Posted/PartiallyPaid invoices to settle in a single payment. Each allocation's amount defaults to that invoice's remaining balance but can be reduced for a partial payment. Recording posts one Journal Entry (Dr Payable per invoice, Cr Cash) immediately -- there is no separate draft/post step.</p>
+            <h1>{{ 'supplierPayments.title' | translate }}</h1>
+            <p class="spay-page__subtitle">{{ 'supplierPayments.subtitle' | translate }}</p>
           </div>
         </header>
 
-        <p-card header="Record Payment">
+        <p-card [header]="'supplierPayments.recordPayment' | translate">
           <form [formGroup]="form" (ngSubmit)="save()" class="spay-page__form">
             <div class="spay-page__row">
               <label class="spay-page__field">
-                Supplier <span class="spay-page__required" aria-hidden="true">*</span>
-                <p-select [options]="suppliers()" optionLabel="code" optionValue="id" placeholder="Select supplier..." [ngModel]="selectedSupplierId()" (ngModelChange)="onSupplierChange($event)" [ngModelOptions]="{ standalone: true }" />
+                {{ 'common.supplier' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
+                <p-select [options]="suppliers()" optionLabel="code" optionValue="id" [placeholder]="'supplierPayments.selectSupplier' | translate" [ngModel]="selectedSupplierId()" (ngModelChange)="onSupplierChange($event)" [ngModelOptions]="{ standalone: true }" />
               </label>
               <label class="spay-page__field">
-                Fiscal Year <span class="spay-page__required" aria-hidden="true">*</span>
-                <p-select [options]="fiscalYears()" optionLabel="name" optionValue="id" placeholder="Select fiscal year..." [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
+                {{ 'supplierPayments.fiscalYear' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
+                <p-select [options]="fiscalYears()" optionLabel="name" optionValue="id" [placeholder]="'supplierPayments.selectFiscalYear' | translate" [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
               </label>
               <label class="spay-page__field">
-                Fiscal Period <span class="spay-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
+                {{ 'supplierPayments.fiscalPeriod' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'supplierPayments.selectPeriod' | translate" />
               </label>
             </div>
 
             @if (selectedSupplierId() !== null) {
               @if (allocationRows().length === 0) {
-                <p class="spay-page__no-invoices">This supplier has no Posted/PartiallyPaid invoices to pay.</p>
+                <p class="spay-page__no-invoices">{{ 'supplierPayments.noInvoices' | translate }}</p>
               } @else {
                 <table class="spay-page__allocations">
                   <thead>
                     <tr>
                       <th></th>
-                      <th>Invoice</th>
-                      <th>Currency</th>
-                      <th>Balance</th>
-                      <th>Amount to Apply</th>
+                      <th>{{ 'supplierPayments.invoice' | translate }}</th>
+                      <th>{{ 'common.currency' | translate }}</th>
+                      <th>{{ 'common.balance' | translate }}</th>
+                      <th>{{ 'supplierPayments.amountToApply' | translate }}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -127,12 +125,12 @@ interface AllocationRow {
 
             <div class="spay-page__row">
               <label class="spay-page__field">
-                Payment Date <span class="spay-page__required" aria-hidden="true">*</span>
+                {{ 'supplierPayments.paymentDate' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="paymentDate" placeholder="YYYY-MM-DD" />
               </label>
               <label class="spay-page__field">
-                Cash / Bank Account <span class="spay-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="cashAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                {{ 'supplierPayments.cashBankAccount' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="cashAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'supplierPayments.selectAccount' | translate">
                   <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                 </p-select>
@@ -140,150 +138,150 @@ interface AllocationRow {
             </div>
             @if (foreignCurrency(); as currency) {
               <label class="spay-page__field">
-                Exchange Rate ({{ currency }} to {{ baseCurrencyCode() }})
-                <input pInputText type="number" min="0" step="any" formControlName="exchangeRate" placeholder="(recorded rate on the payment date)" />
-                <span class="spay-page__hint">Each invoice is cleared at the rate it was booked at; the difference against this rate posts as realized exchange gain or loss.</span>
+                {{ 'supplierPayments.exchangeRateLabel' | translate: { from: currency, to: baseCurrencyCode() } }}
+                <input pInputText type="number" min="0" step="any" formControlName="exchangeRate" [placeholder]="'supplierPayments.recordedRatePlaceholder' | translate" />
+                <span class="spay-page__hint">{{ 'supplierPayments.exchangeRateHint' | translate }}</span>
               </label>
             }
             <label class="spay-page__field">
-              Reference (bank/wire ref. or cheque no.)
+              {{ 'supplierPayments.referenceLabel' | translate }}
               <input pInputText formControlName="paymentReference" maxlength="64" />
-              <span class="spay-page__hint">The same reference cannot be recorded twice for this supplier.</span>
+              <span class="spay-page__hint">{{ 'supplierPayments.referenceHint' | translate }}</span>
             </label>
             @if (branches().length > 0) {
               <label class="spay-page__field">
-                Branch
-                <p-select formControlName="branchId" [options]="branches()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="(no branch)" />
+                {{ 'common.branch' | translate }}
+                <p-select formControlName="branchId" [options]="branches()" optionLabel="code" optionValue="id" [showClear]="true" [placeholder]="'supplierPayments.noBranch' | translate" />
               </label>
             }
             <label class="spay-page__field">
-              Description
+              {{ 'common.description' | translate }}
               <input pInputText formControlName="description" />
             </label>
             <div class="spay-page__form-actions">
-              <span class="spay-page__total">Total: {{ selectedTotal() | number: '1.2-2' }}</span>
-              <p-button type="submit" [loading]="recording()" [disabled]="form.invalid || selectedTotal() === 0" label="Record Payment" />
+              <span class="spay-page__total">{{ 'supplierPayments.totalLabel' | translate: { total: (selectedTotal() | number: '1.2-2') } }}</span>
+              <p-button type="submit" [loading]="recording()" [disabled]="form.invalid || selectedTotal() === 0" [label]="'supplierPayments.recordPayment' | translate" />
             </div>
           </form>
         </p-card>
 
         @if (selectedSupplierId() !== null) {
-          <p-card header="Record an Advance (On Account)">
-            <p class="spay-page__subtitle">A deposit or prepayment to this supplier with no invoice to apply it to yet -- posts Dr the account below, Cr Cash. Uses the supplier/period/cash account selected above. Its remaining credit can later be applied to an invoice or refunded back as cash, below.</p>
+          <p-card [header]="'supplierPayments.recordAdvanceTitle' | translate">
+            <p class="spay-page__subtitle">{{ 'supplierPayments.advanceHint' | translate }}</p>
             <form [formGroup]="advanceForm" (ngSubmit)="saveAdvance()" class="spay-page__form">
               <div class="spay-page__row">
                 @if (activeCompanies().length > 0) {
                   <label class="spay-page__field">
-                    Company
-                    <p-select formControlName="companyId" [options]="activeCompanies()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="(no company)" />
+                    {{ 'supplierPayments.company' | translate }}
+                    <p-select formControlName="companyId" [options]="activeCompanies()" optionLabel="code" optionValue="id" [showClear]="true" [placeholder]="'supplierPayments.noCompany' | translate" />
                   </label>
                 }
                 <label class="spay-page__field">
-                  Advance / On-Account Account <span class="spay-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="advanceAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                  {{ 'supplierPayments.advanceAccount' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
+                  <p-select formControlName="advanceAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'supplierPayments.selectAccount' | translate">
                     <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                     <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                   </p-select>
                 </label>
                 <label class="spay-page__field">
-                  Amount <span class="spay-page__required" aria-hidden="true">*</span>
+                  {{ 'common.amount' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
                   <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
                 </label>
               </div>
               <label class="spay-page__field">
-                Reference (bank/wire ref. or cheque no.)
+                {{ 'supplierPayments.referenceLabel' | translate }}
                 <input pInputText formControlName="paymentReference" maxlength="64" />
               </label>
               <label class="spay-page__field">
-                Description
+                {{ 'common.description' | translate }}
                 <input pInputText formControlName="description" />
               </label>
               <div class="spay-page__form-actions">
                 <span></span>
-                <p-button type="submit" [loading]="recordingAdvance()" [disabled]="advanceForm.invalid || form.get('fiscalPeriodId')!.invalid || form.get('cashAccountId')!.invalid" label="Record Advance" severity="secondary" />
+                <p-button type="submit" [loading]="recordingAdvance()" [disabled]="advanceForm.invalid || form.get('fiscalPeriodId')!.invalid || form.get('cashAccountId')!.invalid" [label]="'supplierPayments.recordAdvance' | translate" severity="secondary" />
               </div>
             </form>
           </p-card>
         }
 
         @if (creditPayments().length > 0) {
-          <p-card header="Apply Existing Credit">
-            <p class="spay-page__subtitle">Draw down this supplier's remaining "on account" credit against one of their invoices below. Posts its own Journal Entry (Dr the invoice's payable account, Cr the advance's account) -- the advance's own original entry is untouched.</p>
+          <p-card [header]="'supplierPayments.applyCreditTitle' | translate">
+            <p class="spay-page__subtitle">{{ 'supplierPayments.applyCreditHint' | translate }}</p>
             <form [formGroup]="creditForm" (ngSubmit)="saveCredit()" class="spay-page__form">
               <div class="spay-page__row">
                 <label class="spay-page__field">
-                  Source Advance <span class="spay-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="sourcePaymentId" [options]="creditPayments()" optionLabel="number" optionValue="id" placeholder="Select advance...">
+                  {{ 'supplierPayments.sourceAdvance' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
+                  <p-select formControlName="sourcePaymentId" [options]="creditPayments()" optionLabel="number" optionValue="id" [placeholder]="'supplierPayments.selectAdvance' | translate">
                     <ng-template #selectedItem let-selected>{{ creditPaymentLabel(selected) }}</ng-template>
                     <ng-template #item let-option>{{ creditPaymentLabel(option) }}</ng-template>
                   </p-select>
                 </label>
                 <label class="spay-page__field">
-                  Invoice <span class="spay-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="purchaseInvoiceId" [options]="eligibleInvoices()" optionLabel="number" optionValue="id" placeholder="Select invoice..." />
+                  {{ 'supplierPayments.invoice' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
+                  <p-select formControlName="purchaseInvoiceId" [options]="eligibleInvoices()" optionLabel="number" optionValue="id" [placeholder]="'supplierPayments.selectInvoice' | translate" />
                 </label>
                 <label class="spay-page__field">
-                  Amount <span class="spay-page__required" aria-hidden="true">*</span>
+                  {{ 'common.amount' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
                   <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
                 </label>
               </div>
               <div class="spay-page__form-actions">
                 <span></span>
-                <p-button type="submit" [loading]="applyingCredit()" [disabled]="creditForm.invalid" label="Apply Credit" severity="secondary" />
+                <p-button type="submit" [loading]="applyingCredit()" [disabled]="creditForm.invalid" [label]="'supplierPayments.applyCredit' | translate" severity="secondary" />
               </div>
             </form>
           </p-card>
 
-          <p-card header="Refund Credit">
-            <p class="spay-page__subtitle">Pay this supplier's remaining "on account" credit back out as cash instead of ever applying it to an invoice. Posts its own Journal Entry (Dr the cash account below, Cr the advance's account) -- the advance's own original entry is untouched.</p>
+          <p-card [header]="'supplierPayments.refundCredit' | translate">
+            <p class="spay-page__subtitle">{{ 'supplierPayments.refundCreditHint' | translate }}</p>
             <form [formGroup]="refundForm" (ngSubmit)="saveRefund()" class="spay-page__form">
               <div class="spay-page__row">
                 <label class="spay-page__field">
-                  Source Advance <span class="spay-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="sourcePaymentId" [options]="creditPayments()" optionLabel="number" optionValue="id" placeholder="Select advance...">
+                  {{ 'supplierPayments.sourceAdvance' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
+                  <p-select formControlName="sourcePaymentId" [options]="creditPayments()" optionLabel="number" optionValue="id" [placeholder]="'supplierPayments.selectAdvance' | translate">
                     <ng-template #selectedItem let-selected>{{ creditPaymentLabel(selected) }}</ng-template>
                     <ng-template #item let-option>{{ creditPaymentLabel(option) }}</ng-template>
                   </p-select>
                 </label>
                 <label class="spay-page__field">
-                  Cash / Bank Account <span class="spay-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="cashAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                  {{ 'supplierPayments.cashBankAccount' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
+                  <p-select formControlName="cashAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'supplierPayments.selectAccount' | translate">
                     <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                     <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                   </p-select>
                 </label>
                 <label class="spay-page__field">
-                  Amount <span class="spay-page__required" aria-hidden="true">*</span>
+                  {{ 'common.amount' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
                   <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
                 </label>
               </div>
               <div class="spay-page__form-actions">
                 <span></span>
-                <p-button type="submit" [loading]="refundingCredit()" [disabled]="refundForm.invalid" label="Refund Credit" severity="secondary" />
+                <p-button type="submit" [loading]="refundingCredit()" [disabled]="refundForm.invalid" [label]="'supplierPayments.refundCredit' | translate" severity="secondary" />
               </div>
             </form>
           </p-card>
         }
 
-        <p-card header="Payments">
+        <p-card [header]="'supplierPayments.payments' | translate">
           @if (payments().length === 0) {
             <div class="spay-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-wallet" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">No payments recorded yet</p>
-              <p class="billing-empty__subtitle">Record one using the form above.</p>
+              <p class="billing-empty__title">{{ 'supplierPayments.empty' | translate }}</p>
+              <p class="billing-empty__subtitle">{{ 'supplierPayments.emptyHint' | translate }}</p>
             </div>
           } @else {
             <p-table [value]="payments()" dataKey="id" styleClass="billing-table">
               <ng-template #header>
                 <tr>
-                  <th>Number</th>
-                  <th>Reference</th>
-                  <th>Supplier</th>
-                  <th>Company</th>
-                  <th>Invoices</th>
-                  <th>Date</th>
-                  <th>Amount</th>
-                  <th>Status</th>
+                  <th>{{ 'supplierPayments.number' | translate }}</th>
+                  <th>{{ 'common.reference' | translate }}</th>
+                  <th>{{ 'common.supplier' | translate }}</th>
+                  <th>{{ 'supplierPayments.company' | translate }}</th>
+                  <th>{{ 'supplierPayments.invoices' | translate }}</th>
+                  <th>{{ 'common.date' | translate }}</th>
+                  <th>{{ 'common.amount' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
                   <th></th>
                 </tr>
               </ng-template>
@@ -293,21 +291,21 @@ interface AllocationRow {
                   <td>{{ payment.paymentReference ?? '—' }}</td>
                   <td>{{ payment.supplierCode }} -- {{ payment.supplierName }}</td>
                   <td>{{ companyCode(payment.companyId) }}</td>
-                  <td>{{ invoiceListLabel(payment) || (payment.unappliedAmount > 0 ? 'On account' : '') }}</td>
+                  <td>{{ invoiceListLabel(payment) || (payment.unappliedAmount > 0 ? ('supplierPayments.onAccount' | translate) : '') }}</td>
                   <td>{{ payment.paymentDate }}</td>
                   <td>
                     {{ payment.amount | number: '1.2-2' }} {{ payment.currencyCode ?? baseCurrencyCode() }}
                     @if (payment.realizedExchangeDifference !== 0) {
-                      <span class="spay-page__on-account">(FX {{ payment.realizedExchangeDifference > 0 ? 'gain' : 'loss' }} {{ (payment.realizedExchangeDifference < 0 ? -payment.realizedExchangeDifference : payment.realizedExchangeDifference) | number: '1.2-2' }} {{ baseCurrencyCode() }})</span>
+                      <span class="spay-page__on-account">{{ (payment.realizedExchangeDifference > 0 ? 'supplierPayments.fxGain' : 'supplierPayments.fxLoss') | translate: { amount: ((payment.realizedExchangeDifference < 0 ? -payment.realizedExchangeDifference : payment.realizedExchangeDifference) | number: '1.2-2'), currency: baseCurrencyCode() } }}</span>
                     }
                     @if (payment.unappliedAmount > 0) {
-                      <span class="spay-page__on-account">({{ payment.unappliedAmount | number: '1.2-2' }} on account)</span>
+                      <span class="spay-page__on-account">{{ 'supplierPayments.onAccountAmount' | translate: { amount: (payment.unappliedAmount | number: '1.2-2') } }}</span>
                     }
                   </td>
-                  <td><p-tag [severity]="statusSeverity(payment.status)" [value]="payment.status" /></td>
+                  <td><p-tag [severity]="statusSeverity(payment.status)" [value]="('supplierPayments.status.' + payment.status) | translate" /></td>
                   <td>
                     @if (payment.status === 'Posted') {
-                      <p-button severity="danger" [text]="true" label="Cancel" (onClick)="cancel(payment)" />
+                      <p-button severity="danger" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancel(payment)" />
                     }
                   </td>
                 </tr>
@@ -331,6 +329,7 @@ export class SupplierPaymentListPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly payments = signal<SupplierPayment[]>([]);
   protected readonly suppliers = signal<Supplier[]>([]);
@@ -424,7 +423,7 @@ export class SupplierPaymentListPage {
   }
 
   protected creditPaymentLabel(payment: SupplierPayment | undefined): string {
-    return payment ? `${payment.number} (${payment.remainingCredit.toFixed(2)} remaining)` : '';
+    return payment ? this.translate.instant('supplierPayments.creditRemaining', { number: payment.number, amount: payment.remainingCredit.toFixed(2) }) : '';
   }
 
   protected statusSeverity(status: SupplierPayment['status']): 'success' | 'danger' {
@@ -433,9 +432,12 @@ export class SupplierPaymentListPage {
 
   protected async cancel(payment: SupplierPayment): Promise<void> {
     const confirmed = await this.confirmDialogService.confirm({
-      title: 'Cancel payment',
-      message: `Cancel "${payment.number}"? This reverses its journal entry and rolls back the paid amount on ${invoicePlural(payment.allocations.length)} it settled. This does not refund the supplier -- it only corrects a recording mistake.`,
-      confirmLabel: 'Cancel Payment',
+      title: this.translate.instant('supplierPayments.confirmCancel.title'),
+      message: this.translate.instant(
+        payment.allocations.length === 1 ? 'supplierPayments.confirmCancel.messageOne' : 'supplierPayments.confirmCancel.messageMany',
+        { number: payment.number, count: payment.allocations.length },
+      ),
+      confirmLabel: this.translate.instant('supplierPayments.confirmCancel.confirm'),
       variant: 'danger',
     });
 
@@ -451,10 +453,10 @@ export class SupplierPaymentListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Payment cancelled.');
+          this.toastService.success(this.translate.instant('supplierPayments.toast.cancelled'));
           this.loadPayments();
         },
-        error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to cancel payment.'),
+        error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('supplierPayments.toast.cancelFailed')),
       });
   }
 
@@ -524,14 +526,14 @@ export class SupplierPaymentListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Payment recorded.');
+          this.toastService.success(this.translate.instant('supplierPayments.toast.recorded'));
           this.form.patchValue({ description: '', paymentReference: '', exchangeRate: null });
           this.recording.set(false);
           this.loadPayments();
           this.onSupplierChange(supplierId);
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to record payment.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('supplierPayments.toast.recordFailed'));
           this.recording.set(false);
         },
       });
@@ -571,13 +573,13 @@ export class SupplierPaymentListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Advance recorded.');
+          this.toastService.success(this.translate.instant('supplierPayments.toast.advanceRecorded'));
           this.advanceForm.reset({ advanceAccountId: null, amount: null, paymentReference: '', description: '', companyId: null });
           this.recordingAdvance.set(false);
           this.loadPayments();
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to record advance.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('supplierPayments.toast.advanceFailed'));
           this.recordingAdvance.set(false);
         },
       });
@@ -606,7 +608,7 @@ export class SupplierPaymentListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Credit applied.');
+          this.toastService.success(this.translate.instant('supplierPayments.toast.creditApplied'));
           this.creditForm.reset({ sourcePaymentId: null, purchaseInvoiceId: null, amount: null });
           this.applyingCredit.set(false);
           this.loadPayments();
@@ -617,7 +619,7 @@ export class SupplierPaymentListPage {
           }
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to apply credit.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('supplierPayments.toast.creditApplyFailed'));
           this.applyingCredit.set(false);
         },
       });
@@ -646,13 +648,13 @@ export class SupplierPaymentListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Credit refunded.');
+          this.toastService.success(this.translate.instant('supplierPayments.toast.creditRefunded'));
           this.refundForm.reset({ sourcePaymentId: null, cashAccountId: null, amount: null });
           this.refundingCredit.set(false);
           this.loadPayments();
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to refund credit.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('supplierPayments.toast.creditRefundFailed'));
           this.refundingCredit.set(false);
         },
       });

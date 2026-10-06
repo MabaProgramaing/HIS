@@ -7,6 +7,7 @@ import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TagModule } from 'primeng/tag';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
@@ -33,6 +34,7 @@ import { SalespersonService } from './salesperson.service';
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -43,56 +45,56 @@ import { SalespersonService } from './salesperson.service';
       <div class="sp-page">
         <header class="sp-page__header">
           <div>
-            <h1>Salespeople</h1>
-            <p class="sp-page__subtitle">Attribute Sales Invoices to a salesperson from the Sales Invoices page, then look up revenue/commission here (spec §19). Revenue only counts invoices that have actually posted (Posted/PartiallyPaid/Paid) -- a Draft, Voided, or Cancelled invoice isn't revenue. Commission uses a salesperson's highest-qualifying Commission Rule tier for their revenue, if they have any, otherwise their own flat Commission %.</p>
+            <h1>{{ 'salespeople.title' | translate }}</h1>
+            <p class="sp-page__subtitle">{{ 'salespeople.subtitle' | translate }}</p>
           </div>
         </header>
 
-        <p-card header="New Salesperson">
+        <p-card [header]="'salespeople.newSalesperson' | translate">
           <form [formGroup]="createForm" (ngSubmit)="createSalesperson()" class="sp-page__form">
             <div class="sp-page__row">
               <label class="sp-page__field">
-                Code <span class="sp-page__required" aria-hidden="true">*</span>
+                {{ 'common.code' | translate }} <span class="sp-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="code" placeholder="SP1" />
               </label>
               <label class="sp-page__field">
-                Name <span class="sp-page__required" aria-hidden="true">*</span>
+                {{ 'common.name' | translate }} <span class="sp-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="name" />
               </label>
               <label class="sp-page__field">
-                Email
+                {{ 'salespeople.email' | translate }}
                 <input pInputText formControlName="email" />
               </label>
               <label class="sp-page__field">
-                Commission % <span class="sp-page__required" aria-hidden="true">*</span>
+                {{ 'salespeople.commissionPercent' | translate }} <span class="sp-page__required" aria-hidden="true">*</span>
                 <input pInputText type="number" min="0" max="100" step="0.5" formControlName="commissionPercentage" />
               </label>
             </div>
             <div class="sp-page__form-actions">
               <span></span>
-              <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" label="Create Salesperson" />
+              <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" [label]="'salespeople.createSalesperson' | translate" />
             </div>
           </form>
         </p-card>
 
-        <p-card header="Salespeople">
+        <p-card [header]="'salespeople.title' | translate">
           @if (salespeople().length === 0) {
             <div class="sp-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-users" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">No salespeople yet</p>
-              <p class="billing-empty__subtitle">Create one using the form above.</p>
+              <p class="billing-empty__title">{{ 'salespeople.emptyTitle' | translate }}</p>
+              <p class="billing-empty__subtitle">{{ 'salespeople.emptyHint' | translate }}</p>
             </div>
           } @else {
             <p-table [value]="salespeople()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedSalesperson" (onRowSelect)="onSelectSalesperson($event.data)">
               <ng-template #header>
                 <tr>
-                  <th>Code</th>
-                  <th>Name</th>
-                  <th>Email</th>
-                  <th>Commission %</th>
-                  <th>Territory</th>
-                  <th>Team</th>
-                  <th>Status</th>
+                  <th>{{ 'common.code' | translate }}</th>
+                  <th>{{ 'common.name' | translate }}</th>
+                  <th>{{ 'salespeople.email' | translate }}</th>
+                  <th>{{ 'salespeople.commissionPercent' | translate }}</th>
+                  <th>{{ 'salespeople.territory' | translate }}</th>
+                  <th>{{ 'salespeople.team' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
                   <th></th>
                 </tr>
               </ng-template>
@@ -104,10 +106,10 @@ import { SalespersonService } from './salesperson.service';
                   <td>{{ salesperson.commissionPercentage | number: '1.0-2' }}%</td>
                   <td>{{ salesperson.salesTerritoryCode || '—' }}</td>
                   <td>{{ salesperson.salesTeamCode || '—' }}</td>
-                  <td><p-tag [severity]="salesperson.isActive ? 'success' : 'danger'" [value]="salesperson.isActive ? 'Active' : 'Inactive'" /></td>
+                  <td><p-tag [severity]="salesperson.isActive ? 'success' : 'danger'" [value]="(salesperson.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                   <td>
                     @if (salesperson.isActive) {
-                      <p-button severity="secondary" [text]="true" label="Deactivate" (onClick)="toggleActive(salesperson)" />
+                      <p-button severity="secondary" [text]="true" [label]="'common.deactivate' | translate" (onClick)="toggleActive(salesperson)" />
                     }
                   </td>
                 </tr>
@@ -117,81 +119,81 @@ import { SalespersonService } from './salesperson.service';
         </p-card>
 
         @if (selectedSalesperson() !== null) {
-          <p-card [header]="'Performance -- ' + selectedSalesperson()!.code">
+          <p-card [header]="'salespeople.performanceFor' | translate: { code: selectedSalesperson()!.code }">
             <div class="sp-page__row">
               <label class="sp-page__field">
-                Fiscal Period <span class="sp-page__required" aria-hidden="true">*</span>
-                <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="selectedFiscalPeriodId()" (ngModelChange)="onFiscalPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
+                {{ 'salespeople.fiscalPeriod' | translate }} <span class="sp-page__required" aria-hidden="true">*</span>
+                <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'salespeople.selectPeriod' | translate" [ngModel]="selectedFiscalPeriodId()" (ngModelChange)="onFiscalPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
               </label>
             </div>
 
             @if (performance() !== null) {
               <div class="sp-page__performance">
                 <div class="sp-page__stat">
-                  <span class="sp-page__stat-label">Invoices</span>
+                  <span class="sp-page__stat-label">{{ 'salespeople.invoices' | translate }}</span>
                   <span class="sp-page__stat-value">{{ performance()!.invoiceCount }}</span>
                 </div>
                 <div class="sp-page__stat">
-                  <span class="sp-page__stat-label">Revenue</span>
+                  <span class="sp-page__stat-label">{{ 'salespeople.revenue' | translate }}</span>
                   <span class="sp-page__stat-value">{{ performance()!.revenue | number: '1.2-2' }}</span>
                 </div>
                 <div class="sp-page__stat">
-                  <span class="sp-page__stat-label">Commission ({{ performance()!.commissionPercentage }}%)</span>
+                  <span class="sp-page__stat-label">{{ 'salespeople.commissionWithPercent' | translate: { percent: performance()!.commissionPercentage } }}</span>
                   <span class="sp-page__stat-value">{{ performance()!.commission | number: '1.2-2' }}</span>
                 </div>
               </div>
             }
           </p-card>
 
-          <p-card [header]="'Sales Territory -- ' + selectedSalesperson()!.code">
+          <p-card [header]="'salespeople.salesTerritoryFor' | translate: { code: selectedSalesperson()!.code }">
             <div class="sp-page__row">
               <label class="sp-page__field">
-                Territory
-                <p-select [options]="territoryOptions()" optionLabel="label" optionValue="id" [showClear]="true" placeholder="Unassigned" [ngModel]="selectedSalesperson()!.salesTerritoryId" (ngModelChange)="assignTerritory($event)" [ngModelOptions]="{ standalone: true }" />
+                {{ 'salespeople.territory' | translate }}
+                <p-select [options]="territoryOptions()" optionLabel="label" optionValue="id" [showClear]="true" [placeholder]="'salespeople.unassigned' | translate" [ngModel]="selectedSalesperson()!.salesTerritoryId" (ngModelChange)="assignTerritory($event)" [ngModelOptions]="{ standalone: true }" />
               </label>
             </div>
           </p-card>
 
-          <p-card [header]="'Sales Team -- ' + selectedSalesperson()!.code">
+          <p-card [header]="'salespeople.salesTeamFor' | translate: { code: selectedSalesperson()!.code }">
             <div class="sp-page__row">
               <label class="sp-page__field">
-                Team
-                <p-select [options]="teamOptions()" optionLabel="label" optionValue="id" [showClear]="true" placeholder="Unassigned" [ngModel]="selectedSalesperson()!.salesTeamId" (ngModelChange)="assignTeam($event)" [ngModelOptions]="{ standalone: true }" />
+                {{ 'salespeople.team' | translate }}
+                <p-select [options]="teamOptions()" optionLabel="label" optionValue="id" [showClear]="true" [placeholder]="'salespeople.unassigned' | translate" [ngModel]="selectedSalesperson()!.salesTeamId" (ngModelChange)="assignTeam($event)" [ngModelOptions]="{ standalone: true }" />
               </label>
             </div>
           </p-card>
 
-          <p-card [header]="'Add Commission Rule -- ' + selectedSalesperson()!.code">
-            <p class="sp-page__subtitle">Revenue at or above the minimum uses this rate instead of the flat rate, once this is the highest-qualifying tier -- not a marginal/graduated blend.</p>
+          <p-card [header]="'salespeople.addCommissionRuleFor' | translate: { code: selectedSalesperson()!.code }">
+            <p class="sp-page__subtitle">{{ 'salespeople.commissionRuleHint' | translate }}</p>
             <form [formGroup]="commissionRuleForm" (ngSubmit)="createCommissionRule()" class="sp-page__form">
               <div class="sp-page__row">
                 <label class="sp-page__field">
-                  Minimum Revenue <span class="sp-page__required" aria-hidden="true">*</span>
+                  {{ 'salespeople.minimumRevenue' | translate }} <span class="sp-page__required" aria-hidden="true">*</span>
                   <input pInputText type="number" min="0" step="0.01" formControlName="minimumRevenue" />
                 </label>
                 <label class="sp-page__field">
-                  Commission % <span class="sp-page__required" aria-hidden="true">*</span>
+                  {{ 'salespeople.commissionPercent' | translate }} <span class="sp-page__required" aria-hidden="true">*</span>
                   <input pInputText type="number" min="0" max="100" step="0.5" formControlName="commissionPercentage" />
                 </label>
               </div>
               <div class="sp-page__form-actions">
                 <span></span>
-                <p-button type="submit" [loading]="creatingCommissionRule()" [disabled]="commissionRuleForm.invalid" label="Add Rule" severity="secondary" />
+                <p-button type="submit" [loading]="creatingCommissionRule()" [disabled]="commissionRuleForm.invalid" [label]="'salespeople.addRule' | translate" severity="secondary" />
               </div>
             </form>
           </p-card>
 
-          <p-card [header]="'Commission Rules -- ' + selectedSalesperson()!.code">
+          <p-card [header]="'salespeople.commissionRulesFor' | translate: { code: selectedSalesperson()!.code }">
             @if (commissionRules().length === 0) {
               <div class="sp-page__empty">
-                <p class="billing-empty__subtitle">No commission rules set -- the flat {{ selectedSalesperson()!.commissionPercentage }}% rate applies to all revenue.</p>
+                <p class="billing-empty__subtitle">{{ 'salespeople.noCommissionRules' | translate: { percent: selectedSalesperson()!.commissionPercentage } }}</p>
               </div>
             } @else {
               <p-table [value]="commissionRules()" dataKey="id" styleClass="billing-table">
                 <ng-template #header>
                   <tr>
-                    <th>Minimum Revenue</th>
-                    <th class="sp-page__amount-col">Commission %</th>
+                    <th>{{ 'salespeople.minimumRevenue' | translate }}</th>
+                    <th class="sp-page__amount-col">{{ 'salespeople.commissionPercent' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-rule>
@@ -204,36 +206,36 @@ import { SalespersonService } from './salesperson.service';
             }
           </p-card>
 
-          <p-card [header]="'Set Sales Target -- ' + selectedSalesperson()!.code">
+          <p-card [header]="'salespeople.setSalesTargetFor' | translate: { code: selectedSalesperson()!.code }">
             <form [formGroup]="targetForm" (ngSubmit)="createTarget()" class="sp-page__form">
               <div class="sp-page__row">
                 <label class="sp-page__field">
-                  Fiscal Period <span class="sp-page__required" aria-hidden="true">*</span>
-                  <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." formControlName="fiscalPeriodId" />
+                  {{ 'salespeople.fiscalPeriod' | translate }} <span class="sp-page__required" aria-hidden="true">*</span>
+                  <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'salespeople.selectPeriod' | translate" formControlName="fiscalPeriodId" />
                 </label>
                 <label class="sp-page__field">
-                  Target Amount <span class="sp-page__required" aria-hidden="true">*</span>
+                  {{ 'salespeople.targetAmount' | translate }} <span class="sp-page__required" aria-hidden="true">*</span>
                   <input pInputText type="number" min="0.01" step="0.01" formControlName="targetAmount" />
                 </label>
               </div>
               <div class="sp-page__form-actions">
                 <span></span>
-                <p-button type="submit" [loading]="creatingTarget()" [disabled]="targetForm.invalid" label="Set Target" severity="secondary" />
+                <p-button type="submit" [loading]="creatingTarget()" [disabled]="targetForm.invalid" [label]="'salespeople.setTarget' | translate" severity="secondary" />
               </div>
             </form>
           </p-card>
 
-          <p-card [header]="'Sales Targets -- ' + selectedSalesperson()!.code">
+          <p-card [header]="'salespeople.salesTargetsFor' | translate: { code: selectedSalesperson()!.code }">
             @if (targets().length === 0) {
               <div class="sp-page__empty">
-                <p class="billing-empty__subtitle">No targets set yet -- use the form above.</p>
+                <p class="billing-empty__subtitle">{{ 'salespeople.noTargets' | translate }}</p>
               </div>
             } @else {
               <p-table [value]="targets()" dataKey="id" styleClass="billing-table">
                 <ng-template #header>
                   <tr>
-                    <th>Period</th>
-                    <th class="sp-page__amount-col">Target</th>
+                    <th>{{ 'salespeople.period' | translate }}</th>
+                    <th class="sp-page__amount-col">{{ 'salespeople.target' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-target>
@@ -247,28 +249,28 @@ import { SalespersonService } from './salesperson.service';
           </p-card>
 
           @if (selectedFiscalPeriodId() !== null) {
-            <p-card [header]="'Target Achievement -- ' + selectedSalesperson()!.code">
+            <p-card [header]="'salespeople.targetAchievementFor' | translate: { code: selectedSalesperson()!.code }">
               @if (targetAchievement() !== null) {
                 <div class="sp-page__performance">
                   <div class="sp-page__stat">
-                    <span class="sp-page__stat-label">Target</span>
+                    <span class="sp-page__stat-label">{{ 'salespeople.target' | translate }}</span>
                     <span class="sp-page__stat-value">{{ targetAchievement()!.targetAmount | number: '1.2-2' }}</span>
                   </div>
                   <div class="sp-page__stat">
-                    <span class="sp-page__stat-label">Actual Revenue</span>
+                    <span class="sp-page__stat-label">{{ 'salespeople.actualRevenue' | translate }}</span>
                     <span class="sp-page__stat-value">{{ targetAchievement()!.actualRevenue | number: '1.2-2' }}</span>
                   </div>
                   <div class="sp-page__stat">
-                    <span class="sp-page__stat-label">Variance</span>
+                    <span class="sp-page__stat-label">{{ 'salespeople.variance' | translate }}</span>
                     <span class="sp-page__stat-value">{{ targetAchievement()!.variance | number: '1.2-2' }}</span>
                   </div>
                   <div class="sp-page__stat">
-                    <span class="sp-page__stat-label">Achievement %</span>
+                    <span class="sp-page__stat-label">{{ 'salespeople.achievementPercent' | translate }}</span>
                     <span class="sp-page__stat-value">{{ targetAchievement()!.achievementPercentage | number: '1.2-2' }}%</span>
                   </div>
                 </div>
               } @else {
-                <p class="billing-empty__subtitle">No target set for the selected period yet.</p>
+                <p class="billing-empty__subtitle">{{ 'salespeople.noTargetForPeriod' | translate }}</p>
               }
             </p-card>
           }
@@ -285,6 +287,7 @@ export class SalespersonListPage {
   private readonly salesTeamService = inject(SalesTeamService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly salespeople = signal<Salesperson[]>([]);
   protected readonly territories = signal<SalesTerritory[]>([]);
@@ -365,10 +368,10 @@ export class SalespersonListPage {
   protected toggleActive(salesperson: Salesperson): void {
     this.salespersonService.setActive(salesperson.id, false).subscribe({
       next: () => {
-        this.toastService.success('Salesperson deactivated.');
+        this.toastService.success(this.translate.instant('salespeople.toast.deactivated'));
         this.loadSalespeople();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to update salesperson.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('salespeople.toast.updateFailed')),
     });
   }
 
@@ -381,11 +384,11 @@ export class SalespersonListPage {
 
     this.salespersonService.assignTerritory(salesperson.id, salesTerritoryId).subscribe({
       next: () => {
-        this.toastService.success(salesTerritoryId ? 'Salesperson assigned to territory.' : 'Salesperson removed from territory.');
+        this.toastService.success(this.translate.instant(salesTerritoryId ? 'salespeople.toast.assignedToTerritory' : 'salespeople.toast.removedFromTerritory'));
         this.loadSalespeople();
         this.selectedSalesperson.update((current) => (current === null ? null : { ...current, salesTerritoryId }));
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to assign territory.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('salespeople.toast.assignTerritoryFailed')),
     });
   }
 
@@ -398,11 +401,11 @@ export class SalespersonListPage {
 
     this.salespersonService.assignTeam(salesperson.id, salesTeamId).subscribe({
       next: () => {
-        this.toastService.success(salesTeamId ? 'Salesperson assigned to team.' : 'Salesperson removed from team.');
+        this.toastService.success(this.translate.instant(salesTeamId ? 'salespeople.toast.assignedToTeam' : 'salespeople.toast.removedFromTeam'));
         this.loadSalespeople();
         this.selectedSalesperson.update((current) => (current === null ? null : { ...current, salesTeamId }));
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to assign team.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('salespeople.toast.assignTeamFailed')),
     });
   }
 
@@ -423,13 +426,13 @@ export class SalespersonListPage {
       .create({ code: value.code, name: value.name, email: value.email || null, commissionPercentage: value.commissionPercentage }, crypto.randomUUID())
       .subscribe({
         next: () => {
-          this.toastService.success('Salesperson created.');
+          this.toastService.success(this.translate.instant('salespeople.toast.created'));
           this.createForm.reset({ code: '', name: '', email: '', commissionPercentage: null });
           this.creating.set(false);
           this.loadSalespeople();
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to create salesperson.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('salespeople.toast.createFailed'));
           this.creating.set(false);
         },
       });
@@ -454,7 +457,7 @@ export class SalespersonListPage {
 
     this.salespersonService.createTarget(salesperson.id, { fiscalPeriodId, targetAmount }, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Sales target set.');
+        this.toastService.success(this.translate.instant('salespeople.toast.targetSet'));
         this.targetForm.reset({ fiscalPeriodId: null, targetAmount: null });
         this.creatingTarget.set(false);
         this.loadTargets(salesperson.id);
@@ -463,7 +466,7 @@ export class SalespersonListPage {
         }
       },
       error: (err) => {
-        this.toastService.error(err?.error?.detail ?? 'Failed to set sales target.');
+        this.toastService.error(err?.error?.detail ?? this.translate.instant('salespeople.toast.targetFailed'));
         this.creatingTarget.set(false);
       },
     });
@@ -488,13 +491,13 @@ export class SalespersonListPage {
 
     this.salespersonService.createCommissionRule(salesperson.id, { minimumRevenue, commissionPercentage }, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Commission rule added.');
+        this.toastService.success(this.translate.instant('salespeople.toast.ruleAdded'));
         this.commissionRuleForm.reset({ minimumRevenue: null, commissionPercentage: null });
         this.creatingCommissionRule.set(false);
         this.loadCommissionRules(salesperson.id);
       },
       error: (err) => {
-        this.toastService.error(err?.error?.detail ?? 'Failed to add commission rule.');
+        this.toastService.error(err?.error?.detail ?? this.translate.instant('salespeople.toast.ruleFailed'));
         this.creatingCommissionRule.set(false);
       },
     });
@@ -503,7 +506,7 @@ export class SalespersonListPage {
   private loadPerformance(salespersonId: string, fiscalPeriodId: string): void {
     this.salespersonService.getPerformance(salespersonId, fiscalPeriodId).subscribe({
       next: (performance) => this.performance.set(performance),
-      error: () => this.toastService.error('Failed to load performance.'),
+      error: () => this.toastService.error(this.translate.instant('salespeople.toast.performanceFailed')),
     });
   }
 

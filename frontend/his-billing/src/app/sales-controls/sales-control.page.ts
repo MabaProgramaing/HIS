@@ -1,5 +1,6 @@
 import { DecimalPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, AuthService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
@@ -45,6 +46,7 @@ function numberOrNull(value: unknown): number | null {
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -55,77 +57,72 @@ function numberOrNull(value: unknown): number | null {
       <div class="sc-page">
         <header class="sc-page__header">
           <div>
-            <h1>Sales Controls</h1>
-            <p class="sc-page__subtitle">
-              Checked when a sales order is submitted or confirmed and when an invoice is posted. A document that sells below an item's minimum
-              price or the margin floor, above a discount ceiling, at a loss, or sells a restricted item is warned about, blocked, or sent for
-              approval, as set below. Rule-based discounts count toward the overall ceiling; only discounts typed in by hand count toward the
-              manual threshold.
-            </p>
+            <h1>{{ 'salesControls.title' | translate }}</h1>
+            <p class="sc-page__subtitle">{{ 'salesControls.subtitle' | translate }}</p>
           </div>
         </header>
 
-        <p-card header="Policy">
+        <p-card [header]="'salesControls.policy.title' | translate">
           <form [formGroup]="policyForm" (ngSubmit)="savePolicy()" class="sc-page__form">
             <div class="sc-page__row">
               <label class="sc-page__field">
-                Minimum gross margin %
-                <input pInputText type="number" step="0.01" formControlName="minimumMarginPercent" placeholder="(no floor)" [readonly]="!canManage()" />
+                {{ 'salesControls.policy.minimumMargin' | translate }}
+                <input pInputText type="number" step="0.01" formControlName="minimumMarginPercent" [placeholder]="'salesControls.policy.noFloor' | translate" [readonly]="!canManage()" />
               </label>
               <label class="sc-page__field">
-                Maximum discount %
-                <input pInputText type="number" step="0.01" min="0" max="100" formControlName="maximumDiscountPercent" placeholder="(no ceiling)" [readonly]="!canManage()" />
+                {{ 'salesControls.policy.maximumDiscount' | translate }}
+                <input pInputText type="number" step="0.01" min="0" max="100" formControlName="maximumDiscountPercent" [placeholder]="'salesControls.policy.noCeiling' | translate" [readonly]="!canManage()" />
               </label>
               <label class="sc-page__field">
-                Manual discount needing approval above %
-                <input pInputText type="number" step="0.01" min="0" max="100" formControlName="manualDiscountApprovalPercent" placeholder="(none)" [readonly]="!canManage()" />
+                {{ 'salesControls.policy.manualDiscountApproval' | translate }}
+                <input pInputText type="number" step="0.01" min="0" max="100" formControlName="manualDiscountApprovalPercent" [placeholder]="'salesControls.noneParen' | translate" [readonly]="!canManage()" />
               </label>
               <label class="sc-page__field">
-                When breached
-                <p-select formControlName="action" [options]="actions" optionLabel="label" optionValue="value" />
+                {{ 'salesControls.policy.whenBreached' | translate }}
+                <p-select formControlName="action" [options]="actions()" optionLabel="label" optionValue="value" />
               </label>
             </div>
             <label class="sc-page__toggle">
               <p-checkbox formControlName="flagLossMakingSales" [binary]="true" inputId="sc-loss" />
-              <span>Selling below cost is a breach, whatever the margin floor</span>
+              <span>{{ 'salesControls.policy.flagLoss' | translate }}</span>
             </label>
             @if (canManage()) {
               <div class="sc-page__actions">
-                <p-button type="submit" label="Save Policy" [loading]="savingPolicy()" />
+                <p-button type="submit" [label]="'salesControls.policy.save' | translate" [loading]="savingPolicy()" />
               </div>
             }
           </form>
         </p-card>
 
-        <p-card header="Item minimum prices and restrictions">
+        <p-card [header]="'salesControls.items.title' | translate">
           @if (canManage()) {
             <div class="sc-page__row">
               <label class="sc-page__field">
-                Item
-                <p-select [options]="itemOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" placeholder="Select item..." [ngModel]="itemId()" (ngModelChange)="itemId.set($event)" />
+                {{ 'salesControls.items.item' | translate }}
+                <p-select [options]="itemOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [placeholder]="'salesControls.items.selectItem' | translate" [ngModel]="itemId()" (ngModelChange)="itemId.set($event)" />
               </label>
               <label class="sc-page__field">
-                Minimum price (base currency)
-                <input pInputText type="number" min="0" step="0.01" [ngModel]="minimumPrice()" (ngModelChange)="minimumPrice.set($event)" placeholder="(none)" />
+                {{ 'salesControls.items.minimumPriceBase' | translate }}
+                <input pInputText type="number" min="0" step="0.01" [ngModel]="minimumPrice()" (ngModelChange)="minimumPrice.set($event)" [placeholder]="'salesControls.noneParen' | translate" />
               </label>
               <label class="sc-page__toggle">
                 <p-checkbox [binary]="true" [ngModel]="restricted()" (ngModelChange)="restricted.set($event)" inputId="sc-restricted" />
-                <span>Restricted item</span>
+                <span>{{ 'salesControls.items.restrictedItem' | translate }}</span>
               </label>
               <div class="sc-page__actions">
-                <p-button label="Save Item Control" severity="secondary" [disabled]="!itemId()" (onClick)="saveItem()" />
+                <p-button [label]="'salesControls.items.save' | translate" severity="secondary" [disabled]="!itemId()" (onClick)="saveItem()" />
               </div>
             </div>
           }
           @if (itemControls().length === 0) {
-            <p class="sc-page__muted">No item has a minimum price or restriction.</p>
+            <p class="sc-page__muted">{{ 'salesControls.items.empty' | translate }}</p>
           } @else {
             <p-table [value]="itemControls()" styleClass="billing-table">
               <ng-template #header>
                 <tr>
-                  <th>Item</th>
-                  <th class="sc-page__num">Minimum price</th>
-                  <th>Restricted</th>
+                  <th>{{ 'salesControls.items.item' | translate }}</th>
+                  <th class="sc-page__num">{{ 'salesControls.items.minimumPrice' | translate }}</th>
+                  <th>{{ 'salesControls.items.restricted' | translate }}</th>
                   <th></th>
                 </tr>
               </ng-template>
@@ -133,11 +130,11 @@ function numberOrNull(value: unknown): number | null {
                 <tr>
                   <td>{{ c.itemCode }} -- {{ c.itemName }}</td>
                   <td class="sc-page__num">{{ c.minimumPrice === null ? '--' : (c.minimumPrice | number: '1.2-4') }}</td>
-                  <td>{{ c.isRestricted ? 'Yes' : 'No' }}</td>
+                  <td>{{ (c.isRestricted ? 'common.yes' : 'common.no') | translate }}</td>
                   <td>
                     @if (canManage()) {
-                      <p-button [text]="true" severity="secondary" label="Edit" (onClick)="edit(c)" />
-                      <p-button [text]="true" severity="danger" label="Remove" (onClick)="remove(c)" />
+                      <p-button [text]="true" severity="secondary" [label]="'common.edit' | translate" (onClick)="edit(c)" />
+                      <p-button [text]="true" severity="danger" [label]="'common.remove' | translate" (onClick)="remove(c)" />
                     }
                   </td>
                 </tr>
@@ -146,19 +143,19 @@ function numberOrNull(value: unknown): number | null {
           }
         </p-card>
 
-        <p-card header="Approvals">
+        <p-card [header]="'salesControls.approvals.title' | translate">
           @if (approvals().length === 0) {
-            <p class="sc-page__muted">No sales control approvals yet.</p>
+            <p class="sc-page__muted">{{ 'salesControls.approvals.empty' | translate }}</p>
           } @else {
             <p-table [value]="approvals()" styleClass="billing-table">
               <ng-template #header>
                 <tr>
-                  <th>Document</th>
-                  <th>Customer</th>
-                  <th class="sc-page__num">Amount</th>
-                  <th>Breaches</th>
-                  <th>Status</th>
-                  <th>Requested</th>
+                  <th>{{ 'salesControls.approvals.document' | translate }}</th>
+                  <th>{{ 'common.customer' | translate }}</th>
+                  <th class="sc-page__num">{{ 'common.amount' | translate }}</th>
+                  <th>{{ 'salesControls.approvals.breaches' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
+                  <th>{{ 'salesControls.approvals.requested' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-a>
@@ -167,7 +164,7 @@ function numberOrNull(value: unknown): number | null {
                   <td>{{ a.customerName }}</td>
                   <td class="sc-page__num">{{ a.documentAmount | number: '1.2-2' }}</td>
                   <td class="sc-page__breaches">{{ a.breaches }}</td>
-                  <td><p-tag [severity]="statusSeverity(a.status)" [value]="a.status" /></td>
+                  <td><p-tag [severity]="statusSeverity(a.status)" [value]="('salesControls.approvalStatus.' + a.status) | translate" /></td>
                   <td>{{ a.requestedAt | date: 'yyyy-MM-dd HH:mm' }} {{ a.requestedBy }}</td>
                 </tr>
               </ng-template>
@@ -183,10 +180,14 @@ export class SalesControlPage {
   private readonly service = inject(SalesControlService);
   private readonly itemLookup = inject(ItemLookupService);
   private readonly toast = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly auth = inject(AuthService);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly actions = SALES_CONTROL_ACTION_OPTIONS;
+  protected readonly actions = computed(() => {
+    this.translate.currentLang();
+    return SALES_CONTROL_ACTION_OPTIONS.map((o) => ({ value: o.value, label: this.translate.instant(`salesControls.action.${o.value}`) }));
+  });
   protected readonly canManage = computed(() => this.auth.currentUser()?.permissions.includes('billing:sales-control:manage') ?? false);
   protected readonly itemControls = signal<ItemSalesControl[]>([]);
   protected readonly approvals = signal<SalesControlApproval[]>([]);
@@ -232,11 +233,11 @@ export class SalesControlPage {
       })
       .subscribe({
         next: () => {
-          this.toast.success('Sales control policy saved.');
+          this.toast.success(this.translate.instant('salesControls.policy.saved'));
           this.savingPolicy.set(false);
         },
         error: (err) => {
-          this.toast.error(err?.error?.detail ?? 'Failed to save the policy.');
+          this.toast.error(err?.error?.detail ?? this.translate.instant('salesControls.policy.saveFailed'));
           this.savingPolicy.set(false);
         },
       });
@@ -257,23 +258,23 @@ export class SalesControlPage {
 
     this.service.setItem(itemId, numberOrNull(this.minimumPrice()), this.restricted()).subscribe({
       next: () => {
-        this.toast.success('Item control saved.');
+        this.toast.success(this.translate.instant('salesControls.items.saved'));
         this.itemId.set(null);
         this.minimumPrice.set(null);
         this.restricted.set(false);
         this.loadItems();
       },
-      error: (err) => this.toast.error(err?.error?.detail ?? 'Failed to save the item control.'),
+      error: (err) => this.toast.error(err?.error?.detail ?? this.translate.instant('salesControls.items.saveFailed')),
     });
   }
 
   protected remove(control: ItemSalesControl): void {
     this.service.setItem(control.itemId, null, false).subscribe({
       next: () => {
-        this.toast.success(`${control.itemCode} no longer has sales controls.`);
+        this.toast.success(this.translate.instant('salesControls.items.removed', { code: control.itemCode }));
         this.loadItems();
       },
-      error: (err) => this.toast.error(err?.error?.detail ?? 'Failed to remove the item control.'),
+      error: (err) => this.toast.error(err?.error?.detail ?? this.translate.instant('salesControls.items.removeFailed')),
     });
   }
 

@@ -1,6 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService, localDateKey } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -44,6 +45,7 @@ function today(): string {
     DialogModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -54,127 +56,127 @@ function today(): string {
       <div class="fa-page">
         <header class="fa-page__header">
           <div>
-            <h1>Fixed Assets</h1>
-            <p class="fa-page__subtitle">Registering an asset posts nothing -- acquisition is assumed already recorded elsewhere. <strong>Run Depreciation</strong> posts Dr Depreciation Expense / Cr Accumulated Depreciation each period; <strong>Dispose</strong> writes the asset off the books entirely with no proceeds; <strong>Sell</strong> books real sale proceeds plus a gain or loss for the difference against net book value; <strong>Record Impairment</strong> writes down net book value directly when it's fallen below recoverable value, without disposing the asset; <strong>Transfer</strong> reassigns the asset's current cost center -- a location change only, nothing posts to the GL (spec §36-38).</p>
+            <h1>{{ 'fixedAssets.title' | translate }}</h1>
+            <p class="fa-page__subtitle" [innerHTML]="'fixedAssets.subtitle' | translate"></p>
           </div>
         </header>
 
-        <p-card header="New Fixed Asset">
+        <p-card [header]="'fixedAssets.newFixedAsset' | translate">
           <form [formGroup]="createForm" (ngSubmit)="createAsset()" class="fa-page__form">
             <div class="fa-page__row">
               <label class="fa-page__field">
-                Code <span class="fa-page__required" aria-hidden="true">*</span>
+                {{ 'common.code' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="code" placeholder="FA1" />
               </label>
               <label class="fa-page__field">
-                Name <span class="fa-page__required" aria-hidden="true">*</span>
+                {{ 'common.name' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="name" />
               </label>
               <label class="fa-page__field">
-                Serial Number
+                {{ 'fixedAssets.serialNumber' | translate }}
                 <input pInputText formControlName="serialNumber" />
               </label>
               <label class="fa-page__field">
-                Asset Category
-                <p-select formControlName="assetCategoryId" [options]="assetCategories()" optionLabel="code" optionValue="id" placeholder="(none)" [showClear]="true" (onChange)="onAssetCategoryChanged()" />
+                {{ 'fixedAssets.assetCategory' | translate }}
+                <p-select formControlName="assetCategoryId" [options]="assetCategories()" optionLabel="code" optionValue="id" [placeholder]="'fixedAssets.none' | translate" [showClear]="true" (onChange)="onAssetCategoryChanged()" />
               </label>
               <label class="fa-page__field">
-                Asset Class
-                <p-select formControlName="assetClassId" [options]="assetClassOptions()" optionLabel="code" optionValue="id" placeholder="(none)" [showClear]="true" />
+                {{ 'fixedAssets.assetClass' | translate }}
+                <p-select formControlName="assetClassId" [options]="assetClassOptions()" optionLabel="code" optionValue="id" [placeholder]="'fixedAssets.none' | translate" [showClear]="true" />
               </label>
               <label class="fa-page__field">
-                Asset Account <span class="fa-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="assetAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                {{ 'fixedAssets.assetAccount' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="assetAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'fixedAssets.selectAccount' | translate">
                   <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                 </p-select>
               </label>
               <label class="fa-page__field">
-                Accumulated Depreciation Account <span class="fa-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="accumulatedDepreciationAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                {{ 'fixedAssets.accumulatedDepreciationAccount' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="accumulatedDepreciationAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'fixedAssets.selectAccount' | translate">
                   <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                 </p-select>
               </label>
               <label class="fa-page__field">
-                Depreciation Expense Account <span class="fa-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="depreciationExpenseAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                {{ 'fixedAssets.depreciationExpenseAccount' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="depreciationExpenseAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'fixedAssets.selectAccount' | translate">
                   <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                 </p-select>
               </label>
               <label class="fa-page__field">
-                Acquisition Date <span class="fa-page__required" aria-hidden="true">*</span>
+                {{ 'fixedAssets.acquisitionDate' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="acquisitionDate" placeholder="YYYY-MM-DD" />
               </label>
               <label class="fa-page__field">
-                Acquisition Cost <span class="fa-page__required" aria-hidden="true">*</span>
+                {{ 'fixedAssets.acquisitionCost' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
                 <input pInputText type="number" min="0.01" step="0.01" formControlName="acquisitionCost" />
               </label>
               <label class="fa-page__field">
-                Residual Value <span class="fa-page__required" aria-hidden="true">*</span>
+                {{ 'fixedAssets.residualValue' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
                 <input pInputText type="number" min="0" step="0.01" formControlName="residualValue" />
               </label>
               <label class="fa-page__field">
-                Useful Life (months) <span class="fa-page__required" aria-hidden="true">*</span>
+                {{ 'fixedAssets.usefulLifeMonths' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
                 <input pInputText type="number" min="1" step="1" formControlName="usefulLifeMonths" />
               </label>
               <label class="fa-page__field">
-                Depreciation Method
-                <p-select formControlName="depreciationMethod" [options]="methodOptions" optionLabel="label" optionValue="value" />
+                {{ 'fixedAssets.depreciationMethod' | translate }}
+                <p-select formControlName="depreciationMethod" [options]="methodOptions()" optionLabel="label" optionValue="value" />
               </label>
               @if (createForm.controls.depreciationMethod.value === 'UnitsOfProduction') {
                 <label class="fa-page__field">
-                  Expected total units <span class="fa-page__required" aria-hidden="true">*</span>
+                  {{ 'fixedAssets.expectedTotalUnits' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
                   <input pInputText type="number" min="0.0001" step="any" formControlName="totalExpectedUnits" />
-                  <span class="fa-page__hint">What the asset is expected to produce over its whole life (hours, kilometres, items).</span>
+                  <span class="fa-page__hint">{{ 'fixedAssets.expectedUnitsHint' | translate }}</span>
                 </label>
               }
               <label class="fa-page__field">
-                Depreciation Start Date <span class="fa-page__required" aria-hidden="true">*</span>
+                {{ 'fixedAssets.depreciationStartDate' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="depreciationStartDate" placeholder="YYYY-MM-DD" />
               </label>
             </div>
             <div class="fa-page__form-actions">
               <span></span>
-              <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" label="Create Asset" />
+              <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" [label]="'fixedAssets.createAsset' | translate" />
             </div>
           </form>
         </p-card>
 
-        <p-card header="Fixed Assets">
+        <p-card [header]="'fixedAssets.title' | translate">
           <div class="fa-page__toolbar">
             <label class="fa-page__field fa-page__toolbar-field">
-              Loss on Disposal Account (used when disposing an asset below)
-              <p-select [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account..." [ngModel]="lossOnDisposalAccountId()" (ngModelChange)="lossOnDisposalAccountId.set($event)" [ngModelOptions]="{ standalone: true }">
+              {{ 'fixedAssets.lossOnDisposalAccount' | translate }}
+              <p-select [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'fixedAssets.selectAccount' | translate" [ngModel]="lossOnDisposalAccountId()" (ngModelChange)="lossOnDisposalAccountId.set($event)" [ngModelOptions]="{ standalone: true }">
                 <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                 <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
               </p-select>
             </label>
             <label class="fa-page__field fa-page__toolbar-field">
-              Proceeds Account (used when selling an asset below)
-              <p-select [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account..." [ngModel]="proceedsAccountId()" (ngModelChange)="proceedsAccountId.set($event)" [ngModelOptions]="{ standalone: true }">
+              {{ 'fixedAssets.proceedsAccount' | translate }}
+              <p-select [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'fixedAssets.selectAccount' | translate" [ngModel]="proceedsAccountId()" (ngModelChange)="proceedsAccountId.set($event)" [ngModelOptions]="{ standalone: true }">
                 <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                 <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
               </p-select>
             </label>
             <label class="fa-page__field fa-page__toolbar-field">
-              Gain/Loss on Disposal Account (used when selling an asset below)
-              <p-select [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account..." [ngModel]="gainOrLossAccountId()" (ngModelChange)="gainOrLossAccountId.set($event)" [ngModelOptions]="{ standalone: true }">
+              {{ 'fixedAssets.gainOrLossAccount' | translate }}
+              <p-select [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'fixedAssets.selectAccount' | translate" [ngModel]="gainOrLossAccountId()" (ngModelChange)="gainOrLossAccountId.set($event)" [ngModelOptions]="{ standalone: true }">
                 <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                 <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
               </p-select>
             </label>
             <label class="fa-page__field fa-page__toolbar-field">
-              Impairment Loss Account (used when recording an impairment below)
-              <p-select [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account..." [ngModel]="impairmentLossAccountId()" (ngModelChange)="impairmentLossAccountId.set($event)" [ngModelOptions]="{ standalone: true }">
+              {{ 'fixedAssets.impairmentLossAccount' | translate }}
+              <p-select [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'fixedAssets.selectAccount' | translate" [ngModel]="impairmentLossAccountId()" (ngModelChange)="impairmentLossAccountId.set($event)" [ngModelOptions]="{ standalone: true }">
                 <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                 <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
               </p-select>
             </label>
             <label class="fa-page__field fa-page__toolbar-field">
-              Revaluation Account (used when revaluing an asset below)
-              <p-select [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account..." [ngModel]="revaluationAccountId()" (ngModelChange)="revaluationAccountId.set($event)" [ngModelOptions]="{ standalone: true }">
+              {{ 'fixedAssets.revaluationAccount' | translate }}
+              <p-select [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'fixedAssets.selectAccount' | translate" [ngModel]="revaluationAccountId()" (ngModelChange)="revaluationAccountId.set($event)" [ngModelOptions]="{ standalone: true }">
                 <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                 <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
               </p-select>
@@ -183,24 +185,24 @@ function today(): string {
           @if (assets().length === 0) {
             <div class="fa-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">No fixed assets yet</p>
-              <p class="billing-empty__subtitle">Register one using the form above.</p>
+              <p class="billing-empty__title">{{ 'fixedAssets.emptyTitle' | translate }}</p>
+              <p class="billing-empty__subtitle">{{ 'fixedAssets.emptySubtitle' | translate }}</p>
             </div>
           } @else {
             <p-table [value]="assets()" [loading]="loading()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedAsset" (onRowSelect)="onSelectAsset($event.data)">
               <ng-template #header>
                 <tr>
-                  <th>Code</th>
-                  <th>Name</th>
-                  <th>Cost Center</th>
-                  <th>Company</th>
-                  <th>Cost</th>
-                  <th>Method</th>
-                  <th>Next charge</th>
-                  <th>Accum. Dep.</th>
-                  <th>Accum. Impair.</th>
-                  <th>Net Book Value</th>
-                  <th>Status</th>
+                  <th>{{ 'common.code' | translate }}</th>
+                  <th>{{ 'common.name' | translate }}</th>
+                  <th>{{ 'fixedAssets.costCenter' | translate }}</th>
+                  <th>{{ 'fixedAssets.company' | translate }}</th>
+                  <th>{{ 'fixedAssets.cost' | translate }}</th>
+                  <th>{{ 'fixedAssets.methodColumn' | translate }}</th>
+                  <th>{{ 'fixedAssets.nextCharge' | translate }}</th>
+                  <th>{{ 'fixedAssets.accumDep' | translate }}</th>
+                  <th>{{ 'fixedAssets.accumImpair' | translate }}</th>
+                  <th>{{ 'fixedAssets.netBookValue' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
                   <th></th>
                 </tr>
               </ng-template>
@@ -219,16 +221,16 @@ function today(): string {
                       [ngModel]="asset.companyId"
                       (ngModelChange)="assignCompany(asset, $event)"
                       [ngModelOptions]="{ standalone: true }"
-                      [ariaLabel]="'Company of ' + asset.code"
+                      [ariaLabel]="'fixedAssets.companyOf' | translate: { code: asset.code }"
                     />
                   </td>
                   <td class="fa-page__amount-col">{{ asset.acquisitionCost | number: '1.2-2' }}</td>
-                  <td>{{ methodLabel(asset.depreciationMethod) }}</td>
+                  <td>{{ ('fixedAssets.method.' + asset.depreciationMethod) | translate }}</td>
                   <td class="fa-page__amount-col">
                     @if (asset.nextDepreciationAmount !== null) {
                       {{ asset.nextDepreciationAmount | number: '1.2-2' }}
                     } @else if (asset.status === 'Active') {
-                      <span class="fa-page__hint">by use</span>
+                      <span class="fa-page__hint">{{ 'fixedAssets.byUse' | translate }}</span>
                     } @else {
                       —
                     }
@@ -236,16 +238,16 @@ function today(): string {
                   <td class="fa-page__amount-col">{{ asset.accumulatedDepreciation | number: '1.2-2' }}</td>
                   <td class="fa-page__amount-col">{{ asset.accumulatedImpairment | number: '1.2-2' }}</td>
                   <td class="fa-page__amount-col">{{ asset.netBookValue | number: '1.2-2' }}</td>
-                  <td><p-tag [severity]="asset.status === 'Active' ? 'success' : 'danger'" [value]="asset.status" /></td>
+                  <td><p-tag [severity]="asset.status === 'Active' ? 'success' : 'danger'" [value]="('fixedAssets.status.' + asset.status) | translate" /></td>
                   <td class="fa-page__actions">
                     @if (asset.status === 'Active') {
-                      <p-button severity="secondary" [text]="true" label="Run Depreciation" (onClick)="runDepreciation(asset)" />
-                      <p-button severity="warn" [text]="true" label="Sell" (onClick)="onSelectAsset(asset)" />
-                      <p-button severity="warn" [text]="true" label="Impair" (onClick)="onSelectAsset(asset)" />
-                      <p-button severity="secondary" [text]="true" label="Transfer" (onClick)="onSelectAsset(asset)" />
-                      <p-button severity="secondary" [text]="true" label="Revalue" (onClick)="onSelectAsset(asset)" />
-                      <p-button severity="secondary" [text]="true" label="Split" (onClick)="onSelectAsset(asset)" />
-                      <p-button severity="danger" [text]="true" label="Dispose" (onClick)="dispose(asset)" />
+                      <p-button severity="secondary" [text]="true" [label]="'fixedAssets.runDepreciation' | translate" (onClick)="runDepreciation(asset)" />
+                      <p-button severity="warn" [text]="true" [label]="'fixedAssets.sell' | translate" (onClick)="onSelectAsset(asset)" />
+                      <p-button severity="warn" [text]="true" [label]="'fixedAssets.impair' | translate" (onClick)="onSelectAsset(asset)" />
+                      <p-button severity="secondary" [text]="true" [label]="'fixedAssets.transfer' | translate" (onClick)="onSelectAsset(asset)" />
+                      <p-button severity="secondary" [text]="true" [label]="'fixedAssets.revalue' | translate" (onClick)="onSelectAsset(asset)" />
+                      <p-button severity="secondary" [text]="true" [label]="'fixedAssets.split' | translate" (onClick)="onSelectAsset(asset)" />
+                      <p-button severity="danger" [text]="true" [label]="'fixedAssets.dispose' | translate" (onClick)="dispose(asset)" />
                     }
                   </td>
                 </tr>
@@ -254,20 +256,20 @@ function today(): string {
           }
         </p-card>
 
-        <p-card header="Merge Assets">
-          <p class="fa-page__subtitle">Combines two Active assets, neither with any depreciation, impairment, or revaluation history yet, into one new asset. Both sources must share the same three GL accounts; the merged asset inherits them and its own cost is the two sources' costs added together. Posts nothing to the GL. Both sources become Disposed.</p>
+        <p-card [header]="'fixedAssets.mergeAssets' | translate">
+          <p class="fa-page__subtitle">{{ 'fixedAssets.mergeHint' | translate }}</p>
           <form [formGroup]="mergeForm" (ngSubmit)="mergeAssets()" class="fa-page__form">
             <div class="fa-page__row">
               <label class="fa-page__field">
-                Source Asset A <span class="fa-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="sourceAId" [options]="activeAssets()" optionLabel="code" optionValue="id" placeholder="Select asset...">
+                {{ 'fixedAssets.sourceAssetA' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="sourceAId" [options]="activeAssets()" optionLabel="code" optionValue="id" [placeholder]="'fixedAssets.selectAsset' | translate">
                   <ng-template #selectedItem let-selected>{{ assetLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ assetLabel(option) }}</ng-template>
                 </p-select>
               </label>
               <label class="fa-page__field">
-                Source Asset B <span class="fa-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="sourceBId" [options]="activeAssets()" optionLabel="code" optionValue="id" placeholder="Select asset...">
+                {{ 'fixedAssets.sourceAssetB' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="sourceBId" [options]="activeAssets()" optionLabel="code" optionValue="id" [placeholder]="'fixedAssets.selectAsset' | translate">
                   <ng-template #selectedItem let-selected>{{ assetLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ assetLabel(option) }}</ng-template>
                 </p-select>
@@ -275,49 +277,49 @@ function today(): string {
             </div>
             <div class="fa-page__row">
               <label class="fa-page__field">
-                Merged Asset Code <span class="fa-page__required" aria-hidden="true">*</span>
+                {{ 'fixedAssets.mergedAssetCode' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="code" />
               </label>
               <label class="fa-page__field">
-                Merged Asset Name <span class="fa-page__required" aria-hidden="true">*</span>
+                {{ 'fixedAssets.mergedAssetName' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="name" />
               </label>
               <label class="fa-page__field">
-                Acquisition Date <span class="fa-page__required" aria-hidden="true">*</span>
+                {{ 'fixedAssets.acquisitionDate' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="acquisitionDate" placeholder="YYYY-MM-DD" />
               </label>
               <label class="fa-page__field">
-                Residual Value <span class="fa-page__required" aria-hidden="true">*</span>
+                {{ 'fixedAssets.residualValue' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
                 <input pInputText type="number" min="0" step="0.01" formControlName="residualValue" />
               </label>
               <label class="fa-page__field">
-                Useful Life (months) <span class="fa-page__required" aria-hidden="true">*</span>
+                {{ 'fixedAssets.usefulLifeMonths' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
                 <input pInputText type="number" min="1" step="1" formControlName="usefulLifeMonths" />
               </label>
               <label class="fa-page__field">
-                Depreciation Start Date <span class="fa-page__required" aria-hidden="true">*</span>
+                {{ 'fixedAssets.depreciationStartDate' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="depreciationStartDate" placeholder="YYYY-MM-DD" />
               </label>
             </div>
             <div class="fa-page__form-actions">
               <span></span>
-              <p-button type="submit" [loading]="merging()" [disabled]="mergeForm.invalid" label="Merge Assets" severity="warn" />
+              <p-button type="submit" [loading]="merging()" [disabled]="mergeForm.invalid" [label]="'fixedAssets.mergeAssets' | translate" severity="warn" />
             </div>
           </form>
         </p-card>
 
         @if (selectedAsset() !== null) {
-          <p-card [header]="'Depreciation Ledger -- ' + selectedAsset()!.code">
+          <p-card [header]="'fixedAssets.depreciationLedgerHeader' | translate: { code: selectedAsset()!.code }">
             @if (depreciationEntries().length === 0) {
               <div class="fa-page__empty">
-                <p class="billing-empty__subtitle">No depreciation has been run yet for this asset.</p>
+                <p class="billing-empty__subtitle">{{ 'fixedAssets.noDepreciation' | translate }}</p>
               </div>
             } @else {
               <p-table [value]="depreciationEntries()" dataKey="id" styleClass="billing-table">
                 <ng-template #header>
                   <tr>
-                    <th>Period Ending</th>
-                    <th>Amount</th>
+                    <th>{{ 'fixedAssets.periodEnding' | translate }}</th>
+                    <th>{{ 'common.amount' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-entry>
@@ -331,38 +333,38 @@ function today(): string {
           </p-card>
 
           @if (selectedAsset()!.status === 'Active') {
-            <p-card [header]="'Sell Asset -- ' + selectedAsset()!.code">
-              <p class="fa-page__subtitle">Posts Dr the Proceeds Account above for the sale price, Dr Accumulated Depreciation (if any), Cr the asset's own cost account, and a Dr/Cr plug on the Gain/Loss Account above for the difference against net book value ({{ selectedAsset()!.netBookValue | number: '1.2-2' }}).</p>
+            <p-card [header]="'fixedAssets.sellAssetHeader' | translate: { code: selectedAsset()!.code }">
+              <p class="fa-page__subtitle">{{ 'fixedAssets.sellHint' | translate: { nbv: (selectedAsset()!.netBookValue | number: '1.2-2') } }}</p>
               <form [formGroup]="sellForm" (ngSubmit)="sell()" class="fa-page__form">
                 <div class="fa-page__row">
                   <label class="fa-page__field">
-                    Sale Proceeds <span class="fa-page__required" aria-hidden="true">*</span>
+                    {{ 'fixedAssets.saleProceeds' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
                     <input pInputText type="number" min="0" step="0.01" formControlName="saleProceeds" />
                   </label>
                   <label class="fa-page__field">
-                    Description
+                    {{ 'common.description' | translate }}
                     <input pInputText formControlName="description" />
                   </label>
                 </div>
                 <div class="fa-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="selling()" [disabled]="sellForm.invalid" label="Sell Asset" severity="warn" />
+                  <p-button type="submit" [loading]="selling()" [disabled]="sellForm.invalid" [label]="'fixedAssets.sellAsset' | translate" severity="warn" />
                 </div>
               </form>
             </p-card>
           }
 
-          <p-card [header]="'Impairment Ledger -- ' + selectedAsset()!.code">
+          <p-card [header]="'fixedAssets.impairmentLedgerHeader' | translate: { code: selectedAsset()!.code }">
             @if (impairments().length === 0) {
               <div class="fa-page__empty">
-                <p class="billing-empty__subtitle">No impairments have been recorded yet for this asset.</p>
+                <p class="billing-empty__subtitle">{{ 'fixedAssets.noImpairments' | translate }}</p>
               </div>
             } @else {
               <p-table [value]="impairments()" dataKey="id" styleClass="billing-table">
                 <ng-template #header>
                   <tr>
-                    <th>Date</th>
-                    <th>Amount</th>
+                    <th>{{ 'common.date' | translate }}</th>
+                    <th>{{ 'common.amount' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-entry>
@@ -376,48 +378,48 @@ function today(): string {
           </p-card>
 
           @if (selectedAsset()!.status === 'Active') {
-            <p-card [header]="'Record Impairment -- ' + selectedAsset()!.code">
-              <p class="fa-page__subtitle">Posts Dr the Impairment Loss Account above, Cr Accumulated Depreciation (the same contra-asset account depreciation uses). Cannot exceed the current net book value ({{ selectedAsset()!.netBookValue | number: '1.2-2' }}).</p>
+            <p-card [header]="'fixedAssets.recordImpairmentHeader' | translate: { code: selectedAsset()!.code }">
+              <p class="fa-page__subtitle">{{ 'fixedAssets.impairmentHint' | translate: { nbv: (selectedAsset()!.netBookValue | number: '1.2-2') } }}</p>
               <form [formGroup]="impairmentForm" (ngSubmit)="recordImpairment()" class="fa-page__form">
                 <div class="fa-page__row">
                   <label class="fa-page__field">
-                    Impairment Amount <span class="fa-page__required" aria-hidden="true">*</span>
+                    {{ 'fixedAssets.impairmentAmount' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
                     <input pInputText type="number" min="0.01" step="0.01" formControlName="impairmentAmount" />
                   </label>
                   <label class="fa-page__field">
-                    Description
+                    {{ 'common.description' | translate }}
                     <input pInputText formControlName="description" />
                   </label>
                 </div>
                 <div class="fa-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="impairing()" [disabled]="impairmentForm.invalid" label="Record Impairment" severity="warn" />
+                  <p-button type="submit" [loading]="impairing()" [disabled]="impairmentForm.invalid" [label]="'fixedAssets.recordImpairment' | translate" severity="warn" />
                 </div>
               </form>
             </p-card>
           }
 
-          <p-card [header]="'Transfer -- ' + selectedAsset()!.code">
-            <p class="fa-page__subtitle">Reassigns the asset's current cost center. Nothing posts to the GL -- this is a location change only.</p>
+          <p-card [header]="'fixedAssets.transferHeader' | translate: { code: selectedAsset()!.code }">
+            <p class="fa-page__subtitle">{{ 'fixedAssets.transferHint' | translate }}</p>
             <div class="fa-page__row">
               <label class="fa-page__field">
-                Cost Center
-                <p-select [options]="costCenterOptions()" optionLabel="label" optionValue="id" [showClear]="true" placeholder="Unassigned" [ngModel]="selectedAsset()!.costCenterId" (ngModelChange)="transfer($event)" [ngModelOptions]="{ standalone: true }" [disabled]="selectedAsset()!.status !== 'Active'" />
+                {{ 'fixedAssets.costCenter' | translate }}
+                <p-select [options]="costCenterOptions()" optionLabel="label" optionValue="id" [showClear]="true" [placeholder]="'fixedAssets.unassigned' | translate" [ngModel]="selectedAsset()!.costCenterId" (ngModelChange)="transfer($event)" [ngModelOptions]="{ standalone: true }" [disabled]="selectedAsset()!.status !== 'Active'" />
               </label>
             </div>
           </p-card>
 
-          <p-card [header]="'Revaluation Ledger -- ' + selectedAsset()!.code">
+          <p-card [header]="'fixedAssets.revaluationLedgerHeader' | translate: { code: selectedAsset()!.code }">
             @if (revaluations().length === 0) {
               <div class="fa-page__empty">
-                <p class="billing-empty__subtitle">No revaluations have been recorded yet for this asset.</p>
+                <p class="billing-empty__subtitle">{{ 'fixedAssets.noRevaluations' | translate }}</p>
               </div>
             } @else {
               <p-table [value]="revaluations()" dataKey="id" styleClass="billing-table">
                 <ng-template #header>
                   <tr>
-                    <th>Date</th>
-                    <th>Amount</th>
+                    <th>{{ 'common.date' | translate }}</th>
+                    <th>{{ 'common.amount' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-entry>
@@ -431,86 +433,86 @@ function today(): string {
           </p-card>
 
           @if (selectedAsset()!.status === 'Active') {
-            <p-card [header]="'Revalue Asset -- ' + selectedAsset()!.code">
-              <p class="fa-page__subtitle">Adjusts the asset's carrying value. A positive amount posts Dr the asset's own cost account / Cr the Revaluation Account above; a negative amount posts the reverse. Current cost: {{ selectedAsset()!.acquisitionCost | number: '1.2-2' }}.</p>
+            <p-card [header]="'fixedAssets.revalueAssetHeader' | translate: { code: selectedAsset()!.code }">
+              <p class="fa-page__subtitle">{{ 'fixedAssets.revalueHint' | translate: { cost: (selectedAsset()!.acquisitionCost | number: '1.2-2') } }}</p>
               <form [formGroup]="revalueForm" (ngSubmit)="revalueAsset()" class="fa-page__form">
                 <div class="fa-page__row">
                   <label class="fa-page__field">
-                    Adjustment Amount <span class="fa-page__required" aria-hidden="true">*</span>
-                    <input pInputText type="number" step="0.01" formControlName="adjustmentAmount" placeholder="Positive to increase, negative to decrease" />
+                    {{ 'fixedAssets.adjustmentAmount' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
+                    <input pInputText type="number" step="0.01" formControlName="adjustmentAmount" [placeholder]="'fixedAssets.adjustmentPlaceholder' | translate" />
                   </label>
                   <label class="fa-page__field">
-                    Description
+                    {{ 'common.description' | translate }}
                     <input pInputText formControlName="description" />
                   </label>
                 </div>
                 <div class="fa-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="revaluing()" [disabled]="revalueForm.invalid" label="Revalue Asset" severity="warn" />
+                  <p-button type="submit" [loading]="revaluing()" [disabled]="revalueForm.invalid" [label]="'fixedAssets.revalueAsset' | translate" severity="warn" />
                 </div>
               </form>
             </p-card>
           }
 
           @if (selectedAsset()!.status === 'Active') {
-            <p-card [header]="'Split Asset -- ' + selectedAsset()!.code">
-              <p class="fa-page__subtitle">Divides this asset into two independently-tracked assets, each inheriting its GL accounts, acquisition date, and cost center. The two parts' costs must sum exactly to the current cost ({{ selectedAsset()!.acquisitionCost | number: '1.2-2' }}). Only allowed while the asset has no depreciation, impairment, or revaluation history yet -- posts nothing to the GL, since the total booked value is unchanged.</p>
+            <p-card [header]="'fixedAssets.splitAssetHeader' | translate: { code: selectedAsset()!.code }">
+              <p class="fa-page__subtitle">{{ 'fixedAssets.splitHint' | translate: { cost: (selectedAsset()!.acquisitionCost | number: '1.2-2') } }}</p>
               <form [formGroup]="splitForm" (ngSubmit)="splitAsset()" class="fa-page__form">
                 <div class="fa-page__row">
                   <label class="fa-page__field">
-                    Part A -- Code <span class="fa-page__required" aria-hidden="true">*</span>
+                    {{ 'fixedAssets.partCode' | translate: { part: 'A' } }} <span class="fa-page__required" aria-hidden="true">*</span>
                     <input pInputText formControlName="codeA" />
                   </label>
                   <label class="fa-page__field">
-                    Part A -- Name <span class="fa-page__required" aria-hidden="true">*</span>
+                    {{ 'fixedAssets.partName' | translate: { part: 'A' } }} <span class="fa-page__required" aria-hidden="true">*</span>
                     <input pInputText formControlName="nameA" />
                   </label>
                   <label class="fa-page__field">
-                    Part A -- Cost <span class="fa-page__required" aria-hidden="true">*</span>
+                    {{ 'fixedAssets.partCost' | translate: { part: 'A' } }} <span class="fa-page__required" aria-hidden="true">*</span>
                     <input pInputText type="number" min="0.01" step="0.01" formControlName="costA" />
                   </label>
                   <label class="fa-page__field">
-                    Part A -- Residual Value <span class="fa-page__required" aria-hidden="true">*</span>
+                    {{ 'fixedAssets.partResidualValue' | translate: { part: 'A' } }} <span class="fa-page__required" aria-hidden="true">*</span>
                     <input pInputText type="number" min="0" step="0.01" formControlName="residualA" />
                   </label>
                   <label class="fa-page__field">
-                    Part A -- Useful Life (months) <span class="fa-page__required" aria-hidden="true">*</span>
+                    {{ 'fixedAssets.partUsefulLife' | translate: { part: 'A' } }} <span class="fa-page__required" aria-hidden="true">*</span>
                     <input pInputText type="number" min="1" step="1" formControlName="usefulLifeA" />
                   </label>
                   <label class="fa-page__field">
-                    Part A -- Depreciation Start Date <span class="fa-page__required" aria-hidden="true">*</span>
+                    {{ 'fixedAssets.partDepreciationStartDate' | translate: { part: 'A' } }} <span class="fa-page__required" aria-hidden="true">*</span>
                     <input pInputText formControlName="startDateA" placeholder="YYYY-MM-DD" />
                   </label>
                 </div>
                 <div class="fa-page__row">
                   <label class="fa-page__field">
-                    Part B -- Code <span class="fa-page__required" aria-hidden="true">*</span>
+                    {{ 'fixedAssets.partCode' | translate: { part: 'B' } }} <span class="fa-page__required" aria-hidden="true">*</span>
                     <input pInputText formControlName="codeB" />
                   </label>
                   <label class="fa-page__field">
-                    Part B -- Name <span class="fa-page__required" aria-hidden="true">*</span>
+                    {{ 'fixedAssets.partName' | translate: { part: 'B' } }} <span class="fa-page__required" aria-hidden="true">*</span>
                     <input pInputText formControlName="nameB" />
                   </label>
                   <label class="fa-page__field">
-                    Part B -- Cost <span class="fa-page__required" aria-hidden="true">*</span>
+                    {{ 'fixedAssets.partCost' | translate: { part: 'B' } }} <span class="fa-page__required" aria-hidden="true">*</span>
                     <input pInputText type="number" min="0.01" step="0.01" formControlName="costB" />
                   </label>
                   <label class="fa-page__field">
-                    Part B -- Residual Value <span class="fa-page__required" aria-hidden="true">*</span>
+                    {{ 'fixedAssets.partResidualValue' | translate: { part: 'B' } }} <span class="fa-page__required" aria-hidden="true">*</span>
                     <input pInputText type="number" min="0" step="0.01" formControlName="residualB" />
                   </label>
                   <label class="fa-page__field">
-                    Part B -- Useful Life (months) <span class="fa-page__required" aria-hidden="true">*</span>
+                    {{ 'fixedAssets.partUsefulLife' | translate: { part: 'B' } }} <span class="fa-page__required" aria-hidden="true">*</span>
                     <input pInputText type="number" min="1" step="1" formControlName="usefulLifeB" />
                   </label>
                   <label class="fa-page__field">
-                    Part B -- Depreciation Start Date <span class="fa-page__required" aria-hidden="true">*</span>
+                    {{ 'fixedAssets.partDepreciationStartDate' | translate: { part: 'B' } }} <span class="fa-page__required" aria-hidden="true">*</span>
                     <input pInputText formControlName="startDateB" placeholder="YYYY-MM-DD" />
                   </label>
                 </div>
                 <div class="fa-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="splitting()" [disabled]="splitForm.invalid" label="Split Asset" severity="warn" />
+                  <p-button type="submit" [loading]="splitting()" [disabled]="splitForm.invalid" [label]="'fixedAssets.splitAsset' | translate" severity="warn" />
                 </div>
               </form>
             </p-card>
@@ -518,7 +520,7 @@ function today(): string {
         }
       </div>
           <p-dialog
-        header="Units used this period"
+        [header]="'fixedAssets.unitsDialogTitle' | translate"
         [modal]="true"
         [visible]="unitsTarget() !== null"
         (visibleChange)="!$event && closeUnits()"
@@ -526,12 +528,12 @@ function today(): string {
       >
         @if (unitsTarget(); as target) {
           <label class="fa-page__field">
-            How many units was {{ target.name }} used for? (expected over its life: {{ target.totalExpectedUnits | number: '1.0-4' }})
+            {{ 'fixedAssets.unitsQuestion' | translate: { name: target.name, expected: (target.totalExpectedUnits | number: '1.0-4') } }}
             <input pInputText type="number" min="0.0001" step="any" [value]="unitsValue()" (input)="unitsValue.set($any($event.target).value)" />
           </label>
           <div class="fa-page__form-actions">
-            <p-button severity="secondary" [outlined]="true" label="Cancel" (onClick)="closeUnits()" />
-            <p-button label="Post depreciation" [disabled]="!(+unitsValue() > 0)" (onClick)="confirmUnits()" />
+            <p-button severity="secondary" [outlined]="true" [label]="'common.cancel' | translate" (onClick)="closeUnits()" />
+            <p-button [label]="'fixedAssets.postDepreciation' | translate" [disabled]="!(+unitsValue() > 0)" (onClick)="confirmUnits()" />
           </div>
         }
       </p-dialog>
@@ -552,6 +554,7 @@ export class FixedAssetListPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly assets = signal<FixedAsset[]>([]);
   protected readonly accounts = signal<Account[]>([]);
@@ -645,7 +648,10 @@ export class FixedAssetListPage {
     depreciationStartDate: [today(), Validators.required],
   });
 
-  protected readonly methodOptions = DEPRECIATION_METHOD_OPTIONS;
+  protected readonly methodOptions = computed(() => {
+    this.translate.currentLang();
+    return DEPRECIATION_METHOD_OPTIONS.map((o) => ({ value: o.value, label: this.translate.instant(`fixedAssets.method.${o.value}`) as string }));
+  });
   protected readonly unitsTarget = signal<FixedAsset | null>(null);
   protected readonly unitsValue = signal('');
 
@@ -739,7 +745,7 @@ export class FixedAssetListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Fixed asset created.');
+          this.toastService.success(this.translate.instant('fixedAssets.created'));
           this.createForm.reset({
             code: '',
             name: '',
@@ -762,14 +768,10 @@ export class FixedAssetListPage {
           this.loadAssets();
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to create fixed asset.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('fixedAssets.createFailed'));
           this.creating.set(false);
         },
       });
-  }
-
-  protected methodLabel(method: string): string {
-    return DEPRECIATION_METHOD_OPTIONS.find((o) => o.value === method)?.label ?? method;
   }
 
   protected closeUnits(): void {
@@ -802,28 +804,28 @@ export class FixedAssetListPage {
     const fiscalPeriodId = this.fiscalPeriods()[0]?.id;
 
     if (!fiscalPeriodId) {
-      this.toastService.error('No fiscal period available.');
+      this.toastService.error(this.translate.instant('fixedAssets.noFiscalPeriod'));
       return;
     }
 
     this.fixedAssetService.runDepreciation(asset.id, { fiscalPeriodId, periodEndDate: today(), unitsProduced }, crypto.randomUUID()).subscribe({
       next: () => {
         this.closeUnits();
-        this.toastService.success('Depreciation posted.');
+        this.toastService.success(this.translate.instant('fixedAssets.depreciationPosted'));
         this.loadAssets();
         if (this.selectedAsset()?.id === asset.id) {
           this.fixedAssetService.listDepreciationEntries(asset.id).subscribe((entries) => this.depreciationEntries.set(entries));
         }
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to run depreciation.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('fixedAssets.depreciationFailed')),
     });
   }
 
   protected async dispose(asset: FixedAsset): Promise<void> {
     const confirmed = await this.confirmDialogService.confirm({
-      title: 'Dispose asset',
-      message: `Write off "${asset.code} -- ${asset.name}"? This posts a final journal entry and cannot be undone.`,
-      confirmLabel: 'Dispose Asset',
+      title: this.translate.instant('fixedAssets.disposeTitle'),
+      message: this.translate.instant('fixedAssets.disposeMessage', { code: asset.code, name: asset.name }),
+      confirmLabel: this.translate.instant('fixedAssets.disposeConfirm'),
       variant: 'danger',
     });
 
@@ -835,12 +837,12 @@ export class FixedAssetListPage {
     const lossOnDisposalAccountId = this.lossOnDisposalAccountId();
 
     if (!fiscalPeriodId) {
-      this.toastService.error('No fiscal period available.');
+      this.toastService.error(this.translate.instant('fixedAssets.noFiscalPeriod'));
       return;
     }
 
     if (!lossOnDisposalAccountId) {
-      this.toastService.error('Select a Loss on Disposal account first.');
+      this.toastService.error(this.translate.instant('fixedAssets.selectLossOnDisposalFirst'));
       return;
     }
 
@@ -848,10 +850,10 @@ export class FixedAssetListPage {
       .dispose(asset.id, { fiscalPeriodId, disposalDate: today(), lossOnDisposalAccountId, description: null }, crypto.randomUUID())
       .subscribe({
         next: () => {
-          this.toastService.success('Asset disposed.');
+          this.toastService.success(this.translate.instant('fixedAssets.disposed'));
           this.loadAssets();
         },
-        error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to dispose asset.'),
+        error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('fixedAssets.disposeFailed')),
       });
   }
 
@@ -874,12 +876,12 @@ export class FixedAssetListPage {
     const gainOrLossAccountId = this.gainOrLossAccountId();
 
     if (!fiscalPeriodId) {
-      this.toastService.error('No fiscal period available.');
+      this.toastService.error(this.translate.instant('fixedAssets.noFiscalPeriod'));
       return;
     }
 
     if (!proceedsAccountId || !gainOrLossAccountId) {
-      this.toastService.error('Select a Proceeds account and a Gain/Loss account first.');
+      this.toastService.error(this.translate.instant('fixedAssets.selectProceedsFirst'));
       return;
     }
 
@@ -893,13 +895,13 @@ export class FixedAssetListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Asset sold.');
+          this.toastService.success(this.translate.instant('fixedAssets.sold'));
           this.sellForm.reset({ saleProceeds: null, description: '' });
           this.selling.set(false);
           this.loadAssets();
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to sell asset.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('fixedAssets.sellFailed'));
           this.selling.set(false);
         },
       });
@@ -923,12 +925,12 @@ export class FixedAssetListPage {
     const impairmentLossAccountId = this.impairmentLossAccountId();
 
     if (!fiscalPeriodId) {
-      this.toastService.error('No fiscal period available.');
+      this.toastService.error(this.translate.instant('fixedAssets.noFiscalPeriod'));
       return;
     }
 
     if (!impairmentLossAccountId) {
-      this.toastService.error('Select an Impairment Loss account first.');
+      this.toastService.error(this.translate.instant('fixedAssets.selectImpairmentLossFirst'));
       return;
     }
 
@@ -942,14 +944,14 @@ export class FixedAssetListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Impairment recorded.');
+          this.toastService.success(this.translate.instant('fixedAssets.impairmentRecorded'));
           this.impairmentForm.reset({ impairmentAmount: null, description: '' });
           this.impairing.set(false);
           this.loadAssets();
           this.fixedAssetService.listImpairments(asset.id).subscribe((entries) => this.impairments.set(entries));
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to record impairment.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('fixedAssets.impairmentFailed'));
           this.impairing.set(false);
         },
       });
@@ -973,12 +975,12 @@ export class FixedAssetListPage {
     const revaluationAccountId = this.revaluationAccountId();
 
     if (!fiscalPeriodId) {
-      this.toastService.error('No fiscal period available.');
+      this.toastService.error(this.translate.instant('fixedAssets.noFiscalPeriod'));
       return;
     }
 
     if (!revaluationAccountId) {
-      this.toastService.error('Select a Revaluation account first.');
+      this.toastService.error(this.translate.instant('fixedAssets.selectRevaluationFirst'));
       return;
     }
 
@@ -992,7 +994,7 @@ export class FixedAssetListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Asset revalued.');
+          this.toastService.success(this.translate.instant('fixedAssets.revalued'));
           this.revalueForm.reset({ adjustmentAmount: null, description: '' });
           this.revaluing.set(false);
           this.fixedAssetService.list().subscribe((assets) => {
@@ -1005,7 +1007,7 @@ export class FixedAssetListPage {
           this.fixedAssetService.listRevaluations(asset.id).subscribe((entries) => this.revaluations.set(entries));
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to revalue asset.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('fixedAssets.revalueFailed'));
           this.revaluing.set(false);
         },
       });
@@ -1055,7 +1057,7 @@ export class FixedAssetListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Asset split into two new assets.');
+          this.toastService.success(this.translate.instant('fixedAssets.splitDone'));
           this.splitForm.reset({
             codeA: '',
             nameA: '',
@@ -1074,7 +1076,7 @@ export class FixedAssetListPage {
           this.loadAssets();
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to split asset.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('fixedAssets.splitFailed'));
           this.splitting.set(false);
         },
       });
@@ -1092,7 +1094,7 @@ export class FixedAssetListPage {
     }
 
     if (value.sourceAId === value.sourceBId) {
-      this.toastService.error('Select two different source assets.');
+      this.toastService.error(this.translate.instant('fixedAssets.selectTwoDifferent'));
       return;
     }
 
@@ -1114,7 +1116,7 @@ export class FixedAssetListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Assets merged into a new asset.');
+          this.toastService.success(this.translate.instant('fixedAssets.merged'));
           this.mergeForm.reset({
             sourceAId: null,
             sourceBId: null,
@@ -1129,7 +1131,7 @@ export class FixedAssetListPage {
           this.loadAssets();
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to merge assets.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('fixedAssets.mergeFailed'));
           this.merging.set(false);
         },
       });
@@ -1144,11 +1146,11 @@ export class FixedAssetListPage {
 
     this.fixedAssetService.transfer(asset.id, { costCenterId }).subscribe({
       next: () => {
-        this.toastService.success(costCenterId ? 'Asset transferred.' : 'Asset cleared of its cost center.');
+        this.toastService.success(this.translate.instant(costCenterId ? 'fixedAssets.transferred' : 'fixedAssets.costCenterCleared'));
         this.loadAssets();
         this.selectedAsset.update((current) => (current === null ? null : { ...current, costCenterId }));
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to transfer asset.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('fixedAssets.transferFailed')),
     });
   }
 
@@ -1156,10 +1158,10 @@ export class FixedAssetListPage {
   protected assignCompany(item: FixedAsset, companyId: string | null): void {
     this.companyService.assign('fixed-assets', item.id, companyId).subscribe({
       next: () => {
-        this.toastService.success(companyId ? 'Company assigned.' : 'Company cleared.');
+        this.toastService.success(this.translate.instant(companyId ? 'fixedAssets.companyAssigned' : 'fixedAssets.companyCleared'));
         this.loadAssets();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to assign the company.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('fixedAssets.companyAssignFailed')),
     });
   }
 
@@ -1172,7 +1174,7 @@ export class FixedAssetListPage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load fixed assets.');
+        this.toastService.error(this.translate.instant('fixedAssets.loadFailed'));
         this.loading.set(false);
       },
     });

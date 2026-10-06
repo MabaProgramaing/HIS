@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
@@ -7,6 +7,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
@@ -14,12 +15,12 @@ import { NumberingDocumentType, NumberingSequence } from './numbering-sequence.m
 import { NumberingSequenceService } from './numbering-sequence.service';
 
 const DOCUMENT_TYPES: { label: string; value: NumberingDocumentType }[] = [
-  { label: 'Sales Invoice', value: 'SalesInvoice' },
-  { label: 'Purchase Invoice', value: 'PurchaseInvoice' },
-  { label: 'Quotation', value: 'Quotation' },
-  { label: 'Sales Order', value: 'SalesOrder' },
-  { label: 'Delivery Note', value: 'DeliveryNote' },
-  { label: 'Sales Return', value: 'SalesReturn' },
+  { label: 'numberingSequences.documentTypes.SalesInvoice', value: 'SalesInvoice' },
+  { label: 'numberingSequences.documentTypes.PurchaseInvoice', value: 'PurchaseInvoice' },
+  { label: 'numberingSequences.documentTypes.Quotation', value: 'Quotation' },
+  { label: 'numberingSequences.documentTypes.SalesOrder', value: 'SalesOrder' },
+  { label: 'numberingSequences.documentTypes.DeliveryNote', value: 'DeliveryNote' },
+  { label: 'numberingSequences.documentTypes.SalesReturn', value: 'SalesReturn' },
 ];
 
 @Component({
@@ -35,6 +36,7 @@ const DOCUMENT_TYPES: { label: string; value: NumberingDocumentType }[] = [
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -45,66 +47,62 @@ const DOCUMENT_TYPES: { label: string; value: NumberingDocumentType }[] = [
       <div class="numbering-page">
         <header class="numbering-page__header">
           <div>
-            <h1>Numbering Sequences</h1>
-            <p class="numbering-page__subtitle">
-              Spec §65-67: real sequential document numbers (e.g. INV-2026-000001), scoped to one fiscal year so a
-              new year naturally resets the count. The first invoice of a fiscal year creates one automatically with
-              sensible defaults -- pre-configure one here only to pick a different prefix, padding, or starting value.
-            </p>
+            <h1>{{ 'numberingSequences.title' | translate }}</h1>
+            <p class="numbering-page__subtitle">{{ 'numberingSequences.subtitle' | translate }}</p>
           </div>
         </header>
 
         <div class="numbering-page__grid">
-          <p-card header="New Numbering Sequence">
+          <p-card [header]="'numberingSequences.newSequence' | translate">
             <form [formGroup]="form" (ngSubmit)="save()" class="numbering-page__form">
               <label class="numbering-page__field">
-                Document Type <span class="numbering-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="documentType" [options]="documentTypes" optionLabel="label" optionValue="value" placeholder="Select..." />
+                {{ 'numberingSequences.documentType' | translate }} <span class="numbering-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="documentType" [options]="documentTypes()" optionLabel="label" optionValue="value" [placeholder]="'numberingSequences.select' | translate" />
               </label>
               <label class="numbering-page__field">
-                Fiscal Year <span class="numbering-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="fiscalYearId" [options]="fiscalYears()" optionLabel="name" optionValue="id" placeholder="Select year..." />
+                {{ 'numberingSequences.fiscalYear' | translate }} <span class="numbering-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="fiscalYearId" [options]="fiscalYears()" optionLabel="name" optionValue="id" [placeholder]="'numberingSequences.selectYear' | translate" />
               </label>
               <label class="numbering-page__field">
-                Prefix <span class="numbering-page__required" aria-hidden="true">*</span>
+                {{ 'numberingSequences.prefix' | translate }} <span class="numbering-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="prefix" placeholder="INV" />
               </label>
               <label class="numbering-page__field">
-                Padding (digits) <span class="numbering-page__required" aria-hidden="true">*</span>
+                {{ 'numberingSequences.paddingDigits' | translate }} <span class="numbering-page__required" aria-hidden="true">*</span>
                 <input pInputText type="number" min="1" max="10" formControlName="padding" />
               </label>
               <label class="numbering-page__field">
-                Starting Value <span class="numbering-page__required" aria-hidden="true">*</span>
+                {{ 'numberingSequences.startingValue' | translate }} <span class="numbering-page__required" aria-hidden="true">*</span>
                 <input pInputText type="number" min="1" formControlName="startingValue" />
               </label>
               <div class="numbering-page__form-actions">
-                <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" label="Create Sequence" />
+                <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'numberingSequences.createSequence' | translate" />
               </div>
             </form>
           </p-card>
 
-          <p-card header="Sequences">
+          <p-card [header]="'numberingSequences.sequences' | translate">
             @if (sequences().length === 0) {
               <div class="numbering-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-hashtag" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">No sequences configured yet</p>
-                <p class="billing-empty__subtitle">One is created automatically the first time it's needed, with default settings.</p>
+                <p class="billing-empty__title">{{ 'numberingSequences.emptyTitle' | translate }}</p>
+                <p class="billing-empty__subtitle">{{ 'numberingSequences.emptyHint' | translate }}</p>
               </div>
             } @else {
               <p-table [value]="sequences()" dataKey="id" styleClass="billing-table">
                 <ng-template #header>
                   <tr>
-                    <th>Document Type</th>
-                    <th>Year</th>
-                    <th>Prefix</th>
-                    <th class="numbering-page__amount">Next Value</th>
-                    <th class="numbering-page__amount">Padding</th>
-                    <th>Preview</th>
+                    <th>{{ 'numberingSequences.documentType' | translate }}</th>
+                    <th>{{ 'numberingSequences.year' | translate }}</th>
+                    <th>{{ 'numberingSequences.prefix' | translate }}</th>
+                    <th class="numbering-page__amount">{{ 'numberingSequences.nextValue' | translate }}</th>
+                    <th class="numbering-page__amount">{{ 'numberingSequences.padding' | translate }}</th>
+                    <th>{{ 'numberingSequences.preview' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-sequence>
                   <tr>
-                    <td><p-tag severity="info" [value]="sequence.documentType" /></td>
+                    <td><p-tag severity="info" [value]="('numberingSequences.documentTypes.' + sequence.documentType) | translate" /></td>
                     <td>{{ sequence.yearLabel }}</td>
                     <td class="numbering-page__code">{{ sequence.prefix }}</td>
                     <td class="numbering-page__amount">{{ sequence.nextValue }}</td>
@@ -126,8 +124,12 @@ export class NumberingSequenceListPage {
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly documentTypes = DOCUMENT_TYPES;
+  protected readonly documentTypes = computed(() => {
+    this.translate.currentLang();
+    return DOCUMENT_TYPES.map((type) => ({ value: type.value, label: this.translate.instant(type.label) }));
+  });
   protected readonly sequences = signal<NumberingSequence[]>([]);
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly creating = signal(false);
@@ -169,13 +171,13 @@ export class NumberingSequenceListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Numbering sequence created.');
+          this.toastService.success(this.translate.instant('numberingSequences.toast.created'));
           this.form.reset({ prefix: '', padding: 6, startingValue: 1 });
           this.creating.set(false);
           this.loadSequences();
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to create numbering sequence.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('numberingSequences.toast.createFailed'));
           this.creating.set(false);
         },
       });

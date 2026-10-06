@@ -2,6 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService, type AppError } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -33,6 +34,7 @@ import { SupplierService } from './supplier.service';
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -43,32 +45,32 @@ import { SupplierService } from './supplier.service';
       <div class="supp-page">
         <header class="supp-page__header">
           <div>
-            <h1>Suppliers</h1>
-            <p class="supp-page__subtitle">AP supplier accounts.</p>
+            <h1>{{ 'suppliers.title' | translate }}</h1>
+            <p class="supp-page__subtitle">{{ 'suppliers.subtitle' | translate }}</p>
           </div>
         </header>
 
         <div class="supp-page__grid">
-          <p-card header="New Supplier">
+          <p-card [header]="'suppliers.newSupplier' | translate">
             <form [formGroup]="form" (ngSubmit)="save()" class="supp-page__form">
               <label class="supp-page__field">
-                Code <span class="supp-page__required" aria-hidden="true">*</span>
+                {{ 'common.code' | translate }} <span class="supp-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="code" />
               </label>
               <label class="supp-page__field">
-                Name <span class="supp-page__required" aria-hidden="true">*</span>
+                {{ 'common.name' | translate }} <span class="supp-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="name" />
               </label>
               <label class="supp-page__field">
-                Email
+                {{ 'suppliers.email' | translate }}
                 <input pInputText type="email" formControlName="email" />
               </label>
               <label class="supp-page__field">
-                Payment Terms (days)
+                {{ 'suppliers.paymentTermsDays' | translate }}
                 <input pInputText type="number" min="0" formControlName="paymentTermsDays" />
               </label>
               <div class="supp-page__form-actions">
-                <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" label="Add Supplier" />
+                <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'suppliers.addSupplier' | translate" />
               </div>
             </form>
           </p-card>
@@ -76,10 +78,10 @@ import { SupplierService } from './supplier.service';
           <p-card>
             <ng-template #header>
               <div class="supp-page__card-header">
-                <span class="supp-page__card-title">Suppliers</span>
+                <span class="supp-page__card-title">{{ 'suppliers.title' | translate }}</span>
                 <label class="supp-page__toggle" for="supp-show-inactive">
                   <p-checkbox inputId="supp-show-inactive" [ngModel]="showInactive()" (ngModelChange)="toggleShowInactive()" [binary]="true" [ngModelOptions]="{ standalone: true }" />
-                  Show inactive
+                  {{ 'common.showInactive' | translate }}
                 </label>
               </div>
             </ng-template>
@@ -87,23 +89,23 @@ import { SupplierService } from './supplier.service';
             @if (suppliers().length === 0) {
               <div class="supp-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-truck" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">No suppliers yet</p>
-                <p class="billing-empty__subtitle">Add one using the form on the left.</p>
+                <p class="billing-empty__title">{{ 'suppliers.empty' | translate }}</p>
+                <p class="billing-empty__subtitle">{{ 'suppliers.emptyHint' | translate }}</p>
               </div>
             } @else {
               <p-table [value]="suppliers()" dataKey="id" styleClass="billing-table">
                 <ng-template #header>
                   <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Email</th>
-                    <th>Terms</th>
-                    <th>Currency</th>
-                    <th>Status</th>
-                    <th>Procurement</th>
-                    <th>Invoice accuracy</th>
-                    <th>Owed / limit</th>
-                    <th class="supp-page__actions-col">Actions</th>
+                    <th>{{ 'common.code' | translate }}</th>
+                    <th>{{ 'common.name' | translate }}</th>
+                    <th>{{ 'suppliers.email' | translate }}</th>
+                    <th>{{ 'suppliers.col.terms' | translate }}</th>
+                    <th>{{ 'common.currency' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th>{{ 'suppliers.col.procurement' | translate }}</th>
+                    <th>{{ 'suppliers.col.invoiceAccuracy' | translate }}</th>
+                    <th>{{ 'suppliers.col.owedLimit' | translate }}</th>
+                    <th class="supp-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-supplier>
@@ -111,25 +113,25 @@ import { SupplierService } from './supplier.service';
                     <td class="supp-page__code">{{ supplier.code }}</td>
                     <td>{{ supplier.name }}</td>
                     <td>{{ supplier.email }}</td>
-                    <td>{{ supplier.paymentTermsDays }}d</td>
+                    <td>{{ 'suppliers.termsDays' | translate: { days: supplier.paymentTermsDays } }}</td>
                     <td>
                       <p-select
                         [options]="currencies()"
                         optionLabel="code"
                         optionValue="code"
-                        [placeholder]="baseCurrencyCode() + ' (base)'"
+                        [placeholder]="'suppliers.baseCurrency' | translate: { code: baseCurrencyCode() }"
                         [showClear]="true"
                         [ngModel]="supplier.currencyCode"
                         (ngModelChange)="setCurrency(supplier, $event)"
                         [ngModelOptions]="{ standalone: true }"
-                        [ariaLabel]="'Invoicing currency of ' + supplier.name"
+                        [ariaLabel]="'suppliers.invoicingCurrencyOf' | translate: { name: supplier.name }"
                       />
                     </td>
-                    <td><p-tag [severity]="supplier.isActive ? 'success' : 'secondary'" [value]="supplier.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td><p-tag [severity]="supplier.isActive ? 'success' : 'secondary'" [value]="(supplier.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                     <td>
                       <p-tag
                         [severity]="procurementSeverity(supplier.procurementStatus)"
-                        [value]="procurementLabel(supplier.procurementStatus)"
+                        [value]="('suppliers.procurementStatus.' + supplier.procurementStatus) | translate"
                         [title]="supplier.procurementStatusReason ?? ''"
                       />
                     </td>
@@ -139,21 +141,21 @@ import { SupplierService } from './supplier.service';
                       @if (supplier.purchaseLimit !== null) {
                         / {{ supplier.purchaseLimit | number: '1.2-2' }}
                       } @else {
-                        <span class="supp-page__muted">(no limit)</span>
+                        <span class="supp-page__muted">{{ 'suppliers.noLimitParen' | translate }}</span>
                       }
                     </td>
                     <td class="supp-page__actions-col">
                       @if (supplier.procurementStatus !== 'Approved') {
-                        <p-button severity="secondary" [text]="true" label="Approve" (onClick)="approve(supplier)" />
+                        <p-button severity="secondary" [text]="true" [label]="'common.approve' | translate" (onClick)="approve(supplier)" />
                       }
                       @if (supplier.procurementStatus !== 'OnHold') {
-                        <p-button severity="warn" [text]="true" label="Hold" (onClick)="openStatus(supplier, 'OnHold')" />
+                        <p-button severity="warn" [text]="true" [label]="'suppliers.hold' | translate" (onClick)="openStatus(supplier, 'OnHold')" />
                       }
                       @if (supplier.procurementStatus !== 'Blacklisted') {
-                        <p-button severity="danger" [text]="true" label="Blacklist" (onClick)="openStatus(supplier, 'Blacklisted')" />
+                        <p-button severity="danger" [text]="true" [label]="'suppliers.blacklist' | translate" (onClick)="openStatus(supplier, 'Blacklisted')" />
                       }
-                      <p-button severity="secondary" [text]="true" label="Limit" (onClick)="openLimit(supplier)" />
-                      <p-button severity="secondary" [text]="true" [label]="supplier.isActive ? 'Deactivate' : 'Activate'" (onClick)="toggleActive(supplier)" />
+                      <p-button severity="secondary" [text]="true" [label]="'suppliers.limit' | translate" (onClick)="openLimit(supplier)" />
+                      <p-button severity="secondary" [text]="true" [label]="(supplier.isActive ? 'common.deactivate' : 'common.activate') | translate" (onClick)="toggleActive(supplier)" />
                     </td>
                   </tr>
                 </ng-template>
@@ -164,7 +166,7 @@ import { SupplierService } from './supplier.service';
       </div>
 
       <p-dialog
-        [header]="statusTarget()?.status === 'Blacklisted' ? 'Blacklist supplier' : 'Put supplier on hold'"
+        [header]="(statusTarget()?.status === 'Blacklisted' ? 'suppliers.dialog.blacklistTitle' : 'suppliers.dialog.holdTitle') | translate"
         [modal]="true"
         [visible]="statusTarget() !== null"
         (visibleChange)="!$event && closeStatus()"
@@ -172,17 +174,17 @@ import { SupplierService } from './supplier.service';
       >
         @if (statusTarget(); as target) {
           <p class="supp-page__dialog-note">
-            {{ target.supplier.name }} will no longer be able to have new invoices raised or payments made until it is approved again.
+            {{ 'suppliers.dialog.statusNote' | translate: { name: target.supplier.name } }}
           </p>
           <label class="supp-page__field">
-            <span>Reason <span class="supp-page__required" aria-hidden="true">*</span></span>
+            <span>{{ 'suppliers.dialog.reason' | translate }} <span class="supp-page__required" aria-hidden="true">*</span></span>
             <textarea pInputText rows="3" maxlength="500" [value]="statusReason()" (input)="statusReason.set($any($event.target).value)"></textarea>
           </label>
           <div class="supp-page__form-actions">
-            <p-button severity="secondary" [outlined]="true" label="Cancel" (onClick)="closeStatus()" />
+            <p-button severity="secondary" [outlined]="true" [label]="'common.cancel' | translate" (onClick)="closeStatus()" />
             <p-button
               [severity]="target.status === 'Blacklisted' ? 'danger' : 'primary'"
-              [label]="target.status === 'Blacklisted' ? 'Blacklist' : 'Put on hold'"
+              [label]="(target.status === 'Blacklisted' ? 'suppliers.blacklist' : 'suppliers.dialog.putOnHold') | translate"
               [disabled]="!statusReason().trim()"
               (onClick)="confirmStatus()"
             />
@@ -191,7 +193,7 @@ import { SupplierService } from './supplier.service';
       </p-dialog>
 
       <p-dialog
-        header="Purchase limit"
+        [header]="'suppliers.dialog.limitTitle' | translate"
         [modal]="true"
         [visible]="limitTarget() !== null"
         (visibleChange)="!$event && closeLimit()"
@@ -199,16 +201,15 @@ import { SupplierService } from './supplier.service';
       >
         @if (limitTarget(); as supplier) {
           <p class="supp-page__dialog-note">
-            The most that may be owed to {{ supplier.name }} at once. An invoice that would take what is owed past it cannot be posted.
-            Currently owed: {{ supplier.openPayables | number: '1.2-2' }}. Leave blank for no limit.
+            {{ 'suppliers.dialog.limitNote' | translate: { name: supplier.name, owed: (supplier.openPayables | number: '1.2-2') } }}
           </p>
           <label class="supp-page__field">
-            Limit
+            {{ 'suppliers.limit' | translate }}
             <input pInputText type="number" min="0.01" step="0.01" [value]="limitValue()" (input)="limitValue.set($any($event.target).value)" />
           </label>
           <div class="supp-page__form-actions">
-            <p-button severity="secondary" [outlined]="true" label="Cancel" (onClick)="closeLimit()" />
-            <p-button label="Save" [disabled]="limitValue().trim() !== '' && !(+limitValue() > 0)" (onClick)="confirmLimit()" />
+            <p-button severity="secondary" [outlined]="true" [label]="'common.cancel' | translate" (onClick)="closeLimit()" />
+            <p-button [label]="'common.save' | translate" [disabled]="limitValue().trim() !== '' && !(+limitValue() > 0)" (onClick)="confirmLimit()" />
           </div>
         }
       </p-dialog>
@@ -222,6 +223,7 @@ export class SupplierListPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly suppliers = signal<Supplier[]>([]);
   protected readonly currencies = signal<Currency[]>([]);
@@ -250,10 +252,12 @@ export class SupplierListPage {
   protected setCurrency(supplier: Supplier, currencyCode: string | null): void {
     this.supplierService.setCurrency(supplier.id, currencyCode).subscribe({
       next: () => {
-        this.toastService.success(`${supplier.code} now invoices in ${currencyCode ?? this.baseCurrencyCode()}.`);
+        this.toastService.success(
+          this.translate.instant('suppliers.toast.currencySet', { code: supplier.code, currency: currencyCode ?? this.baseCurrencyCode() }),
+        );
         this.loadSuppliers();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to set the currency.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('suppliers.toast.currencyFailed')),
     });
   }
 
@@ -272,13 +276,13 @@ export class SupplierListPage {
 
     this.supplierService.create({ ...value, email: value.email || null }, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Supplier created.');
+        this.toastService.success(this.translate.instant('suppliers.toast.created'));
         this.form.reset({ paymentTermsDays: 30 });
         this.creating.set(false);
         this.loadSuppliers();
       },
       error: () => {
-        this.toastService.error('Failed to create supplier.');
+        this.toastService.error(this.translate.instant('suppliers.toast.createFailed'));
         this.creating.set(false);
       },
     });
@@ -289,9 +293,9 @@ export class SupplierListPage {
 
     if (!nextActive) {
       const confirmed = await this.confirmDialogService.confirm({
-        title: 'Deactivate supplier',
-        message: `Deactivate "${supplier.name}"? It will no longer appear in pickers.`,
-        confirmLabel: 'Deactivate',
+        title: this.translate.instant('suppliers.confirmDeactivate.title'),
+        message: this.translate.instant('suppliers.confirmDeactivate.message', { name: supplier.name }),
+        confirmLabel: this.translate.instant('common.deactivate'),
         variant: 'danger',
       });
 
@@ -302,15 +306,11 @@ export class SupplierListPage {
 
     this.supplierService.setActive(supplier.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Supplier activated.' : 'Supplier deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'suppliers.toast.activated' : 'suppliers.toast.deactivated'));
         this.loadSuppliers();
       },
-      error: () => this.toastService.error('Failed to update supplier status.'),
+      error: () => this.toastService.error(this.translate.instant('suppliers.toast.statusFailed')),
     });
-  }
-
-  protected procurementLabel(status: SupplierProcurementStatus): string {
-    return status === 'OnHold' ? 'On hold' : status;
   }
 
   protected procurementSeverity(status: SupplierProcurementStatus): 'success' | 'warn' | 'danger' {
@@ -368,7 +368,7 @@ export class SupplierListPage {
 
     this.supplierService.setPurchaseLimit(target.id, limit).subscribe({
       next: () => {
-        this.toastService.success(limit === null ? 'Purchase limit removed.' : 'Purchase limit set.');
+        this.toastService.success(this.translate.instant(limit === null ? 'suppliers.toast.limitRemoved' : 'suppliers.toast.limitSet'));
         this.closeLimit();
         this.loadSuppliers();
       },
@@ -383,7 +383,7 @@ export class SupplierListPage {
   private applyStatus(supplier: Supplier, status: SupplierProcurementStatus, reason: string | null, done?: () => void): void {
     this.supplierService.setProcurementStatus(supplier.id, { status, reason }).subscribe({
       next: () => {
-        this.toastService.success(status === 'Approved' ? 'Supplier approved.' : `Supplier ${this.procurementLabel(status).toLowerCase()}.`);
+        this.toastService.success(this.translate.instant(`suppliers.toast.status.${status}`));
         done?.();
         this.loadSuppliers();
       },

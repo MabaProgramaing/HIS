@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ConfirmDialogService, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
@@ -46,6 +47,7 @@ import { CompanyService } from '../shared/company.service';
     CardModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   providers: [SalesDocumentLookups],
   template: `
@@ -57,29 +59,29 @@ import { CompanyService } from '../shared/company.service';
       <div class="inv-page">
         <header class="inv-page__header">
           <div>
-            <h1>Quotations</h1>
-            <p class="inv-page__subtitle">Priced exactly as the invoice will be. A sent quotation is never edited -- revise it to issue the next version. Once the customer accepts, convert it to a sales order without re-keying anything.</p>
+            <h1>{{ 'salesOrders.quotations.title' | translate }}</h1>
+            <p class="inv-page__subtitle">{{ 'salesOrders.quotations.subtitle' | translate }}</p>
           </div>
         </header>
 
-        <p-card header="New Quotation">
+        <p-card [header]="'salesOrders.quotations.newQuotation' | translate">
           <form [formGroup]="form" (ngSubmit)="save()" class="inv-page__form">
             <div class="inv-page__row">
-              <gl-select label="Customer" [required]="true" formControlName="customerId" [options]="lookups.customerOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" placeholder="Select customer..." />
+              <gl-select [label]="'common.customer' | translate" [required]="true" formControlName="customerId" [options]="lookups.customerOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [placeholder]="'salesOrders.doc.selectCustomer' | translate" />
               @if (companyOptions().length > 0) {
-                <gl-select label="Company" formControlName="companyId" [options]="companyOptions()" optionLabel="label" optionValue="id" [showClear]="true" placeholder="(the warehouse's company)" />
+                <gl-select [label]="'salesOrders.doc.company' | translate" formControlName="companyId" [options]="companyOptions()" optionLabel="label" optionValue="id" [showClear]="true" [placeholder]="'salesOrders.doc.warehouseCompany' | translate" />
               }
-              <gl-input label="Quotation Date" type="date" [required]="true" formControlName="quotationDate" />
-              <gl-input label="Valid Until" type="date" [required]="true" formControlName="validUntil" />
+              <gl-input [label]="'salesOrders.quotations.quotationDate' | translate" type="date" [required]="true" formControlName="quotationDate" />
+              <gl-input [label]="'salesOrders.quotations.validUntil' | translate" type="date" [required]="true" formControlName="validUntil" />
             </div>
             <div class="inv-page__row">
-              <gl-select label="Contract" formControlName="contractId" [options]="lookups.contractOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="None" />
-              <gl-select label="Salesperson" formControlName="salespersonId" [options]="lookups.salespersonOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="Unassigned" />
-              <gl-input label="Description" formControlName="description" />
+              <gl-select [label]="'salesOrders.doc.contract' | translate" formControlName="contractId" [options]="lookups.contractOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="'common.none' | translate" />
+              <gl-select [label]="'salesOrders.doc.salesperson' | translate" formControlName="salespersonId" [options]="lookups.salespersonOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="'salesOrders.doc.unassigned' | translate" />
+              <gl-input [label]="'common.description' | translate" formControlName="description" />
             </div>
 
             <div class="inv-page__row">
-              <gl-select label="Price List" [options]="priceLists()" optionLabel="name" optionValue="id" [showClear]="true" placeholder="(type prices by hand)" [ngModel]="priceListId()" (ngModelChange)="priceListId.set($event)" [ngModelOptions]="{ standalone: true }" />
+              <gl-select [label]="'salesOrders.doc.priceList' | translate" [options]="priceLists()" optionLabel="name" optionValue="id" [showClear]="true" [placeholder]="'salesOrders.doc.typePricesByHand' | translate" [ngModel]="priceListId()" (ngModelChange)="priceListId.set($event)" [ngModelOptions]="{ standalone: true }" />
             </div>
 
             <his-billing-invoice-lines-editor
@@ -90,77 +92,77 @@ import { CompanyService } from '../shared/company.service';
               [accounts]="lookups.accountOptions()"
               [taxCodes]="lookups.taxCodes()"
               [taxGroups]="lookups.taxGroups()"
-              accountLabel="Revenue Account"
+              [accountLabel]="'salesOrders.doc.revenueAccount' | translate"
               [priceLookup]="priceLookup"
             />
 
             <div class="inv-page__form-actions">
-              <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" label="Create Draft Quotation" />
+              <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" [label]="'salesOrders.quotations.createDraft' | translate" />
             </div>
           </form>
         </p-card>
 
-        <p-card header="Quotations">
+        <p-card [header]="'salesOrders.quotations.title' | translate">
           @if (quotations().length === 0) {
             <div class="inv-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-file-edit" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">No quotations yet</p>
-              <p class="billing-empty__subtitle">Create one using the form above.</p>
+              <p class="billing-empty__title">{{ 'salesOrders.quotations.emptyTitle' | translate }}</p>
+              <p class="billing-empty__subtitle">{{ 'salesOrders.quotations.emptySubtitle' | translate }}</p>
             </div>
           } @else {
             <div class="inv-page__row">
-              <gl-select label="Orders ship from" [options]="lookups.warehouseOptions()" optionLabel="label" optionValue="id" placeholder="Warehouse for converted orders..." [ngModel]="shipFromWarehouseId()" (ngModelChange)="shipFromWarehouseId.set($event)" [ngModelOptions]="{ standalone: true }" />
+              <gl-select [label]="'salesOrders.quotations.ordersShipFrom' | translate" [options]="lookups.warehouseOptions()" optionLabel="label" optionValue="id" [placeholder]="'salesOrders.quotations.warehouseForOrders' | translate" [ngModel]="shipFromWarehouseId()" (ngModelChange)="shipFromWarehouseId.set($event)" [ngModelOptions]="{ standalone: true }" />
             </div>
             <p-table [value]="quotations()" dataKey="id" styleClass="billing-table">
               <ng-template #header>
                 <tr>
-                  <th class="inv-page__toggle-col"><span class="inv-page__sr-only">Lines</span></th>
-                  <th>Number</th>
-                  <th>Customer</th>
-                  <th>Date</th>
-                  <th>Valid Until</th>
-                  <th>Total</th>
-                  <th>Status</th>
-                  <th class="inv-page__actions-col">Actions</th>
+                  <th class="inv-page__toggle-col"><span class="inv-page__sr-only">{{ 'salesOrders.doc.lines' | translate }}</span></th>
+                  <th>{{ 'salesOrders.doc.number' | translate }}</th>
+                  <th>{{ 'common.customer' | translate }}</th>
+                  <th>{{ 'common.date' | translate }}</th>
+                  <th>{{ 'salesOrders.quotations.validUntil' | translate }}</th>
+                  <th>{{ 'common.total' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
+                  <th class="inv-page__actions-col">{{ 'common.actions' | translate }}</th>
                 </tr>
               </ng-template>
               <ng-template #body let-quotation let-expanded="expanded">
                 <tr>
                   <td class="inv-page__toggle-col">
-                    <p-button type="button" [pRowToggler]="quotation" [text]="true" [rounded]="true" [icon]="expanded ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" [ariaLabel]="(expanded ? 'Hide' : 'Show') + ' lines of ' + quotation.number" />
+                    <p-button type="button" [pRowToggler]="quotation" [text]="true" [rounded]="true" [icon]="expanded ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" [ariaLabel]="expanded ? ('salesOrders.doc.hideLines' | translate: { number: quotation.number }) : ('salesOrders.doc.showLines' | translate: { number: quotation.number })" />
                   </td>
-                  <td class="inv-page__number">{{ quotation.number }} <small>rev {{ quotation.revision }}</small></td>
+                  <td class="inv-page__number">{{ quotation.number }} <small>{{ 'salesOrders.quotations.rev' | translate: { revision: quotation.revision } }}</small></td>
                   <td>{{ quotation.customerCode }} -- {{ quotation.customerName }}</td>
                   <td>{{ quotation.quotationDate }}</td>
                   <td>{{ quotation.validUntil }}</td>
                   <td>{{ quotation.total | number: '1.2-2' }}</td>
-                  <td><p-tag [severity]="statusSeverity(quotation.status)" [value]="quotation.status" /></td>
+                  <td><p-tag [severity]="statusSeverity(quotation.status)" [value]="('salesOrders.quotationStatus.' + quotation.status) | translate" /></td>
                   <td class="inv-page__actions-col">
                     @switch (quotation.status) {
                       @case ('Draft') {
-                        <p-button severity="secondary" [text]="true" label="Send" (onClick)="change(quotation, 'send')" />
-                        <p-button severity="secondary" [text]="true" label="Revise" (onClick)="revise(quotation)" />
-                        <p-button severity="danger" [text]="true" label="Cancel" (onClick)="change(quotation, 'cancel')" />
+                        <p-button severity="secondary" [text]="true" [label]="'salesOrders.quotations.send' | translate" (onClick)="change(quotation, 'send')" />
+                        <p-button severity="secondary" [text]="true" [label]="'salesOrders.quotations.revise' | translate" (onClick)="revise(quotation)" />
+                        <p-button severity="danger" [text]="true" [label]="'common.cancel' | translate" (onClick)="change(quotation, 'cancel')" />
                       }
                       @case ('Sent') {
-                        <p-button severity="success" [text]="true" label="Accept" (onClick)="change(quotation, 'accept')" />
-                        <p-button severity="danger" [text]="true" label="Reject" (onClick)="change(quotation, 'reject')" />
+                        <p-button severity="success" [text]="true" [label]="'salesOrders.quotations.accept' | translate" (onClick)="change(quotation, 'accept')" />
+                        <p-button severity="danger" [text]="true" [label]="'common.reject' | translate" (onClick)="change(quotation, 'reject')" />
                         @if (quotation.validUntil < todayIso) {
-                          <p-button severity="secondary" [text]="true" label="Expire" (onClick)="change(quotation, 'expire')" />
+                          <p-button severity="secondary" [text]="true" [label]="'salesOrders.quotations.expire' | translate" (onClick)="change(quotation, 'expire')" />
                         }
-                        <p-button severity="secondary" [text]="true" label="Revise" (onClick)="revise(quotation)" />
+                        <p-button severity="secondary" [text]="true" [label]="'salesOrders.quotations.revise' | translate" (onClick)="revise(quotation)" />
                       }
                       @case ('PendingApproval') {
-                        <p-button severity="danger" [text]="true" label="Cancel" (onClick)="change(quotation, 'cancel')" />
+                        <p-button severity="danger" [text]="true" [label]="'common.cancel' | translate" (onClick)="change(quotation, 'cancel')" />
                       }
                       @case ('Accepted') {
-                        <p-button severity="success" [text]="true" label="Convert to Order" (onClick)="convert(quotation)" />
+                        <p-button severity="success" [text]="true" [label]="'salesOrders.quotations.convertToOrder' | translate" (onClick)="convert(quotation)" />
                       }
                       @case ('Rejected') {
-                        <p-button severity="secondary" [text]="true" label="Revise" (onClick)="revise(quotation)" />
+                        <p-button severity="secondary" [text]="true" [label]="'salesOrders.quotations.revise' | translate" (onClick)="revise(quotation)" />
                       }
                       @case ('Expired') {
-                        <p-button severity="secondary" [text]="true" label="Revise" (onClick)="revise(quotation)" />
+                        <p-button severity="secondary" [text]="true" [label]="'salesOrders.quotations.revise' | translate" (onClick)="revise(quotation)" />
                       }
                     }
                   </td>
@@ -184,6 +186,7 @@ import { CompanyService } from '../shared/company.service';
 export class QuotationListPage {
   private readonly service = inject(SalesOrderService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
   protected readonly lookups = inject(SalesDocumentLookups);
@@ -274,7 +277,7 @@ export class QuotationListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Quotation created.');
+          this.toastService.success(this.translate.instant('salesOrders.quotations.created'));
           this.form.controls.lines.clear();
           this.form.controls.lines.push(createInvoiceLineForm());
           this.form.reset({ quotationDate: today(), validUntil: addDays(today(), 30), description: '' });
@@ -282,7 +285,7 @@ export class QuotationListPage {
           this.load();
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to create quotation.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('salesOrders.quotations.createFailed'));
           this.saving.set(false);
         },
       });
@@ -291,18 +294,18 @@ export class QuotationListPage {
   protected change(quotation: Quotation, action: QuotationAction): void {
     this.service.changeQuotation(quotation.id, action).subscribe({
       next: () => {
-        this.toastService.success(`Quotation ${quotation.number} updated.`);
+        this.toastService.success(this.translate.instant('salesOrders.quotations.updated', { number: quotation.number }));
         this.load();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to update quotation.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('salesOrders.quotations.updateFailed')),
     });
   }
 
   protected async revise(quotation: Quotation): Promise<void> {
     const confirmed = await this.confirmDialogService.confirm({
-      title: 'Revise quotation',
-      message: `Issue revision ${quotation.revision + 1} of ${quotation.number} with the same lines, dated today and valid for 30 days? Revision ${quotation.revision} becomes Superseded.`,
-      confirmLabel: 'Revise',
+      title: this.translate.instant('salesOrders.quotations.reviseTitle'),
+      message: this.translate.instant('salesOrders.quotations.reviseMessage', { next: quotation.revision + 1, number: quotation.number, revision: quotation.revision }),
+      confirmLabel: this.translate.instant('salesOrders.quotations.revise'),
     });
 
     if (!confirmed) {
@@ -311,10 +314,10 @@ export class QuotationListPage {
 
     this.service.reviseQuotation(quotation.id, today(), addDays(today(), 30), crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('New revision drafted.');
+        this.toastService.success(this.translate.instant('salesOrders.quotations.revised'));
         this.load();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to revise quotation.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('salesOrders.quotations.reviseFailed')),
     });
   }
 
@@ -323,15 +326,17 @@ export class QuotationListPage {
     const warehouse = needsWarehouse ? (this.lookups.warehouseOptions().find((w) => w.id === this.shipFromWarehouseId()) ?? null) : null;
 
     if (needsWarehouse && !warehouse) {
-      this.toastService.error('Choose the warehouse the order ships from first.');
+      this.toastService.error(this.translate.instant('salesOrders.quotations.chooseWarehouseFirst'));
       return;
     }
 
     if (!acceptPricingChanges) {
       const confirmed = await this.confirmDialogService.confirm({
-        title: 'Convert to sales order',
-        message: `Raise a draft sales order from ${quotation.number}${warehouse ? `, shipping from ${warehouse.label}` : ''}?`,
-        confirmLabel: 'Convert',
+        title: this.translate.instant('salesOrders.quotations.convertTitle'),
+        message: warehouse
+          ? this.translate.instant('salesOrders.quotations.convertMessageFrom', { number: quotation.number, warehouse: warehouse.label })
+          : this.translate.instant('salesOrders.quotations.convertMessage', { number: quotation.number }),
+        confirmLabel: this.translate.instant('salesOrders.quotations.convert'),
       });
 
       if (!confirmed) {
@@ -343,15 +348,15 @@ export class QuotationListPage {
       .convertToOrder(quotation.id, { orderDate: today(), warehouseId: warehouse?.id ?? null, requestedDeliveryDate: null, acceptPricingChanges }, crypto.randomUUID())
       .subscribe({
         next: () => {
-          this.toastService.success('Sales order drafted from the quotation.');
+          this.toastService.success(this.translate.instant('salesOrders.quotations.converted'));
           this.load();
         },
         error: async (err) => {
           if (!acceptPricingChanges && PRICING_CHANGED_CODES.includes(err?.error?.title)) {
             const accept = await this.confirmDialogService.confirm({
-              title: 'Pricing has changed',
-              message: `${err.error.detail} Convert anyway at today's pricing?`,
-              confirmLabel: 'Accept New Pricing',
+              title: this.translate.instant('salesOrders.doc.pricingChangedTitle'),
+              message: `${err.error.detail} ${this.translate.instant('salesOrders.doc.convertAnyway')}`,
+              confirmLabel: this.translate.instant('salesOrders.doc.acceptNewPricing'),
               variant: 'danger',
             });
 
@@ -362,7 +367,7 @@ export class QuotationListPage {
             return;
           }
 
-          this.toastService.error(err?.error?.detail ?? 'Failed to convert quotation.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('salesOrders.quotations.convertFailed'));
         },
       });
   }

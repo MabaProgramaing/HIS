@@ -2,6 +2,7 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AppShellLayoutComponent } from '@greenland/his-shared';
+import { TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { TagModule } from 'primeng/tag';
@@ -20,7 +21,7 @@ const SCREEN_FOR: Record<string, string> = {
 @Component({
   selector: 'his-billing-alerts-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonModule, CardModule, CurrencyPipe, DatePipe, RouterLink, TagModule, BillingNavComponent],
+  imports: [AppShellLayoutComponent, ButtonModule, CardModule, CurrencyPipe, DatePipe, RouterLink, TagModule, TranslatePipe, BillingNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -30,13 +31,12 @@ const SCREEN_FOR: Record<string, string> = {
       <div class="alerts-page">
         <header class="alerts-page__header">
           <div>
-            <h1>Alerts</h1>
+            <h1>{{ 'alerts.title' | translate }}</h1>
             <p class="alerts-page__subtitle">
-              What needs attention in Billing right now. Worked out from live data each time, so an alert goes away the moment its
-              cause is dealt with. You only see what you have access to.
+              {{ 'alerts.subtitle' | translate }}
             </p>
           </div>
-          <p-button severity="secondary" [outlined]="true" icon="pi pi-refresh" label="Refresh" [loading]="loading()" (onClick)="load()" />
+          <p-button severity="secondary" [outlined]="true" icon="pi pi-refresh" [label]="'common.refresh' | translate" [loading]="loading()" (onClick)="load()" />
         </header>
 
         @if (result(); as data) {
@@ -44,8 +44,8 @@ const SCREEN_FOR: Record<string, string> = {
             <p-card>
               <div class="alerts-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">Nothing needs attention</p>
-                <p class="billing-empty__subtitle">Checked {{ data.generatedAt | date: 'medium' }}.</p>
+                <p class="billing-empty__title">{{ 'alerts.emptyTitle' | translate }}</p>
+                <p class="billing-empty__subtitle">{{ 'alerts.checkedAt' | translate: { time: (data.generatedAt | date: 'medium') } }}</p>
               </div>
             </p-card>
           }
@@ -56,8 +56,8 @@ const SCREEN_FOR: Record<string, string> = {
                 <div class="alerts-page__card-header">
                   <span class="alerts-page__card-title">{{ alert.title }}</span>
                   <span class="alerts-page__badges">
-                    <p-tag [severity]="alert.severity === 'High' ? 'danger' : 'warn'" [value]="alert.severity" />
-                    <p-tag severity="secondary" [value]="alert.count + (alert.count === 1 ? ' item' : ' items')" />
+                    <p-tag [severity]="alert.severity === 'High' ? 'danger' : 'warn'" [value]="('alerts.severity.' + alert.severity) | translate" />
+                    <p-tag severity="secondary" [value]="(alert.count === 1 ? 'alerts.itemCountOne' : 'alerts.itemCount') | translate: { count: alert.count }" />
                   </span>
                 </div>
               </ng-template>
@@ -65,7 +65,7 @@ const SCREEN_FOR: Record<string, string> = {
               <p class="alerts-page__detail">
                 {{ alert.detail }}
                 @if (alert.amount !== null) {
-                  <strong> {{ alert.amount | currency }} at stake.</strong>
+                  <strong> {{ 'alerts.atStake' | translate: { amount: (alert.amount | currency) } }}</strong>
                 }
               </p>
 
@@ -88,7 +88,7 @@ const SCREEN_FOR: Record<string, string> = {
                   }
                 </ul>
                 @if (alert.count > alert.items.length) {
-                  <p class="alerts-page__more">and {{ alert.count - alert.items.length }} more.</p>
+                  <p class="alerts-page__more">{{ 'alerts.andMore' | translate: { count: alert.count - alert.items.length } }}</p>
                 }
               }
             </p-card>

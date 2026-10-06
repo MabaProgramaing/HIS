@@ -1,5 +1,6 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { AuthService, ConfirmDialogService, ToastService } from '@greenland/his-shared';
+import { TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { CreditDocumentType } from './credit.models';
 import { CreditService } from './credit.service';
@@ -17,6 +18,7 @@ export class CreditBreachService {
   private readonly credit = inject(CreditService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly toast = inject(ToastService);
+  private readonly translate = inject(TranslateService);
 
   readonly canOverride = computed(() => this.auth.currentUser()?.permissions.includes(OVERRIDE_PERMISSION) ?? false);
 
@@ -34,23 +36,23 @@ export class CreditBreachService {
       return false;
     }
 
-    const detail = err?.error?.detail ?? 'This document is over the customer credit limit.';
+    const detail = err?.error?.detail ?? this.translate.instant('credit.breach.overLimit');
 
     if (this.canOverride()) {
       const overridden = await this.confirm.confirm({
-        title: 'Credit limit exceeded',
-        message: `${detail} Override the limit? The override is recorded against your name.`,
-        confirmLabel: 'Override',
+        title: this.translate.instant('credit.breach.exceededTitle'),
+        message: `${detail} ${this.translate.instant('credit.breach.overridePrompt')}`,
+        confirmLabel: this.translate.instant('credit.breach.override'),
         variant: 'danger',
       });
 
       if (overridden) {
         retryWithOverride().subscribe({
           next: () => {
-            this.toast.success('Credit limit overridden.');
+            this.toast.success(this.translate.instant('credit.breach.overridden'));
             onDone();
           },
-          error: (e) => this.toast.error(e?.error?.detail ?? 'Override failed.'),
+          error: (e) => this.toast.error(e?.error?.detail ?? this.translate.instant('credit.breach.overrideFailed')),
         });
         return true;
       }
@@ -58,15 +60,15 @@ export class CreditBreachService {
 
     if (code.endsWith('.CreditApprovalRequired')) {
       const request = await this.confirm.confirm({
-        title: 'Credit approval required',
-        message: `${detail} Send it to the credit approval workflow?`,
-        confirmLabel: 'Request approval',
+        title: this.translate.instant('credit.breach.approvalTitle'),
+        message: `${detail} ${this.translate.instant('credit.breach.approvalPrompt')}`,
+        confirmLabel: this.translate.instant('credit.breach.requestApproval'),
       });
 
       if (request) {
         this.credit.requestApproval(documentType, documentId, crypto.randomUUID()).subscribe({
-          next: () => this.toast.success('Credit approval requested. Try again once it is approved.'),
-          error: (e) => this.toast.error(e?.error?.detail ?? 'Failed to request credit approval.'),
+          next: () => this.toast.success(this.translate.instant('credit.breach.approvalRequested')),
+          error: (e) => this.toast.error(e?.error?.detail ?? this.translate.instant('credit.breach.approvalFailed')),
         });
       }
       return true;

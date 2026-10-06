@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { ApiClient, ApiParamValue, AuthService, ToastService, localDateKey } from '@greenland/his-shared';
+import { TranslateService } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
 
 export const EXPORT_PERMISSION = 'billing:reports:export';
@@ -14,6 +15,7 @@ export class BillingExportService {
   private readonly apiClient = inject(ApiClient);
   private readonly toastService = inject(ToastService);
   private readonly auth = inject(AuthService);
+  private readonly translate = inject(TranslateService);
 
   readonly exporting = signal(false);
   readonly canExport = computed(() => this.auth.currentUser()?.permissions.includes(EXPORT_PERMISSION) ?? false);
@@ -36,10 +38,10 @@ export class BillingExportService {
           link.download = `${name}-${localDateKey()}.csv`;
           link.click();
           URL.revokeObjectURL(url);
-          this.toastService.success('Export ready.');
+          this.toastService.success(this.translate.instant('shared.export.ready'));
         },
         error: (error: { status?: number }) =>
-          this.toastService.error(error.status === 403 ? 'You do not have permission to export billing data.' : 'Export failed.'),
+          this.toastService.error(this.translate.instant(error.status === 403 ? 'shared.export.forbidden' : 'shared.export.failed')),
       });
   }
 }

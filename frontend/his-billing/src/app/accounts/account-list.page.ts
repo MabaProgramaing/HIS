@@ -11,6 +11,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { ACCOUNT_TYPES, CASH_FLOW_CATEGORIES, Account, AccountType, CashFlowCategory } from './account.models';
 import { AccountService } from './account.service';
@@ -32,6 +33,7 @@ import { AccountService } from './account.service';
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -42,54 +44,54 @@ import { AccountService } from './account.service';
       <div class="account-page">
         <header class="account-page__header">
           <div>
-            <h1>Chart of Accounts</h1>
-            <p class="account-page__subtitle">The General Ledger's account hierarchy -- every posting must land on a posting account here.</p>
+            <h1>{{ 'accounts.title' | translate }}</h1>
+            <p class="account-page__subtitle">{{ 'accounts.subtitle' | translate }}</p>
           </div>
         </header>
 
         <div class="account-page__grid">
-          <p-card header="New Account">
-            <p class="account-page__hint">Header accounts (e.g. "Current Assets") group child accounts for reporting and cannot receive postings directly.</p>
+          <p-card [header]="'accounts.newAccount' | translate">
+            <p class="account-page__hint">{{ 'accounts.headerHint' | translate }}</p>
             <form [formGroup]="accountForm" (ngSubmit)="saveAccount()" class="account-page__form">
               <label class="account-page__field">
-                Code <span class="account-page__required" aria-hidden="true">*</span>
+                {{ 'common.code' | translate }} <span class="account-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="code" />
               </label>
               <label class="account-page__field">
-                Name <span class="account-page__required" aria-hidden="true">*</span>
+                {{ 'common.name' | translate }} <span class="account-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="name" />
               </label>
               <label class="account-page__field">
-                Type <span class="account-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="type" [options]="accountTypes" placeholder="Select type..." />
+                {{ 'common.type' | translate }} <span class="account-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="type" [options]="accountTypes()" optionLabel="label" optionValue="value" [placeholder]="'accounts.selectType' | translate" />
               </label>
               <label class="account-page__field">
-                Parent Account
+                {{ 'accounts.parentAccount' | translate }}
                 <p-select
                   formControlName="parentAccountId"
                   [options]="parentOptions()"
                   optionLabel="label"
                   optionValue="id"
                   [showClear]="true"
-                  placeholder="None (top-level)"
+                  [placeholder]="'accounts.noneTopLevel' | translate"
                 />
               </label>
               <label class="account-page__checkbox">
                 <p-checkbox formControlName="isPostingAccount" [binary]="true" inputId="account-posting" />
-                Posting account (can receive journal lines)
+                {{ 'accounts.postingAccountLabel' | translate }}
               </label>
               <label class="account-page__checkbox">
                 <p-checkbox formControlName="isCashAccount" [binary]="true" inputId="account-cash" />
-                Cash / bank account (for the Cash Flow Statement)
+                {{ 'accounts.cashAccountLabel' | translate }}
               </label>
               @if (!accountForm.value.isCashAccount) {
                 <label class="account-page__field">
-                  Cash Flow Category
-                  <p-select formControlName="cashFlowCategory" [options]="cashFlowCategories" [showClear]="true" placeholder="Uncategorized" />
+                  {{ 'accounts.cashFlowCategory' | translate }}
+                  <p-select formControlName="cashFlowCategory" [options]="cashFlowCategories()" optionLabel="label" optionValue="value" [showClear]="true" [placeholder]="'accounts.uncategorized' | translate" />
                 </label>
               }
               <div class="account-page__form-actions">
-                <p-button type="submit" [loading]="creatingAccount()" [disabled]="accountForm.invalid" label="Add Account" />
+                <p-button type="submit" [loading]="creatingAccount()" [disabled]="accountForm.invalid" [label]="'accounts.addAccount' | translate" />
               </div>
             </form>
           </p-card>
@@ -97,7 +99,7 @@ import { AccountService } from './account.service';
           <p-card>
             <ng-template #header>
               <div class="account-page__card-header">
-                <span class="account-page__card-title">Accounts</span>
+                <span class="account-page__card-title">{{ 'accounts.accounts' | translate }}</span>
                 <label class="account-page__toggle" for="account-show-inactive">
                   <p-checkbox
                     inputId="account-show-inactive"
@@ -105,7 +107,7 @@ import { AccountService } from './account.service';
                     (ngModelChange)="toggleShowInactive()"
                     [binary]="true"
                   />
-                  Show inactive
+                  {{ 'common.showInactive' | translate }}
                 </label>
               </div>
             </ng-template>
@@ -114,7 +116,7 @@ import { AccountService } from './account.service';
               <p-inputicon styleClass="pi pi-search" />
               <input
                 pInputText
-                placeholder="Search accounts..."
+                [placeholder]="'accounts.searchPlaceholder' | translate"
                 [ngModel]="search()"
                 (ngModelChange)="onSearchChange($event)"
                 [ngModelOptions]="{ standalone: true }"
@@ -124,46 +126,48 @@ import { AccountService } from './account.service';
             @if (accounts().length === 0) {
               <div class="account-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-sitemap" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">No accounts yet</p>
-                <p class="billing-empty__subtitle">Add the first account using the form on the left -- typically a top-level header like "Assets".</p>
+                <p class="billing-empty__title">{{ 'accounts.emptyTitle' | translate }}</p>
+                <p class="billing-empty__subtitle">{{ 'accounts.emptyHint' | translate }}</p>
               </div>
             } @else {
               <p-table [value]="accounts()" dataKey="id" styleClass="billing-table">
                 <ng-template #header>
                   <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Type</th>
-                    <th>Normal Balance</th>
-                    <th>Kind</th>
-                    <th>Parent</th>
-                    <th>Status</th>
-                    <th>Cash Flow</th>
-                    <th class="account-page__actions-col">Actions</th>
+                    <th>{{ 'common.code' | translate }}</th>
+                    <th>{{ 'common.name' | translate }}</th>
+                    <th>{{ 'common.type' | translate }}</th>
+                    <th>{{ 'accounts.normalBalance' | translate }}</th>
+                    <th>{{ 'accounts.kind' | translate }}</th>
+                    <th>{{ 'accounts.parent' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th>{{ 'accounts.cashFlow' | translate }}</th>
+                    <th class="account-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-account>
                   <tr>
                     <td class="account-page__code">{{ account.code }}</td>
                     <td>{{ account.name }}</td>
-                    <td>{{ account.type }}</td>
-                    <td>{{ account.normalBalance }}</td>
-                    <td><p-tag [severity]="account.isPostingAccount ? 'info' : 'secondary'" [value]="account.isPostingAccount ? 'Posting' : 'Header'" /></td>
+                    <td>{{ ('accounts.types.' + account.type) | translate }}</td>
+                    <td>{{ ('accounts.normalBalances.' + account.normalBalance) | translate }}</td>
+                    <td><p-tag [severity]="account.isPostingAccount ? 'info' : 'secondary'" [value]="(account.isPostingAccount ? 'accounts.posting' : 'accounts.header') | translate" /></td>
                     <td>{{ parentLabel(account.parentAccountId) }}</td>
-                    <td><p-tag [severity]="account.isActive ? 'success' : 'secondary'" [value]="account.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td><p-tag [severity]="account.isActive ? 'success' : 'secondary'" [value]="(account.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                     <td class="account-page__cash-flow">
                       <label class="account-page__cash-flow-checkbox">
                         <p-checkbox [ngModel]="account.isCashAccount" (ngModelChange)="setAccountCashFlag(account, $event)" [binary]="true" [ngModelOptions]="{ standalone: true }" />
-                        Cash
+                        {{ 'accounts.cash' | translate }}
                       </label>
                       @if (!account.isCashAccount) {
                         <p-select
                           [ngModel]="account.cashFlowCategory"
                           (ngModelChange)="setAccountCashFlowCategory(account, $event)"
                           [ngModelOptions]="{ standalone: true }"
-                          [options]="cashFlowCategories"
+                          [options]="cashFlowCategories()"
+                          optionLabel="label"
+                          optionValue="value"
                           [showClear]="true"
-                          placeholder="Uncategorized"
+                          [placeholder]="'accounts.uncategorized' | translate"
                         />
                       }
                     </td>
@@ -171,7 +175,7 @@ import { AccountService } from './account.service';
                       <p-button
                         severity="secondary"
                         [text]="true"
-                        [label]="account.isActive ? 'Deactivate' : 'Activate'"
+                        [label]="(account.isActive ? 'common.deactivate' : 'common.activate') | translate"
                         (onClick)="toggleAccountActive(account)"
                       />
                     </td>
@@ -191,9 +195,16 @@ export class AccountListPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly accountTypes = ACCOUNT_TYPES;
-  protected readonly cashFlowCategories = CASH_FLOW_CATEGORIES;
+  protected readonly accountTypes = computed(() => {
+    this.translate.currentLang();
+    return ACCOUNT_TYPES.map((value) => ({ value, label: this.translate.instant(`accounts.types.${value}`) }));
+  });
+  protected readonly cashFlowCategories = computed(() => {
+    this.translate.currentLang();
+    return CASH_FLOW_CATEGORIES.map((value) => ({ value, label: this.translate.instant(`accounts.cashFlowCategories.${value}`) }));
+  });
 
   protected readonly accounts = signal<Account[]>([]);
   protected readonly creatingAccount = signal(false);
@@ -266,13 +277,13 @@ export class AccountListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Account created.');
+          this.toastService.success(this.translate.instant('accounts.toast.created'));
           this.accountForm.reset({ isPostingAccount: true, parentAccountId: null, isCashAccount: false, cashFlowCategory: null });
           this.creatingAccount.set(false);
           this.loadAccounts();
         },
         error: () => {
-          this.toastService.error('Failed to create account.');
+          this.toastService.error(this.translate.instant('accounts.toast.createFailed'));
           this.creatingAccount.set(false);
         },
       });
@@ -281,20 +292,20 @@ export class AccountListPage {
   protected setAccountCashFlag(account: Account, isCashAccount: boolean): void {
     this.accountService.reclassifyCashFlow(account.id, { isCashAccount, cashFlowCategory: isCashAccount ? null : account.cashFlowCategory }).subscribe({
       next: () => {
-        this.toastService.success('Account reclassified.');
+        this.toastService.success(this.translate.instant('accounts.toast.reclassified'));
         this.loadAccounts();
       },
-      error: () => this.toastService.error('Failed to reclassify account.'),
+      error: () => this.toastService.error(this.translate.instant('accounts.toast.reclassifyFailed')),
     });
   }
 
   protected setAccountCashFlowCategory(account: Account, category: CashFlowCategory | null): void {
     this.accountService.reclassifyCashFlow(account.id, { isCashAccount: false, cashFlowCategory: category }).subscribe({
       next: () => {
-        this.toastService.success('Account reclassified.');
+        this.toastService.success(this.translate.instant('accounts.toast.reclassified'));
         this.loadAccounts();
       },
-      error: () => this.toastService.error('Failed to reclassify account.'),
+      error: () => this.toastService.error(this.translate.instant('accounts.toast.reclassifyFailed')),
     });
   }
 
@@ -303,9 +314,9 @@ export class AccountListPage {
 
     if (!nextActive) {
       const confirmed = await this.confirmDialogService.confirm({
-        title: 'Deactivate account',
-        message: `Deactivate "${account.name}"? It will no longer appear in account pickers.`,
-        confirmLabel: 'Deactivate',
+        title: this.translate.instant('accounts.confirmDeactivate.title'),
+        message: this.translate.instant('accounts.confirmDeactivate.message', { name: account.name }),
+        confirmLabel: this.translate.instant('common.deactivate'),
         variant: 'danger',
       });
 
@@ -316,10 +327,10 @@ export class AccountListPage {
 
     this.accountService.setActive(account.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Account activated.' : 'Account deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'accounts.toast.activated' : 'accounts.toast.deactivated'));
         this.loadAccounts();
       },
-      error: () => this.toastService.error('Failed to update account status.'),
+      error: () => this.toastService.error(this.translate.instant('accounts.toast.statusFailed')),
     });
   }
 

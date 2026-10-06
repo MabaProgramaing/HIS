@@ -1,5 +1,6 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { AuthService, ConfirmDialogService, ToastService } from '@greenland/his-shared';
+import { TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { SalesControlDocumentType, SalesControlService } from './sales-control.service';
 
@@ -16,6 +17,7 @@ export class SalesControlBreachService {
   private readonly controls = inject(SalesControlService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly toast = inject(ToastService);
+  private readonly translate = inject(TranslateService);
 
   readonly canOverride = computed(() => this.auth.currentUser()?.permissions.includes(OVERRIDE_PERMISSION) ?? false);
 
@@ -30,7 +32,7 @@ export class SalesControlBreachService {
     const breach = code.endsWith('.SalesControlBreached') || code.endsWith('.SalesControlApprovalRequired');
 
     if (code.endsWith('.SalesControlApprovalPending')) {
-      this.toast.error(err?.error?.detail ?? 'Its sales control approval is still pending.');
+      this.toast.error(err?.error?.detail ?? this.translate.instant('salesControls.breach.pending'));
       return true;
     }
 
@@ -38,23 +40,23 @@ export class SalesControlBreachService {
       return false;
     }
 
-    const detail = err?.error?.detail ?? 'This document breaks the sales controls.';
+    const detail = err?.error?.detail ?? this.translate.instant('salesControls.breach.breaks');
 
     if (this.canOverride()) {
       const overridden = await this.confirm.confirm({
-        title: 'Sales controls breached',
-        message: `${detail} Override the sales controls? The override is recorded against your name.`,
-        confirmLabel: 'Override',
+        title: this.translate.instant('salesControls.breach.breachedTitle'),
+        message: `${detail} ${this.translate.instant('salesControls.breach.overridePrompt')}`,
+        confirmLabel: this.translate.instant('salesControls.breach.override'),
         variant: 'danger',
       });
 
       if (overridden) {
         retryWithOverride().subscribe({
           next: () => {
-            this.toast.success('Sales controls overridden.');
+            this.toast.success(this.translate.instant('salesControls.breach.overridden'));
             onDone();
           },
-          error: (e) => this.toast.error(e?.error?.detail ?? 'Override failed.'),
+          error: (e) => this.toast.error(e?.error?.detail ?? this.translate.instant('salesControls.breach.overrideFailed')),
         });
         return true;
       }
@@ -62,15 +64,15 @@ export class SalesControlBreachService {
 
     if (code.endsWith('.SalesControlApprovalRequired')) {
       const request = await this.confirm.confirm({
-        title: 'Sales control approval required',
-        message: `${detail} Send it for approval?`,
-        confirmLabel: 'Request approval',
+        title: this.translate.instant('salesControls.breach.approvalTitle'),
+        message: `${detail} ${this.translate.instant('salesControls.breach.approvalPrompt')}`,
+        confirmLabel: this.translate.instant('salesControls.breach.requestApproval'),
       });
 
       if (request) {
         this.controls.requestApproval(documentType, documentId, crypto.randomUUID()).subscribe({
-          next: () => this.toast.success('Approval requested. Try again once it is approved.'),
-          error: (e) => this.toast.error(e?.error?.detail ?? 'Failed to request approval.'),
+          next: () => this.toast.success(this.translate.instant('salesControls.breach.approvalRequested')),
+          error: (e) => this.toast.error(e?.error?.detail ?? this.translate.instant('salesControls.breach.approvalFailed')),
         });
       }
       return true;

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, FormsModule, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, InputComponent, SelectComponent, ToastService, localDateKey } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -51,19 +52,20 @@ function createPolicyForm(formBuilder: FormBuilder) {
 
 type PolicyForm = ReturnType<typeof createPolicyForm>;
 
-const KIND_HINTS: Record<DiscountKind, string> = {
-  Customer: 'Names one customer.',
-  CustomerGroup: 'Names one customer group.',
-  Supplier: 'A purchase discount naming one supplier.',
-  Item: 'Every rule names an item or item category.',
-  Quantity: 'Line or item rules with a minimum quantity -- add one rule per tier.',
-  Volume: 'Invoice rules with a minimum invoice amount -- add one rule per tier.',
-  Wholesale: 'A sales discount, usually scoped to a wholesale customer group.',
-  Seasonal: 'Must have an end date.',
-  Promotion: 'Must have an end date.',
-  Coupon: 'Applies only when picked on an invoice, never automatically.',
-  Contract: 'Names the contract whose invoices it discounts.',
-};
+/** Every kind, in picker order; its label and hint are `discounts.kind.<Kind>` / `discounts.kindHint.<Kind>`. */
+const KINDS: DiscountKind[] = [
+  'Customer',
+  'CustomerGroup',
+  'Supplier',
+  'Item',
+  'Quantity',
+  'Volume',
+  'Wholesale',
+  'Seasonal',
+  'Promotion',
+  'Coupon',
+  'Contract',
+];
 
 /**
  * Admin page for the Discount Engine (spec §42-43): the calculation order per direction, discount rule
@@ -85,6 +87,7 @@ const KIND_HINTS: Record<DiscountKind, string> = {
     CheckboxModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -95,27 +98,23 @@ const KIND_HINTS: Record<DiscountKind, string> = {
       <div class="disc-page">
         <header class="disc-page__header">
           <div>
-            <h1>Discounts</h1>
+            <h1>{{ 'discounts.title' | translate }}</h1>
             <p class="disc-page__subtitle">
-              Discount programs applied to sales and purchase invoices. On each invoice line the engine takes at most one Line, one Item and one
-              Invoice discount, in the calculation order below, each from what the earlier stages left; tax is then charged on the result (or on the
-              gross, where tax is charged before discount). Where several rules could apply at one stage, a discount picked on the invoice beats an
-              automatic one, then the most specific rule wins (item, category, contract, customer/supplier, customer group), then the highest tier
-              reached, then the larger discount.
+              {{ 'discounts.subtitle' | translate }}
             </p>
           </div>
         </header>
 
-        <p-card header="Calculation Order">
-          @for (direction of directions; track direction.id) {
+        <p-card [header]="'discounts.calculationOrder' | translate">
+          @for (direction of directions(); track direction.id) {
             <div class="disc-page__policy" [formGroup]="policyForms[direction.id]">
               <span class="disc-page__policy-name">{{ direction.label }}</span>
-              <gl-select label="First" formControlName="firstStage" [options]="stages" optionLabel="label" optionValue="id" />
-              <gl-select label="Second" formControlName="secondStage" [options]="stages" optionLabel="label" optionValue="id" />
-              <gl-select label="Third" formControlName="thirdStage" [options]="stages" optionLabel="label" optionValue="id" />
-              <gl-select label="Tax" formControlName="taxBase" [options]="taxBases" optionLabel="label" optionValue="id" />
+              <gl-select [label]="'discounts.policy.first' | translate" formControlName="firstStage" [options]="stages()" optionLabel="label" optionValue="id" />
+              <gl-select [label]="'discounts.policy.second' | translate" formControlName="secondStage" [options]="stages()" optionLabel="label" optionValue="id" />
+              <gl-select [label]="'discounts.policy.third' | translate" formControlName="thirdStage" [options]="stages()" optionLabel="label" optionValue="id" />
+              <gl-select [label]="'discounts.policy.tax' | translate" formControlName="taxBase" [options]="taxBases()" optionLabel="label" optionValue="id" />
               <p-button
-                [label]="policyConfigured()[direction.id] ? 'Save' : 'Save (using default)'"
+                [label]="(policyConfigured()[direction.id] ? 'common.save' : 'discounts.policy.saveUsingDefault') | translate"
                 severity="secondary"
                 [disabled]="policyForms[direction.id].invalid"
                 (onClick)="savePolicy(direction.id)"
@@ -124,56 +123,56 @@ const KIND_HINTS: Record<DiscountKind, string> = {
           }
         </p-card>
 
-        <p-card header="New Discount Rule Set">
+        <p-card [header]="'discounts.newRuleSet' | translate">
           <form [formGroup]="ruleSetForm" (ngSubmit)="createRuleSet()" class="disc-page__form">
             <div class="disc-page__row">
-              <gl-input label="Code" [required]="true" formControlName="code" />
-              <gl-input label="Name (English)" [required]="true" formControlName="nameEn" />
-              <gl-input label="Name (Arabic)" formControlName="nameAr" />
-              <gl-select label="Kind" [required]="true" formControlName="kind" [options]="kinds" optionLabel="label" optionValue="id" />
+              <gl-input [label]="'common.code' | translate" [required]="true" formControlName="code" />
+              <gl-input [label]="'discounts.form.nameEn' | translate" [required]="true" formControlName="nameEn" />
+              <gl-input [label]="'discounts.form.nameAr' | translate" formControlName="nameAr" />
+              <gl-select [label]="'discounts.form.kind' | translate" [required]="true" formControlName="kind" [options]="kinds()" optionLabel="label" optionValue="id" />
             </div>
-            <p class="disc-page__muted">{{ kindHint() }}</p>
+            <p class="disc-page__muted">{{ kindHint() | translate }}</p>
             <div class="disc-page__row">
-              <gl-select label="Direction" [required]="true" formControlName="direction" [options]="directions" optionLabel="label" optionValue="id" />
-              <gl-select label="Applies" [required]="true" formControlName="application" [options]="applications" optionLabel="label" optionValue="id" />
-              <gl-input label="Effective From" type="date" [required]="true" formControlName="effectiveFrom" />
-              <gl-input label="Effective To" type="date" formControlName="effectiveTo" />
+              <gl-select [label]="'discounts.form.direction' | translate" [required]="true" formControlName="direction" [options]="directions()" optionLabel="label" optionValue="id" />
+              <gl-select [label]="'discounts.form.applies' | translate" [required]="true" formControlName="application" [options]="applications()" optionLabel="label" optionValue="id" />
+              <gl-input [label]="'discounts.form.effectiveFrom' | translate" type="date" [required]="true" formControlName="effectiveFrom" />
+              <gl-input [label]="'discounts.form.effectiveTo' | translate" type="date" formControlName="effectiveTo" />
             </div>
             <div class="disc-page__row">
               @if (ruleSetDirection() === 'Sales') {
-                <gl-select label="Customer" formControlName="customerId" [options]="customerOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="Any customer" />
-                <gl-select label="Customer Group" formControlName="customerGroupId" [options]="groupOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="Any group" />
+                <gl-select [label]="'common.customer' | translate" formControlName="customerId" [options]="customerOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="'discounts.form.anyCustomer' | translate" />
+                <gl-select [label]="'discounts.form.customerGroup' | translate" formControlName="customerGroupId" [options]="groupOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="'discounts.form.anyGroup' | translate" />
               } @else {
-                <gl-select label="Supplier" formControlName="supplierId" [options]="supplierOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="Any supplier" />
+                <gl-select [label]="'common.supplier' | translate" formControlName="supplierId" [options]="supplierOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="'discounts.form.anySupplier' | translate" />
               }
-              <gl-select label="Contract" formControlName="contractId" [options]="contractOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="Any contract" />
+              <gl-select [label]="'discounts.form.contract' | translate" formControlName="contractId" [options]="contractOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="'discounts.form.anyContract' | translate" />
             </div>
             <div class="disc-page__form-actions">
-              <p-button type="submit" [loading]="creatingSet()" [disabled]="ruleSetForm.invalid" label="Create Rule Set" />
+              <p-button type="submit" [loading]="creatingSet()" [disabled]="ruleSetForm.invalid" [label]="'discounts.form.createRuleSet' | translate" />
             </div>
           </form>
         </p-card>
 
-        <p-card header="Add Rule">
-          <p class="disc-page__subtitle">Appends a rule to a set. A tiered discount is several rules in one set with rising minimums.</p>
+        <p-card [header]="'discounts.addRule' | translate">
+          <p class="disc-page__subtitle">{{ 'discounts.addRuleHint' | translate }}</p>
           <form [formGroup]="ruleForm" (ngSubmit)="addRule()" class="disc-page__form">
             <div class="disc-page__row">
-              <gl-select label="Rule Set" [required]="true" formControlName="ruleSetId" [options]="activeSetOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" placeholder="Select rule set..." />
-              <gl-select label="Stage" [required]="true" formControlName="stage" [options]="stages" optionLabel="label" optionValue="id" />
-              <gl-select label="Value Type" [required]="true" formControlName="valueType" [options]="valueTypes" optionLabel="label" optionValue="id" />
-              <gl-input [label]="ruleValueType() === 'Percentage' ? 'Discount %' : 'Discount Amount'" type="number" [required]="true" formControlName="value" />
+              <gl-select [label]="'discounts.rule.ruleSet' | translate" [required]="true" formControlName="ruleSetId" [options]="activeSetOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [placeholder]="'discounts.rule.selectRuleSet' | translate" />
+              <gl-select [label]="'discounts.rule.stage' | translate" [required]="true" formControlName="stage" [options]="stages()" optionLabel="label" optionValue="id" />
+              <gl-select [label]="'discounts.rule.valueType' | translate" [required]="true" formControlName="valueType" [options]="valueTypes()" optionLabel="label" optionValue="id" />
+              <gl-input [label]="(ruleValueType() === 'Percentage' ? 'discounts.rule.discountPercent' : 'discounts.rule.discountAmount') | translate" type="number" [required]="true" formControlName="value" />
             </div>
             <div class="disc-page__row">
               @if (ruleStage() === 'Invoice') {
-                <gl-input label="Minimum Invoice Amount" type="number" formControlName="minimumAmount" />
+                <gl-input [label]="'discounts.rule.minimumInvoiceAmount' | translate" type="number" formControlName="minimumAmount" />
               } @else {
-                <gl-select label="Item" formControlName="itemId" [options]="itemOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="Any item" />
-                <gl-select label="Item Category" formControlName="itemCategoryId" [options]="categoryOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="Any category" />
-                <gl-input label="Minimum Quantity" type="number" formControlName="minimumQuantity" />
+                <gl-select [label]="'discounts.rule.item' | translate" formControlName="itemId" [options]="itemOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="'discounts.rule.anyItem' | translate" />
+                <gl-select [label]="'discounts.rule.itemCategory' | translate" formControlName="itemCategoryId" [options]="categoryOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="'discounts.rule.anyCategory' | translate" />
+                <gl-input [label]="'discounts.rule.minimumQuantity' | translate" type="number" formControlName="minimumQuantity" />
               }
             </div>
             <div class="disc-page__form-actions">
-              <p-button type="submit" [loading]="addingRule()" [disabled]="ruleForm.invalid" label="Add Rule" severity="secondary" />
+              <p-button type="submit" [loading]="addingRule()" [disabled]="ruleForm.invalid" [label]="'discounts.addRule' | translate" severity="secondary" />
             </div>
           </form>
         </p-card>
@@ -181,10 +180,10 @@ const KIND_HINTS: Record<DiscountKind, string> = {
         <p-card>
           <ng-template #header>
             <div class="disc-page__card-header">
-              <span class="disc-page__card-title">Discount Rule Sets</span>
+              <span class="disc-page__card-title">{{ 'discounts.ruleSets' | translate }}</span>
               <label class="disc-page__toggle" for="disc-show-inactive">
                 <p-checkbox inputId="disc-show-inactive" [ngModel]="showInactive()" (ngModelChange)="toggleShowInactive()" [binary]="true" [ngModelOptions]="{ standalone: true }" />
-                Show inactive
+                {{ 'common.showInactive' | translate }}
               </label>
             </div>
           </ng-template>
@@ -192,21 +191,21 @@ const KIND_HINTS: Record<DiscountKind, string> = {
           @if (ruleSets().length === 0) {
             <div class="disc-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-percentage" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">No discount rule sets yet</p>
-              <p class="billing-empty__subtitle">Create one above, then add its rules.</p>
+              <p class="billing-empty__title">{{ 'discounts.empty' | translate }}</p>
+              <p class="billing-empty__subtitle">{{ 'discounts.emptyHint' | translate }}</p>
             </div>
           } @else {
             <p-table [value]="ruleSets()" dataKey="id" styleClass="billing-table">
               <ng-template #header>
                 <tr>
-                  <th>Code</th>
-                  <th>Name</th>
-                  <th>Kind</th>
-                  <th>Applies</th>
-                  <th>Effective</th>
-                  <th>Scope</th>
-                  <th>Rules</th>
-                  <th>Status</th>
+                  <th>{{ 'common.code' | translate }}</th>
+                  <th>{{ 'common.name' | translate }}</th>
+                  <th>{{ 'discounts.form.kind' | translate }}</th>
+                  <th>{{ 'discounts.form.applies' | translate }}</th>
+                  <th>{{ 'discounts.col.effective' | translate }}</th>
+                  <th>{{ 'discounts.col.scope' | translate }}</th>
+                  <th>{{ 'discounts.col.rules' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
                   <th></th>
                 </tr>
               </ng-template>
@@ -219,22 +218,22 @@ const KIND_HINTS: Record<DiscountKind, string> = {
                       <span class="disc-page__muted" dir="rtl" lang="ar">{{ set.nameAr }}</span>
                     }
                   </td>
-                  <td>{{ set.kind }}<span class="disc-page__muted">{{ set.direction }}</span></td>
-                  <td>{{ set.application === 'Automatic' ? 'Automatically' : 'When picked' }}</td>
-                  <td>{{ set.effectiveFrom }} &ndash; {{ set.effectiveTo || 'open' }}</td>
+                  <td>{{ ('discounts.kind.' + set.kind) | translate }}<span class="disc-page__muted">{{ ('discounts.direction.' + set.direction) | translate }}</span></td>
+                  <td>{{ (set.application === 'Automatic' ? 'discounts.application.Automatic' : 'discounts.whenPicked') | translate }}</td>
+                  <td>{{ set.effectiveFrom }} &ndash; {{ set.effectiveTo || ('discounts.openEnded' | translate) }}</td>
                   <td>{{ scopeLabel(set) }}</td>
                   <td>
                     <div class="disc-page__rules">
                       @for (rule of set.rules; track rule.id) {
                         <p-tag severity="secondary" [value]="ruleLabel(rule)" />
                       } @empty {
-                        <span class="disc-page__muted">No rules yet</span>
+                        <span class="disc-page__muted">{{ 'discounts.noRules' | translate }}</span>
                       }
                     </div>
                   </td>
-                  <td><p-tag [severity]="set.isActive ? 'success' : 'secondary'" [value]="set.isActive ? 'Active' : 'Inactive'" /></td>
+                  <td><p-tag [severity]="set.isActive ? 'success' : 'secondary'" [value]="(set.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                   <td>
-                    <p-button severity="secondary" [text]="true" [label]="set.isActive ? 'Deactivate' : 'Activate'" (onClick)="toggleActive(set)" />
+                    <p-button severity="secondary" [text]="true" [label]="(set.isActive ? 'common.deactivate' : 'common.activate') | translate" (onClick)="toggleActive(set)" />
                   </td>
                 </tr>
               </ng-template>
@@ -253,29 +252,22 @@ export class DiscountRuleSetPage {
   private readonly itemLookupService = inject(ItemLookupService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly directions: { id: DiscountDirection; label: string }[] = [
-    { id: 'Sales', label: 'Sales' },
-    { id: 'Purchase', label: 'Purchases' },
-  ];
-  protected readonly stages: { id: DiscountStage; label: string }[] = [
-    { id: 'Line', label: 'Line discount' },
-    { id: 'Item', label: 'Item discount' },
-    { id: 'Invoice', label: 'Invoice discount' },
-  ];
-  protected readonly taxBases: { id: DiscountTaxBase; label: string }[] = [
-    { id: 'AfterDiscount', label: 'Tax after discount' },
-    { id: 'BeforeDiscount', label: 'Tax before discount' },
-  ];
-  protected readonly applications: { id: DiscountApplication; label: string }[] = [
-    { id: 'Automatic', label: 'Automatically' },
-    { id: 'OnRequest', label: 'Only when picked' },
-  ];
-  protected readonly valueTypes: { id: InvoiceDiscountType; label: string }[] = [
-    { id: 'Percentage', label: 'Percentage' },
-    { id: 'FixedAmount', label: 'Fixed amount' },
-  ];
-  protected readonly kinds = (Object.keys(KIND_HINTS) as DiscountKind[]).map((id) => ({ id, label: id.replace(/([a-z])([A-Z])/g, '$1 $2') }));
+  /** `{ id, label }` options for an enum, labelled from `discounts.<group>.<id>`; re-built on a language switch. */
+  private options<T extends string>(group: string, ids: T[]) {
+    return computed(() => {
+      this.translate.currentLang();
+      return ids.map((id) => ({ id, label: this.translate.instant(`discounts.${group}.${id}`) as string }));
+    });
+  }
+
+  protected readonly directions = this.options<DiscountDirection>('direction', ['Sales', 'Purchase']);
+  protected readonly stages = this.options<DiscountStage>('stage', ['Line', 'Item', 'Invoice']);
+  protected readonly taxBases = this.options<DiscountTaxBase>('taxBase', ['AfterDiscount', 'BeforeDiscount']);
+  protected readonly applications = this.options<DiscountApplication>('application', ['Automatic', 'OnRequest']);
+  protected readonly valueTypes = this.options<InvoiceDiscountType>('valueType', ['Percentage', 'FixedAmount']);
+  protected readonly kinds = this.options<DiscountKind>('kind', KINDS);
 
   protected readonly ruleSets = signal<DiscountRuleSet[]>([]);
   protected readonly showInactive = signal(false);
@@ -334,7 +326,7 @@ export class DiscountRuleSetPage {
 
   protected readonly ruleSetDirection = toSignal(this.ruleSetForm.controls.direction.valueChanges, { initialValue: 'Sales' as DiscountDirection });
   private readonly ruleSetKind = toSignal(this.ruleSetForm.controls.kind.valueChanges, { initialValue: 'Promotion' as DiscountKind });
-  protected readonly kindHint = computed(() => KIND_HINTS[this.ruleSetKind()]);
+  protected readonly kindHint = computed(() => `discounts.kindHint.${this.ruleSetKind()}`);
   protected readonly ruleStage = toSignal(this.ruleForm.controls.stage.valueChanges, { initialValue: 'Line' as DiscountStage });
   protected readonly ruleValueType = toSignal(this.ruleForm.controls.valueType.valueChanges, { initialValue: 'Percentage' as InvoiceDiscountType });
 
@@ -361,21 +353,28 @@ export class DiscountRuleSetPage {
 
   protected scopeLabel(set: DiscountRuleSet): string {
     const parts = [
-      set.customerCode && `customer ${set.customerCode}`,
-      set.customerGroupCode && `group ${set.customerGroupCode}`,
-      set.supplierCode && `supplier ${set.supplierCode}`,
-      set.contractCode && `contract ${set.contractCode}`,
+      set.customerCode && this.translate.instant('discounts.scope.customer', { code: set.customerCode }),
+      set.customerGroupCode && this.translate.instant('discounts.scope.group', { code: set.customerGroupCode }),
+      set.supplierCode && this.translate.instant('discounts.scope.supplier', { code: set.supplierCode }),
+      set.contractCode && this.translate.instant('discounts.scope.contract', { code: set.contractCode }),
     ].filter(Boolean);
 
-    return parts.length ? parts.join(', ') : 'Everyone';
+    return parts.length ? parts.join(this.translate.instant('discounts.scope.separator')) : this.translate.instant('discounts.scope.everyone');
   }
 
   protected ruleLabel(rule: DiscountRule): string {
     const value = rule.valueType === 'Percentage' ? `${rule.value}%` : rule.value.toFixed(2);
     const target = rule.itemCode ?? rule.itemCategoryCode;
-    const tier = rule.stage === 'Invoice' ? (rule.minimumAmount > 0 ? `from ${rule.minimumAmount}` : '') : rule.minimumQuantity > 0 ? `from ${rule.minimumQuantity} units` : '';
+    const tier =
+      rule.stage === 'Invoice'
+        ? rule.minimumAmount > 0
+          ? this.translate.instant('discounts.tier.fromAmount', { amount: rule.minimumAmount })
+          : ''
+        : rule.minimumQuantity > 0
+          ? this.translate.instant('discounts.tier.fromUnits', { count: rule.minimumQuantity })
+          : '';
 
-    return [rule.stage, value, target, tier].filter(Boolean).join(' · ');
+    return [this.translate.instant(`discounts.stageShort.${rule.stage}`), value, target, tier].filter(Boolean).join(' · ');
   }
 
   protected savePolicy(direction: DiscountDirection): void {
@@ -387,10 +386,10 @@ export class DiscountRuleSetPage {
 
     this.discountService.setPolicy(direction, form.getRawValue()).subscribe({
       next: () => {
-        this.toastService.success(`${direction} calculation order saved.`);
+        this.toastService.success(this.translate.instant(`discounts.toast.policySaved.${direction}`));
         this.loadPolicies();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to save the calculation order.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('discounts.toast.policySaveFailed')),
     });
   }
 
@@ -413,14 +412,14 @@ export class DiscountRuleSetPage {
       )
       .subscribe({
         next: ({ id }) => {
-          this.toastService.success('Discount rule set created -- now add its rules.');
+          this.toastService.success(this.translate.instant('discounts.toast.ruleSetCreated'));
           this.ruleSetForm.reset({ kind: value.kind, direction: value.direction, application: value.application, effectiveFrom: today() });
           this.ruleForm.patchValue({ ruleSetId: id });
           this.creatingSet.set(false);
           this.loadRuleSets();
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to create discount rule set.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('discounts.toast.ruleSetCreateFailed'));
           this.creatingSet.set(false);
         },
       });
@@ -456,13 +455,13 @@ export class DiscountRuleSetPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Rule added.');
+          this.toastService.success(this.translate.instant('discounts.toast.ruleAdded'));
           this.ruleForm.reset({ ruleSetId: value.ruleSetId, stage: value.stage, valueType: value.valueType, minimumQuantity: '0', minimumAmount: '0' });
           this.addingRule.set(false);
           this.loadRuleSets();
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to add rule.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('discounts.toast.ruleAddFailed'));
           this.addingRule.set(false);
         },
       });
@@ -471,10 +470,10 @@ export class DiscountRuleSetPage {
   protected toggleActive(set: DiscountRuleSet): void {
     this.discountService.setRuleSetActive(set.id, !set.isActive).subscribe({
       next: () => {
-        this.toastService.success(set.isActive ? 'Discount deactivated.' : 'Discount activated.');
+        this.toastService.success(this.translate.instant(set.isActive ? 'discounts.toast.deactivated' : 'discounts.toast.activated'));
         this.loadRuleSets();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to update discount.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('discounts.toast.updateFailed')),
     });
   }
 

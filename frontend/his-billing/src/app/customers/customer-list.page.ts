@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, AuthService, ConfirmDialogService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
@@ -33,6 +34,7 @@ import { CustomerService } from './customer.service';
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -43,36 +45,36 @@ import { CustomerService } from './customer.service';
       <div class="cust-page">
         <header class="cust-page__header">
           <div>
-            <h1>Customers</h1>
-            <p class="cust-page__subtitle">AR customer accounts. Credit limits are enforced on sales orders and invoice posting (spec §13) -- see Credit Exposure below.</p>
+            <h1>{{ 'customers.title' | translate }}</h1>
+            <p class="cust-page__subtitle">{{ 'customers.subtitle' | translate }}</p>
           </div>
         </header>
 
         <div class="cust-page__grid">
-          <p-card header="New Customer">
+          <p-card [header]="'customers.newCustomer' | translate">
             <form [formGroup]="form" (ngSubmit)="save()" class="cust-page__form">
               <label class="cust-page__field">
-                Code <span class="cust-page__required" aria-hidden="true">*</span>
+                {{ 'common.code' | translate }} <span class="cust-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="code" />
               </label>
               <label class="cust-page__field">
-                Name <span class="cust-page__required" aria-hidden="true">*</span>
+                {{ 'common.name' | translate }} <span class="cust-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="name" />
               </label>
               <label class="cust-page__field">
-                Email
+                {{ 'customers.email' | translate }}
                 <input pInputText type="email" formControlName="email" />
               </label>
               <label class="cust-page__field">
-                Credit Limit
+                {{ 'customers.creditLimit' | translate }}
                 <input pInputText type="number" min="0" step="0.01" formControlName="creditLimit" />
               </label>
               <label class="cust-page__field">
-                Payment Terms (days)
+                {{ 'customers.paymentTermsDays' | translate }}
                 <input pInputText type="number" min="0" formControlName="paymentTermsDays" />
               </label>
               <div class="cust-page__form-actions">
-                <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" label="Add Customer" />
+                <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'customers.addCustomer' | translate" />
               </div>
             </form>
           </p-card>
@@ -80,10 +82,10 @@ import { CustomerService } from './customer.service';
           <p-card>
             <ng-template #header>
               <div class="cust-page__card-header">
-                <span class="cust-page__card-title">Customers</span>
+                <span class="cust-page__card-title">{{ 'customers.title' | translate }}</span>
                 <label class="cust-page__toggle" for="cust-show-inactive">
                   <p-checkbox inputId="cust-show-inactive" [ngModel]="showInactive()" (ngModelChange)="toggleShowInactive()" [binary]="true" [ngModelOptions]="{ standalone: true }" />
-                  Show inactive
+                  {{ 'common.showInactive' | translate }}
                 </label>
               </div>
             </ng-template>
@@ -91,22 +93,22 @@ import { CustomerService } from './customer.service';
             @if (customers().length === 0) {
               <div class="cust-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-users" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">No customers yet</p>
-                <p class="billing-empty__subtitle">Add one using the form on the left.</p>
+                <p class="billing-empty__title">{{ 'customers.emptyTitle' | translate }}</p>
+                <p class="billing-empty__subtitle">{{ 'customers.emptySubtitle' | translate }}</p>
               </div>
             } @else {
               <p-table [value]="customers()" dataKey="id" styleClass="billing-table">
                 <ng-template #header>
                   <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Email</th>
-                    <th>Credit Limit</th>
-                    <th>Terms</th>
-                    <th>Group</th>
-                    <th>Currency</th>
-                    <th>Status</th>
-                    <th class="cust-page__actions-col">Actions</th>
+                    <th>{{ 'common.code' | translate }}</th>
+                    <th>{{ 'common.name' | translate }}</th>
+                    <th>{{ 'customers.email' | translate }}</th>
+                    <th>{{ 'customers.creditLimit' | translate }}</th>
+                    <th>{{ 'customers.terms' | translate }}</th>
+                    <th>{{ 'customers.group' | translate }}</th>
+                    <th>{{ 'common.currency' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th class="cust-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-customer>
@@ -115,18 +117,18 @@ import { CustomerService } from './customer.service';
                     <td>{{ customer.name }}</td>
                     <td>{{ customer.email }}</td>
                     <td>{{ customer.creditLimit }}</td>
-                    <td>{{ customer.paymentTermsDays }}d</td>
+                    <td>{{ 'customers.daysShort' | translate: { days: customer.paymentTermsDays } }}</td>
                     <td>
                       <p-select
                         [options]="activeGroups()"
                         optionLabel="code"
                         optionValue="id"
-                        placeholder="None"
+                        [placeholder]="'common.none' | translate"
                         [showClear]="true"
                         [ngModel]="customer.customerGroupId"
                         (ngModelChange)="assignGroup(customer, $event)"
                         [ngModelOptions]="{ standalone: true }"
-                        [ariaLabel]="'Customer group of ' + customer.name"
+                        [ariaLabel]="'customers.groupOf' | translate: { name: customer.name }"
                       />
                     </td>
                     <td>
@@ -134,17 +136,17 @@ import { CustomerService } from './customer.service';
                         [options]="currencies()"
                         optionLabel="code"
                         optionValue="code"
-                        [placeholder]="baseCurrencyCode() + ' (base)'"
+                        [placeholder]="'customers.baseCurrency' | translate: { code: baseCurrencyCode() }"
                         [showClear]="true"
                         [ngModel]="customer.currencyCode"
                         (ngModelChange)="setCurrency(customer, $event)"
                         [ngModelOptions]="{ standalone: true }"
-                        [ariaLabel]="'Invoicing currency of ' + customer.name"
+                        [ariaLabel]="'customers.currencyOf' | translate: { name: customer.name }"
                       />
                     </td>
-                    <td><p-tag [severity]="customer.isActive ? 'success' : 'secondary'" [value]="customer.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td><p-tag [severity]="customer.isActive ? 'success' : 'secondary'" [value]="(customer.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                     <td class="cust-page__actions-col">
-                      <p-button severity="secondary" [text]="true" [label]="customer.isActive ? 'Deactivate' : 'Activate'" (onClick)="toggleActive(customer)" />
+                      <p-button severity="secondary" [text]="true" [label]="(customer.isActive ? 'common.deactivate' : 'common.activate') | translate" (onClick)="toggleActive(customer)" />
                     </td>
                   </tr>
                 </ng-template>
@@ -157,44 +159,41 @@ import { CustomerService } from './customer.service';
           <p-card>
             <ng-template #header>
               <div class="cust-page__card-header">
-                <span class="cust-page__card-title">Credit Exposure</span>
+                <span class="cust-page__card-title">{{ 'customers.credit.title' | translate }}</span>
                 <label class="cust-page__toggle">
-                  When a limit is exceeded
+                  {{ 'customers.credit.whenExceeded' | translate }}
                   <p-select
-                    [options]="actionOptions"
+                    [options]="actionOptions()"
                     optionLabel="label"
                     optionValue="value"
                     [ngModel]="policyAction()"
                     (ngModelChange)="setPolicy($event)"
                     [disabled]="!canManageCredit()"
                     [ngModelOptions]="{ standalone: true }"
-                    ariaLabel="System-wide credit limit action"
+                    [ariaLabel]="'customers.credit.systemAction' | translate"
                   />
                 </label>
               </div>
             </ng-template>
-            <p class="cust-page__subtitle">
-              Exposure = outstanding invoices + confirmed sales orders not yet invoiced. Overdue is the part of outstanding already past
-              its payment terms. A limit of 0 means no limit. A customer's own action wins over the system-wide one.
-            </p>
+            <p class="cust-page__subtitle">{{ 'customers.credit.subtitle' | translate }}</p>
             @if (exposures().length === 0) {
               <div class="cust-page__empty">
-                <p class="billing-empty__subtitle">No customers yet.</p>
+                <p class="billing-empty__subtitle">{{ 'customers.credit.empty' | translate }}</p>
               </div>
             } @else {
               <p-table [value]="exposures()" dataKey="customerId" styleClass="billing-table">
                 <ng-template #header>
                   <tr>
-                    <th>Customer</th>
-                    <th class="cust-page__num">Credit Limit</th>
-                    <th class="cust-page__num">Outstanding</th>
-                    <th class="cust-page__num">Overdue</th>
-                    <th class="cust-page__num">Open Orders</th>
-                    <th class="cust-page__num">Exposure</th>
-                    <th class="cust-page__num">Available</th>
-                    <th>On Breach</th>
+                    <th>{{ 'common.customer' | translate }}</th>
+                    <th class="cust-page__num">{{ 'customers.creditLimit' | translate }}</th>
+                    <th class="cust-page__num">{{ 'customers.credit.outstanding' | translate }}</th>
+                    <th class="cust-page__num">{{ 'customers.credit.overdue' | translate }}</th>
+                    <th class="cust-page__num">{{ 'customers.credit.openOrders' | translate }}</th>
+                    <th class="cust-page__num">{{ 'customers.credit.exposure' | translate }}</th>
+                    <th class="cust-page__num">{{ 'customers.credit.available' | translate }}</th>
+                    <th>{{ 'customers.credit.onBreach' | translate }}</th>
                     @if (canManageCredit()) {
-                      <th class="cust-page__actions-col">Actions</th>
+                      <th class="cust-page__actions-col">{{ 'common.actions' | translate }}</th>
                     }
                   </tr>
                 </ng-template>
@@ -212,10 +211,10 @@ import { CustomerService } from './customer.service';
                           [ngModel]="draftLimit(row)"
                           (ngModelChange)="setDraftLimit(row, $event)"
                           [ngModelOptions]="{ standalone: true }"
-                          [attr.aria-label]="'Credit limit of ' + row.customerName"
+                          [attr.aria-label]="'customers.credit.limitOf' | translate: { name: row.customerName }"
                         />
                       } @else {
-                        {{ row.hasLimit ? (row.creditLimit | number: '1.2-2') : 'None' }}
+                        {{ row.hasLimit ? (row.creditLimit | number: '1.2-2') : ('common.none' | translate) }}
                       }
                     </td>
                     <td class="cust-page__num">{{ row.outstandingInvoices | number: '1.2-2' }}</td>
@@ -224,7 +223,7 @@ import { CustomerService } from './customer.service';
                     <td class="cust-page__num">{{ row.exposure | number: '1.2-2' }}</td>
                     <td class="cust-page__num">
                       @if (row.availableCredit === null) {
-                        <span>Unlimited</span>
+                        <span>{{ 'customers.credit.unlimited' | translate }}</span>
                       } @else {
                         <p-tag [severity]="row.isOverLimit ? 'danger' : 'success'" [value]="(row.availableCredit | number: '1.2-2') ?? ''" />
                       }
@@ -232,23 +231,23 @@ import { CustomerService } from './customer.service';
                     <td>
                       @if (canManageCredit()) {
                         <p-select
-                          [options]="actionOptions"
+                          [options]="actionOptions()"
                           optionLabel="label"
                           optionValue="value"
-                          placeholder="Policy default"
+                          [placeholder]="'customers.credit.policyDefault' | translate"
                           [showClear]="true"
                           [ngModel]="draftAction(row)"
                           (ngModelChange)="setDraftAction(row, $event)"
                           [ngModelOptions]="{ standalone: true }"
-                          [ariaLabel]="'Credit limit action of ' + row.customerName"
+                          [ariaLabel]="'customers.credit.actionOf' | translate: { name: row.customerName }"
                         />
                       } @else {
-                        {{ actionLabel(row.effectiveAction) }}{{ row.customerAction ? '' : ' (policy)' }}
+                        {{ actionLabel(row.effectiveAction) }}{{ row.customerAction ? '' : ' ' + ('customers.credit.policySuffix' | translate) }}
                       }
                     </td>
                     @if (canManageCredit()) {
                       <td class="cust-page__actions-col">
-                        <p-button severity="secondary" [text]="true" label="Save" [disabled]="!isDirty(row)" (onClick)="saveTerms(row)" />
+                        <p-button severity="secondary" [text]="true" [label]="'common.save' | translate" [disabled]="!isDirty(row)" (onClick)="saveTerms(row)" />
                       </td>
                     }
                   </tr>
@@ -259,42 +258,42 @@ import { CustomerService } from './customer.service';
         }
 
         <div class="cust-page__grid">
-          <p-card header="New Customer Group">
-            <p class="cust-page__subtitle">A classification such as Wholesale or Corporate that discounts can be granted to as a whole (spec §42 Customer Group Discount).</p>
+          <p-card [header]="'customers.groups.newGroup' | translate">
+            <p class="cust-page__subtitle">{{ 'customers.groups.subtitle' | translate }}</p>
             <form [formGroup]="groupForm" (ngSubmit)="createGroup()" class="cust-page__form">
               <label class="cust-page__field">
-                Code <span class="cust-page__required" aria-hidden="true">*</span>
+                {{ 'common.code' | translate }} <span class="cust-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="code" />
               </label>
               <label class="cust-page__field">
-                Name (English) <span class="cust-page__required" aria-hidden="true">*</span>
+                {{ 'customers.groups.nameEn' | translate }} <span class="cust-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="nameEn" />
               </label>
               <label class="cust-page__field">
-                Name (Arabic)
+                {{ 'customers.groups.nameAr' | translate }}
                 <input pInputText formControlName="nameAr" dir="rtl" lang="ar" />
               </label>
               <div class="cust-page__form-actions">
-                <p-button type="submit" [loading]="creatingGroup()" [disabled]="groupForm.invalid" label="Add Group" severity="secondary" />
+                <p-button type="submit" [loading]="creatingGroup()" [disabled]="groupForm.invalid" [label]="'customers.groups.addGroup' | translate" severity="secondary" />
               </div>
             </form>
           </p-card>
 
-          <p-card header="Customer Groups">
+          <p-card [header]="'customers.groups.title' | translate">
             @if (groups().length === 0) {
               <div class="cust-page__empty">
-                <p class="billing-empty__subtitle">No customer groups yet.</p>
+                <p class="billing-empty__subtitle">{{ 'customers.groups.empty' | translate }}</p>
               </div>
             } @else {
               <p-table [value]="groups()" dataKey="id" styleClass="billing-table">
                 <ng-template #header>
                   <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Arabic Name</th>
-                    <th>Customers</th>
-                    <th>Status</th>
-                    <th class="cust-page__actions-col">Actions</th>
+                    <th>{{ 'common.code' | translate }}</th>
+                    <th>{{ 'common.name' | translate }}</th>
+                    <th>{{ 'customers.groups.arabicName' | translate }}</th>
+                    <th>{{ 'customers.title' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th class="cust-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-group>
@@ -303,9 +302,9 @@ import { CustomerService } from './customer.service';
                     <td>{{ group.nameEn }}</td>
                     <td dir="rtl" lang="ar">{{ group.nameAr }}</td>
                     <td>{{ group.customerCount }}</td>
-                    <td><p-tag [severity]="group.isActive ? 'success' : 'secondary'" [value]="group.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td><p-tag [severity]="group.isActive ? 'success' : 'secondary'" [value]="(group.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                     <td class="cust-page__actions-col">
-                      <p-button severity="secondary" [text]="true" [label]="group.isActive ? 'Deactivate' : 'Activate'" (onClick)="toggleGroupActive(group)" />
+                      <p-button severity="secondary" [text]="true" [label]="(group.isActive ? 'common.deactivate' : 'common.activate') | translate" (onClick)="toggleGroupActive(group)" />
                     </td>
                   </tr>
                 </ng-template>
@@ -322,12 +321,16 @@ export class CustomerListPage {
   private readonly customerService = inject(CustomerService);
   private readonly currencyService = inject(CurrencyService);
   private readonly toastService = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly creditService = inject(CreditService);
   private readonly authService = inject(AuthService);
 
-  protected readonly actionOptions = CREDIT_LIMIT_ACTION_OPTIONS;
+  protected readonly actionOptions = computed(() => {
+    this.translate.currentLang();
+    return CREDIT_LIMIT_ACTION_OPTIONS.map((o) => ({ value: o.value, label: this.translate.instant(`credit.limitAction.${o.value}`) }));
+  });
   protected readonly canReadCredit = computed(() => this.hasPermission('billing:credit:read'));
   protected readonly canManageCredit = computed(() => this.hasPermission('billing:credit:manage'));
   protected readonly exposures = signal<CreditExposure[]>([]);
@@ -365,7 +368,7 @@ export class CustomerListPage {
   }
 
   protected actionLabel(action: CreditLimitAction): string {
-    return this.actionOptions.find((o) => o.value === action)?.label ?? action;
+    return this.actionOptions().find((o) => o.value === action)?.label ?? action;
   }
 
   protected draftLimit(row: CreditExposure): number {
@@ -394,13 +397,13 @@ export class CustomerListPage {
     const limit = this.draftLimit(row);
 
     if (limit < 0) {
-      this.toastService.error('A credit limit cannot be negative.');
+      this.toastService.error(this.translate.instant('customers.credit.negativeLimit'));
       return;
     }
 
     this.creditService.setTerms(row.customerId, limit, this.draftAction(row)).subscribe({
       next: () => {
-        this.toastService.success(`Credit terms of ${row.customerName} saved.`);
+        this.toastService.success(this.translate.instant('customers.credit.termsSaved', { name: row.customerName }));
         this.drafts.update((all) => {
           const { [row.customerId]: _saved, ...rest } = all;
           return rest;
@@ -408,17 +411,17 @@ export class CustomerListPage {
         this.loadCredit();
         this.loadCustomers();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to save credit terms.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('customers.credit.termsFailed')),
     });
   }
 
   protected setPolicy(action: CreditLimitAction): void {
     this.creditService.setPolicy(action).subscribe({
       next: () => {
-        this.toastService.success('Credit policy saved.');
+        this.toastService.success(this.translate.instant('customers.credit.policySaved'));
         this.loadCredit();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to save the credit policy.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('customers.credit.policyFailed')),
     });
   }
 
@@ -439,21 +442,21 @@ export class CustomerListPage {
   protected setCurrency(customer: Customer, currencyCode: string | null): void {
     this.customerService.setCurrency(customer.id, currencyCode).subscribe({
       next: () => {
-        this.toastService.success(`${customer.code} is now invoiced in ${currencyCode ?? this.baseCurrencyCode()}.`);
+        this.toastService.success(this.translate.instant('customers.currencySet', { code: customer.code, currency: currencyCode ?? this.baseCurrencyCode() }));
         this.loadCustomers();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to set the currency.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('customers.currencyFailed')),
     });
   }
 
   protected assignGroup(customer: Customer, customerGroupId: string | null): void {
     this.customerService.assignGroup(customer.id, customerGroupId).subscribe({
       next: () => {
-        this.toastService.success(customerGroupId ? 'Customer group assigned.' : 'Customer group cleared.');
+        this.toastService.success(this.translate.instant(customerGroupId ? 'customers.groups.assigned' : 'customers.groups.cleared'));
         this.loadCustomers();
         this.loadGroups();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to assign customer group.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('customers.groups.assignFailed')),
     });
   }
 
@@ -467,13 +470,13 @@ export class CustomerListPage {
 
     this.customerService.createGroup({ code: value.code, nameEn: value.nameEn, nameAr: value.nameAr || null }, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Customer group created.');
+        this.toastService.success(this.translate.instant('customers.groups.created'));
         this.groupForm.reset({ code: '', nameEn: '', nameAr: '' });
         this.creatingGroup.set(false);
         this.loadGroups();
       },
       error: (err) => {
-        this.toastService.error(err?.error?.detail ?? 'Failed to create customer group.');
+        this.toastService.error(err?.error?.detail ?? this.translate.instant('customers.groups.createFailed'));
         this.creatingGroup.set(false);
       },
     });
@@ -482,10 +485,10 @@ export class CustomerListPage {
   protected toggleGroupActive(group: CustomerGroup): void {
     this.customerService.setGroupActive(group.id, !group.isActive).subscribe({
       next: () => {
-        this.toastService.success(group.isActive ? 'Customer group deactivated.' : 'Customer group activated.');
+        this.toastService.success(this.translate.instant(group.isActive ? 'customers.groups.deactivated' : 'customers.groups.activated'));
         this.loadGroups();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to update customer group.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('customers.groups.updateFailed')),
     });
   }
 
@@ -505,14 +508,14 @@ export class CustomerListPage {
 
     this.customerService.create({ ...value, email: value.email || null }, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Customer created.');
+        this.toastService.success(this.translate.instant('customers.created'));
         this.form.reset({ creditLimit: 0, paymentTermsDays: 30 });
         this.creating.set(false);
         this.loadCustomers();
         this.loadCredit();
       },
       error: () => {
-        this.toastService.error('Failed to create customer.');
+        this.toastService.error(this.translate.instant('customers.createFailed'));
         this.creating.set(false);
       },
     });
@@ -523,9 +526,9 @@ export class CustomerListPage {
 
     if (!nextActive) {
       const confirmed = await this.confirmDialogService.confirm({
-        title: 'Deactivate customer',
-        message: `Deactivate "${customer.name}"? It will no longer appear in pickers.`,
-        confirmLabel: 'Deactivate',
+        title: this.translate.instant('customers.deactivateTitle'),
+        message: this.translate.instant('customers.deactivateMessage', { name: customer.name }),
+        confirmLabel: this.translate.instant('common.deactivate'),
         variant: 'danger',
       });
 
@@ -536,10 +539,10 @@ export class CustomerListPage {
 
     this.customerService.setActive(customer.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Customer activated.' : 'Customer deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'customers.activated' : 'customers.deactivated'));
         this.loadCustomers();
       },
-      error: () => this.toastService.error('Failed to update customer status.'),
+      error: () => this.toastService.error(this.translate.instant('customers.statusFailed')),
     });
   }
 

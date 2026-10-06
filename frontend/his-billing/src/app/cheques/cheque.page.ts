@@ -2,6 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService, localDateKey } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
@@ -37,6 +38,7 @@ function today(): string {
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -47,144 +49,144 @@ function today(): string {
       <div class="chq-page">
         <header class="chq-page__header">
           <div>
-            <h1>Cheques</h1>
-            <p class="chq-page__subtitle">Writing and handing over an <strong>outgoing</strong> cheque posts immediately; an <strong>incoming</strong> cheque only reaches the GL once <strong>Deposited</strong>. <strong>Clear</strong> is informational only; <strong>Bounce</strong> and <strong>Cancel</strong> reverse whatever was already posted, if anything (spec §33).</p>
+            <h1>{{ 'cheques.title' | translate }}</h1>
+            <p class="chq-page__subtitle" [innerHTML]="'cheques.subtitle' | translate"></p>
           </div>
         </header>
 
         <div class="chq-page__issue-forms">
-          <p-card header="Issue Outgoing Cheque">
+          <p-card [header]="'cheques.issueOutgoing' | translate">
             <form [formGroup]="outgoingForm" (ngSubmit)="issueOutgoing()" class="chq-page__form">
               <label class="chq-page__field">
-                Cheque Number <span class="chq-page__required" aria-hidden="true">*</span>
+                {{ 'cheques.form.chequeNumber' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="chequeNumber" />
               </label>
               <label class="chq-page__field">
-                Bank Account <span class="chq-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="bankAccountId" [options]="bankAccounts()" optionLabel="code" optionValue="id" placeholder="Select bank account...">
+                {{ 'cheques.form.bankAccount' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="bankAccountId" [options]="bankAccounts()" optionLabel="code" optionValue="id" [placeholder]="'cheques.form.selectBankAccount' | translate">
                   <ng-template #selectedItem let-selected>{{ bankAccountLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ bankAccountLabel(option) }}</ng-template>
                 </p-select>
               </label>
               <label class="chq-page__field">
-                Payee <span class="chq-page__required" aria-hidden="true">*</span>
+                {{ 'cheques.form.payee' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="payeeName" />
               </label>
               <label class="chq-page__field">
-                Amount <span class="chq-page__required" aria-hidden="true">*</span>
+                {{ 'common.amount' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
                 <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
               </label>
               <label class="chq-page__field">
-                Issue Date <span class="chq-page__required" aria-hidden="true">*</span>
+                {{ 'cheques.form.issueDate' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="issueDate" placeholder="YYYY-MM-DD" />
               </label>
               <label class="chq-page__field">
-                Due Date (post-dated)
+                {{ 'cheques.form.dueDatePostDated' | translate }}
                 <input pInputText formControlName="dueDate" placeholder="YYYY-MM-DD" />
               </label>
               <label class="chq-page__field">
-                Fiscal Period <span class="chq-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
+                {{ 'cheques.form.fiscalPeriod' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'cheques.form.selectPeriod' | translate" />
               </label>
               <label class="chq-page__field">
-                Offset Account (Payable/Expense) <span class="chq-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="offsetAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                {{ 'cheques.form.offsetPayable' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="offsetAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'cheques.form.selectAccount' | translate">
                   <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                 </p-select>
               </label>
               <div class="chq-page__form-actions">
                 <span></span>
-                <p-button type="submit" [loading]="issuing()" [disabled]="outgoingForm.invalid" label="Issue Cheque" />
+                <p-button type="submit" [loading]="issuing()" [disabled]="outgoingForm.invalid" [label]="'cheques.issueCheque' | translate" />
               </div>
             </form>
           </p-card>
 
-          <p-card header="Record Incoming Cheque">
-            <p class="chq-page__subtitle">Posts nothing yet -- deposit it below once received to reach the GL.</p>
+          <p-card [header]="'cheques.recordIncoming' | translate">
+            <p class="chq-page__subtitle">{{ 'cheques.incomingHint' | translate }}</p>
             <form [formGroup]="incomingForm" (ngSubmit)="recordIncoming()" class="chq-page__form">
               <label class="chq-page__field">
-                Cheque Number <span class="chq-page__required" aria-hidden="true">*</span>
+                {{ 'cheques.form.chequeNumber' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="chequeNumber" />
               </label>
               <label class="chq-page__field">
-                Bank Account <span class="chq-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="bankAccountId" [options]="bankAccounts()" optionLabel="code" optionValue="id" placeholder="Select bank account...">
+                {{ 'cheques.form.bankAccount' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="bankAccountId" [options]="bankAccounts()" optionLabel="code" optionValue="id" [placeholder]="'cheques.form.selectBankAccount' | translate">
                   <ng-template #selectedItem let-selected>{{ bankAccountLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ bankAccountLabel(option) }}</ng-template>
                 </p-select>
               </label>
               <label class="chq-page__field">
-                Payer <span class="chq-page__required" aria-hidden="true">*</span>
+                {{ 'cheques.form.payer' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="payerName" />
               </label>
               <label class="chq-page__field">
-                Amount <span class="chq-page__required" aria-hidden="true">*</span>
+                {{ 'common.amount' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
                 <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
               </label>
               <label class="chq-page__field">
-                Received Date <span class="chq-page__required" aria-hidden="true">*</span>
+                {{ 'cheques.form.receivedDate' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="receivedDate" placeholder="YYYY-MM-DD" />
               </label>
               <label class="chq-page__field">
-                Due Date (post-dated)
+                {{ 'cheques.form.dueDatePostDated' | translate }}
                 <input pInputText formControlName="dueDate" placeholder="YYYY-MM-DD" />
               </label>
               <label class="chq-page__field">
-                Offset Account (Receivable/Revenue) <span class="chq-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="offsetAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                {{ 'cheques.form.offsetReceivable' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="offsetAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'cheques.form.selectAccount' | translate">
                   <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                 </p-select>
               </label>
               <div class="chq-page__form-actions">
                 <span></span>
-                <p-button type="submit" [loading]="recording()" [disabled]="incomingForm.invalid" label="Record Cheque" severity="secondary" />
+                <p-button type="submit" [loading]="recording()" [disabled]="incomingForm.invalid" [label]="'cheques.recordCheque' | translate" severity="secondary" />
               </div>
             </form>
           </p-card>
         </div>
 
-        <p-card header="Cheques">
+        <p-card [header]="'cheques.title' | translate">
           @if (cheques().length === 0) {
             <div class="chq-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-file" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">No cheques yet</p>
-              <p class="billing-empty__subtitle">Issue or record one using the forms above.</p>
+              <p class="billing-empty__title">{{ 'cheques.empty.title' | translate }}</p>
+              <p class="billing-empty__subtitle">{{ 'cheques.empty.subtitle' | translate }}</p>
             </div>
           } @else {
             <p-table [value]="cheques()" [loading]="loading()" dataKey="id" styleClass="billing-table">
               <ng-template #header>
                 <tr>
-                  <th>Cheque #</th>
-                  <th>Direction</th>
-                  <th>Bank Account</th>
-                  <th>Counterparty</th>
-                  <th class="chq-page__amount-col">Amount</th>
-                  <th>Issue Date</th>
-                  <th>Status</th>
+                  <th>{{ 'cheques.columns.chequeNo' | translate }}</th>
+                  <th>{{ 'cheques.columns.direction' | translate }}</th>
+                  <th>{{ 'cheques.form.bankAccount' | translate }}</th>
+                  <th>{{ 'cheques.columns.counterparty' | translate }}</th>
+                  <th class="chq-page__amount-col">{{ 'common.amount' | translate }}</th>
+                  <th>{{ 'cheques.form.issueDate' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
                   <th></th>
                 </tr>
               </ng-template>
               <ng-template #body let-cheque>
                 <tr>
                   <td class="chq-page__code">{{ cheque.chequeNumber }}</td>
-                  <td><p-tag [severity]="cheque.direction === 'Incoming' ? 'success' : 'info'" [value]="cheque.direction" /></td>
+                  <td><p-tag [severity]="cheque.direction === 'Incoming' ? 'success' : 'info'" [value]="('cheques.direction.' + cheque.direction) | translate" /></td>
                   <td>{{ cheque.bankAccountCode }}</td>
                   <td>{{ cheque.counterpartyName }}</td>
                   <td class="chq-page__amount-col">{{ cheque.amount | number: '1.2-2' }}</td>
                   <td>{{ cheque.issueDate }}</td>
-                  <td><p-tag [severity]="statusSeverity(cheque.status)" [value]="cheque.status" /></td>
+                  <td><p-tag [severity]="statusSeverity(cheque.status)" [value]="('cheques.status.' + cheque.status) | translate" /></td>
                   <td class="chq-page__actions">
                     @if (cheque.direction === 'Incoming' && cheque.status === 'Recorded') {
-                      <p-button severity="secondary" [text]="true" label="Deposit" (onClick)="deposit(cheque)" />
+                      <p-button severity="secondary" [text]="true" [label]="'cheques.actions.deposit' | translate" (onClick)="deposit(cheque)" />
                     }
                     @if (cheque.status === 'Recorded' || cheque.status === 'Deposited') {
-                      <p-button severity="secondary" [text]="true" label="Clear" (onClick)="clear(cheque)" />
-                      <p-button severity="danger" [text]="true" label="Bounce" (onClick)="bounce(cheque)" />
+                      <p-button severity="secondary" [text]="true" [label]="'cheques.actions.clear' | translate" (onClick)="clear(cheque)" />
+                      <p-button severity="danger" [text]="true" [label]="'cheques.actions.bounce' | translate" (onClick)="bounce(cheque)" />
                     }
                     @if (cheque.status === 'Recorded') {
-                      <p-button severity="danger" [text]="true" label="Cancel" (onClick)="cancel(cheque)" />
+                      <p-button severity="danger" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancel(cheque)" />
                     }
                   </td>
                 </tr>
@@ -205,6 +207,7 @@ export class ChequePage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly cheques = signal<Cheque[]>([]);
   protected readonly bankAccounts = signal<BankAccount[]>([]);
@@ -295,13 +298,13 @@ export class ChequePage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Cheque issued.');
+          this.toastService.success(this.translate.instant('cheques.toast.issued'));
           this.outgoingForm.reset({ chequeNumber: '', bankAccountId: null, payeeName: '', amount: null, issueDate: today(), dueDate: '', fiscalPeriodId: null, offsetAccountId: null });
           this.issuing.set(false);
           this.loadCheques();
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to issue cheque.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('cheques.toast.issueFailed'));
           this.issuing.set(false);
         },
       });
@@ -336,13 +339,13 @@ export class ChequePage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Cheque recorded.');
+          this.toastService.success(this.translate.instant('cheques.toast.recorded'));
           this.incomingForm.reset({ chequeNumber: '', bankAccountId: null, payerName: '', amount: null, receivedDate: today(), dueDate: '', offsetAccountId: null });
           this.recording.set(false);
           this.loadCheques();
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to record cheque.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('cheques.toast.recordFailed'));
           this.recording.set(false);
         },
       });
@@ -352,34 +355,34 @@ export class ChequePage {
     const fiscalPeriodId = this.fiscalPeriods()[0]?.id;
 
     if (!fiscalPeriodId) {
-      this.toastService.error('No fiscal period available.');
+      this.toastService.error(this.translate.instant('cheques.toast.noFiscalPeriod'));
       return;
     }
 
     this.chequeService.deposit(cheque.id, { fiscalPeriodId, depositDate: today() }, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Cheque deposited.');
+        this.toastService.success(this.translate.instant('cheques.toast.deposited'));
         this.loadCheques();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to deposit cheque.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('cheques.toast.depositFailed')),
     });
   }
 
   protected clear(cheque: Cheque): void {
     this.chequeService.clear(cheque.id, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Cheque cleared.');
+        this.toastService.success(this.translate.instant('cheques.toast.cleared'));
         this.loadCheques();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to clear cheque.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('cheques.toast.clearFailed')),
     });
   }
 
   protected async bounce(cheque: Cheque): Promise<void> {
     const confirmed = await this.confirmDialogService.confirm({
-      title: 'Bounce cheque',
-      message: `Mark "${cheque.chequeNumber}" as bounced? This reverses its journal entry.`,
-      confirmLabel: 'Bounce Cheque',
+      title: this.translate.instant('cheques.confirmBounce.title'),
+      message: this.translate.instant('cheques.confirmBounce.message', { number: cheque.chequeNumber }),
+      confirmLabel: this.translate.instant('cheques.confirmBounce.confirm'),
       variant: 'danger',
     });
 
@@ -390,24 +393,24 @@ export class ChequePage {
     const fiscalPeriodId = this.fiscalPeriods()[0]?.id;
 
     if (!fiscalPeriodId) {
-      this.toastService.error('No fiscal period available.');
+      this.toastService.error(this.translate.instant('cheques.toast.noFiscalPeriod'));
       return;
     }
 
     this.chequeService.bounce(cheque.id, { fiscalPeriodId, bounceDate: today(), description: null }, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Cheque marked as bounced.');
+        this.toastService.success(this.translate.instant('cheques.toast.bounced'));
         this.loadCheques();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to bounce cheque.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('cheques.toast.bounceFailed')),
     });
   }
 
   protected async cancel(cheque: Cheque): Promise<void> {
     const confirmed = await this.confirmDialogService.confirm({
-      title: 'Cancel cheque',
-      message: `Void "${cheque.chequeNumber}"? ${cheque.journalEntryId ? 'This reverses its journal entry.' : 'It has not posted yet, so nothing needs reversing.'}`,
-      confirmLabel: 'Cancel Cheque',
+      title: this.translate.instant('cheques.confirmCancel.title'),
+      message: this.translate.instant(cheque.journalEntryId ? 'cheques.confirmCancel.messagePosted' : 'cheques.confirmCancel.messageUnposted', { number: cheque.chequeNumber }),
+      confirmLabel: this.translate.instant('cheques.confirmCancel.confirm'),
       variant: 'danger',
     });
 
@@ -419,10 +422,10 @@ export class ChequePage {
 
     this.chequeService.cancel(cheque.id, { fiscalPeriodId, cancelDate: fiscalPeriodId ? today() : null, description: null }, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Cheque cancelled.');
+        this.toastService.success(this.translate.instant('cheques.toast.cancelled'));
         this.loadCheques();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to cancel cheque.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('cheques.toast.cancelFailed')),
     });
   }
 
@@ -435,7 +438,7 @@ export class ChequePage {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load cheques.');
+        this.toastService.error(this.translate.instant('cheques.toast.loadFailed'));
         this.loading.set(false);
       },
     });
