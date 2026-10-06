@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace GreenLand.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261004203808_ClinicQueue")]
-    partial class ClinicQueue
+    [Migration("20261006074411_Baseline7")]
+    partial class Baseline7
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -8096,6 +8096,13 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<Guid?>("DoseUnitItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("DoseValue")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
                     b.Property<string>("EventType")
                         .IsRequired()
                         .HasMaxLength(24)
@@ -8121,6 +8128,9 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<Guid?>("RouteItemId")
+                        .HasColumnType("uuid");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -8137,10 +8147,14 @@ namespace GreenLand.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DoseUnitItemId");
+
                     b.HasIndex("IsDeleted")
                         .HasFilter("\"IsDeleted\" = false");
 
                     b.HasIndex("MedicationDefinitionId");
+
+                    b.HasIndex("RouteItemId");
 
                     b.HasIndex("AnaesthesiaRecordId", "OccurredAt");
 
@@ -9928,6 +9942,9 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<Guid?>("DepartmentItemId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
@@ -9956,6 +9973,9 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<Guid?>("SpecialtyItemId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -9964,10 +9984,14 @@ namespace GreenLand.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DepartmentItemId");
+
                     b.HasIndex("IsDeleted")
                         .HasFilter("\"IsDeleted\" = false");
 
                     b.HasIndex("NoteType");
+
+                    b.HasIndex("SpecialtyItemId");
 
                     b.ToTable("ClinicalNoteTemplates", "emr");
                 });
@@ -10212,6 +10236,14 @@ namespace GreenLand.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<string>("SummaryKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("SummaryParams")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -11681,6 +11713,13 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<int?>("DoseNumber")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("DoseUnitItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("DoseValue")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
@@ -11717,6 +11756,9 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<Guid?>("SiteItemId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -11733,6 +11775,8 @@ namespace GreenLand.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DoseUnitItemId");
+
                     b.HasIndex("IsDeleted")
                         .HasFilter("\"IsDeleted\" = false");
 
@@ -11741,6 +11785,8 @@ namespace GreenLand.Persistence.Migrations
                     b.HasIndex("ProviderId");
 
                     b.HasIndex("RouteItemId");
+
+                    b.HasIndex("SiteItemId");
 
                     b.HasIndex("VaccineItemId");
 
@@ -14805,6 +14851,9 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<string>("EstimatedBloodLoss")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<int?>("EstimatedBloodLossMl")
+                        .HasColumnType("integer");
 
                     b.Property<string>("ImplantsUsed")
                         .HasMaxLength(2000)
@@ -47289,6 +47338,10 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<string>("BodyKey")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<string>("Category")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -47313,6 +47366,10 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("MessageParams")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
                     b.Property<DateTimeOffset?>("ReadAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -47331,6 +47388,10 @@ namespace GreenLand.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
+
+                    b.Property<string>("TitleKey")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -49777,9 +49838,19 @@ namespace GreenLand.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("DoseUnitItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GreenLand.Domain.Entities.Emr.MedicationDefinition", null)
                         .WithMany()
                         .HasForeignKey("MedicationDefinitionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("RouteItemId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
@@ -50202,6 +50273,19 @@ namespace GreenLand.Persistence.Migrations
                         .HasForeignKey("ClinicalNoteId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Emr.ClinicalNoteTemplate", b =>
+                {
+                    b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("SpecialtyItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Emr.ClinicalNoteTemplateVersion", b =>
@@ -50633,6 +50717,11 @@ namespace GreenLand.Persistence.Migrations
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Emr.Immunization", b =>
                 {
+                    b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("DoseUnitItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GreenLand.Domain.Entities.Emr.Patient", null)
                         .WithMany()
                         .HasForeignKey("PatientId")
@@ -50648,6 +50737,11 @@ namespace GreenLand.Persistence.Migrations
                     b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
                         .WithMany()
                         .HasForeignKey("RouteItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("SiteItemId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)

@@ -191,7 +191,7 @@ jobs:
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.SERVER_PORT || 22 }}
-          source: "backend/deploy/migrate-legacy-idempotent.sql,backend/deploy/adopt-baseline.sql,backend/deploy/migrate-baseline-1-idempotent.sql,backend/deploy/adopt-baseline-2.sql,backend/deploy/migrate-baseline-2-idempotent.sql,backend/deploy/adopt-baseline-3.sql,backend/deploy/migrate-baseline-3-idempotent.sql,backend/deploy/adopt-baseline-4.sql,backend/deploy/migrate-baseline-4-idempotent.sql,backend/deploy/adopt-baseline-5.sql,backend/deploy/migrate-baseline-5-idempotent.sql,backend/deploy/adopt-baseline-6.sql"
+          source: "backend/deploy/migrate-legacy-idempotent.sql,backend/deploy/adopt-baseline.sql,backend/deploy/migrate-baseline-1-idempotent.sql,backend/deploy/adopt-baseline-2.sql,backend/deploy/migrate-baseline-2-idempotent.sql,backend/deploy/adopt-baseline-3.sql,backend/deploy/migrate-baseline-3-idempotent.sql,backend/deploy/adopt-baseline-4.sql,backend/deploy/migrate-baseline-4-idempotent.sql,backend/deploy/adopt-baseline-5.sql,backend/deploy/migrate-baseline-5-idempotent.sql,backend/deploy/adopt-baseline-6.sql,backend/deploy/migrate-baseline-6-idempotent.sql,backend/deploy/adopt-baseline-7.sql"
           strip_components: 2
           target: "${{ env.APP_DIR }}/deploy"
           rm: false
@@ -349,6 +349,11 @@ jobs:
             # retired migration is the one that carries PR #94's billing schema onto a production
             # database, so on an existing database this link is where that schema change applies.
             run_link deploy/migrate-baseline-5-idempotent.sql deploy/adopt-baseline-6.sql
+
+            # Link 7: Baseline6 and the 9 after it -> Baseline7. The routine squash: no schema change
+            # and no defect fixed, run because PR #130 took the folder past the 500,000-line trigger
+            # and the 600,000-line compile budget.
+            run_link deploy/migrate-baseline-6-idempotent.sql deploy/adopt-baseline-7.sql
             after_count="$(migration_count)"
             after_last="$(last_migration)"
             echo "MIGRATIONS AFTER: count=${after_count} last=${after_last:-none}"
