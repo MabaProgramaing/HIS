@@ -685,89 +685,6 @@ namespace GreenLand.Persistence.Migrations
                     b.ToTable("BankTransactions", "billing");
                 });
 
-            modelBuilder.Entity("GreenLand.Domain.Entities.Billing.BillableService", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Category")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasMaxLength(40)
-                        .HasColumnType("character varying(40)");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("CreatedBy")
-                        .HasColumnType("text");
-
-                    b.Property<DateTimeOffset?>("DeletedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("DeletedBy")
-                        .HasColumnType("text");
-
-                    b.Property<Guid?>("DepartmentItemId")
-                        .HasColumnType("uuid");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("NameAr")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<string>("NameEn")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<decimal>("Price")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
-
-                    b.Property<Guid?>("RevenueAccountId")
-                        .HasColumnType("uuid");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .HasColumnType("bytea");
-
-                    b.Property<DateTimeOffset?>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("UpdatedBy")
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Code")
-                        .IsUnique()
-                        .HasFilter("\"IsDeleted\" = false");
-
-                    b.HasIndex("DepartmentItemId")
-                        .IsUnique()
-                        .HasDatabaseName("IX_BillableServices_ActiveConsultationPerDepartment")
-                        .HasFilter("\"DepartmentItemId\" IS NOT NULL AND \"IsActive\" = true AND \"IsDeleted\" = false");
-
-                    b.HasIndex("IsDeleted")
-                        .HasFilter("\"IsDeleted\" = false");
-
-                    b.HasIndex("RevenueAccountId");
-
-                    b.ToTable("BillableServices", "billing");
-                });
-
             modelBuilder.Entity("GreenLand.Domain.Entities.Billing.BillingDataScope", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1953,9 +1870,6 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
-                    b.Property<Guid?>("PatientId")
-                        .HasColumnType("uuid");
-
                     b.Property<int>("PaymentTermsDays")
                         .HasColumnType("integer");
 
@@ -1976,10 +1890,6 @@ namespace GreenLand.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("CustomerGroupId");
-
-                    b.HasIndex("PatientId")
-                        .IsUnique()
-                        .HasFilter("\"PatientId\" IS NOT NULL");
 
                     b.ToTable("Customers", "billing");
                 });
@@ -3935,117 +3845,6 @@ namespace GreenLand.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("BillingNumberingSequences", "billing");
-                });
-
-            modelBuilder.Entity("GreenLand.Domain.Entities.Billing.PatientCharge", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid?>("AppointmentId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("BillableServiceId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Category")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
-                    b.Property<DateTimeOffset>("ChargedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("CreatedBy")
-                        .HasColumnType("text");
-
-                    b.Property<DateTimeOffset?>("DeletedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("DeletedBy")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)");
-
-                    b.Property<Guid?>("EncounterId")
-                        .HasColumnType("uuid");
-
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("boolean");
-
-                    b.Property<Guid>("PatientId")
-                        .HasColumnType("uuid");
-
-                    b.Property<decimal>("Quantity")
-                        .HasPrecision(18, 3)
-                        .HasColumnType("numeric(18,3)");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .HasColumnType("bytea");
-
-                    b.Property<Guid?>("SalesInvoiceId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("SourceKey")
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)");
-
-                    b.Property<decimal>("UnitPrice")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
-
-                    b.Property<DateTimeOffset?>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("UpdatedBy")
-                        .HasColumnType("text");
-
-                    b.Property<string>("VoidReason")
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)");
-
-                    b.Property<Guid?>("VoidReasonItemId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset?>("VoidedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("AppointmentId");
-
-                    b.HasIndex("BillableServiceId");
-
-                    b.HasIndex("EncounterId");
-
-                    b.HasIndex("IsDeleted")
-                        .HasFilter("\"IsDeleted\" = false");
-
-                    b.HasIndex("SalesInvoiceId");
-
-                    b.HasIndex("SourceKey")
-                        .IsUnique()
-                        .HasFilter("\"SourceKey\" IS NOT NULL AND \"IsDeleted\" = false");
-
-                    b.HasIndex("VoidReasonItemId");
-
-                    b.HasIndex("PatientId", "Status");
-
-                    b.ToTable("PatientCharges", "billing");
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Billing.PeriodClosingChecklist", b =>
@@ -48360,19 +48159,6 @@ namespace GreenLand.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("GreenLand.Domain.Entities.Billing.BillableService", b =>
-                {
-                    b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
-                        .WithMany()
-                        .HasForeignKey("DepartmentItemId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("GreenLand.Domain.Entities.Billing.Account", null)
-                        .WithMany()
-                        .HasForeignKey("RevenueAccountId")
-                        .OnDelete(DeleteBehavior.Restrict);
-                });
-
             modelBuilder.Entity("GreenLand.Domain.Entities.Billing.BillingDataScope", b =>
                 {
                     b.HasOne("GreenLand.Domain.Entities.Billing.Branch", null)
@@ -48507,11 +48293,6 @@ namespace GreenLand.Persistence.Migrations
                     b.HasOne("GreenLand.Domain.Entities.Billing.CustomerGroup", null)
                         .WithMany()
                         .HasForeignKey("CustomerGroupId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("GreenLand.Domain.Entities.Emr.Patient", null)
-                        .WithMany()
-                        .HasForeignKey("PatientId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
@@ -49003,41 +48784,6 @@ namespace GreenLand.Persistence.Migrations
                         .HasForeignKey("FiscalYearId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-                });
-
-            modelBuilder.Entity("GreenLand.Domain.Entities.Billing.PatientCharge", b =>
-                {
-                    b.HasOne("GreenLand.Domain.Entities.Emr.Appointment", null)
-                        .WithMany()
-                        .HasForeignKey("AppointmentId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("GreenLand.Domain.Entities.Billing.BillableService", null)
-                        .WithMany()
-                        .HasForeignKey("BillableServiceId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("GreenLand.Domain.Entities.Emr.Encounter", null)
-                        .WithMany()
-                        .HasForeignKey("EncounterId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("GreenLand.Domain.Entities.Emr.Patient", null)
-                        .WithMany()
-                        .HasForeignKey("PatientId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("GreenLand.Domain.Entities.Billing.SalesInvoice", null)
-                        .WithMany()
-                        .HasForeignKey("SalesInvoiceId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
-                        .WithMany()
-                        .HasForeignKey("VoidReasonItemId")
-                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Billing.PeriodClosingChecklist", b =>
