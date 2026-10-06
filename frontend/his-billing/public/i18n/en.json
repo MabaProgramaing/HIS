@@ -190,5 +190,538 @@
     "dataScopes": "Data Scopes",
     "integrations": "Integrations",
     "webhooks": "Webhooks"
+  },
+  "bankAccounts": {
+    "title": "Bank & Cash Accounts",
+    "subtitle": "Each bank account is linked to an active, posting, cash-flagged GL account that carries its balance (spec §31 Bank Management). Deposits, Withdrawals, and Transfers below each post their own Journal Entry immediately -- there is no separate draft/post step.",
+    "newBankAccount": "New Bank Account",
+    "listTitle": "Bank Accounts",
+    "form": {
+      "namePlaceholder": "Main Operating Account",
+      "glAccount": "GL Account",
+      "selectCashAccount": "Select cash account...",
+      "bankName": "Bank Name",
+      "accountNumber": "Account Number",
+      "noCashAccounts": "No active cash-flagged GL accounts yet -- flag one on the Chart of Accounts page first.",
+      "create": "Create Bank Account",
+      "fiscalPeriod": "Fiscal Period",
+      "selectPeriod": "Select period...",
+      "offsetAccount": "Offset Account",
+      "selectAccount": "Select account...",
+      "toBankAccount": "To Bank Account",
+      "selectDestination": "Select destination..."
+    },
+    "empty": {
+      "title": "No bank accounts yet",
+      "subtitle": "Create one using the form above."
+    },
+    "columns": {
+      "bank": "Bank",
+      "company": "Company",
+      "number": "Number",
+      "counterparty": "Counterparty"
+    },
+    "companyOf": "Company of {{code}}",
+    "reactivate": "Reactivate",
+    "recordTransaction": "Record Transaction -- {{code}}",
+    "deposit": "Deposit",
+    "withdrawal": "Withdrawal",
+    "transferTitle": "Transfer to Another Bank Account",
+    "recordDeposit": "Record Deposit",
+    "recordWithdrawal": "Record Withdrawal",
+    "recordTransfer": "Record Transfer",
+    "transactionHistory": "Transaction History -- {{code}}",
+    "noTransactions": {
+      "title": "No transactions yet",
+      "subtitle": "Record a deposit, withdrawal, or transfer above."
+    },
+    "txType": {
+      "Deposit": "Deposit",
+      "Withdrawal": "Withdrawal",
+      "TransferIn": "Transfer In",
+      "TransferOut": "Transfer Out"
+    },
+    "toast": {
+      "deactivated": "Bank account deactivated.",
+      "reactivated": "Bank account reactivated.",
+      "updateFailed": "Failed to update bank account.",
+      "created": "Bank account created.",
+      "createFailed": "Failed to create bank account.",
+      "depositRecorded": "Deposit recorded.",
+      "depositFailed": "Failed to record deposit.",
+      "withdrawalRecorded": "Withdrawal recorded.",
+      "withdrawalFailed": "Failed to record withdrawal.",
+      "transferRecorded": "Transfer recorded.",
+      "transferFailed": "Failed to record transfer.",
+      "companyAssigned": "Company assigned.",
+      "companyCleared": "Company cleared.",
+      "assignCompanyFailed": "Failed to assign the company.",
+      "loadTransactionsFailed": "Failed to load transactions."
+    }
+  },
+  "bankReconciliations": {
+    "title": "Bank Reconciliation",
+    "subtitle": "Match a bank account's own transactions against a real, manually-entered bank statement (spec §34). <strong>Adjusted Bank Balance</strong> takes the statement's ending balance and adds back deposits/subtracts withdrawals the books already show but the bank hasn't cleared yet; it should equal <strong>Book Balance</strong> (the GL account's own running balance) once everything real is matched.",
+    "selectBankAccount": "Select Bank Account",
+    "bankAccount": "Bank Account",
+    "selectBankAccountPlaceholder": "Select bank account...",
+    "newReconciliation": "New Reconciliation",
+    "statementDate": "Statement Date",
+    "statementEndingBalance": "Statement Ending Balance",
+    "start": "Start Reconciliation",
+    "sessions": "Reconciliation Sessions",
+    "emptySessions": {
+      "title": "No reconciliation sessions yet",
+      "subtitle": "Start one using the form above."
+    },
+    "endingBalance": "Ending Balance",
+    "status": {
+      "InProgress": "In Progress",
+      "Completed": "Completed"
+    },
+    "balancesFor": "Balances -- {{date}}",
+    "bookBalance": "Book Balance",
+    "adjustedBankBalance": "Adjusted Bank Balance",
+    "difference": "Difference",
+    "markComplete": "Mark Complete",
+    "addStatementLine": "Add Statement Line",
+    "addStatementLineHint": "Enter one line straight from the real bank statement. Amount is signed from the bank's point of view -- positive for a deposit/credit, negative for a withdrawal/debit.",
+    "amountSigned": "Amount (signed)",
+    "addLine": "Add Line",
+    "importLines": "Import Statement Lines",
+    "importHint": "Bulk-import lines from a CSV or Excel (.xlsx) file (spec §35) -- expects a header row followed by <code>Date,Description,Amount,ReferenceNumber</code> columns (Date as YYYY-MM-DD or a real date cell, Amount signed from the bank's point of view, ReferenceNumber optional). All-or-nothing: if any row is invalid, nothing is imported.",
+    "import": "Import",
+    "statementLines": "Statement Lines",
+    "emptyLines": {
+      "title": "No statement lines yet",
+      "subtitle": "Add one using the form above."
+    },
+    "matchedTransaction": "Matched Transaction",
+    "selectToMatch": "Select transaction(s) to match...",
+    "match": "Match",
+    "unmatch": "Unmatch",
+    "outstanding": "Outstanding (Unmatched) Transactions",
+    "outstandingHint": "These are already in the books but not yet matched to a statement line -- deposits or withdrawals the bank hasn't cleared yet, or a real gap worth investigating.",
+    "nothingOutstanding": "Nothing outstanding",
+    "number": "Number",
+    "confirmComplete": {
+      "title": "Complete with a difference",
+      "message": "This reconciliation still has a difference of {{difference}}. Complete it anyway?",
+      "confirm": "Complete Anyway"
+    },
+    "toast": {
+      "started": "Reconciliation started.",
+      "startFailed": "Failed to start reconciliation.",
+      "lineAdded": "Statement line added.",
+      "addLineFailed": "Failed to add statement line.",
+      "imported": "Imported {{count}} statement line(s).",
+      "importFailed": "Failed to import statement lines.",
+      "readFileFailed": "Failed to read the selected file.",
+      "matched": "Matched.",
+      "matchFailed": "Failed to match.",
+      "unmatched": "Unmatched.",
+      "unmatchFailed": "Failed to unmatch.",
+      "completed": "Reconciliation completed.",
+      "completeFailed": "Failed to complete reconciliation."
+    }
+  },
+  "pettyCash": {
+    "title": "Petty Cash",
+    "subtitle": "An imprest fund: <strong>Fund</strong> puts cash in and posts immediately; <strong>Expense</strong> records a voucher spent from the box without touching the GL yet; <strong>Replenish</strong> tops the float back up and is the point every outstanding voucher finally reaches the GL, grouped by expense account; <strong>Settle</strong> closes the fund and returns whatever's left, once every voucher has been reimbursed (spec §29).",
+    "newFund": "New Fund",
+    "form": {
+      "custodian": "Custodian",
+      "glAccount": "GL Account",
+      "imprestAmount": "Imprest Amount",
+      "namePlaceholder": "Front Desk Fund",
+      "selectCashAccount": "Select cash account...",
+      "create": "Create Fund",
+      "fiscalPeriod": "Fiscal Period",
+      "selectPeriod": "Select period...",
+      "sourceAccount": "Source Account",
+      "expenseAccount": "Expense Account",
+      "destinationAccount": "Destination Account",
+      "selectAccount": "Select account..."
+    },
+    "listTitle": "Petty Cash Funds",
+    "empty": {
+      "title": "No petty cash funds yet",
+      "subtitle": "Create one using the form above."
+    },
+    "columns": {
+      "imprest": "Imprest",
+      "company": "Company",
+      "number": "Number"
+    },
+    "companyOf": "Company of {{code}}",
+    "balanceFor": "Balance -- {{code}}",
+    "cashOnHand": "Cash on Hand",
+    "fundTopUp": "Fund / Top Up",
+    "fund": "Fund",
+    "recordExpenseVoucher": "Record Expense Voucher",
+    "expenseHint": "No Journal Entry is posted yet -- this voucher reaches the GL when the fund is next replenished.",
+    "recordExpense": "Record Expense",
+    "replenish": "Replenish",
+    "replenishHint": "Reimburses every outstanding voucher recorded above, posting one Journal Entry line per distinct expense account.",
+    "settleTitle": "Settle (Close Fund)",
+    "settleHint": "Every voucher must already be reimbursed. Returns the fund's current balance to the account below and deactivates it.",
+    "settleFund": "Settle Fund",
+    "transactionHistory": "Transaction History -- {{code}}",
+    "noTransactions": "No transactions yet",
+    "txType": {
+      "Funding": "Funding",
+      "Expense": "Expense",
+      "Replenishment": "Replenishment",
+      "Settlement": "Settlement"
+    },
+    "outstanding": "Outstanding",
+    "reimbursed": "Reimbursed",
+    "confirmSettle": {
+      "title": "Settle fund",
+      "message": "Close \"{{name}}\"? This returns its remaining balance to the selected account and deactivates it."
+    },
+    "toast": {
+      "deactivated": "Fund deactivated.",
+      "updateFailed": "Failed to update fund.",
+      "created": "Petty cash fund created.",
+      "createFailed": "Failed to create fund.",
+      "funded": "Fund topped up.",
+      "fundFailed": "Failed to fund.",
+      "expenseRecorded": "Expense recorded.",
+      "expenseFailed": "Failed to record expense.",
+      "replenished": "Fund replenished.",
+      "replenishFailed": "Failed to replenish.",
+      "settled": "Fund settled.",
+      "settleFailed": "Failed to settle fund.",
+      "companyAssigned": "Company assigned.",
+      "companyCleared": "Company cleared.",
+      "assignCompanyFailed": "Failed to assign the company.",
+      "loadTransactionsFailed": "Failed to load transactions."
+    }
+  },
+  "cheques": {
+    "title": "Cheques",
+    "subtitle": "Writing and handing over an <strong>outgoing</strong> cheque posts immediately; an <strong>incoming</strong> cheque only reaches the GL once <strong>Deposited</strong>. <strong>Clear</strong> is informational only; <strong>Bounce</strong> and <strong>Cancel</strong> reverse whatever was already posted, if anything (spec §33).",
+    "issueOutgoing": "Issue Outgoing Cheque",
+    "recordIncoming": "Record Incoming Cheque",
+    "incomingHint": "Posts nothing yet -- deposit it below once received to reach the GL.",
+    "form": {
+      "chequeNumber": "Cheque Number",
+      "bankAccount": "Bank Account",
+      "selectBankAccount": "Select bank account...",
+      "payee": "Payee",
+      "payer": "Payer",
+      "issueDate": "Issue Date",
+      "receivedDate": "Received Date",
+      "dueDatePostDated": "Due Date (post-dated)",
+      "fiscalPeriod": "Fiscal Period",
+      "selectPeriod": "Select period...",
+      "offsetPayable": "Offset Account (Payable/Expense)",
+      "offsetReceivable": "Offset Account (Receivable/Revenue)",
+      "selectAccount": "Select account..."
+    },
+    "issueCheque": "Issue Cheque",
+    "recordCheque": "Record Cheque",
+    "empty": {
+      "title": "No cheques yet",
+      "subtitle": "Issue or record one using the forms above."
+    },
+    "columns": {
+      "chequeNo": "Cheque #",
+      "direction": "Direction",
+      "counterparty": "Counterparty"
+    },
+    "direction": {
+      "Incoming": "Incoming",
+      "Outgoing": "Outgoing"
+    },
+    "status": {
+      "Recorded": "Recorded",
+      "Deposited": "Deposited",
+      "Cleared": "Cleared",
+      "Bounced": "Bounced",
+      "Cancelled": "Cancelled"
+    },
+    "actions": {
+      "deposit": "Deposit",
+      "clear": "Clear",
+      "bounce": "Bounce"
+    },
+    "confirmBounce": {
+      "title": "Bounce cheque",
+      "message": "Mark \"{{number}}\" as bounced? This reverses its journal entry.",
+      "confirm": "Bounce Cheque"
+    },
+    "confirmCancel": {
+      "title": "Cancel cheque",
+      "messagePosted": "Void \"{{number}}\"? This reverses its journal entry.",
+      "messageUnposted": "Void \"{{number}}\"? It has not posted yet, so nothing needs reversing.",
+      "confirm": "Cancel Cheque"
+    },
+    "toast": {
+      "issued": "Cheque issued.",
+      "issueFailed": "Failed to issue cheque.",
+      "recorded": "Cheque recorded.",
+      "recordFailed": "Failed to record cheque.",
+      "noFiscalPeriod": "No fiscal period available.",
+      "deposited": "Cheque deposited.",
+      "depositFailed": "Failed to deposit cheque.",
+      "cleared": "Cheque cleared.",
+      "clearFailed": "Failed to clear cheque.",
+      "bounced": "Cheque marked as bounced.",
+      "bounceFailed": "Failed to bounce cheque.",
+      "cancelled": "Cheque cancelled.",
+      "cancelFailed": "Failed to cancel cheque.",
+      "loadFailed": "Failed to load cheques."
+    }
+  },
+  "intercompany": {
+    "title": "Intercompany & Consolidation",
+    "subtitle": "Record business between group companies once: each company books its own side, tagged with the other as trading partner. The reconciliation checks the two sides agree; the consolidation worksheet eliminates them so the group shows only outside business. Due From / Due To come from the \"IntercompanyTransactionPosted\" posting rule.",
+    "fiscalYear": "Fiscal Year",
+    "fiscalPeriod": "Fiscal Period",
+    "selectFiscalYear": "Select fiscal year...",
+    "selectPeriod": "Select period...",
+    "newTransaction": "New Intercompany Transaction",
+    "type": {
+      "Sale": "Sale",
+      "Service": "Service",
+      "CostRecharge": "Cost recharge",
+      "Loan": "Loan",
+      "Settlement": "Settlement (payment)"
+    },
+    "typeHint": {
+      "trading": "revenue / expense",
+      "costRecharge": "revenue or expense / expense",
+      "loan": "lender cash / borrower cash",
+      "settlement": "receiver cash / payer cash"
+    },
+    "form": {
+      "receivingCompanyPaid": "Receiving company (is paid)",
+      "providingCompany": "Providing company",
+      "payingCompany": "Paying company",
+      "receivingCompany": "Receiving company",
+      "selectCompany": "Select company...",
+      "selectAccount": "Select account...",
+      "createDraft": "Create Draft",
+      "sameCompany": "The two companies must differ.",
+      "selectPeriodFirst": "Select the fiscal period above first.",
+      "receivingCashAccount": "Receiving company's cash account",
+      "providerRevenueAccount": "Provider's revenue / recovery account",
+      "lenderCashAccount": "Lender's cash account",
+      "payingCashAccount": "Paying company's cash account",
+      "receiverExpenseAccount": "Receiver's expense account",
+      "borrowerCashAccount": "Borrower's cash account"
+    },
+    "transactions": "Transactions",
+    "noTransactions": "No intercompany transactions yet.",
+    "columns": {
+      "number": "Number"
+    },
+    "status": {
+      "Draft": "Draft",
+      "Posted": "Posted",
+      "Voided": "Voided",
+      "Cancelled": "Cancelled"
+    },
+    "companies": {
+      "title": "Companies",
+      "hint": "Each company's own Reporting Currency (spec §44) -- an extra currency its financial statements are also translated into, alongside the group's one shared base currency. No selection means base currency only, as before this existed.",
+      "company": "Company",
+      "reportingCurrency": "Reporting Currency",
+      "baseCurrencyOnly": "(base currency only)",
+      "reportingCurrencyOf": "Reporting currency of {{code}}"
+    },
+    "warehouses": {
+      "title": "Warehouse Companies",
+      "hint": "Which company's books each warehouse's stock is on. Receipts, issues and adjustments posted for the warehouse carry that company, and sales shipping from it must belong to it.",
+      "warehouse": "Warehouse",
+      "noCompany": "(no company)",
+      "companyOf": "Company of {{code}}"
+    },
+    "reconciliation": {
+      "title": "Intercompany Reconciliation",
+      "hint": "Each pair's two sides must cancel: what one company's books say it is owed, the other's must say it owes.",
+      "empty": "No intercompany balances through this period.",
+      "pair": "Pair",
+      "balanceA": "Balance, A side",
+      "balanceB": "Balance, B side",
+      "difference": "Difference",
+      "tradingA": "Trading, A side (YTD)",
+      "tradingB": "Trading, B side (YTD)"
+    },
+    "worksheet": {
+      "title": "Consolidation Worksheet",
+      "hint": "Balances are debit-minus-credit since inception. Eliminations reverse every line both of whose companies are in the group.",
+      "eliminationsNotZero": "Eliminations do not net to zero ({{amount}}) -- see the reconciliation.",
+      "revenueYtd": "Revenue (YTD)",
+      "expensesYtd": "Expenses (YTD)",
+      "netIncome": "Net income",
+      "assets": "Assets",
+      "liabilities": "Liabilities",
+      "equity": "Equity",
+      "eliminations": "Eliminations",
+      "consolidated": "Consolidated"
+    },
+    "confirmVoid": {
+      "title": "Void intercompany transaction",
+      "message": "Void \"{{number}}\"? Both companies' sides are reversed."
+    },
+    "toast": {
+      "drafted": "Intercompany transaction drafted.",
+      "draftFailed": "Failed to draft the transaction.",
+      "posted": "{{number}} posted to both companies.",
+      "postFailed": "Failed to post.",
+      "cancelled": "{{number}} cancelled.",
+      "cancelFailed": "Failed to cancel.",
+      "voided": "{{number}} voided.",
+      "voidFailed": "Failed to void.",
+      "selectPeriodForReversal": "Select the fiscal period to post the reversal into first.",
+      "reportsIn": "{{code}} now reports in {{currency}}.",
+      "reportsInBaseOnly": "{{code}} now reports in base currency only.",
+      "reportingCurrencyFailed": "Failed to set the reporting currency.",
+      "warehouseBelongsTo": "{{warehouse}} now belongs to {{company}}.",
+      "warehouseNoCompany": "{{warehouse}} now has no company.",
+      "assignWarehouseFailed": "Failed to assign the warehouse."
+    }
+  },
+  "journalEntries": {
+    "title": "Journal Entries",
+    "subtitle": "Draft → Pending Approval → Approved → Posted. Lines must target active posting accounts; non-base-currency lines need an exchange rate effective on or before the entry date.",
+    "newEntry": "New Journal Entry",
+    "form": {
+      "fiscalYear": "Fiscal Year",
+      "fiscalPeriod": "Fiscal Period",
+      "entryDate": "Entry Date",
+      "selectFiscalYear": "Select fiscal year...",
+      "selectPeriod": "Select period...",
+      "selectAccount": "Select account...",
+      "costCenter": "Cost Center",
+      "profitCenter": "Profit Center",
+      "addLine": "Add Line",
+      "totals": "Total Debit: {{debit}} — Total Credit: {{credit}}",
+      "notBalanced": "(not balanced -- required before Submit)",
+      "createDraft": "Create Draft"
+    },
+    "entries": "Entries",
+    "empty": {
+      "title": "No journal entries yet",
+      "subtitle": "Create one using the form above."
+    },
+    "columns": {
+      "number": "Number"
+    },
+    "status": {
+      "Draft": "Draft",
+      "PendingApproval": "Pending Approval",
+      "Approved": "Approved",
+      "Posted": "Posted",
+      "Reversed": "Reversed",
+      "Cancelled": "Cancelled"
+    },
+    "actions": {
+      "reverse": "Reverse"
+    },
+    "confirmCancel": {
+      "title": "Cancel journal entry",
+      "message": "Cancel entry \"{{number}}\"? This cannot be undone.",
+      "confirm": "Cancel Entry"
+    },
+    "confirmReverse": {
+      "title": "Reverse journal entry",
+      "message": "Reverse \"{{number}}\"? A new offsetting entry will be created and posted immediately into the same period, dated today."
+    },
+    "toast": {
+      "created": "Journal entry created.",
+      "createFailed": "Failed to create journal entry.",
+      "submitted": "Submitted for approval.",
+      "approved": "Journal entry approved.",
+      "approveFailed": "Failed to approve journal entry.",
+      "posted": "Journal entry posted.",
+      "cancelled": "Journal entry cancelled.",
+      "cancelFailed": "Failed to cancel journal entry.",
+      "reversed": "Journal entry reversed."
+    }
+  },
+  "recurringJournals": {
+    "title": "Recurring Journals",
+    "subtitle": "Journal templates, optionally on a schedule (spec §82, §176-177). Scheduled entries are generated nightly as Drafts for approval -- or posted directly when Auto-post is set -- exactly once per occurrence.",
+    "generateDueNow": "Generate Due Now",
+    "editTemplate": "Edit Template -- {{code}}",
+    "newTemplate": "New Template",
+    "form": {
+      "repeats": "Repeats",
+      "notScheduled": "Not scheduled (template only)",
+      "every": "Every",
+      "maxOccurrences": "Max occurrences",
+      "autoPost": "Auto-post"
+    },
+    "frequency": {
+      "Daily": "Daily",
+      "Weekly": "Weekly",
+      "Monthly": "Monthly",
+      "Quarterly": "Quarterly",
+      "Yearly": "Yearly",
+      "Custom": "Every N days"
+    },
+    "line": {
+      "account": "Line {{n}} account",
+      "debit": "Line {{n}} debit",
+      "credit": "Line {{n}} credit",
+      "narrative": "Line {{n}} narrative",
+      "narrativePlaceholder": "Line narrative",
+      "companyPlaceholder": "Company",
+      "company": "Line {{n}} company",
+      "remove": "Remove line"
+    },
+    "addLine": "Add Line",
+    "totals": "Debits {{debit}} / Credits {{credit}}",
+    "saveChanges": "Save Changes",
+    "createTemplate": "Create Template",
+    "templates": "Templates",
+    "empty": "No journal templates yet",
+    "columns": {
+      "schedule": "Schedule",
+      "next": "Next",
+      "narrative": "Narrative",
+      "occurrence": "Occurrence",
+      "journalEntry": "Journal Entry"
+    },
+    "showLinesAndRuns": "Show lines and runs",
+    "status": {
+      "Active": "Active",
+      "Paused": "Paused",
+      "Completed": "Completed"
+    },
+    "draftEntry": "Draft Entry",
+    "pause": "Pause",
+    "resume": "Resume",
+    "schedule": {
+      "templateOnly": "Template only",
+      "every": {
+        "Daily": "Every {{count}} days",
+        "Weekly": "Every {{count}} weeks",
+        "Monthly": "Every {{count}} months",
+        "Quarterly": "Every {{count}} quarters",
+        "Yearly": "Every {{count}} years",
+        "Custom": "Every {{count}} days"
+      },
+      "from": "{{every}} from {{date}}",
+      "fromAutoPost": "{{every}} from {{date}}, auto-post"
+    },
+    "toast": {
+      "saved": "{{code}} saved.",
+      "created": "Journal template created.",
+      "saveFailed": "Failed to save the template.",
+      "createFailed": "Failed to create the template.",
+      "drafted": "Draft journal entry created from {{code}}. Submit it from Journal Entries.",
+      "draftFailed": "Failed to draft the entry.",
+      "resumed": "Schedule resumed.",
+      "paused": "Schedule paused.",
+      "updateFailed": "Failed to update the schedule.",
+      "generatedOne": "{{count}} journal entry generated.",
+      "generated": "{{count}} journal entries generated.",
+      "generateFailed": "Generation failed."
+    }
   }
 }

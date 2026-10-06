@@ -190,5 +190,538 @@
     "dataScopes": "نطاقات البيانات",
     "integrations": "التكاملات",
     "webhooks": "خطافات الويب"
+  },
+  "bankAccounts": {
+    "title": "الحسابات البنكية والنقدية",
+    "subtitle": "يرتبط كل حساب بنكي بحساب أستاذ عام نشط وقابل للترحيل ومُعلَّم كحساب نقدي يحمل رصيده (المواصفة §31 إدارة البنوك). تُرحِّل الإيداعات والسحوبات والتحويلات أدناه قيد يومية خاصًا بها فورًا -- دون خطوة مسودة/ترحيل منفصلة.",
+    "newBankAccount": "حساب بنكي جديد",
+    "listTitle": "الحسابات البنكية",
+    "form": {
+      "namePlaceholder": "الحساب التشغيلي الرئيسي",
+      "glAccount": "حساب الأستاذ العام",
+      "selectCashAccount": "اختر الحساب النقدي...",
+      "bankName": "اسم البنك",
+      "accountNumber": "رقم الحساب",
+      "noCashAccounts": "لا توجد حسابات أستاذ عام نقدية نشطة بعد -- علِّم حسابًا كحساب نقدي في صفحة دليل الحسابات أولًا.",
+      "create": "إنشاء حساب بنكي",
+      "fiscalPeriod": "الفترة المحاسبية",
+      "selectPeriod": "اختر الفترة...",
+      "offsetAccount": "الحساب المقابل",
+      "selectAccount": "اختر الحساب...",
+      "toBankAccount": "إلى الحساب البنكي",
+      "selectDestination": "اختر الحساب المستلم..."
+    },
+    "empty": {
+      "title": "لا توجد حسابات بنكية بعد",
+      "subtitle": "أنشئ حسابًا باستخدام النموذج أعلاه."
+    },
+    "columns": {
+      "bank": "البنك",
+      "company": "الشركة",
+      "number": "الرقم",
+      "counterparty": "الطرف المقابل"
+    },
+    "companyOf": "شركة {{code}}",
+    "reactivate": "إعادة التفعيل",
+    "recordTransaction": "تسجيل حركة -- {{code}}",
+    "deposit": "إيداع",
+    "withdrawal": "سحب",
+    "transferTitle": "تحويل إلى حساب بنكي آخر",
+    "recordDeposit": "تسجيل الإيداع",
+    "recordWithdrawal": "تسجيل السحب",
+    "recordTransfer": "تسجيل التحويل",
+    "transactionHistory": "سجل الحركات -- {{code}}",
+    "noTransactions": {
+      "title": "لا توجد حركات بعد",
+      "subtitle": "سجِّل إيداعًا أو سحبًا أو تحويلًا أعلاه."
+    },
+    "txType": {
+      "Deposit": "إيداع",
+      "Withdrawal": "سحب",
+      "TransferIn": "تحويل وارد",
+      "TransferOut": "تحويل صادر"
+    },
+    "toast": {
+      "deactivated": "تم إلغاء تفعيل الحساب البنكي.",
+      "reactivated": "تمت إعادة تفعيل الحساب البنكي.",
+      "updateFailed": "تعذّر تحديث الحساب البنكي.",
+      "created": "تم إنشاء الحساب البنكي.",
+      "createFailed": "تعذّر إنشاء الحساب البنكي.",
+      "depositRecorded": "تم تسجيل الإيداع.",
+      "depositFailed": "تعذّر تسجيل الإيداع.",
+      "withdrawalRecorded": "تم تسجيل السحب.",
+      "withdrawalFailed": "تعذّر تسجيل السحب.",
+      "transferRecorded": "تم تسجيل التحويل.",
+      "transferFailed": "تعذّر تسجيل التحويل.",
+      "companyAssigned": "تم تعيين الشركة.",
+      "companyCleared": "تمت إزالة الشركة.",
+      "assignCompanyFailed": "تعذّر تعيين الشركة.",
+      "loadTransactionsFailed": "تعذّر تحميل الحركات."
+    }
+  },
+  "bankReconciliations": {
+    "title": "التسوية البنكية",
+    "subtitle": "طابِق حركات الحساب البنكي مع كشف حساب بنكي فعلي مُدخل يدويًا (المواصفة §34). يأخذ <strong>رصيد البنك المعدَّل</strong> الرصيد الختامي للكشف ويضيف الإيداعات ويطرح السحوبات المسجلة في الدفاتر التي لم يُقاصّها البنك بعد؛ ويجب أن يساوي <strong>الرصيد الدفتري</strong> (الرصيد الجاري لحساب الأستاذ العام) بعد مطابقة كل الحركات الفعلية.",
+    "selectBankAccount": "اختيار الحساب البنكي",
+    "bankAccount": "الحساب البنكي",
+    "selectBankAccountPlaceholder": "اختر الحساب البنكي...",
+    "newReconciliation": "تسوية جديدة",
+    "statementDate": "تاريخ الكشف",
+    "statementEndingBalance": "الرصيد الختامي للكشف",
+    "start": "بدء التسوية",
+    "sessions": "جلسات التسوية",
+    "emptySessions": {
+      "title": "لا توجد جلسات تسوية بعد",
+      "subtitle": "ابدأ جلسة باستخدام النموذج أعلاه."
+    },
+    "endingBalance": "الرصيد الختامي",
+    "status": {
+      "InProgress": "قيد التنفيذ",
+      "Completed": "مكتملة"
+    },
+    "balancesFor": "الأرصدة -- {{date}}",
+    "bookBalance": "الرصيد الدفتري",
+    "adjustedBankBalance": "رصيد البنك المعدَّل",
+    "difference": "الفرق",
+    "markComplete": "تعليم كمكتملة",
+    "addStatementLine": "إضافة سطر كشف",
+    "addStatementLineHint": "أدخل سطرًا واحدًا كما هو في كشف الحساب البنكي الفعلي. إشارة المبلغ من منظور البنك -- موجبة للإيداع/الدائن، وسالبة للسحب/المدين.",
+    "amountSigned": "المبلغ (بالإشارة)",
+    "addLine": "إضافة سطر",
+    "importLines": "استيراد أسطر الكشف",
+    "importHint": "استيراد مجمّع للأسطر من ملف CSV أو Excel (.xlsx) (المواصفة §35) -- يتوقع صف عناوين يليه الأعمدة <code>Date,Description,Amount,ReferenceNumber</code> (التاريخ بصيغة YYYY-MM-DD أو خلية تاريخ فعلية، والمبلغ بالإشارة من منظور البنك، ورقم المرجع اختياري). الكل أو لا شيء: إذا كان أي صف غير صالح فلن يُستورد شيء.",
+    "import": "استيراد",
+    "statementLines": "أسطر الكشف",
+    "emptyLines": {
+      "title": "لا توجد أسطر كشف بعد",
+      "subtitle": "أضف سطرًا باستخدام النموذج أعلاه."
+    },
+    "matchedTransaction": "الحركة المطابَقة",
+    "selectToMatch": "اختر الحركة/الحركات للمطابقة...",
+    "match": "مطابقة",
+    "unmatch": "إلغاء المطابقة",
+    "outstanding": "الحركات المعلّقة (غير المطابَقة)",
+    "outstandingHint": "هذه الحركات مسجلة في الدفاتر لكنها لم تُطابَق بعد مع أي سطر في الكشف -- إيداعات أو سحوبات لم يُقاصّها البنك بعد، أو فجوة فعلية تستحق التحقق.",
+    "nothingOutstanding": "لا توجد حركات معلّقة",
+    "number": "الرقم",
+    "confirmComplete": {
+      "title": "إكمال مع وجود فرق",
+      "message": "لا يزال في هذه التسوية فرق قدره {{difference}}. هل تريد إكمالها على أي حال؟",
+      "confirm": "إكمال على أي حال"
+    },
+    "toast": {
+      "started": "تم بدء التسوية.",
+      "startFailed": "تعذّر بدء التسوية.",
+      "lineAdded": "تمت إضافة سطر الكشف.",
+      "addLineFailed": "تعذّرت إضافة سطر الكشف.",
+      "imported": "تم استيراد {{count}} من أسطر الكشف.",
+      "importFailed": "تعذّر استيراد أسطر الكشف.",
+      "readFileFailed": "تعذّرت قراءة الملف المحدد.",
+      "matched": "تمت المطابقة.",
+      "matchFailed": "تعذّرت المطابقة.",
+      "unmatched": "تم إلغاء المطابقة.",
+      "unmatchFailed": "تعذّر إلغاء المطابقة.",
+      "completed": "تم إكمال التسوية.",
+      "completeFailed": "تعذّر إكمال التسوية."
+    }
+  },
+  "pettyCash": {
+    "title": "النثرية",
+    "subtitle": "صندوق نثرية بنظام السلفة المستديمة: <strong>التمويل</strong> يضيف النقد ويُرحَّل فورًا؛ و<strong>المصروف</strong> يسجل سند صرف من الصندوق دون المساس بالأستاذ العام بعد؛ و<strong>التعويض</strong> يعيد الصندوق إلى رصيده المحدد وعنده تصل جميع السندات المعلّقة إلى الأستاذ العام مجمّعة حسب حساب المصروف؛ و<strong>التسوية</strong> تُقفل الصندوق وتُعيد المتبقي بعد تعويض جميع السندات (المواصفة §29).",
+    "newFund": "صندوق جديد",
+    "form": {
+      "custodian": "أمين الصندوق",
+      "glAccount": "حساب الأستاذ العام",
+      "imprestAmount": "مبلغ السلفة المستديمة",
+      "namePlaceholder": "صندوق الاستقبال",
+      "selectCashAccount": "اختر الحساب النقدي...",
+      "create": "إنشاء الصندوق",
+      "fiscalPeriod": "الفترة المحاسبية",
+      "selectPeriod": "اختر الفترة...",
+      "sourceAccount": "الحساب المصدر",
+      "expenseAccount": "حساب المصروف",
+      "destinationAccount": "الحساب المستلم",
+      "selectAccount": "اختر الحساب..."
+    },
+    "listTitle": "صناديق النثرية",
+    "empty": {
+      "title": "لا توجد صناديق نثرية بعد",
+      "subtitle": "أنشئ صندوقًا باستخدام النموذج أعلاه."
+    },
+    "columns": {
+      "imprest": "السلفة المستديمة",
+      "company": "الشركة",
+      "number": "الرقم"
+    },
+    "companyOf": "شركة {{code}}",
+    "balanceFor": "الرصيد -- {{code}}",
+    "cashOnHand": "النقد في الصندوق",
+    "fundTopUp": "تمويل / تعزيز",
+    "fund": "تمويل",
+    "recordExpenseVoucher": "تسجيل سند صرف",
+    "expenseHint": "لا يُرحَّل قيد يومية الآن -- يصل هذا السند إلى الأستاذ العام عند تعويض الصندوق في المرة القادمة.",
+    "recordExpense": "تسجيل المصروف",
+    "replenish": "تعويض",
+    "replenishHint": "يعوّض جميع السندات المعلّقة المسجلة أعلاه، مع ترحيل سطر قيد يومية واحد لكل حساب مصروف.",
+    "settleTitle": "التسوية (إقفال الصندوق)",
+    "settleHint": "يجب أن تكون جميع السندات قد عُوِّضت. يُعيد الرصيد الحالي للصندوق إلى الحساب أدناه ويُلغي تفعيله.",
+    "settleFund": "تسوية الصندوق",
+    "transactionHistory": "سجل الحركات -- {{code}}",
+    "noTransactions": "لا توجد حركات بعد",
+    "txType": {
+      "Funding": "تمويل",
+      "Expense": "مصروف",
+      "Replenishment": "تعويض",
+      "Settlement": "تسوية"
+    },
+    "outstanding": "معلّق",
+    "reimbursed": "معوَّض",
+    "confirmSettle": {
+      "title": "تسوية الصندوق",
+      "message": "هل تريد إقفال \"{{name}}\"؟ سيُعاد رصيده المتبقي إلى الحساب المحدد ويُلغى تفعيله."
+    },
+    "toast": {
+      "deactivated": "تم إلغاء تفعيل الصندوق.",
+      "updateFailed": "تعذّر تحديث الصندوق.",
+      "created": "تم إنشاء صندوق النثرية.",
+      "createFailed": "تعذّر إنشاء الصندوق.",
+      "funded": "تم تعزيز الصندوق.",
+      "fundFailed": "تعذّر التمويل.",
+      "expenseRecorded": "تم تسجيل المصروف.",
+      "expenseFailed": "تعذّر تسجيل المصروف.",
+      "replenished": "تم تعويض الصندوق.",
+      "replenishFailed": "تعذّر التعويض.",
+      "settled": "تمت تسوية الصندوق.",
+      "settleFailed": "تعذّرت تسوية الصندوق.",
+      "companyAssigned": "تم تعيين الشركة.",
+      "companyCleared": "تمت إزالة الشركة.",
+      "assignCompanyFailed": "تعذّر تعيين الشركة.",
+      "loadTransactionsFailed": "تعذّر تحميل الحركات."
+    }
+  },
+  "cheques": {
+    "title": "الشيكات",
+    "subtitle": "تحرير الشيك <strong>الصادر</strong> وتسليمه يُرحَّل فورًا؛ أما الشيك <strong>الوارد</strong> فلا يصل إلى الأستاذ العام إلا بعد <strong>إيداعه</strong>. <strong>التحصيل</strong> إجراء معلوماتي فقط؛ أما <strong>الارتداد</strong> و<strong>الإلغاء</strong> فيعكسان ما سبق ترحيله إن وُجد (المواصفة §33).",
+    "issueOutgoing": "إصدار شيك صادر",
+    "recordIncoming": "تسجيل شيك وارد",
+    "incomingHint": "لا يُرحَّل شيء الآن -- أودِعه أدناه بعد استلامه ليصل إلى الأستاذ العام.",
+    "form": {
+      "chequeNumber": "رقم الشيك",
+      "bankAccount": "الحساب البنكي",
+      "selectBankAccount": "اختر الحساب البنكي...",
+      "payee": "المستفيد",
+      "payer": "الدافع",
+      "issueDate": "تاريخ الإصدار",
+      "receivedDate": "تاريخ الاستلام",
+      "dueDatePostDated": "تاريخ الاستحقاق (شيك مؤجل)",
+      "fiscalPeriod": "الفترة المحاسبية",
+      "selectPeriod": "اختر الفترة...",
+      "offsetPayable": "الحساب المقابل (دائنون/مصروف)",
+      "offsetReceivable": "الحساب المقابل (مدينون/إيراد)",
+      "selectAccount": "اختر الحساب..."
+    },
+    "issueCheque": "إصدار الشيك",
+    "recordCheque": "تسجيل الشيك",
+    "empty": {
+      "title": "لا توجد شيكات بعد",
+      "subtitle": "أصدر شيكًا أو سجّله باستخدام النماذج أعلاه."
+    },
+    "columns": {
+      "chequeNo": "رقم الشيك",
+      "direction": "الاتجاه",
+      "counterparty": "الطرف المقابل"
+    },
+    "direction": {
+      "Incoming": "وارد",
+      "Outgoing": "صادر"
+    },
+    "status": {
+      "Recorded": "مسجَّل",
+      "Deposited": "مودَع",
+      "Cleared": "محصَّل",
+      "Bounced": "مرتجع",
+      "Cancelled": "ملغى"
+    },
+    "actions": {
+      "deposit": "إيداع",
+      "clear": "تحصيل",
+      "bounce": "ارتداد"
+    },
+    "confirmBounce": {
+      "title": "ارتداد الشيك",
+      "message": "هل تريد تعليم الشيك \"{{number}}\" كمرتجع؟ سيؤدي ذلك إلى عكس قيد اليومية الخاص به.",
+      "confirm": "تأكيد ارتداد الشيك"
+    },
+    "confirmCancel": {
+      "title": "إلغاء الشيك",
+      "messagePosted": "هل تريد إلغاء الشيك \"{{number}}\"؟ سيؤدي ذلك إلى عكس قيد اليومية الخاص به.",
+      "messageUnposted": "هل تريد إلغاء الشيك \"{{number}}\"؟ لم يُرحَّل بعد، لذا لا يلزم عكس أي شيء.",
+      "confirm": "تأكيد إلغاء الشيك"
+    },
+    "toast": {
+      "issued": "تم إصدار الشيك.",
+      "issueFailed": "تعذّر إصدار الشيك.",
+      "recorded": "تم تسجيل الشيك.",
+      "recordFailed": "تعذّر تسجيل الشيك.",
+      "noFiscalPeriod": "لا توجد فترة محاسبية متاحة.",
+      "deposited": "تم إيداع الشيك.",
+      "depositFailed": "تعذّر إيداع الشيك.",
+      "cleared": "تم تحصيل الشيك.",
+      "clearFailed": "تعذّر تحصيل الشيك.",
+      "bounced": "تم تعليم الشيك كمرتجع.",
+      "bounceFailed": "تعذّر تسجيل ارتداد الشيك.",
+      "cancelled": "تم إلغاء الشيك.",
+      "cancelFailed": "تعذّر إلغاء الشيك.",
+      "loadFailed": "تعذّر تحميل الشيكات."
+    }
+  },
+  "intercompany": {
+    "title": "المعاملات بين الشركات والتوحيد",
+    "subtitle": "سجّل المعاملات بين شركات المجموعة مرة واحدة: تقيّد كل شركة طرفها الخاص موسومًا بالشركة الأخرى كشريك تجاري. تتحقق المطابقة من اتفاق الطرفين، وتستبعدهما ورقة عمل التوحيد لتُظهر المجموعة معاملاتها الخارجية فقط. تأتي حسابات المستحق من / المستحق إلى من قاعدة الترحيل \"IntercompanyTransactionPosted\".",
+    "fiscalYear": "السنة المالية",
+    "fiscalPeriod": "الفترة المحاسبية",
+    "selectFiscalYear": "اختر السنة المالية...",
+    "selectPeriod": "اختر الفترة...",
+    "newTransaction": "معاملة جديدة بين الشركات",
+    "type": {
+      "Sale": "بيع",
+      "Service": "خدمة",
+      "CostRecharge": "إعادة تحميل تكلفة",
+      "Loan": "قرض",
+      "Settlement": "تسوية (سداد)"
+    },
+    "typeHint": {
+      "trading": "إيراد / مصروف",
+      "costRecharge": "إيراد أو مصروف / مصروف",
+      "loan": "نقدية المُقرِض / نقدية المقترض",
+      "settlement": "نقدية المستلم / نقدية الدافع"
+    },
+    "form": {
+      "receivingCompanyPaid": "الشركة المستلمة (المدفوع لها)",
+      "providingCompany": "الشركة المقدِّمة",
+      "payingCompany": "الشركة الدافعة",
+      "receivingCompany": "الشركة المستفيدة",
+      "selectCompany": "اختر الشركة...",
+      "selectAccount": "اختر الحساب...",
+      "createDraft": "إنشاء مسودة",
+      "sameCompany": "يجب أن تكون الشركتان مختلفتين.",
+      "selectPeriodFirst": "اختر الفترة المحاسبية أعلاه أولًا.",
+      "receivingCashAccount": "الحساب النقدي للشركة المستلمة",
+      "providerRevenueAccount": "حساب الإيراد / الاسترداد لدى المقدِّم",
+      "lenderCashAccount": "الحساب النقدي للمُقرِض",
+      "payingCashAccount": "الحساب النقدي للشركة الدافعة",
+      "receiverExpenseAccount": "حساب المصروف لدى المستفيد",
+      "borrowerCashAccount": "الحساب النقدي للمقترض"
+    },
+    "transactions": "المعاملات",
+    "noTransactions": "لا توجد معاملات بين الشركات بعد.",
+    "columns": {
+      "number": "الرقم"
+    },
+    "status": {
+      "Draft": "مسودة",
+      "Posted": "مُرحَّل",
+      "Voided": "مُبطَل",
+      "Cancelled": "ملغى"
+    },
+    "companies": {
+      "title": "الشركات",
+      "hint": "عملة التقارير الخاصة بكل شركة (المواصفة §44) -- عملة إضافية تُترجم إليها قوائمها المالية أيضًا إلى جانب العملة الأساسية الموحدة للمجموعة. عدم الاختيار يعني العملة الأساسية فقط، كما كان الحال قبل إضافة هذه الميزة.",
+      "company": "الشركة",
+      "reportingCurrency": "عملة التقارير",
+      "baseCurrencyOnly": "(العملة الأساسية فقط)",
+      "reportingCurrencyOf": "عملة التقارير لـ {{code}}"
+    },
+    "warehouses": {
+      "title": "شركات المستودعات",
+      "hint": "الشركة التي يُسجَّل مخزون كل مستودع في دفاترها. تحمل الاستلامات والصرف والتسويات المرحّلة للمستودع تلك الشركة، ويجب أن تتبع لها المبيعات المشحونة منه.",
+      "warehouse": "المستودع",
+      "noCompany": "(بدون شركة)",
+      "companyOf": "شركة {{code}}"
+    },
+    "reconciliation": {
+      "title": "مطابقة المعاملات بين الشركات",
+      "hint": "يجب أن يتقابل طرفا كل زوج: ما تُظهره دفاتر إحدى الشركتين مستحقًا لها يجب أن تُظهره دفاتر الأخرى مستحقًا عليها.",
+      "empty": "لا توجد أرصدة بين الشركات حتى هذه الفترة.",
+      "pair": "الزوج",
+      "balanceA": "الرصيد، الطرف أ",
+      "balanceB": "الرصيد، الطرف ب",
+      "difference": "الفرق",
+      "tradingA": "التعامل، الطرف أ (منذ بداية السنة)",
+      "tradingB": "التعامل، الطرف ب (منذ بداية السنة)"
+    },
+    "worksheet": {
+      "title": "ورقة عمل التوحيد",
+      "hint": "الأرصدة هي المدين ناقص الدائن منذ البداية. تعكس الاستبعادات كل سطر تنتمي شركتاه كلتاهما إلى المجموعة.",
+      "eliminationsNotZero": "صافي الاستبعادات لا يساوي صفرًا ({{amount}}) -- راجع المطابقة.",
+      "revenueYtd": "الإيرادات (منذ بداية السنة)",
+      "expensesYtd": "المصروفات (منذ بداية السنة)",
+      "netIncome": "صافي الدخل",
+      "assets": "الأصول",
+      "liabilities": "الالتزامات",
+      "equity": "حقوق الملكية",
+      "eliminations": "الاستبعادات",
+      "consolidated": "الموحَّد"
+    },
+    "confirmVoid": {
+      "title": "إبطال معاملة بين الشركات",
+      "message": "هل تريد إبطال \"{{number}}\"؟ سيُعكس طرفا الشركتين كلاهما."
+    },
+    "toast": {
+      "drafted": "تم إنشاء مسودة المعاملة بين الشركات.",
+      "draftFailed": "تعذّر إنشاء مسودة المعاملة.",
+      "posted": "تم ترحيل {{number}} إلى الشركتين.",
+      "postFailed": "تعذّر الترحيل.",
+      "cancelled": "تم إلغاء {{number}}.",
+      "cancelFailed": "تعذّر الإلغاء.",
+      "voided": "تم إبطال {{number}}.",
+      "voidFailed": "تعذّر الإبطال.",
+      "selectPeriodForReversal": "اختر أولًا الفترة المحاسبية التي سيُرحَّل إليها القيد العكسي.",
+      "reportsIn": "أصبحت {{code}} تُعدّ تقاريرها بعملة {{currency}}.",
+      "reportsInBaseOnly": "أصبحت {{code}} تُعدّ تقاريرها بالعملة الأساسية فقط.",
+      "reportingCurrencyFailed": "تعذّر تعيين عملة التقارير.",
+      "warehouseBelongsTo": "أصبح المستودع {{warehouse}} تابعًا لـ {{company}}.",
+      "warehouseNoCompany": "أصبح المستودع {{warehouse}} بدون شركة.",
+      "assignWarehouseFailed": "تعذّر تعيين المستودع."
+    }
+  },
+  "journalEntries": {
+    "title": "قيود اليومية",
+    "subtitle": "مسودة ← بانتظار الاعتماد ← معتمد ← مُرحَّل. يجب أن تستهدف الأسطر حسابات ترحيل نشطة؛ وتحتاج الأسطر بغير العملة الأساسية إلى سعر صرف ساري في تاريخ القيد أو قبله.",
+    "newEntry": "قيد يومية جديد",
+    "form": {
+      "fiscalYear": "السنة المالية",
+      "fiscalPeriod": "الفترة المحاسبية",
+      "entryDate": "تاريخ القيد",
+      "selectFiscalYear": "اختر السنة المالية...",
+      "selectPeriod": "اختر الفترة...",
+      "selectAccount": "اختر الحساب...",
+      "costCenter": "مركز التكلفة",
+      "profitCenter": "مركز الربحية",
+      "addLine": "إضافة سطر",
+      "totals": "إجمالي المدين: {{debit}} — إجمالي الدائن: {{credit}}",
+      "notBalanced": "(غير متوازن -- التوازن مطلوب قبل الإرسال)",
+      "createDraft": "إنشاء مسودة"
+    },
+    "entries": "القيود",
+    "empty": {
+      "title": "لا توجد قيود يومية بعد",
+      "subtitle": "أنشئ قيدًا باستخدام النموذج أعلاه."
+    },
+    "columns": {
+      "number": "الرقم"
+    },
+    "status": {
+      "Draft": "مسودة",
+      "PendingApproval": "بانتظار الاعتماد",
+      "Approved": "معتمد",
+      "Posted": "مُرحَّل",
+      "Reversed": "معكوس",
+      "Cancelled": "ملغى"
+    },
+    "actions": {
+      "reverse": "عكس"
+    },
+    "confirmCancel": {
+      "title": "إلغاء قيد اليومية",
+      "message": "هل تريد إلغاء القيد \"{{number}}\"؟ لا يمكن التراجع عن ذلك.",
+      "confirm": "إلغاء القيد"
+    },
+    "confirmReverse": {
+      "title": "عكس قيد اليومية",
+      "message": "هل تريد عكس \"{{number}}\"؟ سيُنشأ قيد مقابل جديد ويُرحَّل فورًا في الفترة نفسها بتاريخ اليوم."
+    },
+    "toast": {
+      "created": "تم إنشاء قيد اليومية.",
+      "createFailed": "تعذّر إنشاء قيد اليومية.",
+      "submitted": "تم الإرسال للاعتماد.",
+      "approved": "تم اعتماد قيد اليومية.",
+      "approveFailed": "تعذّر اعتماد قيد اليومية.",
+      "posted": "تم ترحيل قيد اليومية.",
+      "cancelled": "تم إلغاء قيد اليومية.",
+      "cancelFailed": "تعذّر إلغاء قيد اليومية.",
+      "reversed": "تم عكس قيد اليومية."
+    }
+  },
+  "recurringJournals": {
+    "title": "القيود المتكررة",
+    "subtitle": "قوالب قيود يومية، مع جدولة اختيارية (المواصفة §82، §176-177). تُنشأ القيود المجدولة ليلًا كمسودات للاعتماد -- أو تُرحَّل مباشرة عند تفعيل الترحيل التلقائي -- مرة واحدة فقط لكل استحقاق.",
+    "generateDueNow": "إنشاء المستحق الآن",
+    "editTemplate": "تعديل القالب -- {{code}}",
+    "newTemplate": "قالب جديد",
+    "form": {
+      "repeats": "التكرار",
+      "notScheduled": "غير مجدول (قالب فقط)",
+      "every": "كل",
+      "maxOccurrences": "الحد الأقصى للتكرارات",
+      "autoPost": "ترحيل تلقائي"
+    },
+    "frequency": {
+      "Daily": "يومي",
+      "Weekly": "أسبوعي",
+      "Monthly": "شهري",
+      "Quarterly": "ربع سنوي",
+      "Yearly": "سنوي",
+      "Custom": "كل N يوم"
+    },
+    "line": {
+      "account": "حساب السطر {{n}}",
+      "debit": "مدين السطر {{n}}",
+      "credit": "دائن السطر {{n}}",
+      "narrative": "بيان السطر {{n}}",
+      "narrativePlaceholder": "بيان السطر",
+      "companyPlaceholder": "الشركة",
+      "company": "شركة السطر {{n}}",
+      "remove": "حذف السطر"
+    },
+    "addLine": "إضافة سطر",
+    "totals": "المدين {{debit}} / الدائن {{credit}}",
+    "saveChanges": "حفظ التغييرات",
+    "createTemplate": "إنشاء القالب",
+    "templates": "القوالب",
+    "empty": "لا توجد قوالب قيود بعد",
+    "columns": {
+      "schedule": "الجدولة",
+      "next": "التالي",
+      "narrative": "البيان",
+      "occurrence": "الاستحقاق",
+      "journalEntry": "قيد اليومية"
+    },
+    "showLinesAndRuns": "عرض الأسطر وعمليات التشغيل",
+    "status": {
+      "Active": "نشط",
+      "Paused": "موقوف مؤقتًا",
+      "Completed": "مكتمل"
+    },
+    "draftEntry": "إنشاء مسودة قيد",
+    "pause": "إيقاف مؤقت",
+    "resume": "استئناف",
+    "schedule": {
+      "templateOnly": "قالب فقط",
+      "every": {
+        "Daily": "كل {{count}} يوم",
+        "Weekly": "كل {{count}} أسبوع",
+        "Monthly": "كل {{count}} شهر",
+        "Quarterly": "كل {{count}} ربع سنة",
+        "Yearly": "كل {{count}} سنة",
+        "Custom": "كل {{count}} يوم"
+      },
+      "from": "{{every}} اعتبارًا من {{date}}",
+      "fromAutoPost": "{{every}} اعتبارًا من {{date}}، ترحيل تلقائي"
+    },
+    "toast": {
+      "saved": "تم حفظ {{code}}.",
+      "created": "تم إنشاء قالب القيد.",
+      "saveFailed": "تعذّر حفظ القالب.",
+      "createFailed": "تعذّر إنشاء القالب.",
+      "drafted": "تم إنشاء مسودة قيد يومية من {{code}}. أرسلها من صفحة قيود اليومية.",
+      "draftFailed": "تعذّر إنشاء مسودة القيد.",
+      "resumed": "تم استئناف الجدولة.",
+      "paused": "تم إيقاف الجدولة مؤقتًا.",
+      "updateFailed": "تعذّر تحديث الجدولة.",
+      "generatedOne": "تم إنشاء {{count}} قيد يومية.",
+      "generated": "تم إنشاء {{count}} من قيود اليومية.",
+      "generateFailed": "فشل الإنشاء."
+    }
   }
 }

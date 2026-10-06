@@ -2,6 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService, localDateKey } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
@@ -36,6 +37,7 @@ function today(): string {
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -46,25 +48,25 @@ function today(): string {
       <div class="bnk-page">
         <header class="bnk-page__header">
           <div>
-            <h1>Bank &amp; Cash Accounts</h1>
-            <p class="bnk-page__subtitle">Each bank account is linked to an active, posting, cash-flagged GL account that carries its balance (spec §31 Bank Management). Deposits, Withdrawals, and Transfers below each post their own Journal Entry immediately -- there is no separate draft/post step.</p>
+            <h1>{{ 'bankAccounts.title' | translate }}</h1>
+            <p class="bnk-page__subtitle">{{ 'bankAccounts.subtitle' | translate }}</p>
           </div>
         </header>
 
-        <p-card header="New Bank Account">
+        <p-card [header]="'bankAccounts.newBankAccount' | translate">
           <form [formGroup]="createForm" (ngSubmit)="createBankAccount()" class="bnk-page__form">
             <div class="bnk-page__row">
               <label class="bnk-page__field">
-                Code <span class="bnk-page__required" aria-hidden="true">*</span>
+                {{ 'common.code' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="code" placeholder="BNK1" />
               </label>
               <label class="bnk-page__field">
-                Name <span class="bnk-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" placeholder="Main Operating Account" />
+                {{ 'common.name' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="name" [placeholder]="'bankAccounts.form.namePlaceholder' | translate" />
               </label>
               <label class="bnk-page__field">
-                GL Account <span class="bnk-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="glAccountId" [options]="cashAccounts()" optionLabel="code" optionValue="id" placeholder="Select cash account...">
+                {{ 'bankAccounts.form.glAccount' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="glAccountId" [options]="cashAccounts()" optionLabel="code" optionValue="id" [placeholder]="'bankAccounts.form.selectCashAccount' | translate">
                   <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                   <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                 </p-select>
@@ -72,11 +74,11 @@ function today(): string {
             </div>
             <div class="bnk-page__row">
               <label class="bnk-page__field">
-                Bank Name <span class="bnk-page__required" aria-hidden="true">*</span>
+                {{ 'bankAccounts.form.bankName' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="bankName" placeholder="First National" />
               </label>
               <label class="bnk-page__field">
-                Account Number <span class="bnk-page__required" aria-hidden="true">*</span>
+                {{ 'bankAccounts.form.accountNumber' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="accountNumber" />
               </label>
               <label class="bnk-page__field">
@@ -90,32 +92,32 @@ function today(): string {
             </div>
             <div class="bnk-page__form-actions">
               @if (cashAccounts().length === 0) {
-                <span class="bnk-page__hint">No active cash-flagged GL accounts yet -- flag one on the Chart of Accounts page first.</span>
+                <span class="bnk-page__hint">{{ 'bankAccounts.form.noCashAccounts' | translate }}</span>
               } @else {
                 <span></span>
               }
-              <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" label="Create Bank Account" />
+              <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" [label]="'bankAccounts.form.create' | translate" />
             </div>
           </form>
         </p-card>
 
-        <p-card header="Bank Accounts">
+        <p-card [header]="'bankAccounts.listTitle' | translate">
           @if (bankAccounts().length === 0) {
             <div class="bnk-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-building-columns" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">No bank accounts yet</p>
-              <p class="billing-empty__subtitle">Create one using the form above.</p>
+              <p class="billing-empty__title">{{ 'bankAccounts.empty.title' | translate }}</p>
+              <p class="billing-empty__subtitle">{{ 'bankAccounts.empty.subtitle' | translate }}</p>
             </div>
           } @else {
             <p-table [value]="bankAccounts()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedBankAccount" (onRowSelect)="onSelectBankAccount($event.data)">
               <ng-template #header>
                 <tr>
-                  <th>Code</th>
-                  <th>Name</th>
-                  <th>Bank</th>
-                  <th>GL Account</th>
-                  <th>Company</th>
-                  <th>Status</th>
+                  <th>{{ 'common.code' | translate }}</th>
+                  <th>{{ 'common.name' | translate }}</th>
+                  <th>{{ 'bankAccounts.columns.bank' | translate }}</th>
+                  <th>{{ 'bankAccounts.form.glAccount' | translate }}</th>
+                  <th>{{ 'bankAccounts.columns.company' | translate }}</th>
+                  <th>{{ 'common.status' | translate }}</th>
                   <th></th>
                 </tr>
               </ng-template>
@@ -135,15 +137,15 @@ function today(): string {
                       [ngModel]="bankAccount.companyId"
                       (ngModelChange)="assignCompany(bankAccount, $event)"
                       [ngModelOptions]="{ standalone: true }"
-                      [ariaLabel]="'Company of ' + bankAccount.code"
+                      [ariaLabel]="'bankAccounts.companyOf' | translate: { code: bankAccount.code }"
                     />
                   </td>
-                  <td><p-tag [severity]="bankAccount.isActive ? 'success' : 'danger'" [value]="bankAccount.isActive ? 'Active' : 'Inactive'" /></td>
+                  <td><p-tag [severity]="bankAccount.isActive ? 'success' : 'danger'" [value]="(bankAccount.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                   <td>
                     <p-button
                       severity="secondary"
                       [text]="true"
-                      [label]="bankAccount.isActive ? 'Deactivate' : 'Reactivate'"
+                      [label]="(bankAccount.isActive ? 'common.deactivate' : 'bankAccounts.reactivate') | translate"
                       (onClick)="toggleActive(bankAccount)"
                     />
                   </td>
@@ -154,130 +156,130 @@ function today(): string {
         </p-card>
 
         @if (selectedBankAccount() !== null) {
-          <p-card [header]="'Record Transaction -- ' + selectedBankAccount()!.code">
+          <p-card [header]="'bankAccounts.recordTransaction' | translate: { code: selectedBankAccount()!.code }">
             <div class="bnk-page__tx-forms">
               <form [formGroup]="depositForm" (ngSubmit)="deposit()" class="bnk-page__form">
-                <h3>Deposit</h3>
+                <h3>{{ 'bankAccounts.deposit' | translate }}</h3>
                 <div class="bnk-page__row">
                   <label class="bnk-page__field">
-                    Fiscal Period <span class="bnk-page__required" aria-hidden="true">*</span>
-                    <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
+                    {{ 'bankAccounts.form.fiscalPeriod' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
+                    <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'bankAccounts.form.selectPeriod' | translate" />
                   </label>
                   <label class="bnk-page__field">
-                    Date <span class="bnk-page__required" aria-hidden="true">*</span>
+                    {{ 'common.date' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
                     <input pInputText formControlName="transactionDate" placeholder="YYYY-MM-DD" />
                   </label>
                   <label class="bnk-page__field">
-                    Amount <span class="bnk-page__required" aria-hidden="true">*</span>
+                    {{ 'common.amount' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
                     <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
                   </label>
                 </div>
                 <label class="bnk-page__field">
-                  Offset Account <span class="bnk-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="offsetAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                  {{ 'bankAccounts.form.offsetAccount' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
+                  <p-select formControlName="offsetAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'bankAccounts.form.selectAccount' | translate">
                     <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                     <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                   </p-select>
                 </label>
                 <label class="bnk-page__field">
-                  Description
+                  {{ 'common.description' | translate }}
                   <input pInputText formControlName="description" />
                 </label>
                 <div class="bnk-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="depositing()" [disabled]="depositForm.invalid" label="Record Deposit" />
+                  <p-button type="submit" [loading]="depositing()" [disabled]="depositForm.invalid" [label]="'bankAccounts.recordDeposit' | translate" />
                 </div>
               </form>
 
               <form [formGroup]="withdrawalForm" (ngSubmit)="withdraw()" class="bnk-page__form">
-                <h3>Withdrawal</h3>
+                <h3>{{ 'bankAccounts.withdrawal' | translate }}</h3>
                 <div class="bnk-page__row">
                   <label class="bnk-page__field">
-                    Fiscal Period <span class="bnk-page__required" aria-hidden="true">*</span>
-                    <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
+                    {{ 'bankAccounts.form.fiscalPeriod' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
+                    <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'bankAccounts.form.selectPeriod' | translate" />
                   </label>
                   <label class="bnk-page__field">
-                    Date <span class="bnk-page__required" aria-hidden="true">*</span>
+                    {{ 'common.date' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
                     <input pInputText formControlName="transactionDate" placeholder="YYYY-MM-DD" />
                   </label>
                   <label class="bnk-page__field">
-                    Amount <span class="bnk-page__required" aria-hidden="true">*</span>
+                    {{ 'common.amount' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
                     <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
                   </label>
                 </div>
                 <label class="bnk-page__field">
-                  Offset Account <span class="bnk-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="offsetAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                  {{ 'bankAccounts.form.offsetAccount' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
+                  <p-select formControlName="offsetAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'bankAccounts.form.selectAccount' | translate">
                     <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
                     <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
                   </p-select>
                 </label>
                 <label class="bnk-page__field">
-                  Description
+                  {{ 'common.description' | translate }}
                   <input pInputText formControlName="description" />
                 </label>
                 <div class="bnk-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="withdrawing()" [disabled]="withdrawalForm.invalid" label="Record Withdrawal" severity="secondary" />
+                  <p-button type="submit" [loading]="withdrawing()" [disabled]="withdrawalForm.invalid" [label]="'bankAccounts.recordWithdrawal' | translate" severity="secondary" />
                 </div>
               </form>
 
               <form [formGroup]="transferForm" (ngSubmit)="transfer()" class="bnk-page__form">
-                <h3>Transfer to Another Bank Account</h3>
+                <h3>{{ 'bankAccounts.transferTitle' | translate }}</h3>
                 <div class="bnk-page__row">
                   <label class="bnk-page__field">
-                    Fiscal Period <span class="bnk-page__required" aria-hidden="true">*</span>
-                    <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
+                    {{ 'bankAccounts.form.fiscalPeriod' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
+                    <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'bankAccounts.form.selectPeriod' | translate" />
                   </label>
                   <label class="bnk-page__field">
-                    Date <span class="bnk-page__required" aria-hidden="true">*</span>
+                    {{ 'common.date' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
                     <input pInputText formControlName="transactionDate" placeholder="YYYY-MM-DD" />
                   </label>
                   <label class="bnk-page__field">
-                    Amount <span class="bnk-page__required" aria-hidden="true">*</span>
+                    {{ 'common.amount' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
                     <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
                   </label>
                 </div>
                 <label class="bnk-page__field">
-                  To Bank Account <span class="bnk-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="toBankAccountId" [options]="otherBankAccounts()" optionLabel="code" optionValue="id" placeholder="Select destination..." />
+                  {{ 'bankAccounts.form.toBankAccount' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
+                  <p-select formControlName="toBankAccountId" [options]="otherBankAccounts()" optionLabel="code" optionValue="id" [placeholder]="'bankAccounts.form.selectDestination' | translate" />
                 </label>
                 <label class="bnk-page__field">
-                  Description
+                  {{ 'common.description' | translate }}
                   <input pInputText formControlName="description" />
                 </label>
                 <div class="bnk-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="transferring()" [disabled]="transferForm.invalid" label="Record Transfer" severity="secondary" />
+                  <p-button type="submit" [loading]="transferring()" [disabled]="transferForm.invalid" [label]="'bankAccounts.recordTransfer' | translate" severity="secondary" />
                 </div>
               </form>
             </div>
           </p-card>
 
-          <p-card [header]="'Transaction History -- ' + selectedBankAccount()!.code">
+          <p-card [header]="'bankAccounts.transactionHistory' | translate: { code: selectedBankAccount()!.code }">
             @if (transactions().length === 0) {
               <div class="bnk-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-history" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">No transactions yet</p>
-                <p class="billing-empty__subtitle">Record a deposit, withdrawal, or transfer above.</p>
+                <p class="billing-empty__title">{{ 'bankAccounts.noTransactions.title' | translate }}</p>
+                <p class="billing-empty__subtitle">{{ 'bankAccounts.noTransactions.subtitle' | translate }}</p>
               </div>
             } @else {
               <p-table [value]="transactions()" [loading]="loadingTransactions()" dataKey="id" styleClass="billing-table">
                 <ng-template #header>
                   <tr>
-                    <th>Number</th>
-                    <th>Date</th>
-                    <th>Type</th>
-                    <th>Counterparty</th>
-                    <th class="bnk-page__amount-col">Amount</th>
-                    <th>Description</th>
+                    <th>{{ 'bankAccounts.columns.number' | translate }}</th>
+                    <th>{{ 'common.date' | translate }}</th>
+                    <th>{{ 'common.type' | translate }}</th>
+                    <th>{{ 'bankAccounts.columns.counterparty' | translate }}</th>
+                    <th class="bnk-page__amount-col">{{ 'common.amount' | translate }}</th>
+                    <th>{{ 'common.description' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-tx>
                   <tr>
                     <td class="bnk-page__code">{{ tx.number }}</td>
                     <td>{{ tx.transactionDate }}</td>
-                    <td><p-tag [severity]="txSeverity(tx.type)" [value]="tx.type" /></td>
+                    <td><p-tag [severity]="txSeverity(tx.type)" [value]="('bankAccounts.txType.' + tx.type) | translate" /></td>
                     <td>{{ tx.counterpartyAccountCode }} -- {{ tx.counterpartyAccountName }}</td>
                     <td class="bnk-page__amount-col">{{ tx.amount | number: '1.2-2' }}</td>
                     <td>{{ tx.description || '—' }}</td>
@@ -301,6 +303,7 @@ export class BankAccountListPage {
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly bankAccounts = signal<BankAccount[]>([]);
   protected readonly accounts = signal<Account[]>([]);
@@ -389,10 +392,10 @@ export class BankAccountListPage {
   protected toggleActive(bankAccount: BankAccount): void {
     this.bankAccountService.setActive(bankAccount.id, !bankAccount.isActive).subscribe({
       next: () => {
-        this.toastService.success(bankAccount.isActive ? 'Bank account deactivated.' : 'Bank account reactivated.');
+        this.toastService.success(this.translate.instant(bankAccount.isActive ? 'bankAccounts.toast.deactivated' : 'bankAccounts.toast.reactivated'));
         this.loadBankAccounts();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to update bank account.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('bankAccounts.toast.updateFailed')),
     });
   }
 
@@ -424,13 +427,13 @@ export class BankAccountListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Bank account created.');
+          this.toastService.success(this.translate.instant('bankAccounts.toast.created'));
           this.createForm.reset({ code: '', name: '', bankName: '', accountNumber: '', glAccountId: null, iban: '', swift: '' });
           this.creating.set(false);
           this.loadBankAccounts();
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to create bank account.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('bankAccounts.toast.createFailed'));
           this.creating.set(false);
         },
       });
@@ -466,13 +469,13 @@ export class BankAccountListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Deposit recorded.');
+          this.toastService.success(this.translate.instant('bankAccounts.toast.depositRecorded'));
           this.depositForm.patchValue({ amount: null, description: '' });
           this.depositing.set(false);
           this.loadTransactions(bankAccount.id);
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to record deposit.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('bankAccounts.toast.depositFailed'));
           this.depositing.set(false);
         },
       });
@@ -508,13 +511,13 @@ export class BankAccountListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Withdrawal recorded.');
+          this.toastService.success(this.translate.instant('bankAccounts.toast.withdrawalRecorded'));
           this.withdrawalForm.patchValue({ amount: null, description: '' });
           this.withdrawing.set(false);
           this.loadTransactions(bankAccount.id);
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to record withdrawal.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('bankAccounts.toast.withdrawalFailed'));
           this.withdrawing.set(false);
         },
       });
@@ -550,13 +553,13 @@ export class BankAccountListPage {
       )
       .subscribe({
         next: () => {
-          this.toastService.success('Transfer recorded.');
+          this.toastService.success(this.translate.instant('bankAccounts.toast.transferRecorded'));
           this.transferForm.patchValue({ amount: null, toBankAccountId: null, description: '' });
           this.transferring.set(false);
           this.loadTransactions(bankAccount.id);
         },
         error: (err) => {
-          this.toastService.error(err?.error?.detail ?? 'Failed to record transfer.');
+          this.toastService.error(err?.error?.detail ?? this.translate.instant('bankAccounts.toast.transferFailed'));
           this.transferring.set(false);
         },
       });
@@ -566,10 +569,10 @@ export class BankAccountListPage {
   protected assignCompany(item: BankAccount, companyId: string | null): void {
     this.companyService.assign('bank-accounts', item.id, companyId).subscribe({
       next: () => {
-        this.toastService.success(companyId ? 'Company assigned.' : 'Company cleared.');
+        this.toastService.success(this.translate.instant(companyId ? 'bankAccounts.toast.companyAssigned' : 'bankAccounts.toast.companyCleared'));
         this.loadBankAccounts();
       },
-      error: (err) => this.toastService.error(err?.error?.detail ?? 'Failed to assign the company.'),
+      error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('bankAccounts.toast.assignCompanyFailed')),
     });
   }
 
@@ -594,7 +597,7 @@ export class BankAccountListPage {
         this.loadingTransactions.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load transactions.');
+        this.toastService.error(this.translate.instant('bankAccounts.toast.loadTransactionsFailed'));
         this.loadingTransactions.set(false);
       },
     });
