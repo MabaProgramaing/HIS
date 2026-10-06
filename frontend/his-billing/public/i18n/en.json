@@ -1103,5 +1103,453 @@
       "Active": "Active",
       "Disposed": "Disposed"
     }
+  },
+  "salespeople": {
+    "title": "Salespeople",
+    "subtitle": "Attribute Sales Invoices to a salesperson from the Sales Invoices page, then look up revenue/commission here (spec §19). Revenue only counts invoices that have actually posted (Posted/PartiallyPaid/Paid) -- a Draft, Voided, or Cancelled invoice isn't revenue. Commission uses a salesperson's highest-qualifying Commission Rule tier for their revenue, if they have any, otherwise their own flat Commission %.",
+    "newSalesperson": "New Salesperson",
+    "email": "Email",
+    "commissionPercent": "Commission %",
+    "createSalesperson": "Create Salesperson",
+    "emptyTitle": "No salespeople yet",
+    "emptyHint": "Create one using the form above.",
+    "territory": "Territory",
+    "team": "Team",
+    "performanceFor": "Performance -- {{code}}",
+    "fiscalPeriod": "Fiscal Period",
+    "selectPeriod": "Select period...",
+    "invoices": "Invoices",
+    "revenue": "Revenue",
+    "commissionWithPercent": "Commission ({{percent}}%)",
+    "salesTerritoryFor": "Sales Territory -- {{code}}",
+    "unassigned": "Unassigned",
+    "salesTeamFor": "Sales Team -- {{code}}",
+    "addCommissionRuleFor": "Add Commission Rule -- {{code}}",
+    "commissionRuleHint": "Revenue at or above the minimum uses this rate instead of the flat rate, once this is the highest-qualifying tier -- not a marginal/graduated blend.",
+    "minimumRevenue": "Minimum Revenue",
+    "addRule": "Add Rule",
+    "commissionRulesFor": "Commission Rules -- {{code}}",
+    "noCommissionRules": "No commission rules set -- the flat {{percent}}% rate applies to all revenue.",
+    "setSalesTargetFor": "Set Sales Target -- {{code}}",
+    "targetAmount": "Target Amount",
+    "setTarget": "Set Target",
+    "salesTargetsFor": "Sales Targets -- {{code}}",
+    "noTargets": "No targets set yet -- use the form above.",
+    "period": "Period",
+    "target": "Target",
+    "targetAchievementFor": "Target Achievement -- {{code}}",
+    "actualRevenue": "Actual Revenue",
+    "variance": "Variance",
+    "achievementPercent": "Achievement %",
+    "noTargetForPeriod": "No target set for the selected period yet.",
+    "toast": {
+      "deactivated": "Salesperson deactivated.",
+      "updateFailed": "Failed to update salesperson.",
+      "assignedToTerritory": "Salesperson assigned to territory.",
+      "removedFromTerritory": "Salesperson removed from territory.",
+      "assignTerritoryFailed": "Failed to assign territory.",
+      "assignedToTeam": "Salesperson assigned to team.",
+      "removedFromTeam": "Salesperson removed from team.",
+      "assignTeamFailed": "Failed to assign team.",
+      "created": "Salesperson created.",
+      "createFailed": "Failed to create salesperson.",
+      "targetSet": "Sales target set.",
+      "targetFailed": "Failed to set sales target.",
+      "ruleAdded": "Commission rule added.",
+      "ruleFailed": "Failed to add commission rule.",
+      "performanceFailed": "Failed to load performance."
+    }
+  },
+  "salesTeams": {
+    "fiscalPeriod": "Fiscal Period",
+    "selectPeriod": "Select period...",
+    "salespeople": "Salespeople",
+    "invoices": "Invoices",
+    "revenue": "Revenue",
+    "emptyHint": "Add one using the form on the left.",
+    "performanceFor": "Performance -- {{code}}",
+    "title": "Sales Teams",
+    "subtitle": "A second, independent reporting dimension for salespeople (spec §19), alongside Sales Territory. Assign a salesperson to a team from the Salespeople page, then roll up their combined revenue here.",
+    "new": "New Sales Team",
+    "add": "Add Sales Team",
+    "emptyTitle": "No sales teams yet",
+    "confirmDeactivate": {
+      "title": "Deactivate sales team",
+      "message": "Deactivate \"{{name}}\"? It will no longer accept new salesperson assignments."
+    },
+    "toast": {
+      "created": "Sales team created.",
+      "createFailed": "Failed to create sales team.",
+      "activated": "Sales team activated.",
+      "deactivated": "Sales team deactivated.",
+      "statusFailed": "Failed to update sales team status.",
+      "performanceFailed": "Failed to load team performance."
+    }
+  },
+  "salesTerritories": {
+    "fiscalPeriod": "Fiscal Period",
+    "selectPeriod": "Select period...",
+    "salespeople": "Salespeople",
+    "invoices": "Invoices",
+    "revenue": "Revenue",
+    "emptyHint": "Add one using the form on the left.",
+    "performanceFor": "Performance -- {{code}}",
+    "title": "Sales Territories",
+    "subtitle": "A reporting dimension for salespeople (spec §19). Assign a salesperson to a territory from the Salespeople page, then roll up their combined revenue here.",
+    "new": "New Sales Territory",
+    "add": "Add Sales Territory",
+    "emptyTitle": "No sales territories yet",
+    "confirmDeactivate": {
+      "title": "Deactivate sales territory",
+      "message": "Deactivate \"{{name}}\"? It will no longer accept new salesperson assignments."
+    },
+    "toast": {
+      "created": "Sales territory created.",
+      "createFailed": "Failed to create sales territory.",
+      "activated": "Sales territory activated.",
+      "deactivated": "Sales territory deactivated.",
+      "statusFailed": "Failed to update sales territory status.",
+      "performanceFailed": "Failed to load territory performance."
+    }
+  },
+  "accounts": {
+    "title": "Chart of Accounts",
+    "subtitle": "The General Ledger's account hierarchy -- every posting must land on a posting account here.",
+    "newAccount": "New Account",
+    "headerHint": "Header accounts (e.g. \"Current Assets\") group child accounts for reporting and cannot receive postings directly.",
+    "selectType": "Select type...",
+    "parentAccount": "Parent Account",
+    "noneTopLevel": "None (top-level)",
+    "postingAccountLabel": "Posting account (can receive journal lines)",
+    "cashAccountLabel": "Cash / bank account (for the Cash Flow Statement)",
+    "cashFlowCategory": "Cash Flow Category",
+    "uncategorized": "Uncategorized",
+    "addAccount": "Add Account",
+    "accounts": "Accounts",
+    "searchPlaceholder": "Search accounts...",
+    "emptyTitle": "No accounts yet",
+    "emptyHint": "Add the first account using the form on the left -- typically a top-level header like \"Assets\".",
+    "normalBalance": "Normal Balance",
+    "kind": "Kind",
+    "parent": "Parent",
+    "cashFlow": "Cash Flow",
+    "cash": "Cash",
+    "posting": "Posting",
+    "header": "Header",
+    "types": {
+      "Asset": "Asset",
+      "Liability": "Liability",
+      "Equity": "Equity",
+      "Revenue": "Revenue",
+      "Expense": "Expense"
+    },
+    "normalBalances": {
+      "Debit": "Debit",
+      "Credit": "Credit"
+    },
+    "cashFlowCategories": {
+      "Operating": "Operating",
+      "Investing": "Investing",
+      "Financing": "Financing"
+    },
+    "confirmDeactivate": {
+      "title": "Deactivate account",
+      "message": "Deactivate \"{{name}}\"? It will no longer appear in account pickers."
+    },
+    "toast": {
+      "created": "Account created.",
+      "createFailed": "Failed to create account.",
+      "reclassified": "Account reclassified.",
+      "reclassifyFailed": "Failed to reclassify account.",
+      "activated": "Account activated.",
+      "deactivated": "Account deactivated.",
+      "statusFailed": "Failed to update account status."
+    }
+  },
+  "postingRules": {
+    "title": "Posting Rules",
+    "subtitle": "Configures which GL accounts a business event posts to (spec §83), so creating a sales or purchase invoice does not require picking the accounts every time. Leaving an account blank when creating that document falls back to what is configured here; an account chosen on the document itself always wins.",
+    "newRule": "New Posting Rule",
+    "editRule": "Edit Posting Rule -- {{event}}",
+    "event": "Event",
+    "selectEvent": "Select event...",
+    "debitAccount": "Debit Account",
+    "creditAccount": "Credit Account",
+    "taxAccount": "Tax Account",
+    "none": "(none)",
+    "addRule": "Add Posting Rule",
+    "saveChanges": "Save Changes",
+    "emptyHint": "No posting rules configured yet -- every document must specify its own accounts until one is added.",
+    "tax": "Tax",
+    "toast": {
+      "saveFailed": "Failed to save posting rule.",
+      "added": "Posting rule added.",
+      "updated": "Posting rule updated.",
+      "activated": "Posting rule activated.",
+      "deactivated": "Posting rule deactivated.",
+      "statusFailed": "Failed to update posting rule status."
+    },
+    "inventory": {
+      "title": "Inventory Posting Accounts",
+      "subtitle": "Where stock movements post in the ledger. A delivery to a customer posts Dr Cost of Goods Sold / Cr Inventory once Cost of Goods Sold is mapped.",
+      "notMapped": "(not mapped)",
+      "toast": {
+        "saved": "Inventory posting account saved.",
+        "saveFailed": "Failed to save the inventory posting account."
+      },
+      "purposes": {
+        "InventoryAsset": {
+          "label": "Inventory",
+          "hint": "Stock on hand -- every movement debits or credits it."
+        },
+        "GoodsReceivedNotInvoiced": {
+          "label": "Goods Received Not Invoiced",
+          "hint": "Accrued at receipt, cleared by the purchase invoice."
+        },
+        "CostOfGoodsSold": {
+          "label": "Cost of Goods Sold",
+          "hint": "Goods delivered to customers. Leave empty to keep costing them to Consumption Expense."
+        },
+        "ConsumptionExpense": {
+          "label": "Consumption Expense",
+          "hint": "Stock issued for internal use."
+        },
+        "WriteOffExpense": {
+          "label": "Write-off Expense",
+          "hint": "Disposal, expiry and destruction."
+        },
+        "AdjustmentVariance": {
+          "label": "Adjustment Variance",
+          "hint": "Count gains and losses."
+        }
+      }
+    }
+  },
+  "accountActivity": {
+    "title": "Account Activity",
+    "subtitle": "{{code}} — {{name}}, {{from}} to {{to}} (spec §75 drill-down: account → journal entry → source document).",
+    "journalEntry": "Journal Entry",
+    "source": "Source",
+    "handKeyed": "Hand-keyed journal entry",
+    "loadingEntry": "Loading entry…",
+    "empty": "No account, date range or activity to show.",
+    "status": {
+      "Draft": "Draft",
+      "PendingApproval": "Pending Approval",
+      "Approved": "Approved",
+      "Posted": "Posted",
+      "Reversed": "Reversed",
+      "Cancelled": "Cancelled"
+    },
+    "sources": {
+      "SalesInvoice": "Sales Invoice",
+      "PurchaseInvoice": "Purchase Invoice",
+      "CustomerPayment": "Customer Payment",
+      "SupplierPayment": "Supplier Payment",
+      "CustomerAdvance": "Customer Advance",
+      "SupplierAdvance": "Supplier Advance",
+      "CustomerRefund": "Customer Refund",
+      "CustomerCreditNote": "Customer Credit Note",
+      "SupplierCreditApplication": "Supplier Credit Application",
+      "CustomerCreditApplication": "Customer Credit Application",
+      "SalesReturn": "Sales Return",
+      "BankDeposit": "Bank Deposit",
+      "BankWithdrawal": "Bank Withdrawal",
+      "BankTransfer": "Bank Transfer",
+      "IncomingCheque": "Incoming Cheque",
+      "OutgoingCheque": "Outgoing Cheque",
+      "PettyCashFunding": "Petty Cash Funding",
+      "PettyCashReplenishment": "Petty Cash Replenishment",
+      "PettyCashSettlement": "Petty Cash Settlement",
+      "Depreciation": "Depreciation",
+      "AssetImpairment": "Asset Impairment",
+      "AssetRevaluation": "Asset Revaluation",
+      "FixedAssetDisposal": "Fixed Asset Disposal",
+      "FixedAssetSale": "Fixed Asset Sale",
+      "Accrual": "Accrual",
+      "PrepaidSchedule": "Prepaid Schedule",
+      "LandedCostAllocation": "Landed Cost Allocation",
+      "CurrencyRevaluation": "Currency Revaluation",
+      "IntercompanyTransaction": "Intercompany Transaction",
+      "RecurringJournal": "Recurring Journal",
+      "FiscalYearClosing": "Fiscal Year Closing"
+    }
+  },
+  "currencies": {
+    "title": "Currencies",
+    "subtitle": "Currencies the system can transact and report in. Exactly one active currency is the base currency.",
+    "newCurrency": "New Currency",
+    "codeIso": "Code (ISO 4217)",
+    "namePlaceholder": "US Dollar",
+    "symbol": "Symbol",
+    "decimalPlaces": "Decimal Places",
+    "baseCurrency": "Base currency",
+    "addCurrency": "Add Currency",
+    "emptyTitle": "No currencies yet",
+    "emptyHint": "Add the first currency using the form on the left -- typically your base currency.",
+    "decimals": "Decimals",
+    "base": "Base",
+    "confirmDeactivate": {
+      "title": "Deactivate currency",
+      "message": "Deactivate \"{{name}}\"? It will no longer appear in currency pickers."
+    },
+    "toast": {
+      "created": "Currency created.",
+      "createFailed": "Failed to create currency.",
+      "activated": "Currency activated.",
+      "deactivated": "Currency deactivated.",
+      "statusFailed": "Failed to update currency status."
+    }
+  },
+  "costCenters": {
+    "title": "Cost Centers",
+    "subtitle": "A GL accounting dimension for cost allocation. A Journal Entry line may optionally reference one.",
+    "new": "New Cost Center",
+    "add": "Add Cost Center",
+    "emptyTitle": "No cost centers yet",
+    "emptyHint": "Add one using the form on the left.",
+    "confirmDeactivate": {
+      "title": "Deactivate cost center",
+      "message": "Deactivate \"{{name}}\"? It will no longer appear in pickers."
+    },
+    "toast": {
+      "created": "Cost center created.",
+      "createFailed": "Failed to create cost center.",
+      "activated": "Cost center activated.",
+      "deactivated": "Cost center deactivated.",
+      "statusFailed": "Failed to update cost center status."
+    },
+    "parentCostCenter": "Parent Cost Center",
+    "noneTopLevel": "None (top-level)",
+    "parent": "Parent"
+  },
+  "numberingSequences": {
+    "title": "Numbering Sequences",
+    "subtitle": "Spec §65-67: real sequential document numbers (e.g. INV-2026-000001), scoped to one fiscal year so a new year naturally resets the count. The first invoice of a fiscal year creates one automatically with sensible defaults -- pre-configure one here only to pick a different prefix, padding, or starting value.",
+    "newSequence": "New Numbering Sequence",
+    "documentType": "Document Type",
+    "select": "Select...",
+    "fiscalYear": "Fiscal Year",
+    "selectYear": "Select year...",
+    "prefix": "Prefix",
+    "paddingDigits": "Padding (digits)",
+    "startingValue": "Starting Value",
+    "createSequence": "Create Sequence",
+    "sequences": "Sequences",
+    "emptyTitle": "No sequences configured yet",
+    "emptyHint": "One is created automatically the first time it's needed, with default settings.",
+    "year": "Year",
+    "nextValue": "Next Value",
+    "padding": "Padding",
+    "preview": "Preview",
+    "toast": {
+      "created": "Numbering sequence created.",
+      "createFailed": "Failed to create numbering sequence."
+    },
+    "documentTypes": {
+      "SalesInvoice": "Sales Invoice",
+      "PurchaseInvoice": "Purchase Invoice",
+      "Quotation": "Quotation",
+      "SalesOrder": "Sales Order",
+      "DeliveryNote": "Delivery Note",
+      "SalesReturn": "Sales Return"
+    }
+  },
+  "profitCenters": {
+    "title": "Profit Centers",
+    "subtitle": "A GL accounting dimension for revenue/margin analysis. A Journal Entry line may optionally reference one.",
+    "new": "New Profit Center",
+    "add": "Add Profit Center",
+    "emptyTitle": "No profit centers yet",
+    "emptyHint": "Add one using the form on the left.",
+    "confirmDeactivate": {
+      "title": "Deactivate profit center",
+      "message": "Deactivate \"{{name}}\"? It will no longer appear in pickers."
+    },
+    "toast": {
+      "created": "Profit center created.",
+      "createFailed": "Failed to create profit center.",
+      "activated": "Profit center activated.",
+      "deactivated": "Profit center deactivated.",
+      "statusFailed": "Failed to update profit center status."
+    }
+  },
+  "dataScopes": {
+    "title": "Data Scopes",
+    "subtitle": "Restrict a user's own billing document lists (sales invoices, purchase invoices, journal entries, customer/supplier payments) to one branch and/or company (spec §60 Data Scope Permissions -- \"User can view invoices BUT only for Hebron Branch\"). A user with no assignment below is unrestricted. A user holding the cross-branch or cross-company permission is never restricted regardless of an assignment here.",
+    "assignScope": "Assign a scope",
+    "user": "User",
+    "company": "Company",
+    "selectUser": "Select user...",
+    "noBranchRestriction": "(no branch restriction)",
+    "noCompanyRestriction": "(no company restriction)",
+    "currentAssignments": "Current assignments",
+    "empty": "No data-scope restrictions are assigned -- every user sees every branch and company.",
+    "unrestricted": "(unrestricted)",
+    "toast": {
+      "saved": "Data scope saved for {{user}}.",
+      "saveFailed": "Failed to save the data scope."
+    }
+  },
+  "exchangeRates": {
+    "title": "Exchange Rates",
+    "subtitle": "Units of the base currency one unit of another currency is worth. A Journal Entry line uses whichever rate is effective on or before its entry date.",
+    "newRate": "New Exchange Rate",
+    "hint": "Rates are never edited -- to correct one, add a new rate with a later effective date.",
+    "selectCurrency": "Select currency...",
+    "rateLabel": "Rate (per 1 unit, in base currency)",
+    "effectiveDate": "Effective Date",
+    "addRate": "Add Rate",
+    "rates": "Rates",
+    "emptyTitle": "No exchange rates yet",
+    "emptyHint": "Add one using the form on the left -- required before a non-base-currency journal entry line can be posted.",
+    "rate": "Rate",
+    "source": "Source",
+    "sources": {
+      "Manual": "Manual",
+      "Api": "API"
+    },
+    "toast": {
+      "recorded": "Exchange rate recorded.",
+      "recordFailed": "Failed to record exchange rate."
+    }
+  },
+  "shared": {
+    "invoiceLines": {
+      "line": "Line {{number}}",
+      "item": "Item",
+      "serviceNoItem": "Service (no item)",
+      "itemOrDescriptionError": "Pick an item or describe the service.",
+      "quantity": "Quantity",
+      "unitPrice": "Unit Price",
+      "discount": "Discount",
+      "discountRule": "Discount Rule",
+      "searchDiscounts": "Search discounts...",
+      "noDiscountsApply": "No discounts apply to this invoice.",
+      "pickDiscountRule": "Pick a discount rule.",
+      "discountPercent": "Discount %",
+      "discountAmount": "Discount Amount",
+      "invoiceDefault": "Invoice default",
+      "tax": "Tax",
+      "noTax": "No tax",
+      "net": "Net",
+      "ruleAppliedOnSave": "discount rule applied on save",
+      "addLine": "Add Line",
+      "invoiceDiscount": "Invoice Discount",
+      "subtotal": "Subtotal",
+      "automaticDiscountsNote": "Automatic discounts for this party and date (and any picked rule) are applied when the draft is saved.",
+      "discountChoices": {
+        "Percentage": "Percentage",
+        "FixedAmount": "Fixed amount",
+        "Rule": "Discount rule"
+      },
+      "automatic": "automatic",
+      "group": "group"
+    },
+    "export": {
+      "ready": "Export ready.",
+      "forbidden": "You do not have permission to export billing data.",
+      "failed": "Export failed."
+    }
   }
 }

@@ -9,6 +9,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
@@ -31,6 +32,7 @@ import { SalesTerritoryService } from './sales-territory.service';
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -41,24 +43,24 @@ import { SalesTerritoryService } from './sales-territory.service';
       <div class="st-page">
         <header class="st-page__header">
           <div>
-            <h1>Sales Territories</h1>
-            <p class="st-page__subtitle">A reporting dimension for salespeople (spec §19). Assign a salesperson to a territory from the Salespeople page, then roll up their combined revenue here.</p>
+            <h1>{{ 'salesTerritories.title' | translate }}</h1>
+            <p class="st-page__subtitle">{{ 'salesTerritories.subtitle' | translate }}</p>
           </div>
         </header>
 
         <div class="st-page__grid">
-          <p-card header="New Sales Territory">
+          <p-card [header]="'salesTerritories.new' | translate">
             <form [formGroup]="form" (ngSubmit)="save()" class="st-page__form">
               <label class="st-page__field">
-                Code <span class="st-page__required" aria-hidden="true">*</span>
+                {{ 'common.code' | translate }} <span class="st-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="code" placeholder="EAST" />
               </label>
               <label class="st-page__field">
-                Name <span class="st-page__required" aria-hidden="true">*</span>
+                {{ 'common.name' | translate }} <span class="st-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="name" />
               </label>
               <div class="st-page__form-actions">
-                <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" label="Add Sales Territory" />
+                <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'salesTerritories.add' | translate" />
               </div>
             </form>
           </p-card>
@@ -66,10 +68,10 @@ import { SalesTerritoryService } from './sales-territory.service';
           <p-card>
             <ng-template #header>
               <div class="st-page__card-header">
-                <span class="st-page__card-title">Sales Territories</span>
+                <span class="st-page__card-title">{{ 'salesTerritories.title' | translate }}</span>
                 <label class="st-page__toggle" for="st-show-inactive">
                   <p-checkbox inputId="st-show-inactive" [ngModel]="showInactive()" (ngModelChange)="toggleShowInactive()" [binary]="true" [ngModelOptions]="{ standalone: true }" />
-                  Show inactive
+                  {{ 'common.showInactive' | translate }}
                 </label>
               </div>
             </ng-template>
@@ -77,26 +79,26 @@ import { SalesTerritoryService } from './sales-territory.service';
             @if (territories().length === 0) {
               <div class="st-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-map" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">No sales territories yet</p>
-                <p class="billing-empty__subtitle">Add one using the form on the left.</p>
+                <p class="billing-empty__title">{{ 'salesTerritories.emptyTitle' | translate }}</p>
+                <p class="billing-empty__subtitle">{{ 'salesTerritories.emptyHint' | translate }}</p>
               </div>
             } @else {
               <p-table [value]="territories()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedTerritory" (onRowSelect)="onSelectTerritory($event.data)">
                 <ng-template #header>
                   <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Status</th>
-                    <th class="st-page__actions-col">Actions</th>
+                    <th>{{ 'common.code' | translate }}</th>
+                    <th>{{ 'common.name' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th class="st-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-territory>
                   <tr [pSelectableRow]="territory">
                     <td class="st-page__code">{{ territory.code }}</td>
                     <td>{{ territory.name }}</td>
-                    <td><p-tag [severity]="territory.isActive ? 'success' : 'secondary'" [value]="territory.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td><p-tag [severity]="territory.isActive ? 'success' : 'secondary'" [value]="(territory.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                     <td class="st-page__actions-col">
-                      <p-button severity="secondary" [text]="true" [label]="territory.isActive ? 'Deactivate' : 'Activate'" (onClick)="toggleActive(territory)" />
+                      <p-button severity="secondary" [text]="true" [label]="(territory.isActive ? 'common.deactivate' : 'common.activate') | translate" (onClick)="toggleActive(territory)" />
                     </td>
                   </tr>
                 </ng-template>
@@ -106,26 +108,26 @@ import { SalesTerritoryService } from './sales-territory.service';
         </div>
 
         @if (selectedTerritory() !== null) {
-          <p-card [header]="'Performance -- ' + selectedTerritory()!.code">
+          <p-card [header]="'salesTerritories.performanceFor' | translate: { code: selectedTerritory()!.code }">
             <div class="st-page__row">
               <label class="st-page__field">
-                Fiscal Period <span class="st-page__required" aria-hidden="true">*</span>
-                <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="selectedFiscalPeriodId()" (ngModelChange)="onFiscalPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
+                {{ 'salesTerritories.fiscalPeriod' | translate }} <span class="st-page__required" aria-hidden="true">*</span>
+                <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'salesTerritories.selectPeriod' | translate" [ngModel]="selectedFiscalPeriodId()" (ngModelChange)="onFiscalPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
               </label>
             </div>
 
             @if (performance() !== null) {
               <div class="st-page__performance">
                 <div class="st-page__stat">
-                  <span class="st-page__stat-label">Salespeople</span>
+                  <span class="st-page__stat-label">{{ 'salesTerritories.salespeople' | translate }}</span>
                   <span class="st-page__stat-value">{{ performance()!.salespersonCount }}</span>
                 </div>
                 <div class="st-page__stat">
-                  <span class="st-page__stat-label">Invoices</span>
+                  <span class="st-page__stat-label">{{ 'salesTerritories.invoices' | translate }}</span>
                   <span class="st-page__stat-value">{{ performance()!.invoiceCount }}</span>
                 </div>
                 <div class="st-page__stat">
-                  <span class="st-page__stat-label">Revenue</span>
+                  <span class="st-page__stat-label">{{ 'salesTerritories.revenue' | translate }}</span>
                   <span class="st-page__stat-value">{{ performance()!.revenue | number: '1.2-2' }}</span>
                 </div>
               </div>
@@ -143,6 +145,7 @@ export class SalesTerritoryListPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly territories = signal<SalesTerritory[]>([]);
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
@@ -207,13 +210,13 @@ export class SalesTerritoryListPage {
 
     this.salesTerritoryService.create(value, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Sales territory created.');
+        this.toastService.success(this.translate.instant('salesTerritories.toast.created'));
         this.form.reset();
         this.creating.set(false);
         this.loadTerritories();
       },
       error: (err) => {
-        this.toastService.error(err?.error?.detail ?? 'Failed to create sales territory.');
+        this.toastService.error(err?.error?.detail ?? this.translate.instant('salesTerritories.toast.createFailed'));
         this.creating.set(false);
       },
     });
@@ -224,9 +227,9 @@ export class SalesTerritoryListPage {
 
     if (!nextActive) {
       const confirmed = await this.confirmDialogService.confirm({
-        title: 'Deactivate sales territory',
-        message: `Deactivate "${territory.name}"? It will no longer accept new salesperson assignments.`,
-        confirmLabel: 'Deactivate',
+        title: this.translate.instant('salesTerritories.confirmDeactivate.title'),
+        message: this.translate.instant('salesTerritories.confirmDeactivate.message', { name: territory.name }),
+        confirmLabel: this.translate.instant('common.deactivate'),
         variant: 'danger',
       });
 
@@ -237,17 +240,17 @@ export class SalesTerritoryListPage {
 
     this.salesTerritoryService.setActive(territory.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Sales territory activated.' : 'Sales territory deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'salesTerritories.toast.activated' : 'salesTerritories.toast.deactivated'));
         this.loadTerritories();
       },
-      error: () => this.toastService.error('Failed to update sales territory status.'),
+      error: () => this.toastService.error(this.translate.instant('salesTerritories.toast.statusFailed')),
     });
   }
 
   private loadPerformance(territoryId: string, fiscalPeriodId: string): void {
     this.salesTerritoryService.getPerformance(territoryId, fiscalPeriodId).subscribe({
       next: (performance) => this.performance.set(performance),
-      error: () => this.toastService.error('Failed to load territory performance.'),
+      error: () => this.toastService.error(this.translate.instant('salesTerritories.toast.performanceFailed')),
     });
   }
 

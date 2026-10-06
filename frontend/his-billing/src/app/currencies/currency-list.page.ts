@@ -7,6 +7,7 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { Currency } from './currency.models';
 import { CurrencyService } from './currency.service';
@@ -25,6 +26,7 @@ import { CurrencyService } from './currency.service';
     InputTextModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -35,36 +37,36 @@ import { CurrencyService } from './currency.service';
       <div class="currency-page">
         <header class="currency-page__header">
           <div>
-            <h1>Currencies</h1>
-            <p class="currency-page__subtitle">Currencies the system can transact and report in. Exactly one active currency is the base currency.</p>
+            <h1>{{ 'currencies.title' | translate }}</h1>
+            <p class="currency-page__subtitle">{{ 'currencies.subtitle' | translate }}</p>
           </div>
         </header>
 
         <div class="currency-page__grid">
-          <p-card header="New Currency">
+          <p-card [header]="'currencies.newCurrency' | translate">
             <form [formGroup]="currencyForm" (ngSubmit)="saveCurrency()" class="currency-page__form">
               <label class="currency-page__field">
-                Code (ISO 4217) <span class="currency-page__required" aria-hidden="true">*</span>
+                {{ 'currencies.codeIso' | translate }} <span class="currency-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="code" maxlength="3" placeholder="USD" />
               </label>
               <label class="currency-page__field">
-                Name <span class="currency-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" placeholder="US Dollar" />
+                {{ 'common.name' | translate }} <span class="currency-page__required" aria-hidden="true">*</span>
+                <input pInputText formControlName="name" [placeholder]="'currencies.namePlaceholder' | translate" />
               </label>
               <label class="currency-page__field">
-                Symbol <span class="currency-page__required" aria-hidden="true">*</span>
+                {{ 'currencies.symbol' | translate }} <span class="currency-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="symbol" placeholder="$" />
               </label>
               <label class="currency-page__field">
-                Decimal Places <span class="currency-page__required" aria-hidden="true">*</span>
+                {{ 'currencies.decimalPlaces' | translate }} <span class="currency-page__required" aria-hidden="true">*</span>
                 <input pInputText type="number" min="0" max="6" formControlName="decimalPlaces" />
               </label>
               <label class="currency-page__checkbox">
                 <p-checkbox formControlName="isBaseCurrency" [binary]="true" inputId="currency-base" />
-                Base currency
+                {{ 'currencies.baseCurrency' | translate }}
               </label>
               <div class="currency-page__form-actions">
-                <p-button type="submit" [loading]="creatingCurrency()" [disabled]="currencyForm.invalid" label="Add Currency" />
+                <p-button type="submit" [loading]="creatingCurrency()" [disabled]="currencyForm.invalid" [label]="'currencies.addCurrency' | translate" />
               </div>
             </form>
           </p-card>
@@ -72,7 +74,7 @@ import { CurrencyService } from './currency.service';
           <p-card>
             <ng-template #header>
               <div class="currency-page__card-header">
-                <span class="currency-page__card-title">Currencies</span>
+                <span class="currency-page__card-title">{{ 'currencies.title' | translate }}</span>
                 <label class="currency-page__toggle" for="currency-show-inactive">
                   <p-checkbox
                     inputId="currency-show-inactive"
@@ -81,7 +83,7 @@ import { CurrencyService } from './currency.service';
                     [binary]="true"
                     [ngModelOptions]="{ standalone: true }"
                   />
-                  Show inactive
+                  {{ 'common.showInactive' | translate }}
                 </label>
               </div>
             </ng-template>
@@ -89,20 +91,20 @@ import { CurrencyService } from './currency.service';
             @if (currencies().length === 0) {
               <div class="currency-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-money-bill" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">No currencies yet</p>
-                <p class="billing-empty__subtitle">Add the first currency using the form on the left -- typically your base currency.</p>
+                <p class="billing-empty__title">{{ 'currencies.emptyTitle' | translate }}</p>
+                <p class="billing-empty__subtitle">{{ 'currencies.emptyHint' | translate }}</p>
               </div>
             } @else {
               <p-table [value]="currencies()" dataKey="id" styleClass="billing-table">
                 <ng-template #header>
                   <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Symbol</th>
-                    <th>Decimals</th>
-                    <th>Base</th>
-                    <th>Status</th>
-                    <th class="currency-page__actions-col">Actions</th>
+                    <th>{{ 'common.code' | translate }}</th>
+                    <th>{{ 'common.name' | translate }}</th>
+                    <th>{{ 'currencies.symbol' | translate }}</th>
+                    <th>{{ 'currencies.decimals' | translate }}</th>
+                    <th>{{ 'currencies.base' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th class="currency-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-currency>
@@ -113,15 +115,15 @@ import { CurrencyService } from './currency.service';
                     <td>{{ currency.decimalPlaces }}</td>
                     <td>
                       @if (currency.isBaseCurrency) {
-                        <p-tag severity="info" value="Base" />
+                        <p-tag severity="info" [value]="'currencies.base' | translate" />
                       }
                     </td>
-                    <td><p-tag [severity]="currency.isActive ? 'success' : 'secondary'" [value]="currency.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td><p-tag [severity]="currency.isActive ? 'success' : 'secondary'" [value]="(currency.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                     <td class="currency-page__actions-col">
                       <p-button
                         severity="secondary"
                         [text]="true"
-                        [label]="currency.isActive ? 'Deactivate' : 'Activate'"
+                        [label]="(currency.isActive ? 'common.deactivate' : 'common.activate') | translate"
                         (onClick)="toggleCurrencyActive(currency)"
                       />
                     </td>
@@ -141,6 +143,7 @@ export class CurrencyListPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly currencies = signal<Currency[]>([]);
   protected readonly creatingCurrency = signal(false);
@@ -173,13 +176,13 @@ export class CurrencyListPage {
 
     this.currencyService.create(value, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Currency created.');
+        this.toastService.success(this.translate.instant('currencies.toast.created'));
         this.currencyForm.reset({ decimalPlaces: 2, isBaseCurrency: false });
         this.creatingCurrency.set(false);
         this.loadCurrencies();
       },
       error: () => {
-        this.toastService.error('Failed to create currency.');
+        this.toastService.error(this.translate.instant('currencies.toast.createFailed'));
         this.creatingCurrency.set(false);
       },
     });
@@ -190,9 +193,9 @@ export class CurrencyListPage {
 
     if (!nextActive) {
       const confirmed = await this.confirmDialogService.confirm({
-        title: 'Deactivate currency',
-        message: `Deactivate "${currency.name}"? It will no longer appear in currency pickers.`,
-        confirmLabel: 'Deactivate',
+        title: this.translate.instant('currencies.confirmDeactivate.title'),
+        message: this.translate.instant('currencies.confirmDeactivate.message', { name: currency.name }),
+        confirmLabel: this.translate.instant('common.deactivate'),
         variant: 'danger',
       });
 
@@ -203,10 +206,10 @@ export class CurrencyListPage {
 
     this.currencyService.setActive(currency.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Currency activated.' : 'Currency deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'currencies.toast.activated' : 'currencies.toast.deactivated'));
         this.loadCurrencies();
       },
-      error: () => this.toastService.error('Failed to update currency status.'),
+      error: () => this.toastService.error(this.translate.instant('currencies.toast.statusFailed')),
     });
   }
 

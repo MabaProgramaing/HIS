@@ -1,9 +1,10 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormArray, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { AutocompleteComponent, ButtonComponent, InputComponent, SelectComponent } from '@greenland/his-shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable, map, of, pairwise, startWith, switchMap } from 'rxjs';
 import { DiscountRuleSet, InvoiceDiscountType } from '../discounts/discount.models';
 import { TaxCode, TaxGroup } from '../tax/tax.models';
@@ -127,8 +128,8 @@ export function toInvoiceLineRequest(line: InvoiceLineForm['value']): InvoiceLin
 }
 
 /** Picker options for the discount rule sets an invoice may use -- load them already narrowed to the invoice's party and date. */
-export function toDiscountRuleSetOptions(sets: DiscountRuleSet[]): PickerOption[] {
-  return sets.map((s) => ({ id: s.id, label: `${s.code} -- ${s.nameEn}${s.application === 'Automatic' ? ' (automatic)' : ''}` }));
+export function toDiscountRuleSetOptions(sets: DiscountRuleSet[], automaticLabel = 'automatic'): PickerOption[] {
+  return sets.map((s) => ({ id: s.id, label: `${s.code} -- ${s.nameEn}${s.application === 'Automatic' ? ` (${automaticLabel})` : ''}` }));
 }
 
 interface LineEstimate {
@@ -149,89 +150,89 @@ interface LineEstimate {
 @Component({
   selector: 'his-billing-invoice-lines-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DecimalPipe, ReactiveFormsModule, AutocompleteComponent, ButtonComponent, InputComponent, SelectComponent],
+  imports: [DecimalPipe, ReactiveFormsModule, TranslatePipe, AutocompleteComponent, ButtonComponent, InputComponent, SelectComponent],
   template: `
     <div class="lines">
       @for (line of lines().controls; track line; let i = $index) {
         <fieldset class="lines__line" [formGroup]="line">
-          <legend class="lines__legend">Line {{ i + 1 }}</legend>
+          <legend class="lines__legend">{{ 'shared.invoiceLines.line' | translate: { number: i + 1 } }}</legend>
           <div class="lines__grid">
-            <gl-select label="Item" formControlName="itemId" [options]="items()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="Service (no item)" />
-            <gl-input label="Description" formControlName="description" [required]="!line.controls.itemId.value" [errorMessage]="line.hasError('itemOrDescription') && line.touched ? 'Pick an item or describe the service.' : null" />
-            <gl-input label="Quantity" type="number" formControlName="quantity" [required]="true" />
-            <gl-input label="Unit Price" type="number" formControlName="unitPrice" [required]="true" />
-            <gl-select label="Discount" formControlName="discountType" [options]="discountChoices" optionLabel="label" optionValue="id" [showClear]="true" placeholder="None" />
+            <gl-select [label]="'shared.invoiceLines.item' | translate" formControlName="itemId" [options]="items()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="'shared.invoiceLines.serviceNoItem' | translate" />
+            <gl-input [label]="'common.description' | translate" formControlName="description" [required]="!line.controls.itemId.value" [errorMessage]="line.hasError('itemOrDescription') && line.touched ? ('shared.invoiceLines.itemOrDescriptionError' | translate) : null" />
+            <gl-input [label]="'shared.invoiceLines.quantity' | translate" type="number" formControlName="quantity" [required]="true" />
+            <gl-input [label]="'shared.invoiceLines.unitPrice' | translate" type="number" formControlName="unitPrice" [required]="true" />
+            <gl-select [label]="'shared.invoiceLines.discount' | translate" formControlName="discountType" [options]="discountChoices()" optionLabel="label" optionValue="id" [showClear]="true" [placeholder]="'common.none' | translate" />
             @if (line.controls.discountType.value === 'Rule') {
               <gl-autocomplete
-                label="Discount Rule"
+                [label]="'shared.invoiceLines.discountRule' | translate"
                 formControlName="discountRuleSet"
                 [suggestions]="ruleSuggestions()"
                 optionLabel="label"
                 [dropdown]="true"
                 [minQueryLength]="0"
                 [required]="true"
-                placeholder="Search discounts..."
-                [hint]="discountRuleSets().length === 0 ? 'No discounts apply to this invoice.' : null"
-                [errorMessage]="line.hasError('discountRuleRequired') && line.touched ? 'Pick a discount rule.' : null"
+                [placeholder]="'shared.invoiceLines.searchDiscounts' | translate"
+                [hint]="discountRuleSets().length === 0 ? ('shared.invoiceLines.noDiscountsApply' | translate) : null"
+                [errorMessage]="line.hasError('discountRuleRequired') && line.touched ? ('shared.invoiceLines.pickDiscountRule' | translate) : null"
                 (queryChange)="ruleQuery.set($event)"
               />
             } @else if (line.controls.discountType.value) {
-              <gl-input [label]="line.controls.discountType.value === 'Percentage' ? 'Discount %' : 'Discount Amount'" type="number" formControlName="discountValue" />
+              <gl-input [label]="(line.controls.discountType.value === 'Percentage' ? 'shared.invoiceLines.discountPercent' : 'shared.invoiceLines.discountAmount') | translate" type="number" formControlName="discountValue" />
             }
-            <gl-select [label]="accountLabel()" formControlName="accountId" [options]="accounts()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="Invoice default" />
-            <gl-select label="Tax" formControlName="tax" [options]="taxOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="No tax" />
+            <gl-select [label]="accountLabel() ?? ('common.account' | translate)" formControlName="accountId" [options]="accounts()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="'shared.invoiceLines.invoiceDefault' | translate" />
+            <gl-select [label]="'shared.invoiceLines.tax' | translate" formControlName="tax" [options]="taxOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" [placeholder]="'shared.invoiceLines.noTax' | translate" />
           </div>
           <div class="lines__line-footer">
             <span class="lines__line-total">
-              Net {{ estimates().at(i)?.net ?? 0 | number: '1.2-2' }} &middot; Tax {{ estimates().at(i)?.tax ?? 0 | number: '1.2-2' }}
+              {{ 'shared.invoiceLines.net' | translate }} {{ estimates().at(i)?.net ?? 0 | number: '1.2-2' }} &middot; {{ 'shared.invoiceLines.tax' | translate }} {{ estimates().at(i)?.tax ?? 0 | number: '1.2-2' }}
               @if (line.controls.discountType.value === 'Rule') {
-                &middot; discount rule applied on save
+                &middot; {{ 'shared.invoiceLines.ruleAppliedOnSave' | translate }}
               }
             </span>
             @if (lines().length > 1) {
-              <gl-button variant="ghost" (pressed)="removeLine(i)">Remove</gl-button>
+              <gl-button variant="ghost" (pressed)="removeLine(i)">{{ 'common.remove' | translate }}</gl-button>
             }
           </div>
         </fieldset>
       }
 
       <div class="lines__actions">
-        <gl-button variant="secondary" (pressed)="addLine()">Add Line</gl-button>
+        <gl-button variant="secondary" (pressed)="addLine()">{{ 'shared.invoiceLines.addLine' | translate }}</gl-button>
       </div>
 
       @if (invoiceDiscount(); as header) {
         <fieldset class="lines__line" [formGroup]="header">
-          <legend class="lines__legend">Invoice Discount</legend>
+          <legend class="lines__legend">{{ 'shared.invoiceLines.invoiceDiscount' | translate }}</legend>
           <div class="lines__grid">
-            <gl-select label="Invoice Discount" formControlName="discountType" [options]="discountChoices" optionLabel="label" optionValue="id" [showClear]="true" placeholder="None" />
+            <gl-select [label]="'shared.invoiceLines.invoiceDiscount' | translate" formControlName="discountType" [options]="discountChoices()" optionLabel="label" optionValue="id" [showClear]="true" [placeholder]="'common.none' | translate" />
             @if (header.controls.discountType.value === 'Rule') {
               <gl-autocomplete
-                label="Discount Rule"
+                [label]="'shared.invoiceLines.discountRule' | translate"
                 formControlName="discountRuleSet"
                 [suggestions]="ruleSuggestions()"
                 optionLabel="label"
                 [dropdown]="true"
                 [minQueryLength]="0"
                 [required]="true"
-                placeholder="Search discounts..."
-                [errorMessage]="header.hasError('discountRuleRequired') && header.touched ? 'Pick a discount rule.' : null"
+                [placeholder]="'shared.invoiceLines.searchDiscounts' | translate"
+                [errorMessage]="header.hasError('discountRuleRequired') && header.touched ? ('shared.invoiceLines.pickDiscountRule' | translate) : null"
                 (queryChange)="ruleQuery.set($event)"
               />
             } @else if (header.controls.discountType.value) {
-              <gl-input [label]="header.controls.discountType.value === 'Percentage' ? 'Discount %' : 'Discount Amount'" type="number" formControlName="discountValue" />
+              <gl-input [label]="(header.controls.discountType.value === 'Percentage' ? 'shared.invoiceLines.discountPercent' : 'shared.invoiceLines.discountAmount') | translate" type="number" formControlName="discountValue" />
             }
           </div>
         </fieldset>
       }
 
       <dl class="lines__totals">
-        <div><dt>Subtotal</dt><dd>{{ totals().gross | number: '1.2-2' }}</dd></div>
-        <div><dt>Discount</dt><dd>{{ totals().discount | number: '1.2-2' }}</dd></div>
-        <div><dt>Tax</dt><dd>{{ totals().tax | number: '1.2-2' }}</dd></div>
-        <div class="lines__grand-total"><dt>Total</dt><dd>{{ totals().net + totals().tax | number: '1.2-2' }}</dd></div>
+        <div><dt>{{ 'shared.invoiceLines.subtotal' | translate }}</dt><dd>{{ totals().gross | number: '1.2-2' }}</dd></div>
+        <div><dt>{{ 'shared.invoiceLines.discount' | translate }}</dt><dd>{{ totals().discount | number: '1.2-2' }}</dd></div>
+        <div><dt>{{ 'shared.invoiceLines.tax' | translate }}</dt><dd>{{ totals().tax | number: '1.2-2' }}</dd></div>
+        <div class="lines__grand-total"><dt>{{ 'common.total' | translate }}</dt><dd>{{ totals().net + totals().tax | number: '1.2-2' }}</dd></div>
       </dl>
       @if (hasAutomaticDiscounts()) {
-        <p class="lines__note">Automatic discounts for this party and date (and any picked rule) are applied when the draft is saved.</p>
+        <p class="lines__note">{{ 'shared.invoiceLines.automaticDiscountsNote' | translate }}</p>
       }
     </div>
   `,
@@ -246,9 +247,12 @@ export class InvoiceLinesEditorComponent {
   readonly taxGroups = input<TaxGroup[]>([]);
   /** The discount rule sets this invoice may use, already narrowed to its party and date by the host. */
   readonly discountRuleSets = input<DiscountRuleSet[]>([]);
-  readonly accountLabel = input('Account');
+  /** The account picker's label, already translated by the host; null shows the generic "Account". */
+  readonly accountLabel = input<string | null>(null);
   /** Looks an item's price up (e.g. from the chosen price list); picking an item then fills its unit price. Null: no lookup. */
   readonly priceLookup = input<((itemId: string, quantity: number) => Observable<number | null>) | null>(null);
+
+  private readonly translate = inject(TranslateService);
 
   constructor() {
     // When a line's item changes, ask the host for its price and fill the unit price in -- still editable by hand.
@@ -283,15 +287,21 @@ export class InvoiceLinesEditorComponent {
       });
   }
 
-  protected readonly discountChoices: { id: DiscountChoice; label: string }[] = [
-    { id: 'Percentage', label: 'Percentage' },
-    { id: 'FixedAmount', label: 'Fixed amount' },
-    { id: 'Rule', label: 'Discount rule' },
-  ];
+  protected readonly discountChoices = computed<{ id: DiscountChoice; label: string }[]>(() => {
+    this.translate.currentLang();
+    return [
+      { id: 'Percentage', label: this.translate.instant('shared.invoiceLines.discountChoices.Percentage') },
+      { id: 'FixedAmount', label: this.translate.instant('shared.invoiceLines.discountChoices.FixedAmount') },
+      { id: 'Rule', label: this.translate.instant('shared.invoiceLines.discountChoices.Rule') },
+    ];
+  });
 
   protected readonly ruleQuery = signal('');
 
-  private readonly ruleOptions = computed(() => toDiscountRuleSetOptions(this.discountRuleSets()));
+  private readonly ruleOptions = computed(() => {
+    this.translate.currentLang();
+    return toDiscountRuleSetOptions(this.discountRuleSets(), this.translate.instant('shared.invoiceLines.automatic'));
+  });
 
   protected readonly ruleSuggestions = computed(() => {
     const query = this.ruleQuery().trim().toLowerCase();
@@ -300,10 +310,14 @@ export class InvoiceLinesEditorComponent {
 
   protected readonly hasAutomaticDiscounts = computed(() => this.discountRuleSets().some((s) => s.application === 'Automatic'));
 
-  protected readonly taxOptions = computed<PickerOption[]>(() => [
-    ...this.taxCodes().map((c) => ({ id: `${TAX_CODE_PREFIX}${c.id}`, label: `${c.code} -- ${c.name} (${c.rate}%)` })),
-    ...this.taxGroups().map((g) => ({ id: `${TAX_GROUP_PREFIX}${g.id}`, label: `${g.code} -- ${g.name} (group)` })),
-  ]);
+  protected readonly taxOptions = computed<PickerOption[]>(() => {
+    this.translate.currentLang();
+    const group = this.translate.instant('shared.invoiceLines.group');
+    return [
+      ...this.taxCodes().map((c) => ({ id: `${TAX_CODE_PREFIX}${c.id}`, label: `${c.code} -- ${c.name} (${c.rate}%)` })),
+      ...this.taxGroups().map((g) => ({ id: `${TAX_GROUP_PREFIX}${g.id}`, label: `${g.code} -- ${g.name} (${group})` })),
+    ];
+  });
 
   private readonly lineValues = toSignal(
     toObservable(this.lines).pipe(switchMap((array) => array.valueChanges.pipe(startWith(array.value), map(() => array.getRawValue())))),

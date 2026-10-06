@@ -7,6 +7,7 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { ProfitCenter } from './profit-center.models';
 import { ProfitCenterService } from './profit-center.service';
@@ -25,6 +26,7 @@ import { ProfitCenterService } from './profit-center.service';
     InputTextModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -35,24 +37,24 @@ import { ProfitCenterService } from './profit-center.service';
       <div class="pc-page">
         <header class="pc-page__header">
           <div>
-            <h1>Profit Centers</h1>
-            <p class="pc-page__subtitle">A GL accounting dimension for revenue/margin analysis. A Journal Entry line may optionally reference one.</p>
+            <h1>{{ 'profitCenters.title' | translate }}</h1>
+            <p class="pc-page__subtitle">{{ 'profitCenters.subtitle' | translate }}</p>
           </div>
         </header>
 
         <div class="pc-page__grid">
-          <p-card header="New Profit Center">
+          <p-card [header]="'profitCenters.new' | translate">
             <form [formGroup]="form" (ngSubmit)="save()" class="pc-page__form">
               <label class="pc-page__field">
-                Code <span class="pc-page__required" aria-hidden="true">*</span>
+                {{ 'common.code' | translate }} <span class="pc-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="code" />
               </label>
               <label class="pc-page__field">
-                Name <span class="pc-page__required" aria-hidden="true">*</span>
+                {{ 'common.name' | translate }} <span class="pc-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="name" />
               </label>
               <div class="pc-page__form-actions">
-                <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" label="Add Profit Center" />
+                <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'profitCenters.add' | translate" />
               </div>
             </form>
           </p-card>
@@ -60,10 +62,10 @@ import { ProfitCenterService } from './profit-center.service';
           <p-card>
             <ng-template #header>
               <div class="pc-page__card-header">
-                <span class="pc-page__card-title">Profit Centers</span>
+                <span class="pc-page__card-title">{{ 'profitCenters.title' | translate }}</span>
                 <label class="pc-page__toggle" for="pc-show-inactive">
                   <p-checkbox inputId="pc-show-inactive" [ngModel]="showInactive()" (ngModelChange)="toggleShowInactive()" [binary]="true" [ngModelOptions]="{ standalone: true }" />
-                  Show inactive
+                  {{ 'common.showInactive' | translate }}
                 </label>
               </div>
             </ng-template>
@@ -71,26 +73,26 @@ import { ProfitCenterService } from './profit-center.service';
             @if (profitCenters().length === 0) {
               <div class="pc-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-chart-line" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">No profit centers yet</p>
-                <p class="billing-empty__subtitle">Add one using the form on the left.</p>
+                <p class="billing-empty__title">{{ 'profitCenters.emptyTitle' | translate }}</p>
+                <p class="billing-empty__subtitle">{{ 'profitCenters.emptyHint' | translate }}</p>
               </div>
             } @else {
               <p-table [value]="profitCenters()" dataKey="id" styleClass="billing-table">
                 <ng-template #header>
                   <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Status</th>
-                    <th class="pc-page__actions-col">Actions</th>
+                    <th>{{ 'common.code' | translate }}</th>
+                    <th>{{ 'common.name' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th class="pc-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-profitCenter>
                   <tr>
                     <td class="pc-page__code">{{ profitCenter.code }}</td>
                     <td>{{ profitCenter.name }}</td>
-                    <td><p-tag [severity]="profitCenter.isActive ? 'success' : 'secondary'" [value]="profitCenter.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td><p-tag [severity]="profitCenter.isActive ? 'success' : 'secondary'" [value]="(profitCenter.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                     <td class="pc-page__actions-col">
-                      <p-button severity="secondary" [text]="true" [label]="profitCenter.isActive ? 'Deactivate' : 'Activate'" (onClick)="toggleActive(profitCenter)" />
+                      <p-button severity="secondary" [text]="true" [label]="(profitCenter.isActive ? 'common.deactivate' : 'common.activate') | translate" (onClick)="toggleActive(profitCenter)" />
                     </td>
                   </tr>
                 </ng-template>
@@ -108,6 +110,7 @@ export class ProfitCenterListPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly profitCenters = signal<ProfitCenter[]>([]);
   protected readonly creating = signal(false);
@@ -137,13 +140,13 @@ export class ProfitCenterListPage {
 
     this.profitCenterService.create(value, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Profit center created.');
+        this.toastService.success(this.translate.instant('profitCenters.toast.created'));
         this.form.reset();
         this.creating.set(false);
         this.loadProfitCenters();
       },
       error: () => {
-        this.toastService.error('Failed to create profit center.');
+        this.toastService.error(this.translate.instant('profitCenters.toast.createFailed'));
         this.creating.set(false);
       },
     });
@@ -154,9 +157,9 @@ export class ProfitCenterListPage {
 
     if (!nextActive) {
       const confirmed = await this.confirmDialogService.confirm({
-        title: 'Deactivate profit center',
-        message: `Deactivate "${profitCenter.name}"? It will no longer appear in pickers.`,
-        confirmLabel: 'Deactivate',
+        title: this.translate.instant('profitCenters.confirmDeactivate.title'),
+        message: this.translate.instant('profitCenters.confirmDeactivate.message', { name: profitCenter.name }),
+        confirmLabel: this.translate.instant('common.deactivate'),
         variant: 'danger',
       });
 
@@ -167,10 +170,10 @@ export class ProfitCenterListPage {
 
     this.profitCenterService.setActive(profitCenter.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Profit center activated.' : 'Profit center deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'profitCenters.toast.activated' : 'profitCenters.toast.deactivated'));
         this.loadProfitCenters();
       },
-      error: () => this.toastService.error('Failed to update profit center status.'),
+      error: () => this.toastService.error(this.translate.instant('profitCenters.toast.statusFailed')),
     });
   }
 

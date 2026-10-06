@@ -9,6 +9,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
@@ -31,6 +32,7 @@ import { SalesTeamService } from './sales-team.service';
     SelectModule,
     TableModule,
     TagModule,
+    TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -41,24 +43,24 @@ import { SalesTeamService } from './sales-team.service';
       <div class="st-page">
         <header class="st-page__header">
           <div>
-            <h1>Sales Teams</h1>
-            <p class="st-page__subtitle">A second, independent reporting dimension for salespeople (spec §19), alongside Sales Territory. Assign a salesperson to a team from the Salespeople page, then roll up their combined revenue here.</p>
+            <h1>{{ 'salesTeams.title' | translate }}</h1>
+            <p class="st-page__subtitle">{{ 'salesTeams.subtitle' | translate }}</p>
           </div>
         </header>
 
         <div class="st-page__grid">
-          <p-card header="New Sales Team">
+          <p-card [header]="'salesTeams.new' | translate">
             <form [formGroup]="form" (ngSubmit)="save()" class="st-page__form">
               <label class="st-page__field">
-                Code <span class="st-page__required" aria-hidden="true">*</span>
+                {{ 'common.code' | translate }} <span class="st-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="code" placeholder="ALPHA" />
               </label>
               <label class="st-page__field">
-                Name <span class="st-page__required" aria-hidden="true">*</span>
+                {{ 'common.name' | translate }} <span class="st-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="name" />
               </label>
               <div class="st-page__form-actions">
-                <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" label="Add Sales Team" />
+                <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'salesTeams.add' | translate" />
               </div>
             </form>
           </p-card>
@@ -66,10 +68,10 @@ import { SalesTeamService } from './sales-team.service';
           <p-card>
             <ng-template #header>
               <div class="st-page__card-header">
-                <span class="st-page__card-title">Sales Teams</span>
+                <span class="st-page__card-title">{{ 'salesTeams.title' | translate }}</span>
                 <label class="st-page__toggle" for="st-show-inactive">
                   <p-checkbox inputId="st-show-inactive" [ngModel]="showInactive()" (ngModelChange)="toggleShowInactive()" [binary]="true" [ngModelOptions]="{ standalone: true }" />
-                  Show inactive
+                  {{ 'common.showInactive' | translate }}
                 </label>
               </div>
             </ng-template>
@@ -77,26 +79,26 @@ import { SalesTeamService } from './sales-team.service';
             @if (teams().length === 0) {
               <div class="st-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-users" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">No sales teams yet</p>
-                <p class="billing-empty__subtitle">Add one using the form on the left.</p>
+                <p class="billing-empty__title">{{ 'salesTeams.emptyTitle' | translate }}</p>
+                <p class="billing-empty__subtitle">{{ 'salesTeams.emptyHint' | translate }}</p>
               </div>
             } @else {
               <p-table [value]="teams()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedTeam" (onRowSelect)="onSelectTeam($event.data)">
                 <ng-template #header>
                   <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Status</th>
-                    <th class="st-page__actions-col">Actions</th>
+                    <th>{{ 'common.code' | translate }}</th>
+                    <th>{{ 'common.name' | translate }}</th>
+                    <th>{{ 'common.status' | translate }}</th>
+                    <th class="st-page__actions-col">{{ 'common.actions' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-team>
                   <tr [pSelectableRow]="team">
                     <td class="st-page__code">{{ team.code }}</td>
                     <td>{{ team.name }}</td>
-                    <td><p-tag [severity]="team.isActive ? 'success' : 'secondary'" [value]="team.isActive ? 'Active' : 'Inactive'" /></td>
+                    <td><p-tag [severity]="team.isActive ? 'success' : 'secondary'" [value]="(team.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
                     <td class="st-page__actions-col">
-                      <p-button severity="secondary" [text]="true" [label]="team.isActive ? 'Deactivate' : 'Activate'" (onClick)="toggleActive(team)" />
+                      <p-button severity="secondary" [text]="true" [label]="(team.isActive ? 'common.deactivate' : 'common.activate') | translate" (onClick)="toggleActive(team)" />
                     </td>
                   </tr>
                 </ng-template>
@@ -106,26 +108,26 @@ import { SalesTeamService } from './sales-team.service';
         </div>
 
         @if (selectedTeam() !== null) {
-          <p-card [header]="'Performance -- ' + selectedTeam()!.code">
+          <p-card [header]="'salesTeams.performanceFor' | translate: { code: selectedTeam()!.code }">
             <div class="st-page__row">
               <label class="st-page__field">
-                Fiscal Period <span class="st-page__required" aria-hidden="true">*</span>
-                <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="selectedFiscalPeriodId()" (ngModelChange)="onFiscalPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
+                {{ 'salesTeams.fiscalPeriod' | translate }} <span class="st-page__required" aria-hidden="true">*</span>
+                <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'salesTeams.selectPeriod' | translate" [ngModel]="selectedFiscalPeriodId()" (ngModelChange)="onFiscalPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
               </label>
             </div>
 
             @if (performance() !== null) {
               <div class="st-page__performance">
                 <div class="st-page__stat">
-                  <span class="st-page__stat-label">Salespeople</span>
+                  <span class="st-page__stat-label">{{ 'salesTeams.salespeople' | translate }}</span>
                   <span class="st-page__stat-value">{{ performance()!.salespersonCount }}</span>
                 </div>
                 <div class="st-page__stat">
-                  <span class="st-page__stat-label">Invoices</span>
+                  <span class="st-page__stat-label">{{ 'salesTeams.invoices' | translate }}</span>
                   <span class="st-page__stat-value">{{ performance()!.invoiceCount }}</span>
                 </div>
                 <div class="st-page__stat">
-                  <span class="st-page__stat-label">Revenue</span>
+                  <span class="st-page__stat-label">{{ 'salesTeams.revenue' | translate }}</span>
                   <span class="st-page__stat-value">{{ performance()!.revenue | number: '1.2-2' }}</span>
                 </div>
               </div>
@@ -143,6 +145,7 @@ export class SalesTeamListPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly teams = signal<SalesTeam[]>([]);
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
@@ -207,13 +210,13 @@ export class SalesTeamListPage {
 
     this.salesTeamService.create(value, crypto.randomUUID()).subscribe({
       next: () => {
-        this.toastService.success('Sales team created.');
+        this.toastService.success(this.translate.instant('salesTeams.toast.created'));
         this.form.reset();
         this.creating.set(false);
         this.loadTeams();
       },
       error: (err) => {
-        this.toastService.error(err?.error?.detail ?? 'Failed to create sales team.');
+        this.toastService.error(err?.error?.detail ?? this.translate.instant('salesTeams.toast.createFailed'));
         this.creating.set(false);
       },
     });
@@ -224,9 +227,9 @@ export class SalesTeamListPage {
 
     if (!nextActive) {
       const confirmed = await this.confirmDialogService.confirm({
-        title: 'Deactivate sales team',
-        message: `Deactivate "${team.name}"? It will no longer accept new salesperson assignments.`,
-        confirmLabel: 'Deactivate',
+        title: this.translate.instant('salesTeams.confirmDeactivate.title'),
+        message: this.translate.instant('salesTeams.confirmDeactivate.message', { name: team.name }),
+        confirmLabel: this.translate.instant('common.deactivate'),
         variant: 'danger',
       });
 
@@ -237,17 +240,17 @@ export class SalesTeamListPage {
 
     this.salesTeamService.setActive(team.id, nextActive).subscribe({
       next: () => {
-        this.toastService.success(nextActive ? 'Sales team activated.' : 'Sales team deactivated.');
+        this.toastService.success(this.translate.instant(nextActive ? 'salesTeams.toast.activated' : 'salesTeams.toast.deactivated'));
         this.loadTeams();
       },
-      error: () => this.toastService.error('Failed to update sales team status.'),
+      error: () => this.toastService.error(this.translate.instant('salesTeams.toast.statusFailed')),
     });
   }
 
   private loadPerformance(teamId: string, fiscalPeriodId: string): void {
     this.salesTeamService.getPerformance(teamId, fiscalPeriodId).subscribe({
       next: (performance) => this.performance.set(performance),
-      error: () => this.toastService.error('Failed to load team performance.'),
+      error: () => this.toastService.error(this.translate.instant('salesTeams.toast.performanceFailed')),
     });
   }
 
