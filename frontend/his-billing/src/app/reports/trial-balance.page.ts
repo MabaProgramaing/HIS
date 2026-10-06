@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
@@ -19,7 +20,7 @@ import { TrialBalanceService } from './trial-balance.service';
 @Component({
   selector: 'his-billing-trial-balance-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, BillingNavComponent, ButtonModule, DecimalPipe, FormsModule, RouterLink, CardModule, SelectModule, TableModule, TagModule],
+  imports: [AppShellLayoutComponent, BillingNavComponent, ButtonModule, DecimalPipe, FormsModule, RouterLink, CardModule, SelectModule, TableModule, TagModule, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -29,84 +30,83 @@ import { TrialBalanceService } from './trial-balance.service';
       <div class="tb-page">
         <header class="tb-page__header">
           <div>
-            <h1>Trial Balance</h1>
-            <p class="tb-page__subtitle">Cumulative debit/credit totals per account since inception through the selected period -- carrying forward across fiscal-year boundaries, for every account with any Posted or Reversed activity (spec §6 Financial Statements). Always balances -- total debits equal total credits, or something upstream is wrong.</p>
+            <h1>{{ 'reports.trialBalance.title' | translate }}</h1>
+            <p class="tb-page__subtitle">{{ 'reports.trialBalance.subtitle' | translate }}</p>
           </div>
           @if (exporter.canExport()) {
-            <p-button label="Export CSV" icon="pi pi-download" severity="secondary" [loading]="exporter.exporting()" [disabled]="selectedFiscalPeriodId() === null" (onClick)="exportCsv()" />
+            <p-button [label]="'common.exportCsv' | translate" icon="pi pi-download" severity="secondary" [loading]="exporter.exporting()" [disabled]="selectedFiscalPeriodId() === null" (onClick)="exportCsv()" />
           }
         </header>
 
         <p-card>
           <div class="tb-page__row">
             <label class="tb-page__field">
-              Fiscal Year
-              <p-select [options]="fiscalYears()" optionLabel="name" optionValue="id" placeholder="Select fiscal year..." [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
+              {{ 'reports.shared.fiscalYear' | translate }}
+              <p-select [options]="fiscalYears()" optionLabel="name" optionValue="id" [placeholder]="'reports.shared.selectFiscalYear' | translate" [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
             </label>
             <label class="tb-page__field">
-              Fiscal Period
-              <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="selectedFiscalPeriodId()" (ngModelChange)="onFiscalPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
+              {{ 'reports.shared.fiscalPeriod' | translate }}
+              <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'reports.shared.selectPeriod' | translate" [ngModel]="selectedFiscalPeriodId()" (ngModelChange)="onFiscalPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
             </label>
             <label class="tb-page__field">
-              Company
-              <p-select [options]="companies()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="All companies" [ngModel]="companyId()" (ngModelChange)="onCompanyChange($event)" [ngModelOptions]="{ standalone: true }" />
+              {{ 'reports.shared.company' | translate }}
+              <p-select [options]="companies()" optionLabel="code" optionValue="id" [showClear]="true" [placeholder]="'reports.shared.allCompanies' | translate" [ngModel]="companyId()" (ngModelChange)="onCompanyChange($event)" [ngModelOptions]="{ standalone: true }" />
             </label>
           </div>
         </p-card>
 
         @if (loading()) {
           <p-card>
-            <p class="tb-page__subtitle">Loading...</p>
+            <p class="tb-page__subtitle">{{ 'common.loading' | translate }}</p>
           </p-card>
         } @else if (trialBalance() === null) {
           <p-card>
             <div class="tb-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-chart-bar" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">Select a fiscal period</p>
-              <p class="billing-empty__subtitle">Pick a fiscal year and period above to view its trial balance.</p>
+              <p class="billing-empty__title">{{ 'reports.shared.selectFiscalPeriod' | translate }}</p>
+              <p class="billing-empty__subtitle">{{ 'reports.trialBalance.emptySubtitle' | translate }}</p>
             </div>
           </p-card>
         } @else {
-          <p-card [header]="trialBalance()!.fiscalYearName + ' -- through ' + trialBalance()!.fiscalPeriodName">
+          <p-card [header]="'reports.shared.through' | translate: { year: trialBalance()!.fiscalYearName, period: trialBalance()!.fiscalPeriodName }">
             @if (trialBalance()!.lines.length === 0) {
-              <p class="tb-page__subtitle">No posted activity in or before this period yet.</p>
+              <p class="tb-page__subtitle">{{ 'reports.trialBalance.noActivity' | translate }}</p>
             } @else {
               <p-table [value]="trialBalance()!.lines" dataKey="accountId" styleClass="billing-table">
                 <ng-template #header>
                   <tr>
-                    <th>Code</th>
-                    <th>Account</th>
-                    <th>Type</th>
-                    <th>Debit</th>
-                    <th>Credit</th>
-                    <th>Balance</th>
+                    <th>{{ 'common.code' | translate }}</th>
+                    <th>{{ 'common.account' | translate }}</th>
+                    <th>{{ 'common.type' | translate }}</th>
+                    <th>{{ 'common.debit' | translate }}</th>
+                    <th>{{ 'common.credit' | translate }}</th>
+                    <th>{{ 'common.balance' | translate }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-line>
                   <tr class="tb-page__account-row" routerLink="/account-activity" [queryParams]="activityParams(line.accountId)">
                     <td class="tb-page__code">{{ line.accountCode }}</td>
                     <td>{{ line.accountName }}</td>
-                    <td>{{ line.accountType }}</td>
+                    <td>{{ ('reports.accountType.' + line.accountType) | translate }}</td>
                     <td>{{ line.totalDebit | number: '1.2-2' }}</td>
                     <td>{{ line.totalCredit | number: '1.2-2' }}</td>
-                    <td>{{ line.balance | number: '1.2-2' }} <span class="tb-page__normal-balance">{{ line.normalBalance }}</span></td>
+                    <td>{{ line.balance | number: '1.2-2' }} <span class="tb-page__normal-balance">{{ ('reports.normalBalance.' + line.normalBalance) | translate }}</span></td>
                   </tr>
                 </ng-template>
                 <ng-template #footer>
                   <tr class="tb-page__totals-row">
-                    <td colspan="3">Total</td>
+                    <td colspan="3">{{ 'common.total' | translate }}</td>
                     <td>{{ trialBalance()!.totalDebit | number: '1.2-2' }}</td>
                     <td>{{ trialBalance()!.totalCredit | number: '1.2-2' }}</td>
                     <td>
-                      <p-tag [severity]="isBalanced() ? 'success' : 'danger'" [value]="isBalanced() ? 'Balanced' : 'Out of balance'" />
+                      <p-tag [severity]="isBalanced() ? 'success' : 'danger'" [value]="(isBalanced() ? 'reports.shared.balanced' : 'reports.trialBalance.outOfBalance') | translate" />
                     </td>
                   </tr>
                 </ng-template>
               </p-table>
               @if (trialBalance()!.reportingCurrencyCode; as code) {
                 <p class="tb-page__subtitle">
-                  Also in {{ code }}: Debit {{ trialBalance()!.totalDebitReportingCurrency | number: '1.2-2' }},
-                  Credit {{ trialBalance()!.totalCreditReportingCurrency | number: '1.2-2' }}
+                  {{ 'reports.trialBalance.alsoIn' | translate: { code: code, debit: (trialBalance()!.totalDebitReportingCurrency | number: '1.2-2'), credit: (trialBalance()!.totalCreditReportingCurrency | number: '1.2-2') } }}
                 </p>
               }
             }

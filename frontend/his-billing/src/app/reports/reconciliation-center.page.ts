@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { RouterLink } from '@angular/router';
 import { AppShellLayoutComponent } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
@@ -12,7 +13,7 @@ import { ReconciliationCenterService } from './reconciliation-center.service';
 @Component({
   selector: 'his-billing-reconciliation-center-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, BillingNavComponent, RouterLink, DecimalPipe, ButtonModule, CardModule, TagModule],
+  imports: [AppShellLayoutComponent, BillingNavComponent, RouterLink, DecimalPipe, ButtonModule, CardModule, TagModule, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -22,76 +23,74 @@ import { ReconciliationCenterService } from './reconciliation-center.service';
       <div class="center-page">
         <header class="center-page__header">
           <div>
-            <h1>Reconciliation Center</h1>
+            <h1>{{ 'reports.reconciliationCenter.title' | translate }}</h1>
             <p class="center-page__subtitle">
-              Spec §115: every subledger-to-GL reconciliation this system tracks, on one screen. A section with a
-              non-zero Difference needs attention -- someone posted to that account outside its own normal commands.
-              Inventory's own reconciliation is not shown here; Inventory owns that workflow entirely.
+              {{ 'reports.reconciliationCenter.subtitle' | translate }}
             </p>
           </div>
-          <p-button label="Refresh" severity="secondary" [loading]="loading()" (onClick)="load()" />
+          <p-button [label]="'common.refresh' | translate" severity="secondary" [loading]="loading()" (onClick)="load()" />
         </header>
 
         @if (loading()) {
           <p-card>
-            <p class="center-page__subtitle">Loading...</p>
+            <p class="center-page__subtitle">{{ 'common.loading' | translate }}</p>
           </p-card>
         } @else if (center(); as data) {
           <div class="center-page__grid">
-            <p-card header="AR">
+            <p-card [header]="'reports.reconciliationCenter.ar' | translate">
               <div class="center-page__summary">
                 <p-tag [severity]="data.ar.totalDifference === 0 ? 'success' : 'danger'" [value]="(data.ar.totalDifference | number: '1.2-2') ?? ''" />
-                <span class="center-page__summary-label">Difference</span>
+                <span class="center-page__summary-label">{{ 'reports.shared.difference' | translate }}</span>
               </div>
-              <a routerLink="/ar-reconciliation" class="center-page__link">View details <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
+              <a routerLink="/ar-reconciliation" class="center-page__link">{{ 'reports.reconciliationCenter.viewDetails' | translate }} <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
             </p-card>
 
-            <p-card header="AP">
+            <p-card [header]="'reports.reconciliationCenter.ap' | translate">
               <div class="center-page__summary">
                 <p-tag [severity]="data.ap.totalDifference === 0 ? 'success' : 'danger'" [value]="(data.ap.totalDifference | number: '1.2-2') ?? ''" />
-                <span class="center-page__summary-label">Difference</span>
+                <span class="center-page__summary-label">{{ 'reports.shared.difference' | translate }}</span>
               </div>
-              <a routerLink="/ap-reconciliation" class="center-page__link">View details <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
+              <a routerLink="/ap-reconciliation" class="center-page__link">{{ 'reports.reconciliationCenter.viewDetails' | translate }} <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
             </p-card>
 
-            <p-card header="Tax">
+            <p-card [header]="'reports.reconciliationCenter.tax' | translate">
               <div class="center-page__summary">
                 <p-tag [severity]="data.tax.totalDifference === 0 ? 'success' : 'danger'" [value]="(data.tax.totalDifference | number: '1.2-2') ?? ''" />
-                <span class="center-page__summary-label">Difference</span>
+                <span class="center-page__summary-label">{{ 'reports.shared.difference' | translate }}</span>
               </div>
-              <a routerLink="/tax-reconciliation" class="center-page__link">View details <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
+              <a routerLink="/tax-reconciliation" class="center-page__link">{{ 'reports.reconciliationCenter.viewDetails' | translate }} <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
             </p-card>
 
-            <p-card header="Bank Unreconciled">
+            <p-card [header]="'reports.reconciliationCenter.bankUnreconciled' | translate">
               @if (data.bank; as bank) {
                 <div class="center-page__summary">
                   <p-tag
                     [severity]="bank.totalUnmatchedTransactionCount === 0 ? 'success' : 'warn'"
                     [value]="(bank.totalUnmatchedAmount | number: '1.2-2') ?? ''"
                   />
-                  <span class="center-page__summary-label">{{ bank.totalUnmatchedTransactionCount }} unmatched transaction(s)</span>
+                  <span class="center-page__summary-label">{{ 'reports.reconciliationCenter.unmatchedCount' | translate: { count: bank.totalUnmatchedTransactionCount } }}</span>
                 </div>
               } @else {
-                <p class="center-page__subtitle">No access to Bank Reconciliation data.</p>
+                <p class="center-page__subtitle">{{ 'reports.reconciliationCenter.noBankAccess' | translate }}</p>
               }
             </p-card>
           </div>
 
-          <p-card header="Fixed Assets">
+          <p-card [header]="'reports.reconciliationCenter.fixedAssets' | translate">
             @if (data.fixedAsset.lines.length === 0) {
               <div class="center-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-building" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">No fixed asset activity yet</p>
-                <p class="billing-empty__subtitle">Nothing Active exists to reconcile yet.</p>
+                <p class="billing-empty__title">{{ 'reports.reconciliationCenter.noFixedAssetActivity' | translate }}</p>
+                <p class="billing-empty__subtitle">{{ 'reports.reconciliationCenter.nothingActive' | translate }}</p>
               </div>
             } @else {
               <table class="center-page__table">
                 <thead>
                   <tr>
-                    <th>Account</th>
-                    <th class="center-page__amount">Register Balance</th>
-                    <th class="center-page__amount">GL Balance</th>
-                    <th class="center-page__amount">Difference</th>
+                    <th>{{ 'common.account' | translate }}</th>
+                    <th class="center-page__amount">{{ 'reports.reconciliationCenter.registerBalance' | translate }}</th>
+                    <th class="center-page__amount">{{ 'reports.shared.glBalance' | translate }}</th>
+                    <th class="center-page__amount">{{ 'reports.shared.difference' | translate }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -106,7 +105,7 @@ import { ReconciliationCenterService } from './reconciliation-center.service';
                     </tr>
                   }
                   <tr class="center-page__totals-row">
-                    <td>Total</td>
+                    <td>{{ 'common.total' | translate }}</td>
                     <td class="center-page__amount">{{ data.fixedAsset.totalSubledgerBalance | number: '1.2-2' }}</td>
                     <td class="center-page__amount">{{ data.fixedAsset.totalGlBalance | number: '1.2-2' }}</td>
                     <td class="center-page__amount">
@@ -119,19 +118,19 @@ import { ReconciliationCenterService } from './reconciliation-center.service';
           </p-card>
 
           @if (data.bank; as bank) {
-            <p-card header="Bank Unreconciled -- By Account">
+            <p-card [header]="'reports.reconciliationCenter.bankByAccount' | translate">
               @if (bank.accounts.length === 0) {
                 <div class="center-page__empty">
                   <span class="billing-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
-                  <p class="billing-empty__title">Every bank account is fully reconciled</p>
+                  <p class="billing-empty__title">{{ 'reports.reconciliationCenter.allReconciled' | translate }}</p>
                 </div>
               } @else {
                 <table class="center-page__table">
                   <thead>
                     <tr>
-                      <th>Bank Account</th>
-                      <th class="center-page__amount">Unmatched Transactions</th>
-                      <th class="center-page__amount">Unmatched Amount</th>
+                      <th>{{ 'reports.shared.bankAccount' | translate }}</th>
+                      <th class="center-page__amount">{{ 'reports.reconciliationCenter.unmatchedTransactions' | translate }}</th>
+                      <th class="center-page__amount">{{ 'reports.reconciliationCenter.unmatchedAmount' | translate }}</th>
                     </tr>
                   </thead>
                   <tbody>

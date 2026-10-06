@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { AppShellLayoutComponent } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -11,7 +12,7 @@ import { TaxReconciliationService } from './tax-reconciliation.service';
 @Component({
   selector: 'his-billing-tax-reconciliation-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, ButtonModule, CardModule, TagModule],
+  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, ButtonModule, CardModule, TagModule, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -21,22 +22,22 @@ import { TaxReconciliationService } from './tax-reconciliation.service';
       <div class="rec-page">
         <header class="rec-page__header">
           <div>
-            <h1>Tax Reconciliation</h1>
-            <p class="rec-page__subtitle">Spec §41 Tax Reconciliation: for each GL account a tax transaction has ever posted to, compares what the Tax module itself believes it posted there against that account's own cumulative GL balance (every Posted/Reversed Journal Entry line ever posted to it, by anyone). A non-zero Difference means something posted to the account outside Record Tax Transaction.</p>
+            <h1>{{ 'reports.taxReconciliation.title' | translate }}</h1>
+            <p class="rec-page__subtitle">{{ 'reports.taxReconciliation.subtitle' | translate }}</p>
           </div>
-          <p-button label="Refresh" severity="secondary" [loading]="loading()" (onClick)="load()" />
+          <p-button [label]="'common.refresh' | translate" severity="secondary" [loading]="loading()" (onClick)="load()" />
         </header>
 
         @if (loading()) {
           <p-card>
-            <p class="rec-page__subtitle">Loading...</p>
+            <p class="rec-page__subtitle">{{ 'common.loading' | translate }}</p>
           </p-card>
         } @else if (reconciliation() === null || reconciliation()!.lines.length === 0) {
           <p-card>
             <div class="rec-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-percentage" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">No tax activity yet</p>
-              <p class="billing-empty__subtitle">Nothing has been recorded through Record Tax Transaction yet.</p>
+              <p class="billing-empty__title">{{ 'reports.taxReconciliation.emptyTitle' | translate }}</p>
+              <p class="billing-empty__subtitle">{{ 'reports.taxReconciliation.emptySubtitle' | translate }}</p>
             </div>
           </p-card>
         } @else {
@@ -44,10 +45,10 @@ import { TaxReconciliationService } from './tax-reconciliation.service';
             <table class="rec-page__table">
               <thead>
                 <tr>
-                  <th>Account</th>
-                  <th class="rec-page__amount">Subledger Balance</th>
-                  <th class="rec-page__amount">GL Balance</th>
-                  <th class="rec-page__amount">Difference</th>
+                  <th>{{ 'common.account' | translate }}</th>
+                  <th class="rec-page__amount">{{ 'reports.shared.subledgerBalance' | translate }}</th>
+                  <th class="rec-page__amount">{{ 'reports.shared.glBalance' | translate }}</th>
+                  <th class="rec-page__amount">{{ 'reports.shared.difference' | translate }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -62,7 +63,7 @@ import { TaxReconciliationService } from './tax-reconciliation.service';
                   </tr>
                 }
                 <tr class="rec-page__totals-row">
-                  <td>Total</td>
+                  <td>{{ 'common.total' | translate }}</td>
                   <td class="rec-page__amount">{{ reconciliation()!.totalSubledgerBalance | number: '1.2-2' }}</td>
                   <td class="rec-page__amount">{{ reconciliation()!.totalGlBalance | number: '1.2-2' }}</td>
                   <td class="rec-page__amount">

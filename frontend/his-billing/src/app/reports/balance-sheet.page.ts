@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent } from '@greenland/his-shared';
 import { CardModule } from 'primeng/card';
@@ -16,7 +17,7 @@ import { BalanceSheetService } from './balance-sheet.service';
 @Component({
   selector: 'his-billing-balance-sheet-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, CardModule, SelectModule, TableModule, TagModule],
+  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, CardModule, SelectModule, TableModule, TagModule, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -26,44 +27,44 @@ import { BalanceSheetService } from './balance-sheet.service';
       <div class="bs-page">
         <header class="bs-page__header">
           <div>
-            <h1>Balance Sheet</h1>
-            <p class="bs-page__subtitle">Assets, Liabilities, and Equity (spec §6 Financial Statements), each cumulative since inception through the selected period -- carrying forward across fiscal-year boundaries the way a real balance sheet account does. Equity also includes a computed "Current Year Earnings" line (this year's own Revenue minus Expense, scoped to the selected fiscal year alone) so Assets = Liabilities + Equity holds even before the fiscal year is formally closed; once Year-End Closing (spec §117) posts its real Closing Journal Entry, that amount moves into Retained Earnings instead and this line reads zero.</p>
+            <h1>{{ 'reports.balanceSheet.title' | translate }}</h1>
+            <p class="bs-page__subtitle">{{ 'reports.balanceSheet.subtitle' | translate }}</p>
           </div>
         </header>
 
         <p-card>
           <div class="bs-page__row">
             <label class="bs-page__field">
-              Fiscal Year
-              <p-select [options]="fiscalYears()" optionLabel="name" optionValue="id" placeholder="Select fiscal year..." [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
+              {{ 'reports.shared.fiscalYear' | translate }}
+              <p-select [options]="fiscalYears()" optionLabel="name" optionValue="id" [placeholder]="'reports.shared.selectFiscalYear' | translate" [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
             </label>
             <label class="bs-page__field">
-              Fiscal Period
-              <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="selectedFiscalPeriodId()" (ngModelChange)="onFiscalPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
+              {{ 'reports.shared.fiscalPeriod' | translate }}
+              <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'reports.shared.selectPeriod' | translate" [ngModel]="selectedFiscalPeriodId()" (ngModelChange)="onFiscalPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
             </label>
             <label class="bs-page__field">
-              Company
-              <p-select [options]="companies()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="All companies" [ngModel]="companyId()" (ngModelChange)="onCompanyChange($event)" [ngModelOptions]="{ standalone: true }" />
+              {{ 'reports.shared.company' | translate }}
+              <p-select [options]="companies()" optionLabel="code" optionValue="id" [showClear]="true" [placeholder]="'reports.shared.allCompanies' | translate" [ngModel]="companyId()" (ngModelChange)="onCompanyChange($event)" [ngModelOptions]="{ standalone: true }" />
             </label>
           </div>
         </p-card>
 
         @if (loading()) {
           <p-card>
-            <p class="bs-page__subtitle">Loading...</p>
+            <p class="bs-page__subtitle">{{ 'common.loading' | translate }}</p>
           </p-card>
         } @else if (balanceSheet() === null) {
           <p-card>
             <div class="bs-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-book" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">Select a fiscal period</p>
-              <p class="billing-empty__subtitle">Pick a fiscal year and period above to view its balance sheet.</p>
+              <p class="billing-empty__title">{{ 'reports.shared.selectFiscalPeriod' | translate }}</p>
+              <p class="billing-empty__subtitle">{{ 'reports.balanceSheet.emptySubtitle' | translate }}</p>
             </div>
           </p-card>
         } @else {
-          <p-card [header]="balanceSheet()!.fiscalYearName + ' -- through ' + balanceSheet()!.fiscalPeriodName">
+          <p-card [header]="'reports.shared.through' | translate: { year: balanceSheet()!.fiscalYearName, period: balanceSheet()!.fiscalPeriodName }">
             <div class="bs-page__section">
-              <h2>Assets</h2>
+              <h2>{{ 'reports.balanceSheet.assets' | translate }}</h2>
               <table class="bs-page__table">
                 <tbody>
                   @for (line of balanceSheet()!.assets; track line.accountId) {
@@ -74,7 +75,7 @@ import { BalanceSheetService } from './balance-sheet.service';
                     </tr>
                   }
                   <tr class="bs-page__totals-row">
-                    <td colspan="2">Total Assets</td>
+                    <td colspan="2">{{ 'reports.balanceSheet.totalAssets' | translate }}</td>
                     <td class="bs-page__amount">{{ balanceSheet()!.totalAssets | number: '1.2-2' }}</td>
                   </tr>
                 </tbody>
@@ -82,7 +83,7 @@ import { BalanceSheetService } from './balance-sheet.service';
             </div>
 
             <div class="bs-page__section">
-              <h2>Liabilities</h2>
+              <h2>{{ 'reports.balanceSheet.liabilities' | translate }}</h2>
               <table class="bs-page__table">
                 <tbody>
                   @for (line of balanceSheet()!.liabilities; track line.accountId) {
@@ -93,7 +94,7 @@ import { BalanceSheetService } from './balance-sheet.service';
                     </tr>
                   }
                   <tr class="bs-page__totals-row">
-                    <td colspan="2">Total Liabilities</td>
+                    <td colspan="2">{{ 'reports.balanceSheet.totalLiabilities' | translate }}</td>
                     <td class="bs-page__amount">{{ balanceSheet()!.totalLiabilities | number: '1.2-2' }}</td>
                   </tr>
                 </tbody>
@@ -101,7 +102,7 @@ import { BalanceSheetService } from './balance-sheet.service';
             </div>
 
             <div class="bs-page__section">
-              <h2>Equity</h2>
+              <h2>{{ 'reports.balanceSheet.equity' | translate }}</h2>
               <table class="bs-page__table">
                 <tbody>
                   @for (line of balanceSheet()!.equity; track line.accountId) {
@@ -112,7 +113,7 @@ import { BalanceSheetService } from './balance-sheet.service';
                     </tr>
                   }
                   <tr class="bs-page__totals-row">
-                    <td colspan="2">Total Equity</td>
+                    <td colspan="2">{{ 'reports.shared.totalEquity' | translate }}</td>
                     <td class="bs-page__amount">{{ balanceSheet()!.totalEquity | number: '1.2-2' }}</td>
                   </tr>
                 </tbody>
@@ -120,14 +121,12 @@ import { BalanceSheetService } from './balance-sheet.service';
             </div>
 
             <div class="bs-page__equation">
-              <span>Assets ({{ balanceSheet()!.totalAssets | number: '1.2-2' }}) vs. Liabilities + Equity ({{ liabilitiesPlusEquity() | number: '1.2-2' }})</span>
-              <p-tag [severity]="isBalanced() ? 'success' : 'warn'" [value]="isBalanced() ? 'Balanced' : 'Unclosed Net Income of ' + unclosedNetIncome().toFixed(2)" />
+              <span>{{ 'reports.balanceSheet.equation' | translate: { assets: (balanceSheet()!.totalAssets | number: '1.2-2'), liabilitiesPlusEquity: (liabilitiesPlusEquity() | number: '1.2-2') } }}</span>
+              <p-tag [severity]="isBalanced() ? 'success' : 'warn'" [value]="isBalanced() ? ('reports.shared.balanced' | translate) : ('reports.balanceSheet.unclosedNetIncome' | translate: { amount: unclosedNetIncome().toFixed(2) })" />
             </div>
             @if (balanceSheet()!.reportingCurrencyCode; as code) {
               <p class="bs-page__subtitle">
-                Also in {{ code }}: Assets {{ balanceSheet()!.totalAssetsReportingCurrency | number: '1.2-2' }},
-                Liabilities {{ balanceSheet()!.totalLiabilitiesReportingCurrency | number: '1.2-2' }},
-                Equity {{ balanceSheet()!.totalEquityReportingCurrency | number: '1.2-2' }}
+                {{ 'reports.balanceSheet.alsoIn' | translate: { code: code, assets: (balanceSheet()!.totalAssetsReportingCurrency | number: '1.2-2'), liabilities: (balanceSheet()!.totalLiabilitiesReportingCurrency | number: '1.2-2'), equity: (balanceSheet()!.totalEquityReportingCurrency | number: '1.2-2') } }}
               </p>
             }
           </p-card>

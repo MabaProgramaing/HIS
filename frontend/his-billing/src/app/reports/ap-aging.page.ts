@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { BillingExportService } from '../shared/billing-export.service';
@@ -19,7 +20,7 @@ function today(): string {
 @Component({
   selector: 'his-billing-ap-aging-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, BillingNavComponent, ButtonModule, DecimalPipe, FormsModule, CardModule, InputTextModule, SelectModule],
+  imports: [AppShellLayoutComponent, BillingNavComponent, ButtonModule, DecimalPipe, FormsModule, CardModule, InputTextModule, SelectModule, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -29,52 +30,52 @@ function today(): string {
       <div class="ag-page">
         <header class="ag-page__header">
           <div>
-            <h1>AP Aging</h1>
-            <p class="ag-page__subtitle">Every Posted/PartiallyPaid Purchase Invoice's remaining balance owed to a supplier, bucketed by how many days past its due date (invoice date + the supplier's payment terms) it is as of the date below -- a snapshot, not tied to a fiscal period.</p>
+            <h1>{{ 'reports.apAging.title' | translate }}</h1>
+            <p class="ag-page__subtitle">{{ 'reports.apAging.subtitle' | translate }}</p>
           </div>
           @if (exporter.canExport()) {
-            <p-button label="Export CSV" icon="pi pi-download" severity="secondary" [loading]="exporter.exporting()" [disabled]="false" (onClick)="exportCsv()" />
+            <p-button [label]="'common.exportCsv' | translate" icon="pi pi-download" severity="secondary" [loading]="exporter.exporting()" [disabled]="false" (onClick)="exportCsv()" />
           }
         </header>
 
         <p-card>
           <label class="ag-page__field">
-            As Of
+            {{ 'reports.shared.asOf' | translate }}
             <input pInputText [ngModel]="asOfDate()" (ngModelChange)="onAsOfDateChange($event)" placeholder="YYYY-MM-DD" />
           </label>
           @if (companies().length > 0) {
             <label class="ag-page__field">
-              Company
-              <p-select [options]="companies()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="All companies" [ngModel]="companyId()" (ngModelChange)="onCompanyChange($event)" />
+              {{ 'reports.shared.company' | translate }}
+              <p-select [options]="companies()" optionLabel="code" optionValue="id" [showClear]="true" [placeholder]="'reports.shared.allCompanies' | translate" [ngModel]="companyId()" (ngModelChange)="onCompanyChange($event)" />
             </label>
           }
         </p-card>
 
         @if (loading()) {
           <p-card>
-            <p class="ag-page__subtitle">Loading...</p>
+            <p class="ag-page__subtitle">{{ 'common.loading' | translate }}</p>
           </p-card>
         } @else if (report() === null || report()!.lines.length === 0) {
           <p-card>
             <div class="ag-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-truck" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">No outstanding supplier balances</p>
-              <p class="billing-empty__subtitle">Nothing Posted or PartiallyPaid is owed as of this date.</p>
+              <p class="billing-empty__title">{{ 'reports.apAging.emptyTitle' | translate }}</p>
+              <p class="billing-empty__subtitle">{{ 'reports.shared.agingEmptySubtitle' | translate }}</p>
             </div>
           </p-card>
         } @else {
-          <p-card [header]="'As of ' + report()!.asOfDate">
+          <p-card [header]="'reports.shared.asOfDate' | translate: { date: report()!.asOfDate }">
             <div class="ag-page__table-wrap">
               <table class="ag-page__table">
                 <thead>
                   <tr>
-                    <th>Supplier</th>
-                    <th class="ag-page__amount">Current</th>
-                    <th class="ag-page__amount">1-30 Days</th>
-                    <th class="ag-page__amount">31-60 Days</th>
-                    <th class="ag-page__amount">61-90 Days</th>
-                    <th class="ag-page__amount">90+ Days</th>
-                    <th class="ag-page__amount">Total</th>
+                    <th>{{ 'common.supplier' | translate }}</th>
+                    <th class="ag-page__amount">{{ 'reports.shared.current' | translate }}</th>
+                    <th class="ag-page__amount">{{ 'reports.shared.days1To30' | translate }}</th>
+                    <th class="ag-page__amount">{{ 'reports.shared.days31To60' | translate }}</th>
+                    <th class="ag-page__amount">{{ 'reports.shared.days61To90' | translate }}</th>
+                    <th class="ag-page__amount">{{ 'reports.shared.days90Plus' | translate }}</th>
+                    <th class="ag-page__amount">{{ 'common.total' | translate }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -90,7 +91,7 @@ function today(): string {
                     </tr>
                   }
                   <tr class="ag-page__totals-row">
-                    <td>Total</td>
+                    <td>{{ 'common.total' | translate }}</td>
                     <td class="ag-page__amount">{{ report()!.totals.current | number: '1.2-2' }}</td>
                     <td class="ag-page__amount">{{ report()!.totals.days1To30 | number: '1.2-2' }}</td>
                     <td class="ag-page__amount">{{ report()!.totals.days31To60 | number: '1.2-2' }}</td>

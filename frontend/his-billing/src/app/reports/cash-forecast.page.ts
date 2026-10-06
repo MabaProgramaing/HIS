@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, localDateKey } from '@greenland/his-shared';
 import { CardModule } from 'primeng/card';
@@ -15,7 +16,7 @@ function today(): string {
 @Component({
   selector: 'his-billing-cash-forecast-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, CardModule, InputTextModule],
+  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, CardModule, InputTextModule, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -25,58 +26,58 @@ function today(): string {
       <div class="cf-page">
         <header class="cf-page__header">
           <div>
-            <h1>Cash Forecast</h1>
-            <p class="cf-page__subtitle">Spec §32 Treasury: current cash position across bank accounts, plus a forward-looking forecast bucketing every open Sales/Purchase Invoice balance by days until its own due date -- the mirror of AR/AP Aging's own backward-looking overdue buckets. A snapshot as of the date below, not tied to a fiscal period.</p>
+            <h1>{{ 'reports.cashForecast.title' | translate }}</h1>
+            <p class="cf-page__subtitle">{{ 'reports.cashForecast.subtitle' | translate }}</p>
           </div>
         </header>
 
         <p-card>
           <label class="cf-page__field">
-            As Of
+            {{ 'reports.shared.asOf' | translate }}
             <input pInputText [ngModel]="asOfDate()" (ngModelChange)="onAsOfDateChange($event)" placeholder="YYYY-MM-DD" />
           </label>
         </p-card>
 
         @if (loading()) {
           <p-card>
-            <p class="cf-page__subtitle">Loading...</p>
+            <p class="cf-page__subtitle">{{ 'common.loading' | translate }}</p>
           </p-card>
         } @else if (forecast() === null) {
           <p-card>
-            <p class="cf-page__subtitle">Failed to load the forecast.</p>
+            <p class="cf-page__subtitle">{{ 'reports.cashForecast.loadFailed' | translate }}</p>
           </p-card>
         } @else {
-          <p-card [header]="'Cash Position -- as of ' + forecast()!.asOfDate">
+          <p-card [header]="'reports.cashForecast.cashPositionAsOf' | translate: { date: forecast()!.asOfDate }">
             <div class="cf-page__stats">
               <div class="cf-page__stat">
-                <span class="cf-page__stat-label">Current Cash Position</span>
-                <span class="cf-page__stat-value">{{ forecast()!.currentCashPosition === null ? 'Restricted' : (forecast()!.currentCashPosition | number: '1.2-2') }}</span>
+                <span class="cf-page__stat-label">{{ 'reports.cashForecast.currentCashPosition' | translate }}</span>
+                <span class="cf-page__stat-value">{{ forecast()!.currentCashPosition === null ? ('reports.shared.restricted' | translate) : (forecast()!.currentCashPosition | number: '1.2-2') }}</span>
               </div>
               <div class="cf-page__stat">
-                <span class="cf-page__stat-label">Projected after 30 Days</span>
-                <span class="cf-page__stat-value">{{ forecast()!.projected === null ? 'Restricted' : (forecast()!.projected!.after30Days | number: '1.2-2') }}</span>
+                <span class="cf-page__stat-label">{{ 'reports.cashForecast.after30' | translate }}</span>
+                <span class="cf-page__stat-value">{{ forecast()!.projected === null ? ('reports.shared.restricted' | translate) : (forecast()!.projected!.after30Days | number: '1.2-2') }}</span>
               </div>
               <div class="cf-page__stat">
-                <span class="cf-page__stat-label">Projected after 60 Days</span>
-                <span class="cf-page__stat-value">{{ forecast()!.projected === null ? 'Restricted' : (forecast()!.projected!.after60Days | number: '1.2-2') }}</span>
+                <span class="cf-page__stat-label">{{ 'reports.cashForecast.after60' | translate }}</span>
+                <span class="cf-page__stat-value">{{ forecast()!.projected === null ? ('reports.shared.restricted' | translate) : (forecast()!.projected!.after60Days | number: '1.2-2') }}</span>
               </div>
               <div class="cf-page__stat">
-                <span class="cf-page__stat-label">Projected after 90 Days</span>
-                <span class="cf-page__stat-value">{{ forecast()!.projected === null ? 'Restricted' : (forecast()!.projected!.after90Days | number: '1.2-2') }}</span>
+                <span class="cf-page__stat-label">{{ 'reports.cashForecast.after90' | translate }}</span>
+                <span class="cf-page__stat-value">{{ forecast()!.projected === null ? ('reports.shared.restricted' | translate) : (forecast()!.projected!.after90Days | number: '1.2-2') }}</span>
               </div>
             </div>
 
             @if (forecast()!.bankPositions.length === 0) {
               <div class="cf-page__empty">
-                <p class="billing-empty__subtitle">No active bank accounts yet.</p>
+                <p class="billing-empty__subtitle">{{ 'reports.cashForecast.noBankAccounts' | translate }}</p>
               </div>
             } @else {
               <div class="cf-page__table-wrap">
                 <table class="cf-page__table">
                   <thead>
                     <tr>
-                      <th>Bank Account</th>
-                      <th class="cf-page__amount">Book Balance</th>
+                      <th>{{ 'reports.shared.bankAccount' | translate }}</th>
+                      <th class="cf-page__amount">{{ 'reports.cashForecast.bookBalance' | translate }}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -92,23 +93,23 @@ function today(): string {
             }
           </p-card>
 
-          <p-card header="Scheduled Receipts / Payments / Net Cash Flow">
+          <p-card [header]="'reports.cashForecast.scheduledHeader' | translate">
             <div class="cf-page__table-wrap">
               <table class="cf-page__table">
                 <thead>
                   <tr>
                     <th></th>
-                    <th class="cf-page__amount">Overdue</th>
-                    <th class="cf-page__amount">0-30 Days</th>
-                    <th class="cf-page__amount">31-60 Days</th>
-                    <th class="cf-page__amount">61-90 Days</th>
-                    <th class="cf-page__amount">90+ Days</th>
-                    <th class="cf-page__amount">Total</th>
+                    <th class="cf-page__amount">{{ 'reports.cashForecast.overdue' | translate }}</th>
+                    <th class="cf-page__amount">{{ 'reports.shared.days0To30' | translate }}</th>
+                    <th class="cf-page__amount">{{ 'reports.shared.days31To60' | translate }}</th>
+                    <th class="cf-page__amount">{{ 'reports.shared.days61To90' | translate }}</th>
+                    <th class="cf-page__amount">{{ 'reports.shared.days90Plus' | translate }}</th>
+                    <th class="cf-page__amount">{{ 'common.total' | translate }}</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <td>Scheduled Receipts</td>
+                    <td>{{ 'reports.cashForecast.scheduledReceipts' | translate }}</td>
                     <td class="cf-page__amount">{{ forecast()!.scheduledReceipts.overdue | number: '1.2-2' }}</td>
                     <td class="cf-page__amount">{{ forecast()!.scheduledReceipts.due0To30 | number: '1.2-2' }}</td>
                     <td class="cf-page__amount">{{ forecast()!.scheduledReceipts.due31To60 | number: '1.2-2' }}</td>
@@ -117,7 +118,7 @@ function today(): string {
                     <td class="cf-page__amount">{{ forecast()!.scheduledReceipts.total | number: '1.2-2' }}</td>
                   </tr>
                   <tr>
-                    <td>Scheduled Payments</td>
+                    <td>{{ 'reports.cashForecast.scheduledPayments' | translate }}</td>
                     <td class="cf-page__amount">{{ forecast()!.scheduledPayments.overdue | number: '1.2-2' }}</td>
                     <td class="cf-page__amount">{{ forecast()!.scheduledPayments.due0To30 | number: '1.2-2' }}</td>
                     <td class="cf-page__amount">{{ forecast()!.scheduledPayments.due31To60 | number: '1.2-2' }}</td>
@@ -126,7 +127,7 @@ function today(): string {
                     <td class="cf-page__amount">{{ forecast()!.scheduledPayments.total | number: '1.2-2' }}</td>
                   </tr>
                   <tr class="cf-page__totals-row">
-                    <td>Net Cash Flow</td>
+                    <td>{{ 'reports.cashForecast.netCashFlow' | translate }}</td>
                     <td class="cf-page__amount">{{ forecast()!.netCashFlow.overdue | number: '1.2-2' }}</td>
                     <td class="cf-page__amount">{{ forecast()!.netCashFlow.due0To30 | number: '1.2-2' }}</td>
                     <td class="cf-page__amount">{{ forecast()!.netCashFlow.due31To60 | number: '1.2-2' }}</td>

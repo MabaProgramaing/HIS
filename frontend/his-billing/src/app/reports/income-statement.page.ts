@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AppShellLayoutComponent } from '@greenland/his-shared';
@@ -15,7 +16,7 @@ import { IncomeStatementService } from './income-statement.service';
 @Component({
   selector: 'his-billing-income-statement-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, RouterLink, CardModule, SelectModule],
+  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, RouterLink, CardModule, SelectModule, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -25,44 +26,44 @@ import { IncomeStatementService } from './income-statement.service';
       <div class="is-page">
         <header class="is-page__header">
           <div>
-            <h1>Income Statement</h1>
-            <p class="is-page__subtitle">Revenue, Expenses, and Net Income, cumulative from the start of the fiscal year through the selected period (spec §6 Financial Statements). Unlike Balance Sheet accounts, this scope is correct for Revenue/Expenses -- they're temporary accounts that reset each fiscal year.</p>
+            <h1>{{ 'reports.incomeStatement.title' | translate }}</h1>
+            <p class="is-page__subtitle">{{ 'reports.incomeStatement.subtitle' | translate }}</p>
           </div>
         </header>
 
         <p-card>
           <div class="is-page__row">
             <label class="is-page__field">
-              Fiscal Year
-              <p-select [options]="fiscalYears()" optionLabel="name" optionValue="id" placeholder="Select fiscal year..." [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
+              {{ 'reports.shared.fiscalYear' | translate }}
+              <p-select [options]="fiscalYears()" optionLabel="name" optionValue="id" [placeholder]="'reports.shared.selectFiscalYear' | translate" [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
             </label>
             <label class="is-page__field">
-              Fiscal Period
-              <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." [ngModel]="selectedFiscalPeriodId()" (ngModelChange)="onFiscalPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
+              {{ 'reports.shared.fiscalPeriod' | translate }}
+              <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'reports.shared.selectPeriod' | translate" [ngModel]="selectedFiscalPeriodId()" (ngModelChange)="onFiscalPeriodChange($event)" [ngModelOptions]="{ standalone: true }" />
             </label>
             <label class="is-page__field">
-              Company
-              <p-select [options]="companies()" optionLabel="code" optionValue="id" [showClear]="true" placeholder="All companies" [ngModel]="companyId()" (ngModelChange)="onCompanyChange($event)" [ngModelOptions]="{ standalone: true }" />
+              {{ 'reports.shared.company' | translate }}
+              <p-select [options]="companies()" optionLabel="code" optionValue="id" [showClear]="true" [placeholder]="'reports.shared.allCompanies' | translate" [ngModel]="companyId()" (ngModelChange)="onCompanyChange($event)" [ngModelOptions]="{ standalone: true }" />
             </label>
           </div>
         </p-card>
 
         @if (loading()) {
           <p-card>
-            <p class="is-page__subtitle">Loading...</p>
+            <p class="is-page__subtitle">{{ 'common.loading' | translate }}</p>
           </p-card>
         } @else if (incomeStatement() === null) {
           <p-card>
             <div class="is-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-chart-line" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">Select a fiscal period</p>
-              <p class="billing-empty__subtitle">Pick a fiscal year and period above to view its income statement.</p>
+              <p class="billing-empty__title">{{ 'reports.shared.selectFiscalPeriod' | translate }}</p>
+              <p class="billing-empty__subtitle">{{ 'reports.incomeStatement.emptySubtitle' | translate }}</p>
             </div>
           </p-card>
         } @else {
-          <p-card [header]="incomeStatement()!.fiscalYearName + ' -- through ' + incomeStatement()!.fiscalPeriodName">
+          <p-card [header]="'reports.shared.through' | translate: { year: incomeStatement()!.fiscalYearName, period: incomeStatement()!.fiscalPeriodName }">
             <div class="is-page__section">
-              <h2>Revenue</h2>
+              <h2>{{ 'reports.incomeStatement.revenue' | translate }}</h2>
               <table class="is-page__table">
                 <tbody>
                   @for (line of incomeStatement()!.revenue; track line.accountId) {
@@ -73,7 +74,7 @@ import { IncomeStatementService } from './income-statement.service';
                     </tr>
                   }
                   <tr class="is-page__totals-row">
-                    <td colspan="2">Total Revenue</td>
+                    <td colspan="2">{{ 'reports.incomeStatement.totalRevenue' | translate }}</td>
                     <td class="is-page__amount">{{ incomeStatement()!.totalRevenue | number: '1.2-2' }}</td>
                   </tr>
                 </tbody>
@@ -81,7 +82,7 @@ import { IncomeStatementService } from './income-statement.service';
             </div>
 
             <div class="is-page__section">
-              <h2>Expenses</h2>
+              <h2>{{ 'reports.incomeStatement.expenses' | translate }}</h2>
               <table class="is-page__table">
                 <tbody>
                   @for (line of incomeStatement()!.expenses; track line.accountId) {
@@ -92,7 +93,7 @@ import { IncomeStatementService } from './income-statement.service';
                     </tr>
                   }
                   <tr class="is-page__totals-row">
-                    <td colspan="2">Total Expenses</td>
+                    <td colspan="2">{{ 'reports.incomeStatement.totalExpenses' | translate }}</td>
                     <td class="is-page__amount">{{ incomeStatement()!.totalExpenses | number: '1.2-2' }}</td>
                   </tr>
                 </tbody>
@@ -100,19 +101,18 @@ import { IncomeStatementService } from './income-statement.service';
             </div>
 
             <div class="is-page__net-income" [class.is-page__net-income--negative]="(incomeStatement()!.netIncome ?? 0) < 0">
-              <span>Net Income</span>
+              <span>{{ 'reports.incomeStatement.netIncome' | translate }}</span>
               @if (incomeStatement()!.netIncome === null) {
-                <span class="is-page__amount"><i class="pi pi-lock" aria-hidden="true"></i> Restricted</span>
+                <span class="is-page__amount"><i class="pi pi-lock" aria-hidden="true"></i> {{ 'reports.shared.restricted' | translate }}</span>
               } @else {
                 <span class="is-page__amount">{{ incomeStatement()!.netIncome | number: '1.2-2' }}</span>
               }
             </div>
             @if (incomeStatement()!.reportingCurrencyCode; as code) {
               <p class="is-page__subtitle">
-                Also in {{ code }}: Revenue {{ incomeStatement()!.totalRevenueReportingCurrency | number: '1.2-2' }},
-                Expenses {{ incomeStatement()!.totalExpensesReportingCurrency | number: '1.2-2' }}
+                {{ 'reports.incomeStatement.alsoIn' | translate: { code: code, revenue: (incomeStatement()!.totalRevenueReportingCurrency | number: '1.2-2'), expenses: (incomeStatement()!.totalExpensesReportingCurrency | number: '1.2-2') } }}
                 @if (incomeStatement()!.netIncomeReportingCurrency !== null) {
-                  , Net Income {{ incomeStatement()!.netIncomeReportingCurrency | number: '1.2-2' }}
+                  {{ 'reports.incomeStatement.alsoInNetIncome' | translate: { amount: (incomeStatement()!.netIncomeReportingCurrency | number: '1.2-2') } }}
                 }
               </p>
             }
