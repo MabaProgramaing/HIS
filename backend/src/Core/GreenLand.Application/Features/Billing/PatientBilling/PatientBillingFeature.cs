@@ -26,12 +26,14 @@ public static class PatientBillingPermissions
 
 public sealed record BillableServiceDto(
     Guid Id, string Code, string NameEn, string? NameAr, string Category, decimal Price,
-    Guid? DepartmentItemId, string? Department, Guid? RevenueAccountId, bool IsActive);
+    Guid? DepartmentItemId, string? Department, Guid? RevenueAccountId, bool IsActive,
+    string? OrderableKind = null, Guid? OrderableDefinitionId = null, string? Orderable = null);
 
 public sealed record PatientChargeDto(
     Guid Id, Guid BillableServiceId, string ServiceCode, string Description, string? DescriptionAr, string Category,
     decimal Quantity, decimal UnitPrice, decimal Amount, string Status, Guid? EncounterId, Guid? AppointmentId,
-    DateTimeOffset ChargedAt, Guid? SalesInvoiceId, string? InvoiceNumber, string? VoidReason, bool Automatic);
+    DateTimeOffset ChargedAt, Guid? SalesInvoiceId, string? InvoiceNumber, string? VoidReason, bool Automatic,
+    Guid? ClinicalOrderId = null);
 
 public sealed record PatientInvoiceDto(
     Guid Id, string Number, DateOnly InvoiceDate, string Status, decimal Amount, decimal AmountPaid, decimal Balance, string? CurrencyCode);
@@ -61,14 +63,18 @@ public sealed record ListBillableServicesQuery(string? Search = null, BillableSe
 
 public sealed record CreateBillableServiceCommand(
     string Code, string NameEn, string? NameAr, BillableServiceCategory Category, decimal Price,
-    Guid? DepartmentItemId = null, Guid? RevenueAccountId = null) : ICommand<Result<Guid>>, IRequirePermission, IBillableServiceFields
+    Guid? DepartmentItemId = null, Guid? RevenueAccountId = null,
+    BillableOrderableKind? OrderableKind = null, Guid? OrderableDefinitionId = null)
+    : ICommand<Result<Guid>>, IRequirePermission, IBillableServiceFields
 {
     public string PermissionCode => PatientBillingPermissions.ManageServices;
 }
 
 public sealed record UpdateBillableServiceCommand(
     Guid Id, string NameEn, string? NameAr, BillableServiceCategory Category, decimal Price,
-    Guid? DepartmentItemId = null, Guid? RevenueAccountId = null) : ICommand<Result>, IRequirePermission, IBillableServiceFields
+    Guid? DepartmentItemId = null, Guid? RevenueAccountId = null,
+    BillableOrderableKind? OrderableKind = null, Guid? OrderableDefinitionId = null)
+    : ICommand<Result>, IRequirePermission, IBillableServiceFields
 {
     public string PermissionCode => PatientBillingPermissions.ManageServices;
 }
@@ -124,6 +130,13 @@ public interface IBillableServiceFields
     decimal Price { get; }
 
     Guid? DepartmentItemId { get; }
+
+    BillableOrderableKind? OrderableKind { get; }
+
+    Guid? OrderableDefinitionId { get; }
+
+    /// <summary>The orderable the service is charged for, when both halves are given.</summary>
+    BillableOrderable? Orderable => OrderableKind is { } kind && OrderableDefinitionId is { } id ? new BillableOrderable(kind, id) : null;
 }
 
 public sealed class BillableServiceFieldsValidator : AbstractValidator<IBillableServiceFields>
@@ -137,6 +150,13 @@ public sealed class BillableServiceFieldsValidator : AbstractValidator<IBillable
         RuleFor(x => x.DepartmentItemId).Null()
             .When(x => x.Category != BillableServiceCategory.Consultation)
             .WithMessage("Only a consultation fee is tied to a department.");
+        RuleFor(x => x.OrderableKind).IsInEnum().When(x => x.OrderableKind.HasValue);
+        RuleFor(x => x.OrderableDefinitionId).NotNull().NotEqual(Guid.Empty).When(x => x.OrderableKind.HasValue)
+            .WithMessage("Choose the test, study or procedure this service is charged for.");
+        RuleFor(x => x.OrderableKind).NotNull().When(x => x.OrderableDefinitionId.HasValue);
+        RuleFor(x => x.Category)
+            .Must((x, category) => x.Orderable is not { } orderable || orderable.Category == category)
+            .WithMessage("A lab test is charged as Laboratory, an imaging study as Imaging and a procedure as Procedure.");
     }
 }
 
@@ -220,6 +240,71 @@ public static class VisitCharges
             cancellationToken);
     }
 
+    public static string OrderKey(Guid orderId) => $"order:{orderId}";
+
+    /// <summary>
+    /// The charge for a lab, imaging or procedure order just placed: the active service priced for that
+    /// test, study or procedure, if the hospital has priced one. Added to the caller's unit of work, so the
+    /// order and its charge are saved together; an unpriced orderable charges nothing.
+    /// </summary>
+    public static async Task CaptureOrderAsync(
+        IApplicationDbContext dbContext, IUnitOfWork unitOfWork, ClinicalOrder order, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var services = dbContext.BillableServices.AsNoTracking().Where(s => s.IsActive);
+
+        var service = order.LabTestDefinitionId is { } lab
+            ? await services.FirstOrDefaultAsync(s => s.LabTestDefinitionId == lab, cancellationToken)
+            : order.RadiologyStudyDefinitionId is { } study
+                ? await services.FirstOrDefaultAsync(s => s.RadiologyStudyDefinitionId == study, cancellationToken)
+                : order.ProcedureDefinitionId is { } procedure
+                    ? await services.FirstOrDefaultAsync(s => s.ProcedureDefinitionId == procedure, cancellationToken)
+                    : null;
+
+        if (service is null)
+            return;
+
+        // An order placed during a visit that came from an appointment belongs to that appointment too.
+        var appointmentId = await dbContext.Appointments.AsNoTracking()
+            .Where(a => a.EncounterId == order.EncounterId)
+            .Select(a => (Guid?)a.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        await unitOfWork.Repository<PatientCharge>().AddAsync(
+            PatientCharge.Capture(order.PatientId, service, 1, now, order.EncounterId, appointmentId, OrderKey(order.Id), order.Id),
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// An order cancelled before it was done: its charge, if not yet invoiced, is voided as "service not
+    /// performed". One already on an invoice is left for billing to credit -- an invoice is a financial
+    /// document and is never rewritten from the clinical side.
+    /// </summary>
+    public static async Task VoidForCancelledOrderAsync(
+        IApplicationDbContext dbContext, IUnitOfWork unitOfWork, Guid orderId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var charges = await dbContext.PatientCharges
+            .Where(c => c.ClinicalOrderId == orderId && c.Status == PatientChargeStatus.Pending)
+            .ToListAsync(cancellationToken);
+
+        if (charges.Count == 0)
+            return;
+
+        var reason = await dbContext.ClinicalCatalogItems.AsNoTracking()
+            .Join(dbContext.ClinicalCatalogs.AsNoTracking().Where(c => c.Code == "reason-charge-void"), i => i.CatalogId, c => c.Id, (i, c) => i)
+            .Where(i => i.Code == "NOT-PERFORMED")
+            .Select(i => new { i.Id, i.NameEn })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (reason is null)
+            return;
+
+        foreach (var charge in charges)
+        {
+            charge.Void(reason.Id, reason.NameEn, now);
+            unitOfWork.Repository<PatientCharge>().Update(charge);
+        }
+    }
+
     /// <summary>A visit opened for an appointment: its charges carry the appointment too.</summary>
     public static async Task LinkAppointmentAsync(
         IApplicationDbContext dbContext, IUnitOfWork unitOfWork, Guid encounterId, Guid appointmentId, CancellationToken cancellationToken)
@@ -295,20 +380,55 @@ public sealed class ListBillableServicesQueryHandler(IApplicationDbContext dbCon
             .OrderBy(x => x.s.Category).ThenBy(x => x.s.Code)
             .ToListAsync(cancellationToken);
 
+        var labIds = rows.Where(r => r.s.LabTestDefinitionId.HasValue).Select(r => r.s.LabTestDefinitionId!.Value).ToList();
+        var studyIds = rows.Where(r => r.s.RadiologyStudyDefinitionId.HasValue).Select(r => r.s.RadiologyStudyDefinitionId!.Value).ToList();
+        var procedureIds = rows.Where(r => r.s.ProcedureDefinitionId.HasValue).Select(r => r.s.ProcedureDefinitionId!.Value).ToList();
+
+        var names = (await dbContext.LabTestDefinitions.AsNoTracking().Where(d => labIds.Contains(d.Id)).Select(d => new { d.Id, d.NameEn }).ToListAsync(cancellationToken))
+            .Concat(await dbContext.RadiologyStudyDefinitions.AsNoTracking().Where(d => studyIds.Contains(d.Id)).Select(d => new { d.Id, d.NameEn }).ToListAsync(cancellationToken))
+            .Concat(await dbContext.ProcedureDefinitions.AsNoTracking().Where(d => procedureIds.Contains(d.Id)).Select(d => new { d.Id, d.NameEn }).ToListAsync(cancellationToken))
+            .ToDictionary(d => d.Id, d => d.NameEn);
+
         return Result.Success<IReadOnlyList<BillableServiceDto>>(
         [
-            .. rows.Select(r => new BillableServiceDto(
-                r.s.Id, r.s.Code, r.s.NameEn, r.s.NameAr, r.s.Category.ToString(), r.s.Price,
-                r.s.DepartmentItemId, r.Department, r.s.RevenueAccountId, r.s.IsActive)),
+            .. rows.Select(r =>
+            {
+                var orderable = BillableServiceRules.OrderableOf(r.s);
+                return new BillableServiceDto(
+                    r.s.Id, r.s.Code, r.s.NameEn, r.s.NameAr, r.s.Category.ToString(), r.s.Price,
+                    r.s.DepartmentItemId, r.Department, r.s.RevenueAccountId, r.s.IsActive,
+                    orderable?.Kind.ToString(), orderable?.DefinitionId,
+                    orderable is null ? null : names.GetValueOrDefault(orderable.DefinitionId));
+            }),
         ]);
     }
 }
 
 internal static class BillableServiceRules
 {
+    public static BillableOrderable? OrderableOf(BillableService service) =>
+        service.LabTestDefinitionId is { } lab ? new BillableOrderable(BillableOrderableKind.LabTest, lab)
+        : service.RadiologyStudyDefinitionId is { } study ? new BillableOrderable(BillableOrderableKind.ImagingStudy, study)
+        : service.ProcedureDefinitionId is { } procedure ? new BillableOrderable(BillableOrderableKind.Procedure, procedure)
+        : null;
+
     public static async Task<Error?> CheckReferencesAsync(
-        IApplicationDbContext dbContext, Guid? departmentItemId, Guid? revenueAccountId, CancellationToken cancellationToken)
+        IApplicationDbContext dbContext, Guid? departmentItemId, Guid? revenueAccountId, CancellationToken cancellationToken,
+        BillableOrderable? orderable = null)
     {
+        if (orderable is not null)
+        {
+            var exists = orderable.Kind switch
+            {
+                BillableOrderableKind.LabTest => await dbContext.LabTestDefinitions.AsNoTracking().AnyAsync(d => d.Id == orderable.DefinitionId, cancellationToken),
+                BillableOrderableKind.ImagingStudy => await dbContext.RadiologyStudyDefinitions.AsNoTracking().AnyAsync(d => d.Id == orderable.DefinitionId, cancellationToken),
+                _ => await dbContext.ProcedureDefinitions.AsNoTracking().AnyAsync(d => d.Id == orderable.DefinitionId, cancellationToken),
+            };
+
+            if (!exists)
+                return Error.Validation("BillableService.InvalidOrderable", "The test, study or procedure does not exist.");
+        }
+
         if (departmentItemId is { } departmentId)
         {
             var department = await ClinicalReferenceResolver.ResolveCatalogItemNameAsync(dbContext, departmentId, "department", cancellationToken);
@@ -325,7 +445,7 @@ internal static class BillableServiceRules
 
     public static readonly Error Duplicate = Error.Conflict(
         "BillableService.Duplicate",
-        "Another service already uses this code, or this department already has an active consultation fee.");
+        "Another service already uses this code, or this department, test, study or procedure already has an active service.");
 }
 
 public sealed class CreateBillableServiceCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
@@ -333,11 +453,13 @@ public sealed class CreateBillableServiceCommandHandler(IUnitOfWork unitOfWork, 
 {
     public async Task<Result<Guid>> Handle(CreateBillableServiceCommand request, CancellationToken cancellationToken)
     {
-        if (await BillableServiceRules.CheckReferencesAsync(dbContext, request.DepartmentItemId, request.RevenueAccountId, cancellationToken) is { } error)
+        var orderable = ((IBillableServiceFields)request).Orderable;
+
+        if (await BillableServiceRules.CheckReferencesAsync(dbContext, request.DepartmentItemId, request.RevenueAccountId, cancellationToken, orderable) is { } error)
             return Result.Failure<Guid>(error);
 
         var service = BillableService.Create(
-            request.Code, request.NameEn, request.NameAr, request.Category, request.Price, request.DepartmentItemId, request.RevenueAccountId);
+            request.Code, request.NameEn, request.NameAr, request.Category, request.Price, request.DepartmentItemId, request.RevenueAccountId, orderable);
 
         await unitOfWork.Repository<BillableService>().AddAsync(service, cancellationToken);
 
@@ -365,11 +487,13 @@ public sealed class UpdateBillableServiceCommandHandler(IUnitOfWork unitOfWork, 
         if (service is null)
             return Result.Failure(Error.NotFound("BillableService.NotFound", $"Service '{request.Id}' was not found."));
 
-        if (await BillableServiceRules.CheckReferencesAsync(dbContext, request.DepartmentItemId, request.RevenueAccountId, cancellationToken) is { } error)
+        var orderable = ((IBillableServiceFields)request).Orderable;
+
+        if (await BillableServiceRules.CheckReferencesAsync(dbContext, request.DepartmentItemId, request.RevenueAccountId, cancellationToken, orderable) is { } error)
             return Result.Failure(error);
 
         // Charges already captured keep the price they were captured at.
-        service.Update(request.NameEn, request.NameAr, request.Category, request.Price, request.DepartmentItemId, request.RevenueAccountId);
+        service.Update(request.NameEn, request.NameAr, request.Category, request.Price, request.DepartmentItemId, request.RevenueAccountId, orderable);
         repository.Update(service);
 
         try
@@ -459,7 +583,7 @@ public sealed class GetPatientBillingQueryHandler(IApplicationDbContext dbContex
                 c.Charge.Id, c.Charge.BillableServiceId, c.Code, c.Charge.Description, c.NameAr, c.Charge.Category.ToString(),
                 c.Charge.Quantity, c.Charge.UnitPrice, c.Charge.Amount, c.Charge.Status.ToString(), c.Charge.EncounterId,
                 c.Charge.AppointmentId, c.Charge.ChargedAt, c.Charge.SalesInvoiceId, c.InvoiceNumber, c.Charge.VoidReason,
-                c.Charge.SourceKey is not null))
+                c.Charge.SourceKey is not null, c.Charge.ClinicalOrderId))
             .ToList();
 
         var invoiceDtos = invoices

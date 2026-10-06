@@ -9,7 +9,7 @@ import { EmrNavComponent } from '../shared/emr-nav.component';
 import { ClinicalLookupComponent } from '../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../clinical-reference/clinical-reference.service';
 import { PatientBillingService } from './patient-billing.service';
-import { BillableService, SERVICE_CATEGORIES, ServiceCategory, categoryKey, money } from './patient-billing.models';
+import { BillableService, ORDERABLE_FOR, SERVICE_CATEGORIES, ServiceCategory, categoryKey, money } from './patient-billing.models';
 
 /**
  * The hospital's service price list: what patients are charged for and at what price. A consultation
@@ -69,6 +69,15 @@ import { BillableService, SERVICE_CATEGORIES, ServiceCategory, categoryKey, mone
                 <span class="sp__label">{{ 'emr.s.priceIls' | translate }} <span class="sp__req">*</span></span>
                 <input type="number" class="sp__input" dir="ltr" min="0" step="0.01" [ngModel]="price()" (ngModelChange)="price.set(+$event)" />
               </label>
+              @if (orderableSource(); as source) {
+                <his-emr-clinical-lookup
+                  [source]="source"
+                  [label]="'emr.s.chargedWhenOrdered' | translate"
+                  [placeholder]="'emr.s.notAutomatic' | translate"
+                  [item]="orderable()"
+                  (itemChange)="orderable.set($event)"
+                />
+              }
               @if (category() === 'Consultation') {
                 <his-emr-clinical-lookup
                   [source]="departmentSource"
@@ -79,6 +88,9 @@ import { BillableService, SERVICE_CATEGORIES, ServiceCategory, categoryKey, mone
                 />
               }
             </div>
+            @if (orderableSource()) {
+              <p class="sp__hint"><i class="pi pi-info-circle" aria-hidden="true"></i>{{ 'emr.s.orderFeeHint' | translate }}</p>
+            }
             @if (category() === 'Consultation') {
               <p class="sp__hint"><i class="pi pi-info-circle" aria-hidden="true"></i>{{ 'emr.s.consultationFeeHint' | translate }}</p>
             }
@@ -130,7 +142,7 @@ import { BillableService, SERVICE_CATEGORIES, ServiceCategory, categoryKey, mone
                     <th scope="col">{{ 'emr.s.code' | translate }}</th>
                     <th scope="col">{{ 'emr.s.service' | translate }}</th>
                     <th scope="col">{{ 'emr.s.serviceCategory' | translate }}</th>
-                    <th scope="col">{{ 'emr.s.department' | translate }}</th>
+                    <th scope="col">{{ 'emr.s.chargedAutomaticallyFor' | translate }}</th>
                     <th scope="col" class="sp__num">{{ 'emr.s.price' | translate }}</th>
                     <th scope="col">{{ 'emr.s.status' | translate }}</th>
                     <th scope="col"><span class="sp__sr">{{ 'emr.s.actions' | translate }}</span></th>
@@ -147,7 +159,15 @@ import { BillableService, SERVICE_CATEGORIES, ServiceCategory, categoryKey, mone
                         }
                       </td>
                       <td><span class="sp__chip">{{ categoryKey(s.category) | translate }}</span></td>
-                      <td>{{ s.department ?? '—' }}</td>
+                      <td>
+                        @if (s.department) {
+                          {{ s.department }}
+                        } @else if (s.orderable) {
+                          <span class="sp__auto"><i class="pi pi-bolt" aria-hidden="true"></i>{{ s.orderable }}</span>
+                        } @else {
+                          —
+                        }
+                      </td>
                       <td class="sp__num" dir="ltr">{{ money(s.price) }}</td>
                       <td>
                         <span class="sp__status" [class.sp__status--on]="s.isActive">{{ (s.isActive ? 'emr.s.active' : 'emr.s.inactive') | translate }}</span>
@@ -196,6 +216,13 @@ export class ServicePricesPage {
   protected readonly category = signal<ServiceCategory>('Consultation');
   protected readonly price = signal(0);
   protected readonly department = signal<ClinicalLookupItem | null>(null);
+  protected readonly orderable = signal<ClinicalLookupItem | null>(null);
+
+  /** Lab, imaging and procedure services can be tied to the test, study or procedure whose orders they charge. */
+  protected readonly orderableSource = computed<ClinicalLookupSource | null>(() => {
+    const target = ORDERABLE_FOR[this.category()];
+    return target ? ({ kind: target.source } as ClinicalLookupSource) : null;
+  });
 
   protected readonly categoryOptions = computed(() => {
     this.translate.currentLang();
@@ -243,6 +270,9 @@ export class ServicePricesPage {
   }
 
   protected setCategory(category: ServiceCategory): void {
+    if (category !== this.category()) {
+      this.orderable.set(null);
+    }
     this.category.set(category);
     if (category !== 'Consultation') {
       this.department.set(null);
@@ -257,6 +287,7 @@ export class ServicePricesPage {
     this.category.set('Consultation');
     this.price.set(0);
     this.department.set(null);
+    this.orderable.set(null);
     this.formOpen.set(true);
   }
 
@@ -270,6 +301,11 @@ export class ServicePricesPage {
     this.department.set(
       service.departmentItemId
         ? { id: service.departmentItemId, code: '', nameEn: service.department ?? '', nameAr: null, detail: null }
+        : null,
+    );
+    this.orderable.set(
+      service.orderableDefinitionId
+        ? { id: service.orderableDefinitionId, code: '', nameEn: service.orderable ?? '', nameAr: null, detail: null }
         : null,
     );
     this.formOpen.set(true);
@@ -287,6 +323,8 @@ export class ServicePricesPage {
       price: this.price(),
       departmentItemId: this.category() === 'Consultation' ? (this.department()?.id ?? null) : null,
       revenueAccountId: editing?.revenueAccountId ?? null,
+      orderableKind: this.orderable() ? (ORDERABLE_FOR[this.category()]?.kind ?? null) : null,
+      orderableDefinitionId: this.orderableSource() ? (this.orderable()?.id ?? null) : null,
     };
     this.run(
       editing ? this.billingService.updateService(editing.id, request) : this.billingService.createService({ ...request, code: this.code().trim() }),

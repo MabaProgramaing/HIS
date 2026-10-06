@@ -201,6 +201,17 @@
   color: var(--gl-color-success-fg);
 }
 
+.sp__auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  .pi {
+    color: var(--gl-color-warning-fg);
+    font-size: 12px;
+  }
+}
+
 .sp__row-actions {
   text-align: end;
   white-space: nowrap;
