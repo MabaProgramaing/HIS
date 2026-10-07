@@ -3,6 +3,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Billing.CustomerPayments.Commands.RecordCustomerPayment;
+using GreenLand.Application.Features.Billing.Insurance;
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.CreateSalesInvoice;
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.PostSalesInvoice;
 using GreenLand.Application.Features.Emr.ClinicalReference;
@@ -33,7 +34,9 @@ public sealed record PatientChargeDto(
     Guid Id, Guid BillableServiceId, string ServiceCode, string Description, string? DescriptionAr, string Category,
     decimal Quantity, decimal UnitPrice, decimal Amount, string Status, Guid? EncounterId, Guid? AppointmentId,
     DateTimeOffset ChargedAt, Guid? SalesInvoiceId, string? InvoiceNumber, string? VoidReason, bool Automatic,
-    Guid? ClinicalOrderId = null);
+    Guid? ClinicalOrderId = null, decimal InsurerShare = 0, decimal PatientShare = 0, decimal CopayAmount = 0,
+    string? ApprovalNumber = null, bool NeedsApproval = false, string? ClaimStatus = null, decimal ClaimRejectedAmount = 0,
+    string? ClaimRejectionReason = null);
 
 public sealed record PatientInvoiceDto(
     Guid Id, string Number, DateOnly InvoiceDate, string Status, decimal Amount, decimal AmountPaid, decimal Balance, string? CurrencyCode);
@@ -49,9 +52,16 @@ public sealed record PatientBillingDto(
     decimal PendingAmount,
     decimal OutstandingBalance,
     bool HasOpenFiscalPeriod,
-    IReadOnlyList<CashAccountDto> CashAccounts);
+    IReadOnlyList<CashAccountDto> CashAccounts,
+    PatientInsuranceDto? Insurance = null,
+    decimal PendingInsurerAmount = 0);
 
-public sealed record PatientInvoiceResultDto(Guid InvoiceId, string Number, decimal Amount, bool Posted, string? NotPostedReason);
+/// <summary>
+/// The patient's invoice for their share (null when the insurer covers every selected charge in full) and
+/// the insurer shares now waiting to be claimed.
+/// </summary>
+public sealed record PatientInvoiceResultDto(
+    Guid? InvoiceId, string? Number, decimal Amount, bool Posted, string? NotPostedReason, decimal InsurerAmount = 0);
 
 // --- requests -------------------------------------------------------------------------------------
 
@@ -557,6 +567,16 @@ public sealed class GetPatientBillingQueryHandler(IApplicationDbContext dbContex
             .SelectMany(x => x.i.DefaultIfEmpty(), (x, i) => new { x.x.Charge, x.x.Code, x.x.NameAr, InvoiceNumber = i == null ? null : i.Number })
             .ToListAsync(cancellationToken);
 
+        // Pending charges show the split they would get if invoiced now; invoiced ones show the split they got.
+        var terms = await InsuranceSplitter.TermsForAsync(dbContext, request.PatientId, cancellationToken);
+        var pending = charges.Select(c => c.Charge).Where(c => c.Status == PatientChargeStatus.Pending).ToList();
+        var preview = await InsuranceSplitter.SplitAsync(dbContext, terms, pending, cancellationToken);
+
+        var batchIds = charges.Where(c => c.Charge.ClaimBatchId.HasValue).Select(c => c.Charge.ClaimBatchId!.Value).Distinct().ToList();
+        var batchStatuses = await dbContext.InsuranceClaimBatches.AsNoTracking()
+            .Where(b => batchIds.Contains(b.Id))
+            .ToDictionaryAsync(b => b.Id, b => b.Status, cancellationToken);
+
         var customerId = await dbContext.Customers.AsNoTracking()
             .Where(c => c.PatientId == request.PatientId)
             .Select(c => (Guid?)c.Id)
@@ -579,11 +599,27 @@ public sealed class GetPatientBillingQueryHandler(IApplicationDbContext dbContex
 
         var chargeDtos = charges
             .OrderByDescending(c => c.Charge.ChargedAt)
-            .Select(c => new PatientChargeDto(
-                c.Charge.Id, c.Charge.BillableServiceId, c.Code, c.Charge.Description, c.NameAr, c.Charge.Category.ToString(),
-                c.Charge.Quantity, c.Charge.UnitPrice, c.Charge.Amount, c.Charge.Status.ToString(), c.Charge.EncounterId,
-                c.Charge.AppointmentId, c.Charge.ChargedAt, c.Charge.SalesInvoiceId, c.InvoiceNumber, c.Charge.VoidReason,
-                c.Charge.SourceKey is not null, c.Charge.ClinicalOrderId))
+            .Select(c =>
+            {
+                var charge = c.Charge;
+                var insurer = charge.Status switch
+                {
+                    PatientChargeStatus.Pending => preview.GetValueOrDefault(charge.Id)?.InsurerShare ?? 0,
+                    PatientChargeStatus.Invoiced => charge.InsurerShare,
+                    _ => 0,
+                };
+                var copay = charge.Status == PatientChargeStatus.Pending ? preview.GetValueOrDefault(charge.Id)?.CopayAmount ?? 0 : charge.CopayAmount;
+
+                return new PatientChargeDto(
+                    charge.Id, charge.BillableServiceId, c.Code, charge.Description, c.NameAr, charge.Category.ToString(),
+                    charge.Quantity, charge.UnitPrice, charge.Amount, charge.Status.ToString(), charge.EncounterId,
+                    charge.AppointmentId, charge.ChargedAt, charge.SalesInvoiceId, c.InvoiceNumber, charge.VoidReason,
+                    charge.SourceKey is not null, charge.ClinicalOrderId,
+                    insurer, charge.Status == PatientChargeStatus.Voided ? 0 : charge.Amount - insurer, copay,
+                    charge.ApprovalNumber, InsuranceSplitter.NeedsApproval(terms, charge),
+                    InsuranceClaims.StatusOf(charge, charge.ClaimBatchId is { } batch ? batchStatuses.GetValueOrDefault(batch) : null),
+                    charge.ClaimRejectedAmount, charge.ClaimRejectionReason);
+            })
             .ToList();
 
         var invoiceDtos = invoices
@@ -598,10 +634,12 @@ public sealed class GetPatientBillingQueryHandler(IApplicationDbContext dbContex
             customerId,
             chargeDtos,
             invoiceDtos,
-            chargeDtos.Where(c => c.Status == nameof(PatientChargeStatus.Pending)).Sum(c => c.Amount),
+            chargeDtos.Where(c => c.Status == nameof(PatientChargeStatus.Pending)).Sum(c => c.PatientShare),
             live.Sum(i => i.Balance),
             hasOpenPeriod,
-            cashAccounts));
+            cashAccounts,
+            await InsuranceMapping.PolicyAsync(dbContext, terms, today, cancellationToken),
+            chargeDtos.Where(c => c.Status == nameof(PatientChargeStatus.Pending)).Sum(c => c.InsurerShare)));
     }
 }
 
@@ -698,10 +736,29 @@ public sealed class InvoicePatientChargesCommandHandler(IUnitOfWork unitOfWork, 
                 .ToListAsync(ct);
 
             if (charges.Count != request.ChargeIds.Count || charges.Any(c => c.PatientId != request.PatientId))
-                return Result.Failure<(Guid, List<PatientCharge>)>(Error.Validation("PatientBilling.InvalidCharges", "Every charge must be one of this patient's."));
+                return Result.Failure<(Guid?, decimal)>(Error.Validation("PatientBilling.InvalidCharges", "Every charge must be one of this patient's."));
 
             if (charges.Any(c => c.Status != PatientChargeStatus.Pending))
-                return Result.Failure<(Guid, List<PatientCharge>)>(Error.Conflict("PatientBilling.NotPending", "Only pending charges can be invoiced."));
+                return Result.Failure<(Guid?, decimal)>(Error.Conflict("PatientBilling.NotPending", "Only pending charges can be invoiced."));
+
+            // The insurer's shares are claimed from the payer later; the patient is invoiced for the rest.
+            var terms = await InsuranceSplitter.TermsForAsync(dbContext, request.PatientId, ct);
+            var splits = await InsuranceSplitter.SplitAsync(dbContext, terms, charges, ct);
+            var insurerAmount = splits.Values.Sum(s => s.InsurerShare);
+
+            decimal PatientShareOf(PatientCharge charge) => charge.Amount - (splits.GetValueOrDefault(charge.Id)?.InsurerShare ?? 0);
+
+            if (charges.All(c => PatientShareOf(c) <= 0))
+            {
+                foreach (var charge in charges)
+                {
+                    charge.MarkInvoiced(null, splits.GetValueOrDefault(charge.Id));
+                    unitOfWork.Repository<PatientCharge>().Update(charge);
+                }
+
+                await unitOfWork.SaveChangesAsync(ct);
+                return Result.Success<(Guid?, decimal)>((null, insurerAmount));
+            }
 
             var customer = await dbContext.Customers.FirstOrDefaultAsync(c => c.PatientId == request.PatientId, ct);
 
@@ -716,10 +773,16 @@ public sealed class InvoicePatientChargesCommandHandler(IUnitOfWork unitOfWork, 
                 .Where(s => charges.Select(c => c.BillableServiceId).Contains(s.Id))
                 .ToDictionaryAsync(s => s.Id, s => s.RevenueAccountId, ct);
 
+            // A self-pay charge is invoiced as charged; an insured one as one unit of the patient's share.
             var lines = charges
+                .Where(c => PatientShareOf(c) > 0)
                 .OrderBy(c => c.ChargedAt)
-                .Select(c => new SalesInvoiceLineInput(
-                    null, c.Description, c.Quantity, c.UnitPrice, null, 0m, revenueAccounts.GetValueOrDefault(c.BillableServiceId), null, null))
+                .Select(c => splits.GetValueOrDefault(c.Id) is { InsurerShare: > 0 }
+                    ? new SalesInvoiceLineInput(
+                        null, $"{c.Description} - patient share", 1, PatientShareOf(c), null, 0m,
+                        revenueAccounts.GetValueOrDefault(c.BillableServiceId), null, null)
+                    : new SalesInvoiceLineInput(
+                        null, c.Description, c.Quantity, c.UnitPrice, null, 0m, revenueAccounts.GetValueOrDefault(c.BillableServiceId), null, null))
                 .ToList();
 
             var created = await sender.Send(
@@ -729,22 +792,27 @@ public sealed class InvoicePatientChargesCommandHandler(IUnitOfWork unitOfWork, 
                 ct);
 
             if (created.IsFailure)
-                return Result.Failure<(Guid, List<PatientCharge>)>(created.FirstError);
+                return Result.Failure<(Guid?, decimal)>(created.FirstError);
 
             foreach (var charge in charges)
             {
-                charge.MarkInvoiced(created.Value);
+                // A charge the insurer covers in full is not on the patient's invoice.
+                charge.MarkInvoiced(PatientShareOf(charge) > 0 ? created.Value : null, splits.GetValueOrDefault(charge.Id));
                 unitOfWork.Repository<PatientCharge>().Update(charge);
             }
 
             await unitOfWork.SaveChangesAsync(ct);
-            return Result.Success((created.Value, charges));
+            return Result.Success<(Guid?, decimal)>((created.Value, insurerAmount));
         }, cancellationToken);
 
         if (drafted.IsFailure)
             return Result.Failure<PatientInvoiceResultDto>(drafted.FirstError);
 
-        var invoiceId = drafted.Value.Item1;
+        var (draftId, insurerTotal) = drafted.Value;
+
+        if (draftId is not { } invoiceId)
+            return Result.Success(new PatientInvoiceResultDto(null, null, 0, false, null, insurerTotal));
+
         string? notPosted = null;
 
         // Posting is the checker side of billing's maker-checker: it runs under its own permission, so a
@@ -762,7 +830,7 @@ public sealed class InvoicePatientChargesCommandHandler(IUnitOfWork unitOfWork, 
         var invoice = await dbContext.SalesInvoices.AsNoTracking().FirstAsync(i => i.Id == invoiceId, cancellationToken);
 
         return Result.Success(new PatientInvoiceResultDto(
-            invoice.Id, invoice.Number, invoice.Amount, invoice.Status == SalesInvoiceStatus.Posted, notPosted));
+            invoice.Id, invoice.Number, invoice.Amount, invoice.Status == SalesInvoiceStatus.Posted, notPosted, insurerTotal));
     }
 }
 

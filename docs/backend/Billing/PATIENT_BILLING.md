@@ -35,8 +35,9 @@ billing permission and data-scope rule still applies.
   no-show is never charged, and a walk-in is charged the same way.
 - **Currency:** prices and patient invoices are in the base currency. Multi-currency pricing is
   left for when a priced service needs it.
-- **Insurance / third-party payers:** not modelled. Every charge bills the patient's own account.
-  Insurer billing (contracts, claims, co-pay splits) is a product decision still to be made.
+- **Insurance / third-party payers (2026-10-07):** modelled — see
+  [HEALTH_INSURANCE.md](HEALTH_INSURANCE.md). An insured patient's charges are split at invoicing:
+  the patient invoice carries the patient share; the insurer share is claimed monthly per payer.
 - **Labs, imaging and procedures (2026-10-06):** a Laboratory, Imaging or Procedure service can
   name one lab test, imaging study or procedure definition, with one active service per
   definition. Placing an order for it charges that price in the order's own save

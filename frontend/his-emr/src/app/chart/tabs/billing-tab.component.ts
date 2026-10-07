@@ -11,7 +11,9 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { localDateKey, localTime } from '../../appointments/appointment.models';
 import { PatientBillingService } from '../../patient-billing/patient-billing.service';
+import { InsuranceService } from '../../patient-billing/insurance.service';
 import { BillableService, PatientBilling, PatientCharge, PatientInvoice, categoryKey, money } from '../../patient-billing/patient-billing.models';
+import { InsuranceCardComponent } from './insurance-card.component';
 
 const CASH_ACCOUNT_KEY = 'emr.billing.cashAccount';
 
@@ -24,7 +26,16 @@ const CASH_ACCOUNT_KEY = 'emr.billing.cashAccount';
 @Component({
   selector: 'his-emr-billing-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, FormsModule, SelectModule, ButtonComponent, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
+  imports: [
+    TranslatePipe,
+    FormsModule,
+    SelectModule,
+    ButtonComponent,
+    ClinicalLookupComponent,
+    SectionCardComponent,
+    EmptyStateComponent,
+    InsuranceCardComponent,
+  ],
   template: `
     <div class="bill">
       @if (loading()) {
@@ -34,9 +45,15 @@ const CASH_ACCOUNT_KEY = 'emr.billing.cashAccount';
       } @else if (billing(); as b) {
         <div class="bill__totals">
           <div class="bill__total">
-            <span>{{ 'emr.s.unbilledCharges' | translate }}</span>
+            <span>{{ (insured() ? 'emr.ins.unbilledPatientShare' : 'emr.s.unbilledCharges') | translate }}</span>
             <strong>{{ money(b.pendingAmount) }}</strong>
           </div>
+          @if (insured()) {
+            <div class="bill__total bill__total--insurer">
+              <span>{{ 'emr.ins.unbilledInsurerShare' | translate }}</span>
+              <strong>{{ money(b.pendingInsurerAmount) }}</strong>
+            </div>
+          }
           <div class="bill__total" [class.bill__total--due]="b.outstandingBalance > 0">
             <span>{{ 'emr.s.balanceDue' | translate }}</span>
             <strong>{{ money(b.outstandingBalance) }}</strong>
@@ -45,6 +62,22 @@ const CASH_ACCOUNT_KEY = 'emr.billing.cashAccount';
 
         @if (!b.hasOpenFiscalPeriod) {
           <p class="bill__notice"><i class="pi pi-info-circle" aria-hidden="true"></i>{{ 'emr.s.noOpenFiscalPeriod' | translate }}</p>
+        }
+
+        <his-emr-insurance-card [patientId]="patientId" [insurance]="b.insurance" [canWrite]="canWrite()" (changed)="load()" />
+
+        @if (approving(); as charge) {
+          <div class="bill__panel">
+            <p class="bill__panel-title">{{ 'emr.ins.approvalFor' | translate: { item: name(charge) } }}</p>
+            <label class="bill__field bill__field--grow">
+              <span class="bill__label">{{ 'emr.ins.approvalNumber' | translate }}</span>
+              <input class="bill__input" maxlength="60" dir="ltr" [ngModel]="approvalNumber()" (ngModelChange)="approvalNumber.set($event)" />
+            </label>
+            <div class="bill__panel-actions">
+              <gl-button variant="secondary" (pressed)="approving.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
+              <gl-button [disabled]="busy()" (pressed)="saveApproval(charge)">{{ 'emr.s.save' | translate }}</gl-button>
+            </div>
+          </div>
         }
 
         <!-- Charges -->
@@ -117,6 +150,10 @@ const CASH_ACCOUNT_KEY = 'emr.billing.cashAccount';
                     <th scope="col">{{ 'emr.s.service' | translate }}</th>
                     <th scope="col" class="bill__num">{{ 'emr.s.quantity' | translate }}</th>
                     <th scope="col" class="bill__num">{{ 'emr.s.amount' | translate }}</th>
+                    @if (insured()) {
+                      <th scope="col" class="bill__num">{{ 'emr.ins.insurerShare' | translate }}</th>
+                      <th scope="col" class="bill__num">{{ 'emr.ins.patientShare' | translate }}</th>
+                    }
                     <th scope="col">{{ 'emr.s.status' | translate }}</th>
                     <th scope="col"><span class="bill__sr">{{ 'emr.s.actions' | translate }}</span></th>
                   </tr>
@@ -151,10 +188,23 @@ const CASH_ACCOUNT_KEY = 'emr.billing.cashAccount';
                           @if (c.automatic) {
                             <span class="bill__tag">{{ 'emr.s.automatic' | translate }}</span>
                           }
+                          @if (c.needsApproval) {
+                            <span class="bill__tag bill__tag--warn"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i>{{ 'emr.ins.needsApproval' | translate }}</span>
+                          }
+                          @if (c.approvalNumber) {
+                            <span class="bill__tag bill__tag--visit" dir="auto"><i class="pi pi-verified" aria-hidden="true"></i>{{ 'emr.ins.approvalTag' | translate: { number: c.approvalNumber } }}</span>
+                          }
+                          @if (c.copayAmount > 0) {
+                            <span class="bill__tag">{{ 'emr.ins.copayTag' | translate: { amount: money(c.copayAmount) } }}</span>
+                          }
                         </span>
                       </td>
                       <td class="bill__num">{{ c.quantity }}</td>
                       <td class="bill__num" dir="ltr">{{ money(c.amount) }}</td>
+                      @if (insured()) {
+                        <td class="bill__num bill__insurer" dir="ltr">{{ c.status === 'Voided' ? '—' : money(c.insurerShare) }}</td>
+                        <td class="bill__num bill__strong" dir="ltr">{{ c.status === 'Voided' ? '—' : money(c.patientShare) }}</td>
+                      }
                       <td>
                         <span class="bill__status" [class]="'bill__status bill__status--' + c.status">{{ 'emr.s.chargeStatus' + c.status | translate }}</span>
                         @if (c.invoiceNumber) {
@@ -163,8 +213,19 @@ const CASH_ACCOUNT_KEY = 'emr.billing.cashAccount';
                         @if (c.voidReason) {
                           <span class="bill__muted">{{ c.voidReason }}</span>
                         }
+                        @if (c.claimStatus) {
+                          <span class="bill__claim" [class]="'bill__claim bill__claim--' + c.claimStatus">{{ 'emr.ins.claim' + c.claimStatus | translate }}</span>
+                        }
+                        @if (c.claimRejectionReason) {
+                          <span class="bill__muted">{{ c.claimRejectionReason }}</span>
+                        }
                       </td>
                       <td class="bill__row-actions">
+                        @if (c.status === 'Pending' && canWrite() && (c.needsApproval || c.approvalNumber)) {
+                          <button type="button" class="bill__icon-btn" [attr.aria-label]="'emr.ins.approvalNumber' | translate" [attr.title]="'emr.ins.approvalNumber' | translate" (click)="startApproval(c)">
+                            <i class="pi pi-verified" aria-hidden="true"></i>
+                          </button>
+                        }
                         @if (c.status === 'Pending' && canWrite()) {
                           <button type="button" class="bill__icon-btn" [attr.aria-label]="'emr.s.voidCharge' | translate" [attr.title]="'emr.s.voidCharge' | translate" (click)="startVoid(c)">
                             <i class="pi pi-times" aria-hidden="true"></i>
@@ -277,6 +338,16 @@ const CASH_ACCOUNT_KEY = 'emr.billing.cashAccount';
     .bill__total strong { font-size: 22px; }
     .bill__total--due { border-color: var(--gl-color-warning-border); background: var(--gl-color-warning-bg); }
     .bill__total--due strong { color: var(--gl-color-warning-fg); }
+    .bill__total--insurer { border-color: var(--gl-color-info-border); background: var(--gl-color-info-bg); }
+    .bill__total--insurer strong { color: var(--gl-color-info-fg); }
+    .bill__insurer { color: var(--gl-color-info-fg); }
+    .bill__tag--warn { background: var(--gl-color-warning-bg); color: var(--gl-color-warning-fg); }
+    .bill__claim {
+      display: inline-flex; margin-top: 4px; padding: 1px 8px; border-radius: 50px; font-size: 11px; font-weight: 700;
+      background: var(--gl-color-info-bg); color: var(--gl-color-info-fg);
+    }
+    .bill__claim--Accepted { background: var(--gl-color-success-bg); color: var(--gl-color-success-fg); }
+    .bill__claim--Rejected, .bill__claim--PartlyRejected { background: var(--gl-color-danger-bg, var(--gl-color-warning-bg)); color: var(--gl-color-danger-fg, var(--gl-color-warning-fg)); }
     .bill__notice {
       display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 14px; border-radius: 10px;
       background: var(--gl-color-info-bg); color: var(--gl-color-info-fg); font-size: 13px;
@@ -335,6 +406,7 @@ export class BillingTabComponent implements OnInit {
   @Input({ required: true }) patientId!: string;
 
   private readonly billingService = inject(PatientBillingService);
+  private readonly insuranceService = inject(InsuranceService);
   private readonly permissionService = inject(PermissionService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
@@ -357,6 +429,15 @@ export class BillingTabComponent implements OnInit {
 
   protected readonly voiding = signal<PatientCharge | null>(null);
   protected readonly voidReason = signal<ClinicalLookupItem | null>(null);
+
+  protected readonly approving = signal<PatientCharge | null>(null);
+  protected readonly approvalNumber = signal('');
+
+  /** Split columns show while the patient is insured or any charge was split under a policy. */
+  protected readonly insured = computed(() => {
+    const b = this.billing();
+    return !!b && (b.insurance !== null || b.charges.some((c) => c.insurerShare > 0 || c.claimStatus !== null));
+  });
 
   protected readonly paying = signal<PatientInvoice | null>(null);
   protected readonly payAmount = signal(0);
@@ -458,9 +539,27 @@ export class BillingTabComponent implements OnInit {
     const ids = [...this.selected()];
     this.run(this.billingService.invoice(this.patientId, ids, true), (result) => {
       this.selected.set(new Set());
-      return result.posted
-        ? this.translate.instant('emr.s.invoiceCreated', { number: result.number, amount: money(result.amount) })
-        : this.translate.instant('emr.s.invoiceDrafted', { number: result.number, reason: result.notPostedReason ?? '' });
+      const insurer = result.insurerAmount > 0 ? ' ' + this.translate.instant('emr.ins.insurerPart', { amount: money(result.insurerAmount) }) : '';
+      if (!result.invoiceId) {
+        return this.translate.instant('emr.ins.fullyCovered', { amount: money(result.insurerAmount) });
+      }
+      return (
+        (result.posted
+          ? this.translate.instant('emr.s.invoiceCreated', { number: result.number, amount: money(result.amount) })
+          : this.translate.instant('emr.s.invoiceDrafted', { number: result.number, reason: result.notPostedReason ?? '' })) + insurer
+      );
+    });
+  }
+
+  protected startApproval(charge: PatientCharge): void {
+    this.approvalNumber.set(charge.approvalNumber ?? '');
+    this.approving.set(charge);
+  }
+
+  protected saveApproval(charge: PatientCharge): void {
+    this.run(this.insuranceService.setApproval(charge.id, this.approvalNumber().trim() || null), () => {
+      this.approving.set(null);
+      return this.translate.instant('emr.ins.approvalSaved');
     });
   }
 

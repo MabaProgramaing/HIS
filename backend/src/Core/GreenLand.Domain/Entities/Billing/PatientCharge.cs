@@ -24,6 +24,7 @@ public sealed class PatientCharge : AuditableEntity
 {
     public const int MaxDescriptionLength = 300;
     public const int MaxReasonLength = 300;
+    public const int MaxApprovalNumberLength = 60;
 
     public Guid PatientId { get; private set; }
 
@@ -64,6 +65,36 @@ public sealed class PatientCharge : AuditableEntity
     public string? VoidReason { get; private set; }
 
     public DateTimeOffset? VoidedAt { get; private set; }
+
+    // --- insurance split (set when the charge is invoiced) ---------------------------------------
+
+    /// <summary>The policy the charge was split under; null for a self-pay charge.</summary>
+    public Guid? PatientInsuranceId { get; private set; }
+
+    public Guid? InsurancePayerId { get; private set; }
+
+    /// <summary>What the payer owes; claimed through an <see cref="InsuranceClaimBatch"/>.</summary>
+    public decimal InsurerShare { get; private set; }
+
+    /// <summary>What the patient owes and is invoiced for.</summary>
+    public decimal PatientShare => Amount - InsurerShare;
+
+    /// <summary>The part of the visit co-pay this charge carried (moved from the payer to the patient).</summary>
+    public decimal CopayAmount { get; private set; }
+
+    /// <summary>The payer's prior-approval number, for categories the plan covers only with approval.</summary>
+    public string? ApprovalNumber { get; private set; }
+
+    /// <summary>The claim batch the insurer share is claimed in.</summary>
+    public Guid? ClaimBatchId { get; private set; }
+
+    /// <summary>What the payer refused of <see cref="InsurerShare"/>, recorded when the claim is settled.</summary>
+    public decimal ClaimRejectedAmount { get; private set; }
+
+    /// <summary>Coded reason ("reason-claim-rejection" catalog); <see cref="ClaimRejectionReason"/> keeps the text.</summary>
+    public Guid? ClaimRejectionReasonItemId { get; private set; }
+
+    public string? ClaimRejectionReason { get; private set; }
 
     private PatientCharge()
     {
@@ -116,23 +147,100 @@ public sealed class PatientCharge : AuditableEntity
         AppointmentId = appointmentId;
     }
 
-    public void MarkInvoiced(Guid salesInvoiceId)
+    /// <summary>
+    /// Billed: the patient share went onto <paramref name="salesInvoiceId"/> (null when the payer covers it
+    /// all) and the insurer share, if any, waits to be claimed.
+    /// </summary>
+    public void MarkInvoiced(Guid? salesInvoiceId, InsuranceSplit? split = null)
     {
         if (Status != PatientChargeStatus.Pending)
             throw new InvalidOperationException($"Only a pending charge can be invoiced; this one is {Status}.");
+
+        if (split is not null)
+        {
+            if (split.InsurerShare < 0 || split.InsurerShare > Amount || split.CopayAmount < 0)
+                throw new ArgumentOutOfRangeException(nameof(split), "The insurer share must be between zero and the charge amount.");
+
+            PatientInsuranceId = split.PatientInsuranceId;
+            InsurancePayerId = split.PayerId;
+            InsurerShare = split.InsurerShare;
+            CopayAmount = split.CopayAmount;
+        }
+
+        if (salesInvoiceId is null && PatientShare > 0)
+            throw new InvalidOperationException("A charge with a patient share must go onto the patient's invoice.");
 
         Status = PatientChargeStatus.Invoiced;
         SalesInvoiceId = salesInvoiceId;
     }
 
-    /// <summary>The invoice it was on was cancelled or voided: the charge is owed again.</summary>
+    /// <summary>The invoice it was on was cancelled or voided: the charge is owed again, and is split afresh when re-invoiced.</summary>
     public void ReleaseFromInvoice()
     {
         if (Status != PatientChargeStatus.Invoiced)
             throw new InvalidOperationException($"Only an invoiced charge can be released; this one is {Status}.");
 
+        if (ClaimBatchId is not null)
+            throw new InvalidOperationException($"'{Description}' is already claimed from the insurer; take it out of the claim first.");
+
         Status = PatientChargeStatus.Pending;
         SalesInvoiceId = null;
+        PatientInsuranceId = null;
+        InsurancePayerId = null;
+        InsurerShare = 0;
+        CopayAmount = 0;
+    }
+
+    /// <summary>Records (or clears) the payer's prior-approval number before the charge is invoiced.</summary>
+    public void SetApprovalNumber(string? approvalNumber)
+    {
+        if (Status != PatientChargeStatus.Pending)
+            throw new InvalidOperationException($"The approval can only be changed before the charge is invoiced; this one is {Status}.");
+
+        var text = approvalNumber?.Trim();
+        if (text is { Length: > MaxApprovalNumberLength })
+            throw new ArgumentException($"At most {MaxApprovalNumberLength} characters.", nameof(approvalNumber));
+
+        ApprovalNumber = string.IsNullOrEmpty(text) ? null : text;
+    }
+
+    /// <summary>The insurer share is claimed in <paramref name="batchId"/>.</summary>
+    public void AddToClaim(Guid batchId)
+    {
+        if (Status != PatientChargeStatus.Invoiced || InsurerShare <= 0)
+            throw new InvalidOperationException($"'{Description}' has no insurer share to claim.");
+
+        if (ClaimBatchId is not null)
+            throw new InvalidOperationException($"'{Description}' is already claimed.");
+
+        ClaimBatchId = batchId;
+    }
+
+    /// <summary>Taken out of a draft claim (e.g. papers missing); it can go into a later one.</summary>
+    public void RemoveFromClaim()
+    {
+        ClaimBatchId = null;
+        ClaimRejectedAmount = 0;
+        ClaimRejectionReasonItemId = null;
+        ClaimRejectionReason = null;
+    }
+
+    /// <summary>The payer refused <paramref name="amount"/> of the insurer share.</summary>
+    public void RejectClaim(decimal amount, Guid reasonItemId, string reason)
+    {
+        if (ClaimBatchId is null)
+            throw new InvalidOperationException($"'{Description}' is not claimed.");
+
+        if (amount <= 0 || amount > InsurerShare)
+            throw new ArgumentOutOfRangeException(nameof(amount), $"The rejected amount for '{Description}' must be between zero and its insurer share ({InsurerShare:0.00}).");
+
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new ArgumentException("A reason is required.", nameof(reason));
+
+        var text = reason.Trim();
+        ClaimRejectedAmount = decimal.Round(amount, 2);
+        ClaimRejectionReasonItemId = reasonItemId;
+        ClaimRejectionReason = text.Length > MaxReasonLength ? text[..MaxReasonLength] : text;
     }
 
     public void Void(Guid reasonItemId, string reason, DateTimeOffset at)
@@ -150,3 +258,6 @@ public sealed class PatientCharge : AuditableEntity
         VoidedAt = at;
     }
 }
+
+/// <summary>How one charge splits between the patient and the payer of <paramref name="PatientInsuranceId"/>.</summary>
+public sealed record InsuranceSplit(Guid PatientInsuranceId, Guid PayerId, decimal InsurerShare, decimal CopayAmount);

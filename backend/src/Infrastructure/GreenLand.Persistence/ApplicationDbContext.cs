@@ -915,6 +915,16 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<PatientCharge> PatientCharges => Set<PatientCharge>();
 
+    public DbSet<InsurancePayer> InsurancePayers => Set<InsurancePayer>();
+
+    public DbSet<PayerPlan> PayerPlans => Set<PayerPlan>();
+
+    public DbSet<PayerPlanCoverage> PayerPlanCoverages => Set<PayerPlanCoverage>();
+
+    public DbSet<PatientInsurance> PatientInsurances => Set<PatientInsurance>();
+
+    public DbSet<InsuranceClaimBatch> InsuranceClaimBatches => Set<InsuranceClaimBatch>();
+
     public DbSet<DischargeSummary> DischargeSummaries => Set<DischargeSummary>();
 
     public DbSet<TriageAssessment> TriageAssessments => Set<TriageAssessment>();

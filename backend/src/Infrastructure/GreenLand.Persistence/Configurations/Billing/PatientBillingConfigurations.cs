@@ -65,6 +65,12 @@ public sealed class PatientChargeConfiguration : IEntityTypeConfiguration<Patien
         builder.Property(x => x.UnitPrice).HasPrecision(18, 2);
         builder.Property(x => x.SourceKey).HasMaxLength(120);
         builder.Property(x => x.VoidReason).HasMaxLength(PatientCharge.MaxReasonLength);
+        builder.Property(x => x.InsurerShare).HasPrecision(18, 2);
+        builder.Property(x => x.CopayAmount).HasPrecision(18, 2);
+        builder.Property(x => x.ApprovalNumber).HasMaxLength(PatientCharge.MaxApprovalNumberLength);
+        builder.Property(x => x.ClaimRejectedAmount).HasPrecision(18, 2);
+        builder.Property(x => x.ClaimRejectionReason).HasMaxLength(PatientCharge.MaxReasonLength);
+        builder.Ignore(x => x.PatientShare);
         builder.Property(x => x.CreatedAt).IsRequired();
         builder.Property(x => x.RowVersion).IsConcurrencyToken();
         builder.Ignore(x => x.Amount);
@@ -76,6 +82,10 @@ public sealed class PatientChargeConfiguration : IEntityTypeConfiguration<Patien
         builder.HasOne<BillableService>().WithMany().HasForeignKey(x => x.BillableServiceId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<SalesInvoice>().WithMany().HasForeignKey(x => x.SalesInvoiceId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.VoidReasonItemId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PatientInsurance>().WithMany().HasForeignKey(x => x.PatientInsuranceId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<InsurancePayer>().WithMany().HasForeignKey(x => x.InsurancePayerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<InsuranceClaimBatch>().WithMany().HasForeignKey(x => x.ClaimBatchId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.ClaimRejectionReasonItemId).OnDelete(DeleteBehavior.Restrict);
 
         // The idempotency guard: an automatic charge is captured once, however often it is attempted.
         builder.HasIndex(x => x.SourceKey).IsUnique().HasFilter("\"SourceKey\" IS NOT NULL AND \"IsDeleted\" = false");
@@ -85,6 +95,9 @@ public sealed class PatientChargeConfiguration : IEntityTypeConfiguration<Patien
         builder.HasIndex(x => x.AppointmentId);
         builder.HasIndex(x => x.ClinicalOrderId);
         builder.HasIndex(x => x.SalesInvoiceId);
+        builder.HasIndex(x => x.PatientInsuranceId);
+        builder.HasIndex(x => new { x.InsurancePayerId, x.ClaimBatchId });
+        builder.HasIndex(x => x.ClaimBatchId);
         builder.HasIndex(x => x.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }
 }

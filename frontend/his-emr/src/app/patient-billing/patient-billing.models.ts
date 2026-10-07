@@ -39,7 +39,18 @@ export interface PatientCharge {
   voidReason: string | null;
   automatic: boolean;
   clinicalOrderId: string | null;
+  insurerShare: number;
+  patientShare: number;
+  copayAmount: number;
+  approvalNumber: string | null;
+  needsApproval: boolean;
+  claimStatus: ClaimLineStatus | null;
+  claimRejectedAmount: number;
+  claimRejectionReason: string | null;
 }
+
+/** Where a charge's insurer share stands. */
+export type ClaimLineStatus = 'Unclaimed' | 'InClaim' | 'Claimed' | 'Accepted' | 'PartlyRejected' | 'Rejected';
 
 export interface PatientInvoice {
   id: string;
@@ -67,14 +78,161 @@ export interface PatientBilling {
   outstandingBalance: number;
   hasOpenFiscalPeriod: boolean;
   cashAccounts: CashAccount[];
+  insurance: PatientInsurance | null;
+  pendingInsurerAmount: number;
 }
 
+/** The patient's invoice for their share (null when the payer covers everything) and the insurer shares left to claim. */
 export interface PatientInvoiceResult {
+  invoiceId: string | null;
+  number: string | null;
+  amount: number;
+  posted: boolean;
+  notPostedReason: string | null;
+  insurerAmount: number;
+}
+
+// --- insurance ------------------------------------------------------------------------------------
+
+export type PayerKind = 'Government' | 'Private' | 'Unrwa' | 'Charity';
+
+export const PAYER_KINDS: PayerKind[] = ['Government', 'Private', 'Unrwa', 'Charity'];
+
+export interface Coverage {
+  category: ServiceCategory;
+  coveragePercent: number;
+  requiresApproval: boolean;
+}
+
+export interface PayerPlan {
+  id: string;
+  payerId: string;
+  code: string;
+  nameEn: string;
+  nameAr: string | null;
+  visitCopay: number;
+  annualCap: number | null;
+  isActive: boolean;
+  coverage: Coverage[];
+}
+
+export interface InsurancePayer {
+  id: string;
+  code: string;
+  nameEn: string;
+  nameAr: string | null;
+  kind: PayerKind;
+  customerId: string;
+  isActive: boolean;
+  plans: PayerPlan[];
+}
+
+export interface PatientInsurance {
+  id: string;
+  planId: string;
+  planCode: string;
+  plan: string;
+  planAr: string | null;
+  payerId: string;
+  payerCode: string;
+  payer: string;
+  payerAr: string | null;
+  payerKind: PayerKind;
+  memberNumber: string;
+  validFrom: string;
+  validTo: string | null;
+  inForce: boolean;
+  visitCopay: number;
+  annualCap: number | null;
+  usedThisYear: number;
+  coverage: Coverage[];
+}
+
+export interface PayerPlanRequest {
+  nameEn: string;
+  nameAr: string | null;
+  visitCopay: number;
+  annualCap: number | null;
+  coverage: Coverage[];
+}
+
+export type ClaimBatchStatus = 'Draft' | 'Submitted' | 'Settled';
+
+export interface UnclaimedShares {
+  payerId: string;
+  payerCode: string;
+  payer: string;
+  payerAr: string | null;
+  payerKind: PayerKind;
+  chargeCount: number;
+  amount: number;
+  oldestServiceDate: string | null;
+  newestServiceDate: string | null;
+}
+
+export interface ClaimBatch {
+  id: string;
+  number: string;
+  payerId: string;
+  payerCode: string;
+  payer: string;
+  payerAr: string | null;
+  periodFrom: string;
+  periodTo: string;
+  status: ClaimBatchStatus;
+  lineCount: number;
+  claimedAmount: number;
+  rejectedAmount: number;
+  salesInvoiceId: string | null;
+  invoiceNumber: string | null;
+  invoiceStatus: string | null;
+  amountPaid: number;
+  balance: number;
+  submittedAt: string | null;
+  settledAt: string | null;
+}
+
+export interface ClaimLine {
+  chargeId: string;
+  patientId: string;
+  mrn: string;
+  patientName: string;
+  memberNumber: string | null;
+  serviceDate: string;
+  serviceCode: string;
+  description: string;
+  descriptionAr: string | null;
+  category: ServiceCategory;
+  amount: number;
+  insurerShare: number;
+  approvalNumber: string | null;
+  rejectedAmount: number;
+  rejectionReason: string | null;
+}
+
+export interface ClaimBatchDetail {
+  batch: ClaimBatch;
+  lines: ClaimLine[];
+  hasOpenFiscalPeriod: boolean;
+  cashAccounts: CashAccount[];
+}
+
+export interface ClaimSubmitResult {
   invoiceId: string;
   number: string;
   amount: number;
   posted: boolean;
   notPostedReason: string | null;
+}
+
+export interface ClaimRejection {
+  chargeId: string;
+  amount: number;
+  reasonItemId: string;
+}
+
+export function payerKindKey(kind: PayerKind): string {
+  return `emr.ins.kind${kind}`;
 }
 
 export interface BillableServiceRequest {

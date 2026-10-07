@@ -160,6 +160,18 @@ public static class ClinicalReferenceSeeder
                 ("PRICE-CORRECTION", "Price correction", "تصحيح السعر"),
                 ("OTHER", "Other", "أخرى"),
             }),
+            ("reason-claim-rejection", "Insurance Claim Rejection Reasons", "أسباب رفض مطالبات التأمين", new (string, string, string?)[]
+            {
+                ("NOT-COVERED", "Service not covered by the plan", "الخدمة غير مشمولة بالتغطية"),
+                ("NO-APPROVAL", "No prior approval", "لا توجد موافقة مسبقة"),
+                ("NOT-ELIGIBLE", "Member not eligible on the service date", "المؤمَّن غير مستحق بتاريخ الخدمة"),
+                ("LIMIT-EXCEEDED", "Benefit limit exceeded", "تجاوز سقف المنفعة"),
+                ("DUPLICATE", "Duplicate claim", "مطالبة مكررة"),
+                ("MISSING-DOCUMENTS", "Missing or incomplete documents", "مستندات ناقصة"),
+                ("PRICE-DIFFERENCE", "Price above the contracted tariff", "السعر أعلى من التعرفة المتعاقد عليها"),
+                ("MEDICAL-NECESSITY", "Not medically justified", "غير مبرر طبياً"),
+                ("OTHER", "Other", "أخرى"),
+            }),
             ("clinic-room", "Clinic Rooms", "غرف العيادات", new (string, string, string?)[]
             {
                 ("ROOM-1", "Clinic room 1", "عيادة 1"), ("ROOM-2", "Clinic room 2", "عيادة 2"),
