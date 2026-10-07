@@ -1,5 +1,6 @@
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Insurance;
 using GreenLand.Application.Features.Billing.PatientBilling;
 using GreenLand.Application.Features.Billing.SalesOrders;
 using GreenLand.Domain.Entities.Billing;
@@ -60,6 +61,7 @@ public sealed class VoidSalesInvoiceCommandHandler(IApplicationDbContext dbConte
             invoice.MarkVoided(reversal.Id);
             await SalesOrderInvoicing.HandBackAsync(dbContext, invoice, cancellationToken);
             await VisitCharges.HandBackAsync(dbContext, unitOfWork, invoice.Id, cancellationToken);
+            await InsuranceClaims.HandBackAsync(dbContext, unitOfWork, invoice.Id, cancellationToken);
         }
         catch (InvalidOperationException ex)
         {

@@ -569,6 +569,8 @@ public static class IdentitySeeder
         ("billing:services:manage", "Maintain the hospital's service price list (consultation fees per department, procedures, tests)."),
         ("billing:patient-charges:read", "View a patient's charges, invoices and balance."),
         ("billing:patient-charges:write", "Add and void patient charges, invoice them and take payment at the desk."),
+        ("billing:insurance:manage", "Maintain insurance payers (government, private, UNRWA, NGOs) and their plans' coverage, co-pay and ceilings."),
+        ("billing:insurance-claims:manage", "Put together insurance claim batches, submit them to the payer as invoices, and record the payer's rejections and payments."),
         ("billing:customer-payments:read", "View payments received from customers."),
         ("billing:customer-payments:write", "Record a payment against a posted sales invoice -- posts its own journal entry immediately, since recording a payment is itself the source financial event."),
         ("billing:customer-payments:cancel", "Cancel a recorded customer payment -- reverses its journal entry and rolls back the allocated invoices' paid amounts. The checker side of maker-checker, distinct from recording."),

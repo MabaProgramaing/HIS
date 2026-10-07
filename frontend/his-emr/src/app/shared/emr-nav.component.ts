@@ -76,6 +76,12 @@ export class EmrNavComponent {
       routerLink: '/queue',
       permission: 'emr:queue:read',
     },
+    {
+      label: 'Insurance Claims',
+      icon: 'pi-send',
+      routerLink: '/insurance-claims',
+      permission: 'billing:insurance-claims:manage',
+    },
 
     {
       label: 'All Reports',
@@ -174,6 +180,12 @@ export class EmrNavComponent {
       icon: 'pi-tags',
       routerLink: '/service-prices',
       permission: 'billing:services:manage',
+    },
+    {
+      label: 'Insurance Payers',
+      icon: 'pi-shield',
+      routerLink: '/insurance-payers',
+      permission: 'billing:insurance:manage',
     },
     {
       label: 'Appointment Reminders',

@@ -919,6 +919,16 @@ public interface IApplicationDbContext
 
     DbSet<PatientCharge> PatientCharges { get; }
 
+    DbSet<InsurancePayer> InsurancePayers { get; }
+
+    DbSet<PayerPlan> PayerPlans { get; }
+
+    DbSet<PayerPlanCoverage> PayerPlanCoverages { get; }
+
+    DbSet<PatientInsurance> PatientInsurances { get; }
+
+    DbSet<InsuranceClaimBatch> InsuranceClaimBatches { get; }
+
     DbSet<DischargeSummary> DischargeSummaries { get; }
 
     DbSet<TriageAssessment> TriageAssessments { get; }
