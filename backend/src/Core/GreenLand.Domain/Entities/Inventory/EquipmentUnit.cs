@@ -196,8 +196,15 @@ public sealed class EquipmentUnit : AuditableEntity
     /// only keeps the current answer, so a list of equipment does not need a join to say where
     /// something is.
     /// </summary>
-    public void AssignTo(Guid? orgUnitId, Guid? roomId, Guid? custodianUserId)
+    /// <remarks>
+    /// The facility travels with the placement rather than being set on its own. A device in a ward
+    /// is in whatever facility that ward belongs to, and letting the two be set independently is how
+    /// a record comes to claim a facility its own department is not in. The caller derives it from
+    /// the org unit; this type only insists they move together.
+    /// </remarks>
+    public void PlaceAt(Guid? facilityId, Guid? orgUnitId, Guid? roomId, Guid? custodianUserId)
     {
+        FacilityId = facilityId;
         OrgUnitId = orgUnitId;
         RoomId = roomId;
         CustodianUserId = custodianUserId;

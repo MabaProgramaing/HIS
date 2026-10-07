@@ -116,25 +116,44 @@ public class EquipmentUnitTests
     }
 
     [Fact]
-    public void AssignTo_KeepsOnlyTheCurrentAnswer()
+    public void PlaceAt_KeepsOnlyTheCurrentAnswer()
     {
         var unit = CreateUnit();
+        var facilityId = Guid.NewGuid();
         var orgUnitId = Guid.NewGuid();
         var roomId = Guid.NewGuid();
         var custodianUserId = Guid.NewGuid();
 
-        unit.AssignTo(orgUnitId, roomId, custodianUserId);
+        unit.PlaceAt(facilityId, orgUnitId, roomId, custodianUserId);
 
+        Assert.Equal(facilityId, unit.FacilityId);
         Assert.Equal(orgUnitId, unit.OrgUnitId);
         Assert.Equal(roomId, unit.RoomId);
         Assert.Equal(custodianUserId, unit.CustodianUserId);
 
         // Clearing is a real move -- a device returned to the store belongs to no ward.
-        unit.AssignTo(null, null, null);
+        unit.PlaceAt(null, null, null, null);
 
+        Assert.Null(unit.FacilityId);
         Assert.Null(unit.OrgUnitId);
         Assert.Null(unit.RoomId);
         Assert.Null(unit.CustodianUserId);
+    }
+
+    [Fact]
+    public void PlaceAt_MovesTheFacilityWithTheDepartment()
+    {
+        // A machine sent to another site's ward has changed facility. Leaving the old one behind
+        // would mis-scope every list and every warranty sweep that filters on it.
+        var unit = CreateUnit();
+        var siteA = Guid.NewGuid();
+        var siteB = Guid.NewGuid();
+
+        unit.PlaceAt(siteA, Guid.NewGuid(), null, null);
+        Assert.Equal(siteA, unit.FacilityId);
+
+        unit.PlaceAt(siteB, Guid.NewGuid(), null, null);
+        Assert.Equal(siteB, unit.FacilityId);
     }
 
     [Fact]
