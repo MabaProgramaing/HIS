@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
+import { LocalizedNamePipe, ToastService, composeStockCode } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -84,20 +84,20 @@ import { WarehouseService } from '../warehouses/warehouse.service';
              left implicit, because someone who sorts and does not see a drug must not conclude the
              hospital has none of it. -->
         <p-table
-          [value]="lines()"
+          [value]="rows()"
           [loading]="loading()"
           dataKey="itemId"
           styleClass="inventory-table"
           [rowHover]="true"
           [scrollable]="true"
           scrollHeight="60vh"
-          [virtualScroll]="lines().length > virtualScrollThreshold"
+          [virtualScroll]="rows().length > virtualScrollThreshold"
           [virtualScrollItemSize]="virtualRowHeight"
         >
           <ng-template #header>
             <tr>
-              <th pSortableColumn="itemCode">
-                {{ 'stockOverview.columnItemCode' | translate }}<p-sort-icon field="itemCode" />
+              <th pSortableColumn="stockCode">
+                {{ 'stockOverview.columnStockCode' | translate }}<p-sort-icon field="stockCode" />
               </th>
               <th pSortableColumn="itemName">
                 {{ 'stockOverview.columnItemName' | translate }}<p-sort-icon field="itemName" />
@@ -113,7 +113,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
           </ng-template>
           <ng-template #body let-line>
             <tr>
-              <td class="stock-overview__code">{{ line.itemCode }}</td>
+              <td class="stock-overview__code">{{ line.stockCode }}</td>
               <td>{{ line.itemName | localizedName: line.itemArabicName }}</td>
               <td>{{ line.warehouseCode }} — {{ line.warehouseName | localizedName: line.warehouseArabicName }}</td>
               <td class="inventory-numeric">{{ line.quantityOnHand }}</td>
@@ -150,12 +150,12 @@ import { WarehouseService } from '../warehouses/warehouse.service';
               <p class="stock-overview__result-count" aria-live="polite">
                 @if (loading()) {
                   &nbsp;
-                } @else if (lines().length === 0) {
+                } @else if (rows().length === 0) {
                   {{ 'common.resultCountNone' | translate }}
-                } @else if (lines().length === 1) {
+                } @else if (rows().length === 1) {
                   {{ 'common.resultCountOne' | translate }}
                 } @else {
-                  {{ 'common.resultCount' | translate: { count: lines().length } }}
+                  {{ 'common.resultCount' | translate: { count: rows().length } }}
                 }
               </p>
               <p class="stock-overview__sort-note">{{ 'common.sortWithinLoaded' | translate }}</p>
@@ -194,6 +194,17 @@ export class StockOverviewPage {
   protected readonly virtualRowHeight = 44;
 
   protected readonly lines = signal<StockOverviewLine[]>([]);
+
+  /**
+   * The rows as the table reads them: every line plus the composed identifier.
+   *
+   * Projected rather than rendered through the pipe so the column is genuinely sortable. A header
+   * that sorts by something other than what the cell shows is worse than one that does not sort at
+   * all, and `pSortableColumn` needs a field on the row to sort by.
+   */
+  protected readonly rows = computed(() =>
+    this.lines().map((line) => ({ ...line, stockCode: composeStockCode(line.warehouseCode, line.itemCode) })),
+  );
   protected readonly loading = signal(false);
   protected readonly search = signal('');
   protected readonly warehouseId = signal<string | null>(null);

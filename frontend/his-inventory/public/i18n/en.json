@@ -431,7 +431,8 @@
     "columnOnHand": "On Hand",
     "emptyTitle": "No stock found",
     "emptySubtitle": "Post inventory transactions on the Ledger page to see balances here.",
-    "loadError": "Failed to load stock overview."
+    "loadError": "Failed to load stock overview.",
+    "columnStockCode": "Stock Code"
   },
   "supplierScorecard": {
     "back": "Back to Suppliers",
