@@ -11,6 +11,7 @@ export interface StockAgingLine {
   itemName: string;
   itemArabicName: string | null;
   warehouseId: string;
+  warehouseCode: string;
   warehouseName: string;
   quantityOnHand: number;
   unitCost: number | null;

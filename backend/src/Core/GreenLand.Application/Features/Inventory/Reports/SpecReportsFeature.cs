@@ -20,6 +20,7 @@ public sealed record StockAgingLineDto(
     string ItemName,
     string? ItemArabicName,
     Guid WarehouseId,
+    string WarehouseCode,
     string WarehouseName,
     decimal QuantityOnHand,
     decimal? UnitCost,
@@ -104,7 +105,7 @@ public sealed class GetStockAgingQueryHandler(IApplicationDbContext dbContext)
 
         var warehouses = await dbContext.Warehouses.AsNoTracking()
             .Where(w => warehouseIds.Contains(w.Id))
-            .Select(w => new { w.Id, w.Name })
+            .Select(w => new { w.Id, w.Code, w.Name })
             .ToDictionaryAsync(w => w.Id, cancellationToken);
 
         var costs = (await dbContext.ItemCostStates.AsNoTracking()
@@ -153,7 +154,7 @@ public sealed class GetStockAgingQueryHandler(IApplicationDbContext dbContext)
 
             lines.Add(new StockAgingLineDto(
                 key.ItemId, item.Code, item.Name, item.ArabicName,
-                key.WarehouseId, warehouse.Name,
+                key.WarehouseId, warehouse.Code, warehouse.Name,
                 quantity, unitCost, unitCost * quantity, oldestAgeDays,
                 Buckets
                     .Select(b => new StockAgingBucketDto(b.Label, byBucket[b.Label], unitCost * byBucket[b.Label]))

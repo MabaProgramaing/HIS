@@ -104,6 +104,7 @@ export interface QuarantinedStock {
   itemName: string;
   itemArabicName: string | null;
   warehouseId: string;
+  warehouseCode: string;
   warehouseName: string;
   warehouseArabicName: string | null;
   locationId: string | null;
