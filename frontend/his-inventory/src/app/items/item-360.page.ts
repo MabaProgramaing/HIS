@@ -5,6 +5,7 @@ import {
   AvailabilityPanelComponent,
   LocalizedNamePipe,
   PermissionService,
+  StockCodePipe,
   SkeletonComponent,
   StatTileComponent,
   StatTileTone,
@@ -132,6 +133,7 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
     AvailabilityPanelComponent,
     InventoryPageComponent,
     LocalizedNamePipe,
+    StockCodePipe,
     SkeletonComponent,
     StatTileComponent,
     TimelineComponent,
@@ -246,6 +248,7 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
                       <p-table [value]="data.balances" styleClass="inventory-table">
                         <ng-template #header>
                           <tr>
+                            <th>{{ 'stockOverview.columnStockCode' | translate }}</th>
                             <th>{{ 'item360.balances.warehouse' | translate }}</th>
                             <th>{{ 'item360.balances.location' | translate }}</th>
                             <th>{{ 'common.status' | translate }}</th>
@@ -254,6 +257,13 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
                         </ng-template>
                         <ng-template #body let-row>
                           <tr>
+                            <!--
+                              The item is the page, so the code is composed from the subject rather
+                              than from the row. This is the one screen that shows every place one
+                              item is held at once, which makes it where someone looks up the code
+                              to go and fetch it.
+                            -->
+                            <td class="item-360__code">{{ row.warehouseCode | glStockCode: data.item.code }}</td>
                             <td>{{ row.warehouseCode }} <span class="item-360__muted">{{ row.warehouseName }}</span></td>
                             <td>{{ row.locationCode || '—' }}</td>
                             <td><p-tag [severity]="row.stockStatus === 'Available' ? 'success' : 'warn'" [value]="'stockStatus.' + row.stockStatus | translate" /></td>

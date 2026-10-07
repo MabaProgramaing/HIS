@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, LocalizedNamePipe, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, LocalizedNamePipe, StockCodePipe, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -35,6 +35,7 @@ import { PharmacyStockService } from './stock.service';
     DecimalPipe,
     FormsModule,
     LocalizedNamePipe,
+    StockCodePipe,
     PharmacyAvailabilityComponent,
     PharmacyNavComponent,
     RouterLink,
@@ -131,7 +132,15 @@ import { PharmacyStockService } from './stock.service';
               </td>
               <td>
                 {{ row.medicationGenericName | localizedName: row.medicationGenericNameAr }}
-                <div class="worklist__meta">{{ row.medicationCode }} · {{ row.brandNameEn | localizedName: row.brandNameAr }}</div>
+                <!--
+                  Composed against the pharmacy location rather than a warehouse: "where" in a
+                  pharmacy is the satellite or the main dispensary, which is what locationCode
+                  names. It was already in the payload and rendered nowhere.
+                -->
+                <div class="worklist__meta">
+                  {{ row.locationCode | glStockCode: row.medicationCode }} ·
+                  {{ row.brandNameEn | localizedName: row.brandNameAr }}
+                </div>
               </td>
               <td>{{ row.locationNameEn | localizedName: row.locationNameAr }}</td>
               @if (kind() === 'NearExpiry') {
