@@ -1,6 +1,5 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TableModule } from 'primeng/table';
 import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
@@ -9,11 +8,12 @@ import { PathologyReportService } from '../../pathology-reports/pathology-report
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrWhenPipe } from '../../shared/local-time';
 
 @Component({
   selector: 'his-emr-pathology-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, TableModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [EmrWhenPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, TableModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="pathology-tab">
       <his-emr-section [heading]="'emr.s.pathologyReports' | translate" [count]="loading() ? null : reports().length">
@@ -53,7 +53,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             </ng-template>
             <ng-template #body let-report>
               <tr [class.gl-row--warning]="report.status === 'Preliminary'">
-                <td>{{ report.createdAt | slice: 0 : 10 }}</td>
+                <td>{{ report.createdAt | emrWhen: 'date' }}</td>
                 <td class="pathology-tab__name">{{ report.specimenDescription }}</td>
                 <td>{{ report.diagnosis ?? ('emr.s.notYetReported' | translate) }}</td>
                 <td><his-emr-status-badge [value]="report.status" /></td>
@@ -87,7 +87,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             <h3>{{ 'emr.s.amendments' | translate }}</h3>
             <ul class="pathology-tab__amendments">
               @for (amendment of report.amendments; track amendment.id) {
-                <li>{{ amendment.amendedAt | slice: 0 : 10 }}: {{ amendment.amendedText }} <em>— {{ amendment.reason }}</em></li>
+                <li>{{ amendment.amendedAt | emrWhen: 'date' }}: {{ amendment.amendedText }} <em>— {{ amendment.reason }}</em></li>
               }
             </ul>
           }

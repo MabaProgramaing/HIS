@@ -20,7 +20,7 @@ import { ClinicalLookupComponent } from '../../clinical-reference/clinical-looku
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
-import { EmrWhenPipe, localDateTime } from '../../shared/local-time';
+import { EmrWhenPipe, localDateTime, localDay } from '../../shared/local-time';
 
 type TrendMetric =
   | 'heartRate'
@@ -449,8 +449,8 @@ export class VitalsTabComponent implements OnInit {
     this.encounters().map((encounter) => ({
       label:
         encounter.status === 'InProgress'
-          ? this.translate.instant('emr.s.openEncounterOption', { date: encounter.startedAt.slice(0, 10), reason: encounter.reason })
-          : `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`,
+          ? this.translate.instant('emr.s.openEncounterOption', { date: localDay(encounter.startedAt), reason: encounter.reason })
+          : `${localDay(encounter.startedAt)} — ${encounter.reason}`,
       value: encounter.id,
     })),
   );

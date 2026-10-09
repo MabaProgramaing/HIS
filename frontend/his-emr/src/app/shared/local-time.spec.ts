@@ -15,6 +15,11 @@ describe('ward-local time', () => {
 
   it('puts a late-evening UTC instant on the next local day', () => {
     expect(localDay('2026-10-09T22:30:00Z')).toBe('2026-10-10');
+    expect(new EmrWhenPipe().transform('2026-10-09T22:30:00Z', 'date')).toBe('2026-10-10');
+  });
+
+  it('never shifts a calendar date (date of birth, start date) through a time zone', () => {
+    expect(localDay('1994-03-12')).toBe('1994-03-12');
   });
 
   it('leaves a value without an offset as the local time it already is', () => {
@@ -38,12 +43,22 @@ describe('ward-local time', () => {
 });
 
 /**
- * Cutting the time out of an API instant shows UTC (three hours off on the ward). Every such cut in the EMR
- * was replaced by `emrWhen` / `localDateTime`; this keeps a new screen from bringing it back.
+ * Cutting the time or the day out of an API instant shows UTC (three hours off on the ward, and yesterday's
+ * date after local midnight). Every such cut in the EMR was replaced by `emrWhen` / `localDateTime` /
+ * `localDay`; this keeps a new screen from bringing it back.
  */
 describe('no UTC clock cut out of an instant', () => {
   const appDir = path.join(__dirname, '..');
-  const forbidden = [/\|\s*slice:\s*0\s*:\s*16/, /\|\s*slice:\s*11\s*:\s*16/, /\.slice\(0,\s*16\)/, /\.slice\(11,\s*16\)/];
+  const forbidden = [
+    /\|\s*slice:\s*0\s*:\s*16/,
+    /\|\s*slice:\s*11\s*:\s*16/,
+    /\.slice\(0,\s*16\)/,
+    /\.slice\(11,\s*16\)/,
+    // The day of an instant (`recordedAt`, `admittedAt`, ...) is the UTC day when cut from the string: wrong from
+    // local midnight to 02:00/03:00. `plannedDischargeAt` is the exception -- a chosen day stored as UTC midnight.
+    /\b(?!plannedDischargeAt\b)\w+At\s*\|\s*slice:\s*0\s*:\s*10/,
+    /\b(?!plannedDischargeAt\b)\w+At(\(\))?!?\.(slice|substring)\(0,\s*10\)/,
+  ];
 
   function sources(dir: string): string[] {
     return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

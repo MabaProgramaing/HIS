@@ -246,10 +246,10 @@ interface ReadinessItem {
             </ng-template>
             <ng-template #body let-admission>
               <tr class="gl-row--inactive">
-                <td>{{ admission.admittedAt | slice: 0 : 10 }}</td>
+                <td>{{ admission.admittedAt | emrWhen: 'date' }}</td>
                 <td>{{ admission.admissionType | emrEnum }}</td>
                 <td>{{ admission.wardNameEn }} / {{ admission.roomCode }} / {{ admission.bedCode }}</td>
-                <td>{{ admission.dischargedAt ? (admission.dischargedAt | slice: 0 : 10) : '—' }}</td>
+                <td>{{ admission.dischargedAt ? (admission.dischargedAt | emrWhen: 'date') : '—' }}</td>
                 <td>{{ admission.dischargeDisposition ? dispositionLabel(admission.dischargeDisposition) : '—' }}</td>
                 <td><his-emr-status-badge [value]="admission.status" /></td>
               </tr>

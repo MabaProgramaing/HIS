@@ -1,6 +1,5 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
@@ -12,11 +11,12 @@ import { ClinicalLookupComponent } from '../../clinical-reference/clinical-looku
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrWhenPipe } from '../../shared/local-time';
 
 @Component({
   selector: 'his-emr-assessments-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, InputNumberModule, TableModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
+  imports: [EmrWhenPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, InputNumberModule, TableModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
   template: `
     <div class="assessments-tab">
       <his-emr-section [heading]="'emr.s.clinicalAssessments' | translate" [count]="loading() ? null : assessments().length">
@@ -30,7 +30,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         @if (correcting(); as original) {
           <div class="assessments-tab__correcting">
             <p class="assessments-tab__correcting-title">
-              {{ 'emr.s.correctingAssessment' | translate: { type: original.assessmentType, date: (original.assessedAt | slice: 0 : 10) } }}
+              {{ 'emr.s.correctingAssessment' | translate: { type: original.assessmentType, date: (original.assessedAt | emrWhen: 'date') } }}
             </p>
             <p class="assessments-tab__meta">{{ 'emr.s.correctionHint' | translate }}</p>
             <his-emr-clinical-lookup
@@ -73,7 +73,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         @if (withdrawing(); as assessment) {
           <div class="assessments-tab__withdraw">
             <p class="assessments-tab__correcting-title">
-              {{ 'emr.s.withdrawAssessment' | translate: { type: assessment.assessmentType, date: (assessment.assessedAt | slice: 0 : 10) } }}
+              {{ 'emr.s.withdrawAssessment' | translate: { type: assessment.assessmentType, date: (assessment.assessedAt | emrWhen: 'date') } }}
             </p>
             <p class="assessments-tab__meta">{{ 'emr.s.withdrawHint' | translate }}</p>
             <his-emr-clinical-lookup
@@ -119,7 +119,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             <ng-template #body let-assessment>
               <tr [class.assessments-tab__row--withdrawn]="!!assessment.enteredInErrorAt">
                 <td>
-                  {{ assessment.assessedAt | slice: 0 : 10 }}
+                  {{ assessment.assessedAt | emrWhen: 'date' }}
                   @if (assessment.enteredInErrorAt) {
                     <span class="assessments-tab__tag assessments-tab__tag--withdrawn">{{ 'emr.s.enteredInError' | translate }}</span>
                     <span class="vitals-tab__reason">{{ assessment.enteredInErrorReason }}</span>

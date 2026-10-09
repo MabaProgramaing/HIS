@@ -1,6 +1,5 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -32,7 +31,6 @@ import { EmrWhenPipe } from '../../shared/local-time';
     ReactiveFormsModule,
     ButtonComponent,
     InputComponent,
-    SlicePipe,
     SelectModule,
     TableModule,
     ClinicalLookupComponent,
@@ -141,7 +139,7 @@ import { EmrWhenPipe } from '../../shared/local-time';
             </ng-template>
             <ng-template #body let-encounter>
               <tr class="gl-row--inactive">
-                <td>{{ encounter.startedAt | slice: 0 : 10 }}</td>
+                <td>{{ encounter.startedAt | emrWhen: 'date' }}</td>
                 <td>{{ 'emr.s.encounterType' + encounter.encounterType | translate }}</td>
                 <td>{{ encounter.department || '—' }}</td>
                 <td>{{ encounter.providerName || '—' }}</td>

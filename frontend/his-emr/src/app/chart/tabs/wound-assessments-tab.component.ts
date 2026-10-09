@@ -1,6 +1,5 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
@@ -16,11 +15,12 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrWhenPipe } from '../../shared/local-time';
 
 @Component({
   selector: 'his-emr-wound-assessments-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, InputNumberModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, InputNumberModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
   template: `
     <div class="wound-assessments-tab">
       <his-emr-section [heading]="'emr.s.woundAssessments' | translate" [count]="loading() ? null : assessments().length">
@@ -121,7 +121,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
             </ng-template>
             <ng-template #body let-assessment>
               <tr>
-                <td>{{ assessment.assessedAt | slice: 0 : 10 }}</td>
+                <td>{{ assessment.assessedAt | emrWhen: 'date' }}</td>
                 <td class="wound-assessments-tab__name">{{ assessment.location }} ({{ assessment.laterality | emrEnum }})</td>
                 <td>{{ assessment.woundType }}</td>
                 <td>{{ assessment.stage ?? '—' }}</td>

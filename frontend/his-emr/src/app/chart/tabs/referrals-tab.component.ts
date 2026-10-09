@@ -22,6 +22,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { localDay } from '../../shared/local-time';
 
 @Component({
   selector: 'his-emr-referrals-tab',
@@ -239,7 +240,7 @@ export class ReferralsTabComponent implements OnInit {
   protected readonly directionOptions = REFERRAL_DIRECTION_OPTIONS;
 
   protected readonly encounterOptions = computed(() =>
-    this.encounters().map((encounter) => ({ label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`, value: encounter.id })),
+    this.encounters().map((encounter) => ({ label: `${localDay(encounter.startedAt)} — ${encounter.reason}`, value: encounter.id })),
   );
 
   private nextCursor: string | null = null;

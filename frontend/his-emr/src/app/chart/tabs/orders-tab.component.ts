@@ -1,6 +1,5 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -28,7 +27,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { ClinicianOrderFavourite, OrderSet, OrderSetItem } from '../../order-sets/order-set.models';
 import { OrderSetService } from '../../order-sets/order-set.service';
 import { EmrEnumPipe } from '../../shared/enum-label';
-import { EmrWhenPipe } from '../../shared/local-time';
+import { EmrWhenPipe, localDay } from '../../shared/local-time';
 
 interface BasketEntry {
   key: string;
@@ -60,7 +59,6 @@ interface BasketEntry {
     FormsModule,
     ButtonComponent,
     InputComponent,
-    SlicePipe,
     SelectModule,
     TableModule,
     CheckboxModule,
@@ -329,7 +327,7 @@ interface BasketEntry {
                 <tr class="gl-row--inactive">
                   <td>{{ order.orderableName || order.clinicalIndication }}</td>
                   <td>{{ order.orderType | emrEnum }}</td>
-                  <td>{{ order.orderedAt | slice: 0 : 10 }}</td>
+                  <td>{{ order.orderedAt | emrWhen: 'date' }}</td>
                   <td><his-emr-status-badge [value]="order.status" /></td>
                   <td>{{ order.cancellationReason || '—' }}</td>
                   <td class="orders-tab__actions-col">
@@ -448,8 +446,8 @@ export class OrdersTabComponent implements OnInit {
     return this.encounters().map((encounter) => ({
       label:
         encounter.status === 'InProgress'
-          ? this.translate.instant('emr.s.encounterOptionOpen', { date: encounter.startedAt.slice(0, 10), reason: encounter.reason })
-          : `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`,
+          ? this.translate.instant('emr.s.encounterOptionOpen', { date: localDay(encounter.startedAt), reason: encounter.reason })
+          : `${localDay(encounter.startedAt)} — ${encounter.reason}`,
       value: encounter.id,
     }));
   });

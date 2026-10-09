@@ -31,7 +31,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
-import { EmrWhenPipe } from '../../shared/local-time';
+import { EmrWhenPipe, localDay } from '../../shared/local-time';
 
 /**
  * v1 dynamic form renderer only understands the simple scalar field types (spec §24's control
@@ -497,8 +497,8 @@ export class ClinicalNotesTabComponent implements OnInit {
     this.encounters().map((encounter) => ({
       label:
         encounter.status === 'InProgress'
-          ? this.translate.instant('emr.s.openEncounterOption', { date: encounter.startedAt.slice(0, 10), reason: encounter.reason })
-          : `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`,
+          ? this.translate.instant('emr.s.openEncounterOption', { date: localDay(encounter.startedAt), reason: encounter.reason })
+          : `${localDay(encounter.startedAt)} — ${encounter.reason}`,
       value: encounter.id,
     })),
   );
@@ -548,7 +548,7 @@ export class ClinicalNotesTabComponent implements OnInit {
 
   protected encounterLabel(encounterId: string): string {
     const encounter = this.encounters().find((candidate) => candidate.id === encounterId);
-    return encounter ? `${encounter.startedAt.slice(0, 10)} · ${encounter.encounterType}` : '—';
+    return encounter ? `${localDay(encounter.startedAt)} · ${encounter.encounterType}` : '—';
   }
 
   /** Closing the editor with unsaved text would silently discard documentation (spec §76). */

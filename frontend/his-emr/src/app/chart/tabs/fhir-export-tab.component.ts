@@ -1,6 +1,5 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { TableModule } from 'primeng/table';
 import { ButtonComponent, ToastService } from '@greenland/his-shared';
 import { Encounter } from '../../encounters/encounter.models';
@@ -14,6 +13,7 @@ import { MedicationOrderService } from '../../medication-orders/medication-order
 import { FhirExportService, FhirResourceType } from '../../interoperability/fhir-export.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrWhenPipe } from '../../shared/local-time';
 
 /**
  * Surfaces the read-only FHIR R4 export endpoints (spec §74/§75). Only the five mapped
@@ -22,7 +22,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
 @Component({
   selector: 'his-emr-fhir-export-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, ButtonComponent, SlicePipe, TableModule, SectionCardComponent],
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, ButtonComponent, TableModule, SectionCardComponent],
   template: `
     <div class="fhir-export-tab">
       <his-emr-section [heading]="'emr.s.patientRecord' | translate">
@@ -42,7 +42,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
           </ng-template>
           <ng-template #body let-encounter>
             <tr>
-              <td>{{ encounter.startedAt | slice: 0 : 10 }}</td>
+              <td>{{ encounter.startedAt | emrWhen: 'date' }}</td>
               <td>{{ encounter.encounterType | emrEnum }}</td>
               <td>{{ encounter.reason }}</td>
               <td>
@@ -63,7 +63,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
           </ng-template>
           <ng-template #body let-diagnosis>
             <tr>
-              <td>{{ diagnosis.diagnosedAt | slice: 0 : 10 }}</td>
+              <td>{{ diagnosis.diagnosedAt | emrWhen: 'date' }}</td>
               <td>{{ diagnosis.code }}</td>
               <td>{{ diagnosis.codeDisplay }}</td>
               <td>
