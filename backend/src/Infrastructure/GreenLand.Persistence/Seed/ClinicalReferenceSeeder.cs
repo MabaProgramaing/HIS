@@ -129,6 +129,16 @@ public static class ClinicalReferenceSeeder
                 ("ML", "mL", null), ("L", "L", null), ("CM", "cm", null), ("MMHG", "mmHg", null),
                 ("BPM", "bpm", null), ("CELSIUS", "°C", null), ("PERCENT", "%", null), ("MMOLL", "mmol/L", null),
             }),
+            ("reason-entered-in-error", "Entered-in-Error Reasons", "أسباب الإدخال الخاطئ", new (string, string, string?)[]
+            {
+                ("WRONG-PATIENT", "Recorded on the wrong patient", "سُجّل على المريض الخطأ"),
+                ("WRONG-VALUE", "Wrong value entered", "قيمة خاطئة"),
+                ("WRONG-UNIT", "Wrong unit of measure", "وحدة قياس خاطئة"),
+                ("WRONG-TIME", "Wrong date or time", "تاريخ أو وقت خاطئ"),
+                ("DUPLICATE", "Duplicate entry", "إدخال مكرر"),
+                ("DEVICE-ERROR", "Measurement device error", "خطأ في جهاز القياس"),
+                ("OTHER", "Other", "أخرى"),
+            }),
             ("reason-cancellation", "Cancellation Reasons", "أسباب الإلغاء", new (string, string, string?)[]
             {
                 ("PATIENT-REFUSED", "Patient refused", "رفض المريض"),

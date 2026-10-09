@@ -38,7 +38,8 @@ public sealed class ListAssessmentsForPatientQueryHandler(IApplicationDbContext 
             .OrderByDescending(a => a.AssessedAt).ThenBy(a => a.Id)
             .Take(pageSize + 1)
             .Select(a => new AssessmentDto(
-                a.Id, a.PatientId, a.EncounterId, a.AssessmentType, a.Score, a.Interpretation, a.Findings, a.Notes, a.AssessedBy, a.AssessedAt, a.AssessmentTypeItemId))
+                a.Id, a.PatientId, a.EncounterId, a.AssessmentType, a.Score, a.Interpretation, a.Findings, a.Notes, a.AssessedBy, a.AssessedAt, a.AssessmentTypeItemId,
+                a.CorrectsAssessmentId, a.EnteredInErrorAt, a.EnteredInErrorReason))
             .ToListAsync(cancellationToken);
 
         var hasMore = assessments.Count > pageSize;

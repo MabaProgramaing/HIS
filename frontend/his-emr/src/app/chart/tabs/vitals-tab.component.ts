@@ -67,29 +67,47 @@ interface LatestReading {
     <div class="vitals-tab">
       <his-emr-section [heading]="'emr.s.latestVitalSigns2' | translate" [subtitle]="latestRecordedLabel()">
         @if (canWrite()) {
-          <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
+          <gl-button section-actions variant="secondary" (pressed)="formOpen() ? closeForm() : formOpen.set(true)">
             {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.recordVitalSigns2' | translate) }}
           </gl-button>
         }
 
         @if (formOpen()) {
-          @if (encounters().length === 0) {
+          @if (correcting(); as original) {
+            <div class="vitals-tab__correcting">
+              <p class="vitals-tab__correcting-title">
+                {{ 'emr.s.correctingReading' | translate: { time: (original.recordedAt | slice: 0 : 16) } }}
+              </p>
+              <p class="vitals-tab__meta">{{ 'emr.s.correctionHint' | translate }}</p>
+              <his-emr-clinical-lookup
+                [source]="eieReasonSource"
+                [placeholder]="'emr.s.typeToSearch' | translate"
+                [label]="'emr.s.correctionReason' | translate"
+                [required]="true"
+                [item]="correctionReason()"
+                (itemChange)="correctionReason.set($event)"
+              />
+            </div>
+          }
+          @if (encounters().length === 0 && !correcting()) {
             <p class="vitals-tab__gap-notice">
               {{ 'emr.s.vitalSignsAreRecordedAgainstAnEncounterOpenA' | translate }}
             </p>
           } @else {
-            <form class="vitals-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
-              <label class="vitals-tab__field" for="vitals-tab-encounter">
-                {{ 'emr.s.encounter' | translate }}
-                <p-select
-                  inputId="vitals-tab-encounter"
-                  formControlName="encounterId"
-                  [options]="encounterOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'emr.s.selectEncounter' | translate"
-                />
-              </label>
+            <form class="vitals-tab__inline-form" [formGroup]="form" (ngSubmit)="submit()">
+              @if (!correcting()) {
+                <label class="vitals-tab__field" for="vitals-tab-encounter">
+                  {{ 'emr.s.encounter' | translate }}
+                  <p-select
+                    inputId="vitals-tab-encounter"
+                    formControlName="encounterId"
+                    [options]="encounterOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    [placeholder]="'emr.s.selectEncounter' | translate"
+                  />
+                </label>
+              }
 
               <label class="vitals-tab__field" for="vitals-tab-temp">
                 {{ 'emr.s.temperatureCelsiusLabel' | translate }}
@@ -162,7 +180,14 @@ interface LatestReading {
               }
               <gl-input [label]="'emr.s.notes' | translate" formControlName="notes" />
 
-              <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="record()">{{ 'emr.s.recordVitalSigns' | translate }}</gl-button>
+              @if (correcting()) {
+                <gl-button variant="secondary" (pressed)="closeForm()">{{ 'emr.s.cancel' | translate }}</gl-button>
+                <gl-button [loading]="recording()" [disabled]="!correctionReason()" (pressed)="submit()">
+                  {{ 'emr.s.saveCorrection' | translate }}
+                </gl-button>
+              } @else {
+                <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="submit()">{{ 'emr.s.recordVitalSigns' | translate }}</gl-button>
+              }
             </form>
           }
         }
@@ -238,6 +263,28 @@ interface LatestReading {
       </his-emr-section>
 
       <his-emr-section [heading]="'emr.s.vitalSignsHistory' | translate" [count]="readings().length">
+        @if (withdrawing(); as reading) {
+          <div class="vitals-tab__withdraw">
+            <p class="vitals-tab__correcting-title">
+              {{ 'emr.s.withdrawReading' | translate: { time: (reading.recordedAt | slice: 0 : 16) } }}
+            </p>
+            <p class="vitals-tab__meta">{{ 'emr.s.withdrawHint' | translate }}</p>
+            <his-emr-clinical-lookup
+              [source]="eieReasonSource"
+                [placeholder]="'emr.s.typeToSearch' | translate"
+              [label]="'emr.s.correctionReason' | translate"
+              [required]="true"
+              [item]="withdrawReason()"
+              (itemChange)="withdrawReason.set($event)"
+            />
+            <div class="vitals-tab__withdraw-actions">
+              <gl-button variant="secondary" (pressed)="withdrawing.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
+              <gl-button variant="danger" [loading]="recording()" [disabled]="!withdrawReason()" (pressed)="confirmWithdraw(reading)">
+                {{ 'emr.s.enteredInErrorAction' | translate }}
+              </gl-button>
+            </div>
+          </div>
+        }
         @if (readings().length === 0) {
           <his-emr-empty [message]="'emr.s.noVitalSignsRecorded' | translate" />
         } @else {
@@ -254,11 +301,25 @@ interface LatestReading {
                 <th>{{ 'emr.s.pain' | translate }}</th>
                 <th>{{ 'emr.s.recordedBy' | translate }}</th>
                 <th>{{ 'emr.s.flags' | translate }}</th>
+                @if (canWrite()) {
+                  <th><span class="vitals-tab__sr">{{ 'emr.s.actions' | translate }}</span></th>
+                }
               </tr>
             </ng-template>
             <ng-template #body let-reading>
-              <tr [class.gl-row--warning]="reading.abnormalFlags.length > 0">
-                <td>{{ reading.recordedAt | slice: 0 : 16 }}</td>
+              <tr
+                [class.gl-row--warning]="reading.abnormalFlags.length > 0 && !reading.enteredInErrorAt"
+                [class.vitals-tab__row--withdrawn]="!!reading.enteredInErrorAt"
+              >
+                <td>
+                  <span class="vitals-tab__when">{{ reading.recordedAt | slice: 0 : 16 }}</span>
+                  @if (reading.enteredInErrorAt) {
+                    <span class="vitals-tab__tag vitals-tab__tag--withdrawn">{{ 'emr.s.enteredInError' | translate }}</span>
+                    <span class="vitals-tab__reason">{{ reading.enteredInErrorReason }}</span>
+                  } @else if (reading.correctsVitalSignsId) {
+                    <span class="vitals-tab__tag">{{ 'emr.s.correctedReading' | translate }}</span>
+                  }
+                </td>
                 <td class="gl-numeric">{{ reading.temperatureCelsius ?? '—' }}</td>
                 <td class="gl-numeric">{{ reading.systolicBloodPressure ?? '—' }}/{{ reading.diastolicBloodPressure ?? '—' }}</td>
                 <td class="gl-numeric">{{ reading.heartRate ?? '—' }}</td>
@@ -267,7 +328,15 @@ interface LatestReading {
                 <td class="gl-numeric">{{ reading.bmi ?? '—' }}</td>
                 <td class="gl-numeric">{{ reading.painScore ?? '—' }}</td>
                 <td>{{ reading.recordedByName || '—' }}</td>
-                <td class="vitals-tab__meta">{{ reading.abnormalFlags.join(', ') || '—' }}</td>
+                <td class="vitals-tab__meta">{{ reading.enteredInErrorAt ? '—' : reading.abnormalFlags.join(', ') || '—' }}</td>
+                @if (canWrite()) {
+                  <td class="vitals-tab__row-actions">
+                    @if (!reading.enteredInErrorAt) {
+                      <gl-button variant="secondary" (pressed)="startCorrection(reading)">{{ 'emr.s.correct' | translate }}</gl-button>
+                      <gl-button variant="secondary" (pressed)="startWithdraw(reading)">{{ 'emr.s.enteredInErrorAction' | translate }}</gl-button>
+                    }
+                  </td>
+                }
               </tr>
             </ng-template>
           </p-table>
@@ -299,7 +368,16 @@ export class VitalsTabComponent implements OnInit {
 
   protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:vitals:write'));
 
-  protected readonly latest = computed(() => this.readings()[0] ?? null);
+  /** Readings that still count: a reading withdrawn as entered in error stays in the history only. */
+  protected readonly current = computed(() => this.readings().filter((reading) => !reading.enteredInErrorAt));
+
+  protected readonly latest = computed(() => this.current()[0] ?? null);
+
+  protected readonly correcting = signal<VitalSigns | null>(null);
+  protected readonly correctionReason = signal<ClinicalLookupItem | null>(null);
+  protected readonly withdrawing = signal<VitalSigns | null>(null);
+  protected readonly withdrawReason = signal<ClinicalLookupItem | null>(null);
+  protected readonly eieReasonSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'reason-entered-in-error' };
 
   protected readonly latestRecordedLabel = computed(() => {
     const reading = this.latest();
@@ -401,7 +479,7 @@ export class VitalsTabComponent implements OnInit {
   protected readonly trendData = computed<SimpleChartDatum[]>(() => {
     const metric = this.trendMetric();
 
-    return [...this.readings()]
+    return [...this.current()]
       .reverse()
       .filter((reading) => reading[metric] !== null)
       .map((reading) => ({ label: reading.recordedAt.slice(5, 16).replace('T', ' '), value: reading[metric] as number }));
@@ -452,7 +530,139 @@ export class VitalsTabComponent implements OnInit {
     this.load(false);
   }
 
-  protected record(): void {
+  protected startCorrection(reading: VitalSigns): void {
+    this.withdrawing.set(null);
+    this.correctionReason.set(null);
+    this.consciousnessItem.set(null);
+    this.form.reset({
+      encounterId: reading.encounterId,
+      temperatureCelsius: reading.temperatureCelsius,
+      systolicBloodPressure: reading.systolicBloodPressure,
+      diastolicBloodPressure: reading.diastolicBloodPressure,
+      heartRate: reading.heartRate,
+      respiratoryRate: reading.respiratoryRate,
+      oxygenSaturation: reading.oxygenSaturation,
+      weightKg: reading.weightKg,
+      heightCm: reading.heightCm,
+      painScore: reading.painScore,
+      bloodGlucose: reading.bloodGlucose,
+      consciousnessScore: reading.consciousnessScore ?? '',
+      notes: reading.notes ?? '',
+    });
+    this.correcting.set(reading);
+    this.formOpen.set(true);
+  }
+
+  protected closeForm(): void {
+    this.formOpen.set(false);
+    if (this.correcting()) {
+      this.correcting.set(null);
+      this.resetForm(this.form.getRawValue().encounterId);
+    }
+  }
+
+  protected startWithdraw(reading: VitalSigns): void {
+    this.closeForm();
+    this.withdrawReason.set(null);
+    this.withdrawing.set(reading);
+  }
+
+  protected confirmWithdraw(reading: VitalSigns): void {
+    const reason = this.withdrawReason();
+    if (!reason) {
+      return;
+    }
+    this.recording.set(true);
+    this.vitalSignsService.markEnteredInError(reading.id, reason.id).subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant('emr.s.readingWithdrawn'));
+        this.recording.set(false);
+        this.withdrawing.set(null);
+        this.reload();
+      },
+      error: (error: { message?: string }) => {
+        this.toastService.error(error?.message || this.translate.instant('emr.s.actionFailed'));
+        this.recording.set(false);
+      },
+    });
+  }
+
+  protected submit(): void {
+    const original = this.correcting();
+    if (original) {
+      this.correct(original);
+    } else {
+      this.record();
+    }
+  }
+
+  private correct(original: VitalSigns): void {
+    const reason = this.correctionReason();
+    if (!reason) {
+      return;
+    }
+    const value = this.form.getRawValue();
+    this.recording.set(true);
+    this.vitalSignsService
+      .correct(original.id, {
+        reasonItemId: reason.id,
+        temperatureCelsius: value.temperatureCelsius,
+        systolicBloodPressure: value.systolicBloodPressure,
+        diastolicBloodPressure: value.diastolicBloodPressure,
+        heartRate: value.heartRate,
+        respiratoryRate: value.respiratoryRate,
+        oxygenSaturation: value.oxygenSaturation,
+        weightKg: value.weightKg,
+        heightCm: value.heightCm,
+        painScore: value.painScore,
+        bloodGlucose: value.bloodGlucose,
+        consciousnessScore: this.consciousnessItem() ? null : value.consciousnessScore || null,
+        consciousnessLevelItemId: this.consciousnessItem()?.id ?? null,
+        notes: value.notes || null,
+      })
+      .subscribe({
+        next: () => {
+          this.toastService.success(this.translate.instant('emr.s.readingCorrected'));
+          this.recording.set(false);
+          this.closeForm();
+          this.reload();
+        },
+        error: (error: { message?: string }) => {
+          this.toastService.error(error?.message || this.translate.instant('emr.s.actionFailed'));
+          this.recording.set(false);
+        },
+      });
+  }
+
+  /** The history, the latest values and the early-warning trend all change when a reading is withdrawn. */
+  private reload(): void {
+    this.load(true);
+    this.vitalSignsService.earlyWarningTrend(this.patientId).subscribe({
+      next: (trend) => this.ewsTrend.set(trend),
+      error: () => this.ewsTrend.set([]),
+    });
+  }
+
+  private resetForm(encounterId: string | null): void {
+    this.consciousnessItem.set(null);
+    this.form.reset({
+      encounterId,
+      temperatureCelsius: null,
+      systolicBloodPressure: null,
+      diastolicBloodPressure: null,
+      heartRate: null,
+      respiratoryRate: null,
+      oxygenSaturation: null,
+      weightKg: null,
+      heightCm: null,
+      painScore: null,
+      bloodGlucose: null,
+      consciousnessScore: '',
+      notes: '',
+    });
+  }
+
+  private record(): void {
     if (this.form.invalid) {
       return;
     }
@@ -486,25 +696,10 @@ export class VitalsTabComponent implements OnInit {
       .subscribe({
         next: () => {
           this.toastService.success(this.translate.instant('emr.s.vitalSignsRecordedToast'));
-          this.consciousnessItem.set(null);
-          this.form.reset({
-            encounterId: value.encounterId,
-            temperatureCelsius: null,
-            systolicBloodPressure: null,
-            diastolicBloodPressure: null,
-            heartRate: null,
-            respiratoryRate: null,
-            oxygenSaturation: null,
-            weightKg: null,
-            heightCm: null,
-            painScore: null,
-            bloodGlucose: null,
-            consciousnessScore: '',
-            notes: '',
-          });
+          this.resetForm(value.encounterId);
           this.recording.set(false);
           this.formOpen.set(false);
-          this.load(true);
+          this.reload();
         },
         error: () => {
           this.toastService.error(this.translate.instant('emr.s.failedToRecordVitalSigns'));

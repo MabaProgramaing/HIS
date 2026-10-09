@@ -4060,3 +4060,100 @@ body {
 .p-autocomplete:has(.p-autocomplete-dropdown) .p-autocomplete-input {
   border-inline-end: 0;
 }
+
+// Correcting / withdrawing a recorded observation (vital signs, assessments): the original is never
+// edited -- it is withdrawn as entered in error and stays in the history, struck through.
+.vitals-tab__correcting,
+.vitals-tab__withdraw,
+.assessments-tab__correcting,
+.assessments-tab__withdraw {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--gl-color-warning-border);
+  border-inline-start: 4px solid var(--gl-color-warning-fg);
+  border-radius: 10px;
+  background: var(--gl-color-warning-bg);
+}
+
+.vitals-tab__correcting-title,
+.assessments-tab__correcting-title {
+  margin: 0;
+  font-weight: 700;
+}
+
+.vitals-tab__withdraw-actions,
+.assessments-tab__withdraw-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.vitals-tab__row--withdrawn td,
+.assessments-tab__row--withdrawn td {
+  color: var(--gl-color-text-muted);
+}
+
+.vitals-tab__row--withdrawn td.gl-numeric,
+.assessments-tab__row--withdrawn .assessments-tab__result {
+  text-decoration: line-through;
+}
+
+.vitals-tab__when {
+  display: block;
+  white-space: nowrap;
+}
+
+.vitals-tab__tag,
+.assessments-tab__tag {
+  display: inline-flex;
+  margin-top: 2px;
+  padding: 1px 8px;
+  border-radius: 50px;
+  background: var(--gl-color-info-bg);
+  color: var(--gl-color-info-fg);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.vitals-tab__tag--withdrawn,
+.assessments-tab__tag--withdrawn {
+  background: var(--gl-color-danger-bg, var(--gl-color-warning-bg));
+  color: var(--gl-color-danger-fg, var(--gl-color-warning-fg));
+}
+
+.vitals-tab__row-actions,
+.assessments-tab__row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.vitals-tab__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.vitals-tab__reason {
+  display: block;
+  color: var(--gl-color-text-muted);
+  font-size: 12px;
+}
+
+.vitals-tab__row-actions {
+  min-width: 150px;
+}
+
+.follow-ups-tab__appt {
+  display: block;
+  font-weight: 600;
+  white-space: nowrap;
+}

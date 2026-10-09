@@ -1,5 +1,5 @@
 using GreenLand.Application.Features.Emr.Vitals.Commands.RecordVitalSigns;
-using GreenLand.Application.Features.Emr.Vitals.Commands.UpdateVitalSigns;
+using GreenLand.Application.Features.Emr.Vitals.Commands.CorrectVitalSigns;
 
 namespace GreenLand.Application.Tests.Features.Emr.Vitals;
 
@@ -139,12 +139,12 @@ public class VitalSignsBoundsTests
     private static void AssertRefused(string field, decimal value)
     {
         var record = new RecordVitalSignsCommandValidator().Validate(Record(field, value));
-        var update = new UpdateVitalSignsCommandValidator().Validate(Update(field, value));
+        var update = new CorrectVitalSignsCommandValidator().Validate(Correct(field, value));
 
         Assert.False(record.IsValid, $"the record validator accepted {field} = {value}");
-        Assert.False(update.IsValid, $"the UPDATE validator accepted {field} = {value}");
+        Assert.False(update.IsValid, $"the CORRECTION validator accepted {field} = {value}");
 
-        // Both validators, every time, because an update that accepts what a create refuses is the asymmetry
+        // Both validators, every time, because a correction that accepts what a create refuses is the asymmetry
         // BusinessRuleJsonRules was written to close for HIS-163.
         Assert.Contains(record.Errors, e => e.PropertyName == field);
         Assert.Contains(update.Errors, e => e.PropertyName == field);
@@ -153,7 +153,7 @@ public class VitalSignsBoundsTests
     private static void AssertAccepted(string field, decimal? value)
     {
         var record = new RecordVitalSignsCommandValidator().Validate(Record(field, value));
-        var update = new UpdateVitalSignsCommandValidator().Validate(Update(field, value));
+        var update = new CorrectVitalSignsCommandValidator().Validate(Correct(field, value));
 
         Assert.DoesNotContain(record.Errors, e => e.PropertyName == field);
         Assert.DoesNotContain(update.Errors, e => e.PropertyName == field);
@@ -177,9 +177,10 @@ public class VitalSignsBoundsTests
             ConsciousnessScore: null,
             Notes: null);
 
-    private static UpdateVitalSignsCommand Update(string field, decimal? value) =>
+    private static CorrectVitalSignsCommand Correct(string field, decimal? value) =>
         new(
             Id: Guid.NewGuid(),
+            ReasonItemId: Guid.NewGuid(),
             TemperatureCelsius: Decimal(field, "TemperatureCelsius", value),
             SystolicBloodPressure: Integer(field, "SystolicBloodPressure", value),
             DiastolicBloodPressure: Integer(field, "DiastolicBloodPressure", value),

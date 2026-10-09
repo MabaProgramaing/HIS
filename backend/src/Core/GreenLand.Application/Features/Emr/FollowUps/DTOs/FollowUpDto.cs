@@ -12,4 +12,8 @@ public sealed record FollowUpDto(
     string? Instructions,
     string? AppointmentReference,
     string Status,
-    DateTimeOffset? CompletedAt);
+    DateTimeOffset? CompletedAt,
+    Guid? AppointmentId = null,
+    DateTimeOffset? AppointmentStartAt = null,
+    string? AppointmentDepartment = null,
+    string? AppointmentStatus = null);

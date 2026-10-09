@@ -9516,6 +9516,9 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<Guid?>("AssessmentTypeItemId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CorrectsAssessmentId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -9529,6 +9532,19 @@ namespace GreenLand.Persistence.Migrations
                         .HasColumnType("text");
 
                     b.Property<Guid?>("EncounterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("EnteredInErrorAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("EnteredInErrorBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("EnteredInErrorReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<Guid?>("EnteredInErrorReasonItemId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Findings")
@@ -9571,7 +9587,15 @@ namespace GreenLand.Persistence.Migrations
 
                     b.HasIndex("AssessmentTypeItemId");
 
+                    b.HasIndex("CorrectsAssessmentId")
+                        .IsUnique()
+                        .HasFilter("\"CorrectsAssessmentId\" IS NOT NULL AND \"IsDeleted\" = false");
+
                     b.HasIndex("EncounterId");
+
+                    b.HasIndex("EnteredInErrorBy");
+
+                    b.HasIndex("EnteredInErrorReasonItemId");
 
                     b.HasIndex("IsDeleted")
                         .HasFilter("\"IsDeleted\" = false");
@@ -11924,6 +11948,9 @@ namespace GreenLand.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("AppointmentId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("AppointmentReference")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -11991,6 +12018,10 @@ namespace GreenLand.Persistence.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AppointmentId")
+                        .IsUnique()
+                        .HasFilter("\"AppointmentId\" IS NOT NULL AND \"IsDeleted\" = false");
 
                     b.HasIndex("EncounterId");
 
@@ -15746,6 +15777,9 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<Guid?>("CorrectsVitalSignsId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -15762,6 +15796,19 @@ namespace GreenLand.Persistence.Migrations
                         .HasColumnType("integer");
 
                     b.Property<Guid>("EncounterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("EnteredInErrorAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("EnteredInErrorBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("EnteredInErrorReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<Guid?>("EnteredInErrorReasonItemId")
                         .HasColumnType("uuid");
 
                     b.Property<int?>("HeartRate")
@@ -15826,7 +15873,15 @@ namespace GreenLand.Persistence.Migrations
 
                     b.HasIndex("ConsciousnessLevelItemId");
 
+                    b.HasIndex("CorrectsVitalSignsId")
+                        .IsUnique()
+                        .HasFilter("\"CorrectsVitalSignsId\" IS NOT NULL AND \"IsDeleted\" = false");
+
                     b.HasIndex("EncounterId");
+
+                    b.HasIndex("EnteredInErrorBy");
+
+                    b.HasIndex("EnteredInErrorReasonItemId");
 
                     b.HasIndex("IsDeleted")
                         .HasFilter("\"IsDeleted\" = false");
@@ -50834,9 +50889,24 @@ namespace GreenLand.Persistence.Migrations
                         .HasForeignKey("AssessmentTypeItemId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("GreenLand.Domain.Entities.Emr.Assessment", null)
+                        .WithOne()
+                        .HasForeignKey("GreenLand.Domain.Entities.Emr.Assessment", "CorrectsAssessmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GreenLand.Domain.Entities.Emr.Encounter", null)
                         .WithMany()
                         .HasForeignKey("EncounterId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Shared.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("EnteredInErrorBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("EnteredInErrorReasonItemId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("GreenLand.Domain.Entities.Emr.Patient", null)
@@ -51422,6 +51492,11 @@ namespace GreenLand.Persistence.Migrations
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Emr.FollowUp", b =>
                 {
+                    b.HasOne("GreenLand.Domain.Entities.Emr.Appointment", null)
+                        .WithMany()
+                        .HasForeignKey("AppointmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GreenLand.Domain.Entities.Emr.Encounter", null)
                         .WithMany()
                         .HasForeignKey("EncounterId")
@@ -52305,11 +52380,26 @@ namespace GreenLand.Persistence.Migrations
                         .HasForeignKey("ConsciousnessLevelItemId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("GreenLand.Domain.Entities.Emr.VitalSigns", null)
+                        .WithOne()
+                        .HasForeignKey("GreenLand.Domain.Entities.Emr.VitalSigns", "CorrectsVitalSignsId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GreenLand.Domain.Entities.Emr.Encounter", null)
                         .WithMany()
                         .HasForeignKey("EncounterId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("GreenLand.Domain.Entities.Shared.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("EnteredInErrorBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("EnteredInErrorReasonItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("GreenLand.Domain.Entities.Emr.Patient", null)
                         .WithMany()

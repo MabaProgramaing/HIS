@@ -202,7 +202,7 @@ public sealed class GetPatientEarlyWarningTrendQueryHandler(IApplicationDbContex
             return Result.Success<IReadOnlyList<PatientEwsDto>>([]);
 
         var vitals = (await dbContext.VitalSigns.AsNoTracking()
-                .Where(v => v.PatientId == request.PatientId)
+                .Where(v => v.PatientId == request.PatientId && v.EnteredInErrorAt == null)
                 .ToListAsync(cancellationToken))
             .OrderByDescending(v => v.RecordedAt)
             .Take(Math.Clamp(request.Take, 1, 100))

@@ -22,7 +22,14 @@ public sealed class FollowUp : AuditableEntity
 
     public string? Instructions { get; private set; }
 
+    /// <summary>
+    /// Free-text booking reference from before follow-ups were linked to appointments. Kept, read-only, so
+    /// old follow-ups still show what was written; new bookings use <see cref="AppointmentId"/>.
+    /// </summary>
     public string? AppointmentReference { get; private set; }
+
+    /// <summary>The appointment booked for this follow-up; set while it is <see cref="FollowUpStatus.Scheduled"/>.</summary>
+    public Guid? AppointmentId { get; private set; }
 
     public FollowUpStatus Status { get; private set; }
 
@@ -62,15 +69,29 @@ public sealed class FollowUp : AuditableEntity
         };
     }
 
-    public void Schedule(string appointmentReference)
+    /// <summary>An appointment was booked for this follow-up.</summary>
+    public void LinkAppointment(Guid appointmentId)
     {
         EnsureOpen();
 
-        if (string.IsNullOrWhiteSpace(appointmentReference))
-            throw new ArgumentException("An appointment reference is required.", nameof(appointmentReference));
+        if (appointmentId == Guid.Empty)
+            throw new ArgumentException("An appointment is required.", nameof(appointmentId));
 
         Status = FollowUpStatus.Scheduled;
-        AppointmentReference = appointmentReference.Trim();
+        AppointmentId = appointmentId;
+    }
+
+    /// <summary>
+    /// The linked appointment was cancelled or missed: the follow-up is still owed, so it goes back to
+    /// planned and shows up again for booking.
+    /// </summary>
+    public void ReleaseAppointment()
+    {
+        if (Status != FollowUpStatus.Scheduled)
+            return;
+
+        Status = FollowUpStatus.Planned;
+        AppointmentId = null;
     }
 
     public void Complete(DateTimeOffset completedAt)

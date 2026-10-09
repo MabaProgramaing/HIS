@@ -16,7 +16,8 @@ public sealed record CreateFollowUpCommand(
     public string PermissionCode => "emr:follow-ups:write";
 }
 
-public sealed record ScheduleFollowUpCommand(Guid FollowUpId, string AppointmentReference) : ICommand<Result>, IRequirePermission
+/// <summary>Links an appointment already booked for the patient to the follow-up it fulfils.</summary>
+public sealed record LinkFollowUpAppointmentCommand(Guid FollowUpId, Guid AppointmentId) : ICommand<Result>, IRequirePermission
 {
     public string PermissionCode => "emr:follow-ups:write";
 }

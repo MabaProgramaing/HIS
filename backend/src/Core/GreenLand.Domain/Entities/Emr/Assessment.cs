@@ -12,6 +12,8 @@ namespace GreenLand.Domain.Entities.Emr;
 /// </summary>
 public sealed class Assessment : AuditableEntity
 {
+    public const int MaxReasonLength = 300;
+
     public Guid PatientId { get; private set; }
 
     public Guid? EncounterId { get; private set; }
@@ -32,6 +34,19 @@ public sealed class Assessment : AuditableEntity
     public Guid AssessedBy { get; private set; }
 
     public DateTimeOffset AssessedAt { get; private set; }
+
+    /// <summary>The assessment this one corrects (it was marked entered in error when this one was recorded).</summary>
+    public Guid? CorrectsAssessmentId { get; private set; }
+
+    /// <summary>Set when the assessment was marked entered in error; it no longer counts anywhere.</summary>
+    public DateTimeOffset? EnteredInErrorAt { get; private set; }
+
+    public Guid? EnteredInErrorBy { get; private set; }
+
+    /// <summary>Coded reason ("reason-entered-in-error" catalog); <see cref="EnteredInErrorReason"/> keeps the text snapshot.</summary>
+    public Guid? EnteredInErrorReasonItemId { get; private set; }
+
+    public string? EnteredInErrorReason { get; private set; }
 
     private Assessment()
     {
@@ -80,14 +95,37 @@ public sealed class Assessment : AuditableEntity
         return assessment;
     }
 
-    public void UpdateFindings(decimal? score, string? interpretation, string findings, string? notes)
+    /// <summary>
+    /// Marks the assessment as entered in error. Like a vital-signs reading it is never rewritten: it stays
+    /// visible with its coded reason and no longer counts; a correction is a new assessment that says what
+    /// it replaces (<see cref="CreateCorrection"/>).
+    /// </summary>
+    public void MarkEnteredInError(Guid by, DateTimeOffset at, Guid reasonItemId, string reason)
     {
-        if (string.IsNullOrWhiteSpace(findings))
-            throw new ArgumentException("Findings are required.", nameof(findings));
+        if (EnteredInErrorAt is not null)
+            throw new InvalidOperationException("This assessment is already marked as entered in error.");
 
-        Score = score;
-        Interpretation = string.IsNullOrWhiteSpace(interpretation) ? null : interpretation.Trim();
-        Findings = findings.Trim();
-        Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        if (by == Guid.Empty)
+            throw new ArgumentException("The clinician is required.", nameof(by));
+
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new ArgumentException("A reason is required.", nameof(reason));
+
+        var text = reason.Trim();
+        EnteredInErrorAt = at;
+        EnteredInErrorBy = by;
+        EnteredInErrorReasonItemId = reasonItemId;
+        EnteredInErrorReason = text.Length > MaxReasonLength ? text[..MaxReasonLength] : text;
+    }
+
+    /// <summary>The corrected assessment: same patient, visit, instrument and assessment time, new result.</summary>
+    public Assessment CreateCorrection(Guid assessedBy, decimal? score, string? interpretation, string findings, string? notes)
+    {
+        if (EnteredInErrorAt is not null)
+            throw new InvalidOperationException("An assessment entered in error cannot be corrected; correct its replacement instead.");
+
+        var correction = Create(PatientId, AssessmentType, findings, assessedBy, AssessedAt, EncounterId, score, interpretation, notes, AssessmentTypeItemId);
+        correction.CorrectsAssessmentId = Id;
+        return correction;
     }
 }

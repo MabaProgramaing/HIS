@@ -12,6 +12,8 @@ namespace GreenLand.Domain.Entities.Emr;
 /// </summary>
 public sealed class VitalSigns : AuditableEntity
 {
+    public const int MaxReasonLength = 300;
+
     public Guid PatientId { get; private set; }
 
     public Guid EncounterId { get; private set; }
@@ -56,6 +58,19 @@ public sealed class VitalSigns : AuditableEntity
     public string? Notes { get; private set; }
 
     public Guid RecordedBy { get; private set; }
+
+    /// <summary>The reading this one corrects (it was marked entered in error when this one was recorded).</summary>
+    public Guid? CorrectsVitalSignsId { get; private set; }
+
+    /// <summary>Set when the reading was marked entered in error; it no longer counts anywhere.</summary>
+    public DateTimeOffset? EnteredInErrorAt { get; private set; }
+
+    public Guid? EnteredInErrorBy { get; private set; }
+
+    /// <summary>Coded reason ("reason-entered-in-error" catalog); <see cref="EnteredInErrorReason"/> keeps the text snapshot.</summary>
+    public Guid? EnteredInErrorReasonItemId { get; private set; }
+
+    public string? EnteredInErrorReason { get; private set; }
 
     private VitalSigns()
     {
@@ -120,7 +135,37 @@ public sealed class VitalSigns : AuditableEntity
         return vitalSigns;
     }
 
-    public void UpdateReading(
+    /// <summary>
+    /// Marks the reading as entered in error -- wrong patient, a mistyped value, a duplicate. The row is
+    /// never rewritten or deleted: it stays in the chart, struck through with its coded reason, and drops
+    /// out of everything that acts on vitals (latest values, early-warning scores, growth charts, weights
+    /// used for dosing). Signed observations are corrected the way the eMAR and lab results are: a new
+    /// row that says what it replaces (<see cref="CreateCorrection"/>), never an edit in place.
+    /// </summary>
+    public void MarkEnteredInError(Guid by, DateTimeOffset at, Guid reasonItemId, string reason)
+    {
+        if (EnteredInErrorAt is not null)
+            throw new InvalidOperationException("This reading is already marked as entered in error.");
+
+        if (by == Guid.Empty)
+            throw new ArgumentException("The clinician is required.", nameof(by));
+
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new ArgumentException("A reason is required.", nameof(reason));
+
+        var text = reason.Trim();
+        EnteredInErrorAt = at;
+        EnteredInErrorBy = by;
+        EnteredInErrorReasonItemId = reasonItemId;
+        EnteredInErrorReason = text.Length > MaxReasonLength ? text[..MaxReasonLength] : text;
+    }
+
+    /// <summary>
+    /// The corrected reading that replaces this one: same patient, visit and observation time, new values,
+    /// recorded by whoever corrects it. The caller marks this row entered in error in the same save.
+    /// </summary>
+    public VitalSigns CreateCorrection(
+        Guid recordedBy,
         decimal? temperatureCelsius,
         int? systolicBloodPressure,
         int? diastolicBloodPressure,
@@ -133,23 +178,17 @@ public sealed class VitalSigns : AuditableEntity
         decimal? bloodGlucose,
         string? consciousnessScore,
         string? notes,
-        bool? isOnSupplementalOxygen = null)
+        Guid? consciousnessLevelItemId,
+        bool? isOnSupplementalOxygen)
     {
-        if (painScore is < 0 or > 10)
-            throw new ArgumentException("Pain score must be between 0 and 10.", nameof(painScore));
+        if (EnteredInErrorAt is not null)
+            throw new InvalidOperationException("A reading entered in error cannot be corrected; correct its replacement instead.");
 
-        TemperatureCelsius = temperatureCelsius;
-        SystolicBloodPressure = systolicBloodPressure;
-        DiastolicBloodPressure = diastolicBloodPressure;
-        HeartRate = heartRate;
-        RespiratoryRate = respiratoryRate;
-        OxygenSaturation = oxygenSaturation;
-        IsOnSupplementalOxygen = isOnSupplementalOxygen;
-        WeightKg = weightKg;
-        HeightCm = heightCm;
-        PainScore = painScore;
-        BloodGlucose = bloodGlucose;
-        ConsciousnessScore = string.IsNullOrWhiteSpace(consciousnessScore) ? null : consciousnessScore.Trim();
-        Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        var correction = Create(
+            PatientId, EncounterId, recordedBy, RecordedAt, temperatureCelsius, systolicBloodPressure, diastolicBloodPressure,
+            heartRate, respiratoryRate, oxygenSaturation, weightKg, heightCm, painScore, bloodGlucose, consciousnessScore, notes,
+            consciousnessLevelItemId, isOnSupplementalOxygen);
+        correction.CorrectsVitalSignsId = Id;
+        return correction;
     }
 }

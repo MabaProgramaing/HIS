@@ -6,6 +6,33 @@ Newest session first. Status values: `VERIFIED` (built, tested, exercised in a b
 real API + Postgres), `DONE` (built and tested, browser check pending), `IN PROGRESS`,
 `DECISION NEEDED`, `NOT STARTED`.
 
+## 2026-10-09 — observation corrections and follow-up appointments
+
+- **Vital signs and assessments are corrected, never edited (Decision 1, option b).**
+  - The overwriting `PUT emr/vital-signs/{id}` and `PUT emr/assessments/{id}` are gone, with their commands
+    (`UpdateReading`, `UpdateFindings`).
+  - `PUT …/{id}/entered-in-error` withdraws a row with a coded reason (new `reason-entered-in-error`
+    catalog, bilingual). `POST …/{id}/corrections` withdraws it and records the replacement in one save:
+    same visit, same observation time, `CorrectsVitalSignsId` / `CorrectsAssessmentId` pointing back
+    (unique, so a row is corrected once).
+  - Withdrawn rows stay in the chart history, struck through with their reason, and are excluded from
+    every consumer: latest vitals, early-warning trend, ICU board, growth charts, prescribing preflight
+    weight, pharmacy patient-parameter and compounding weight/height, FHIR bulk export. A single FHIR
+    Observation reports `entered-in-error` / `corrected`.
+  - The correction validator keeps the HIS-225 typo bounds of the record validator (bounds tests now
+    cover record + correction).
+- **Follow-ups link a real appointment (Decision 3).**
+  - `FollowUp.AppointmentId` (FK, one follow-up per appointment). Free-text `ScheduleFollowUp` removed;
+    `AppointmentReference` stays read-only for old rows.
+  - Booking from the follow-up (`BookAppointmentCommand.FollowUpId`, the booking page's
+    `?followUpId=`) schedules it in the same save; `PUT emr/follow-ups/{id}/appointment` links an
+    existing booked appointment of the same patient.
+  - Appointment completed → follow-up completed; cancelled or no-show → follow-up back to Planned (in the
+    appointment handlers' own save).
+- Migration `ObservationCorrectionsAndFollowUpAppointments` (additive).
+- Also fixed: the his-emr i18n guard failed on `'emr.ins.stage' + s` in the insurance claims page
+  (from PR #135); now a template literal.
+
 ## Method
 
 Each area was audited for **API capability the UI never reaches**: every frontend service method
@@ -31,7 +58,8 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | EMR · Fluid balance totals | VERIFIED (bug fix) | Day and shift balance computed server-side for the whole day; day navigation fixed for UTC+2/+3 |
 | EMR · Finding ↔ diagnosis link | VERIFIED | Suspected/confirmed diagnosis per anatomical finding, chosen from the patient's own diagnoses |
 | EMR · Newborn → baby's chart link | VERIFIED | Each newborn on a recorded delivery links to (or opens) the baby's own chart |
-| EMR · Vital signs / assessments edit | DECISION NEEDED | See *Decisions* |
+| EMR · Vital signs / assessments correction | DONE (2026-10-09) | Decision 1 taken as (b): in-place `PUT` removed; entered-in-error (coded reason) + correction that supersedes, both rows kept |
+| EMR · Follow-up ↔ appointment | DONE (2026-10-09) | Decision 3: follow-up links a real `Appointment`; booked from the follow-up; attended → completed, cancelled/no-show → planned again |
 | AI assistant (general CRUD agent) | DECISION NEEDED | See *Decisions* |
 | Pharmacy · product list / search 500 | FIXED | Every product picker failed (EF could not translate an OrderBy over the DTO) |
 | Pharmacy · controlled-drug destruction chain | DONE (server-verified) | Collect → move to destruction store → destroy with a second witness, on Controlled Custody |
@@ -859,7 +887,7 @@ Focus moved to the Workflow app (`/workflow`).
   cross-facility permission, so a site's finance clerk sees only their site's unposted movements.
 
 
-1. **In-place edit of vital signs and assessments.** `PUT emr/vital-signs/{id}` and
+1. **RESOLVED 2026-10-09 (option b) — In-place edit of vital signs and assessments.** `PUT emr/vital-signs/{id}` and
    `PUT emr/assessments/{id}` overwrite a recorded observation with no trace. The record's own
    governance (`RecordCorrectionRequest`: *"Signed clinical records are never quietly edited"*) and
    the MAR's supersede-don't-rewrite design argue against exposing them. `UpdateReading` also skips
@@ -875,7 +903,7 @@ Focus moved to the Workflow app (`/workflow`).
    MediatR queries (which already enforce `IRequirePermission`), then write actions limited to
    non-clinical entities (appointments booking/moving) through the same commands, with an
    "action source = AI" audit tag.
-3. **Follow-up "appointment reference" is free text.** `FollowUp.AppointmentReference` predates the
+3. **RESOLVED 2026-10-09 — Follow-up "appointment reference" is free text.** `FollowUp.AppointmentReference` predates the
    appointments module; the structured-data policy says it should be a link to an `Appointment`.
    Changing it is a schema + workflow decision (book from the follow-up, auto-link, migrate old text).
 4. **No retry for a failed workflow instance.** A failed instance stays failed. For example, step
