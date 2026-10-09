@@ -839,6 +839,8 @@ public interface IApplicationDbContext
 
     DbSet<WorkflowTask> WorkflowTasks { get; }
 
+    DbSet<QueueTask> QueueTasks { get; }
+
     DbSet<WorkflowApprovalDecision> WorkflowApprovalDecisions { get; }
 
     DbSet<WorkflowAuditEvent> WorkflowAuditEvents { get; }
@@ -904,6 +906,8 @@ public interface IApplicationDbContext
     DbSet<PatientConsent> PatientConsents { get; }
 
     DbSet<FollowUp> FollowUps { get; }
+
+    DbSet<NursingTaskTypeSetting> NursingTaskTypeSettings { get; }
 
     DbSet<ClinicSchedule> ClinicSchedules { get; }
 

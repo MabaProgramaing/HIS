@@ -20,6 +20,7 @@ public sealed class WardConfiguration : IEntityTypeConfiguration<Ward>
         builder.Property(x => x.NameAr).HasMaxLength(200);
         builder.Property(x => x.CreatedAt).IsRequired();
         builder.Property(x => x.RowVersion).IsConcurrencyToken();
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ChargeNurseId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => x.Code).IsUnique();
         builder.HasIndex(x => x.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }
@@ -332,5 +333,18 @@ public sealed class TriageAssessmentConfiguration : IEntityTypeConfiguration<Tri
 
         builder.HasIndex(x => new { x.PatientId, x.EncounterId });
         builder.HasIndex(x => x.IsDeleted).HasFilter("\"IsDeleted\" = false");
+    }
+}
+
+public sealed class NursingTaskTypeSettingConfiguration : IEntityTypeConfiguration<NursingTaskTypeSetting>
+{
+    public void Configure(EntityTypeBuilder<NursingTaskTypeSetting> builder)
+    {
+        builder.ToTable("NursingTaskTypeSettings", "emr");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.CreatedAt).IsRequired();
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+        builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.TaskTypeItemId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.TaskTypeItemId).IsUnique().HasFilter("\"IsDeleted\" = false");
     }
 }

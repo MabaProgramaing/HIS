@@ -2,6 +2,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Emr.ClinicalReference;
 using GreenLand.Domain.Entities.Emr;
+using GreenLand.Application.Features.Emr.NursingTasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -78,6 +79,10 @@ public sealed class TransferAdmissionCommandHandler(
 
             newBed.Occupy();
             bedRepository.Update(newBed);
+
+            // Open nursing work follows the patient to the new ward's worklist.
+            if (newRoom.WardId != fromWardId)
+                await NursingTaskQueue.FollowPatientAsync(dbContext, unitOfWork, admission.PatientId, newRoom.WardId, cancellationToken);
 
             if (oldBed is not null)
             {

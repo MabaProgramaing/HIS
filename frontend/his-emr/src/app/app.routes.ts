@@ -73,6 +73,14 @@ export const appRoutes: Route[] = [
         path: 'insurance-claims',
         loadComponent: () => import('./patient-billing/insurance-claims.page').then((m) => m.InsuranceClaimsPage),
       },
+      {
+        path: 'nursing-tasks',
+        loadComponent: () => import('./nursing-tasks/ward-nursing-worklist.page').then((m) => m.WardNursingWorklistPage),
+      },
+      {
+        path: 'nursing-task-settings',
+        loadComponent: () => import('./nursing-tasks/nursing-task-settings.page').then((m) => m.NursingTaskSettingsPage),
+      },
       { path: 'queue', loadComponent: () => import('./queue/clinic-queue.page').then((m) => m.ClinicQueuePage) },
       { path: 'queue-display', loadComponent: () => import('./queue/queue-display.page').then((m) => m.QueueDisplayPage) },
       {

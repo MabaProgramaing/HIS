@@ -41,6 +41,7 @@ public class BackgroundSweepVisibilityTests
         [nameof(StockExpiryHostedService)] = StockExpiryHeartbeatHealthCheck.JobName,
         [nameof(WebhookDeliveryHostedService)] = WebhookDeliveryHeartbeatHealthCheck.JobName,
         [nameof(AppointmentReminderHostedService)] = AppointmentReminderHeartbeatHealthCheck.JobName,
+        [nameof(QueueTaskEscalationHostedService)] = QueueTaskEscalationHeartbeatHealthCheck.JobName,
 
         // Watched by its backlog instead, which is a STRONGER signal than a heartbeat: a dispatcher that ticks
         // without draining anything is also broken, and OutboxHealthCheck sees that where a heartbeat would
@@ -92,7 +93,8 @@ public class BackgroundSweepVisibilityTests
             nameof(ReservationExpiryHostedService),
             nameof(FirstDoseSweepHostedService),
             nameof(StockExpiryHostedService),
-            nameof(AppointmentReminderHostedService)
+            nameof(AppointmentReminderHostedService),
+            nameof(QueueTaskEscalationHostedService)
         ];
 
         foreach (var name in heartbeatSweeps)

@@ -95,3 +95,19 @@ public sealed class AppointmentReminderHeartbeatHealthCheck(
 
     protected override TimeSpan PollInterval => Interval;
 }
+
+public sealed class QueueTaskEscalationHeartbeatHealthCheck(
+    IWorkflowHeartbeat heartbeat, IDateTimeProvider dateTimeProvider)
+    : SweepHeartbeatHealthCheck(heartbeat, dateTimeProvider)
+{
+    public const string JobName = "queue-task-escalation-sweep";
+
+    /// <summary>The sweep's cadence: a nursing task's lateness is measured in minutes.</summary>
+    public static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
+
+    protected override string HeartbeatJobName => JobName;
+
+    protected override string DisplayName => "Queue task escalation sweep";
+
+    protected override TimeSpan PollInterval => Interval;
+}
