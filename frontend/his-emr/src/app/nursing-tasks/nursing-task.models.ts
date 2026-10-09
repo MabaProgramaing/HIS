@@ -78,13 +78,4 @@ export function repeatLabel(minutes: number | null): { key: string; params?: Rec
   return minutes % 60 === 0 ? { key: 'emr.nt.everyHours', params: { n: minutes / 60 } } : { key: 'emr.nt.everyMinutes', params: { n: minutes } };
 }
 
-/** A local datetime-local input value ("yyyy-MM-ddTHH:mm") for an instant. */
-export function toLocalInput(date: Date): string {
-  const pad = (n: number) => `${n}`.padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-/** Local date + time for display ("yyyy-MM-dd HH:mm"). */
-export function localWhen(instant: string): string {
-  return toLocalInput(new Date(instant)).replace('T', ' ');
-}
+export { toLocalInput, localDateTime as localWhen } from '../shared/local-time';

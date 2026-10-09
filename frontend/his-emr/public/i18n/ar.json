@@ -2271,6 +2271,7 @@
       "orderPlaced": "تم إرسال {{count}} طلب.",
       "ordersPlaced": "تم إرسال {{count}} طلبات.",
       "failedToPlaceOrdersCheckList": "تعذّر إرسال الطلبات. ربما أُرسل بعضها — راجع قائمة الطلبات النشطة قبل إعادة المحاولة.",
+      "ordersPartlyPlaced": "تم إرسال {{placed}}، وتعذّر إرسال {{failed}} وما زالت في السلة — راجعها وأرسلها مرة أخرى.",
       "selectEncounterBeforeRepeatingOrder": "اختر زيارة في نموذج إدخال الطلبات قبل تكرار أي طلب.",
       "orderStatusUpdated": "تم تحديث حالة الطلب.",
       "failedToUpdateOrderStatusNoChange": "تعذّر تحديث حالة الطلب. لم يُحفظ أي تغيير.",

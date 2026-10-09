@@ -1,6 +1,5 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, input, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
@@ -20,6 +19,7 @@ import { WristbandCheckComponent } from '../../shared/wristband-check.component'
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrWhenPipe, localClock, localDay } from '../../shared/local-time';
 
 interface MarRow {
   key: string;
@@ -27,17 +27,6 @@ interface MarRow {
   dose: string | null;
   route: string | null;
   cells: (MedicationAdministration | null)[];
-}
-
-function localDate(value: string): string {
-  const date = new Date(value);
-  const offsetMs = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - offsetMs).toISOString().slice(0, 10);
-}
-
-function localTime(value: string): string {
-  const date = new Date(value);
-  return `${`${date.getHours()}`.padStart(2, '0')}:${`${date.getMinutes()}`.padStart(2, '0')}`;
 }
 
 /**
@@ -52,13 +41,12 @@ function localTime(value: string): string {
 @Component({
   selector: 'his-emr-mar-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, 
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, 
     InputTextModule,
     ReactiveFormsModule,
     FormsModule,
     ButtonComponent,
     InputComponent,
-    SlicePipe,
     SelectModule,
     ClinicalLookupComponent,
     SectionCardComponent,
@@ -182,7 +170,7 @@ function localTime(value: string): string {
             <div><dt>{{ 'emr.s.medication' | translate }}</dt><dd>{{ administration.medicationName }}</dd></div>
             <div><dt>{{ 'emr.s.dose' | translate }}</dt><dd>{{ administration.dose || '—' }}</dd></div>
             <div><dt>{{ 'emr.s.route' | translate }}</dt><dd>{{ administration.route || '—' }}</dd></div>
-            <div><dt>{{ 'emr.s.scheduled' | translate }}</dt><dd>{{ administration.scheduledAt | slice: 0 : 16 }}</dd></div>
+            <div><dt>{{ 'emr.s.scheduled' | translate }}</dt><dd>{{ administration.scheduledAt | emrWhen }}</dd></div>
             <div><dt>{{ 'emr.s.status' | translate }}</dt><dd><his-emr-status-badge [value]="administration.status" /></dd></div>
             <div>
               <dt>{{ 'emr.s.pharmacy' | translate }}</dt>
@@ -197,7 +185,7 @@ function localTime(value: string): string {
               </dd>
             </div>
             @if (administration.administeredAt) {
-              <div><dt>{{ 'emr.s.administered' | translate }}</dt><dd>{{ administration.administeredAt | slice: 0 : 16 }}</dd></div>
+              <div><dt>{{ 'emr.s.administered' | translate }}</dt><dd>{{ administration.administeredAt | emrWhen }}</dd></div>
             }
             @if (administration.notGivenReason) {
               <div><dt>{{ 'emr.s.reasonNotGiven' | translate }}</dt><dd>{{ administration.notGivenReason }}</dd></div>
@@ -212,7 +200,7 @@ function localTime(value: string): string {
                   <li>
                     <his-emr-status-badge [value]="previous.status" />
                     @if (previous.administeredAt) {
-                      <span dir="ltr">{{ previous.administeredAt | slice: 0 : 16 }}</span>
+                      <span dir="ltr">{{ previous.administeredAt | emrWhen }}</span>
                     }
                     @if (previous.notGivenReason) {
                       <span>· {{ previous.notGivenReason }}</span>
@@ -312,12 +300,12 @@ export class MarTabComponent implements OnInit {
   protected readonly notGivenTarget = signal<MedicationAdministration | null>(null);
   protected readonly identityVerified = signal(false);
   protected readonly selected = signal<MedicationAdministration | null>(null);
-  protected readonly selectedDate = signal(localDate(new Date().toISOString()));
+  protected readonly selectedDate = signal(localDay(new Date().toISOString()));
 
   protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:mar:write'));
 
   protected readonly selectedDateLabel = computed(() => {
-    const today = localDate(new Date().toISOString());
+    const today = localDay(new Date().toISOString());
     this.translate.currentLang();
     return this.selectedDate() === today ? this.translate.instant('emr.s.dateToday', { date: this.selectedDate() }) : this.selectedDate();
   });
@@ -330,7 +318,7 @@ export class MarTabComponent implements OnInit {
   private readonly dayAdministrations = computed(() =>
     this.administrations().filter(
       (administration) =>
-        localDate(administration.scheduledAt) === this.selectedDate() && !this.supersededIds().has(administration.id),
+        localDay(administration.scheduledAt) === this.selectedDate() && !this.supersededIds().has(administration.id),
     ),
   );
 
@@ -353,7 +341,7 @@ export class MarTabComponent implements OnInit {
   });
 
   protected readonly timeSlots = computed(() =>
-    [...new Set(this.dayAdministrations().map((administration) => localTime(administration.scheduledAt)))].sort(),
+    [...new Set(this.dayAdministrations().map((administration) => localClock(administration.scheduledAt)))].sort(),
   );
 
   protected readonly rows = computed<MarRow[]>(() => {
@@ -371,7 +359,7 @@ export class MarTabComponent implements OnInit {
         medicationName: doses[0].medicationName,
         dose: doses[0].dose,
         route: doses[0].route,
-        cells: slots.map((slot) => doses.find((dose) => localTime(dose.scheduledAt) === slot) ?? null),
+        cells: slots.map((slot) => doses.find((dose) => localClock(dose.scheduledAt) === slot) ?? null),
       }))
       .sort((a, b) => a.medicationName.localeCompare(b.medicationName));
   });
@@ -408,7 +396,7 @@ export class MarTabComponent implements OnInit {
   protected shiftDay(days: number): void {
     const date = new Date(`${this.selectedDate()}T00:00:00`);
     date.setDate(date.getDate() + days);
-    this.selectedDate.set(localDate(date.toISOString()));
+    this.selectedDate.set(localDay(date.toISOString()));
     this.selected.set(null);
   }
 
@@ -512,7 +500,7 @@ export class MarTabComponent implements OnInit {
             medication: administration.medicationName,
             dose: administration.dose ?? '',
             route: administration.route ?? '',
-            time: administration.scheduledAt.slice(11, 16),
+            time: localClock(administration.scheduledAt),
             patient: this.patientLabel() || this.translate.instant('emr.s.thisPatient'),
           }) + dispenseWarning,
         confirmLabel: this.translate.instant('emr.s.recordAsGiven'),

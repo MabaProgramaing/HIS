@@ -35,6 +35,7 @@ import {
   surgeryStage,
 } from '../../surgery/surgery.models';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { localDateTime } from '../../shared/local-time';
 
 /**
  * The operative workspace (spec §29). A surgical case is not one form: it is booked, prepared,
@@ -781,7 +782,7 @@ export class SurgeryTabComponent implements OnInit {
         title: this.translate.instant('emr.s.cancelThisCase'),
         message: this.translate.instant('emr.s.cancelCaseConfirmMessage', {
           procedure: surgeryCase.plannedProcedureName,
-          time: surgeryCase.scheduledFor.slice(0, 16).replace('T', ' '),
+          time: localDateTime(surgeryCase.scheduledFor),
         }),
         confirmLabel: this.translate.instant('emr.s.cancelCase'),
       })

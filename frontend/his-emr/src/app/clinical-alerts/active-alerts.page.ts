@@ -1,6 +1,5 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { TableModule } from 'primeng/table';
@@ -9,6 +8,7 @@ import { EmrNavComponent } from '../shared/emr-nav.component';
 import { ActiveAlertWorklistItem } from './clinical-alert.models';
 import { ClinicalAlertService } from './clinical-alert.service';
 import { EmrEnumPipe } from '../shared/enum-label';
+import { EmrWhenPipe } from '../shared/local-time';
 
 /**
  * Cross-patient worklist of active decision-support alerts, most severe first. A row opens that
@@ -17,7 +17,7 @@ import { EmrEnumPipe } from '../shared/enum-label';
 @Component({
   selector: 'his-emr-active-alerts-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, AppShellLayoutComponent, SlicePipe, TableModule, TagModule, EmrNavComponent],
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, AppShellLayoutComponent, TableModule, TagModule, EmrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -56,7 +56,7 @@ import { EmrEnumPipe } from '../shared/enum-label';
               </td>
               <td>{{ item.alertType | emrEnum }}</td>
               <td>{{ item.message }}</td>
-              <td>{{ item.createdAt | slice: 0 : 16 }}</td>
+              <td>{{ item.createdAt | emrWhen }}</td>
             </tr>
           </ng-template>
           <ng-template #emptymessage>

@@ -1,6 +1,5 @@
 import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -12,11 +11,12 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrWhenPipe } from '../../shared/local-time';
 
 @Component({
   selector: 'his-emr-consents-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="consents-tab">
       <his-emr-section [heading]="'emr.s.consentsInForce' | translate" [count]="loading() ? null : activeConsents().length">
@@ -82,7 +82,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
                 <td class="consents-tab__code">v{{ consent.version }}</td>
                 <td>{{ consent.givenBy | emrEnum }}{{ consent.guardianName ? ' — ' + consent.guardianName : '' }}</td>
                 <td>{{ consent.witnessName ?? '—' }}</td>
-                <td>{{ consent.consentedAt | slice: 0 : 16 }}</td>
+                <td>{{ consent.consentedAt | emrWhen }}</td>
                 <td><his-emr-status-badge [value]="consent.status" /></td>
                 <td class="consents-tab__actions-col">
                   @if (canWrite()) {
@@ -112,7 +112,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
                 <td>{{ consent.consentTypeName }}</td>
                 <td class="consents-tab__code">v{{ consent.version }}</td>
                 <td>{{ consent.givenBy | emrEnum }}</td>
-                <td>{{ consent.consentedAt | slice: 0 : 16 }}</td>
+                <td>{{ consent.consentedAt | emrWhen }}</td>
                 <td><his-emr-status-badge [value]="consent.status" /></td>
               </tr>
             </ng-template>

@@ -1,12 +1,12 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { TableModule } from 'primeng/table';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import { CriticalLabWorklistItem } from './laboratory-result.models';
 import { LaboratoryResultService } from './laboratory-result.service';
+import { EmrWhenPipe } from '../shared/local-time';
 
 /**
  * Cross-patient safety worklist: critical results awaiting acknowledgement, oldest first.
@@ -15,7 +15,7 @@ import { LaboratoryResultService } from './laboratory-result.service';
 @Component({
   selector: 'his-emr-critical-labs-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, AppShellLayoutComponent, SlicePipe, TableModule, EmrNavComponent],
+  imports: [EmrWhenPipe, TranslatePipe, AppShellLayoutComponent, TableModule, EmrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -47,7 +47,7 @@ import { LaboratoryResultService } from './laboratory-result.service';
               <td class="critical-labs__mrn">{{ item.mrn }}</td>
               <td>{{ item.testName }}</td>
               <td>{{ item.numericResult ?? item.textResult ?? '—' }}{{ item.numericResult !== null && item.unit ? ' ' + item.unit : '' }}</td>
-              <td>{{ item.resultedAt ? (item.resultedAt | slice: 0 : 16) : '—' }}</td>
+              <td>{{ item.resultedAt ? (item.resultedAt | emrWhen) : '—' }}</td>
             </tr>
           </ng-template>
           <ng-template #emptymessage>

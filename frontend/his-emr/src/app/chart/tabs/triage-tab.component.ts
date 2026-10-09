@@ -1,6 +1,5 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -14,6 +13,7 @@ import { ClinicalLookupComponent } from '../../clinical-reference/clinical-looku
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrWhenPipe } from '../../shared/local-time';
 
 const ACUITY_LABELS: Record<number, string> = {
   1: 'emr.s.acuityResuscitation',
@@ -34,11 +34,10 @@ const ACUITY_LABELS: Record<number, string> = {
 @Component({
   selector: 'his-emr-triage-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrWhenPipe, TranslatePipe, 
     ReactiveFormsModule,
     ButtonComponent,
     InputComponent,
-    SlicePipe,
     SelectModule,
     InputNumberModule,
     CheckboxModule,
@@ -66,7 +65,7 @@ const ACUITY_LABELS: Record<number, string> = {
             </div>
             <dl class="triage-tab__detail">
               <div><dt>{{ 'emr.s.presentingComplaint' | translate }}</dt><dd>{{ triage.presentingComplaint }}</dd></div>
-              <div><dt>{{ 'emr.s.triaged' | translate }}</dt><dd>{{ triage.triagedAt | slice: 0 : 16 }}</dd></div>
+              <div><dt>{{ 'emr.s.triaged' | translate }}</dt><dd>{{ triage.triagedAt | emrWhen }}</dd></div>
               <div><dt>{{ 'emr.s.pain' | translate }}</dt><dd>{{ triage.painScore !== null ? triage.painScore + '/10' : '—' }}</dd></div>
               <div><dt>{{ 'emr.s.consciousness' | translate }}</dt><dd>{{ triage.consciousnessLevel || '—' }}</dd></div>
               <div><dt>{{ 'emr.s.immediateRisks' | translate }}</dt><dd>{{ triage.immediateRisks || ('emr.s.noneRecorded' | translate) }}</dd></div>
@@ -176,7 +175,7 @@ const ACUITY_LABELS: Record<number, string> = {
             </ng-template>
             <ng-template #body let-triage>
               <tr [class.gl-row--critical]="triage.acuityLevel <= 2" [class.gl-row--warning]="triage.acuityLevel === 3">
-                <td>{{ triage.triagedAt | slice: 0 : 16 }}</td>
+                <td>{{ triage.triagedAt | emrWhen }}</td>
                 <td class="triage-tab__acuity-cell">{{ triage.acuityLevel }} · {{ acuityLabel(triage.acuityLevel) }}</td>
                 <td>{{ triage.presentingComplaint }}</td>
                 <td class="gl-numeric">{{ triage.painScore ?? '—' }}</td>

@@ -11,7 +11,6 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import {
@@ -85,6 +84,7 @@ import { SurgeryTabComponent } from './tabs/surgery-tab.component';
 import { AccessLogTabComponent } from './tabs/access-log-tab.component';
 import { CorrectionsTabComponent } from './tabs/corrections-tab.component';
 import { EmrEnumPipe } from '../shared/enum-label';
+import { EmrWhenPipe } from '../shared/local-time';
 
 /**
  * The patient chart -- the clinician's workspace. The banner and its clinical context load first
@@ -94,11 +94,10 @@ import { EmrEnumPipe } from '../shared/enum-label';
 @Component({
   selector: 'his-emr-patient-chart-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, 
+  imports: [EmrWhenPipe, EmrEnumPipe, 
     TranslatePipe,
     AppShellLayoutComponent,
     PrintableDocumentComponent,
-    SlicePipe,
     EmrNavComponent,
     PatientHeaderComponent,
     OverviewTabComponent,
@@ -361,7 +360,7 @@ import { EmrEnumPipe } from '../shared/enum-label';
                   <li>
                     {{
                       'emr.s.recordedAtTime'
-                        | translate: { time: (vitals.recordedAt | slice: 0 : 16) }
+                        | translate: { time: (vitals.recordedAt | emrWhen) }
                     }}
                   </li>
                 </ul>

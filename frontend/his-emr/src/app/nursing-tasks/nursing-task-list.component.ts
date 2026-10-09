@@ -7,7 +7,8 @@ import { ButtonComponent, ToastService } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
 import { ClinicalLookupComponent } from '../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../clinical-reference/clinical-reference.service';
-import { NursingTask, isOpen, localWhen, repeatLabel } from './nursing-task.models';
+import { NursingTask, isOpen, repeatLabel } from './nursing-task.models';
+import { localClock, localDay } from '../shared/local-time';
 import { NursingTaskService } from './nursing-task.service';
 
 type Panel = { task: NursingTask; kind: 'complete' | 'cancel' | 'assign' };
@@ -233,15 +234,15 @@ export class NursingTaskListComponent {
   }
 
   protected time(instant: string): string {
-    return localWhen(instant).slice(11);
+    return localClock(instant);
   }
 
   protected date(instant: string): string {
-    return localWhen(instant).slice(0, 10);
+    return localDay(instant);
   }
 
   protected completedTime(task: NursingTask): string {
-    return task.completedAt ? localWhen(task.completedAt).slice(11) : '';
+    return localClock(task.completedAt);
   }
 
   protected repeat(task: NursingTask): { key: string; params?: Record<string, number> } {

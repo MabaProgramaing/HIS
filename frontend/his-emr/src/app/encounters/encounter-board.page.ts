@@ -1,6 +1,5 @@
 import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { TableModule } from 'primeng/table';
@@ -10,6 +9,7 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../clinical-reference/
 import { OpenEncounterBoardItem } from './encounter.models';
 import { EncounterService } from './encounter.service';
 import { EmrEnumPipe } from '../shared/enum-label';
+import { EmrWhenPipe } from '../shared/local-time';
 
 /**
  * Cross-patient board of encounters currently in progress — who is in the house right now,
@@ -18,7 +18,7 @@ import { EmrEnumPipe } from '../shared/enum-label';
 @Component({
   selector: 'his-emr-encounter-board-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, AppShellLayoutComponent, SlicePipe, TableModule, EmrNavComponent, ClinicalLookupComponent],
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, AppShellLayoutComponent, TableModule, EmrNavComponent, ClinicalLookupComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -76,7 +76,7 @@ import { EmrEnumPipe } from '../shared/enum-label';
                     <td class="encounter-board__mrn">{{ item.mrn }}</td>
                     <td>{{ item.encounterType | emrEnum }}</td>
                     <td>{{ item.reason }}</td>
-                    <td>{{ item.startedAt | slice: 0 : 16 }}</td>
+                    <td>{{ item.startedAt | emrWhen }}</td>
                   </tr>
                 </ng-template>
               </p-table>
@@ -103,7 +103,7 @@ import { EmrEnumPipe } from '../shared/enum-label';
               <td>{{ item.encounterType | emrEnum }}</td>
               <td>{{ item.reason }}</td>
               <td>{{ item.departmentName || '—' }}</td>
-              <td>{{ item.startedAt | slice: 0 : 16 }}</td>
+              <td>{{ item.startedAt | emrWhen }}</td>
             </tr>
           </ng-template>
           <ng-template #emptymessage>

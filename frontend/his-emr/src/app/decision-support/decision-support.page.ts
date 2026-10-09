@@ -28,6 +28,7 @@ import {
 } from './decision-support.service';
 import { CsvSection, csvToPayloadSection, downloadFile, exportToCsv } from './knowledge-base-file.util';
 import { EmrEnumPipe } from '../shared/enum-label';
+import { EmrWhenPipe } from '../shared/local-time';
 
 const SEVERITIES: AlertSeverity[] = ['Info', 'Warning', 'Critical'];
 const CSV_SECTION_LABEL_KEYS: Record<CsvSection, string> = {
@@ -48,7 +49,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
 @Component({
   selector: 'his-emr-decision-support-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, 
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, 
     ReactiveFormsModule,
     AppShellLayoutComponent,
     ButtonComponent,
@@ -179,7 +180,7 @@ const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical
                   <td class="decision-support__name">{{ batch.fileName }}</td>
                   <td>{{ batch.source }}</td>
                   <td>{{ 'emr.s.importMode' + batch.mode | translate }}</td>
-                  <td>{{ batch.importedByName ?? '—' }}<br /><small>{{ batch.importedAt.slice(0, 16).replace('T', ' ') }}</small></td>
+                  <td>{{ batch.importedByName ?? '—' }}<br /><small>{{ batch.importedAt | emrWhen }}</small></td>
                   <td>{{ batch.interactionCount + batch.crossReactivityCount + batch.doseRuleCount }}</td>
                   <td><his-emr-status-badge [value]="batch.isRetired ? 'Retired' : 'Active'" /></td>
                   <td class="decision-support__actions-col">

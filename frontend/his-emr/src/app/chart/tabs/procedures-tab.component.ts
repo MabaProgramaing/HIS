@@ -13,6 +13,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { toLocalInput } from '../../shared/local-time';
 
 @Component({
   selector: 'his-emr-procedures-tab',
@@ -131,7 +132,7 @@ export class ProceduresTabComponent implements OnInit {
 
   protected readonly form = this.formBuilder.nonNullable.group({
     procedureName: [''],
-    performedAt: [new Date().toISOString().slice(0, 16)],
+    performedAt: [toLocalInput(new Date())],
     indication: [''],
     location: [''],
     assistants: [''],
@@ -180,7 +181,7 @@ export class ProceduresTabComponent implements OnInit {
           this.procedureItem.set(null);
           this.indicationItem.set(null);
           this.form.reset({
-            procedureName: '', performedAt: new Date().toISOString().slice(0, 16), indication: '', location: '',
+            procedureName: '', performedAt: toLocalInput(new Date()), indication: '', location: '',
             assistants: '', findings: '', complications: '', outcome: null, materialsUsed: '', notes: '',
           });
           this.recording.set(false);

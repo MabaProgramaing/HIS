@@ -5,6 +5,7 @@ import { ToastService } from '@greenland/his-shared';
 import { WorklistColumn, WorklistPageComponent } from '../shared/worklist-page.component';
 import { SurgeryService } from './surgery.service';
 import { TheatreListItem } from './surgery.models';
+import { localDateTime } from '../shared/local-time';
 
 /**
  * The theatre list (spec §29): every case booked or under way, in scheduled order. A case is only
@@ -39,7 +40,7 @@ export class TheatreListPage {
   protected readonly loading = signal(true);
 
   protected readonly columns: WorklistColumn<TheatreListItem>[] = [
-    { header: this.translate.instant('emr.s.scheduled'), value: (row) => row.scheduledFor.slice(0, 16).replace('T', ' ') },
+    { header: this.translate.instant('emr.s.scheduled'), value: (row) => localDateTime(row.scheduledFor) },
     { header: this.translate.instant('emr.s.patient'), value: (row) => `${row.patientFirstName} ${row.patientLastName}`, kind: 'strong' },
     { header: this.translate.instant('emr.s.mrn'), value: (row) => row.mrn, kind: 'code' },
     { header: this.translate.instant('emr.s.procedure'), value: (row) => row.plannedProcedureName },
