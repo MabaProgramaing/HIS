@@ -6,6 +6,46 @@ Newest session first. Status values: `VERIFIED` (built, tested, exercised in a b
 real API + Postgres), `DONE` (built and tested, browser check pending), `IN PROGRESS`,
 `DECISION NEEDED`, `NOT STARTED`.
 
+## 2026-10-09 — nursing tasks on a shared queue-task platform
+
+- **Shared platform, not an EMR task engine (spec §62).**
+  - New `workflow.QueueTasks` (`QueueTask` entity, Workflow module), a sibling of the approval-bound
+    `WorkflowTask`.
+  - A queue task belongs to a source (module, entity type, id), sits on a queue key and may have an
+    assignee. It carries a due time, a grace period, an optional repeat (every N minutes until a time)
+    and a two-level escalation state.
+  - Completing or cancelling a repeating task creates the next occurrence in the same series;
+    cancelling may stop the whole series. Cancellation reasons are coded (`reason-task-cancellation`).
+  - `EscalateOverdueQueueTasksCommand` (minute sweep `QueueTaskEscalationHostedService`, heartbeat +
+    `/health/ready` check `queue-task-escalation-sweep`):
+    - Level 1 at the due time (category `sla-reminder`).
+    - Level 2 after due + grace (category `escalation`, cannot be muted).
+    - Recipients come from the owning module's `IQueueTaskEscalationPolicy`; the platform owns only the
+      timing.
+  - **Module owner review suggested:** this is new code in the Workflow module.
+- **EMR nursing tasks (manual, by nurse or doctor).**
+  - Created from the patient chart's new *Nursing tasks* tab. The type is picked from the bilingual
+    `nursing-task-type` catalog (15 items); instructions are the only free text.
+  - The patient must be admitted; the task is queued on the patient's ward (`emr:ward:{id}`).
+  - Ward worklist page (*Nursing Tasks*): open tasks, escalated and overdue first; done in the last 12h.
+    Actions: claim, hand back, assign (supervisor), complete with a note, cancel with a reason.
+    Refreshes every minute.
+  - Charge nurse: `Ward.ChargeNurseId`. A supervisor takes or hands over charge on the worklist.
+  - Escalation policy:
+    - Level 1 → the assignee, else the charge nurse, else the supervisors.
+    - Level 2 → the charge nurse, else every holder of `emr:nursing-tasks:supervise`.
+  - Grace per task type (*Nursing Task Escalation* settings page, default 30 min, max 24h).
+  - ADT hooks:
+    - Transfer moves open tasks to the new ward's queue.
+    - Discharge or admission cancellation cancels them (`PATIENT-DISCHARGED`, whole series).
+  - Permissions `emr:nursing-tasks:read|write|supervise` (seeded; **assign them to nursing roles at
+    go-live**).
+- Migration `NursingTasksOnSharedQueue` (additive).
+- Verified:
+  - Backend suites.
+  - Frontend lint, test and build.
+  - Screenshots of the worklist (en, ar, mobile), the chart tab and the settings page.
+
 ## 2026-10-09 — observation corrections and follow-up appointments
 
 - **Vital signs and assessments are corrected, never edited (Decision 1, option b).**

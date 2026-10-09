@@ -137,7 +137,7 @@ public class AdtAndClinicalDomainsTests : IDisposable
     {
         var admissionId = await AdmitAsync();
 
-        var handler = new DischargeAdmissionCommandHandler(_fixture.UnitOfWork, _clock);
+        var handler = new DischargeAdmissionCommandHandler(_fixture.UnitOfWork, _clock, _fixture.DbContext, _currentUser);
         var result = await handler.Handle(
             new DischargeAdmissionCommand(admissionId, EncounterDispositionType.Home), CancellationToken.None);
 

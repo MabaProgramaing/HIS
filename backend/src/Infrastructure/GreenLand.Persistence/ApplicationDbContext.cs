@@ -838,6 +838,8 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<WorkflowTask> WorkflowTasks => Set<WorkflowTask>();
 
+    public DbSet<QueueTask> QueueTasks => Set<QueueTask>();
+
     public DbSet<WorkflowApprovalDecision> WorkflowApprovalDecisions => Set<WorkflowApprovalDecision>();
 
     public DbSet<WorkflowAuditEvent> WorkflowAuditEvents => Set<WorkflowAuditEvent>();
@@ -900,6 +902,8 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<PatientConsent> PatientConsents => Set<PatientConsent>();
 
     public DbSet<FollowUp> FollowUps => Set<FollowUp>();
+
+    public DbSet<NursingTaskTypeSetting> NursingTaskTypeSettings => Set<NursingTaskTypeSetting>();
 
     public DbSet<ClinicSchedule> ClinicSchedules => Set<ClinicSchedule>();
 

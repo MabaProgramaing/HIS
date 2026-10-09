@@ -48,6 +48,7 @@ const SHARED_TABS: readonly ChartTab[] = [
   'documents',
   'appointments',
   'billing',
+  'nursingTasks',
 ];
 
 /** The department-specific areas, on top of {@link ALWAYS_RELEVANT_TABS} and {@link SHARED_TABS}. */

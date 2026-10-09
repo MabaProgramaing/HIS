@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<GreenLand.Application.Features.Billing.Alerts.BillingAlertsBuilder>();
         services.AddScoped<GreenLand.Application.Features.Billing.Notifications.BillingNotificationSender>();
         services.AddScoped<Features.Emr.Appointments.Reminders.AppointmentReminderSender>();
+        services.AddScoped<Features.Workflow.QueueTasks.IQueueTaskEscalationPolicy, Features.Emr.NursingTasks.NursingTaskEscalationPolicy>();
         services.AddScoped<GreenLand.Application.Features.Billing.Notifications.BillingNotificationDispatcher>();
         services.AddScoped<GreenLand.Application.Features.Integrations.Webhooks.WebhookDeliveryCleaner>();
         services.AddScoped<GreenLand.Application.Features.Integrations.Webhooks.WebhookDeliveryCleanupJob>();

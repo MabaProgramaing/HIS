@@ -47,6 +47,7 @@ export type ChartTab =
   | 'appointments'
   | 'billing'
   | 'handovers'
+  | 'nursingTasks'
   | 'discharge'
   | 'triage'
   | 'fhirExport';
@@ -201,6 +202,7 @@ export const CHART_GROUPS: ChartGroup[] = [
     label: 'Nursing',
     icon: 'pi-heart',
     tabs: [
+      { key: 'nursingTasks', label: 'Nursing Tasks', permission: 'emr:nursing-tasks:read' },
       { key: 'vitals', label: 'Vital Signs', permission: 'emr:vitals:read' },
       { key: 'growth', label: 'Growth', permission: 'emr:vitals:read' },
       {
