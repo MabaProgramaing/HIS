@@ -5,17 +5,19 @@ import { provideRouter } from '@angular/router';
 import { PermissionService } from '@greenland/his-shared';
 import { provideTranslateService } from '@ngx-translate/core';
 import { InventoryNavComponent } from './inventory-nav.component';
-import { INVENTORY_NAV_SECTIONS } from './inventory-nav.data';
+import { INVENTORY_NAV_ROWS, InventoryNavEntry, isFamily } from './inventory-nav.data';
 import { NavBadgeService } from './nav-badge.service';
 
 /**
- * The nav shipped with all 45 links visible to everyone, which was survivable only because every
- * inventory permission belonged to Administrator alone. Now that real roles exist, an unfiltered nav
- * would hand a storekeeper forty links that 403 — worse than the single-role state it replaced.
+ * The nav was 50 flat rows under six headings; it is now 12 rows, eleven of them families that draw
+ * their pages as a tab bar. The filtering is the part worth pinning, and families make it subtler
+ * than it was: a row now stands for several pages, so "hide what the caller cannot open" has to
+ * reach inside the row rather than just drop it.
  *
- * The heading behaviour is the part worth pinning rather than the filtering: only the first entry of
- * a section carries its `groupKey`, so a naive filter that removed that entry would fold the rest of
- * the section into the one above it, which reads as a layout bug rather than a permissions one.
+ * Three failure modes are specific to families and each is covered below: a row that survives with
+ * no openable tabs behind it; a row whose link points at a tab the caller cannot open (which would
+ * send them to /access-denied from their own sidebar); and a family badge that double-counts a queue
+ * two of its tabs both name.
  */
 describe('InventoryNavComponent', () => {
   const badgeService = {
@@ -25,7 +27,14 @@ describe('InventoryNavComponent', () => {
   };
   let counts: Record<string, number> | null = null;
 
-  function createWith(codes: string[]) {
+  interface RenderedItem {
+    label: string;
+    routerLink: string;
+    badge?: number;
+    tabs?: readonly { label: string; routerLink: string }[];
+  }
+
+  function createWith(codes: string[]): RenderedItem[] {
     const permissions = new Set(codes);
 
     TestBed.configureTestingModule({
@@ -42,8 +51,13 @@ describe('InventoryNavComponent', () => {
     fixture.detectChanges();
 
     // `items` is protected; bracket access is the standard way to read it without widening the API.
-    return (fixture.componentInstance as unknown as { items: () => { routerLink: string; group?: string; badge?: number }[] })['items']();
+    return (fixture.componentInstance as unknown as { items: () => RenderedItem[] })['items']();
   }
+
+  /** Every entry in the data, families flattened -- the set a fully-permissioned user would see. */
+  const allEntries: InventoryNavEntry[] = INVENTORY_NAV_ROWS.flatMap((row) =>
+    isFamily(row) ? row.tabs : [row],
+  );
 
   afterEach(() => {
     counts = null;
@@ -54,92 +68,126 @@ describe('InventoryNavComponent', () => {
     expect(createWith([])).toHaveLength(0);
   });
 
-  it('shows only the links whose permission the user holds', () => {
-    const items = createWith(['inventory:items:read', 'inventory:suppliers:read']);
-
-    expect(items.map((i) => i.routerLink).sort()).toEqual(['/items', '/suppliers']);
-  });
-
-  it('re-seats a section heading onto the first entry that survives filtering', () => {
-    // Items leads the catalogue section and carries its groupKey. Hide Items and the heading must
-    // move to Suppliers rather than vanishing and leaving Suppliers filed under the section above.
-    const items = createWith(['inventory:suppliers:read']);
-
-    expect(items).toHaveLength(1);
-    expect(items[0].routerLink).toBe('/suppliers');
-    expect(items[0].group).toBeTruthy();
-  });
-
-  it('renders no heading for a section whose entries are all hidden', () => {
-    // Granting only the dashboard must not drag any other section's heading along.
+  it('drops a family whose every tab the caller may not open', () => {
+    // Only the dashboard is granted, so all eleven families must disappear entirely rather than
+    // leaving rows that lead to /access-denied.
     const items = createWith(['inventory:dashboard:read']);
 
     expect(items).toHaveLength(1);
     expect(items[0].routerLink).toBe('/dashboard');
+    expect(items[0].tabs).toBeUndefined();
   });
 
-  it('leaves the dashboard outside every collapsible section', () => {
-    // It is where the module opens. gl-module-nav renders the items before the first heading above
-    // the sections and never closes them, so the way back is always one click.
+  it('keeps only the tabs the caller may open', () => {
+    const items = createWith(['inventory:items:read', 'inventory:barcodes:read']);
+
+    expect(items).toHaveLength(1);
+    expect(items[0].tabs?.map((tab) => tab.routerLink)).toEqual(['/items', '/barcodes']);
+  });
+
+  it('points a family row at the first tab that survived filtering, not the first one listed', () => {
+    // Manufacturers is the last tab of Supply base; the first three are hidden. The row has to open
+    // manufacturers, because a sidebar row that 403s is worse than no row at all.
+    const items = createWith(['inventory:manufacturers:read']);
+
+    expect(items).toHaveLength(1);
+    expect(items[0].routerLink).toBe('/manufacturers');
+    expect(items[0].tabs?.map((tab) => tab.routerLink)).toEqual(['/manufacturers']);
+  });
+
+  it('opens the department requisition for the one role that holds only that grant', () => {
+    // Department Requester is the narrowest real role and the sharpest case for the rule above: its
+    // only Fulfilment grant is the last-but-two tab, and the row must still work for it.
+    const items = createWith(['inventory:department-requisitions:read']);
+
+    expect(items).toHaveLength(1);
+    expect(items[0].routerLink).toBe('/department-requisitions');
+  });
+
+  it('leaves the dashboard first and outside every family', () => {
     const items = createWith(['inventory:dashboard:read', 'inventory:items:read']);
 
     expect(items[0].routerLink).toBe('/dashboard');
-    expect(items[0].group).toBeUndefined();
-    expect(items[1].group).toBeTruthy();
+    expect(items[0].tabs).toBeUndefined();
+    expect(items[1].tabs).toBeTruthy();
   });
 
-  it('gives each visible section exactly one heading', () => {
-    const items = createWith([
-      'inventory:items:read',
-      'inventory:suppliers:read',
-      'inventory:manufacturers:read',
-      'inventory:requisitions:read',
-      'inventory:rfqs:read',
-    ]);
+  it('renders twelve rows for a user who holds everything', () => {
+    // The whole point of the change is this number: 50 rows became 12, and no page was lost -- the
+    // tab counts below add back up to the original 50 entries.
+    const items = createWith(allEntries.map((entry) => entry.permission));
 
-    const headings = items.filter((i) => i.group).map((i) => i.group);
+    expect(items).toHaveLength(12);
 
-    // The catalogue and buying sections -- two sections, two headings, no repeats.
-    expect(headings).toHaveLength(2);
-    expect(new Set(headings).size).toBe(2);
+    const pages = items.flatMap((item) => item.tabs?.map((tab) => tab.routerLink) ?? [item.routerLink]);
+
+    expect(pages).toHaveLength(50);
+    expect(new Set(pages).size).toBe(50);
   });
 
-  it('badges a queue entry with its count and leaves non-queue entries unbadged', () => {
-    counts = { receiptsAwaitingInspection: 4, asnsAnnounced: 0 };
+  it('carries a visible tab queue count up onto its family row', () => {
+    // The row no longer names goods receipts, so without this the four waiting receipts would be
+    // invisible until the family was opened.
+    counts = { receiptsAwaitingInspection: 4 };
 
-    const items = createWith(['inventory:goods-receipts:read', 'inventory:asn:read', 'inventory:items:read']);
+    const items = createWith(['inventory:goods-receipts:read']);
 
-    expect(items.find((i) => i.routerLink === '/goods-receipts')?.badge).toBe(4);
+    expect(items[0].badge).toBe(4);
+  });
+
+  it('counts a queue once even when two tabs of the family name it', () => {
+    // Goods receipts and inspections both badge receiptsAwaitingInspection: it is one queue reached
+    // two ways, and adding it twice would claim eight receipts are waiting when four are.
+    counts = { receiptsAwaitingInspection: 4 };
+
+    const items = createWith(['inventory:goods-receipts:read', 'inventory:inspect:read']);
+
+    expect(items[0].badge).toBe(4);
+  });
+
+  it('adds up the distinct queues inside one family', () => {
+    counts = { receiptsAwaitingInspection: 4, asnsAnnounced: 3 };
+
+    const items = createWith(['inventory:goods-receipts:read', 'inventory:asn:read']);
+
+    expect(items[0].badge).toBe(7);
+  });
+
+  it('renders no badge for a family whose queues are all empty', () => {
     // Zero is no badge: gl-module-nav never renders "0".
-    expect(items.find((i) => i.routerLink === '/asns')?.badge).toBeUndefined();
-    expect(items.find((i) => i.routerLink === '/items')?.badge).toBeUndefined();
+    counts = { asnsAnnounced: 0 };
+
+    const items = createWith(['inventory:asn:read', 'inventory:items:read']);
+
+    expect(items.every((item) => item.badge === undefined)).toBe(true);
   });
 
-  it('renders five sections for a user who can see one entry in each', () => {
-    // Nine headings became five. The count is pinned because the value of the compression is the
-    // number itself: a storekeeper looking for cycle counts now reads five headings, not nine.
-    const items = createWith([
-      'inventory:items:read',
-      'inventory:requisitions:read',
-      'inventory:issues:read',
-      'inventory:cycle-counts:read',
-      'inventory:analytics:read',
-    ]);
+  it('gives every row a unique link, because the link is the menu track key', () => {
+    // gl-module-nav tracks its @for by routerLink. Two rows sharing one would make Angular reuse
+    // the wrong DOM node, and a family's link is computed rather than written down -- so it is worth
+    // asserting rather than assuming.
+    const items = createWith(allEntries.map((entry) => entry.permission));
+    const links = items.map((item) => item.routerLink);
 
-    const headings = items.filter((i) => i.group).map((i) => i.group as string);
+    expect(new Set(links).size).toBe(links.length);
+  });
 
-    expect(new Set(headings).size).toBe(5);
+  it('files every page under exactly one row, and loses none of them', () => {
+    const links = allEntries.map((entry) => entry.routerLink);
+
+    expect(links).toHaveLength(50);
+    expect(new Set(links).size).toBe(50);
+    expect(INVENTORY_NAV_ROWS.filter(isFamily)).toHaveLength(11);
   });
 
   it('names only keys both catalogues actually carry', () => {
-    // ngx-translate renders a missing key as the key, so a renamed heading nobody added shows the
-    // user `navGroup.catalogue`. The i18n-template-keys check cannot catch it: this nav resolves
-    // `instant(item.key)` from a variable, so its labels and headings are invisible to a scan for
+    // ngx-translate renders a missing key as the key, so a hub nobody translated shows the user
+    // `navHub.receiving`. The i18n-template-keys check cannot catch it: this nav resolves
+    // `instant(row.key)` from a variable, so its labels are invisible to a scan for
     // `instant('literal')`.
-    const keys = INVENTORY_NAV_SECTIONS.flatMap((section) => [
-      ...(section.groupKey ? [section.groupKey] : []),
-      ...section.items.map((item) => item.key),
-    ]);
+    const keys = INVENTORY_NAV_ROWS.flatMap((row) =>
+      isFamily(row) ? [row.key, ...row.tabs.map((tab) => tab.key)] : [row.key],
+    );
 
     const missing: string[] = [];
 
@@ -161,13 +209,15 @@ describe('InventoryNavComponent', () => {
     expect(missing).toEqual([]);
   });
 
-  it('files every link under exactly one section, and loses none of them', () => {
-    // The compression is a re-grouping, not a cull: all 50 links survive it, each in one place.
-    const all = INVENTORY_NAV_SECTIONS.flatMap((section) => section.items);
-    const routes = all.map((item) => item.routerLink);
+  it('leaves no navGroup key behind in either catalogue', () => {
+    // The headings are gone with the sections. A stale block is dead weight that reads like a
+    // feature to the next person who greps for it.
+    for (const lang of ['en', 'ar']) {
+      const catalogue = JSON.parse(
+        fs.readFileSync(path.join(__dirname, `../../../public/i18n/${lang}.json`), 'utf-8'),
+      );
 
-    expect(routes).toHaveLength(50);
-    expect(new Set(routes).size).toBe(50);
-    expect(INVENTORY_NAV_SECTIONS.filter((section) => section.groupKey).length).toBe(5);
+      expect(catalogue['navGroup']).toBeUndefined();
+    }
   });
 });

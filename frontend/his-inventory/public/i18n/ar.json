@@ -629,12 +629,18 @@
       "Ifa": "IFA"
     }
   },
-  "navGroup": {
-    "catalogue": "ما نخزنه",
-    "buying": "الشراء والاستلام",
-    "stockOperations": "عمليات المخزون",
-    "audits": "الجرد والتسويات",
-    "insights": "التحليلات والإعدادات"
+  "navHub": {
+    "catalogue": "دليل الأصناف",
+    "supplyBase": "قاعدة التوريد",
+    "procurement": "المشتريات",
+    "receiving": "الاستلام",
+    "fulfilment": "الصرف والتوزيع",
+    "stockMovement": "حركة المخزون",
+    "stockHealth": "حالة المخزون",
+    "countsAndCorrections": "الجرد والتسويات",
+    "traceability": "التتبع",
+    "reports": "التقارير والتحليلات",
+    "settings": "الإعدادات"
   },
   "nav": {
     "dashboard": "لوحة التحكم",
