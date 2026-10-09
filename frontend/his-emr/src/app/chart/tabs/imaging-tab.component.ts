@@ -1,6 +1,5 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -37,7 +36,6 @@ import { EmrWhenPipe } from '../../shared/local-time';
     ReactiveFormsModule,
     ButtonComponent,
     InputComponent,
-    SlicePipe,
     SelectModule,
     TableModule,
     CheckboxModule,
@@ -157,8 +155,8 @@ import { EmrWhenPipe } from '../../shared/local-time';
               >
                 <td class="imaging-tab__name">{{ study.modality | emrEnum }}</td>
                 <td>{{ study.bodyPart }}{{ study.laterality !== 'NotApplicable' ? ' (' + study.laterality + ')' : '' }}</td>
-                <td>{{ study.requestedAt ? (study.requestedAt | slice: 0 : 10) : '—' }}</td>
-                <td>{{ study.performedAt ? (study.performedAt | slice: 0 : 10) : '—' }}</td>
+                <td>{{ study.requestedAt ? (study.requestedAt | emrWhen: 'date') : '—' }}</td>
+                <td>{{ study.performedAt ? (study.performedAt | emrWhen: 'date') : '—' }}</td>
                 <td><his-emr-status-badge [value]="study.status" /></td>
                 <td>
                   @if (study.report) {

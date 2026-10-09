@@ -1,6 +1,5 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -13,11 +12,12 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrWhenPipe, localDay } from '../../shared/local-time';
 
 @Component({
   selector: 'his-emr-discharge-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [EmrWhenPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="discharge-tab">
       <his-emr-section [heading]="'emr.s.dischargeSummaries' | translate" [count]="loading() ? null : summaries().length">
@@ -71,7 +71,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             </ng-template>
             <ng-template #body let-summary>
               <tr [class.gl-row--warning]="summary.status === 'Draft' || summary.status === 'InReview'">
-                <td>{{ summary.preparedAt | slice: 0 : 10 }}</td>
+                <td>{{ summary.preparedAt | emrWhen: 'date' }}</td>
                 <td>{{ summary.finalDiagnosisText ?? ('emr.s.notRecorded' | translate) }}</td>
                 <td><his-emr-status-badge [value]="summary.status" /></td>
                 <td class="discharge-tab__actions-col">
@@ -283,7 +283,7 @@ export class DischargeTabComponent implements OnInit {
   protected readonly amendmentReasonItem = signal<ClinicalLookupItem | null>(null);
 
   protected readonly encounterOptions = computed(() =>
-    this.encounters().map((encounter) => ({ label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`, value: encounter.id })),
+    this.encounters().map((encounter) => ({ label: `${localDay(encounter.startedAt)} — ${encounter.reason}`, value: encounter.id })),
   );
 
   protected readonly createForm = this.formBuilder.nonNullable.group({

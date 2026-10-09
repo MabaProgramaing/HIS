@@ -10,7 +10,6 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { Problem } from '../../problems/problem.models';
 import { ProblemService } from '../../problems/problem.service';
 import { MedicationOrder } from '../../medication-orders/medication-order.models';
@@ -49,6 +48,7 @@ import {
   RailTone,
 } from '../profile/rail-list-card.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrWhenPipe } from '../../shared/local-time';
 
 /**
  * Screen 04 -- the patient profile overview (Figma "Patient-Profile"). It answers, without
@@ -62,9 +62,8 @@ import { EmrEnumPipe } from '../../shared/enum-label';
 @Component({
   selector: 'his-emr-overview-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, 
+  imports: [EmrWhenPipe, EmrEnumPipe, 
     TranslatePipe,
-    SlicePipe,
     EncounterCardComponent,
     InjuryCardComponent,
     TreatmentCardComponent,
@@ -105,7 +104,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
               <div>
                 <dt>{{ 'emr.s.admitted' | translate }}</dt>
                 <dd>
-                  {{ admission.admittedAt | slice: 0 : 10 }} ({{
+                  {{ admission.admittedAt | emrWhen: 'date' }} ({{
                     'emr.s.stayDay'
                       | translate
                         : { day: lengthOfStayDays(admission.admittedAt) + 1 }

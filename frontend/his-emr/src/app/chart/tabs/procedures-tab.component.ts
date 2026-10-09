@@ -1,6 +1,5 @@
 import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
@@ -13,12 +12,12 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
-import { toLocalInput } from '../../shared/local-time';
+import { toLocalInput, EmrWhenPipe } from '../../shared/local-time';
 
 @Component({
   selector: 'his-emr-procedures-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="procedures-tab">
       <his-emr-section [heading]="'emr.s.procedures' | translate" [count]="loading() ? null : procedures().length">
@@ -90,7 +89,7 @@ import { toLocalInput } from '../../shared/local-time';
             </ng-template>
             <ng-template #body let-procedure>
               <tr [class.gl-row--warning]="procedure.complications">
-                <td>{{ procedure.performedAt | slice: 0 : 10 }}</td>
+                <td>{{ procedure.performedAt | emrWhen: 'date' }}</td>
                 <td class="procedures-tab__name">{{ procedure.procedureName }}</td>
                 <td>{{ procedure.location ?? '—' }}</td>
                 <td>{{ procedure.indication ?? '—' }}</td>

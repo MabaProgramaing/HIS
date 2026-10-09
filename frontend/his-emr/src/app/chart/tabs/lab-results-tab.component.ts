@@ -23,7 +23,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
-import { EmrWhenPipe } from '../../shared/local-time';
+import { EmrWhenPipe, localDay } from '../../shared/local-time';
 
 /**
  * Screens 18 and 19 -- laboratory results and their trend. Critical results that nobody has
@@ -365,7 +365,7 @@ export class LabResultsTabComponent implements OnInit {
 
   protected readonly orderOptions = computed(() =>
     this.laboratoryOrders().map((order) => ({
-      label: `${order.orderedAt.slice(0, 10)} — ${order.orderableName || order.clinicalIndication}`,
+      label: `${localDay(order.orderedAt)} — ${order.orderableName || order.clinicalIndication}`,
       value: order.id,
     })),
   );

@@ -1,5 +1,4 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SlicePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
@@ -20,11 +19,12 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrWhenPipe, localDay } from '../../shared/local-time';
 
 @Component({
   selector: 'his-emr-documents-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, FileUploadModule, FormsModule, SlicePipe, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, FileUploadModule, FormsModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="documents-tab">
       <his-emr-section [heading]="'emr.s.patientDocuments' | translate" [count]="loading() ? null : filteredDocuments().length">
@@ -127,7 +127,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
                 <td>{{ document.fileName }}</td>
                 <td>{{ document.description ?? '—' }}</td>
                 <td>{{ document.sourceFacility ?? ('emr.s.inHouse' | translate) }}</td>
-                <td>{{ document.uploadedAt | slice: 0 : 10 }}</td>
+                <td>{{ document.uploadedAt | emrWhen: 'date' }}</td>
                 <td>{{ document.confidentialityLevel | emrEnum }}</td>
                 <td><his-emr-status-badge [value]="document.verificationStatus" /></td>
                 <td class="documents-tab__actions-col">
@@ -187,7 +187,7 @@ export class DocumentsTabComponent implements OnInit {
   protected readonly confidentialityOptions = DOCUMENT_CONFIDENTIALITY_OPTIONS;
 
   protected readonly encounterOptions = computed(() =>
-    this.encounters().map((encounter) => ({ label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`, value: encounter.id })),
+    this.encounters().map((encounter) => ({ label: `${localDay(encounter.startedAt)} — ${encounter.reason}`, value: encounter.id })),
   );
 
   private nextCursor: string | null = null;

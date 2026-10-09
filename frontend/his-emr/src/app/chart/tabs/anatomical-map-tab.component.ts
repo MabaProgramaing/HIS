@@ -31,6 +31,7 @@ import { BodyRegion } from '../body-map/body-map.models';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { localDateKey } from '../../appointments/appointment.models';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { localDay } from '../../shared/local-time';
 
 /**
  * v1 simplified body map (blueprint §6): AnteriorBody/PosteriorBody only. The structure
@@ -274,7 +275,7 @@ export class AnatomicalMapTabComponent implements OnInit {
   private readonly diagnosisService = inject(DiagnosisService);
   private readonly diagnoses = signal<Diagnosis[]>([]);
   protected readonly diagnosisOptions = computed(() =>
-    this.diagnoses().map((d) => ({ label: `${d.codeDisplay || d.clinicalText} (${d.code}) · ${d.diagnosedAt.slice(0, 10)}`, value: d.id })),
+    this.diagnoses().map((d) => ({ label: `${d.codeDisplay || d.clinicalText} (${d.code}) · ${localDay(d.diagnosedAt)}`, value: d.id })),
   );
   protected readonly diagnosisTarget = signal<AnatomicalFinding | null>(null);
   protected readonly suspectedId = signal<string | null>(null);

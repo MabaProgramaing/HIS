@@ -35,7 +35,7 @@ import {
   surgeryStage,
 } from '../../surgery/surgery.models';
 import { EmrEnumPipe } from '../../shared/enum-label';
-import { localDateTime } from '../../shared/local-time';
+import { localDateTime, localDay } from '../../shared/local-time';
 
 /**
  * The operative workspace (spec §29). A surgical case is not one form: it is booked, prepared,
@@ -424,14 +424,14 @@ export class SurgeryTabComponent implements OnInit {
     this.consents()
       .filter((consent) => consent.status === 'Active')
       .map((consent) => ({
-        label: `${consent.consentTypeName} — ${consent.consentedAt.slice(0, 10)}`,
+        label: `${consent.consentTypeName} — ${localDay(consent.consentedAt)}`,
         value: consent.id,
       })),
   );
 
   protected readonly encounterOptions = computed(() =>
     this.encounters().map((encounter) => ({
-      label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`,
+      label: `${localDay(encounter.startedAt)} — ${encounter.reason}`,
       value: encounter.id,
     })),
   );

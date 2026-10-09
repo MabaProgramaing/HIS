@@ -1,6 +1,5 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -11,11 +10,12 @@ import { ClinicalLookupComponent } from '../../clinical-reference/clinical-looku
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrWhenPipe } from '../../shared/local-time';
 
 @Component({
   selector: 'his-emr-immunizations-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, InputTextModule, InputNumberModule, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, TableModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
+  imports: [EmrWhenPipe, TranslatePipe, InputTextModule, InputNumberModule, ReactiveFormsModule, ButtonComponent, InputComponent, TableModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
   template: `
     <div class="immunizations-tab">
       @if (dueImmunizations().length > 0) {
@@ -32,7 +32,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             <ng-template #body let-immunization>
               <tr class="gl-row--warning">
                 <td class="immunizations-tab__name">{{ immunization.vaccineName }}</td>
-                <td>{{ immunization.administeredAt | slice: 0 : 10 }}</td>
+                <td>{{ immunization.administeredAt | emrWhen: 'date' }}</td>
                 <td class="gl-numeric">{{ immunization.doseNumber ?? '—' }}</td>
                 <td>{{ immunization.nextDoseDueOn }}</td>
               </tr>
@@ -121,7 +121,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
             </ng-template>
             <ng-template #body let-immunization>
               <tr>
-                <td>{{ immunization.administeredAt | slice: 0 : 10 }}</td>
+                <td>{{ immunization.administeredAt | emrWhen: 'date' }}</td>
                 <td class="immunizations-tab__name">{{ immunization.vaccineName }}</td>
                 <td class="gl-numeric">{{ immunization.doseNumber ?? '—' }}</td>
                 <td>{{ immunization.dose ?? '—' }}</td>

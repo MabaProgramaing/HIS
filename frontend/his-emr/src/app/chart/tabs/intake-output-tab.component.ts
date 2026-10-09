@@ -22,7 +22,7 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
-import { EmrWhenPipe } from '../../shared/local-time';
+import { EmrWhenPipe, localDay } from '../../shared/local-time';
 
 interface ShiftTotals {
   label: string;
@@ -297,8 +297,8 @@ export class IntakeOutputTabComponent implements OnInit {
     return this.encounters().map((encounter) => ({
       label:
         encounter.status === 'InProgress'
-          ? this.translate.instant('emr.s.encounterOptionOpen', { date: encounter.startedAt.slice(0, 10), reason: encounter.reason })
-          : `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`,
+          ? this.translate.instant('emr.s.encounterOptionOpen', { date: localDay(encounter.startedAt), reason: encounter.reason })
+          : `${localDay(encounter.startedAt)} — ${encounter.reason}`,
       value: encounter.id,
     }));
   });

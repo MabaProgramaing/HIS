@@ -16,11 +16,12 @@ import { ClinicalLookupComponent } from '../clinical-reference/clinical-lookup.c
 import { ClinicalLookupItem, ClinicalLookupSource } from '../clinical-reference/clinical-reference.service';
 import { DuplicateCandidate } from './patient.models';
 import { EmrEnumPipe } from '../shared/enum-label';
+import { EmrWhenPipe } from '../shared/local-time';
 
 @Component({
   selector: 'his-emr-patient-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, InputTextModule, AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, EmrNavComponent, SelectModule, ClinicalLookupComponent, PhoneInputComponent],
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, InputTextModule, AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, EmrNavComponent, SelectModule, ClinicalLookupComponent, PhoneInputComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -146,7 +147,7 @@ import { EmrEnumPipe } from '../shared/enum-label';
               @if (!isDeceased()) {
                 <gl-button variant="danger" (pressed)="markDeceased()">{{ 'emr.s.markDeceased' | translate }}</gl-button>
               } @else {
-                <p>{{ 'emr.s.deceased' | translate }}{{ deceasedAt() ? ' — ' + deceasedAt()!.slice(0, 10) : '' }}</p>
+                <p>{{ 'emr.s.deceased' | translate }}{{ deceasedAt() ? ' — ' + (deceasedAt() | emrWhen: 'date') : '' }}</p>
               }
             </div>
           </section>

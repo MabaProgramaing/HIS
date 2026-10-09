@@ -1,3 +1,5 @@
+import { localDay } from '../../shared/local-time';
+
 /**
  * Date wording for the patient profile. The chart reads in the user's language, so a date is
  * formatted for it rather than shown as the wire's ISO string.
@@ -15,7 +17,7 @@ export function formatDay(
     return '';
   }
 
-  const [year, month, day] = iso.slice(0, 10).split('-').map(Number);
+  const [year, month, day] = localDay(iso).split('-').map(Number);
   return new Intl.DateTimeFormat(profileLocale(lang), {
     day: 'numeric',
     month: 'short',
@@ -33,7 +35,7 @@ export function formatWeekday(
     return '';
   }
 
-  const [year, month, day] = iso.slice(0, 10).split('-').map(Number);
+  const [year, month, day] = localDay(iso).split('-').map(Number);
   return new Intl.DateTimeFormat(profileLocale(lang), {
     weekday: 'long',
     timeZone: 'UTC',

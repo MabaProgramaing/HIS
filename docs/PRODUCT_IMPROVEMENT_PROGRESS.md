@@ -41,9 +41,16 @@ real API + Postgres), `DONE` (built and tested, browser check pending), `IN PROG
     - A guard spec fails on any new UTC cut.
   - **Procedures form.** "Performed at" was pre-filled with the UTC clock in a local `datetime-local`
     input, so an untouched default saved a time three hours early. It now uses `toLocalInput(new Date())`.
-- Not changed: date-only displays (`| slice: 0 : 10`) of instants are still the UTC day, which is wrong
-  only between local midnight and 02:00/03:00. They are mixed with true date-only fields (dates of birth,
-  start dates), so each needs a per-field check. Follow-up.
+- **Follow-up done (same day): the day of an instant is the local day.**
+  - Checked each field against the backend type. All 54 `*At` fields cut to a day are `DateTimeOffset`
+    instants, which were showing the UTC date (yesterday from local midnight to 02:00/03:00). They now go
+    through `emrWhen: 'date'` / `localDay`. This covers tables, encounter pickers, the census, the patient
+    list, the profile cards (`formatDay`) and template versions.
+  - Kept as they are, as true calendar dates:
+    - `startDate` / `endDate` (`DateOnly`).
+    - `plannedDischargeAt`, a chosen day stored as UTC midnight.
+  - `localDay` returns a `yyyy-MM-dd` value unchanged, so a date of birth is never shifted.
+  - The guard spec now also rejects a day cut from any `*At` field (`plannedDischargeAt` exempt).
 
 ## 2026-10-09 — nursing tasks on a shared queue-task platform
 

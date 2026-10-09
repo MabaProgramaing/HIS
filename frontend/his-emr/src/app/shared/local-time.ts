@@ -28,15 +28,33 @@ export function localClock(instant: string | null | undefined): string {
   return instant ? toLocalInput(new Date(instant)).slice(11) : '';
 }
 
-/** `yyyy-MM-dd` of an instant in the viewer's zone; empty for no value. */
+/**
+ * `yyyy-MM-dd` of an instant in the viewer's zone; empty for no value. A calendar date (`2026-10-09`, no time
+ * part) is already a day and comes back unchanged -- it is never shifted through a time zone.
+ */
 export function localDay(instant: string | null | undefined): string {
-  return instant ? toLocalInput(new Date(instant)).slice(0, 10) : '';
+  if (!instant) {
+    return '';
+  }
+  return DATE_ONLY.test(instant) ? instant : toLocalInput(new Date(instant)).slice(0, 10);
 }
 
-/** Template form: `{{ at | emrWhen }}` for date and time, `{{ at | emrWhen: 'time' }}` for the clock only. */
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Template form: `{{ at | emrWhen }}` for date and time, `{{ at | emrWhen: 'time' }}` for the clock only,
+ * `{{ at | emrWhen: 'date' }}` for the local day.
+ */
 @Pipe({ name: 'emrWhen' })
 export class EmrWhenPipe implements PipeTransform {
-  transform(instant: string | null | undefined, part: 'datetime' | 'time' = 'datetime'): string {
-    return part === 'time' ? localClock(instant) : localDateTime(instant);
+  transform(instant: string | null | undefined, part: 'datetime' | 'time' | 'date' = 'datetime'): string {
+    switch (part) {
+      case 'time':
+        return localClock(instant);
+      case 'date':
+        return localDay(instant);
+      default:
+        return localDateTime(instant);
+    }
   }
 }
