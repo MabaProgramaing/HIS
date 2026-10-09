@@ -46,7 +46,7 @@ public sealed class GetGrowthChartQueryHandler(IApplicationDbContext dbContext, 
             return Result.Failure<GrowthChartDto>(Error.NotFound("GrowthChart.PatientNotFound", "Patient not found."));
 
         var vitals = await dbContext.VitalSigns.AsNoTracking()
-            .Where(v => v.PatientId == request.PatientId)
+            .Where(v => v.PatientId == request.PatientId && v.EnteredInErrorAt == null)
             .Select(v => new { v.RecordedAt, v.WeightKg, v.HeightCm })
             .ToListAsync(cancellationToken);
 

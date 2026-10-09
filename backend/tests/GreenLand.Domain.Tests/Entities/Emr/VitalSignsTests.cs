@@ -37,36 +37,46 @@ public class VitalSignsTests
     }
 
     [Fact]
-    public void UpdateReading_UpdatesFields()
+    public void CreateCorrection_IsANewReadingAtTheSameTime_LinkedToTheOriginal()
     {
-        var vitalSigns = VitalSigns.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, heartRate: 72);
+        var takenAt = new DateTimeOffset(2026, 10, 8, 6, 0, 0, TimeSpan.Zero);
+        var original = VitalSigns.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), takenAt, heartRate: 720);
+        var corrector = Guid.NewGuid();
 
-        vitalSigns.UpdateReading(
-            temperatureCelsius: 38.5m,
-            systolicBloodPressure: 130,
-            diastolicBloodPressure: 85,
-            heartRate: 95,
-            respiratoryRate: 18,
-            oxygenSaturation: 97m,
-            weightKg: 70m,
-            heightCm: 175m,
-            painScore: 4,
-            bloodGlucose: 100m,
-            consciousnessScore: "Alert",
-            notes: "Post-exercise");
+        var correction = original.CreateCorrection(
+            corrector, null, null, null, 72, null, null, null, null, null, null, null, "Typo: 720", null, null);
 
-        Assert.Equal(95, vitalSigns.HeartRate);
-        Assert.Equal(38.5m, vitalSigns.TemperatureCelsius);
-        Assert.Equal("Alert", vitalSigns.ConsciousnessScore);
-        Assert.Equal("Post-exercise", vitalSigns.Notes);
+        Assert.NotEqual(original.Id, correction.Id);
+        Assert.Equal(original.Id, correction.CorrectsVitalSignsId);
+        Assert.Equal(takenAt, correction.RecordedAt);
+        Assert.Equal(original.EncounterId, correction.EncounterId);
+        Assert.Equal(corrector, correction.RecordedBy);
+        Assert.Equal(72, correction.HeartRate);
+        Assert.Equal(720, original.HeartRate);
     }
 
     [Fact]
-    public void UpdateReading_WithPainScoreOutOfRange_Throws()
+    public void MarkEnteredInError_KeepsTheValues_AndCannotBeRepeatedOrCorrected()
+    {
+        var reading = VitalSigns.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, heartRate: 72);
+
+        reading.MarkEnteredInError(Guid.NewGuid(), DateTimeOffset.UtcNow, Guid.NewGuid(), "Recorded on the wrong patient");
+
+        Assert.NotNull(reading.EnteredInErrorAt);
+        Assert.Equal("Recorded on the wrong patient", reading.EnteredInErrorReason);
+        Assert.Equal(72, reading.HeartRate);
+        Assert.Throws<InvalidOperationException>(() =>
+            reading.MarkEnteredInError(Guid.NewGuid(), DateTimeOffset.UtcNow, Guid.NewGuid(), "again"));
+        Assert.Throws<InvalidOperationException>(() =>
+            reading.CreateCorrection(Guid.NewGuid(), null, null, null, 70, null, null, null, null, null, null, null, null, null, null));
+    }
+
+    [Fact]
+    public void CreateCorrection_WithPainScoreOutOfRange_Throws()
     {
         var vitalSigns = VitalSigns.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow);
 
         Assert.Throws<ArgumentException>(() =>
-            vitalSigns.UpdateReading(null, null, null, null, null, null, null, null, 15, null, null, null));
+            vitalSigns.CreateCorrection(Guid.NewGuid(), null, null, null, null, null, null, null, null, 15, null, null, null, null, null));
     }
 }

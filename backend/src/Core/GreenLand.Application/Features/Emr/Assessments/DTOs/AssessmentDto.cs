@@ -11,4 +11,7 @@ public sealed record AssessmentDto(
     string? Notes,
     Guid AssessedBy,
     DateTimeOffset AssessedAt,
-    Guid? AssessmentTypeItemId = null);
+    Guid? AssessmentTypeItemId = null,
+    Guid? CorrectsAssessmentId = null,
+    DateTimeOffset? EnteredInErrorAt = null,
+    string? EnteredInErrorReason = null);

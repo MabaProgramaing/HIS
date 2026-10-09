@@ -20,7 +20,8 @@ public sealed record FollowUpCalendarItemDto(
     Guid? ResponsibleProviderId,
     string? Reason,
     string? AppointmentReference,
-    string Status);
+    string Status,
+    Guid? AppointmentId = null);
 
 /// <summary>
 /// Follow-ups falling in a date window, across patients -- the EMR calendar. Optionally narrowed to one
@@ -69,7 +70,7 @@ public sealed class ListFollowUpCalendarQueryHandler(IApplicationDbContext dbCon
                 (f, p) => new FollowUpCalendarItemDto(
                     f.Id, p.Id, p.Name.FirstName, p.Name.LastName, p.Mrn,
                     f.SpecialtyItemId, f.Specialty, f.RecommendedDate, f.ResponsibleProviderId,
-                    f.Reason, f.AppointmentReference, f.Status.ToString()))
+                    f.Reason, f.AppointmentReference, f.Status.ToString(), f.AppointmentId))
             .ToListAsync(cancellationToken);
 
         // Ordered in memory, like the open-encounter board: day first, then patient, so a day's list reads

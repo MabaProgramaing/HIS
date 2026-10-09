@@ -440,7 +440,7 @@ public static class PrescribingCheckEvaluator
         // Materialised before ordering: the SQLite test provider cannot translate ORDER BY over a
         // DateTimeOffset column.
         var weights = await dbContext.VitalSigns.AsNoTracking()
-            .Where(vitals => vitals.PatientId == patientId && vitals.WeightKg != null)
+            .Where(vitals => vitals.PatientId == patientId && vitals.WeightKg != null && vitals.EnteredInErrorAt == null)
             .Select(vitals => new { vitals.RecordedAt, vitals.WeightKg })
             .ToListAsync(cancellationToken);
 

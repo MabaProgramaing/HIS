@@ -36,23 +36,28 @@ public class AssessmentTests
     }
 
     [Fact]
-    public void UpdateFindings_UpdatesFields()
+    public void CreateCorrection_KeepsTheInstrumentAndTime_AndLinksTheOriginal()
     {
-        var assessment = Assessment.Create(Guid.NewGuid(), "Nutritional Screening", "Adequate intake", Guid.NewGuid(), DateTimeOffset.UtcNow);
+        var at = DateTimeOffset.UtcNow.AddHours(-1);
+        var original = Assessment.Create(Guid.NewGuid(), "Nutritional Screening", "Adequate intake", Guid.NewGuid(), at, score: 30);
 
-        assessment.UpdateFindings(3, "Low Risk", "Adequate intake, no concerns", "Reassess in 3 months");
+        var correction = original.CreateCorrection(Guid.NewGuid(), 3, "Low Risk", "Adequate intake, no concerns", "Reassess in 3 months");
 
-        Assert.Equal(3, assessment.Score);
-        Assert.Equal("Low Risk", assessment.Interpretation);
-        Assert.Equal("Adequate intake, no concerns", assessment.Findings);
-        Assert.Equal("Reassess in 3 months", assessment.Notes);
+        Assert.Equal(original.Id, correction.CorrectsAssessmentId);
+        Assert.Equal("Nutritional Screening", correction.AssessmentType);
+        Assert.Equal(at, correction.AssessedAt);
+        Assert.Equal(3, correction.Score);
+        Assert.Equal(30, original.Score);
     }
 
     [Fact]
-    public void UpdateFindings_WithEmptyFindings_Throws()
+    public void CreateCorrection_WithEmptyFindings_Throws_AndAWithdrawnAssessmentCannotBeCorrected()
     {
         var assessment = Assessment.Create(Guid.NewGuid(), "Nutritional Screening", "Adequate intake", Guid.NewGuid(), DateTimeOffset.UtcNow);
 
-        Assert.Throws<ArgumentException>(() => assessment.UpdateFindings(null, null, "", null));
+        Assert.Throws<ArgumentException>(() => assessment.CreateCorrection(Guid.NewGuid(), null, null, "", null));
+
+        assessment.MarkEnteredInError(Guid.NewGuid(), DateTimeOffset.UtcNow, Guid.NewGuid(), "Duplicate entry");
+        Assert.Throws<InvalidOperationException>(() => assessment.CreateCorrection(Guid.NewGuid(), null, null, "x", null));
     }
 }

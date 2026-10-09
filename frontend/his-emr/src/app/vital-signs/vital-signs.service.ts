@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient, PaginatedResponse } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { RecordVitalSignsRequest, UpdateVitalSignsRequest, VitalSigns } from './vital-signs.models';
+import { CorrectVitalSignsRequest, RecordVitalSignsRequest, VitalSigns } from './vital-signs.models';
 
 export interface EwsResult {
   total: number;
@@ -35,8 +35,13 @@ export class VitalSignsService {
     return this.apiClient.post<{ id: string }>('/emr/vital-signs', request, crypto.randomUUID());
   }
 
-  update(request: UpdateVitalSignsRequest): Observable<void> {
-    return this.apiClient.put<void>(`/emr/vital-signs/${request.id}`, request);
+  /** Withdraws the reading and records the corrected one in its place; returns the new reading's id. */
+  correct(id: string, request: CorrectVitalSignsRequest): Observable<string> {
+    return this.apiClient.post<string>(`/emr/vital-signs/${id}/corrections`, request, crypto.randomUUID());
+  }
+
+  markEnteredInError(id: string, reasonItemId: string): Observable<void> {
+    return this.apiClient.put<void>(`/emr/vital-signs/${id}/entered-in-error`, { reasonItemId });
   }
 
   earlyWarningTrend(patientId: string, take = 20): Observable<PatientEws[]> {

@@ -1,7 +1,7 @@
 using GreenLand.API.Extensions;
 using GreenLand.Application.Features.Emr.Vitals;
 using GreenLand.Application.Features.Emr.Vitals.Commands.RecordVitalSigns;
-using GreenLand.Application.Features.Emr.Vitals.Commands.UpdateVitalSigns;
+using GreenLand.Application.Features.Emr.Vitals.Commands.CorrectVitalSigns;
 using GreenLand.Application.Features.Emr.Vitals.Queries.GetLatestVitalSignsForPatient;
 using GreenLand.Application.Features.Emr.Vitals.Queries.ListVitalSignsForPatient;
 using MediatR;
@@ -37,15 +37,23 @@ public sealed class VitalSignsController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
-    [HttpPut("{id:guid}")]
-    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateVitalSignsCommand command, CancellationToken cancellationToken)
-    {
-        if (id != command.Id)
-            return BadRequest();
+    /// <summary>
+    /// Corrects a reading: the original is marked entered in error (coded reason) and the corrected reading
+    /// replaces it at the same observation time. Recorded observations are never edited in place.
+    /// </summary>
+    [HttpPost("{id:guid}/corrections")]
+    public async Task<IActionResult> Correct(Guid id, [FromBody] CorrectVitalSignsRequest request, CancellationToken cancellationToken)
+        => (await sender.Send(
+            new CorrectVitalSignsCommand(
+                id, request.ReasonItemId, request.TemperatureCelsius, request.SystolicBloodPressure, request.DiastolicBloodPressure,
+                request.HeartRate, request.RespiratoryRate, request.OxygenSaturation, request.WeightKg, request.HeightCm,
+                request.PainScore, request.BloodGlucose, request.ConsciousnessScore, request.Notes, request.ConsciousnessLevelItemId,
+                request.IsOnSupplementalOxygen),
+            cancellationToken)).ToActionResult(this);
 
-        var result = await sender.Send(command, cancellationToken);
-        return result.ToActionResult(this);
-    }
+    [HttpPut("{id:guid}/entered-in-error")]
+    public async Task<IActionResult> MarkEnteredInError(Guid id, [FromBody] EnteredInErrorRequest request, CancellationToken cancellationToken)
+        => (await sender.Send(new MarkVitalSignsEnteredInErrorCommand(id, request.ReasonItemId), cancellationToken)).ToActionResult(this);
 
     [HttpGet("early-warning-bands")]
     public async Task<IActionResult> GetEarlyWarningBands(CancellationToken cancellationToken)
@@ -68,3 +76,23 @@ public sealed class VitalSignsController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 }
+
+public sealed record CorrectVitalSignsRequest(
+    Guid ReasonItemId,
+    decimal? TemperatureCelsius,
+    int? SystolicBloodPressure,
+    int? DiastolicBloodPressure,
+    int? HeartRate,
+    int? RespiratoryRate,
+    decimal? OxygenSaturation,
+    decimal? WeightKg,
+    decimal? HeightCm,
+    int? PainScore,
+    decimal? BloodGlucose,
+    string? ConsciousnessScore,
+    string? Notes,
+    Guid? ConsciousnessLevelItemId = null,
+    bool? IsOnSupplementalOxygen = null);
+
+/// <summary>The coded reason ("reason-entered-in-error" catalog) an observation is withdrawn for.</summary>
+public sealed record EnteredInErrorRequest(Guid ReasonItemId);

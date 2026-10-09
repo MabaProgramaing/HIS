@@ -1,10 +1,15 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { Router } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { SelectModule } from 'primeng/select';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { ButtonComponent, InputComponent, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
 import { FollowUp, FollowUpService } from '../../follow-ups/follow-up.service';
+import { AppointmentService } from '../../appointments/appointment.service';
+import { Appointment, localDateKey as clinicDateKey, localTime } from '../../appointments/appointment.models';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
@@ -14,7 +19,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-follow-ups-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [TranslatePipe, FormsModule, SelectModule, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="follow-ups-tab">
       <his-emr-section [heading]="'emr.s.plannedFollowUp' | translate" [count]="loading() ? null : openFollowUps().length">
@@ -71,11 +76,21 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <td class="follow-ups-tab__name">{{ followUp.specialty }}</td>
                 <td>{{ followUp.reason ?? '—' }}</td>
                 <td><his-emr-status-badge [value]="followUp.status" /></td>
-                <td>{{ followUp.appointmentReference ?? ('emr.s.notBooked' | translate) }}</td>
+                <td>
+                  @if (followUp.appointmentId && followUp.appointmentStartAt) {
+                    <span class="follow-ups-tab__appt" dir="ltr">{{ appointmentWhen(followUp.appointmentStartAt) }}</span>
+                    <span class="follow-ups-tab__meta">{{ followUp.appointmentDepartment }}</span>
+                  } @else if (followUp.appointmentReference) {
+                    <span>{{ followUp.appointmentReference }}</span>
+                  } @else {
+                    {{ 'emr.s.notBooked' | translate }}
+                  }
+                </td>
                 <td class="follow-ups-tab__actions-col">
                   @if (canWrite()) {
                     @if (followUp.status === 'Planned') {
-                      <gl-button variant="secondary" (pressed)="openScheduleForm(followUp)">{{ 'emr.s.schedule' | translate }}</gl-button>
+                      <gl-button (pressed)="book(followUp)">{{ 'emr.s.bookAppointmentForFollowUp' | translate }}</gl-button>
+                      <gl-button variant="secondary" (pressed)="openLinkForm(followUp)">{{ 'emr.s.linkExistingAppointment' | translate }}</gl-button>
                     }
                     <gl-button variant="secondary" (pressed)="complete(followUp)">{{ 'emr.s.complete' | translate }}</gl-button>
                     <gl-button variant="danger" (pressed)="cancel(followUp)">{{ 'emr.s.cancel' | translate }}</gl-button>
@@ -110,13 +125,30 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         </his-emr-section>
       }
 
-      @if (schedulingTarget(); as followUp) {
+      @if (linkingTarget(); as followUp) {
         <his-emr-section [heading]="'emr.s.scheduleFollowUpHeading' | translate: { specialty: followUp.specialty }">
-          <form class="follow-ups-tab__inline-form" [formGroup]="scheduleForm" (ngSubmit)="submitSchedule(followUp.id)">
-            <gl-input [label]="'emr.s.appointmentReference' | translate" formControlName="appointmentReference" />
-            <gl-button [loading]="acting()" [disabled]="scheduleForm.invalid" (pressed)="submitSchedule(followUp.id)">{{ 'emr.s.submit' | translate }}</gl-button>
-            <gl-button variant="secondary" (pressed)="schedulingTarget.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
-          </form>
+          @if (linkableAppointments().length === 0) {
+            <his-emr-empty [message]="'emr.s.noUpcomingAppointmentsToLink' | translate" />
+            <gl-button variant="secondary" (pressed)="linkingTarget.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
+          } @else {
+            <div class="follow-ups-tab__inline-form">
+              <label class="follow-ups-tab__field" for="follow-ups-link">
+                {{ 'emr.s.appointment' | translate }}
+                <p-select
+                  inputId="follow-ups-link"
+                  [options]="linkOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  [ngModel]="linkAppointmentId()"
+                  (ngModelChange)="linkAppointmentId.set($event)"
+                  [placeholder]="'emr.s.chooseAppointment' | translate"
+                  appendTo="body"
+                />
+              </label>
+              <gl-button [loading]="acting()" [disabled]="!linkAppointmentId()" (pressed)="submitLink(followUp.id)">{{ 'emr.s.link' | translate }}</gl-button>
+              <gl-button variant="secondary" (pressed)="linkingTarget.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
+            </div>
+          }
         </his-emr-section>
       }
     </div>
@@ -129,6 +161,9 @@ export class FollowUpsTabComponent implements OnInit {
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly appointmentService = inject(AppointmentService);
+  private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
 
   protected readonly followUps = signal<FollowUp[]>([]);
   protected readonly loading = signal(false);
@@ -149,7 +184,17 @@ export class FollowUpsTabComponent implements OnInit {
     return recommendedDate < this.today;
   }
   protected readonly acting = signal(false);
-  protected readonly schedulingTarget = signal<FollowUp | null>(null);
+  protected readonly linkingTarget = signal<FollowUp | null>(null);
+  protected readonly linkableAppointments = signal<Appointment[]>([]);
+  protected readonly linkAppointmentId = signal<string | null>(null);
+
+  /** The patient's booked appointments not already serving another follow-up. */
+  protected readonly linkOptions = computed(() =>
+    this.linkableAppointments().map((a) => ({
+      value: a.id,
+      label: `${this.appointmentWhen(a.startAt)} · ${a.department} · ${a.providerName}`,
+    })),
+  );
 
   protected readonly specialtySource: ClinicalLookupSource = { kind: 'catalog', catalog: 'specialty' };
   protected readonly specialtyItem = signal<ClinicalLookupItem | null>(null);
@@ -161,9 +206,6 @@ export class FollowUpsTabComponent implements OnInit {
     instructions: [''],
   });
 
-  protected readonly scheduleForm = this.formBuilder.nonNullable.group({
-    appointmentReference: ['', Validators.required],
-  });
 
   ngOnInit(): void {
     this.load();
@@ -206,27 +248,51 @@ export class FollowUpsTabComponent implements OnInit {
       });
   }
 
-  protected openScheduleForm(followUp: FollowUp): void {
-    this.scheduleForm.reset({ appointmentReference: '' });
-    this.schedulingTarget.set(followUp);
+  protected appointmentWhen(startAt: string): string {
+    return `${clinicDateKey(new Date(startAt))} ${localTime(startAt)}`;
   }
 
-  protected submitSchedule(id: string): void {
-    if (this.scheduleForm.invalid) {
+  /** Books in the appointment screen, carrying the follow-up so the booking schedules it. */
+  protected book(followUp: FollowUp): void {
+    this.router.navigate(['/appointments/book'], {
+      queryParams: {
+        patientId: this.patientId,
+        followUpId: followUp.id,
+        date: followUp.recommendedDate > this.today ? followUp.recommendedDate : this.today,
+      },
+    });
+  }
+
+  protected openLinkForm(followUp: FollowUp): void {
+    this.linkAppointmentId.set(null);
+    this.linkingTarget.set(followUp);
+    const taken = new Set(this.followUps().map((f) => f.appointmentId).filter((id): id is string => !!id));
+    this.appointmentService.listForPatient(this.patientId).subscribe({
+      next: (appointments) =>
+        this.linkableAppointments.set(
+          appointments.filter((a) => (a.status === 'Booked' || a.status === 'CheckedIn') && !taken.has(a.id)),
+        ),
+      error: () => this.linkableAppointments.set([]),
+    });
+  }
+
+  protected submitLink(id: string): void {
+    const appointmentId = this.linkAppointmentId();
+    if (!appointmentId) {
       return;
     }
 
     this.acting.set(true);
 
-    this.followUpService.schedule(id, this.scheduleForm.getRawValue().appointmentReference).subscribe({
+    this.followUpService.linkAppointment(id, appointmentId).subscribe({
       next: () => {
-        this.toastService.success('Follow-up scheduled.');
-        this.schedulingTarget.set(null);
+        this.toastService.success(this.translate.instant('emr.s.followUpScheduledToast'));
+        this.linkingTarget.set(null);
         this.acting.set(false);
         this.load();
       },
-      error: () => {
-        this.toastService.error('Failed to schedule follow-up.');
+      error: (error: { message?: string }) => {
+        this.toastService.error(error?.message || this.translate.instant('emr.s.actionFailed'));
         this.acting.set(false);
       },
     });

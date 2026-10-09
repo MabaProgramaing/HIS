@@ -101,7 +101,7 @@ public sealed class GetIcuBoardQueryHandler(IApplicationDbContext dbContext, IDa
         // Materialised then grouped in memory: DateTimeOffset ordering is untranslatable on the
         // SQLite test provider, and an ICU census is small by definition.
         var vitals = await dbContext.VitalSigns.AsNoTracking()
-            .Where(v => patientIds.Contains(v.PatientId))
+            .Where(v => patientIds.Contains(v.PatientId) && v.EnteredInErrorAt == null)
             .ToListAsync(cancellationToken);
 
         var latestVitalsByPatient = vitals
@@ -138,7 +138,7 @@ public sealed class GetIcuBoardQueryHandler(IApplicationDbContext dbContext, IDa
             .ToDictionary(group => group.Key, group => group.Select(device => device.DeviceTypeName).Distinct().ToList());
 
         var assessments = await dbContext.Assessments.AsNoTracking()
-            .Where(assessment => patientIds.Contains(assessment.PatientId))
+            .Where(assessment => patientIds.Contains(assessment.PatientId) && assessment.EnteredInErrorAt == null)
             .Select(assessment => new { assessment.PatientId, assessment.AssessmentType, assessment.Score, assessment.Interpretation, assessment.AssessedAt })
             .ToListAsync(cancellationToken);
 

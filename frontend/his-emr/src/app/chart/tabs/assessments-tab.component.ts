@@ -1,4 +1,4 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -21,17 +21,35 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
     <div class="assessments-tab">
       <his-emr-section [heading]="'emr.s.clinicalAssessments' | translate" [count]="loading() ? null : assessments().length">
         @if (canWrite()) {
-          <gl-button section-actions variant="secondary" (pressed)="formOpen.set(!formOpen())">
+          <gl-button section-actions variant="secondary" (pressed)="formOpen() ? closeForm() : formOpen.set(true)">
             {{ formOpen() ? ('emr.s.cancel' | translate) : ('emr.s.recordAssessment2' | translate) }}
           </gl-button>
         }
 
         @if (formOpen()) {
-        <form class="assessments-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
-          <his-emr-clinical-lookup [source]="assessmentTypeSource" [label]="'emr.s.assessmentType' | translate" [required]="true"
-            [item]="assessmentTypeItem()" (itemChange)="assessmentTypeItem.set($event)" />
-          @if (!assessmentTypeItem()) {
-            <gl-input [label]="'emr.s.assessmentTypeOtherFreeText' | translate" formControlName="assessmentType" />
+        @if (correcting(); as original) {
+          <div class="assessments-tab__correcting">
+            <p class="assessments-tab__correcting-title">
+              {{ 'emr.s.correctingAssessment' | translate: { type: original.assessmentType, date: (original.assessedAt | slice: 0 : 10) } }}
+            </p>
+            <p class="assessments-tab__meta">{{ 'emr.s.correctionHint' | translate }}</p>
+            <his-emr-clinical-lookup
+              [source]="eieReasonSource"
+                [placeholder]="'emr.s.typeToSearch' | translate"
+              [label]="'emr.s.correctionReason' | translate"
+              [required]="true"
+              [item]="reason()"
+              (itemChange)="reason.set($event)"
+            />
+          </div>
+        }
+        <form class="assessments-tab__inline-form" [formGroup]="form" (ngSubmit)="submit()">
+          @if (!correcting()) {
+            <his-emr-clinical-lookup [source]="assessmentTypeSource" [label]="'emr.s.assessmentType' | translate" [required]="true"
+              [item]="assessmentTypeItem()" (itemChange)="assessmentTypeItem.set($event)" />
+            @if (!assessmentTypeItem()) {
+              <gl-input [label]="'emr.s.assessmentTypeOtherFreeText' | translate" formControlName="assessmentType" />
+            }
           }
 
           <label class="assessments-tab__field" for="assessments-tab-score">
@@ -43,8 +61,36 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           <gl-input [label]="'emr.s.findings' | translate" formControlName="findings" />
           <gl-input [label]="'emr.s.notes' | translate" formControlName="notes" />
 
-          <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">{{ 'emr.s.recordAssessment' | translate }}</gl-button>
+          @if (correcting()) {
+            <gl-button variant="secondary" (pressed)="closeForm()">{{ 'emr.s.cancel' | translate }}</gl-button>
+            <gl-button [loading]="recording()" [disabled]="form.invalid || !reason()" (pressed)="submit()">{{ 'emr.s.saveCorrection' | translate }}</gl-button>
+          } @else {
+            <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="submit()">{{ 'emr.s.recordAssessment' | translate }}</gl-button>
+          }
         </form>
+        }
+
+        @if (withdrawing(); as assessment) {
+          <div class="assessments-tab__withdraw">
+            <p class="assessments-tab__correcting-title">
+              {{ 'emr.s.withdrawAssessment' | translate: { type: assessment.assessmentType, date: (assessment.assessedAt | slice: 0 : 10) } }}
+            </p>
+            <p class="assessments-tab__meta">{{ 'emr.s.withdrawHint' | translate }}</p>
+            <his-emr-clinical-lookup
+              [source]="eieReasonSource"
+                [placeholder]="'emr.s.typeToSearch' | translate"
+              [label]="'emr.s.correctionReason' | translate"
+              [required]="true"
+              [item]="reason()"
+              (itemChange)="reason.set($event)"
+            />
+            <div class="assessments-tab__withdraw-actions">
+              <gl-button variant="secondary" (pressed)="withdrawing.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
+              <gl-button variant="danger" [loading]="recording()" [disabled]="!reason()" (pressed)="confirmWithdraw(assessment)">
+                {{ 'emr.s.enteredInErrorAction' | translate }}
+              </gl-button>
+            </div>
+          </div>
         }
 
         @if (loading() && assessments().length === 0) {
@@ -65,15 +111,36 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <th>{{ 'emr.s.score' | translate }}</th>
                 <th>{{ 'emr.s.interpretation' | translate }}</th>
                 <th>{{ 'emr.s.findings' | translate }}</th>
+                @if (canWrite()) {
+                  <th><span class="vitals-tab__sr">{{ 'emr.s.actions' | translate }}</span></th>
+                }
               </tr>
             </ng-template>
             <ng-template #body let-assessment>
-              <tr>
-                <td>{{ assessment.assessedAt | slice: 0 : 10 }}</td>
+              <tr [class.assessments-tab__row--withdrawn]="!!assessment.enteredInErrorAt">
+                <td>
+                  {{ assessment.assessedAt | slice: 0 : 10 }}
+                  @if (assessment.enteredInErrorAt) {
+                    <span class="assessments-tab__tag assessments-tab__tag--withdrawn">{{ 'emr.s.enteredInError' | translate }}</span>
+                    <span class="vitals-tab__reason">{{ assessment.enteredInErrorReason }}</span>
+                  } @else if (assessment.correctsAssessmentId) {
+                    <span class="assessments-tab__tag">{{ 'emr.s.correctedReading' | translate }}</span>
+                  }
+                </td>
                 <td class="assessments-tab__name">{{ assessment.assessmentType }}</td>
-                <td class="gl-numeric">{{ assessment.score ?? '—' }}</td>
-                <td>{{ assessment.interpretation ?? '—' }}</td>
-                <td>{{ assessment.findings }}</td>
+                <td class="gl-numeric"><span class="assessments-tab__result">{{ assessment.score ?? '—' }}</span></td>
+                <td><span class="assessments-tab__result">{{ assessment.interpretation ?? '—' }}</span></td>
+                <td><span class="assessments-tab__result">{{ assessment.findings }}</span></td>
+                @if (canWrite()) {
+                  <td>
+                    @if (!assessment.enteredInErrorAt) {
+                      <span class="assessments-tab__row-actions">
+                        <gl-button variant="secondary" (pressed)="startCorrection(assessment)">{{ 'emr.s.correct' | translate }}</gl-button>
+                        <gl-button variant="secondary" (pressed)="startWithdraw(assessment)">{{ 'emr.s.enteredInErrorAction' | translate }}</gl-button>
+                      </span>
+                    }
+                  </td>
+                }
               </tr>
             </ng-template>
           </p-table>
@@ -92,6 +159,7 @@ export class AssessmentsTabComponent implements OnInit {
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly assessments = signal<Assessment[]>([]);
   protected readonly loading = signal(false);
@@ -101,6 +169,11 @@ export class AssessmentsTabComponent implements OnInit {
   protected readonly hasMore = signal(false);
   protected readonly assessmentTypeSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'assessment-type' };
   protected readonly assessmentTypeItem = signal<ClinicalLookupItem | null>(null);
+
+  protected readonly correcting = signal<Assessment | null>(null);
+  protected readonly withdrawing = signal<Assessment | null>(null);
+  protected readonly reason = signal<ClinicalLookupItem | null>(null);
+  protected readonly eieReasonSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'reason-entered-in-error' };
 
   private nextCursor: string | null = null;
 
@@ -125,7 +198,89 @@ export class AssessmentsTabComponent implements OnInit {
     return this.form.valid && hasType;
   }
 
-  protected record(): void {
+  protected startCorrection(assessment: Assessment): void {
+    this.withdrawing.set(null);
+    this.reason.set(null);
+    this.form.reset({
+      assessmentType: assessment.assessmentType,
+      score: assessment.score,
+      interpretation: assessment.interpretation ?? '',
+      findings: assessment.findings,
+      notes: assessment.notes ?? '',
+    });
+    this.correcting.set(assessment);
+    this.formOpen.set(true);
+  }
+
+  protected closeForm(): void {
+    this.formOpen.set(false);
+    if (this.correcting()) {
+      this.correcting.set(null);
+      this.form.reset({ assessmentType: '', score: null, interpretation: '', findings: '', notes: '' });
+    }
+  }
+
+  protected startWithdraw(assessment: Assessment): void {
+    this.closeForm();
+    this.reason.set(null);
+    this.withdrawing.set(assessment);
+  }
+
+  protected confirmWithdraw(assessment: Assessment): void {
+    const reason = this.reason();
+    if (!reason) {
+      return;
+    }
+    this.recording.set(true);
+    this.assessmentService.markEnteredInError(assessment.id, reason.id).subscribe({
+      next: () => {
+        this.toastService.success(this.translate.instant('emr.s.assessmentWithdrawn'));
+        this.recording.set(false);
+        this.withdrawing.set(null);
+        this.load(true);
+      },
+      error: (error: { message?: string }) => {
+        this.toastService.error(error?.message || this.translate.instant('emr.s.actionFailed'));
+        this.recording.set(false);
+      },
+    });
+  }
+
+  protected submit(): void {
+    const original = this.correcting();
+    if (!original) {
+      this.record();
+      return;
+    }
+    const reason = this.reason();
+    if (!reason || this.form.invalid) {
+      return;
+    }
+    const value = this.form.getRawValue();
+    this.recording.set(true);
+    this.assessmentService
+      .correct(original.id, {
+        reasonItemId: reason.id,
+        score: value.score,
+        interpretation: value.interpretation || null,
+        findings: value.findings,
+        notes: value.notes || null,
+      })
+      .subscribe({
+        next: () => {
+          this.toastService.success(this.translate.instant('emr.s.assessmentCorrected'));
+          this.recording.set(false);
+          this.closeForm();
+          this.load(true);
+        },
+        error: (error: { message?: string }) => {
+          this.toastService.error(error?.message || this.translate.instant('emr.s.actionFailed'));
+          this.recording.set(false);
+        },
+      });
+  }
+
+  private record(): void {
     if (!this.canRecord()) {
       return;
     }

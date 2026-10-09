@@ -13,6 +13,7 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../clinical-reference/
 import { PatientService } from '../patients/patient.service';
 import { PatientSearchResult } from '../patients/patient.models';
 import { AppointmentService } from './appointment.service';
+import { FollowUp, FollowUpService } from '../follow-ups/follow-up.service';
 import { addDays, Appointment, AppointmentSlot, localDateKey, localTime, SLOT_LENGTHS } from './appointment.models';
 
 interface PatientOption extends PatientSearchResult {
@@ -71,6 +72,13 @@ interface BookedPatient {
         <!-- 1. Who, with whom -->
         <section class="book__card pf-card">
           <h2 class="book__title"><span class="book__step">1</span>{{ 'emr.s.patientAndDoctor' | translate }}</h2>
+
+          @if (followUp(); as f) {
+            <p class="book__follow-up">
+              <i class="pi pi-calendar-plus" aria-hidden="true"></i>
+              {{ 'emr.s.bookingFollowUp' | translate: { specialty: f.specialty, date: f.recommendedDate } }}
+            </p>
+          }
 
           @if (moving(); as appointment) {
             <dl class="book__locked">
@@ -298,6 +306,10 @@ export class BookAppointmentPage {
 
   /** The appointment being moved; null when booking a new one. */
   protected readonly moving = signal<Appointment | null>(null);
+
+  /** Booking for a planned follow-up: the booking schedules it, and the desk returns to the chart. */
+  protected readonly followUp = signal<FollowUp | null>(null);
+  private readonly followUpService = inject(FollowUpService);
   protected readonly patient = signal<BookedPatient | null>(null);
   protected readonly patientSuggestions = signal<PatientOption[]>([]);
   protected readonly provider = signal<ClinicalLookupItem | null>(null);
@@ -389,6 +401,13 @@ export class BookAppointmentPage {
             this.toastService.error(error?.message || this.translate.instant('emr.s.appointmentsLoadFailed')),
         });
     } else if (patientId) {
+      const followUpId = params.get('followUpId');
+      if (followUpId) {
+        this.followUpService
+          .listForPatient(patientId)
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe({ next: (followUps) => this.followUp.set(followUps.find((f) => f.id === followUpId && f.status === 'Planned') ?? null) });
+      }
       this.patientService
         .getById(patientId)
         .pipe(takeUntilDestroyed(this.destroyRef))
@@ -496,13 +515,18 @@ export class BookAppointmentPage {
           durationMinutes,
           reasonItemId: this.reason()?.id ?? null,
           notes: this.notes().trim() || null,
+          followUpId: this.followUp()?.id ?? null,
         });
 
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.saving.set(false);
         this.toastService.success(this.translate.instant(moving ? 'emr.s.appointmentMoved' : 'emr.s.appointmentBooked'));
-        this.router.navigate(['/appointments'], { queryParams: { date: this.date() } });
+        if (this.followUp()) {
+          this.router.navigate(['/patients', patientId], { queryParams: { tab: 'followUps' } });
+        } else {
+          this.router.navigate(['/appointments'], { queryParams: { date: this.date() } });
+        }
       },
       error: (error: { message?: string }) => {
         this.saving.set(false);

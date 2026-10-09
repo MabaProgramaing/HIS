@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient, PaginatedResponse } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { Assessment, RecordAssessmentRequest, UpdateAssessmentRequest } from './assessment.models';
+import { Assessment, CorrectAssessmentRequest, RecordAssessmentRequest } from './assessment.models';
 
 @Injectable({ providedIn: 'root' })
 export class AssessmentService {
@@ -18,7 +18,12 @@ export class AssessmentService {
     return this.apiClient.post<{ id: string }>('/emr/assessments', request, crypto.randomUUID());
   }
 
-  update(request: UpdateAssessmentRequest): Observable<void> {
-    return this.apiClient.put<void>(`/emr/assessments/${request.id}`, request);
+  /** Withdraws the assessment and records the corrected one in its place; returns the new assessment's id. */
+  correct(id: string, request: CorrectAssessmentRequest): Observable<string> {
+    return this.apiClient.post<string>(`/emr/assessments/${id}/corrections`, request, crypto.randomUUID());
+  }
+
+  markEnteredInError(id: string, reasonItemId: string): Observable<void> {
+    return this.apiClient.put<void>(`/emr/assessments/${id}/entered-in-error`, { reasonItemId });
   }
 }

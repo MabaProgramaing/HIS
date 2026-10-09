@@ -15,11 +15,11 @@ public sealed class CreateFollowUpCommandValidator : AbstractValidator<CreateFol
     }
 }
 
-public sealed class ScheduleFollowUpCommandValidator : AbstractValidator<ScheduleFollowUpCommand>
+public sealed class LinkFollowUpAppointmentCommandValidator : AbstractValidator<LinkFollowUpAppointmentCommand>
 {
-    public ScheduleFollowUpCommandValidator()
+    public LinkFollowUpAppointmentCommandValidator()
     {
         RuleFor(x => x.FollowUpId).NotEmpty();
-        RuleFor(x => x.AppointmentReference).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.AppointmentId).NotEmpty();
     }
 }

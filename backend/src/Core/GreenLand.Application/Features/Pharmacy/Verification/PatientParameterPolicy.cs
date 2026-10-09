@@ -342,7 +342,7 @@ public static class PatientParametersReader
 
         // Materialised before ordering: SQLite cannot ORDER BY a DateTimeOffset (the compounding reader does the same).
         var vitals = await dbContext.VitalSigns.AsNoTracking()
-            .Where(v => v.PatientId == patientId && (v.WeightKg != null || v.HeightCm != null))
+            .Where(v => v.PatientId == patientId && (v.WeightKg != null || v.HeightCm != null) && v.EnteredInErrorAt == null)
             .Select(v => new { v.WeightKg, v.HeightCm, v.RecordedAt })
             .ToListAsync(cancellationToken);
 

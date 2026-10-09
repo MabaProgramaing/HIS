@@ -167,10 +167,15 @@ internal static class FhirExportMappers
         Add("72514-3", "Pain severity score", vitals.PainScore, "{score}");
         Add("2339-0", "Glucose", vitals.BloodGlucose, "mg/dL");
 
+        // FHIR's own observation statuses: a withdrawn reading is "entered-in-error", its replacement "corrected".
+        var status = vitals.EnteredInErrorAt is not null ? "entered-in-error"
+            : vitals.CorrectsVitalSignsId is not null ? "corrected"
+            : "final";
+
         return new FhirObservation(
             "Observation",
             vitals.Id.ToString(),
-            "final",
+            status,
             [Category("vital-signs")],
             Loinc("85353-1", "Vital signs panel"),
             new FhirReference($"Patient/{vitals.PatientId}"),
@@ -635,7 +640,7 @@ public sealed class GetPatientSummaryBundleQueryHandler(
             "Procedure", p.Id, FhirExportMappers.MapProcedure(p, FhirExportMappers.For(procedureCodes, p.ProcedureDefinitionId)))));
 
         var vitals = (await dbContext.VitalSigns.AsNoTracking()
-                .Where(v => v.PatientId == request.PatientId)
+                .Where(v => v.PatientId == request.PatientId && v.EnteredInErrorAt == null)
                 .ToListAsync(cancellationToken))
             .OrderByDescending(v => v.RecordedAt)
             .Take(5);

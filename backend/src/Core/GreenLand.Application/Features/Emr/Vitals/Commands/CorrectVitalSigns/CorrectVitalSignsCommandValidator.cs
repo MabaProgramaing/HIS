@@ -1,12 +1,12 @@
 using FluentValidation;
 
-namespace GreenLand.Application.Features.Emr.Vitals.Commands.UpdateVitalSigns;
+namespace GreenLand.Application.Features.Emr.Vitals.Commands.CorrectVitalSigns;
 
 /// <summary>
 /// The same bounds as <c>RecordVitalSignsCommandValidator</c> (HIS-225).
 ///
 /// <para>
-/// <b>Both validators, or an update accepts what a create refuses.</b> That asymmetry is the exact hole
+/// <b>Both validators, or a correction accepts what a create refuses.</b> That asymmetry is the exact hole
 /// <c>BusinessRuleJsonRules</c> was written to close for HIS-163, and a correction is at least as likely to
 /// carry a typo as the original entry — somebody re-typing a figure they have just been told is wrong.
 /// </para>
@@ -17,11 +17,12 @@ namespace GreenLand.Application.Features.Emr.Vitals.Commands.UpdateVitalSigns;
 /// rather than clinical ranges, and the HIS-225 LOG entry for each of the five numbers with no theatre twin.
 /// </para>
 /// </summary>
-public sealed class UpdateVitalSignsCommandValidator : AbstractValidator<UpdateVitalSignsCommand>
+public sealed class CorrectVitalSignsCommandValidator : AbstractValidator<CorrectVitalSignsCommand>
 {
-    public UpdateVitalSignsCommandValidator()
+    public CorrectVitalSignsCommandValidator()
     {
         RuleFor(x => x.Id).NotEmpty();
+        RuleFor(x => x.ReasonItemId).NotEmpty();
 
         // The four from SurgeryCommandValidators, unchanged.
         RuleFor(x => x.HeartRate).InclusiveBetween(0, 350).When(x => x.HeartRate is not null);
@@ -39,5 +40,14 @@ public sealed class UpdateVitalSignsCommandValidator : AbstractValidator<UpdateV
         RuleFor(x => x.PainScore).InclusiveBetween(0, 10).When(x => x.PainScore is not null);
         RuleFor(x => x.ConsciousnessScore).MaximumLength(64);
         RuleFor(x => x.Notes).MaximumLength(2000);
+    }
+}
+
+public sealed class MarkVitalSignsEnteredInErrorCommandValidator : AbstractValidator<MarkVitalSignsEnteredInErrorCommand>
+{
+    public MarkVitalSignsEnteredInErrorCommandValidator()
+    {
+        RuleFor(x => x.Id).NotEmpty();
+        RuleFor(x => x.ReasonItemId).NotEmpty();
     }
 }

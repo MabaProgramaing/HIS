@@ -23,6 +23,8 @@ public sealed class AssessmentConfiguration : IEntityTypeConfiguration<Assessmen
         builder.Property(a => a.AssessedBy).IsRequired();
         builder.Property(a => a.AssessedAt).IsRequired();
 
+        builder.Property(a => a.EnteredInErrorReason).HasMaxLength(Assessment.MaxReasonLength);
+
         builder.Property(a => a.CreatedAt).IsRequired();
         builder.Property(a => a.RowVersion).IsConcurrencyToken();
 
@@ -45,6 +47,17 @@ public sealed class AssessmentConfiguration : IEntityTypeConfiguration<Assessmen
             .HasForeignKey(x => x.AssessmentTypeItemId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(a => new { a.PatientId, a.AssessedAt });
+        builder.HasOne<ClinicalCatalogItem>().WithMany()
+            .HasForeignKey(x => x.EnteredInErrorReasonItemId).OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<AppUser>().WithMany()
+            .HasForeignKey(x => x.EnteredInErrorBy).OnDelete(DeleteBehavior.Restrict);
+
+        // A reading is corrected once: the correction chain is linear.
+        builder.HasOne<Assessment>().WithOne()
+            .HasForeignKey<Assessment>(x => x.CorrectsAssessmentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.CorrectsAssessmentId).IsUnique().HasFilter("\"CorrectsAssessmentId\" IS NOT NULL AND \"IsDeleted\" = false");
+
         builder.HasIndex(a => a.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }
 }

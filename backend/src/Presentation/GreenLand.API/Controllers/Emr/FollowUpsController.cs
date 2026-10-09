@@ -17,9 +17,10 @@ public sealed class FollowUpsController(ISender sender) : ControllerBase
     public async Task<IActionResult> Create(CreateFollowUpCommand command, CancellationToken cancellationToken)
         => (await sender.Send(command, cancellationToken)).ToActionResult(this);
 
-    [HttpPut("{id:guid}/schedule")]
-    public async Task<IActionResult> Schedule(Guid id, [FromBody] ScheduleFollowUpRequest request, CancellationToken cancellationToken)
-        => (await sender.Send(new ScheduleFollowUpCommand(id, request.AppointmentReference), cancellationToken)).ToActionResult(this);
+    /// <summary>Links an appointment already booked for the patient. Booking from the follow-up links it in the same step.</summary>
+    [HttpPut("{id:guid}/appointment")]
+    public async Task<IActionResult> LinkAppointment(Guid id, [FromBody] LinkFollowUpAppointmentRequest request, CancellationToken cancellationToken)
+        => (await sender.Send(new LinkFollowUpAppointmentCommand(id, request.AppointmentId), cancellationToken)).ToActionResult(this);
 
     [HttpPut("{id:guid}/complete")]
     public async Task<IActionResult> Complete(Guid id, CancellationToken cancellationToken)
@@ -40,4 +41,4 @@ public sealed class FollowUpsController(ISender sender) : ControllerBase
         => (await sender.Send(new ListFollowUpsForPatientQuery(patientId), cancellationToken)).ToActionResult(this);
 }
 
-public sealed record ScheduleFollowUpRequest(string AppointmentReference);
+public sealed record LinkFollowUpAppointmentRequest(Guid AppointmentId);
