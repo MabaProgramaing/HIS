@@ -1,3 +1,7 @@
+// The hospital runs on Palestine time and the API sends UTC: run every spec in the ward's zone so a
+// UTC/local mix-up on screen fails here rather than at the bedside.
+process.env.TZ = 'Asia/Hebron';
+
 module.exports = {
   displayName: 'his-emr',
   preset: '../jest.preset.js',

@@ -5,7 +5,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { CheckboxModule } from 'primeng/checkbox';
-import { forkJoin } from 'rxjs';
+import { catchError, forkJoin, map, of } from 'rxjs';
 import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import {
   ClinicalOrder,
@@ -28,6 +28,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { ClinicianOrderFavourite, OrderSet, OrderSetItem } from '../../order-sets/order-set.models';
 import { OrderSetService } from '../../order-sets/order-set.service';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrWhenPipe } from '../../shared/local-time';
 
 interface BasketEntry {
   key: string;
@@ -54,7 +55,7 @@ interface BasketEntry {
 @Component({
   selector: 'his-emr-orders-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, 
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, 
     ReactiveFormsModule,
     FormsModule,
     ButtonComponent,
@@ -105,7 +106,7 @@ interface BasketEntry {
                 <td>{{ order.orderType | emrEnum }}</td>
                 <td><his-emr-status-badge [value]="order.priority" kind="severity" /></td>
                 <td>{{ order.clinicalIndication }}</td>
-                <td>{{ order.orderedAt | slice: 0 : 16 }}</td>
+                <td>{{ order.orderedAt | emrWhen }}</td>
                 <td><his-emr-status-badge [value]="order.status" /></td>
                 <td class="orders-tab__actions-col">
                   @if (canWrite()) {
@@ -742,21 +743,34 @@ export class OrdersTabComponent implements OnInit {
 
     this.placing.set(true);
 
-    forkJoin(entries.map((entry) => this.orderService.place(entry.request))).subscribe({
-      next: () => {
+    // Each order is placed on its own: when some fail, only those stay in the basket, so retrying never
+    // places the ones that already went through a second time.
+    forkJoin(
+      entries.map((entry) =>
+        this.orderService.place(entry.request).pipe(
+          map(() => true),
+          catchError(() => of(false)),
+        ),
+      ),
+    ).subscribe((outcomes) => {
+      const failed = entries.filter((_entry, index) => !outcomes[index]);
+      const placed = entries.length - failed.length;
+
+      this.basket.set(failed);
+      this.placing.set(false);
+
+      if (failed.length === 0) {
         this.toastService.success(
           this.translate.instant(entries.length === 1 ? 'emr.s.orderPlaced' : 'emr.s.ordersPlaced', { count: entries.length }),
         );
-        this.basket.set([]);
-        this.placing.set(false);
         this.formOpen.set(false);
-        this.load(true);
-      },
-      error: () => {
+      } else if (placed === 0) {
         this.toastService.error(this.translate.instant('emr.s.failedToPlaceOrdersCheckList'));
-        this.placing.set(false);
-        this.load(true);
-      },
+      } else {
+        this.toastService.error(this.translate.instant('emr.s.ordersPartlyPlaced', { placed, failed: failed.length }));
+      }
+
+      this.load(true);
     });
   }
 

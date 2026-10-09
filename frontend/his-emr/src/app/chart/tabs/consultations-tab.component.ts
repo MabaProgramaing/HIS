@@ -15,11 +15,12 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrWhenPipe } from '../../shared/local-time';
 
 @Component({
   selector: 'his-emr-consultations-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, ClinicalLookupComponent, SlicePipe, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, ClinicalLookupComponent, SlicePipe, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="consultations-tab">
       <his-emr-section [heading]="'emr.s.awaitingAnAnswer' | translate" [count]="loading() ? null : openConsultations().length">
@@ -97,7 +98,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
                 <td class="consultations-tab__name">{{ consultation.requestedSpecialty }}</td>
                 <td>{{ consultation.clinicalQuestion }}</td>
                 <td><his-emr-status-badge [value]="consultation.priority" kind="severity" /></td>
-                <td>{{ consultation.requestedAt | slice: 0 : 16 }}</td>
+                <td>{{ consultation.requestedAt | emrWhen }}</td>
                 <td><his-emr-status-badge [value]="consultation.status" /></td>
                 <td class="consultations-tab__actions-col">
                   @if (canWrite()) {

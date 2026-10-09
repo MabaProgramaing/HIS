@@ -5,6 +5,7 @@ import { ToastService } from '@greenland/his-shared';
 import { WorklistColumn, WorklistPageComponent } from '../shared/worklist-page.component';
 import { PendingConsultationWorklistItem } from './consultation.models';
 import { ConsultationService } from './consultation.service';
+import { localDateTime } from '../shared/local-time';
 
 /** Screen 52 worklist -- consultation requests awaiting a consultant's answer. */
 @Component({
@@ -39,7 +40,7 @@ export class PendingConsultationsPage {
     { header: this.translate.instant('emr.s.specialty'), value: (row) => row.requestedSpecialty },
     { header: this.translate.instant('emr.s.clinicalQuestion2'), value: (row) => row.clinicalQuestion },
     { header: this.translate.instant('emr.s.requestedBy'), value: (row) => row.requestingProviderName ?? '—' },
-    { header: this.translate.instant('emr.s.requested'), value: (row) => row.requestedAt.slice(0, 16).replace('T', ' ') },
+    { header: this.translate.instant('emr.s.requested'), value: (row) => localDateTime(row.requestedAt) },
     { header: this.translate.instant('emr.s.urgency'), value: (row) => row.priority, kind: 'severity' },
     { header: this.translate.instant('emr.s.status'), value: (row) => row.status, kind: 'status' },
   ];

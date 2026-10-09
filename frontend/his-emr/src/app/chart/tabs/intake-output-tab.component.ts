@@ -1,6 +1,5 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { forkJoin } from 'rxjs';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
@@ -23,6 +22,7 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrWhenPipe } from '../../shared/local-time';
 
 interface ShiftTotals {
   label: string;
@@ -65,13 +65,12 @@ function localDate(value: string): string {
 @Component({
   selector: 'his-emr-intake-output-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, 
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, 
     InputTextModule,
     ReactiveFormsModule,
     FormsModule,
     ButtonComponent,
     InputComponent,
-    SlicePipe,
     SelectModule,
     TableModule,
     InputNumberModule,
@@ -211,7 +210,7 @@ function localDate(value: string): string {
             </ng-template>
             <ng-template #body let-record>
               <tr>
-                <td>{{ record.recordedAt | slice: 11 : 16 }}</td>
+                <td>{{ record.recordedAt | emrWhen: 'time' }}</td>
                 <td>{{ record.type | emrEnum }}</td>
                 <td>{{ record.category | emrEnum }}</td>
                 <td class="gl-numeric">{{ record.amountMl }}</td>

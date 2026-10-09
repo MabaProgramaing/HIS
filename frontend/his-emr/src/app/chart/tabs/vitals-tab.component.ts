@@ -1,6 +1,5 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -21,6 +20,7 @@ import { ClinicalLookupComponent } from '../../clinical-reference/clinical-looku
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrWhenPipe, localDateTime } from '../../shared/local-time';
 
 type TrendMetric =
   | 'heartRate'
@@ -49,13 +49,12 @@ interface LatestReading {
 @Component({
   selector: 'his-emr-vitals-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrWhenPipe, TranslatePipe, 
     ReactiveFormsModule,
     FormsModule,
     ButtonComponent,
     InputComponent,
     SimpleChartComponent,
-    SlicePipe,
     SelectModule,
     TableModule,
     InputNumberModule,
@@ -76,7 +75,7 @@ interface LatestReading {
           @if (correcting(); as original) {
             <div class="vitals-tab__correcting">
               <p class="vitals-tab__correcting-title">
-                {{ 'emr.s.correctingReading' | translate: { time: (original.recordedAt | slice: 0 : 16) } }}
+                {{ 'emr.s.correctingReading' | translate: { time: (original.recordedAt | emrWhen) } }}
               </p>
               <p class="vitals-tab__meta">{{ 'emr.s.correctionHint' | translate }}</p>
               <his-emr-clinical-lookup
@@ -221,7 +220,7 @@ interface LatestReading {
         <his-emr-section [heading]="'emr.s.earlyWarningScore' | translate" [subtitle]="ewsTrend()[0].result.source">
           <p class="vitals-tab__ews-latest">
             {{ 'emr.s.latestColon' | translate }} <strong>{{ ewsTrend()[0].result.total }}</strong>
-            <small>({{ ewsTrend()[0].recordedAt | slice: 0 : 16 }})</small>
+            <small>({{ ewsTrend()[0].recordedAt | emrWhen }})</small>
             @if (ewsTrend()[0].result.unscoredParameters.length > 0) {
               <span class="vitals-tab__ews-warning">
                 {{ 'emr.s.ewsIncompleteParameters' | translate: { parameters: ewsTrend()[0].result.unscoredParameters.join('; ') } }}
@@ -266,7 +265,7 @@ interface LatestReading {
         @if (withdrawing(); as reading) {
           <div class="vitals-tab__withdraw">
             <p class="vitals-tab__correcting-title">
-              {{ 'emr.s.withdrawReading' | translate: { time: (reading.recordedAt | slice: 0 : 16) } }}
+              {{ 'emr.s.withdrawReading' | translate: { time: (reading.recordedAt | emrWhen) } }}
             </p>
             <p class="vitals-tab__meta">{{ 'emr.s.withdrawHint' | translate }}</p>
             <his-emr-clinical-lookup
@@ -312,7 +311,7 @@ interface LatestReading {
                 [class.vitals-tab__row--withdrawn]="!!reading.enteredInErrorAt"
               >
                 <td>
-                  <span class="vitals-tab__when">{{ reading.recordedAt | slice: 0 : 16 }}</span>
+                  <span class="vitals-tab__when">{{ reading.recordedAt | emrWhen }}</span>
                   @if (reading.enteredInErrorAt) {
                     <span class="vitals-tab__tag vitals-tab__tag--withdrawn">{{ 'emr.s.enteredInError' | translate }}</span>
                     <span class="vitals-tab__reason">{{ reading.enteredInErrorReason }}</span>
@@ -381,7 +380,7 @@ export class VitalsTabComponent implements OnInit {
 
   protected readonly latestRecordedLabel = computed(() => {
     const reading = this.latest();
-    return reading ? `${reading.recordedAt.slice(0, 16).replace('T', ' ')} · ${reading.recordedByName ?? this.translate.instant('emr.s.unknownRecorder')}` : null;
+    return reading ? `${localDateTime(reading.recordedAt)} · ${reading.recordedByName ?? this.translate.instant('emr.s.unknownRecorder')}` : null;
   });
 
   protected readonly latestReadings = computed<LatestReading[]>(() => {

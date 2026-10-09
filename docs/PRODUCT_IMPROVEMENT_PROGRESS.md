@@ -6,6 +6,45 @@ Newest session first. Status values: `VERIFIED` (built, tested, exercised in a b
 real API + Postgres), `DONE` (built and tested, browser check pending), `IN PROGRESS`,
 `DECISION NEEDED`, `NOT STARTED`.
 
+## 2026-10-09 — critical-path UI tests, and the bugs they found
+
+- **Component tests for the four highest-risk chart screens** (his-emr had 9 spec files, none of them for a
+  clinical write). Each tab renders for real: template, PrimeNG controls, the English catalogue. Only its
+  edges are mocked (domain services, permissions, toasts, reference lookup), and interactions go through
+  the DOM. Harness: `his-emr/src/app/testing/chart-test-harness.ts`, excluded from the app build.
+  - Prescribing (`medications-tab`, 8 specs): coded ids sent rather than text; cannot be filed without a
+    frequency; duplicate-drug warning; critical preflight finding shown; preflight outage never blocks;
+    failure keeps the draft; discontinue needs a coded reason; read-only without permission.
+  - Orders (`orders-tab`, 6): nothing placed before the basket is submitted; a lab order needs a catalogued
+    test; partial failure; cancel vs discontinue, each with a reason; read-only.
+  - MAR (`mar-tab`, 8): the wristband must match before charting; the confirmation names drug, dose, route
+    and local time; a declined confirmation charts nothing; identity is asked again per dose; undispensed
+    dose warning; not-given needs a reason; correction keeps the original; read-only.
+  - ADT (`admissions-tab`, 6): admit needs a bed plus a coded diagnosis; transfer needs a bed and takes a
+    coded reason; discharge names what is outstanding and needs confirmation; cancel needs a reason;
+    read-only.
+  - Mutation-checked: breaking the component makes the specs fail.
+  - The his-emr jest config now runs every spec in `Asia/Hebron`.
+- **Bugs found and fixed:**
+  - **Orders basket, partial failure.** Basket submission used one `forkJoin`, so when one order failed,
+    the ones already placed stayed in the basket. A retry placed them a second time (e.g. a duplicate
+    CBC). Each order is now placed independently, and only the failed ones remain to retry, with a
+    "{placed} placed; {failed} still in the basket" message.
+  - **Every clinical timestamp showed UTC (three hours off on the ward).**
+    - 42 places across 25 screens cut the time out of the API's UTC instant (`| slice: 0 : 16`,
+      `.slice(0, 16)`). These covered the MAR, the give-dose confirmation ("scheduled 09:00" for a 12:00
+      dose), vitals, orders, admissions/transfers, critical labs, notes, the due-medications round, the
+      theatre list, etc.
+    - They are replaced by `shared/local-time.ts` (`emrWhen` pipe, `localDateTime`, `localClock`,
+      `localDay`). The display string is wrapped in an invisible LTR isolate, so Arabic keeps
+      "2026-10-09 12:00" in reading order.
+    - A guard spec fails on any new UTC cut.
+  - **Procedures form.** "Performed at" was pre-filled with the UTC clock in a local `datetime-local`
+    input, so an untouched default saved a time three hours early. It now uses `toLocalInput(new Date())`.
+- Not changed: date-only displays (`| slice: 0 : 10`) of instants are still the UTC day, which is wrong
+  only between local midnight and 02:00/03:00. They are mixed with true date-only fields (dates of birth,
+  start dates), so each needs a per-field check. Follow-up.
+
 ## 2026-10-09 — nursing tasks on a shared queue-task platform
 
 - **Shared platform, not an EMR task engine (spec §62).**

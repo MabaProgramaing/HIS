@@ -1,6 +1,5 @@
 import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { TableModule } from 'primeng/table';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
@@ -12,6 +11,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrWhenPipe } from '../../shared/local-time';
 
 /**
  * Screen 51 -- this patient's clinical alerts. Critical alerts are separated from informational
@@ -22,10 +22,9 @@ import { EmrEnumPipe } from '../../shared/enum-label';
 @Component({
   selector: 'his-emr-alerts-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, 
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, 
     ButtonComponent,
     TableModule,
-    SlicePipe,
     ReactiveFormsModule,
     InputComponent,
     ClinicalLookupComponent,
@@ -55,7 +54,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
                   }
                 </td>
                 <td>{{ alert.alertType | emrEnum }}</td>
-                <td>{{ alert.createdAt | slice: 0 : 16 }}</td>
+                <td>{{ alert.createdAt | emrWhen }}</td>
                 <td class="alerts-tab__actions-col">
                   @if (canWrite()) {
                     <gl-button variant="secondary" (pressed)="acknowledge(alert)">{{ 'emr.s.acknowledge' | translate }}</gl-button>
@@ -98,7 +97,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
                   }
                 </td>
                 <td>{{ alert.alertType | emrEnum }}</td>
-                <td>{{ alert.createdAt | slice: 0 : 16 }}</td>
+                <td>{{ alert.createdAt | emrWhen }}</td>
                 <td class="alerts-tab__actions-col">
                   @if (canWrite()) {
                     <gl-button variant="secondary" (pressed)="acknowledge(alert)">{{ 'emr.s.acknowledge' | translate }}</gl-button>
@@ -135,7 +134,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
                   <td>{{ alert.message }}</td>
                   <td><his-emr-status-badge [value]="alert.status" /></td>
                   <td>{{ alert.overrideReason || '—' }}</td>
-                  <td>{{ alert.createdAt | slice: 0 : 16 }}</td>
+                  <td>{{ alert.createdAt | emrWhen }}</td>
                 </tr>
               </ng-template>
             </p-table>

@@ -1,6 +1,5 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { TableModule } from 'primeng/table';
@@ -8,6 +7,7 @@ import { EmrNavComponent } from '../shared/emr-nav.component';
 import { PendingReferralWorklistItem } from './referral.models';
 import { ReferralService } from './referral.service';
 import { EmrEnumPipe } from '../shared/enum-label';
+import { EmrWhenPipe } from '../shared/local-time';
 
 /**
  * Cross-patient worklist of referrals awaiting a decision, oldest first. A row opens that
@@ -16,7 +16,7 @@ import { EmrEnumPipe } from '../shared/enum-label';
 @Component({
   selector: 'his-emr-pending-referrals-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, AppShellLayoutComponent, SlicePipe, TableModule, EmrNavComponent],
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, AppShellLayoutComponent, TableModule, EmrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -52,7 +52,7 @@ import { EmrEnumPipe } from '../shared/enum-label';
               <td>{{ item.reason }}</td>
               <td>{{ item.urgency | emrEnum }}</td>
               <td>{{ item.direction | emrEnum }}</td>
-              <td>{{ item.referredAt | slice: 0 : 16 }}</td>
+              <td>{{ item.referredAt | emrWhen }}</td>
             </tr>
           </ng-template>
           <ng-template #emptymessage>

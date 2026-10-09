@@ -28,6 +28,7 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { lengthOfStayDays } from '../patient-chart-context.models';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrWhenPipe } from '../../shared/local-time';
 
 interface ReadinessItem {
   label: string;
@@ -47,7 +48,7 @@ interface ReadinessItem {
 @Component({
   selector: 'his-emr-admissions-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, 
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, 
     InputTextModule,
     ReactiveFormsModule,
     ButtonComponent,
@@ -79,7 +80,7 @@ interface ReadinessItem {
 
           <dl class="admissions-tab__detail">
             <div><dt>{{ 'emr.s.location' | translate }}</dt><dd>{{ 'emr.s.wardRoomBed' | translate: { ward: admission.wardNameEn, room: admission.roomCode, bed: admission.bedCode } }}</dd></div>
-            <div><dt>{{ 'emr.s.admitted' | translate }}</dt><dd>{{ admission.admittedAt | slice: 0 : 16 }}</dd></div>
+            <div><dt>{{ 'emr.s.admitted' | translate }}</dt><dd>{{ admission.admittedAt | emrWhen }}</dd></div>
             <div><dt>{{ 'emr.s.type' | translate }}</dt><dd>{{ 'emr.s.admissionType' + admission.admissionType | translate }} ({{ 'emr.s.admissionSource' + admission.source | translate }})</dd></div>
             <div>
               <dt>{{ 'emr.s.admittingDiagnosis' | translate }}</dt>
@@ -184,7 +185,7 @@ interface ReadinessItem {
               </ng-template>
               <ng-template #body let-transfer>
                 <tr>
-                  <td>{{ transfer.transferredAt | slice: 0 : 16 }}</td>
+                  <td>{{ transfer.transferredAt | emrWhen }}</td>
                   <td>{{ transfer.transferType }}</td>
                   <td>{{ transfer.reason ?? '—' }}</td>
                 </tr>

@@ -18,6 +18,7 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { EmrWhenPipe } from '../../shared/local-time';
 
 /**
  * Screen 06 -- the encounter history. The encounter the patient is in right now is a different
@@ -27,7 +28,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 @Component({
   selector: 'his-emr-encounters-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [EmrWhenPipe, TranslatePipe, 
     ReactiveFormsModule,
     ButtonComponent,
     InputComponent,
@@ -100,7 +101,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <his-emr-status-badge [value]="encounter.status" />
               </div>
               <dl class="encounters-tab__detail">
-                <div><dt>{{ 'emr.s.started' | translate }}</dt><dd>{{ encounter.startedAt | slice: 0 : 16 }}</dd></div>
+                <div><dt>{{ 'emr.s.started' | translate }}</dt><dd>{{ encounter.startedAt | emrWhen }}</dd></div>
                 <div><dt>{{ 'emr.s.facility' | translate }}</dt><dd>{{ encounter.facility }}</dd></div>
                 <div><dt>{{ 'emr.s.department' | translate }}</dt><dd>{{ encounter.department || '—' }}</dd></div>
                 <div><dt>{{ 'emr.s.provider' | translate }}</dt><dd>{{ encounter.providerName || '—' }}</dd></div>

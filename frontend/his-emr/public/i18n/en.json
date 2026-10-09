@@ -2271,6 +2271,7 @@
       "orderPlaced": "{{count}} order placed.",
       "ordersPlaced": "{{count}} orders placed.",
       "failedToPlaceOrdersCheckList": "Failed to place the orders. Some may have been placed — check the active order list before retrying.",
+      "ordersPartlyPlaced": "{{placed}} placed; {{failed}} could not be placed and are still in the basket — review them and submit again.",
       "selectEncounterBeforeRepeatingOrder": "Select an encounter in order entry before repeating an order.",
       "orderStatusUpdated": "Order status updated.",
       "failedToUpdateOrderStatusNoChange": "Failed to update the order status. No change was saved.",

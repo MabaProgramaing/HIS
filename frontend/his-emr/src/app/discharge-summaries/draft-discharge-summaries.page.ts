@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { ToastService } from '@greenland/his-shared';
 import { WorklistColumn, WorklistPageComponent } from '../shared/worklist-page.component';
 import { DischargeSummaryService, DraftDischargeSummaryWorklistItem } from './discharge-summary.service';
+import { localDateTime } from '../shared/local-time';
 
 /** Screen 52 worklist -- discharge summaries started but never finalised. */
 @Component({
@@ -37,7 +38,7 @@ export class DraftDischargeSummariesPage {
     { header: this.translate.instant('emr.s.mrn'), value: (row) => row.mrn, kind: 'code' },
     { header: this.translate.instant('emr.s.finalDiagnosis'), value: (row) => row.finalDiagnosis ?? this.translate.instant('emr.s.notRecorded') },
     { header: this.translate.instant('emr.s.preparedBy'), value: (row) => row.preparedByName ?? '—' },
-    { header: this.translate.instant('emr.s.started'), value: (row) => row.preparedAt.slice(0, 16).replace('T', ' ') },
+    { header: this.translate.instant('emr.s.started'), value: (row) => localDateTime(row.preparedAt) },
   ];
 
   /** More than two days in draft means the patient has very likely already left. */

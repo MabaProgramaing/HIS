@@ -1,6 +1,5 @@
 import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -24,6 +23,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrWhenPipe } from '../../shared/local-time';
 
 /**
  * Screens 18 and 19 -- laboratory results and their trend. Critical results that nobody has
@@ -35,13 +35,12 @@ import { EmrEnumPipe } from '../../shared/enum-label';
 @Component({
   selector: 'his-emr-lab-results-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, 
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, 
     ReactiveFormsModule,
     FormsModule,
     ButtonComponent,
     InputComponent,
     SimpleChartComponent,
-    SlicePipe,
     SelectModule,
     TableModule,
     InputNumberModule,
@@ -70,7 +69,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
                 <td class="lab-results-tab__name">{{ result.testName }}</td>
                 <td class="gl-numeric">{{ resultValue(result) }} {{ result.unit }}</td>
                 <td>{{ result.referenceRange || '—' }}</td>
-                <td>{{ result.resultedAt ? (result.resultedAt | slice: 0 : 16) : '—' }}</td>
+                <td>{{ result.resultedAt ? (result.resultedAt | emrWhen) : '—' }}</td>
                 <td class="lab-results-tab__actions-col">
                   @if (canWrite()) {
                     <gl-button variant="danger" (pressed)="acknowledgeCritical(result)">{{ 'emr.s.acknowledge' | translate }}</gl-button>
@@ -206,7 +205,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
                     <his-emr-status-badge value="Normal" />
                   }
                 </td>
-                <td>{{ result.resultedAt ? (result.resultedAt | slice: 0 : 16) : '—' }}</td>
+                <td>{{ result.resultedAt ? (result.resultedAt | emrWhen) : '—' }}</td>
                 <td><his-emr-status-badge [value]="result.status" /></td>
                 <td class="lab-results-tab__actions-col">
                   <gl-button variant="secondary" (pressed)="trendTest.set(result.testName)">{{ 'emr.s.trend' | translate }}</gl-button>
