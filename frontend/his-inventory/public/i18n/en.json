@@ -913,30 +913,8 @@
     "title": "Inventory Overview",
     "welcomeBack": "Welcome back.",
     "welcomeBackNamed": "Welcome back,",
-    "banner": {
-      "itemsAtOrBelowReorder": "items at or below reorder point",
-      "lotsExpiring90Days": "lots expiring within 90 days",
-      "dismiss": "Dismiss"
-    },
     "loadErrorTitle": "Some dashboard data couldn't be loaded",
     "partialDataError": "The overview could not be loaded. The tiles and alerts may be stale.",
-    "kpi": {
-      "activeItems": "Active Items",
-      "openShortages": "Open Shortages",
-      "pendingCycleCounts": "Pending Cycle Counts",
-      "posAwaitingApproval": "POs Awaiting Approval"
-    },
-    "quickActions": "Quick Actions",
-    "actions": {
-      "postIssue": "Post an Issue",
-      "postIssueDescription": "Record stock issued out to consumption.",
-      "receiveGoods": "Receive Goods",
-      "receiveGoodsDescription": "Receive against an approved purchase order.",
-      "startCycleCount": "Start a Cycle Count",
-      "startCycleCountDescription": "Plan a new physical stock count.",
-      "createTransfer": "Create a Transfer",
-      "createTransferDescription": "Move stock between warehouses."
-    },
     "analytics": "Analytics",
     "charts": {
       "topConsumedItems": "Top Consumed Items",
@@ -959,15 +937,6 @@
       "outboundAriaLabel": "Outbound stock movement per warehouse",
       "noStockMovementYet": "No stock movement yet",
       "noStockMovementDetail": "No inbound or outbound transactions were posted in the last {{months}} months."
-    },
-    "reportsAndViews": "Reports & Views",
-    "links": {
-      "itemsDescription": "Manage the item master.",
-      "purchaseOrdersDescription": "Review and track supplier orders.",
-      "warehouseShortagesDescription": "Items at or below reorder point.",
-      "cycleCountsDescription": "Review planned and in-progress counts.",
-      "stockOverviewDescription": "Balances across every item and warehouse.",
-      "ledgerDescription": "Browse posted and reversed inventory transactions."
     },
     "triage": {
       "allClear": "Nothing needs attention right now.",
@@ -1002,7 +971,16 @@
       "emptyHint": "Inventory alerts routed to your roles will appear here as they happen.",
       "manageRules": "Manage alert rules"
     },
-    "startProcurement": "Start procurement"
+    "startProcurement": "Start procurement",
+    "work": {
+      "title": "Waiting for you",
+      "requisitionsPendingApproval": "Requisitions awaiting approval",
+      "departmentRequisitionsPending": "Department requests awaiting approval",
+      "asnsAnnounced": "Shipments announced, not yet received",
+      "transfersInTransit": "Transfers in transit to your store",
+      "pickListsOpen": "Pick lists open",
+      "cycleCountsOpen": "Cycle counts in progress"
+    }
   },
   "warehouses": {
     "list": {

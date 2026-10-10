@@ -5,15 +5,20 @@ import {
   AuthService,
   HeatmapCell,
   HeatmapComponent,
+  PermissionService,
   SimpleChartComponent,
   SimpleChartDatum,
   SkeletonComponent,
   StatTileComponent,
   ThemeService,
+  WorkQueueListComponent,
+  WorkQueueRow,
 } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
+import { NavBadgeService } from '../shared/nav-badge.service';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { toWorkQueueRows } from './dashboard-work-queues';
 import { DashboardService } from './dashboard.service';
 import {
   ConsumptionTrendReport,
@@ -61,12 +66,17 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
  *
  * Phase 21 adds three real chart widgets backed by Phase 20's dedicated dashboard analytics
  * endpoints (GetTopConsumedItemsQuery / GetConsumptionTrendQuery / GetStockMovementByWarehouseQuery),
- * replacing that phase's items-per-category proof-of-concept chart, plus a "Quick Actions" tile row
- * that is visually distinct from the "Reports & Views" navigation links below it -- actions start a
- * workflow (e.g. Post an Issue lands on a blank form ready to submit), links merely open a list/report.
- * "Receive Goods" routes to /purchase-orders because goods receipts in this app are always created by
- * receiving against a specific approved PO (see purchase-order-detail.page.ts's inline "Receive Goods"
- * card) -- there is no standalone goods-receipt creation route to link to directly.
+ * replacing that phase's items-per-category proof-of-concept chart.
+ *
+ * This comment used to describe a "Quick Actions" tile row as well. There is no such row -- it was
+ * removed at some point and the paragraph, along with its whole `dashboard.actions.*` i18n block,
+ * was left behind describing a section nobody could see. Both are gone now.
+ *
+ * What replaces it is a **work list**: the queues from NavCounts that have something in them and
+ * that this caller may open, between the tiles and the panels. The distinction worth keeping is the
+ * one the tiles already make -- a tile answers "how are we doing" and is always there whatever its
+ * value, a work row answers "what do I do next" and only earns a line when it is non-zero. Four of
+ * the ten counts are deliberately left off; see dashboard-work-queues.ts for which and why.
  */
 @Component({
   selector: 'his-inventory-dashboard-page',
@@ -79,6 +89,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
     SimpleChartComponent,
     SkeletonComponent,
     StatTileComponent,
+    WorkQueueListComponent,
     HeatmapComponent,
     TranslatePipe,
   ],
@@ -136,6 +147,16 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
             </p>
           }
         </section>
+
+        <!-- What is actually waiting for this user. Only queues with something in them, and only
+             the ones whose list they may open -- so this section disappears for somebody whose job
+             none of it is, rather than showing them six zeroes. -->
+        @if (workQueues().length > 0) {
+          <section class="dashboard__work" aria-labelledby="dashboard-work-title">
+            <h2 class="inventory-section-title" id="dashboard-work-title">{{ 'dashboard.work.title' | translate }}</h2>
+            <gl-work-queue-list [rows]="workQueues()" [ariaLabel]="'dashboard.work.title' | translate" />
+          </section>
+        }
 
         <div class="dashboard__two-up">
           <!-- Days of cover per warehouse and category: the HIS-052 figure folded so a site can see
@@ -315,6 +336,8 @@ export class DashboardPage {
   private readonly router = inject(Router);
   private readonly dashboardService = inject(DashboardService);
   private readonly translate = inject(TranslateService);
+  private readonly permissionService = inject(PermissionService);
+  private readonly navBadges = inject(NavBadgeService);
 
   private readonly themeService = inject(ThemeService);
 
@@ -334,6 +357,19 @@ export class DashboardPage {
   protected readonly overview = signal<DashboardOverview | null>(null);
   protected readonly heatmapLoading = signal(true);
   protected readonly heatmap = signal<CoverHeatmap | null>(null);
+
+  /**
+   * The work list. Reads the counts the sidebar is already polling -- one endpoint a minute for the
+   * whole app -- so this costs a signal read rather than a request, and  is called
+   * here too so the list still fills if the nav is not mounted beside it.
+   */
+  protected readonly workQueues = computed<WorkQueueRow[]>(() =>
+    toWorkQueueRows(
+      this.navBadges.counts(),
+      (key) => this.translate.instant(key),
+      (code) => this.permissionService.hasPermission(code),
+    ),
+  );
 
   protected readonly tiles = computed<DashboardTile[]>(() => orderTiles(this.overview()?.tiles ?? []));
   protected readonly alerts = computed<DashboardAlert[]>(() => this.overview()?.alerts ?? []);
@@ -416,6 +452,10 @@ export class DashboardPage {
   constructor() {
     this.load();
     this.loadCharts();
+
+    // Idempotent, and the sidebar normally calls it first -- but the work list must not depend on
+    // the nav being mounted beside it to have numbers.
+    this.navBadges.ensurePolling();
   }
 
   protected load(): void {

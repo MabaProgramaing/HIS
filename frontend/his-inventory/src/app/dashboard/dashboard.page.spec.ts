@@ -1,11 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { AuthService } from '@greenland/his-shared';
+import { AuthService, PermissionService } from '@greenland/his-shared';
 import { provideTranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 import { DashboardPage } from './dashboard.page';
 import { CoverHeatmap, DashboardOverview } from './dashboard.models';
 import { DashboardService } from './dashboard.service';
+import { NavBadgeService, NavCounts } from '../shared/nav-badge.service';
 
 const OVERVIEW: DashboardOverview = {
   expiringWithinDays: 30,
@@ -57,6 +58,16 @@ describe('DashboardPage', () => {
     getStockMovementByWarehouse: jest.fn(),
   };
 
+  /** The queue counts the sidebar polls; the page reads them rather than fetching its own. */
+  let counts: NavCounts | null = null;
+  let granted: (code: string) => boolean = () => true;
+
+  const navBadges = {
+    ensurePolling: jest.fn(),
+    counts: () => counts,
+    badge: () => undefined,
+  };
+
   function create(): DashboardPage {
     TestBed.configureTestingModule({
       imports: [DashboardPage],
@@ -65,6 +76,8 @@ describe('DashboardPage', () => {
         provideTranslateService({ lang: 'en', fallbackLang: 'en' }),
         { provide: DashboardService, useValue: service },
         { provide: AuthService, useValue: { currentUser: () => ({ username: 'nurse.a' }) } },
+        { provide: NavBadgeService, useValue: navBadges },
+        { provide: PermissionService, useValue: { hasPermission: (code: string) => granted(code) } },
       ],
     });
     TestBed.overrideComponent(DashboardPage, { set: { template: '', imports: [] } });
@@ -76,6 +89,8 @@ describe('DashboardPage', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    counts = null;
+    granted = () => true;
     service.getOverview.mockReturnValue(of(OVERVIEW));
     service.getCoverHeatmap.mockReturnValue(of(HEATMAP));
     service.getTopConsumedItems.mockReturnValue(of({ monthsBack: 3, warehouseId: null, items: [] }));
@@ -193,5 +208,62 @@ describe('DashboardPage', () => {
     expect(page.loadError()).toBeNull();
     expect(page.tiles()).toHaveLength(3);
     expect(page.heatmapView()).toBeNull();
+  });
+
+  // ---- the work list -------------------------------------------------------------------------
+
+  const asWork = (page: DashboardPage) =>
+    (page as unknown as { workQueues: () => { label: string; count: number; route: string }[] }).workQueues();
+
+  const someCounts = (overrides: Partial<NavCounts>): NavCounts => ({
+    requisitionsPendingApproval: 0,
+    departmentRequisitionsPending: 0,
+    asnsAnnounced: 0,
+    receiptsAwaitingInspection: 0,
+    pickListsOpen: 0,
+    transfersInTransit: 0,
+    cycleCountsOpen: 0,
+    recallsActive: 0,
+    lowStockScopes: 0,
+    expiringLots: 0,
+    computedAt: '2026-10-10T00:00:00Z',
+    ...overrides,
+  });
+
+  it('polls the queue counts itself rather than depending on the sidebar being mounted', () => {
+    create();
+
+    expect(navBadges.ensurePolling).toHaveBeenCalled();
+  });
+
+  it('lists only the queues that have something in them', () => {
+    counts = someCounts({ pickListsOpen: 3, asnsAnnounced: 1 });
+
+    const rows = asWork(create());
+
+    expect(rows.map((r) => r.route)).toEqual(['/asns', '/pick-lists']);
+    expect(rows.map((r) => r.count)).toEqual([1, 3]);
+  });
+
+  it('hides a queue this user may not open', () => {
+    counts = someCounts({ pickListsOpen: 3, requisitionsPendingApproval: 2 });
+    granted = (code) => code !== 'inventory:requisitions:read';
+
+    expect(asWork(create()).map((r) => r.route)).toEqual(['/pick-lists']);
+  });
+
+  it('shows no work list at all to a user who holds none of the queue permissions', () => {
+    counts = someCounts({ pickListsOpen: 3, cycleCountsOpen: 9 });
+    granted = () => false;
+
+    // The section is wrapped in @if (workQueues().length > 0), so an empty array is the section
+    // disappearing rather than an empty heading.
+    expect(asWork(create())).toEqual([]);
+  });
+
+  it('says nothing about waiting work before the counts have arrived', () => {
+    counts = null;
+
+    expect(asWork(create())).toEqual([]);
   });
 });
