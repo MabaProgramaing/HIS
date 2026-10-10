@@ -14,6 +14,8 @@
 //   node backend/tools/seed-inventory-demo.mjs
 //   API_BASE=http://localhost:5080 ADMIN_USER=admin ADMIN_PASS=admin123 node backend/tools/seed-inventory-demo.mjs
 //
+//   IDEMPOTENCY=off node backend/tools/seed-inventory-demo.mjs    # no Redis on this machine
+//
 // PREREQUISITE: run the API once in Development first, so InventorySeeder has created the items,
 // suppliers, warehouses and units this builds on. The script says so and stops if they are missing,
 // rather than inventing a second catalogue.
@@ -53,6 +55,14 @@ const ROOT = `${API_BASE}/api/v1`;
 /// Never used to decide whether something already exists -- see the note above.
 const MARK = 'DEMO-API';
 
+/// IDEMPOTENCY=off drops the Idempotency-Key header.
+///
+/// The header is handled by IdempotentAttribute, which caches the response in Redis -- so on a
+/// machine with no Redis running, every POST carrying it answers 500 while the same POST without it
+/// succeeds. That is worth an opt-out rather than a puzzle: the key only buys replay safety inside
+/// the API's 24-hour window, and the state file above is what actually makes re-running safe.
+const USE_IDEMPOTENCY = process.env.IDEMPOTENCY !== 'off';
+
 const STATE_FILE = fileURLToPath(new URL('./.seed-inventory-demo.state.json', import.meta.url));
 
 let token = null;
@@ -70,6 +80,18 @@ function saveState() {
   writeFileSync(STATE_FILE, `${JSON.stringify(state, null, 2)}\n`);
 }
 
+/// An SSCC is 18 digits ending in a GS1 mod-10 check digit, and the API checks it rather than taking
+/// the pallet label on trust. Weights run 3,1,3,1... leftwards from the rightmost data digit.
+function sscc(seventeenDigits) {
+  const digits = [...seventeenDigits].map(Number);
+  const sum = digits.reduce((total, digit, index) => {
+    const fromRight = digits.length - 1 - index;
+    return total + digit * (fromRight % 2 === 0 ? 3 : 1);
+  }, 0);
+
+  return seventeenDigits + ((10 - (sum % 10)) % 10);
+}
+
 const iso = (date) => date.toISOString().slice(0, 10);
 const daysFromNow = (n) => {
   const date = new Date();
@@ -83,7 +105,7 @@ async function call(method, path, body, idempotencyKey) {
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(idempotencyKey ? { 'Idempotency-Key': `${MARK}:${idempotencyKey}` } : {}),
+      ...(idempotencyKey && USE_IDEMPOTENCY ? { 'Idempotency-Key': `${MARK}:${idempotencyKey}` } : {}),
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
@@ -485,7 +507,7 @@ async function purchaseOrderAndAsn(look) {
           lines: poLines.slice(0, 2).map((line, i) => ({
             purchaseOrderLineId: line.id,
             announcedQuantity: line.orderedQuantity,
-            sscc: `0037654321000000${i + 1}`,
+            sscc: sscc(`0037654321000000${i + 1}`),
             lotNumber: `LOT-ASN-${i + 1}`,
             expiryDate: daysFromNow(540),
           })),
@@ -565,7 +587,7 @@ async function adjustment(look) {
         'inventory/adjustments',
         {
           warehouseId: look.warehouse('MAIN').id,
-          note: `Count correction after a shelf recount [${MARK}:adj-01]`,
+          note: `Two bottles broken in handling, written off [${MARK}:adj-01]`,
           lines: [
             {
               itemId: look.item('ITM-ALCOHOL').id,
@@ -574,7 +596,8 @@ async function adjustment(look) {
               stockStatus: 'Available',
               beforeQuantity: 12,
               afterQuantity: 10,
-              reasonCode: 'COUNT-VARIANCE',
+              // One of AdjustmentReasonCodes.All -- the API checks it against that list.
+              reasonCode: 'DAMAGE_FOUND',
               valueImpact: -34.5,
               note: 'Two bottles broken in handling.',
             },
@@ -604,7 +627,9 @@ async function rfid(look) {
   const existing = await listRows('RFID tags', 'inventory/rfid/tags?pageSize=100');
 
   for (const tag of tagged) {
-    if (existing.some((row) => row.epc === tag.epc)) {
+    // The API stores an EPC upper-cased, so a case-sensitive comparison here reported every tag as
+    // missing and then got a 409 registering it again.
+    if (existing.some((row) => row.epc?.toUpperCase() === tag.epc.toUpperCase())) {
       console.log(`  = tag ${tag.key} already there`);
       continue;
     }

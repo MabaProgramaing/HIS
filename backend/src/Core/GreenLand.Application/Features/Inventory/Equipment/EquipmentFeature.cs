@@ -63,8 +63,18 @@ internal static class EquipmentProjection
     /// to the catalogue because an asset tag alone does not say what the machine is, and left-joined
     /// to the supplier because plenty of equipment was donated or predates the supplier record.
     /// </summary>
-    internal static IQueryable<EquipmentUnitDto> Project(IApplicationDbContext dbContext, DateOnly today) =>
-        from u in dbContext.EquipmentUnits.AsNoTracking()
+    ///
+    /// <param name="units">
+    /// The units to project, <b>already filtered</b>. Filtering has to happen before the projection
+    /// rather than on the DTO afterwards: Status is stored through a string converter, and asking EF
+    /// to filter a converted enum by reading it back off a record constructor over a left join is
+    /// not something it can translate -- it gives up with "The LINQ expression could not be
+    /// translated" and the endpoint answers 500. It did exactly that for every caller as soon as
+    /// there were rows to return.
+    /// </param>
+    internal static IQueryable<EquipmentUnitDto> Project(
+        IApplicationDbContext dbContext, IQueryable<EquipmentUnit> units, DateOnly today) =>
+        from u in units
         join i in dbContext.Items.AsNoTracking() on u.ItemId equals i.Id
         join s in dbContext.Suppliers.AsNoTracking() on u.SupplierId equals s.Id into suppliers
         from s in suppliers.DefaultIfEmpty()
@@ -118,7 +128,9 @@ public sealed class ListEquipmentUnitsQueryHandler(IApplicationDbContext dbConte
         ListEquipmentUnitsQuery request, CancellationToken cancellationToken)
     {
         var today = DateOnly.FromDateTime(dateTimeProvider.UtcNow.UtcDateTime);
-        var query = EquipmentProjection.Project(dbContext, today);
+
+        // Every filter goes on the entity, before the projection -- see the note on Project.
+        var query = dbContext.EquipmentUnits.AsNoTracking();
 
         if (request.ItemId is { } itemId)
             query = query.Where(u => u.ItemId == itemId);
@@ -153,16 +165,20 @@ public sealed class ListEquipmentUnitsQueryHandler(IApplicationDbContext dbConte
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
             // Upper-cased rather than ILike: that is an Npgsql extension, and a tag typed in
-            // lower case still has to find the machine it is stuck to.
+            // lower case still has to find the machine it is stuck to. The catalogue half is an
+            // EXISTS rather than a join so that this stays a filter on the entity.
             var term = request.Search.Trim().ToUpperInvariant();
             query = query.Where(u =>
                 u.AssetTag.Contains(term)
-                || u.ItemCode.ToUpper().Contains(term)
-                || u.ItemName.ToUpper().Contains(term)
-                || (u.SerialNumber != null && u.SerialNumber.ToUpper().Contains(term)));
+                || (u.SerialNumber != null && u.SerialNumber.ToUpper().Contains(term))
+                || dbContext.Items.Any(i =>
+                    i.Id == u.ItemId
+                    && (i.Code.ToUpper().Contains(term) || i.Name.ToUpper().Contains(term))));
         }
 
-        var units = await query.OrderBy(u => u.AssetTag).ToListAsync(cancellationToken);
+        var units = await EquipmentProjection
+            .Project(dbContext, query.OrderBy(u => u.AssetTag), today)
+            .ToListAsync(cancellationToken);
 
         return Result.Success<IReadOnlyList<EquipmentUnitDto>>(units);
     }
@@ -184,8 +200,9 @@ public sealed class GetEquipmentUnitQueryHandler(IApplicationDbContext dbContext
     {
         var today = DateOnly.FromDateTime(dateTimeProvider.UtcNow.UtcDateTime);
 
-        var unit = await EquipmentProjection.Project(dbContext, today)
-            .FirstOrDefaultAsync(u => u.Id == request.Id, cancellationToken);
+        var unit = await EquipmentProjection
+            .Project(dbContext, dbContext.EquipmentUnits.AsNoTracking().Where(u => u.Id == request.Id), today)
+            .FirstOrDefaultAsync(cancellationToken);
 
         return unit is null
             ? Result.Failure<EquipmentUnitDto>(
@@ -216,8 +233,9 @@ public sealed class GetEquipmentUnitByTagQueryHandler(
         var tag = (request.AssetTag ?? string.Empty).Trim().ToUpperInvariant();
         var today = DateOnly.FromDateTime(dateTimeProvider.UtcNow.UtcDateTime);
 
-        var unit = await EquipmentProjection.Project(dbContext, today)
-            .FirstOrDefaultAsync(u => u.AssetTag == tag, cancellationToken);
+        var unit = await EquipmentProjection
+            .Project(dbContext, dbContext.EquipmentUnits.AsNoTracking().Where(u => u.AssetTag == tag), today)
+            .FirstOrDefaultAsync(cancellationToken);
 
         return unit is null
             ? Result.Failure<EquipmentUnitDto>(
