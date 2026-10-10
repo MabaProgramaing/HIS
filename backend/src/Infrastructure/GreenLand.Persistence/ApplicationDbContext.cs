@@ -132,6 +132,10 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<ItemBarcode> ItemBarcodes => Set<ItemBarcode>();
 
+    public DbSet<EquipmentUnit> EquipmentUnits => Set<EquipmentUnit>();
+
+    public DbSet<EquipmentAssignment> EquipmentAssignments => Set<EquipmentAssignment>();
+
     public DbSet<LabelTemplate> LabelTemplates => Set<LabelTemplate>();
 
     public DbSet<TemperatureReading> TemperatureReadings => Set<TemperatureReading>();

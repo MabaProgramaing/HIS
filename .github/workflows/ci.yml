@@ -1,15 +1,19 @@
-# Build and test on every push, so a commit on any branch carries a green (or red) check instead
-# of only a LOG line from a 30–50 minute local run. Three jobs: the backend against a real Postgres
-# service container (PostgresFixture creates one database per test from a template), the two
-# inventory-facing frontend projects, and the two images the deploy ships, built as deploy.yml
-# builds them and thrown away. `deploy.yml` (push to main) is untouched by this file.
+# Build and test the backend against a real Postgres service container (PostgresFixture creates one
+# database per test from a template), the two inventory-facing frontend projects, and the two images
+# the deploy ships, built as deploy.yml builds them and thrown away. `deploy.yml` (push to main) is
+# untouched by this file.
 #
-# The images job is NOT a per-commit gate any more (HIS-242). One box runs jobs serially: backend +
+# This no longer runs on a push (owner decision, 2026-10-07). It runs after a deploy to main, against
+# the exact commit that shipped, and whenever someone asks for it by hand. Pushing a branch produces
+# no check at all, which is the trade the owner chose: the verdict is now something you request
+# rather than something that arrives.
+#
+# That removal also settles what HIS-242 was working around. One box runs jobs serially: backend +
 # frontend took 33 minutes on run 218 and the images job another ~15, while commits arrived every
 # ~22 minutes (median of 14 pushes that day), so `cancel-in-progress` killed every run before it
-# could finish and the counter reached 218 with no verdict produced at all. A push to a feature
-# branch now runs backend + frontend and stops there; the images build runs on main, on a pull
-# request, and on workflow_dispatch. This is a policy default the owner can overrule.
+# could finish and the counter reached 218 with no verdict produced at all. With no per-push trigger
+# there is nothing left to cancel, so the images job's own gate (below) is the only thing still
+# deciding when it runs.
 #
 # Every job runs on the self-hosted runner (HIS-101, owner R-017). GitHub-hosted minutes are the
 # billing that has been refused since 2026-09-12, so a hosted job is a job that never runs -- it
@@ -19,18 +23,14 @@
 name: CI
 
 on:
-  # Every branch except main. On main the deploy goes first and this workflow follows it (below):
-  # one serial box ran CI ahead of the deploy, so a merge waited about an hour to reach production
-  # (run 213: merged 15:44, deploy started 16:47) behind tests that had already passed on the
-  # branch, and the deploy never needed their verdict anyway.
-  push:
-    branches: ['**', '!main']
-    paths:
-      - 'backend/**'
-      - 'frontend/**'
-      - '.github/workflows/ci.yml'
-  # main is still checked on every push, after the deploy has finished (succeeded or not), against
-  # the exact commit that was deployed.
+  # No `push:` trigger. Removed on the owner's instruction (2026-10-07); it used to be
+  # `branches: ['**', '!main']` filtered to backend/frontend/this-file paths. Restoring it is that
+  # block and nothing else -- no job, condition or output below depends on a push event existing.
+  #
+  # main is still checked after the deploy has finished (succeeded or not), against the exact commit
+  # that was deployed. That ordering was deliberate: one serial box running CI ahead of the deploy
+  # made a merge wait about an hour to reach production (run 213: merged 15:44, deploy started
+  # 16:47) behind tests that had already passed, and the deploy never needed their verdict anyway.
   workflow_run:
     workflows: ['Deploy GreenLand HIS to MabaHosting']
     types: [completed]
@@ -42,7 +42,8 @@ on:
         type: boolean
         default: true
 
-# One run per branch at a time; a newer push cancels the older run's queue.
+# One run per ref at a time. Nothing arrives on a push now, so in practice this only serialises a
+# manual run against the post-deploy one for the same ref.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -56,11 +57,13 @@ jobs:
   # Which halves this run has to check. A push that only touches the frontend used to spend ~25
   # minutes of the one runner on backend tests whose answer could not have changed, and the reverse.
   #
-  #   branch push    everything the branch changes against main (merge base), so each push on a
-  #                  branch keeps checking every half the branch has touched, not just the last diff
   #   main (after    the merge commit against its first parent: exactly what that merge brought in
   #   the deploy)
   #   manual run     both halves, always
+  #
+  # The merge-base arm is now reached only by a manual run, where `touched` short-circuits to true
+  # anyway. It is kept because it is what a restored push trigger would need, and because a manual
+  # run on a branch still reports a sensible base.
   #
   # The CI file itself counts as both halves. `base` is also handed to the frontend job for
   # `nx affected`, so it compares against the same commit.

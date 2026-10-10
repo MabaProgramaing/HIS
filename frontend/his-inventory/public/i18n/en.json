@@ -431,7 +431,8 @@
     "columnOnHand": "On Hand",
     "emptyTitle": "No stock found",
     "emptySubtitle": "Post inventory transactions on the Ledger page to see balances here.",
-    "loadError": "Failed to load stock overview."
+    "loadError": "Failed to load stock overview.",
+    "columnStockCode": "Stock Code"
   },
   "supplierScorecard": {
     "back": "Back to Suppliers",
@@ -628,12 +629,18 @@
       "Ifa": "IFA"
     }
   },
-  "navGroup": {
-    "catalogue": "What we stock",
-    "buying": "Buying & receiving",
-    "stockOperations": "Stock operations",
-    "audits": "Audits & adjustments",
-    "insights": "Insights & settings"
+  "navHub": {
+    "catalogue": "Catalogue",
+    "supplyBase": "Supply base",
+    "procurement": "Procurement",
+    "receiving": "Receiving",
+    "fulfilment": "Fulfilment",
+    "stockMovement": "Stock movement",
+    "stockHealth": "Stock health",
+    "countsAndCorrections": "Counts & corrections",
+    "traceability": "Traceability",
+    "reports": "Reports & analytics",
+    "settings": "Settings"
   },
   "nav": {
     "dashboard": "Dashboard",

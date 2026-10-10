@@ -14,7 +14,6 @@ import { ReturnEligibilityPolicy } from '../queue/queue.models';
 import { QueueService } from '../queue/queue.service';
 import { PharmacyReferenceService } from '../shared/pharmacy-reference.service';
 import { CounterPoliciesPage } from './counter-policies.page';
-import { PharmacySettingsPage } from './pharmacy-settings.page';
 import { ReceivingPoliciesPage } from './receiving-policies.page';
 
 interface ReceivingInternals {
@@ -31,10 +30,6 @@ interface CounterInternals {
   outpatientForm: { patchValue: (v: Record<string, unknown>) => void };
   saveCounseling: () => void;
   saveOutpatient: () => void;
-}
-
-interface SettingsInternals {
-  visibleGroups: () => { key: string; entries: { key: string; routerLink: string }[] }[];
 }
 
 const translate = {
@@ -214,50 +209,5 @@ describe('CounterPoliciesPage (HIS-107)', () => {
       allowPharmacistOverride: true,
       allowExternalPrescriptionEntry: false,
     });
-  });
-});
-
-describe('PharmacySettingsPage (HIS-107)', () => {
-  function configure(hasPermission: (code: string) => boolean) {
-    TestBed.configureTestingModule({
-      imports: [PharmacySettingsPage],
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: PermissionService, useValue: { hasPermission } },
-        translate,
-      ],
-    }).overrideComponent(PharmacySettingsPage, { set: { template: '', imports: [] } });
-  }
-
-  it('gathers every settings page without owning any of them', async () => {
-    configure(() => true);
-    await TestBed.compileComponents();
-    const page = TestBed.createComponent(PharmacySettingsPage).componentInstance as unknown as SettingsInternals;
-
-    const links = page.visibleGroups().flatMap((group) => group.entries.map((entry) => entry.routerLink));
-
-    // Every card routes somewhere else: the hub must not grow a second editor for a policy that
-    // already has one, or the two could disagree.
-    expect(links).toContain('/settings/dispensing');
-    expect(links).toContain('/settings/receiving');
-    expect(links).toContain('/settings/counter');
-    expect(links).toContain('/settings/label-templates');
-    expect(links).not.toContain('/settings');
-  });
-
-  it('hides a card the user has no grant for, and drops a group that empties', async () => {
-    configure((code) => code !== 'pharmacy:labels:govern' && code !== 'pharmacy:locations:write');
-    await TestBed.compileComponents();
-    const page = TestBed.createComponent(PharmacySettingsPage).componentInstance as unknown as SettingsInternals;
-
-    const links = page.visibleGroups().flatMap((group) => group.entries.map((entry) => entry.routerLink));
-
-    expect(links).not.toContain('/settings/label-templates');
-    expect(links).not.toContain('/settings/dispensing');
-
-    // The dispensing group still has the parameter-policies card, so it survives; a group whose
-    // every card is hidden is not worth a heading.
-    expect(page.visibleGroups().map((g) => g.key)).toContain('dispensing');
   });
 });

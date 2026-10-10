@@ -18,6 +18,7 @@ public sealed record QuarantinedStockDto(
     string ItemName,
     string? ItemArabicName,
     Guid WarehouseId,
+    string WarehouseCode,
     string WarehouseName,
     string? WarehouseArabicName,
     Guid? LocationId,
@@ -79,7 +80,7 @@ public sealed class ListQuarantinedStockQueryHandler(IApplicationDbContext dbCon
 
         var warehouses = await dbContext.Warehouses.AsNoTracking()
             .Where(w => warehouseIds.Contains(w.Id))
-            .Select(w => new { w.Id, w.Name, w.ArabicName })
+            .Select(w => new { w.Id, w.Code, w.Name, w.ArabicName })
             .ToDictionaryAsync(w => w.Id, cancellationToken);
 
         var locationIds = balances.Where(b => b.LocationId.HasValue).Select(b => b.LocationId!.Value).Distinct().ToList();
@@ -99,7 +100,8 @@ public sealed class ListQuarantinedStockQueryHandler(IApplicationDbContext dbCon
         var results = balances
             .Select(b => new QuarantinedStockDto(
                 b.ItemId, items[b.ItemId].Code, items[b.ItemId].Name, items[b.ItemId].ArabicName,
-                b.WarehouseId, warehouses[b.WarehouseId].Name, warehouses[b.WarehouseId].ArabicName,
+                b.WarehouseId, warehouses[b.WarehouseId].Code, warehouses[b.WarehouseId].Name,
+                warehouses[b.WarehouseId].ArabicName,
                 b.LocationId, b.LocationId is { } loc ? locationNames.GetValueOrDefault(loc) : null,
                 b.StockLotId,
                 b.StockLotId is { } lot ? lots.GetValueOrDefault(lot)?.LotNumber : null,

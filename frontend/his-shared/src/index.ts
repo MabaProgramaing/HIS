@@ -103,6 +103,8 @@ export * from './lib/ui/printable-document/printable-document.component';
 export * from './lib/ui/attachments/attachments.component';
 export * from './lib/ui/status-badge.util';
 export * from './lib/ui/local-date.util';
+export * from './lib/ui/stock-code.util';
+export * from './lib/ui/stock-code.pipe';
 
 // Accessibility (HIS-130): announcement and focus management, absent from every app until now.
 export * from './lib/a11y/announcer.service';

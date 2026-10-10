@@ -443,6 +443,9 @@ public static class IdentitySeeder
         ("inventory:classification:run", "Run the ABC consumption-value analysis."),
         ("inventory:barcodes:read", "Resolve scanned barcodes and view registered codes."),
         ("inventory:barcodes:write", "Register and retire item barcodes."),
+        ("inventory:equipment:read", "View tracked equipment, its location and its service history."),
+        ("inventory:equipment:write", "Register equipment, correct its details, and change its status."),
+        ("inventory:equipment:transfer", "Move equipment between departments, rooms and custodians."),
         ("inventory:rfid:read", "Resolve EPCs and view registered RFID tags and reads."),
         ("inventory:rfid:write", "Register, bind and retire RFID tags."),
         ("inventory:rfid:ingest", "Submit batches of RFID reads from a reader."),
@@ -924,7 +927,8 @@ public static class IdentitySeeder
              "inventory:disposals:read", "inventory:disposals:write",
              "inventory:returns:read", "inventory:returns:write",
              "inventory:barcodes:read", "inventory:labels:read", "inventory:kanban:signal",
-             "inventory:rfid:read", "inventory:rfid:write"]),
+             "inventory:rfid:read", "inventory:rfid:write",
+             "inventory:equipment:read", "inventory:equipment:transfer"]),
 
         // Raises demand and places orders. Deliberately cannot approve a requisition, award a quotation,
         // approve a contract, or amend/confirm/close a PO -- a buyer who can also approve their own
@@ -966,7 +970,8 @@ public static class IdentitySeeder
              "inventory:inspect:read", "inventory:inspect:write", "inventory:quarantine:release",
              "inventory:supplier-returns:read", "inventory:supplier-returns:write",
              "inventory:coldchain:read", "inventory:coldchain:record", "inventory:coldchain:review",
-             "inventory:recalls:read"]),
+             "inventory:recalls:read",
+             "inventory:equipment:read"]),
 
         // The narrowest role: a ward or theatre clerk who asks central stores for stock and reserves
         // what a scheduled case needs. Read-only elsewhere, and no access to purchasing at all.
@@ -993,7 +998,8 @@ public static class IdentitySeeder
              "inventory:consignment:read", "inventory:consignment:write",
              "inventory:consignment:consume", "inventory:consignment:settle",
              "inventory:returns:read", "inventory:returns:post",
-             "inventory:alert-rules:read", "inventory:alert-rules:manage"]),
+             "inventory:alert-rules:read", "inventory:alert-rules:manage",
+             "inventory:equipment:read", "inventory:equipment:write"]),
 
         // ---- Pharmacy (HIS-058; the first two roles began as HIS-057's alert recipients) ----------
         //

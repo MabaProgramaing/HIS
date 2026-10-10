@@ -2,7 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  ConfirmDialogService,
+  LocalizedNamePipe,
+  PermissionService,
+  StockCodePipe,
+  ToastService,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { MenuItem } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -62,6 +68,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
+    StockCodePipe,
   ],
   template: `
     <his-inventory-page [title]="'nav.replenishment' | translate"
@@ -149,7 +156,10 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
                   </ng-template>
                   <ng-template #body let-row>
                     <tr [class.replenishment__row--breached]="row.isBreached">
-                      <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
+                      <td>
+                        {{ row.warehouseCode | glStockCode: row.itemCode }} —
+                        {{ row.itemName | localizedName: row.itemArabicName }}
+                      </td>
                       <td>{{ row.warehouseName | localizedName: row.warehouseArabicName }}</td>
                       <td>{{ 'replenishment.methodValue.' + row.method | translate }}</td>
                       <td>

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
+import { LocalizedNamePipe, StockCodePipe, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
@@ -32,6 +32,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
+    StockCodePipe,
   ],
   template: `
     <his-inventory-page [title]="'stockValuation.title' | translate"
@@ -112,7 +113,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
             <ng-template #body let-line>
               <tr>
                 <td>
-                  <span class="stock-valuation__code">{{ line.itemCode }}</span>
+                  <span class="stock-valuation__code">{{ line.warehouseCode | glStockCode: line.itemCode }}</span>
                   <span class="stock-valuation__item-name">{{ line.itemName | localizedName: line.itemArabicName }}</span>
                 </td>
                 <td>{{ line.warehouseCode }} — {{ line.warehouseName | localizedName: line.warehouseArabicName }}</td>

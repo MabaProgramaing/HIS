@@ -44,6 +44,7 @@ const DATA: Item360 = {
   balances: [
     {
       warehouseId: 'wh-a',
+      warehouseCode: 'MAIN',
       warehouseName: 'Main',
       locationId: null,
       locationCode: null,
@@ -193,6 +194,19 @@ describe('Item360Page rendering', () => {
     // into the DOM.
     expect(filled.length).toBe(1);
     expect(filled[0].getAttribute('id')).toMatch(/_tabpanel_stock$/);
+  });
+
+  it('composes the stock code from the subject item and each balance row', () => {
+    // The item is the page, so the code cannot come from the row -- the row has no item. This is
+    // the one screen showing every place one item is held at once, which makes it where someone
+    // looks the code up before going to fetch it.
+    const fixture = create({ tab: 'stock' });
+
+    const codes = Array.from(
+      fixture.nativeElement.querySelectorAll('.item-360__code') as NodeListOf<HTMLElement>,
+    ).map((cell) => (cell.textContent ?? '').trim());
+
+    expect(codes).toContain('MAIN-ITEM-1');
   });
 
   it('shows the movement analysis in the History tab', () => {

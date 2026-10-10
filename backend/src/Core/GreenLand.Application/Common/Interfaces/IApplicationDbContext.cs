@@ -115,6 +115,10 @@ public interface IApplicationDbContext
 
     DbSet<ItemBarcode> ItemBarcodes { get; }
 
+    DbSet<EquipmentUnit> EquipmentUnits { get; }
+
+    DbSet<EquipmentAssignment> EquipmentAssignments { get; }
+
     DbSet<LabelTemplate> LabelTemplates { get; }
 
     DbSet<TemperatureReading> TemperatureReadings { get; }

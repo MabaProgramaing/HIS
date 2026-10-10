@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
+import { LocalizedNamePipe, StockCodePipe, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { DatePickerModule } from 'primeng/datepicker';
 import { MessageModule } from 'primeng/message';
@@ -36,6 +36,7 @@ import { SpecReportService } from './spec-report.service';
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
+    StockCodePipe,
   ],
   template: `
     <his-inventory-page [title]="'nav.specReports' | translate"
@@ -97,7 +98,7 @@ import { SpecReportService } from './spec-report.service';
                   <ng-template #body let-row>
                     <tr>
                       <td>
-                        <span class="reports__code">{{ row.itemCode }}</span>
+                        <span class="reports__code">{{ row.warehouseCode | glStockCode: row.itemCode }}</span>
                         <span class="reports__muted">{{ row.itemName | localizedName: row.itemArabicName }}</span>
                       </td>
                       <td>{{ row.warehouseName }}</td>

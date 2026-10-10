@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { LocalizedNamePipe, ToastService, localDateKey } from '@greenland/his-shared';
+import { LocalizedNamePipe, StockCodePipe, ToastService, localDateKey } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -43,6 +43,7 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
+    StockCodePipe,
   ],
   template: `
     <his-inventory-page [title]="'nav.warehouseShortages' | translate"
@@ -119,7 +120,7 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
             <ng-template #body let-line>
               <tr>
                 <td>
-                  <span class="warehouse-shortages__code">{{ line.itemCode }}</span>
+                  <span class="warehouse-shortages__code">{{ line.warehouseCode | glStockCode: line.itemCode }}</span>
                   <span class="warehouse-shortages__item-name">{{ line.itemName | localizedName: line.itemArabicName }}</span>
                 </td>
                 <td>{{ line.warehouseCode }} — {{ line.warehouseName | localizedName: line.warehouseArabicName }}</td>

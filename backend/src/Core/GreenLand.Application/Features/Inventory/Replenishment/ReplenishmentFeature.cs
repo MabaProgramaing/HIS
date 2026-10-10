@@ -17,6 +17,7 @@ public sealed record StockParLevelDto(
     string ItemName,
     string? ItemArabicName,
     Guid WarehouseId,
+    string WarehouseCode,
     string WarehouseName,
     string? WarehouseArabicName,
     Guid? LocationId,
@@ -236,7 +237,7 @@ public sealed class ListStockParLevelsQueryHandler(IApplicationDbContext dbConte
             select new
             {
                 p.Id, p.ItemId, i.Code, i.Name, i.ArabicName,
-                p.WarehouseId, WarehouseName = w.Name, WarehouseArabicName = w.ArabicName,
+                p.WarehouseId, WarehouseCode = w.Code, WarehouseName = w.Name, WarehouseArabicName = w.ArabicName,
                 p.LocationId, p.Method, p.ReorderPoint, p.ParQuantity, p.SafetyStock,
                 p.IsActive, p.Notes, p.LastReviewedAt,
             })
@@ -254,7 +255,7 @@ public sealed class ListStockParLevelsQueryHandler(IApplicationDbContext dbConte
                 var held = onHand.GetValueOrDefault((r.ItemId, r.WarehouseId));
                 return new StockParLevelDto(
                     r.Id, r.ItemId, r.Code, r.Name, r.ArabicName,
-                    r.WarehouseId, r.WarehouseName, r.WarehouseArabicName, r.LocationId,
+                    r.WarehouseId, r.WarehouseCode, r.WarehouseName, r.WarehouseArabicName, r.LocationId,
                     r.Method, r.ReorderPoint, r.ParQuantity, r.SafetyStock, r.IsActive, r.Notes,
                     r.LastReviewedAt, held, held <= r.ReorderPoint, Math.Max(0m, r.ParQuantity - held));
             })

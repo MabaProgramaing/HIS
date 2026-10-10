@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import { LocalizedNamePipe, PermissionService, StockCodePipe, ToastService } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -31,6 +31,7 @@ import { QuarantineService } from './quality.service';
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
+    StockCodePipe,
   ],
   template: `
     <his-inventory-page [title]="'nav.quarantine' | translate"
@@ -64,7 +65,10 @@ import { QuarantineService } from './quality.service';
             </ng-template>
             <ng-template #body let-row>
               <tr>
-                <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
+                <td>
+                  {{ row.warehouseCode | glStockCode: row.itemCode }} —
+                  {{ row.itemName | localizedName: row.itemArabicName }}
+                </td>
                 <td>{{ row.warehouseName | localizedName: row.warehouseArabicName }}</td>
                 <td class="inventory-identifier">{{ row.lotNumber || '—' }}</td>
                 <td>{{ row.expiryDate || '—' }}</td>
@@ -118,7 +122,8 @@ import { QuarantineService } from './quality.service';
             </p-message>
 
             <p class="quarantine__release-target">
-              {{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}
+              {{ row.warehouseCode | glStockCode: row.itemCode }} —
+              {{ row.itemName | localizedName: row.itemArabicName }}
               ({{ 'quality.quarantine.held' | translate }}: {{ row.quantity | number: '1.0-4' }})
             </p>
 
