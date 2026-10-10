@@ -40,6 +40,7 @@ public static class InventorySeeder
         ("PPE", "Personal Protective Equipment", "معدات الوقاية الشخصية"),
         ("LAB", "Laboratory Reagents", "كواشف مخبرية"),
         ("CLEAN", "Cleaning & Disinfection", "التنظيف والتطهير"),
+        ("EQUIP", "Medical Equipment", "معدات طبية"),
     ];
 
     private static readonly (string Name, string ArabicName)[] Tags =
@@ -75,31 +76,80 @@ public static class InventorySeeder
     /// </summary>
     private static readonly (
         string Code, string Name, string ArabicName, string CategoryCode, string UnitCode,
-        decimal MinQty, decimal? UnitsPerCarton, bool Lot, bool Expiry, decimal OpeningBalance, string[] Tags)[] Items =
+        decimal MinQty, decimal? UnitsPerCarton, bool Lot, bool Expiry, decimal OpeningBalance,
+        ItemType Type, string[] Tags)[] Items =
     [
-        ("ITM-PARA500", "Paracetamol 500mg Tablet", "باراسيتامول 500 ملغ قرص", "MED", "EA", 2000m, 1000m, true, true, 5000m, ["Fast Moving"]),
-        ("ITM-AMOX250", "Amoxicillin 250mg Capsule", "أموكسيسيلين 250 ملغ كبسولة", "MED", "EA", 1000m, 500m, true, true, 2400m, ["Fast Moving"]),
-        ("ITM-INSUL", "Insulin Glargine 100IU/mL", "إنسولين جلارجين 100 وحدة/مل", "MED", "VIAL", 50m, 10m, true, true, 120m, ["Cold Chain", "High Value"]),
-        ("ITM-MORPH", "Morphine Sulfate 10mg/mL Ampoule", "مورفين سلفات 10 ملغ/مل أمبولة", "MED", "AMP", 40m, 10m, true, true, 60m, ["Controlled Substance", "High Value"]),
-        ("ITM-ADREN", "Adrenaline 1mg/mL Ampoule", "أدرينالين 1 ملغ/مل أمبولة", "MED", "AMP", 60m, 10m, true, true, 150m, ["Fast Moving"]),
-        ("ITM-NACL09", "Sodium Chloride 0.9% 500mL IV Bag", "كلوريد الصوديوم 0.9% 500 مل كيس وريدي", "MED", "BAG", 300m, 20m, true, true, 800m, ["Fast Moving"]),
-        ("ITM-GLOVE-M", "Nitrile Examination Gloves (Medium)", "قفازات فحص نيتريل (وسط)", "PPE", "BOX", 100m, 10m, false, false, 350m, ["Fast Moving"]),
-        ("ITM-GLOVE-L", "Nitrile Examination Gloves (Large)", "قفازات فحص نيتريل (كبير)", "PPE", "BOX", 100m, 10m, false, false, 90m, ["Fast Moving"]),
-        ("ITM-MASK-N95", "N95 Respirator Mask", "كمامة تنفس N95", "PPE", "BOX", 80m, 20m, false, false, 40m, []),
-        ("ITM-MASK-SURG", "Surgical Face Mask 3-Ply", "كمامة جراحية ثلاثية الطبقات", "PPE", "BOX", 150m, 50m, false, false, 600m, ["Fast Moving"]),
-        ("ITM-GOWN", "Disposable Isolation Gown", "عباءة عزل تستخدم لمرة واحدة", "PPE", "PACK", 60m, 10m, false, false, 45m, []),
-        ("ITM-SYR-5ML", "Disposable Syringe 5mL", "حقنة تستخدم لمرة واحدة 5 مل", "CONS", "BOX", 120m, 100m, false, true, 500m, ["Fast Moving"]),
-        ("ITM-SYR-10ML", "Disposable Syringe 10mL", "حقنة تستخدم لمرة واحدة 10 مل", "CONS", "BOX", 120m, 100m, false, true, 320m, ["Fast Moving"]),
-        ("ITM-IVCANN-20", "IV Cannula 20G", "قنية وريدية 20G", "CONS", "BOX", 80m, 50m, false, true, 200m, []),
-        ("ITM-GAUZE", "Sterile Gauze Swab 10x10cm", "شاش معقم 10×10 سم", "CONS", "PACK", 200m, 25m, false, true, 900m, ["Sterile"]),
-        ("ITM-BANDAGE", "Crepe Bandage 10cm", "ضمادة كريب 10 سم", "CONS", "ROLL", 150m, 12m, false, false, 400m, []),
-        ("ITM-SUTURE-30", "Absorbable Suture 3-0", "خيط جراحي قابل للامتصاص 3-0", "SURG", "BOX", 40m, 36m, true, true, 75m, ["Sterile", "High Value"]),
-        ("ITM-SCALPEL", "Sterile Scalpel Blade No.15", "شفرة مشرط معقمة رقم 15", "SURG", "BOX", 30m, 100m, false, true, 25m, ["Sterile"]),
-        ("ITM-CBC-REA", "CBC Hematology Reagent Kit", "طقم كاشف أمراض الدم CBC", "LAB", "BTL", 15m, 4m, true, true, 30m, ["Cold Chain", "High Value"]),
-        ("ITM-GLUCOSE", "Blood Glucose Test Strips", "شرائط فحص سكر الدم", "LAB", "BOX", 50m, 25m, true, true, 18m, ["Fast Moving"]),
-        ("ITM-CHLORHEX", "Chlorhexidine 2% Solution 500mL", "محلول كلورهيكسيدين 2% 500 مل", "CLEAN", "BTL", 60m, 12m, true, true, 140m, []),
-        ("ITM-ALCOHOL", "Isopropyl Alcohol 70% 1L", "كحول أيزوبروبيل 70% 1 لتر", "CLEAN", "BTL", 40m, 12m, false, true, 12m, []),
+        // ---- Medicines ---------------------------------------------------------------------------
+        // The ones a pharmacy dispenses are typed Drug so that PharmacyDemoSeeder can take its
+        // dispensable products from this catalogue instead of inventing a parallel one. Every code
+        // PharmacyDemoSeeder asks for is here, and a test asserts that stays true.
+        ("ITM-PARA500", "Paracetamol 500mg Tablet", "باراسيتامول 500 ملغ قرص", "MED", "EA", 2000m, 1000m, true, true, 5000m, ItemType.Drug, ["Fast Moving"]),
+        ("ITM-AMOX250", "Amoxicillin 250mg Capsule", "أموكسيسيلين 250 ملغ كبسولة", "MED", "EA", 1000m, 500m, true, true, 2400m, ItemType.Drug, ["Fast Moving"]),
+        ("ITM-INSUL", "Insulin Glargine 100IU/mL", "إنسولين جلارجين 100 وحدة/مل", "MED", "VIAL", 50m, 10m, true, true, 120m, ItemType.Drug, ["Cold Chain", "High Value"]),
+        ("ITM-MORPH", "Morphine Sulfate 10mg/mL Ampoule", "مورفين سلفات 10 ملغ/مل أمبولة", "MED", "AMP", 40m, 10m, true, true, 60m, ItemType.Drug, ["Controlled Substance", "High Value"]),
+        ("ITM-ADREN", "Adrenaline 1mg/mL Ampoule", "أدرينالين 1 ملغ/مل أمبولة", "MED", "AMP", 60m, 10m, true, true, 150m, ItemType.Drug, ["Fast Moving"]),
+        ("ITM-NACL09", "Sodium Chloride 0.9% 500mL IV Bag", "كلوريد الصوديوم 0.9% 500 مل كيس وريدي", "MED", "BAG", 300m, 20m, true, true, 800m, ItemType.Drug, ["Fast Moving"]),
+        ("ITM-VANCO", "Vancomycin 1g Vial", "فانكومايسين 1 غ قارورة", "MED", "VIAL", 40m, 10m, true, true, 90m, ItemType.Drug, ["High Value"]),
+        ("ITM-CEFTRI", "Ceftriaxone 1g Vial", "سيفترياكسون 1 غ قارورة", "MED", "VIAL", 120m, 10m, true, true, 420m, ItemType.Drug, ["Fast Moving"]),
+        ("ITM-METRO", "Metronidazole 500mg/100mL Infusion", "ميترونيدازول 500 ملغ/100 مل وريدي", "MED", "BAG", 100m, 20m, true, true, 260m, ItemType.Drug, []),
+        ("ITM-OMEP", "Omeprazole 40mg Vial", "أوميبرازول 40 ملغ قارورة", "MED", "VIAL", 80m, 10m, true, true, 230m, ItemType.Drug, []),
+        ("ITM-FURO", "Furosemide 20mg/2mL Ampoule", "فوروسيميد 20 ملغ/2 مل أمبولة", "MED", "AMP", 100m, 10m, true, true, 310m, ItemType.Drug, []),
+        ("ITM-HEPARIN", "Heparin 5000IU/mL Vial", "هيبارين 5000 وحدة/مل قارورة", "MED", "VIAL", 40m, 10m, true, true, 75m, ItemType.Drug, ["High Value"]),
+        ("ITM-KCL", "Potassium Chloride 10% 10mL Ampoule", "كلوريد البوتاسيوم 10% 10 مل أمبولة", "MED", "AMP", 60m, 10m, true, true, 140m, ItemType.Drug, ["High Value"]),
+        ("ITM-FENT", "Fentanyl 100mcg/2mL Ampoule", "فنتانيل 100 ميكروغرام/2 مل أمبولة", "MED", "AMP", 30m, 5m, true, true, 48m, ItemType.Drug, ["Controlled Substance", "High Value"]),
+        ("ITM-DIAZ", "Diazepam 10mg/2mL Ampoule", "ديازيبام 10 ملغ/2 مل أمبولة", "MED", "AMP", 30m, 5m, true, true, 55m, ItemType.Drug, ["Controlled Substance"]),
+        ("ITM-DEXTR5", "Dextrose 5% 500mL IV Bag", "دكستروز 5% 500 مل كيس وريدي", "MED", "BAG", 250m, 20m, true, true, 640m, ItemType.Drug, ["Fast Moving"]),
+        ("ITM-SALBUT", "Salbutamol 5mg/mL Nebuliser Solution", "سالبوتامول 5 ملغ/مل محلول استنشاق", "MED", "BTL", 60m, 12m, true, true, 185m, ItemType.Drug, []),
+
+        // ---- Consumables and PPE -----------------------------------------------------------------
+        ("ITM-GLOVE-M", "Nitrile Examination Gloves (Medium)", "قفازات فحص نيتريل (وسط)", "PPE", "BOX", 100m, 10m, false, false, 350m, ItemType.Consumable, ["Fast Moving"]),
+        ("ITM-GLOVE-L", "Nitrile Examination Gloves (Large)", "قفازات فحص نيتريل (كبير)", "PPE", "BOX", 100m, 10m, false, false, 90m, ItemType.Consumable, ["Fast Moving"]),
+        ("ITM-MASK-N95", "N95 Respirator Mask", "كمامة تنفس N95", "PPE", "BOX", 80m, 20m, false, false, 40m, ItemType.Consumable, []),
+        ("ITM-MASK-SURG", "Surgical Face Mask 3-Ply", "كمامة جراحية ثلاثية الطبقات", "PPE", "BOX", 150m, 50m, false, false, 600m, ItemType.Consumable, ["Fast Moving"]),
+        ("ITM-GOWN", "Disposable Isolation Gown", "عباءة عزل تستخدم لمرة واحدة", "PPE", "PACK", 60m, 10m, false, false, 45m, ItemType.Consumable, []),
+        ("ITM-SYR-5ML", "Disposable Syringe 5mL", "حقنة تستخدم لمرة واحدة 5 مل", "CONS", "BOX", 120m, 100m, false, true, 500m, ItemType.Consumable, ["Fast Moving"]),
+        ("ITM-SYR-10ML", "Disposable Syringe 10mL", "حقنة تستخدم لمرة واحدة 10 مل", "CONS", "BOX", 120m, 100m, false, true, 320m, ItemType.Consumable, ["Fast Moving"]),
+        ("ITM-IVCANN-20", "IV Cannula 20G", "قنية وريدية 20G", "CONS", "BOX", 80m, 50m, false, true, 200m, ItemType.Consumable, []),
+        ("ITM-INFSET", "IV Infusion Set", "طقم إعطاء وريدي", "CONS", "BOX", 100m, 50m, false, true, 340m, ItemType.Consumable, ["Fast Moving"]),
+        ("ITM-ECG-ELEC", "ECG Electrodes (Adult)", "أقطاب تخطيط القلب (بالغين)", "CONS", "PACK", 90m, 30m, false, true, 215m, ItemType.Consumable, []),
+        ("ITM-CATH-FOL", "Foley Catheter 16Fr", "قسطرة فولي 16", "CONS", "BOX", 50m, 10m, false, true, 130m, ItemType.Consumable, ["Sterile"]),
+        ("ITM-GAUZE", "Sterile Gauze Swab 10x10cm", "شاش معقم 10×10 سم", "CONS", "PACK", 200m, 25m, false, true, 900m, ItemType.Consumable, ["Sterile"]),
+        ("ITM-BANDAGE", "Crepe Bandage 10cm", "ضمادة كريب 10 سم", "CONS", "ROLL", 150m, 12m, false, false, 400m, ItemType.Consumable, []),
+        ("ITM-SUTURE-30", "Absorbable Suture 3-0", "خيط جراحي قابل للامتصاص 3-0", "SURG", "BOX", 40m, 36m, true, true, 75m, ItemType.Consumable, ["Sterile", "High Value"]),
+        ("ITM-SCALPEL", "Sterile Scalpel Blade No.15", "شفرة مشرط معقمة رقم 15", "SURG", "BOX", 30m, 100m, false, true, 25m, ItemType.Consumable, ["Sterile"]),
+
+        // An implant is serial- and UDI-bearing by nature: it is the one consumable whose individual
+        // identity has to survive into the patient's record.
+        ("ITM-ORTHO-PLATE", "Titanium Bone Plate 6-Hole", "صفيحة عظمية تيتانيوم 6 فتحات", "SURG", "EA", 12m, 1m, true, true, 28m, ItemType.Implant, ["Sterile", "High Value"]),
+
+        // ---- Laboratory --------------------------------------------------------------------------
+        ("ITM-CBC-REA", "CBC Hematology Reagent Kit", "طقم كاشف أمراض الدم CBC", "LAB", "BTL", 15m, 4m, true, true, 30m, ItemType.Reagent, ["Cold Chain", "High Value"]),
+        ("ITM-GLUCOSE", "Blood Glucose Test Strips", "شرائط فحص سكر الدم", "LAB", "BOX", 50m, 25m, true, true, 18m, ItemType.Reagent, ["Fast Moving"]),
+
+        // ---- Cleaning ----------------------------------------------------------------------------
+        ("ITM-CHLORHEX", "Chlorhexidine 2% Solution 500mL", "محلول كلورهيكسيدين 2% 500 مل", "CLEAN", "BTL", 60m, 12m, true, true, 140m, ItemType.Consumable, []),
+        ("ITM-ALCOHOL", "Isopropyl Alcohol 70% 1L", "كحول أيزوبروبيل 70% 1 لتر", "CLEAN", "BTL", 40m, 12m, false, true, 12m, ItemType.Consumable, []),
+
+        // ---- Equipment ---------------------------------------------------------------------------
+        // Typed DeviceAsset, which is what the equipment register accepts: RegisterEquipmentUnit
+        // refuses an item that is not a DeviceAsset or a SparePart, so these are the catalogue rows
+        // the individually-tracked machines in SeedEquipmentAsync hang off. Not lot or expiry
+        // tracked -- a wheelchair has a serial number and a warranty, not a batch and a shelf life.
+        ("ITM-INFPUMP", "Volumetric Infusion Pump", "مضخة تسريب حجمية", "EQUIP", "EA", 4m, 1m, false, false, 14m, ItemType.DeviceAsset, ["High Value"]),
+        ("ITM-WHEELCH", "Wheelchair (Standard, Folding)", "كرسي متحرك (قياسي، قابل للطي)", "EQUIP", "EA", 6m, 1m, false, false, 22m, ItemType.DeviceAsset, []),
+        ("ITM-NUSTEP", "Recumbent Cross Trainer", "جهاز تمارين أفقي", "EQUIP", "EA", 1m, 1m, false, false, 4m, ItemType.DeviceAsset, ["High Value"]),
+        ("ITM-CENTRI", "Benchtop Laboratory Centrifuge", "جهاز نبذ مركزي مخبري", "EQUIP", "EA", 1m, 1m, false, false, 3m, ItemType.DeviceAsset, ["High Value"]),
+        ("ITM-DEFIB", "Defibrillator with Monitor", "جهاز إنعاش قلبي مع شاشة", "EQUIP", "EA", 2m, 1m, false, false, 6m, ItemType.DeviceAsset, ["High Value"]),
+        ("ITM-PUMP-BATT", "Infusion Pump Battery Pack", "حزمة بطارية مضخة التسريب", "EQUIP", "EA", 8m, 1m, false, false, 26m, ItemType.SparePart, []),
     ];
+
+    /// <summary>
+    /// Every item code this catalogue defines. Inventory owns the item master, so another seeder
+    /// that needs a stock row asks for one of these rather than creating its own -- which is what
+    /// <see cref="PharmacyDemoSeeder"/> does for the products it dispenses, and what a test holds
+    /// it to.
+    /// </summary>
+    public static readonly IReadOnlySet<string> ItemCodes = Items.Select(row => row.Code).ToHashSet();
 
     public static async Task SeedAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken = default)
     {
@@ -142,6 +192,138 @@ public static class InventorySeeder
         await SeedClassificationsAsync(dbContext, itemsByCode, cancellationToken);
         await SeedBarcodesAndLabelsAsync(dbContext, itemsByCode, cancellationToken);
         await SeedColdChainAsync(dbContext, warehousesByCode, cancellationToken);
+        await SeedEquipmentAsync(dbContext, itemsByCode, cancellationToken);
+    }
+
+    /// <summary>
+    /// (asset tag, item code, serial, supplier code, status, commissioned days ago, warranty in days).
+    /// </summary>
+    private static readonly (
+        string AssetTag, string ItemCode, string Serial, string SupplierCode,
+        EquipmentStatus Status, int CommissionedDaysAgo, int WarrantyInDays, string? Notes)[] Equipment =
+    [
+        // Six identical pumps, six asset tags, six serials -- the whole reason equipment is
+        // identified rather than counted. Two of them are off the floor, which is what makes the
+        // status filter worth having on screen.
+        ("EQ-00001", "ITM-INFPUMP", "NS-IP-44120", "SUP-GULF", EquipmentStatus.InService, 420, 310, null),
+        ("EQ-00002", "ITM-INFPUMP", "NS-IP-44121", "SUP-GULF", EquipmentStatus.InService, 420, 310, null),
+        ("EQ-00003", "ITM-INFPUMP", "NS-IP-44122", "SUP-GULF", EquipmentStatus.InMaintenance, 420, 310, "Flow accuracy check overdue."),
+        ("EQ-00004", "ITM-INFPUMP", "NS-IP-44123", "SUP-GULF", EquipmentStatus.AwaitingRepair, 415, -40, "Door latch broken; out of warranty."),
+        ("EQ-00005", "ITM-INFPUMP", "NS-IP-39007", "SUP-GULF", EquipmentStatus.Retired, 2200, -800, "Replaced by the 2025 fleet."),
+
+        ("EQ-00006", "ITM-WHEELCH", "WC-7781", "SUP-SAFECARE", EquipmentStatus.InService, 900, -170, null),
+        ("EQ-00007", "ITM-WHEELCH", "WC-7782", "SUP-SAFECARE", EquipmentStatus.InService, 900, -170, null),
+        // Equipment genuinely goes missing, and Lost is deliberately not a closed state: the
+        // question is still open, unlike a scrapped machine.
+        ("EQ-00008", "ITM-WHEELCH", "WC-7783", "SUP-SAFECARE", EquipmentStatus.Lost, 900, -170, "Not found at the last two counts."),
+
+        // Warranty inside the 90-day lookahead, so the expiry sweep and its badge open with
+        // something real on them rather than an empty list.
+        ("EQ-00009", "ITM-NUSTEP", "NST-2210-A", "SUP-GULF", EquipmentStatus.InService, 240, 55, null),
+        ("EQ-00010", "ITM-CENTRI", "CF-5512", "SUP-LABTEC", EquipmentStatus.InService, 160, 70, "Calibration certificate on file."),
+        ("EQ-00011", "ITM-DEFIB", "DF-9001", "SUP-GULF", EquipmentStatus.InService, 300, 430, null),
+        ("EQ-00012", "ITM-DEFIB", "DF-9002", "SUP-GULF", EquipmentStatus.InService, 300, 430, null),
+
+        // A spare part is tracked the same way once it carries a serial worth following.
+        ("EQ-00013", "ITM-PUMP-BATT", "BP-1140", "SUP-GULF", EquipmentStatus.InService, 90, 640, null),
+    ];
+
+    /// <summary>
+    /// The equipment register: individually identified machines hanging off the DeviceAsset and
+    /// SparePart rows in the catalogue, each with the supplier that sold it and a warranty date, in
+    /// a spread of statuses so the list, the status filter and the warranty sweep all open with
+    /// something on them.
+    ///
+    /// <para>
+    /// Placement is deliberately partial. A unit's department, room and facility are plain Guids
+    /// pointing at HR's <c>OrgUnit</c> and the EMR's <c>Room</c>, and nothing seeds either of those
+    /// -- so rather than invent a second definition of another module's master data (the mistake
+    /// every seeder here is written to avoid), custody is recorded against a real user account and
+    /// the department, room and facility are left unanswered. Assigning them is a one-click action
+    /// on screen once a hospital has an org tree.
+    /// </para>
+    ///
+    /// <para>
+    /// Idempotent on the asset tag, which is globally unique -- the tag is what is physically stuck
+    /// to the machine, so it is the right natural key to re-run against.
+    /// </para>
+    /// </summary>
+    private static async Task SeedEquipmentAsync(
+        ApplicationDbContext dbContext,
+        Dictionary<string, Guid> itemsByCode,
+        CancellationToken ct)
+    {
+        var suppliersByCode = await dbContext.Suppliers.AsNoTracking()
+            .ToDictionaryAsync(s => s.Code, s => s.Id, ct);
+
+        var existingTags = await dbContext.EquipmentUnits.AsNoTracking()
+            .Select(u => u.AssetTag)
+            .ToListAsync(ct);
+
+        // Whoever holds the kit on the demo data. One account is enough: the point being shown is
+        // that a machine has a custodian at all, not that several people do. A real account keeps
+        // the custodian's name renderable on screen; where identity seeding has not run -- a test
+        // fixture that calls this seeder on its own -- a synthesised id still produces the custody
+        // history, the same fallback the distribution and quality blocks above take.
+        var custodianUserId = await dbContext.AppUsers.AsNoTracking()
+            .OrderBy(u => u.Id)
+            .Select(u => (Guid?)u.Id)
+            .FirstOrDefaultAsync(ct) ?? Guid.CreateVersion7();
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var now = DateTimeOffset.UtcNow;
+        var added = new List<EquipmentUnit>();
+
+        foreach (var row in Equipment)
+        {
+            if (existingTags.Contains(row.AssetTag) || !itemsByCode.TryGetValue(row.ItemCode, out var itemId))
+                continue;
+
+            suppliersByCode.TryGetValue(row.SupplierCode, out var supplierId);
+
+            var unit = EquipmentUnit.Create(
+                itemId,
+                row.AssetTag,
+                row.Serial,
+                warrantyExpiresOn: today.AddDays(row.WarrantyInDays),
+                commissionedOn: today.AddDays(-row.CommissionedDaysAgo),
+                supplierId: supplierId == Guid.Empty ? null : supplierId,
+                notes: row.Notes);
+
+            // Create starts every unit in service, so anything else is a move the register has to
+            // record -- and retiring one stamps its decommission date through the same method the
+            // application uses, rather than the seeder writing the date itself.
+            if (row.Status != EquipmentStatus.InService)
+                unit.ChangeStatus(row.Status, today.AddDays(-7));
+
+            dbContext.EquipmentUnits.Add(unit);
+            added.Add(unit);
+        }
+
+        if (added.Count == 0)
+            return;
+
+        await dbContext.SaveChangesAsync(ct);
+
+        foreach (var unit in added)
+        {
+            // Only what is actually on the floor is in somebody's hands. A machine awaiting repair,
+            // retired or lost has no current custodian, and an assignment row saying otherwise
+            // would be the record disagreeing with the shelf.
+            if (!unit.IsAvailableForUse)
+                continue;
+
+            unit.PlaceAt(null, null, null, custodianUserId);
+
+            dbContext.EquipmentAssignments.Add(EquipmentAssignment.Open(
+                unit.Id,
+                custodianUserId,
+                now.AddDays(-30),
+                custodianUserId: custodianUserId,
+                reason: "Opening custody record for the demonstration fleet."));
+        }
+
+        await dbContext.SaveChangesAsync(ct);
     }
 
     /// <summary>
@@ -1685,7 +1867,9 @@ public static class InventorySeeder
                 lotTrackingRequired: row.Lot,
                 expiryTrackingRequired: row.Expiry,
                 minQuantity: row.MinQty,
-                unitsPerCarton: row.UnitsPerCarton);
+                unitsPerCarton: row.UnitsPerCarton,
+                serialTrackingRequired: row.Type is ItemType.DeviceAsset or ItemType.Implant,
+                type: row.Type);
 
             foreach (var tagName in row.Tags)
                 item.AddTag(tagsByName[tagName]);
