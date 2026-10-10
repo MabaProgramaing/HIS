@@ -6,6 +6,7 @@ import {
   HeatmapCell,
   HeatmapComponent,
   PermissionService,
+  ChartSeries,
   SimpleChartComponent,
   SimpleChartDatum,
   SkeletonComponent,
@@ -36,15 +37,13 @@ import { HeatmapView, TILE_PRESENTATION, orderTiles, toAppRoute, toHeatmapView }
  * computed text colour if a variable is missing, so a chart never renders colourless and this file
  * never names a colour of its own (HIS-070: every colour comes from tokens.scss).
  */
-function readChartColors(): { primary: string; success: string; inbound: string; outbound: string } {
+function readChartColors(): { series1: string; series2: string } {
   const styles = getComputedStyle(document.documentElement);
   const read = (name: string) => styles.getPropertyValue(name).trim() || styles.color;
 
   return {
-    primary: read('--gl-color-primary'),
-    success: read('--gl-color-success-fg'),
-    inbound: read('--gl-color-info-fg'),
-    outbound: read('--gl-color-warning-fg'),
+    series1: read('--gl-chart-series-1'),
+    series2: read('--gl-chart-series-2'),
   };
 }
 
@@ -243,7 +242,8 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
                   [data]="topConsumedItemsData()"
                   [label]="'dashboard.charts.quantityIssued' | translate"
                   [ariaLabel]="'dashboard.charts.topConsumedItemsAriaLabel' | translate: { months: topConsumedItemsMonths() }"
-                  [color]="chartColors().primary"
+                  [color]="chartColors().series1"
+                  [showValueLabels]="true"
                 />
               </div>
             } @else if (!topConsumedItemsLoading()) {
@@ -269,7 +269,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
                   [data]="consumptionTrendData()"
                   [label]="'dashboard.charts.quantityIssued' | translate"
                   [ariaLabel]="'dashboard.charts.consumptionTrendAriaLabel' | translate: { months: consumptionTrendMonths() }"
-                  [color]="chartColors().success"
+                  [color]="chartColors().series1"
                 />
               </div>
             } @else if (!consumptionTrendLoading()) {
@@ -287,33 +287,15 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
             @if (stockMovementMonths(); as months) {
               <p class="dashboard__chart-caption">{{ 'dashboard.charts.stockMovementCaption' | translate: { months } }}</p>
             }
-            <div class="dashboard__chart-slot dashboard__chart-slot--split">
-            @if (!stockMovementLoading() && stockMovementInboundData().length > 0) {
-              <div class="dashboard__chart-split">
-                <div>
-                  <p class="dashboard__chart-subcaption">{{ 'dashboard.charts.inbound' | translate }}</p>
-                  <div class="dashboard__chart-canvas-wrap dashboard__chart-canvas-wrap--split">
-                    <gl-simple-chart
-                      type="bar"
-                      [data]="stockMovementInboundData()"
-                      [label]="'dashboard.charts.inboundQuantity' | translate"
-                      [ariaLabel]="'dashboard.charts.inboundAriaLabel' | translate"
-                      [color]="chartColors().inbound"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <p class="dashboard__chart-subcaption">{{ 'dashboard.charts.outbound' | translate }}</p>
-                  <div class="dashboard__chart-canvas-wrap dashboard__chart-canvas-wrap--split">
-                    <gl-simple-chart
-                      type="bar"
-                      [data]="stockMovementOutboundData()"
-                      [label]="'dashboard.charts.outboundQuantity' | translate"
-                      [ariaLabel]="'dashboard.charts.outboundAriaLabel' | translate"
-                      [color]="chartColors().outbound"
-                    />
-                  </div>
-                </div>
+            <div class="dashboard__chart-slot">
+            @if (!stockMovementLoading() && stockMovementSeries().length > 0) {
+              <div class="dashboard__chart-canvas-wrap">
+                <gl-simple-chart
+                  type="bar"
+                  [categories]="stockMovementWarehouses()"
+                  [series]="stockMovementSeries()"
+                  [ariaLabel]="'dashboard.charts.stockMovementAriaLabel' | translate: { months: stockMovementMonths() }"
+                />
               </div>
             } @else if (!stockMovementLoading()) {
               <div class="inventory-empty inventory-empty--compact">
@@ -433,19 +415,36 @@ export class DashboardPage {
     })),
   );
 
-  protected readonly stockMovementInboundData = computed<SimpleChartDatum[]>(() =>
-    (this.stockMovement()?.warehouses ?? []).map((warehouse) => ({
-      label: warehouse.warehouseCode,
-      value: warehouse.totalInboundQuantity,
-    })),
+  protected readonly stockMovementWarehouses = computed<string[]>(() =>
+    (this.stockMovement()?.warehouses ?? []).map((warehouse) => warehouse.warehouseCode),
   );
 
-  protected readonly stockMovementOutboundData = computed<SimpleChartDatum[]>(() =>
-    (this.stockMovement()?.warehouses ?? []).map((warehouse) => ({
-      label: warehouse.warehouseCode,
-      value: warehouse.totalOutboundQuantity,
-    })),
-  );
+  /**
+   * Inbound and outbound on one plot, which is the only arrangement that answers the question a
+   * reader actually brings to it -- is this store taking in more than it is giving out. It used to
+   * be two separate single-series charts side by side, so comparing the pair for one warehouse
+   * meant eyeballing across two different y-scales.
+   */
+  protected readonly stockMovementSeries = computed<ChartSeries[]>(() => {
+    const warehouses = this.stockMovement()?.warehouses ?? [];
+
+    if (warehouses.length === 0) {
+      return [];
+    }
+
+    return [
+      {
+        label: this.translate.instant('dashboard.charts.inbound'),
+        color: this.chartColors().series1,
+        data: warehouses.map((warehouse) => warehouse.totalInboundQuantity),
+      },
+      {
+        label: this.translate.instant('dashboard.charts.outbound'),
+        color: this.chartColors().series2,
+        data: warehouses.map((warehouse) => warehouse.totalOutboundQuantity),
+      },
+    ];
+  });
 
   protected readonly username = signal<string | null>(this.authService.currentUser()?.username ?? null);
 

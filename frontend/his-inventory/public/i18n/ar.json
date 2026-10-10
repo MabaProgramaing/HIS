@@ -930,13 +930,10 @@
       "stockMovementByWarehouse": "حركة المخزون حسب المستودع",
       "stockMovementCaption": "إجمالي الكمية الواردة والصادرة لكل مستودع خلال آخر {{months}} شهراً.",
       "inbound": "وارد",
-      "inboundQuantity": "الكمية الواردة",
-      "inboundAriaLabel": "حركة المخزون الواردة لكل مستودع",
       "outbound": "صادر",
-      "outboundQuantity": "الكمية الصادرة",
-      "outboundAriaLabel": "حركة المخزون الصادرة لكل مستودع",
       "noStockMovementYet": "لا توجد حركة مخزون بعد",
-      "noStockMovementDetail": "لم تُرحَّل أي حركات واردة أو صادرة خلال آخر {{months}} شهراً."
+      "noStockMovementDetail": "لم تُرحَّل أي حركات واردة أو صادرة خلال آخر {{months}} شهراً.",
+      "stockMovementAriaLabel": "الكميات الواردة مقابل الصادرة لكل مخزن خلال آخر {{months}} أشهر"
     },
     "triage": {
       "allClear": "لا شيء يحتاج انتباهك الآن.",

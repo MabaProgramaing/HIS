@@ -930,13 +930,10 @@
       "stockMovementByWarehouse": "Stock Movement by Warehouse",
       "stockMovementCaption": "Total inbound and outbound quantity per warehouse, last {{months}} months.",
       "inbound": "Inbound",
-      "inboundQuantity": "Inbound Quantity",
-      "inboundAriaLabel": "Inbound stock movement per warehouse",
       "outbound": "Outbound",
-      "outboundQuantity": "Outbound Quantity",
-      "outboundAriaLabel": "Outbound stock movement per warehouse",
       "noStockMovementYet": "No stock movement yet",
-      "noStockMovementDetail": "No inbound or outbound transactions were posted in the last {{months}} months."
+      "noStockMovementDetail": "No inbound or outbound transactions were posted in the last {{months}} months.",
+      "stockMovementAriaLabel": "Inbound against outbound quantity per warehouse over the last {{months}} months"
     },
     "triage": {
       "allClear": "Nothing needs attention right now.",

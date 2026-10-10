@@ -35,6 +35,25 @@
   --gl-color-info: #0369a1;
   --gl-color-info-light: #f0f9ff;
 
+  // ---- Chart series --------------------------------------------------------------------------
+  //
+  // Categorical slots: they carry *identity*, which is why they are not the semantic tokens above.
+  // The charts used to plot their second measure in --gl-color-success-fg and --gl-color-warning-fg,
+  // which says "good" and "careful" about an inbound and an outbound quantity that mean neither.
+  // Status colours stay reserved for status.
+  //
+  // Assigned in fixed order and never cycled: slot 1 for every single-series chart, slot 2 only
+  // when a second measure shares the plot. Both values pass all six palette checks against the
+  // light surface (#ffffff) and the dark one (#101a2b) -- adjacent CVD ΔE 21.9 under protanopia,
+  // 31.2 for normal vision -- which is why they are the same in both themes: each already sits
+  // inside its mode's lightness band and clears 3:1 on both surfaces.
+  //
+  // A third series needs a third slot, and that slot has to be run through
+  // scripts/validate_palette.js with the other two before it is used. Blue and green together, in
+  // particular, failed the normal-vision floor every way I stepped them.
+  --gl-chart-series-1: #0072b2;
+  --gl-chart-series-2: #d55e00;
+
   --gl-color-bg: #ffffff;
   --gl-color-canvas: #eef2f7;
   --gl-color-surface: #f7f9fc;
