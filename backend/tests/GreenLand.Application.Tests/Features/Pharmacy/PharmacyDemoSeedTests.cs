@@ -193,6 +193,38 @@ public class PharmacyDemoSeedTests : IDisposable
     }
 
     [Fact]
+    public async Task WhenIntakeLeftTheConceptUnresolved_ASecondRunStillQueuesNothing()
+    {
+        await ReferenceDataAsync();
+
+        await PharmacyDemoSeeder.SeedAsync(Db, "Development", CancellationToken.None);
+        Db.ChangeTracker.Clear();
+
+        // What happens in the running application but not here: saving the medication order makes
+        // PharmacyOrderIntake pick it up, and intake has only a free-text medicine name to go on,
+        // so it leaves MedicationConceptId null. The seeder keyed its guard on that field, so the
+        // guard matched nothing however often it ran and every Development boot added another order
+        // per demo patient -- 8 of them, on a seeder whose own doc comment promises re-running adds
+        // nothing. Only the queue grew, which is why it went unnoticed.
+        foreach (var order in await Db.PharmacyOrders.ToListAsync())
+            Db.Entry(order).Property(nameof(order.MedicationConceptId)).CurrentValue = null;
+
+        await Db.SaveChangesAsync();
+        Db.ChangeTracker.Clear();
+
+        var ordersBefore = await Db.MedicationOrders.CountAsync();
+        var queuedBefore = await Db.PharmacyOrders.CountAsync();
+
+        Assert.True(ordersBefore > 0, "the first pass should have queued something to re-check");
+
+        await PharmacyDemoSeeder.SeedAsync(Db, "Development", CancellationToken.None);
+        Db.ChangeTracker.Clear();
+
+        Assert.Equal(ordersBefore, await Db.MedicationOrders.CountAsync());
+        Assert.Equal(queuedBefore, await Db.PharmacyOrders.CountAsync());
+    }
+
+    [Fact]
     public async Task ItLeavesAnExistingRowAlone_RatherThanOverwritingIt()
     {
         await ReferenceDataAsync();
@@ -252,7 +284,7 @@ public class PharmacyDemoSeedTests : IDisposable
         Db.ChangeTracker.Clear();
     }
 
-    private async Task<(int Locations, int Products, int Lots, int Lists, int Kits, int Orders, int Register, int Recalls, int Patients)> CountsAsync() =>
+    private async Task<(int Locations, int Products, int Lots, int Lists, int Kits, int Orders, int Register, int Recalls, int Patients, int MedicationOrders)> CountsAsync() =>
     (
         await Db.PharmacyLocations.CountAsync(),
         await Db.MedicationProducts.CountAsync(),
@@ -262,7 +294,9 @@ public class PharmacyDemoSeedTests : IDisposable
         await Db.PharmacyOrders.CountAsync(),
         await Db.ControlledDrugRegisterEntries.CountAsync(),
         await Db.ProductRecalls.CountAsync(),
-        await Db.Patients.CountAsync()
+        await Db.Patients.CountAsync(),
+        // The queue was the one thing that grew on every run; counting it here keeps it honest.
+        await Db.MedicationOrders.CountAsync()
     );
 
     public void Dispose() => _fixture.Dispose();

@@ -525,10 +525,19 @@ public static class PharmacyDemoSeeder
             var product = products[i % products.Count];
             var display = product.Concept.GenericNameEn;
 
-            var alreadyQueued = await db.PharmacyOrders.AnyAsync(
-                o => o.PatientId == patient.Id && o.MedicationConceptId == product.Concept.Id, ct);
+            // Guarded on the MedicationOrder this seeder writes itself, not on the PharmacyOrder.
+            //
+            // The PharmacyOrder is usually not this seeder's work at all: saving the medication
+            // order below makes PharmacyOrderIntake pick it up, and intake leaves
+            // MedicationConceptId null because it has only a free-text medicine name to go on. So
+            // a guard looking for (patient, concept) matched nothing however many times it had run,
+            // and every Development boot added another order per demo patient -- the doubling this
+            // seeder's own doc comment promises not to do. Patients and encounters were unaffected,
+            // which is why it looked fine.
+            var alreadyOrdered = await db.MedicationOrders.AnyAsync(
+                o => o.PatientId == patient.Id && o.MedicationName == display, ct);
 
-            if (alreadyQueued)
+            if (alreadyOrdered)
                 continue;
 
             // The medicine's own dose and route, not one dose for everything: "Fentanyl 500 mg
