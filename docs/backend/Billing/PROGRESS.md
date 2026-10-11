@@ -6587,3 +6587,19 @@ cost / GRNI reversal.
 - Verified: `dotnet build` clean; Application Billing tests 871/871 (after the rollout) and 13/13 profitability and
   dashboard tests; API tests 116/116. The profitability tests cover the per-dimension cut, the untagged pool, grant
   masking, date range exclusion and inverted-range rejection.
+- **Landed cost in foreign currency (spec §44-45)**: a landed-cost charge can be billed in a currency. `Amount` stays the
+  base-currency figure the allocation spreads and posts; `CurrencyCode`, `DocumentAmount`, `ExchangeRate`,
+  `ExchangeRateDate` and `ExchangeRateSource` record what was billed and at what rate. Conversion uses the same
+  `DocumentCurrencies` resolution as purchase invoices (typed rate, else latest selling rate on the allocation date).
+  Migration `AddLandedCostChargeCurrency` adds the columns and backfills `DocumentAmount` for existing charges.
+  A third-party invoice links to a charge only when both are in the same currency **and** at the same rate: the accrual
+  is credited at the charge's rate, so an invoice at another rate would leave a residual with no booked home. That is a
+  deliberate refusal, not a gap in the match -- the fix for a real rate difference is a decision on FX on accrual
+  clearance, which is not made here. **Not done:** the landed-cost page has no currency/rate inputs yet (API only).
+- **Open issue found while generating the migration:** the EF model has changes to `SalesReturns` /
+  `SalesReturnLines` (renamed/dropped columns, indexes, foreign keys) that have no migration in the committed
+  history. This migration was therefore written by hand, containing only the landed-cost columns, rather than from
+  `migrations add`. Those SalesReturn changes still need their own reviewed migration before the next deploy.
+- Verified: build clean; Application Billing 878/878 (incl. 2 new landed-cost tests and 5 profitability tests);
+  API 116/116. Migration SQL checked with `dotnet ef migrations script` between the last migration and this one --
+  it contains only the five `LandedCostCharges` changes and the backfill.
