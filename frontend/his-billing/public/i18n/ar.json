@@ -189,7 +189,8 @@
     "profitCenters": "مراكز الربح",
     "dataScopes": "نطاقات البيانات",
     "integrations": "التكاملات",
-    "webhooks": "خطافات الويب"
+    "webhooks": "خطافات الويب",
+    "profitability": "الربحية"
   },
   "bankAccounts": {
     "title": "الحسابات البنكية والنقدية",

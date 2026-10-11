@@ -6608,3 +6608,8 @@ cost / GRNI reversal.
   Equity balances are since inception, so their links run from the earliest fiscal year's start; Cash Flow lines are
   period activity, so their links run from the selected fiscal year's start, matching the Income Statement. Verified by
   building `his-billing` (only pre-existing warning: `delivery-note-list.page.ts`); not browser-tested.
+- **Profitability page (spec §76)**: `/profitability` in the Financial Statements group. Pick a dimension (Branch,
+  Department, Project, Cost Center, Profit Center, Business Unit, Sales Channel) and a date range; the page shows each
+  value's revenue, cost of sales, gross profit, margin %, other expenses and net profit, with totals. Restricted figures
+  show as "Restricted" and are withheld from the totals too. Guarded by `billing:profitability:read`. Verified by
+  building `his-billing`; not browser-tested.

@@ -113,6 +113,7 @@ export class BillingNavComponent {
         { label: t('nav.incomeStatement'), icon: 'pi-chart-line', routerLink: '/income-statement' },
         { label: t('nav.cashFlowStatement'), icon: 'pi-wallet', routerLink: '/cash-flow-statement' },
         { label: t('nav.changesInEquity'), icon: 'pi-chart-line', routerLink: '/statement-of-changes-in-equity' },
+        { label: t('nav.profitability'), icon: 'pi-percentage', routerLink: '/profitability' },
       ],
     },
     {

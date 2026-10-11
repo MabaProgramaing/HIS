@@ -189,7 +189,8 @@
     "profitCenters": "Profit Centers",
     "dataScopes": "Data Scopes",
     "integrations": "Integrations",
-    "webhooks": "Webhooks"
+    "webhooks": "Webhooks",
+    "profitability": "Profitability"
   },
   "bankAccounts": {
     "title": "Bank & Cash Accounts",
