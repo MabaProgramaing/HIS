@@ -5,6 +5,7 @@ using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Billing.Credit;
 using GreenLand.Application.Features.Billing.Numbering;
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.CreateSalesInvoice;
+using GreenLand.Application.Features.Billing.Rounding;
 using GreenLand.Domain.Entities.Billing;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
@@ -146,13 +147,14 @@ public sealed class ConvertQuotationToSalesOrderCommandHandler(IUnitOfWork unitO
             return Result.Failure<Guid>(Error.Validation("Quotation.NotAccepted", $"Only an Accepted quotation can become a sales order (this one is {quotation.Status})."));
 
         var sourceLines = quotation.Lines.OrderBy(l => l.LineNumber).ToList();
+        var rounding = await RoundingRulesLoader.LoadAsync(dbContext, cancellationToken);
 
         var drafted = await SalesOrderDrafting.DraftAsync(
             dbContext,
             new SalesDocumentHeader(quotation.CustomerId, request.OrderDate, quotation.ContractId, quotation.SalespersonId,
                 quotation.DiscountRuleSetId, quotation.HeaderDiscountType, quotation.HeaderDiscountValue),
             request.WarehouseId, request.RequestedDeliveryDate, quotation.Description, quotation.Id,
-            sourceLines.Select(l => SalesDocuments.CarryOver(l, l.RevenueAccountId, l.Quantity)).ToList(),
+            sourceLines.Select(l => SalesDocuments.CarryOver(l, l.RevenueAccountId, l.Quantity, rounding.Line)).ToList(),
             cancellationToken, quotation.CompanyId, quotation.CurrencyCode, useCustomerCurrency: false);
 
         if (drafted.IsFailure)

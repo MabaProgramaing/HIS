@@ -475,6 +475,15 @@ public class PricedSalesLineCarryOverTests
     }
 
     [Fact]
+    public void DiscountValueFor_RoundsThePartByTheConfiguredLineRule()
+    {
+        var line = OrderLine(new InvoiceLineDraft(Guid.NewGuid(), null, 6m, 20m) { DiscountType = InvoiceDiscountType.FixedAmount, DiscountValue = 10m });
+
+        Assert.Equal(3.3333m, line.DiscountValueFor(2m));
+        Assert.Equal(3.33m, line.DiscountValueFor(2m, new RoundingRule(2, RoundingMethod.TowardZero)));
+    }
+
+    [Fact]
     public void DiscountValueFor_APercentageCarriesAsItIs()
     {
         var line = OrderLine(new InvoiceLineDraft(Guid.NewGuid(), null, 10m, 20m) { DiscountType = InvoiceDiscountType.Percentage, DiscountValue = 15m });

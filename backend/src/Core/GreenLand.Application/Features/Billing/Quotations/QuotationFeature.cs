@@ -6,6 +6,7 @@ using GreenLand.Application.Features.Billing.Discounts;
 using GreenLand.Application.Features.Billing.Numbering;
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.CreateSalesInvoice;
 using GreenLand.Application.Features.Billing.SalesOrders;
+using GreenLand.Application.Features.Billing.Rounding;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -190,8 +191,9 @@ public sealed class ReviseQuotationCommandHandler(IUnitOfWork unitOfWork, IAppli
         if (current is null)
             return Result.Failure<Guid>(Error.NotFound("Quotation.NotFound", $"Quotation '{request.Id}' was not found."));
 
+        var rounding = await RoundingRulesLoader.LoadAsync(dbContext, cancellationToken);
         var lines = request.Lines
-            ?? current.Lines.OrderBy(l => l.LineNumber).Select(l => SalesDocuments.CarryOver(l, l.RevenueAccountId, l.Quantity)).ToList();
+            ?? current.Lines.OrderBy(l => l.LineNumber).Select(l => SalesDocuments.CarryOver(l, l.RevenueAccountId, l.Quantity, rounding.Line)).ToList();
 
         var header = request.Lines is null
             ? new SalesDocumentHeader(current.CustomerId, request.QuotationDate, current.ContractId, current.SalespersonId,

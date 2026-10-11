@@ -121,13 +121,14 @@ public sealed class LandedCostAllocation : AuditableEntity
         bool isTaxRecoverable = true,
         Guid? expenseAccountId = null,
         DocumentCurrency? currency = null,
-        decimal? documentAmount = null)
+        decimal? documentAmount = null,
+        RoundingRule? taxRounding = null)
     {
         EnsureDraft();
 
         var charge = LandedCostCharge.Create(
             Id, _charges.Count + 1, chargeType, treatment, allocationBasis, payee, amount, supplierId, reference,
-            taxCodeId, taxRate, isTaxRecoverable, expenseAccountId, currency, documentAmount);
+            taxCodeId, taxRate, isTaxRecoverable, expenseAccountId, currency, documentAmount, taxRounding);
 
         _charges.Add(charge);
         return charge;
@@ -142,7 +143,7 @@ public sealed class LandedCostAllocation : AuditableEntity
     /// </summary>
     /// <exception cref="InvalidOperationException">When a charge's basis has nothing to divide by: a line
     /// is missing the measure, or every line's measure is zero.</exception>
-    public IReadOnlyList<LandedCostShare> ComputeShares()
+    public IReadOnlyList<LandedCostShare> ComputeShares(RoundingRule? rounding = null)
     {
         var lines = _receiptLines.ToList();
         var shares = new List<LandedCostShare>();
@@ -160,7 +161,7 @@ public sealed class LandedCostAllocation : AuditableEntity
                     $"Charge {charge.LineNumber} is allocated by {charge.AllocationBasis}, which every received line must state.");
             }
 
-            var amounts = Allocate(charge.CostAmount, measures.Select(m => m!.Value).ToArray(), charge);
+            var amounts = Allocate(charge.CostAmount, measures.Select(m => m!.Value).ToArray(), charge, rounding);
 
             shares.AddRange(lines.Select((l, i) => new LandedCostShare(charge.Id, l.Id, amounts[i])));
         }
@@ -169,9 +170,9 @@ public sealed class LandedCostAllocation : AuditableEntity
     }
 
     /// <summary>What each receipt line is allocated in total, across every inventory-cost charge.</summary>
-    public IReadOnlyDictionary<Guid, decimal> AllocatedByLine()
+    public IReadOnlyDictionary<Guid, decimal> AllocatedByLine(RoundingRule? rounding = null)
     {
-        var shares = ComputeShares();
+        var shares = ComputeShares(rounding);
 
         return _receiptLines.ToDictionary(
             l => l.Id,
@@ -183,7 +184,7 @@ public sealed class LandedCostAllocation : AuditableEntity
     /// into stock still on hand -- a fact about the stock, which only the caller can see -- and the rest is
     /// recorded as having gone to consumption.
     /// </summary>
-    public void Post(Guid journalEntryId, DateTimeOffset postedAt, IReadOnlyDictionary<Guid, decimal> capitalizedByLine)
+    public void Post(Guid journalEntryId, DateTimeOffset postedAt, IReadOnlyDictionary<Guid, decimal> capitalizedByLine, RoundingRule? shareRounding = null)
     {
         EnsureDraft();
 
@@ -193,7 +194,7 @@ public sealed class LandedCostAllocation : AuditableEntity
         if (_charges.Count == 0)
             throw new InvalidOperationException("A landed cost needs at least one charge to post.");
 
-        var allocated = AllocatedByLine();
+        var allocated = AllocatedByLine(shareRounding);
 
         foreach (var line in _receiptLines)
             line.RecordPosting(allocated[line.Id], capitalizedByLine.GetValueOrDefault(line.Id));
@@ -276,7 +277,9 @@ public sealed class LandedCostAllocation : AuditableEntity
             throw new InvalidOperationException($"A landed cost can only change while it is a Draft; this one is {Status}.");
     }
 
-    private static decimal[] Allocate(decimal amount, decimal[] measures, LandedCostCharge charge)
+    private static decimal Round(decimal value, RoundingRule? rule) => rule is null ? Math.Round(value, 4) : rule.Round(value);
+
+    private static decimal[] Allocate(decimal amount, decimal[] measures, LandedCostCharge charge, RoundingRule? rounding)
     {
         var total = measures.Sum();
 
@@ -286,7 +289,7 @@ public sealed class LandedCostAllocation : AuditableEntity
                 $"Charge {charge.LineNumber} is allocated by {charge.AllocationBasis}, but the received lines' {charge.AllocationBasis.ToString().ToLowerInvariant()} adds up to zero.");
         }
 
-        var shares = measures.Select(m => Math.Round(amount * m / total, 4)).ToArray();
+        var shares = measures.Select(m => Round(amount * m / total, rounding)).ToArray();
         var largest = Array.IndexOf(measures, measures.Max());
         shares[largest] += amount - shares.Sum();
         return shares;

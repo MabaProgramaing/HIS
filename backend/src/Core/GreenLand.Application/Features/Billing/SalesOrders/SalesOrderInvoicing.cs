@@ -2,6 +2,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.CreateSalesInvoice;
+using GreenLand.Application.Features.Billing.Rounding;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -134,6 +135,9 @@ internal static class SalesOrderInvoicing
         if (order.Status is not (SalesOrderStatus.Confirmed or SalesOrderStatus.Reserved or SalesOrderStatus.PartiallyDelivered or SalesOrderStatus.Delivered))
             return Result.Failure<Guid>(Error.Validation("SalesOrder.NotInvoiceable", $"A sales order in {order.Status} status cannot be invoiced."));
 
+        // A part carried over is rounded by the configured rules, the same as the pricing that produced the order's own lines.
+        var rounding = await RoundingRulesLoader.LoadAsync(dbContext, cancellationToken);
+
         var command = new CreateSalesInvoiceCommand(
             order.CustomerId,
             fiscalPeriodId,
@@ -142,11 +146,11 @@ internal static class SalesOrderInvoicing
             RevenueAccountId: null,
             TaxAccountId: null,
             description,
-            carried.Select(c => SalesDocuments.CarryOver(c.Line, c.Line.RevenueAccountId, c.Quantity)).ToList(),
+            carried.Select(c => SalesDocuments.CarryOver(c.Line, c.Line.RevenueAccountId, c.Quantity, rounding.Line)).ToList(),
             order.ContractId,
             order.DiscountRuleSetId,
             order.HeaderDiscountType,
-            SalesDocuments.HeaderDiscountValueFor(order, carried.Select(c => ((PricedSalesLine)c.Line, c.Quantity))),
+            SalesDocuments.HeaderDiscountValueFor(order, carried.Select(c => ((PricedSalesLine)c.Line, c.Quantity)), rounding.Invoice),
             CurrencyCode: order.CurrencyCode,
             CompanyId: order.CompanyId);
 
