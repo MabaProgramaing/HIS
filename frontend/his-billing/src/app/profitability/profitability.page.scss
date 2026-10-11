@@ -1,0 +1,83 @@
+@use '../shared/billing-page' as page;
+
+.prof-page {
+  @include page.shell;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.prof-page__header {
+  @include page.page-header;
+}
+
+.prof-page__subtitle {
+  @include page.page-subtitle;
+}
+
+.prof-page__empty {
+  @include page.empty-state;
+}
+
+.prof-page__row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--gl-space-3);
+
+  @media (max-width: 700px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.prof-page__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+  color: var(--gl-color-text);
+
+  p-select {
+    width: 100%;
+  }
+}
+
+.prof-page__error {
+  color: var(--gl-color-danger);
+  margin: 0;
+}
+
+.prof-page__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--gl-font-size-sm);
+
+  th,
+  td {
+    padding: var(--gl-space-2);
+    border-bottom: 1px solid var(--gl-color-border);
+    text-align: left;
+  }
+}
+
+.prof-page__code {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--gl-color-text-muted);
+}
+
+.prof-page__amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.prof-page__totals-row {
+  font-weight: 600;
+
+  td {
+    border-top: 2px solid var(--gl-color-border);
+    border-bottom: none;
+  }
+}

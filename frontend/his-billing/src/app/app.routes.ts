@@ -58,6 +58,12 @@ export const appRoutes: Route[] = [
       { path: 'rounding-rules', loadComponent: () => import('./rounding/rounding-policy.page').then((m) => m.RoundingPolicyPage) },
       { path: 'data-scopes', loadComponent: () => import('./data-scopes/data-scope.page').then((m) => m.DataScopePage) },
       { path: 'account-activity', loadComponent: () => import('./account-activity/account-activity.page').then((m) => m.AccountActivityPage) },
+      {
+        path: 'profitability',
+        canActivate: [permissionGuard],
+        data: { permission: 'billing:profitability:read' },
+        loadComponent: () => import('./profitability/profitability.page').then((m) => m.ProfitabilityPage),
+      },
       { path: 'recurring-journals', loadComponent: () => import('./recurring-journals/recurring-journal.page').then((m) => m.RecurringJournalPage) },
       { path: 'recurring-invoices', loadComponent: () => import('./recurring-invoices/recurring-invoice.page').then((m) => m.RecurringInvoicePage) },
       { path: 'intercompany', loadComponent: () => import('./intercompany/intercompany.page').then((m) => m.IntercompanyPage) },
