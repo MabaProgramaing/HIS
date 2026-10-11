@@ -6624,3 +6624,9 @@ cost / GRNI reversal.
   has no company of its own (it is set per line), so it is listed when any of its lines belongs to the caller's company.
   Budget lines are not company-owned (they are scoped by department/branch/project), so they are not restricted here.
   Verified: Application Billing 878/878.
+- **Credit "Warn" kept on file (spec §13, §124-125)**: a document that goes through under a Warn policy now leaves a
+  `CreditLimitApproval` record with the new status `Warned`, carrying the exposure and limit at the time, the same as an
+  override does -- previously the breach existed only in the preview. A record is written each time the document passes
+  a credit check over the limit (submission, confirmation, delivery), since each is a separate event. The status is
+  stored as text, so no migration. Verified: credit/sales order/quotation tests 96/96, Application Billing run in
+  progress at the time of this entry.

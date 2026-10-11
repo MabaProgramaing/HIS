@@ -32,6 +32,10 @@ public enum CreditLimitApprovalStatus
     /// <summary>No approval was asked for: a user with the override permission let the document through.
     /// Recorded as a row of its own so every breach that got past the limit is on file with who allowed it.</summary>
     Overridden = 4,
+
+    /// <summary>The customer's policy is Warn and the document went through over the limit. Recorded so a Warn breach
+    /// is on file the same way an override is, instead of living only in the preview a user saw once.</summary>
+    Warned = 5,
 }
 
 /// <summary>
@@ -125,6 +129,17 @@ public sealed class CreditLimitApproval : AuditableEntity
     {
         var approval = Build(documentType, documentId, documentNumber, customerId, documentAmount, exposureAtRequest,
             creditLimitAtRequest, userId, at, CreditLimitApprovalStatus.Overridden);
+        approval.DecidedAt = at;
+        return approval;
+    }
+
+    /// <summary>A record that a document went through over the limit under a Warn policy -- nobody had to allow it.</summary>
+    public static CreditLimitApproval Warned(
+        CreditDocumentType documentType, Guid documentId, string documentNumber, Guid customerId, decimal documentAmount,
+        decimal exposureAtRequest, decimal creditLimitAtRequest, Guid? userId, DateTimeOffset at)
+    {
+        var approval = Build(documentType, documentId, documentNumber, customerId, documentAmount, exposureAtRequest,
+            creditLimitAtRequest, userId, at, CreditLimitApprovalStatus.Warned);
         approval.DecidedAt = at;
         return approval;
     }
