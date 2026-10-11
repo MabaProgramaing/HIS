@@ -290,9 +290,13 @@ public sealed class GenerateDueRecurringJournalsCommandHandler(RecurringJournalG
 
 // ---- Queries -------------------------------------------------------------------------------------
 
-public sealed record ListRecurringJournalsQuery : IQuery<Result<IReadOnlyList<RecurringJournalTemplateDto>>>, IRequirePermission
+/// <summary>CompanyId is forced to the caller's own assigned data scope where a restriction applies (spec §60). A template
+/// is listed when any of its lines is tagged with that company, since the company is set per line, not per template.</summary>
+public sealed record ListRecurringJournalsQuery : IQuery<Result<IReadOnlyList<RecurringJournalTemplateDto>>>, IRequirePermission, ICompanyScopedQuery
 {
     public string PermissionCode => "billing:recurring-journals:read";
+
+    public Guid? CompanyId { get; set; }
 }
 
 public sealed class ListRecurringJournalsQueryHandler(IApplicationDbContext dbContext)
@@ -302,8 +306,12 @@ public sealed class ListRecurringJournalsQueryHandler(IApplicationDbContext dbCo
 
     public async Task<Result<IReadOnlyList<RecurringJournalTemplateDto>>> Handle(ListRecurringJournalsQuery request, CancellationToken cancellationToken)
     {
-        var templates = await dbContext.RecurringJournalTemplates.AsNoTracking().Include(t => t.Lines)
-            .OrderBy(t => t.Code).ToListAsync(cancellationToken);
+        var query = dbContext.RecurringJournalTemplates.AsNoTracking().Include(t => t.Lines).AsQueryable();
+
+        if (request.CompanyId is { } companyId)
+            query = query.Where(t => t.Lines.Any(l => l.CompanyId == companyId));
+
+        var templates = await query.OrderBy(t => t.Code).ToListAsync(cancellationToken);
 
         var accountIds = templates.SelectMany(t => t.Lines).Select(l => l.AccountId).Distinct().ToList();
         var accounts = await dbContext.Accounts.AsNoTracking().Where(a => accountIds.Contains(a.Id))
