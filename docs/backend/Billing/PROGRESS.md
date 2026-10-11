@@ -6603,3 +6603,8 @@ cost / GRNI reversal.
 - Verified: build clean; Application Billing 878/878 (incl. 2 new landed-cost tests and 5 profitability tests);
   API 116/116. Migration SQL checked with `dotnet ef migrations script` between the last migration and this one --
   it contains only the five `LandedCostCharges` changes and the backfill.
+- **Drill-down on Balance Sheet, Cash Flow and Changes in Equity (spec §75)**: every account row now links to
+  `/account-activity`, the same drill-down Trial Balance and Income Statement already had. Balance Sheet and Changes in
+  Equity balances are since inception, so their links run from the earliest fiscal year's start; Cash Flow lines are
+  period activity, so their links run from the selected fiscal year's start, matching the Income Statement. Verified by
+  building `his-billing` (only pre-existing warning: `delivery-note-list.page.ts`); not browser-tested.

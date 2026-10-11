@@ -10,6 +10,14 @@
   }
 }
 
+.bs-page__account-row {
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gl-color-surface);
+  }
+}
+
 .bs-page__header {
   @include page.page-header;
 }

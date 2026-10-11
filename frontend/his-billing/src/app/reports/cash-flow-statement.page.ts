@@ -1,6 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { AppShellLayoutComponent } from '@greenland/his-shared';
 import { CardModule } from 'primeng/card';
 import { SelectModule } from 'primeng/select';
@@ -15,7 +16,7 @@ import { CashFlowStatementService } from './cash-flow-statement.service';
 @Component({
   selector: 'his-billing-cash-flow-statement-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, CardModule, SelectModule, TagModule],
+  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, RouterLink, CardModule, SelectModule, TagModule],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -69,7 +70,7 @@ import { CashFlowStatementService } from './cash-flow-statement.service';
                 <table class="cf-page__table">
                   <tbody>
                     @for (line of cashFlowStatement()!.operatingActivities; track line.accountId) {
-                      <tr>
+                      <tr class="cf-page__account-row" routerLink="/account-activity" [queryParams]="activityParams(line.accountId)">
                         <td class="cf-page__code">{{ line.accountCode }}</td>
                         <td>{{ line.accountName }}</td>
                         <td class="cf-page__amount">{{ line.amount | number: '1.2-2' }}</td>
@@ -89,7 +90,7 @@ import { CashFlowStatementService } from './cash-flow-statement.service';
                 <table class="cf-page__table">
                   <tbody>
                     @for (line of cashFlowStatement()!.investingActivities; track line.accountId) {
-                      <tr>
+                      <tr class="cf-page__account-row" routerLink="/account-activity" [queryParams]="activityParams(line.accountId)">
                         <td class="cf-page__code">{{ line.accountCode }}</td>
                         <td>{{ line.accountName }}</td>
                         <td class="cf-page__amount">{{ line.amount | number: '1.2-2' }}</td>
@@ -109,7 +110,7 @@ import { CashFlowStatementService } from './cash-flow-statement.service';
                 <table class="cf-page__table">
                   <tbody>
                     @for (line of cashFlowStatement()!.financingActivities; track line.accountId) {
-                      <tr>
+                      <tr class="cf-page__account-row" routerLink="/account-activity" [queryParams]="activityParams(line.accountId)">
                         <td class="cf-page__code">{{ line.accountCode }}</td>
                         <td>{{ line.accountName }}</td>
                         <td class="cf-page__amount">{{ line.amount | number: '1.2-2' }}</td>
@@ -128,7 +129,7 @@ import { CashFlowStatementService } from './cash-flow-statement.service';
                 <table class="cf-page__table">
                   <tbody>
                     @for (line of cashFlowStatement()!.uncategorizedActivities; track line.accountId) {
-                      <tr>
+                      <tr class="cf-page__account-row" routerLink="/account-activity" [queryParams]="activityParams(line.accountId)">
                         <td class="cf-page__code">{{ line.accountCode }}</td>
                         <td>{{ line.accountName }}</td>
                         <td class="cf-page__amount">{{ line.amount | number: '1.2-2' }}</td>
@@ -168,6 +169,20 @@ export class CashFlowStatementPage {
   protected readonly selectedFiscalYearId = signal<string | null>(null);
   protected readonly selectedFiscalPeriodId = signal<string | null>(null);
   protected readonly companyId = signal<string | null>(null);
+
+  /** Cash movements are the period's own activity, so the account-activity drill-down runs from the selected fiscal
+   * year's start through the selected period's end (spec §75), the same scope the income statement uses. */
+  protected activityParams(accountId: string): Record<string, string> {
+    const from = this.fiscalYears().find((y) => y.id === this.selectedFiscalYearId())?.startDate ?? '';
+    const to = this.fiscalPeriods().find((p) => p.id === this.selectedFiscalPeriodId())?.endDate ?? '';
+    const params: Record<string, string> = { accountId, from, to };
+
+    if (this.companyId()) {
+      params['companyId'] = this.companyId()!;
+    }
+
+    return params;
+  }
   protected readonly companies = signal<Company[]>([]);
   protected readonly cashFlowStatement = signal<CashFlowStatement | null>(null);
   protected readonly loading = signal(false);
