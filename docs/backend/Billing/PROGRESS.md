@@ -6641,3 +6641,20 @@ cost / GRNI reversal.
   figure, which are not money. Not checked: every division in domain arithmetic is rounded (that needs a code review,
   not a scan), and the Angular pages add amounts as JavaScript numbers, so totals computed in the browser are binary
   floating point (the profitability page's totals row is one) -- display only, the ledger figures come from the API.
+
+### 2026-10-12 (SalesReturn migration history repaired)
+
+- Resolves the "open issue" noted under the 2026-10-11 landed-cost entry. The drift was not a missing migration: two
+  migrations on this branch both created `SalesReturns` / `SalesReturnLines` in different shapes --
+  `20260927152929_AddSalesControlsReturnsRecurringInvoices` (delivery-note based, matching the domain model) and
+  `20260930111324_AddSalesReturnsDeliveryVoidCogsQuotationApproval` (invoice based, from a parallel branch). Applied in
+  order, the second `CREATE TABLE` would have failed on any database built from the full history, and the model
+  snapshot had been left in the invoice-based shape.
+- Neither migration had reached `main`, so nothing deployed had applied them. The fix edits history instead of adding a
+  corrective migration (which would have had to rename `TaxAmount` to `CreditAmount` and an invoice-line id to a
+  delivery-note-line id, nonsense over real rows): the later migration now only adds `DeliveryNotes.VoidedAt`, and the
+  model snapshot was regenerated to the delivery-note-based shape. Migration ids are unchanged.
+- Verified: the full migration script (`dotnet ef migrations script`) creates each SalesReturn table exactly once, with
+  the columns the model has; solution builds; sales return/delivery/order tests 25/25; API tests 116/116.
+  **Caveat:** if either migration was ever applied to a database outside `main` (a developer or staging database), that
+  database's `SalesReturns` shape is whichever ran first and needs to be dropped and re-migrated, not patched.
