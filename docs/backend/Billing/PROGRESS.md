@@ -6629,3 +6629,15 @@ cost / GRNI reversal.
   override does -- previously the breach existed only in the preview. A record is written each time the document passes
   a credit check over the limit (submission, confirmation, delivery), since each is a separate event. The status is
   stored as text, so no migration. Verified: credit/sales order/quotation tests 96/96, full Application Billing 878/878.
+
+### 2026-10-12 (money precision check, spec §92-93)
+
+- Checked rather than presumed: no `float` or `double` type, cast or `Math.Pow`/`Math.Sqrt` in the Billing domain or
+  application code (the only matches are the words "float" and "double-entry" in comments). Of the 563 `decimal`
+  properties in the EF model, 560 have an explicit column precision; the three unbounded `numeric` columns are
+  pharmacy/EMR dose fields (`DoseValue`, `DoseConversionFactor`, `PrecipitationFactorPerUnit`), not billing money.
+  Every billing money column holds at least 4 decimals (`numeric(18,4)`, rates `numeric(18,8)`, tax rates
+  `numeric(9,4)`); the only billing columns below 4 decimals are commission percentages (`numeric(5,2)`) and an FTE
+  figure, which are not money. Not checked: every division in domain arithmetic is rounded (that needs a code review,
+  not a scan), and the Angular pages add amounts as JavaScript numbers, so totals computed in the browser are binary
+  floating point (the profitability page's totals row is one) -- display only, the ledger figures come from the API.
