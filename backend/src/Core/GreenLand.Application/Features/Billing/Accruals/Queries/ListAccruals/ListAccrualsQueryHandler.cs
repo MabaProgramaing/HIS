@@ -17,6 +17,9 @@ public sealed class ListAccrualsQueryHandler(IApplicationDbContext dbContext)
         if (request.Status is not null && Enum.TryParse<AccrualStatus>(request.Status, out var status))
             query = query.Where(a => a.Status == status);
 
+        if (request.CompanyId is { } companyId)
+            query = query.Where(a => a.CompanyId == companyId);
+
         var accruals = await query.OrderByDescending(a => a.EntryDate).ThenByDescending(a => a.Number).ToListAsync(cancellationToken);
 
         var accountIds = accruals.SelectMany(a => new[] { a.AccrualAccountId, a.RecognitionAccountId }).Distinct().ToList();
