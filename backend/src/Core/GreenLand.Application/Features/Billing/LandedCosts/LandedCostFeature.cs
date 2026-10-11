@@ -489,10 +489,14 @@ public sealed class GetLandedCostAllocationQueryHandler(IApplicationDbContext db
     }
 }
 
+/// <summary>CompanyId is forced to the caller's own assigned data scope where a restriction applies (spec §60),
+/// regardless of what is asked for here.</summary>
 public sealed record ListLandedCostAllocationsQuery(LandedCostAllocationStatus? Status = null, Guid? GoodsReceiptId = null)
-    : IQuery<Result<IReadOnlyList<LandedCostAllocationSummaryDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<LandedCostAllocationSummaryDto>>>, IRequirePermission, ICompanyScopedQuery
 {
     public string PermissionCode => "billing:landed-costs:read";
+
+    public Guid? CompanyId { get; set; }
 }
 
 public sealed class ListLandedCostAllocationsQueryHandler(IApplicationDbContext dbContext)
@@ -511,6 +515,9 @@ public sealed class ListLandedCostAllocationsQueryHandler(IApplicationDbContext 
 
         if (request.GoodsReceiptId is { } receiptId)
             query = query.Where(a => a.ReceiptLines.Any(l => l.GoodsReceiptId == receiptId));
+
+        if (request.CompanyId is { } companyId)
+            query = query.Where(a => a.CompanyId == companyId);
 
         var allocations = await query
             .OrderByDescending(a => a.AllocationDate).ThenByDescending(a => a.Number)

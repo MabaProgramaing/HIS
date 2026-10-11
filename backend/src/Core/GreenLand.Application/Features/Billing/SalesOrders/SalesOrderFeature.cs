@@ -491,10 +491,14 @@ internal static class SalesOrderMutation
 
 // ---- Queries -------------------------------------------------------------------------------------
 
+/// <summary>CompanyId is forced to the caller's own assigned data scope where a restriction applies (spec §60),
+/// regardless of what is asked for here.</summary>
 public sealed record ListSalesOrdersQuery(Guid? CustomerId = null, SalesOrderStatus? Status = null)
-    : IQuery<Result<IReadOnlyList<SalesOrderDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<SalesOrderDto>>>, IRequirePermission, ICompanyScopedQuery
 {
     public string PermissionCode => "billing:sales-orders:read";
+
+    public Guid? CompanyId { get; set; }
 }
 
 public sealed class ListSalesOrdersQueryHandler(IApplicationDbContext dbContext)
@@ -506,6 +510,9 @@ public sealed class ListSalesOrdersQueryHandler(IApplicationDbContext dbContext)
 
         if (request.CustomerId is { } customerId)
             query = query.Where(o => o.CustomerId == customerId);
+
+        if (request.CompanyId is { } companyId)
+            query = query.Where(o => o.CompanyId == companyId);
 
         if (request.Status is { } status)
             query = query.Where(o => o.Status == status);

@@ -286,10 +286,14 @@ public sealed class ChangeQuotationStatusCommandHandler(IUnitOfWork unitOfWork, 
 
 // ---- Queries -------------------------------------------------------------------------------------
 
+/// <summary>CompanyId is forced to the caller's own assigned data scope where a restriction applies (spec §60),
+/// regardless of what is asked for here.</summary>
 public sealed record ListQuotationsQuery(Guid? CustomerId = null, QuotationStatus? Status = null)
-    : IQuery<Result<IReadOnlyList<QuotationDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<QuotationDto>>>, IRequirePermission, ICompanyScopedQuery
 {
     public string PermissionCode => "billing:quotations:read";
+
+    public Guid? CompanyId { get; set; }
 }
 
 public sealed class ListQuotationsQueryHandler(IApplicationDbContext dbContext)
@@ -301,6 +305,9 @@ public sealed class ListQuotationsQueryHandler(IApplicationDbContext dbContext)
 
         if (request.CustomerId is { } customerId)
             query = query.Where(q => q.CustomerId == customerId);
+
+        if (request.CompanyId is { } companyId)
+            query = query.Where(q => q.CompanyId == companyId);
 
         if (request.Status is { } status)
             query = query.Where(q => q.Status == status);
