@@ -504,4 +504,73 @@ public class LandedCostHandlerTests : IDisposable
         Assert.Equal("Freight Forwarder", detail.Value.Charges.Single(c => c.ChargeType == LandedCostChargeType.Customs).SupplierName);
         Assert.Equal("VAT16", detail.Value.Charges.Single(c => c.ChargeType == LandedCostChargeType.ServiceFee).TaxCode);
     }
+
+    /// <summary>A duty billed in US dollars: the base amount is what the allocation spreads and posts, and the amount,
+    /// currency and rate it was billed at are kept alongside it.</summary>
+    [Fact]
+    public async Task ForeignCurrencyCharge_IsConvertedToBase_AndKeepsWhatWasBilled()
+    {
+        AddUsDollar();
+        var (lineA, lineB) = await ReceiveAsync();
+
+        var id = await CreateDraftAsync(Lines(lineA, lineB), [UsdCustomsDuty(rate: 0.71m)]);
+
+        var charge = (await _fixture.DbContext.LandedCostAllocations.Include(a => a.Charges).SingleAsync(a => a.Id == id)).Charges.Single();
+        Assert.Equal(71m, charge.Amount);
+        Assert.Equal(100m, charge.DocumentAmount);
+        Assert.Equal("USD", charge.CurrencyCode);
+        Assert.Equal(0.71m, charge.ExchangeRate);
+        Assert.Equal(ExchangeRateSource.Manual, charge.ExchangeRateSource);
+    }
+
+    /// <summary>The broker's invoice clears the accrual only when it is in the charge's currency at the charge's rate;
+    /// otherwise the accrual would keep a residual nothing books.</summary>
+    [Fact]
+    public async Task ForeignCurrencyThirdPartyInvoice_LinksOnlyAtTheRateTheChargeWasRecordedAt()
+    {
+        AddUsDollar();
+        ConfigurePostingRule();
+        var (lineA, lineB) = await ReceiveAsync();
+        var id = await CreateDraftAsync(Lines(lineA, lineB), [UsdCustomsDuty(rate: 0.71m)]);
+        Assert.True((await PostHandler().Handle(new PostLandedCostAllocationCommand(id), CancellationToken.None)).IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+        var periodId = (await _fixture.DbContext.FiscalPeriods.AsNoTracking().FirstAsync()).Id;
+
+        var atOtherRate = PurchaseInvoice.Create(
+            _ => "PINV-FWD-USD", _forwarderId, periodId, AllocationDate, _grniAccountId, _expenseAccountId,
+            currency: new DocumentCurrency("USD", 0.70m, AllocationDate, ExchangeRateSource.Manual));
+        atOtherRate.SetLines([new InvoiceLineDraft(null, "Duty", 1m, 100m)]);
+        _fixture.DbContext.PurchaseInvoices.Add(atOtherRate);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var refused = await new LinkPurchaseInvoiceToLandedCostCommandHandler(_fixture.DbContext, _fixture.UnitOfWork)
+            .Handle(new LinkPurchaseInvoiceToLandedCostCommand(atOtherRate.Id), CancellationToken.None);
+        Assert.Equal("PurchaseInvoice.LandedCostNotFound", refused.FirstError.Code);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var atRecordedRate = PurchaseInvoice.Create(
+            _ => "PINV-FWD-USD-2", _forwarderId, periodId, AllocationDate, _grniAccountId, _expenseAccountId,
+            currency: new DocumentCurrency("USD", 0.71m, AllocationDate, ExchangeRateSource.Manual));
+        atRecordedRate.SetLines([new InvoiceLineDraft(null, "Duty", 1m, 100m)]);
+        _fixture.DbContext.PurchaseInvoices.Add(atRecordedRate);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var linked = await new LinkPurchaseInvoiceToLandedCostCommandHandler(_fixture.DbContext, _fixture.UnitOfWork)
+            .Handle(new LinkPurchaseInvoiceToLandedCostCommand(atRecordedRate.Id), CancellationToken.None);
+        Assert.True(linked.IsSuccess, linked.IsFailure ? linked.FirstError.Message : null);
+        Assert.Equal(id, linked.Value);
+    }
+
+    private void AddUsDollar()
+    {
+        _fixture.DbContext.Currencies.Add(Currency.Create("USD", "US Dollar", "$", 2, isBaseCurrency: false));
+        _fixture.DbContext.SaveChanges();
+        _fixture.DbContext.ChangeTracker.Clear();
+    }
+
+    private LandedCostChargeInput UsdCustomsDuty(decimal rate) =>
+        new(LandedCostChargeType.Customs, LandedCostTreatment.InventoryCost, LandedCostAllocationBasis.Value,
+            LandedCostPayee.ThirdParty, 100m, SupplierId: _forwarderId, CurrencyCode: "USD", ExchangeRate: rate);
 }
