@@ -121,6 +121,23 @@ public class LandedCostAllocationTests
     }
 
     [Fact]
+    public void ConfiguredRounding_SetsEachShareToItsOwnPrecision_AndStillAddsBackExactly()
+    {
+        var allocation = NewAllocation();
+        var a = AddLine(allocation, 1m, 1m);
+        var b = AddLine(allocation, 1m, 1m);
+        var c = AddLine(allocation, 1m, 1m);
+        var charge = AddCharge(allocation, 100m, LandedCostAllocationBasis.Quantity);
+
+        var shares = allocation.ComputeShares(new RoundingRule(2, RoundingMethod.HalfAwayFromZero));
+
+        Assert.Equal(100m, shares.Sum(s => s.Amount));
+        Assert.Equal(33.34m, ShareOf(shares, charge, a));
+        Assert.Equal(33.33m, ShareOf(shares, charge, b));
+        Assert.Equal(33.33m, ShareOf(shares, charge, c));
+    }
+
+    [Fact]
     public void SeveralChargesOnDifferentBases_OverSeveralLines_EachAddBackToItsOwnCharge()
     {
         var allocation = NewAllocation();

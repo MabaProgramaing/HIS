@@ -3,6 +3,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Billing.Currencies;
+using GreenLand.Application.Features.Billing.Rounding;
 using GreenLand.Domain.Entities.Billing;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
@@ -272,6 +273,7 @@ internal static class LandedCostDrafting
         // Each charge is billed in its own currency and converted to the base currency here (spec §44-45), the same way
         // a purchase invoice is: the rate is the one typed in, else the latest recorded selling rate on the allocation
         // date. Before any base currency is configured a charge with no currency asked for stays unconverted.
+        var rounding = await RoundingRulesLoader.LoadAsync(dbContext, cancellationToken);
         var baseCurrencyConfigured = await dbContext.Currencies.AsNoTracking().AnyAsync(c => c.IsBaseCurrency, cancellationToken);
         var conversions = new Dictionary<(string?, decimal?), DocumentCurrencyContext>();
         var chargeCurrencies = new List<(DocumentCurrency? Currency, decimal BaseAmount)>();
@@ -323,12 +325,12 @@ internal static class LandedCostDrafting
                 allocation.AddCharge(
                     charge.ChargeType, charge.Treatment, charge.AllocationBasis, charge.Payee, baseAmount, charge.SupplierId,
                     charge.Reference, charge.TaxCodeId, charge.TaxCodeId is { } id ? taxCodes[id].Rate : 0m, charge.IsTaxRecoverable,
-                    charge.ExpenseAccountId, currency, charge.Amount);
+                    charge.ExpenseAccountId, currency, charge.Amount, rounding.Tax);
             }
 
             // Refuse now rather than at posting: a draft whose charges cannot be allocated is not a draft
             // anyone can do anything with.
-            allocation.ComputeShares();
+            allocation.ComputeShares(rounding.Line);
 
             return Result.Success(allocation);
         }
@@ -348,7 +350,8 @@ internal static class LandedCostMapping
     public static async Task<LandedCostAllocationDto> ToDtoAsync(
         IApplicationDbContext dbContext, LandedCostAllocation allocation, CancellationToken cancellationToken)
     {
-        var shares = allocation.ComputeShares();
+        var rounding = await RoundingRulesLoader.LoadAsync(dbContext, cancellationToken);
+        var shares = allocation.ComputeShares(rounding.Line);
         var charges = allocation.Charges.OrderBy(c => c.LineNumber).ToList();
         var lineNumbers = charges.ToDictionary(c => c.Id, c => c.LineNumber);
 

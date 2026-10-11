@@ -110,14 +110,17 @@ public abstract class PricedSalesLine : AuditableEntity
     /// part-quantity carries its proportional share -- carrying it whole would give every partial
     /// delivery's invoice the full discount again.
     /// </summary>
-    public decimal DiscountValueFor(decimal quantity)
+    /// <param name="rounding">The line rounding rule the share is rounded by (spec §94); null keeps the built-in 4 dp half-even.</param>
+    public decimal DiscountValueFor(decimal quantity, RoundingRule? rounding = null)
     {
         if (quantity <= 0 || quantity > Quantity)
             throw new ArgumentOutOfRangeException(nameof(quantity), $"Quantity must be between 0 and the line's {Quantity}.");
 
-        return DiscountType == InvoiceDiscountType.FixedAmount && quantity != Quantity
-            ? Math.Round(DiscountValue * quantity / Quantity, 4)
-            : DiscountValue;
+        if (DiscountType != InvoiceDiscountType.FixedAmount || quantity == Quantity)
+            return DiscountValue;
+
+        var share = DiscountValue * quantity / Quantity;
+        return rounding is null ? Math.Round(share, 4) : rounding.Round(share);
     }
 
     /// <summary>

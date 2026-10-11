@@ -130,8 +130,8 @@ internal static class SalesDocuments
 
     /// <summary><paramref name="quantity"/> of an earlier document's line, keyed again exactly as it was --
     /// same price, discount choice and tax -- with a fixed discount scaled to the part carried.</summary>
-    public static SalesInvoiceLineInput CarryOver(PricedSalesLine line, Guid? revenueAccountId, decimal quantity) => new(
-        line.ItemId, line.Description, quantity, line.UnitPrice, line.DiscountType, line.DiscountValueFor(quantity),
+    public static SalesInvoiceLineInput CarryOver(PricedSalesLine line, Guid? revenueAccountId, decimal quantity, RoundingRule? lineRounding = null) => new(
+        line.ItemId, line.Description, quantity, line.UnitPrice, line.DiscountType, line.DiscountValueFor(quantity, lineRounding),
         revenueAccountId, line.TaxCodeId, line.TaxGroupId, line.DiscountRuleSetId);
 
     /// <summary>
@@ -140,15 +140,18 @@ internal static class SalesDocuments
     /// the share the source's own lines were given of it -- the sum of those lines' Invoice-stage discounts,
     /// scaled to the quantity carried -- which is exactly what re-pricing then shares back out to them.
     /// </summary>
-    public static decimal HeaderDiscountValueFor(PricedSalesDocument source, IEnumerable<(PricedSalesLine Line, decimal Quantity)> carried)
+    public static decimal HeaderDiscountValueFor(
+        PricedSalesDocument source, IEnumerable<(PricedSalesLine Line, decimal Quantity)> carried, RoundingRule? invoiceRounding = null)
     {
         if (source.HeaderDiscountType != InvoiceDiscountType.FixedAmount)
             return source.HeaderDiscountValue;
 
         return carried.Sum(c => c.Quantity == c.Line.Quantity
             ? c.Line.InvoiceDiscountAmount
-            : Math.Round(c.Line.InvoiceDiscountAmount * c.Quantity / c.Line.Quantity, 4));
+            : Round(c.Line.InvoiceDiscountAmount * c.Quantity / c.Line.Quantity, invoiceRounding));
     }
+
+    private static decimal Round(decimal value, RoundingRule? rule) => rule is null ? Math.Round(value, 4) : rule.Round(value);
 
     /// <summary>
     /// The lines whose re-priced figures differ from what the source charged for the same quantity (see

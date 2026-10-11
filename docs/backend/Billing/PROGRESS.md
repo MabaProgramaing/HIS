@@ -6613,3 +6613,9 @@ cost / GRNI reversal.
   value's revenue, cost of sales, gross profit, margin %, other expenses and net profit, with totals. Restricted figures
   show as "Restricted" and are withheld from the totals too. Guarded by `billing:profitability:read`. Verified by
   building `his-billing`; not browser-tested.
+- **Rounding carry-over and landed-cost shares (spec §94)**: a part-quantity carried onto a later document (a part
+  invoice from a sales order, a part delivery, a revised quotation) now rounds its share of a fixed line discount by
+  the Line rule, and its share of a fixed header discount by the Invoice rule, instead of always 4 dp half-even. Landed
+  cost shares round by the Line rule and third-party tax by the Tax rule. With the default rounding policy every figure
+  is unchanged. Posting re-reads the policy, so a shares rounding change between draft and post moves a line by at most
+  one rounding step and the charge still adds back exactly. Verified: domain 50/50 (2 new), Application Billing 878/878.

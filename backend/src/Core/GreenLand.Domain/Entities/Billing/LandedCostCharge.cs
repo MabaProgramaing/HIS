@@ -108,7 +108,8 @@ public sealed class LandedCostCharge : AuditableEntity
         bool isTaxRecoverable = true,
         Guid? expenseAccountId = null,
         DocumentCurrency? currency = null,
-        decimal? documentAmount = null)
+        decimal? documentAmount = null,
+        RoundingRule? taxRounding = null)
     {
         if (!Enum.IsDefined(chargeType) || !Enum.IsDefined(treatment) || !Enum.IsDefined(allocationBasis) || !Enum.IsDefined(payee))
             throw new ArgumentException("Charge type, treatment, allocation basis and payee must be recognized values.", nameof(chargeType));
@@ -155,7 +156,7 @@ public sealed class LandedCostCharge : AuditableEntity
             ExchangeRateSource = currency?.Source,
             TaxCodeId = taxCodeId,
             TaxRate = taxRate,
-            TaxAmount = Math.Round(amount * taxRate / 100m, 4),
+            TaxAmount = taxRounding is null ? Math.Round(amount * taxRate / 100m, 4) : taxRounding.Round(amount * taxRate / 100m),
             IsTaxRecoverable = taxCodeId is null || isTaxRecoverable,
             ExpenseAccountId = expenseAccountId,
         };
