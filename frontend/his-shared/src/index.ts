@@ -84,6 +84,7 @@ export * from './lib/ui/logo/logo.component';
 export * from './lib/ui/module-icon/module-icon.component';
 export * from './lib/ui/chart/simple-chart.component';
 export * from './lib/ui/stat-tile/stat-tile.component';
+export * from './lib/ui/work-queue-list/work-queue-list.component';
 export * from './lib/ui/heatmap/heatmap.component';
 export * from './lib/ui/command-palette/command-palette.models';
 export * from './lib/ui/command-palette/command-palette.service';

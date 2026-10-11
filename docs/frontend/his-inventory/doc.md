@@ -3101,6 +3101,25 @@ Verified: `nx lint/test/build --projects=his-inventory` clean, including the `an
     Reports & Views descriptions now read as "review"/"browse" copy to avoid duplicating the
     action tile's phrasing).
 
+  > **Correction, 2026-10-10.** Neither of those two sections exists any more. The Quick Actions row
+  > and the Reports & Views cards were both removed from the template at some point after this was
+  > written, and nothing recorded it — the page's own class comment went on describing the row, and
+  > the whole `dashboard.actions.*` i18n block plus `dashboard.quickActions`, `dashboard.kpi.*`,
+  > `dashboard.banner.*`, `dashboard.reportsAndViews` and `dashboard.links` survived in both
+  > catalogues, referenced nowhere. The stale comment and all six orphaned blocks are now gone.
+  >
+  > What the dashboard carries instead is a **work list** between the tiles and the panels: the
+  > `NavCounts` queues that have something in them and whose list the caller may open. It is a
+  > different answer to the same need — the tiles say how things are, the work rows say what to do
+  > next, and a row only earns a line when its count is non-zero. See `dashboard-work-queues.ts` for
+  > the six queues it shows and the four it deliberately leaves to the tiles above (chiefly because
+  > `expiringLots` looks 90 days ahead while the `expiring` tile uses the overview's 30, and two
+  > different numbers for "expiring" on one screen is worse than one).
+  >
+  > Also corrected: this phase's note that the component-style budget warns at 6&nbsp;kB. The budget
+  > in `project.json` is **10&nbsp;kB warning / 14&nbsp;kB error**, and `dashboard.page.scss` was
+  > already 7.3&nbsp;kB before this change.
+
   Visual distinction: Quick Action tiles use a filled `var(--gl-color-primary)` background, white
   text, a larger icon chip, and a trailing arrow glyph (`pi-arrow-right`) that together read as
   "press to start," while Reports & Views cards keep the pre-existing plain bordered-card style

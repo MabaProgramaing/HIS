@@ -5,15 +5,21 @@ import {
   AuthService,
   HeatmapCell,
   HeatmapComponent,
+  PermissionService,
+  ChartSeries,
   SimpleChartComponent,
   SimpleChartDatum,
   SkeletonComponent,
   StatTileComponent,
   ThemeService,
+  WorkQueueListComponent,
+  WorkQueueRow,
 } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
+import { NavBadgeService } from '../shared/nav-badge.service';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
+import { toWorkQueueRows } from './dashboard-work-queues';
 import { DashboardService } from './dashboard.service';
 import {
   ConsumptionTrendReport,
@@ -31,15 +37,13 @@ import { HeatmapView, TILE_PRESENTATION, orderTiles, toAppRoute, toHeatmapView }
  * computed text colour if a variable is missing, so a chart never renders colourless and this file
  * never names a colour of its own (HIS-070: every colour comes from tokens.scss).
  */
-function readChartColors(): { primary: string; success: string; inbound: string; outbound: string } {
+function readChartColors(): { series1: string; series2: string } {
   const styles = getComputedStyle(document.documentElement);
   const read = (name: string) => styles.getPropertyValue(name).trim() || styles.color;
 
   return {
-    primary: read('--gl-color-primary'),
-    success: read('--gl-color-success-fg'),
-    inbound: read('--gl-color-info-fg'),
-    outbound: read('--gl-color-warning-fg'),
+    series1: read('--gl-chart-series-1'),
+    series2: read('--gl-chart-series-2'),
   };
 }
 
@@ -61,12 +65,17 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
  *
  * Phase 21 adds three real chart widgets backed by Phase 20's dedicated dashboard analytics
  * endpoints (GetTopConsumedItemsQuery / GetConsumptionTrendQuery / GetStockMovementByWarehouseQuery),
- * replacing that phase's items-per-category proof-of-concept chart, plus a "Quick Actions" tile row
- * that is visually distinct from the "Reports & Views" navigation links below it -- actions start a
- * workflow (e.g. Post an Issue lands on a blank form ready to submit), links merely open a list/report.
- * "Receive Goods" routes to /purchase-orders because goods receipts in this app are always created by
- * receiving against a specific approved PO (see purchase-order-detail.page.ts's inline "Receive Goods"
- * card) -- there is no standalone goods-receipt creation route to link to directly.
+ * replacing that phase's items-per-category proof-of-concept chart.
+ *
+ * This comment used to describe a "Quick Actions" tile row as well. There is no such row -- it was
+ * removed at some point and the paragraph, along with its whole `dashboard.actions.*` i18n block,
+ * was left behind describing a section nobody could see. Both are gone now.
+ *
+ * What replaces it is a **work list**: the queues from NavCounts that have something in them and
+ * that this caller may open, between the tiles and the panels. The distinction worth keeping is the
+ * one the tiles already make -- a tile answers "how are we doing" and is always there whatever its
+ * value, a work row answers "what do I do next" and only earns a line when it is non-zero. Four of
+ * the ten counts are deliberately left off; see dashboard-work-queues.ts for which and why.
  */
 @Component({
   selector: 'his-inventory-dashboard-page',
@@ -79,6 +88,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
     SimpleChartComponent,
     SkeletonComponent,
     StatTileComponent,
+    WorkQueueListComponent,
     HeatmapComponent,
     TranslatePipe,
   ],
@@ -136,6 +146,16 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
             </p>
           }
         </section>
+
+        <!-- What is actually waiting for this user. Only queues with something in them, and only
+             the ones whose list they may open -- so this section disappears for somebody whose job
+             none of it is, rather than showing them six zeroes. -->
+        @if (workQueues().length > 0) {
+          <section class="dashboard__work" aria-labelledby="dashboard-work-title">
+            <h2 class="inventory-section-title" id="dashboard-work-title">{{ 'dashboard.work.title' | translate }}</h2>
+            <gl-work-queue-list [rows]="workQueues()" [ariaLabel]="'dashboard.work.title' | translate" />
+          </section>
+        }
 
         <div class="dashboard__two-up">
           <!-- Days of cover per warehouse and category: the HIS-052 figure folded so a site can see
@@ -222,7 +242,8 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
                   [data]="topConsumedItemsData()"
                   [label]="'dashboard.charts.quantityIssued' | translate"
                   [ariaLabel]="'dashboard.charts.topConsumedItemsAriaLabel' | translate: { months: topConsumedItemsMonths() }"
-                  [color]="chartColors().primary"
+                  [color]="chartColors().series1"
+                  [showValueLabels]="true"
                 />
               </div>
             } @else if (!topConsumedItemsLoading()) {
@@ -248,7 +269,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
                   [data]="consumptionTrendData()"
                   [label]="'dashboard.charts.quantityIssued' | translate"
                   [ariaLabel]="'dashboard.charts.consumptionTrendAriaLabel' | translate: { months: consumptionTrendMonths() }"
-                  [color]="chartColors().success"
+                  [color]="chartColors().series1"
                 />
               </div>
             } @else if (!consumptionTrendLoading()) {
@@ -266,33 +287,15 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
             @if (stockMovementMonths(); as months) {
               <p class="dashboard__chart-caption">{{ 'dashboard.charts.stockMovementCaption' | translate: { months } }}</p>
             }
-            <div class="dashboard__chart-slot dashboard__chart-slot--split">
-            @if (!stockMovementLoading() && stockMovementInboundData().length > 0) {
-              <div class="dashboard__chart-split">
-                <div>
-                  <p class="dashboard__chart-subcaption">{{ 'dashboard.charts.inbound' | translate }}</p>
-                  <div class="dashboard__chart-canvas-wrap dashboard__chart-canvas-wrap--split">
-                    <gl-simple-chart
-                      type="bar"
-                      [data]="stockMovementInboundData()"
-                      [label]="'dashboard.charts.inboundQuantity' | translate"
-                      [ariaLabel]="'dashboard.charts.inboundAriaLabel' | translate"
-                      [color]="chartColors().inbound"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <p class="dashboard__chart-subcaption">{{ 'dashboard.charts.outbound' | translate }}</p>
-                  <div class="dashboard__chart-canvas-wrap dashboard__chart-canvas-wrap--split">
-                    <gl-simple-chart
-                      type="bar"
-                      [data]="stockMovementOutboundData()"
-                      [label]="'dashboard.charts.outboundQuantity' | translate"
-                      [ariaLabel]="'dashboard.charts.outboundAriaLabel' | translate"
-                      [color]="chartColors().outbound"
-                    />
-                  </div>
-                </div>
+            <div class="dashboard__chart-slot">
+            @if (!stockMovementLoading() && stockMovementSeries().length > 0) {
+              <div class="dashboard__chart-canvas-wrap">
+                <gl-simple-chart
+                  type="bar"
+                  [categories]="stockMovementWarehouses()"
+                  [series]="stockMovementSeries()"
+                  [ariaLabel]="'dashboard.charts.stockMovementAriaLabel' | translate: { months: stockMovementMonths() }"
+                />
               </div>
             } @else if (!stockMovementLoading()) {
               <div class="inventory-empty inventory-empty--compact">
@@ -315,6 +318,8 @@ export class DashboardPage {
   private readonly router = inject(Router);
   private readonly dashboardService = inject(DashboardService);
   private readonly translate = inject(TranslateService);
+  private readonly permissionService = inject(PermissionService);
+  private readonly navBadges = inject(NavBadgeService);
 
   private readonly themeService = inject(ThemeService);
 
@@ -334,6 +339,19 @@ export class DashboardPage {
   protected readonly overview = signal<DashboardOverview | null>(null);
   protected readonly heatmapLoading = signal(true);
   protected readonly heatmap = signal<CoverHeatmap | null>(null);
+
+  /**
+   * The work list. Reads the counts the sidebar is already polling -- one endpoint a minute for the
+   * whole app -- so this costs a signal read rather than a request, and  is called
+   * here too so the list still fills if the nav is not mounted beside it.
+   */
+  protected readonly workQueues = computed<WorkQueueRow[]>(() =>
+    toWorkQueueRows(
+      this.navBadges.counts(),
+      (key) => this.translate.instant(key),
+      (code) => this.permissionService.hasPermission(code),
+    ),
+  );
 
   protected readonly tiles = computed<DashboardTile[]>(() => orderTiles(this.overview()?.tiles ?? []));
   protected readonly alerts = computed<DashboardAlert[]>(() => this.overview()?.alerts ?? []);
@@ -397,25 +415,46 @@ export class DashboardPage {
     })),
   );
 
-  protected readonly stockMovementInboundData = computed<SimpleChartDatum[]>(() =>
-    (this.stockMovement()?.warehouses ?? []).map((warehouse) => ({
-      label: warehouse.warehouseCode,
-      value: warehouse.totalInboundQuantity,
-    })),
+  protected readonly stockMovementWarehouses = computed<string[]>(() =>
+    (this.stockMovement()?.warehouses ?? []).map((warehouse) => warehouse.warehouseCode),
   );
 
-  protected readonly stockMovementOutboundData = computed<SimpleChartDatum[]>(() =>
-    (this.stockMovement()?.warehouses ?? []).map((warehouse) => ({
-      label: warehouse.warehouseCode,
-      value: warehouse.totalOutboundQuantity,
-    })),
-  );
+  /**
+   * Inbound and outbound on one plot, which is the only arrangement that answers the question a
+   * reader actually brings to it -- is this store taking in more than it is giving out. It used to
+   * be two separate single-series charts side by side, so comparing the pair for one warehouse
+   * meant eyeballing across two different y-scales.
+   */
+  protected readonly stockMovementSeries = computed<ChartSeries[]>(() => {
+    const warehouses = this.stockMovement()?.warehouses ?? [];
+
+    if (warehouses.length === 0) {
+      return [];
+    }
+
+    return [
+      {
+        label: this.translate.instant('dashboard.charts.inbound'),
+        color: this.chartColors().series1,
+        data: warehouses.map((warehouse) => warehouse.totalInboundQuantity),
+      },
+      {
+        label: this.translate.instant('dashboard.charts.outbound'),
+        color: this.chartColors().series2,
+        data: warehouses.map((warehouse) => warehouse.totalOutboundQuantity),
+      },
+    ];
+  });
 
   protected readonly username = signal<string | null>(this.authService.currentUser()?.username ?? null);
 
   constructor() {
     this.load();
     this.loadCharts();
+
+    // Idempotent, and the sidebar normally calls it first -- but the work list must not depend on
+    // the nav being mounted beside it to have numbers.
+    this.navBadges.ensurePolling();
   }
 
   protected load(): void {

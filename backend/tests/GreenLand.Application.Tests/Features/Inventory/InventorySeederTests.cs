@@ -49,11 +49,82 @@ public class InventorySeederTests : IAsyncLifetime
         await InventorySeeder.SeedAsync(_fixture.DbContext);
         var itemsAfterFirst = await _fixture.DbContext.Items.CountAsync();
         var txAfterFirst = await _fixture.DbContext.InventoryTransactions.CountAsync();
+        var equipmentAfterFirst = await _fixture.DbContext.EquipmentUnits.CountAsync();
+        var assignmentsAfterFirst = await _fixture.DbContext.EquipmentAssignments.CountAsync();
 
         await InventorySeeder.SeedAsync(_fixture.DbContext);
 
         Assert.Equal(itemsAfterFirst, await _fixture.DbContext.Items.CountAsync());
         Assert.Equal(txAfterFirst, await _fixture.DbContext.InventoryTransactions.CountAsync());
+        // The asset tag is the natural key here, and a second open assignment per unit would
+        // violate the filtered unique index rather than merely duplicating a row.
+        Assert.Equal(equipmentAfterFirst, await _fixture.DbContext.EquipmentUnits.CountAsync());
+        Assert.Equal(assignmentsAfterFirst, await _fixture.DbContext.EquipmentAssignments.CountAsync());
+    }
+
+    /// <summary>
+    /// The equipment register is the one part of inventory where the rows are things rather than
+    /// quantities, so what is asserted is the identity: every unit hangs off a catalogue item the
+    /// register will actually accept, carries its own tag and serial, and names the supplier that
+    /// sold it.
+    /// </summary>
+    [RequiresPostgresFact]
+    public async Task SeedAsync_RegistersIndividuallyIdentifiedEquipment()
+    {
+        await InventorySeeder.SeedAsync(_fixture.DbContext);
+
+        var units = await _fixture.DbContext.EquipmentUnits.ToListAsync();
+        Assert.NotEmpty(units);
+
+        var tags = units.Select(u => u.AssetTag).ToList();
+        Assert.Equal(tags.Count, tags.Distinct().Count());
+        Assert.All(units, u => Assert.False(string.IsNullOrWhiteSpace(u.SerialNumber)));
+        Assert.All(units, u => Assert.NotNull(u.SupplierId));
+
+        // RegisterEquipmentUnit refuses anything else, so seeded data that is not one of these two
+        // types would be data the application itself would never have let in.
+        var typesById = await _fixture.DbContext.Items.ToDictionaryAsync(i => i.Id, i => i.Type);
+        Assert.All(units, u => Assert.True(
+            typesById[u.ItemId] is ItemType.DeviceAsset or ItemType.SparePart,
+            $"{u.AssetTag} is registered against an item of type {typesById[u.ItemId]}"));
+
+        // Several of one model: six infusion pumps sharing one catalogue row is the whole reason
+        // equipment is identified rather than counted.
+        Assert.Contains(units.GroupBy(u => u.ItemId), group => group.Count() > 1);
+
+        // A spread of statuses, so the list and its status filter open with something to show.
+        Assert.True(units.Select(u => u.Status).Distinct().Count() > 1);
+
+        // Something inside the warranty lookahead, so that sweep is not demonstrated on an empty list.
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        Assert.Contains(units, u =>
+            u.WarrantyExpiresOn is not null &&
+            u.WarrantyExpiresOn > today &&
+            u.WarrantyExpiresOn <= today.AddDays(90));
+    }
+
+    /// <summary>
+    /// Custody is only claimed for what is actually usable. A retired or lost machine with an open
+    /// assignment would be the register disagreeing with the shelf.
+    /// </summary>
+    [RequiresPostgresFact]
+    public async Task SeedAsync_OpensCustodyOnlyForEquipmentThatIsInService()
+    {
+        await InventorySeeder.SeedAsync(_fixture.DbContext);
+
+        var openAssignments = await _fixture.DbContext.EquipmentAssignments
+            .Where(a => a.ReleasedAt == null)
+            .ToListAsync();
+
+        Assert.NotEmpty(openAssignments);
+
+        var unitsById = await _fixture.DbContext.EquipmentUnits.ToDictionaryAsync(u => u.Id, u => u);
+
+        Assert.All(openAssignments, a => Assert.True(
+            unitsById[a.EquipmentUnitId].IsAvailableForUse,
+            $"{unitsById[a.EquipmentUnitId].AssetTag} is {unitsById[a.EquipmentUnitId].Status} but still in somebody's custody"));
+
+        Assert.All(openAssignments, a => Assert.NotNull(a.CustodianUserId));
     }
 
     [RequiresPostgresFact]

@@ -2,3 +2,7 @@
 # dotnet test --logger trx output
 backend/TestResults/
 **/TestResults/
+
+# Which rows seed-inventory-demo.mjs already created, per local database. Machine-local by nature:
+# the ids mean nothing on anybody else's instance.
+backend/tools/.seed-*.state.json

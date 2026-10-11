@@ -913,30 +913,8 @@
     "title": "نظرة عامة على المخزون",
     "welcomeBack": "مرحبًا بعودتك.",
     "welcomeBackNamed": "مرحبًا بعودتك،",
-    "banner": {
-      "itemsAtOrBelowReorder": "أصناف عند نقطة إعادة الطلب أو دونها",
-      "lotsExpiring90Days": "دفعات تنتهي صلاحيتها خلال 90 يومًا",
-      "dismiss": "إغلاق"
-    },
     "loadErrorTitle": "تعذّر تحميل بعض بيانات لوحة التحكم",
     "partialDataError": "تعذّر تحميل النظرة العامة. قد تكون البطاقات والتنبيهات قديمة.",
-    "kpi": {
-      "activeItems": "الأصناف النشطة",
-      "openShortages": "النواقص المفتوحة",
-      "pendingCycleCounts": "عمليات الجرد الدوري المعلّقة",
-      "posAwaitingApproval": "أوامر الشراء بانتظار الاعتماد"
-    },
-    "quickActions": "إجراءات سريعة",
-    "actions": {
-      "postIssue": "تسجيل صرف",
-      "postIssueDescription": "سجّل المخزون المصروف للاستهلاك.",
-      "receiveGoods": "استلام البضائع",
-      "receiveGoodsDescription": "استلم مقابل أمر شراء معتمد.",
-      "startCycleCount": "بدء جرد دوري",
-      "startCycleCountDescription": "خطط لعملية جرد فعلي جديدة للمخزون.",
-      "createTransfer": "إنشاء تحويل",
-      "createTransferDescription": "انقل المخزون بين المستودعات."
-    },
     "analytics": "التحليلات",
     "charts": {
       "topConsumedItems": "الأصناف الأكثر استهلاكًا",
@@ -952,22 +930,10 @@
       "stockMovementByWarehouse": "حركة المخزون حسب المستودع",
       "stockMovementCaption": "إجمالي الكمية الواردة والصادرة لكل مستودع خلال آخر {{months}} شهراً.",
       "inbound": "وارد",
-      "inboundQuantity": "الكمية الواردة",
-      "inboundAriaLabel": "حركة المخزون الواردة لكل مستودع",
       "outbound": "صادر",
-      "outboundQuantity": "الكمية الصادرة",
-      "outboundAriaLabel": "حركة المخزون الصادرة لكل مستودع",
       "noStockMovementYet": "لا توجد حركة مخزون بعد",
-      "noStockMovementDetail": "لم تُرحَّل أي حركات واردة أو صادرة خلال آخر {{months}} شهراً."
-    },
-    "reportsAndViews": "التقارير والعروض",
-    "links": {
-      "itemsDescription": "أدر ملف الأصناف الرئيسي.",
-      "purchaseOrdersDescription": "راجع أوامر الموردين وتتبعها.",
-      "warehouseShortagesDescription": "الأصناف عند نقطة إعادة الطلب أو دونها.",
-      "cycleCountsDescription": "راجع عمليات الجرد المخططة والجارية.",
-      "stockOverviewDescription": "الأرصدة عبر كل صنف ومستودع.",
-      "ledgerDescription": "تصفّح حركات المخزون المُرحَّلة والمعكوسة."
+      "noStockMovementDetail": "لم تُرحَّل أي حركات واردة أو صادرة خلال آخر {{months}} شهراً.",
+      "stockMovementAriaLabel": "الكميات الواردة مقابل الصادرة لكل مخزن خلال آخر {{months}} أشهر"
     },
     "triage": {
       "allClear": "لا شيء يحتاج انتباهك الآن.",
@@ -1002,7 +968,16 @@
       "emptyHint": "ستظهر هنا تنبيهات المخزون الموجّهة إلى أدوارك فور حدوثها.",
       "manageRules": "إدارة قواعد التنبيه"
     },
-    "startProcurement": "بدء عملية شراء"
+    "startProcurement": "بدء عملية شراء",
+    "work": {
+      "title": "في انتظارك",
+      "requisitionsPendingApproval": "طلبات شراء في انتظار الموافقة",
+      "departmentRequisitionsPending": "طلبات الأقسام في انتظار الموافقة",
+      "asnsAnnounced": "شحنات معلنة لم تُستلم بعد",
+      "transfersInTransit": "تحويلات في الطريق إلى مخزنك",
+      "pickListsOpen": "قوائم تجهيز مفتوحة",
+      "cycleCountsOpen": "جرد دوري قيد التنفيذ"
+    }
   },
   "warehouses": {
     "list": {
