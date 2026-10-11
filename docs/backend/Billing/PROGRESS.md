@@ -6619,3 +6619,8 @@ cost / GRNI reversal.
   cost shares round by the Line rule and third-party tax by the Tax rule. With the default rounding policy every figure
   is unchanged. Posting re-reads the policy, so a shares rounding change between draft and post moves a line by at most
   one rounding step and the charge still adds back exactly. Verified: domain 50/50 (2 new), Application Billing 878/878.
+- **Data-scope rollout, final company-owned lists (spec §60)**: recurring journal templates and prepaid schedules now
+  honour the caller's company restriction. A prepaid schedule carries its own company; a recurring journal template
+  has no company of its own (it is set per line), so it is listed when any of its lines belongs to the caller's company.
+  Budget lines are not company-owned (they are scoped by department/branch/project), so they are not restricted here.
+  Verified: Application Billing 878/878.
