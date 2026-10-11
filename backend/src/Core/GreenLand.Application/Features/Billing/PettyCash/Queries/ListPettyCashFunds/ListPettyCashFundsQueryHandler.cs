@@ -16,6 +16,9 @@ public sealed class ListPettyCashFundsQueryHandler(IApplicationDbContext dbConte
         if (!request.IncludeInactive)
             query = query.Where(f => f.IsActive);
 
+        if (request.CompanyId is { } companyId)
+            query = query.Where(f => f.CompanyId == companyId);
+
         var funds = await query.OrderBy(f => f.Code).ToListAsync(cancellationToken);
 
         var fundAccountIds = funds.Select(f => f.FundAccountId).Distinct().ToList();

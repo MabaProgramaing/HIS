@@ -16,6 +16,9 @@ public sealed class ListCurrencyRevaluationsQueryHandler(IApplicationDbContext d
         if (request.AccountId is not null)
             query = query.Where(e => e.AccountId == request.AccountId);
 
+        if (request.CompanyId is { } companyId)
+            query = query.Where(e => e.CompanyId == companyId);
+
         var entries = await query
             .OrderByDescending(e => e.PeriodEndDate)
             .Join(dbContext.Accounts.AsNoTracking(), e => e.AccountId, a => a.Id, (e, a) => new { Entry = e, Account = a })
