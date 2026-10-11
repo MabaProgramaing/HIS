@@ -6628,5 +6628,4 @@ cost / GRNI reversal.
   `CreditLimitApproval` record with the new status `Warned`, carrying the exposure and limit at the time, the same as an
   override does -- previously the breach existed only in the preview. A record is written each time the document passes
   a credit check over the limit (submission, confirmation, delivery), since each is a separate event. The status is
-  stored as text, so no migration. Verified: credit/sales order/quotation tests 96/96, Application Billing run in
-  progress at the time of this entry.
+  stored as text, so no migration. Verified: credit/sales order/quotation tests 96/96, full Application Billing 878/878.
