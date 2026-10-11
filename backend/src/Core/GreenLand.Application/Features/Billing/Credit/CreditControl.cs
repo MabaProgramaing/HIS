@@ -184,7 +184,17 @@ public sealed class CreditControl(IApplicationDbContext dbContext, ICurrentUserS
         if (check is null)
             return Result.Failure(Error.NotFound($"{errorPrefix}.CustomerNotFound", $"Customer '{customerId}' was not found."));
 
-        if (check.Verdict is CreditCheckVerdict.NoLimit or CreditCheckVerdict.WithinLimit or CreditCheckVerdict.Warn or CreditCheckVerdict.Covered)
+        if (check.Verdict is CreditCheckVerdict.Warn)
+        {
+            // The document goes through, but the breach is kept on file with the same detail an override carries.
+            dbContext.CreditLimitApprovals.Add(CreditLimitApproval.Warned(
+                documentType, documentId, documentNumber, customerId, amount, check.Exposure.Exposure, check.Exposure.CreditLimit,
+                currentUser.UserId, clock.UtcNow));
+
+            return Result.Success();
+        }
+
+        if (check.Verdict is CreditCheckVerdict.NoLimit or CreditCheckVerdict.WithinLimit or CreditCheckVerdict.Covered)
             return Result.Success();
 
         var exposure = check.Exposure;
