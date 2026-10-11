@@ -6569,3 +6569,21 @@ cost / GRNI reversal.
   currency-translation/minority-interest (blocked on infrastructure -- item-level intercompany stock linkage, a
   second base currency -- that doesn't exist, spec §50 itself frames them as forward-looking), the data-scope
   rollout to more lists, View Selling Price/Salaries permissions, and reporting-table caching (no measured need).
+
+### 2026-10-11 (profitability by dimension, spec §76; data-scope rollout continued, spec §60)
+
+- **Profitability by dimension (§76)**: `GET /api/v1/billing/profitability?dimension=&from=&to=` cuts posted
+  activity by Branch, Department, Project, Cost Center, Profit Center, Business Unit or Sales Channel. Revenue, cost
+  of sales (the Inventory posting map's consumption accounts), other expenses, gross profit, margin % and net profit
+  per dimension value, with untagged postings pooled as their own row. Definitions match the dashboard's. Cost,
+  margin and net profit are withheld without their §61 grants; the new permission `billing:profitability:read` is
+  seeded. **Not built, deliberately:** Customer, Product, Item Category, Supplier and Salesperson cuts -- none of them
+  is on the journal line, so each needs cost attributed back to its source document first (a design decision on how
+  delivered stock is costed per customer/product), not just a query. No frontend page yet.
+- **Data-scope rollout (§60)**: accruals, tax transactions, bank accounts, petty cash funds, currency revaluation
+  history, fixed assets, sales orders, quotations, landed-cost allocations and recurring sales invoices now honour
+  `BillingDataScope`'s company restriction (commits `abbc83ba`, `35d66276`). Still open: the remaining list queries
+  and the report queries, which need a decision on whether statements filter by company.
+- Verified: `dotnet build` clean; Application Billing tests 871/871 (after the rollout) and 13/13 profitability and
+  dashboard tests; API tests 116/116. The profitability tests cover the per-dimension cut, the untagged pool, grant
+  masking, date range exclusion and inverted-range rejection.
