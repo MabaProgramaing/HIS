@@ -1,6 +1,7 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
 using GreenLand.Application.Features.Billing.Customers.Commands.AssignCustomerGroup;
+using GreenLand.Application.Features.Billing.Customers.Commands.LinkCustomerToPatient;
 using GreenLand.Application.Features.Billing.Customers.Commands.CreateCustomer;
 using GreenLand.Application.Features.Billing.Customers.Commands.SetCustomerCurrency;
 using GreenLand.Application.Features.Billing.Customers.Commands.SetCustomerActive;
@@ -74,7 +75,21 @@ public sealed class CustomersController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>Marks the customer as one patient's own account (so that patient's charges are invoiced to it), or clears the mark with null.</summary>
+    [HttpPut("{id:guid}/patient")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> LinkPatient(Guid id, [FromBody] LinkPatientRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new LinkCustomerToPatientCommand(id, request.PatientId), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     public sealed record SetActiveRequest(bool IsActive);
+
+    public sealed record LinkPatientRequest(Guid? PatientId);
 
     public sealed record SetCurrencyRequest(string? CurrencyCode);
 

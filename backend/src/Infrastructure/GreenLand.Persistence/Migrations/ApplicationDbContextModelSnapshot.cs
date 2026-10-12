@@ -1870,6 +1870,9 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<Guid?>("PatientId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("PaymentTermsDays")
                         .HasColumnType("integer");
 
@@ -1890,6 +1893,10 @@ namespace GreenLand.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("CustomerGroupId");
+
+                    b.HasIndex("PatientId")
+                        .IsUnique()
+                        .HasFilter("\"PatientId\" IS NOT NULL");
 
                     b.ToTable("Customers", "billing");
                 });
@@ -3960,6 +3967,48 @@ namespace GreenLand.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("PatientCharges", "billing");
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Billing.PatientChargePolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("DefaultPriceListId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DefaultPriceListId");
+
+                    b.ToTable("PatientChargePolicies", "billing");
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Billing.PeriodClosingChecklist", b =>
@@ -48356,6 +48405,14 @@ namespace GreenLand.Persistence.Migrations
                     b.HasOne("GreenLand.Domain.Entities.Billing.SalesInvoice", null)
                         .WithMany()
                         .HasForeignKey("SalesInvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Billing.PatientChargePolicy", b =>
+                {
+                    b.HasOne("GreenLand.Domain.Entities.Billing.PriceList", null)
+                        .WithMany()
+                        .HasForeignKey("DefaultPriceListId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 

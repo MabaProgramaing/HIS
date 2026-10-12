@@ -32,6 +32,11 @@ public sealed class Customer : AuditableEntity
     /// <summary>The <see cref="CustomerGroup"/> whose discounts this customer receives; null for none.</summary>
     public Guid? CustomerGroupId { get; private set; }
 
+    /// <summary>The EMR patient this account is, when it is one patient's own account; null for an insurer, an employer or
+    /// any customer that is not a patient. Held as a plain id -- billing carries no foreign key into clinical tables.
+    /// A patient has at most one account.</summary>
+    public Guid? PatientId { get; private set; }
+
     private Customer()
     {
     }
@@ -93,6 +98,16 @@ public sealed class Customer : AuditableEntity
             throw new ArgumentException("Currency code must be a 3-letter ISO 4217 code.", nameof(currencyCode));
 
         CurrencyCode = currencyCode?.Trim().ToUpperInvariant();
+    }
+
+    /// <summary>Marks this account as a patient's own, or clears the mark with null. Uniqueness across customers is
+    /// enforced by the database and checked by the command that calls this.</summary>
+    public void LinkToPatient(Guid? patientId)
+    {
+        if (patientId == Guid.Empty)
+            throw new ArgumentException("Patient cannot be an empty id.", nameof(patientId));
+
+        PatientId = patientId;
     }
 
     public void Deactivate() => IsActive = false;

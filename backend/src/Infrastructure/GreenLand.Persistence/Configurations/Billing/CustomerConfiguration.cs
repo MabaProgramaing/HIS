@@ -28,5 +28,8 @@ public sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
 
         builder.HasIndex(c => c.Code).IsUnique();
         builder.HasIndex(c => c.CustomerGroupId);
+
+        // A patient has one account: the link is unique among customers that have one.
+        builder.HasIndex(c => c.PatientId).IsUnique().HasFilter("\"PatientId\" IS NOT NULL");
     }
 }

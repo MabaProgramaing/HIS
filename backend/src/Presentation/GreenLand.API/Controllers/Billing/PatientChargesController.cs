@@ -25,6 +25,19 @@ public sealed class PatientChargesController(ISender sender) : ControllerBase
         [FromQuery] Guid? patientId, [FromQuery] Guid? encounterId, [FromQuery] PatientChargeStatus? status, CancellationToken cancellationToken) =>
         (await sender.Send(new ListPatientChargesQuery(patientId, encounterId, status), cancellationToken)).ToActionResult(this);
 
+    /// <summary>The price list patient charges are priced from when invoicing names none.</summary>
+    [HttpGet("policy")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetPolicy(CancellationToken cancellationToken) =>
+        (await sender.Send(new GetPatientChargePolicyQuery(), cancellationToken)).ToActionResult(this);
+
+    /// <summary>Sets (or with null clears) the default price list for patient charges.</summary>
+    [HttpPut("policy")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> SetPolicy(SetPatientChargePolicyCommand command, CancellationToken cancellationToken) =>
+        (await sender.Send(command, cancellationToken)).ToActionResult(this);
+
     /// <summary>Drafts one sales invoice for the open charges of an encounter or a patient.</summary>
     [HttpPost("invoice")]
     [Idempotent]

@@ -1,9 +1,12 @@
 using GreenLand.Application.Common.Integration;
+using GreenLand.Application.Features.Billing.Customers.Commands.LinkCustomerToPatient;
 using GreenLand.Application.Features.Billing.PatientCharges;
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.CancelSalesInvoice;
 using GreenLand.Application.Features.Pharmacy.Integration;
 using GreenLand.Application.Tests.TestDoubles;
 using GreenLand.Domain.Entities.Billing;
+using GreenLand.Domain.Entities.Emr;
+using GreenLand.Domain.ValueObjects;
 using GreenLand.Domain.Entities.Inventory;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -72,14 +75,14 @@ public class PatientChargeBridgeTests : IDisposable
 
     private InvoicePatientChargesCommandHandler Invoicer() => new(_fixture.UnitOfWork, _fixture.DbContext, _clock);
 
-    private IntegrationEventNotification Charged(Guid lineId, Guid itemId, decimal quantity, Guid? eventId = null) =>
+    private IntegrationEventNotification Charged(Guid lineId, Guid itemId, decimal quantity, Guid? eventId = null, Guid? patientId = null) =>
         new(new IntegrationEvent(
             eventId ?? Guid.NewGuid(), PharmacyEventTypes.DispenseLineCharged, 1, new DateTimeOffset(2026, 3, 2, 9, 0, 0, TimeSpan.Zero),
             "DispenseLine", lineId, Guid.NewGuid(),
             new Dictionary<string, string>
             {
                 ["dispenseId"] = Guid.NewGuid().ToString(),
-                ["patientId"] = _patientId.ToString(),
+                ["patientId"] = (patientId ?? _patientId).ToString(),
                 ["encounterId"] = _encounterId.ToString(),
                 ["inventoryItemId"] = itemId.ToString(),
                 ["quantity"] = quantity.ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -108,7 +111,7 @@ public class PatientChargeBridgeTests : IDisposable
 
     private Task<GreenLand.Application.Common.Models.Result<Guid>> InvoiceAsync() =>
         Invoicer().Handle(
-            new InvoicePatientChargesCommand(_customerId, _priceListId, _fiscalPeriodId, Day, EncounterId: _encounterId),
+            new InvoicePatientChargesCommand(_fiscalPeriodId, Day, CustomerId: _customerId, PriceListId: _priceListId, EncounterId: _encounterId),
             CancellationToken.None);
 
     [Fact]
@@ -230,5 +233,156 @@ public class PatientChargeBridgeTests : IDisposable
 
         // And they can be billed again.
         Assert.True((await InvoiceAsync()).IsSuccess);
+    }
+
+    // ---- default price list and the patient's own account -----------------------------------------
+
+    private async Task SetDefaultPriceListAsync(Guid? priceListId)
+    {
+        var result = await new SetPatientChargePolicyCommandHandler(_fixture.UnitOfWork, _fixture.DbContext)
+            .Handle(new SetPatientChargePolicyCommand(priceListId), CancellationToken.None);
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+    }
+
+    private async Task<Patient> AddPatientAsync()
+    {
+        var patient = Patient.Create(PersonName.Create("Amina", "Haddad"), new DateOnly(1990, 1, 1), BiologicalSex.Female);
+        _fixture.DbContext.Patients.Add(patient);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+        return patient;
+    }
+
+    private async Task CapturePatientChargeAsync(Guid patientId, decimal quantity)
+    {
+        await Capture().Handle(Charged(Guid.NewGuid(), _pricedItemId, quantity, patientId: patientId), CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+    }
+
+    private Task<GreenLand.Application.Common.Models.Result<Guid>> InvoiceToPatientAccountAsync() =>
+        Invoicer().Handle(new InvoicePatientChargesCommand(_fiscalPeriodId, Day, EncounterId: _encounterId), CancellationToken.None);
+
+    [Fact]
+    public async Task WithNoPriceListNamed_TheDefaultPriceListPricesTheCharges()
+    {
+        await SetDefaultPriceListAsync(_priceListId);
+        await CaptureAsync(_pricedItemId, 2m);
+
+        var result = await Invoicer().Handle(
+            new InvoicePatientChargesCommand(_fiscalPeriodId, Day, CustomerId: _customerId, EncounterId: _encounterId), CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        var invoice = await _fixture.DbContext.SalesInvoices.AsNoTracking().Include(i => i.Lines).SingleAsync(i => i.Id == result.Value);
+        Assert.Equal(2.50m, invoice.Lines.Single().UnitPrice);
+    }
+
+    [Fact]
+    public async Task WithNoPriceListNamedAndNoDefault_InvoicingIsRefused()
+    {
+        await CaptureAsync(_pricedItemId, 2m);
+
+        var result = await Invoicer().Handle(
+            new InvoicePatientChargesCommand(_fiscalPeriodId, Day, CustomerId: _customerId, EncounterId: _encounterId), CancellationToken.None);
+
+        Assert.Equal("PatientCharges.NoPriceList", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task ADefaultPriceListMustExistAndBeActive()
+    {
+        var result = await new SetPatientChargePolicyCommandHandler(_fixture.UnitOfWork, _fixture.DbContext)
+            .Handle(new SetPatientChargePolicyCommand(Guid.NewGuid()), CancellationToken.None);
+
+        Assert.Equal("PatientCharges.InvalidPriceList", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task WithNoCustomerNamed_ThePatientsOwnAccountIsCreatedFromTheirRecord_AndReusedAfterwards()
+    {
+        await SetDefaultPriceListAsync(_priceListId);
+        var patient = await AddPatientAsync();
+        await CapturePatientChargeAsync(patient.Id, 2m);
+
+        var first = await InvoiceToPatientAccountAsync();
+
+        Assert.True(first.IsSuccess, first.IsFailure ? first.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var account = await _fixture.DbContext.Customers.AsNoTracking().SingleAsync(c => c.PatientId == patient.Id);
+        Assert.Equal($"PAT-{patient.Mrn}".ToUpperInvariant(), account.Code);
+        Assert.Equal("Amina Haddad", account.Name);
+        var invoice = await _fixture.DbContext.SalesInvoices.AsNoTracking().SingleAsync(i => i.Id == first.Value);
+        Assert.Equal(account.Id, invoice.CustomerId);
+
+        // A later visit bills the same account rather than making another.
+        await CapturePatientChargeAsync(patient.Id, 1m);
+        var second = await InvoiceToPatientAccountAsync();
+        Assert.True(second.IsSuccess, second.IsFailure ? second.FirstError.Message : null);
+        Assert.Equal(1, await _fixture.DbContext.Customers.CountAsync(c => c.PatientId == patient.Id));
+    }
+
+    [Fact]
+    public async Task AnAccountAlreadyLinkedToThePatient_IsUsedInstead()
+    {
+        await SetDefaultPriceListAsync(_priceListId);
+        var patient = await AddPatientAsync();
+        var linked = await new LinkCustomerToPatientCommandHandler(_fixture.DbContext, _fixture.UnitOfWork)
+            .Handle(new LinkCustomerToPatientCommand(_customerId, patient.Id), CancellationToken.None);
+        Assert.True(linked.IsSuccess, linked.IsFailure ? linked.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+        await CapturePatientChargeAsync(patient.Id, 1m);
+
+        var result = await InvoiceToPatientAccountAsync();
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        var invoice = await _fixture.DbContext.SalesInvoices.AsNoTracking().SingleAsync(i => i.Id == result.Value);
+        Assert.Equal(_customerId, invoice.CustomerId);
+        Assert.Equal(1, await _fixture.DbContext.Customers.CountAsync());
+    }
+
+    [Fact]
+    public async Task ChargesOfSeveralPatients_NeedACustomerNamed_AndCreateNoAccount()
+    {
+        await SetDefaultPriceListAsync(_priceListId);
+        await CapturePatientChargeAsync(Guid.NewGuid(), 1m);
+        await CapturePatientChargeAsync(Guid.NewGuid(), 1m);
+
+        var result = await InvoiceToPatientAccountAsync();
+
+        Assert.Equal("PatientCharges.MixedPatients", result.FirstError.Code);
+        Assert.Equal(1, await _fixture.DbContext.Customers.CountAsync());
+    }
+
+    [Fact]
+    public async Task AnInvoiceThatCannotBePriced_CreatesNoPatientAccount()
+    {
+        await SetDefaultPriceListAsync(_priceListId);
+        var patient = await AddPatientAsync();
+        await Capture().Handle(Charged(Guid.NewGuid(), _unpricedItemId, 1m, patientId: patient.Id), CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var result = await InvoiceToPatientAccountAsync();
+
+        Assert.Equal("PatientCharges.ItemNotPriced", result.FirstError.Code);
+        Assert.Equal(1, await _fixture.DbContext.Customers.CountAsync());
+    }
+
+    [Fact]
+    public async Task APatientCanHaveOnlyOneAccount()
+    {
+        var patient = await AddPatientAsync();
+        var other = Customer.Create("PAT2", "Second Account", null, 0m, 0);
+        _fixture.DbContext.Customers.Add(other);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var handler = new LinkCustomerToPatientCommandHandler(_fixture.DbContext, _fixture.UnitOfWork);
+        Assert.True((await handler.Handle(new LinkCustomerToPatientCommand(_customerId, patient.Id), CancellationToken.None)).IsSuccess);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var conflict = await handler.Handle(new LinkCustomerToPatientCommand(other.Id, patient.Id), CancellationToken.None);
+
+        Assert.Equal("Customer.PatientAlreadyLinked", conflict.FirstError.Code);
     }
 }

@@ -143,6 +143,52 @@ public sealed class PharmacyChargeCaptureHandler(
 
 // ---- Invoicing ---------------------------------------------------------------------------------
 
+/// <summary>The customer account that is a patient's own: the one linked to them, or one created from the patient record.</summary>
+internal static class PatientAccounts
+{
+    public static async Task<Result<Guid>> EnsureAsync(
+        IUnitOfWork unitOfWork, IApplicationDbContext dbContext, Guid patientId, CancellationToken cancellationToken)
+    {
+        var existing = await dbContext.Customers.AsNoTracking()
+            .Where(c => c.PatientId == patientId)
+            .Select(c => new { c.Id, c.Code, c.IsActive })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (existing is not null)
+        {
+            return existing.IsActive
+                ? Result.Success(existing.Id)
+                : Result.Failure<Guid>(Error.Validation(
+                    "PatientCharges.PatientAccountInactive", $"The patient's account {existing.Code} is deactivated."));
+        }
+
+        var patient = await dbContext.Patients.AsNoTracking()
+            .Where(p => p.Id == patientId)
+            .Select(p => new { p.Mrn, p.Name.FirstName, p.Name.LastName, p.Email })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (patient is null)
+            return Result.Failure<Guid>(Error.NotFound("PatientCharges.PatientNotFound", $"Patient '{patientId}' was not found."));
+
+        var code = $"PAT-{patient.Mrn}".ToUpperInvariant();
+        code = code.Length > 32 ? code[..32] : code;
+
+        if (await dbContext.Customers.AsNoTracking().AnyAsync(c => c.Code == code, cancellationToken))
+            return Result.Failure<Guid>(Error.Conflict(
+                "PatientCharges.AccountCodeTaken",
+                $"Customer code {code} is already used by another customer. Link that customer to the patient, or name a customer to invoice."));
+
+        // No credit limit and immediate payment terms: the account exists to bill a visit, not to extend credit.
+        var customer = Customer.Create(code, $"{patient.FirstName} {patient.LastName}", patient.Email, 0m, 0);
+        customer.LinkToPatient(patientId);
+
+        await unitOfWork.Repository<Customer>().AddAsync(customer, cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success(customer.Id);
+    }
+}
+
 /// <summary>Lets the invoice that billed some charges give them back when it is cancelled or voided.</summary>
 internal static class PatientChargeInvoicing
 {
@@ -158,19 +204,20 @@ internal static class PatientChargeInvoicing
 }
 
 /// <summary>
-/// Bills a patient's open charges on one draft sales invoice to <paramref name="CustomerId"/> -- the patient's own
-/// account, an insurer or an employer; Billing does not guess who pays. Each item is priced from
-/// <paramref name="PriceListId"/> as of the invoice date at the combined quantity, and an item the list does not
-/// price stops the whole invoice rather than being billed at zero.
+/// Bills a patient's open charges on one draft sales invoice. With no <paramref name="CustomerId"/> they go to the
+/// patient's own account -- the customer linked to that patient, created from the patient record on first use; name a
+/// customer to bill an insurer or an employer instead. Each item is priced from <paramref name="PriceListId"/> (else the
+/// default price list in <see cref="PatientChargePolicy"/>) as of the invoice date at the combined quantity, and an item
+/// the list does not price stops the whole invoice rather than being billed at zero.
 /// </summary>
 /// <param name="EncounterId">Invoice one visit's charges.</param>
 /// <param name="PatientId">Invoice everything the patient has open, across visits. Give at least one of the two.</param>
 /// <param name="TaxCodeId">Applied to every line; null bills them untaxed.</param>
 public sealed record InvoicePatientChargesCommand(
-    Guid CustomerId,
-    Guid PriceListId,
     Guid FiscalPeriodId,
     DateOnly InvoiceDate,
+    Guid? CustomerId = null,
+    Guid? PriceListId = null,
     Guid? EncounterId = null,
     Guid? PatientId = null,
     Guid? TaxCodeId = null,
@@ -187,8 +234,8 @@ public sealed class InvoicePatientChargesCommandValidator : AbstractValidator<In
 {
     public InvoicePatientChargesCommandValidator()
     {
-        RuleFor(x => x.CustomerId).NotEmpty();
-        RuleFor(x => x.PriceListId).NotEmpty();
+        RuleFor(x => x.CustomerId).NotEqual(Guid.Empty).When(x => x.CustomerId is not null);
+        RuleFor(x => x.PriceListId).NotEqual(Guid.Empty).When(x => x.PriceListId is not null);
         RuleFor(x => x.FiscalPeriodId).NotEmpty();
         RuleFor(x => x).Must(x => x.EncounterId is not null || x.PatientId is not null)
             .WithMessage("Give the encounter or the patient whose charges are to be invoiced.");
@@ -213,7 +260,14 @@ public sealed class InvoicePatientChargesCommandHandler(IUnitOfWork unitOfWork, 
         if (charges.Count == 0)
             return Result.Failure<Guid>(Error.Validation("PatientCharges.NothingToInvoice", "There are no open charges to invoice."));
 
-        if (!await dbContext.PriceLists.AsNoTracking().AnyAsync(p => p.Id == request.PriceListId && p.IsActive, cancellationToken))
+        var priceListId = request.PriceListId
+            ?? await dbContext.PatientChargePolicies.AsNoTracking().Select(p => p.DefaultPriceListId).FirstOrDefaultAsync(cancellationToken);
+
+        if (priceListId is null)
+            return Result.Failure<Guid>(Error.Validation(
+                "PatientCharges.NoPriceList", "No price list was given and no default price list is configured for patient charges."));
+
+        if (!await dbContext.PriceLists.AsNoTracking().AnyAsync(p => p.Id == priceListId && p.IsActive, cancellationToken))
             return Result.Failure<Guid>(Error.Validation("PatientCharges.InvalidPriceList", "The price list does not exist or is deactivated."));
 
         var priceHandler = new GetItemPriceQueryHandler(dbContext);
@@ -223,7 +277,7 @@ public sealed class InvoicePatientChargesCommandHandler(IUnitOfWork unitOfWork, 
         foreach (var group in charges.GroupBy(c => c.ItemId))
         {
             var quantity = group.Sum(c => c.Quantity);
-            var price = await priceHandler.Handle(new GetItemPriceQuery(request.PriceListId, group.Key, quantity, request.InvoiceDate), cancellationToken);
+            var price = await priceHandler.Handle(new GetItemPriceQuery(priceListId.Value, group.Key, quantity, request.InvoiceDate), cancellationToken);
 
             if (price.IsFailure)
             {
@@ -244,8 +298,28 @@ public sealed class InvoicePatientChargesCommandHandler(IUnitOfWork unitOfWork, 
                 $"The price list has no price on {request.InvoiceDate:yyyy-MM-dd} for: {string.Join(", ", codes)}. Nothing was invoiced."));
         }
 
+        // Priced first, so an invoice that cannot be priced never creates a patient account as a side effect.
+        var customerId = request.CustomerId;
+
+        if (customerId is null)
+        {
+            var patients = charges.Select(c => c.PatientId).Distinct().ToList();
+
+            if (patients.Count > 1)
+                return Result.Failure<Guid>(Error.Validation(
+                    "PatientCharges.MixedPatients",
+                    "These charges belong to more than one patient. Name the customer to invoice, or invoice one patient at a time."));
+
+            var account = await PatientAccounts.EnsureAsync(unitOfWork, dbContext, patients[0], cancellationToken);
+
+            if (account.IsFailure)
+                return Result.Failure<Guid>(account.FirstError);
+
+            customerId = account.Value;
+        }
+
         var command = new CreateSalesInvoiceCommand(
-            request.CustomerId, request.FiscalPeriodId, request.InvoiceDate,
+            customerId.Value, request.FiscalPeriodId, request.InvoiceDate,
             ReceivableAccountId: null, RevenueAccountId: null, TaxAccountId: null,
             "Patient charges", lines, CompanyId: request.CompanyId, BranchId: request.BranchId);
 
@@ -314,5 +388,59 @@ public sealed class ListPatientChargesQueryHandler(IApplicationDbContext dbConte
             .ToList();
 
         return Result.Success<IReadOnlyList<PatientChargeDto>>(dtos);
+    }
+}
+
+// ---- Policy ------------------------------------------------------------------------------------
+
+public sealed record PatientChargePolicyDto(Guid? DefaultPriceListId);
+
+public sealed record GetPatientChargePolicyQuery : IQuery<Result<PatientChargePolicyDto>>, IRequirePermission
+{
+    public string PermissionCode => "billing:patient-charges:read";
+}
+
+public sealed class GetPatientChargePolicyQueryHandler(IApplicationDbContext dbContext)
+    : IRequestHandler<GetPatientChargePolicyQuery, Result<PatientChargePolicyDto>>
+{
+    public async Task<Result<PatientChargePolicyDto>> Handle(GetPatientChargePolicyQuery request, CancellationToken cancellationToken)
+    {
+        var priceListId = await dbContext.PatientChargePolicies.AsNoTracking()
+            .Select(p => p.DefaultPriceListId).FirstOrDefaultAsync(cancellationToken);
+
+        return Result.Success(new PatientChargePolicyDto(priceListId));
+    }
+}
+
+/// <summary>Sets the price list patient charges are priced from when invoicing names none; null clears it.</summary>
+public sealed record SetPatientChargePolicyCommand(Guid? DefaultPriceListId) : ICommand<Result>, IRequirePermission
+{
+    public string PermissionCode => "billing:patient-charges:manage";
+}
+
+public sealed class SetPatientChargePolicyCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
+    : IRequestHandler<SetPatientChargePolicyCommand, Result>
+{
+    public async Task<Result> Handle(SetPatientChargePolicyCommand request, CancellationToken cancellationToken)
+    {
+        if (request.DefaultPriceListId is { } priceListId
+            && !await dbContext.PriceLists.AsNoTracking().AnyAsync(p => p.Id == priceListId && p.IsActive, cancellationToken))
+        {
+            return Result.Failure(Error.Validation("PatientCharges.InvalidPriceList", "The price list does not exist or is deactivated."));
+        }
+
+        var policy = await dbContext.PatientChargePolicies.FirstOrDefaultAsync(cancellationToken);
+
+        if (policy is null)
+            await unitOfWork.Repository<PatientChargePolicy>().AddAsync(PatientChargePolicy.Create(request.DefaultPriceListId), cancellationToken);
+        else
+        {
+            policy.Configure(request.DefaultPriceListId);
+            unitOfWork.Repository<PatientChargePolicy>().Update(policy);
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
     }
 }

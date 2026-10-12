@@ -159,3 +159,31 @@ public sealed class PatientCharge : AuditableEntity
         }
     }
 }
+
+/// <summary>
+/// How patient charges are invoiced when the cashier does not say (one row, like the other policies): the price list
+/// they are priced from. With none configured, invoicing must be given a price list each time.
+/// </summary>
+public sealed class PatientChargePolicy : AuditableEntity
+{
+    public Guid? DefaultPriceListId { get; private set; }
+
+    private PatientChargePolicy()
+    {
+    }
+
+    public static PatientChargePolicy Create(Guid? defaultPriceListId)
+    {
+        var policy = new PatientChargePolicy();
+        policy.Configure(defaultPriceListId);
+        return policy;
+    }
+
+    public void Configure(Guid? defaultPriceListId)
+    {
+        if (defaultPriceListId == Guid.Empty)
+            throw new ArgumentException("Price list cannot be an empty id.", nameof(defaultPriceListId));
+
+        DefaultPriceListId = defaultPriceListId;
+    }
+}

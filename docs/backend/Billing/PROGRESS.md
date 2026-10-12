@@ -6680,3 +6680,20 @@ cost / GRNI reversal.
 - Migration `AddPatientCharges` is a single `CREATE TABLE` (checked with `dotnet ef migrations script`).
 - Verified: build clean; Billing 884/884 (6 new bridge tests), domain 5 new tests, API 116/116. The list query orders
   by a `DateTimeOffset`, which the SQLite test fixture cannot translate, so it is not covered by a test.
+- **Patient-to-customer link and default price list (follow-up on the same branch):**
+  - `Customer.PatientId` (nullable, unique among customers that have one) marks an account as one EMR patient's own;
+    `PUT billing/customers/{id}/patient` links or clears it and refuses a patient who already has an account. Held as a
+    plain id, so billing still has no foreign key into clinical tables.
+  - Invoicing with no customer named bills the patient's own account: the one linked to them, else one created from the
+    patient record (`PAT-<MRN>`, name from the patient, no credit limit, immediate terms). Pricing is checked first, so
+    an invoice that cannot be priced never creates an account. Charges of several patients need a customer named.
+    Naming a customer still bills an insurer or employer.
+  - `PatientChargePolicy` (one row) holds the default price list; `GET/PUT billing/patient-charges/policy`, permission
+    `billing:patient-charges:manage`. Invoicing uses the named price list, else the default, else refuses with
+    `PatientCharges.NoPriceList`.
+  - Migration `AddPatientAccountLinkAndChargePolicy`: one column, one table, two indexes (reviewed from the generated
+    file). `InvoicePatientChargesCommand` changed shape: customer and price list are now optional and the fiscal
+    period and date come first.
+  - Still open: no default tax code (lines are untaxed unless a tax code is named), an auto-created account has no
+    contact data beyond the patient email, and there is still no frontend page.
+  - Verified: build clean; Billing 892/892 (14 bridge tests), domain 2058/2058, API 116/116.
