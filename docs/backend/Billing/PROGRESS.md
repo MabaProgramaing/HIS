@@ -6697,3 +6697,10 @@ cost / GRNI reversal.
   - Still open: no default tax code (lines are untaxed unless a tax code is named), an auto-created account has no
     contact data beyond the patient email, and there is still no frontend page.
   - Verified: build clean; Billing 892/892 (14 bridge tests), domain 2058/2058, API 116/116.
+- **Patient Charges page:** `/patient-charges` under Sales in the billing app (guarded by
+  `billing:patient-charges:read`). Lists charges filtered by status, encounter id and patient id, shows credit due, and
+  links an invoiced charge to its invoice; the default price list is set on the page for holders of
+  `billing:patient-charges:manage`, and holders of `billing:patient-charges:invoice` can invoice the filtered
+  encounter's or patient's open charges (customer and price list optional, fiscal period and date required). Verified
+  by building `his-billing` only (pre-existing warning in `delivery-note-list.page.ts`); not browser-tested. Patient and
+  encounter are filtered by id because the billing app has no patient lookup.

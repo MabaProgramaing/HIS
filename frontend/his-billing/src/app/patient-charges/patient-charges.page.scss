@@ -1,0 +1,73 @@
+@use '../shared/billing-page' as page;
+
+.pc-page {
+  @include page.shell;
+
+  h1 {
+    margin: 0;
+    font-size: var(--gl-font-size-xl);
+  }
+}
+
+.pc-page__header {
+  @include page.page-header;
+}
+
+.pc-page__subtitle {
+  @include page.page-subtitle;
+}
+
+.pc-page__empty,
+.pc-page__hint {
+  color: var(--gl-color-text-muted);
+  font-size: var(--gl-font-size-sm);
+}
+
+.pc-page__row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: end;
+  gap: var(--gl-space-3);
+  margin-bottom: var(--gl-space-3);
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pc-page__row--policy {
+  grid-template-columns: minmax(0, 24rem) auto;
+}
+
+.pc-page__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  font-size: var(--gl-font-size-sm);
+  font-weight: 600;
+
+  p-select {
+    width: 100%;
+  }
+}
+
+.pc-page__action {
+  display: flex;
+  align-items: end;
+}
+
+.pc-page__amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.pc-page__amount--due {
+  color: var(--gl-color-danger);
+  font-weight: 600;
+}
+
+.pc-page__id {
+  font-family: var(--gl-font-mono, monospace);
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-text-muted);
+}

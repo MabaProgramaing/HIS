@@ -45,6 +45,7 @@ export class BillingNavComponent {
         { label: 'Sales Orders', icon: 'pi-shopping-cart', routerLink: '/sales-orders' },
         { label: 'Delivery Notes', icon: 'pi-truck', routerLink: '/delivery-notes' },
         { label: 'Recurring Invoices', icon: 'pi-replay', routerLink: '/recurring-invoices' },
+        { label: 'Patient Charges', icon: 'pi-heart', routerLink: '/patient-charges' },
       ],
     },
     {
